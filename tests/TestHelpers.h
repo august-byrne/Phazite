@@ -5,6 +5,7 @@
 #include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/internal/AudioWork.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/base/internal/WholeState.h"
 #include "model/mixer/FreezeModel.h"
 

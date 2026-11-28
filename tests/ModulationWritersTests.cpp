@@ -381,7 +381,7 @@ TEST_CASE ("Modulation's writers: each edit leaves the element as Phazite's writ
         phazite::setStep (context, steps, 3, 0.25f);
         phazite::renameMacro (song, macro, "Air");
         phazite::removeModulation (song, macro, volume);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 
     // Removed: gone, with what it modulates.
@@ -1036,7 +1036,7 @@ TEST_CASE ("A song opened from a file whose modulators it holds otherwise than i
     {
         const phazite::UndoStep step (song, "Apply");
         phazite::makeSongLike (song, version);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 
     // An edit of one value: one action, the rest of its element as it was.
@@ -1048,7 +1048,7 @@ TEST_CASE ("A song opened from a file whose modulators it holds otherwise than i
         {
             const phazite::UndoStep step (song, "Change");
             phazite::setValueSetByHand (song, parameterOf (id, parameter), value);
-            CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 1);
+            CHECK (song.getHistory().countChangesInOpenStep() == 1);
         }
 
         const auto element = findModulatorIn (phazite::test::copyWholeSong (song), id);
@@ -1076,14 +1076,14 @@ TEST_CASE ("A song opened from a file whose modulators it holds otherwise than i
         CHECK (phazite::holdTheSame (phazite::test::copyWholeSong (song), *other));
         const phazite::UndoStep step (song, "Again");
         phazite::makeSongLike (song, *other);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 
     phazite::makeSongTheSame (song, since);
     CHECK (phazite::holdTheSame (phazite::test::copyWholeSong (song), since));
     const phazite::UndoStep step (song, "Again");
     phazite::makeSongLike (song, since);
-    CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+    CHECK (song.getHistory().countChangesInOpenStep() == 0);
 }
 
 namespace
@@ -1259,7 +1259,7 @@ TEST_CASE ("A merge's clash in modulation is chosen through modulation's setters
         const phazite::UndoStep step (song, "Refused");
         CHECK (phazite::chooseModulationClash (song, *refused, 2, { merge.base, merge.ours, merge.theirs })
                == phazite::AreaChoice::refused);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 }
 
@@ -1361,7 +1361,7 @@ TEST_CASE ("A merge's clash on a whole modulator, a whole modulation and a modul
     {
         const phazite::UndoStep step (song, "Refused");
         CHECK (phazite::chooseModulationClash (song, other, 2, { merge.base, merge.ours, merge.theirs }) == phazite::AreaChoice::refused);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 }
 

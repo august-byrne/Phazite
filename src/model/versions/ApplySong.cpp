@@ -15,6 +15,7 @@
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SendsValue.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/SongValues.h"
@@ -2447,7 +2448,7 @@ void makeSongTheSame (Song& song, const juce::ValueTree& other)
     makeValuesLike (song, other, false, Taken::everything, noStandIns());
     makeTrackLeavesLike (song, other, isEveryTrack, true, Taken::everything, {});
     countIDsFrom (song, next);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     jassert (holdsTracksAsRead (song, tracks)); // as makeSongLike()'s
     jassert (findIDHeldTwice (song) == 0);
 }

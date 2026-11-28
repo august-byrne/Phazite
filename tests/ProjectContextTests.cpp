@@ -544,7 +544,7 @@ TEST_CASE ("Views hear a note edit, its Undo and its Redo as a change of its cli
     const auto loneNote = phazite::test::addMidiNote (*song, lone, 60, at (0.0), lasting (1.0), 100);
     REQUIRE (note.isValid());
     REQUIRE (loneNote.isValid());
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     phazite::ProjectContext context (phazite::test::getEngineContext());
     setSong (context, song.get());

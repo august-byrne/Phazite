@@ -111,7 +111,7 @@ TEST_CASE ("Every example song opens as a new project without undo steps or unsa
         Example example (song.id);
         phazite::test::dispatchPendingMessages();
         CHECK_FALSE (example.project->hasUnsavedChanges());
-        CHECK_FALSE (example.project->getSong().getUndoManager().canUndo());
+        CHECK_FALSE (example.project->getSong().getHistory().canUndo());
         CHECK (phazite::findExampleTrackToPlay (example.context, song).isValid());
 
         // Its clips lie end to end, each with its track's row to itself (none overlap, the samples' copies neither).

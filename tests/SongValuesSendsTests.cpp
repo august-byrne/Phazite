@@ -1198,7 +1198,7 @@ TEST_CASE ("Song values' sends: a version that holds a track's sends in another 
 TEST_CASE ("Song values' sends: what writes automation follows a send's level that a trial put back sets while it writes, once "
            "the move is whole")
 {
-    // A trial (Swap's, a burst of the wheel's) put back takes its step back alone (Undo.cpp: takeBackAlone()), which tells the
+    // A trial (Swap's, a burst of the wheel's) put back takes its step back alone (SongHistory::takeBackOpenStep()), which tells the
     // history's listeners as an Undo does (Song.h: HistoryListener): the pass writes the value back from there.
     phazite::test::TestSong s;
     s.setTempo (120.0);
@@ -1466,7 +1466,7 @@ TEST_CASE ("Song values' sends: a set equal to what the song holds makes no undo
         phazite::setSendLevel (song, first, phazite::getSendLevel (song, first));
         phazite::setSendLevel (song, first, phazite::getSendLevel (song, first) + 1.0e-6f); // the same to a ten-thousandth
         phazite::setPreFader (song, second, true);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 
     CHECK (told.calls == 0);
@@ -1755,6 +1755,6 @@ TEST_CASE ("Song values' sends: a merge's clash on a send is chosen through the 
     {
         const phazite::UndoStep step (song, "Refused");
         CHECK (phazite::chooseSendClash (song, *refused, 2, { base, ours, theirs }) == phazite::AreaChoice::refused);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 }

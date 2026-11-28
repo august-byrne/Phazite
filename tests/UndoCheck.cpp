@@ -132,7 +132,7 @@ UndoCheck::UndoCheck (Song& songToFollow)
       player (std::make_unique<SongPlayer> (songToFollow))
 {
     // Every step from here on stays in the history, whatever it holds.
-    song.getUndoManager().setMaxNumberOfStoredUnits (std::numeric_limits<int>::max() / 2, 30);
+    song.getHistory().setLimit (std::numeric_limits<int>::max());
     base = getDepth();
     history.push_back (writeSong (song, SongPart::undoableWithoutSwitches));
     compilePlan(); // what the plans after each change keep from
@@ -159,7 +159,7 @@ void UndoCheck::compilePlan()
     const auto whole = SongPlayer (song).compile (44100.0, 512, std::nullopt);
 
     if (const auto differences = describePlanDifferences (*plan, *whole); ! differences.isEmpty())
-        fail ("After \"" + song.getUndoManager().getUndoDescription()
+        fail ("After \"" + song.getHistory().getUndoName()
               + "\", the plan compiled from what changed doesn't play as a "
                 "whole compile does: "
               + differences.joinIntoString ("; "));
@@ -172,7 +172,7 @@ UndoCheck::UndoCheck (ProjectContext& context)
 
 int UndoCheck::getDepth() const
 {
-    return song.getUndoManager().getUndoDescriptions().size();
+    return song.getHistory().countDone();
 }
 
 void UndoCheck::compare (const juce::String& what, const juce::String& when, const juce::String& expected, const juce::String& actual)
@@ -266,7 +266,7 @@ void UndoCheck::checkSeveral (const juce::String& what, const std::function<void
         what,
         [this, &what, &changes]
         {
-            song.getUndoManager().beginNewTransaction (what);
+            song.getHistory().beginStep (what);
             changes();
         },
         true);
@@ -306,12 +306,12 @@ void UndoCheck::run (const juce::String& what, const std::function<void()>& chan
     }
 
     if (steps > 1 && ! severalSteps)
-        fail (what + ": made " + juce::String (steps) + " undo steps (" + song.getUndoManager().getUndoDescription()
+        fail (what + ": made " + juce::String (steps) + " undo steps (" + song.getHistory().getUndoName()
               + " the last), where a change is one");
 
     // A change through the history that begins no step joins the step in progress. Here it found none (the check's last
     // Undo and Redo ended it), and made a step without a name.
-    if (! severalSteps && song.getUndoManager().getUndoDescription().isEmpty())
+    if (! severalSteps && song.getHistory().getUndoName().isEmpty())
         fail (what + ": made an undo step without a name: it began none, so that its change joins whatever step came before");
 
     // Back through its steps, the song at each kept for the walk, to the song before; and forth to the song after.
@@ -397,7 +397,7 @@ void UndoCheck::walkBackAndForth()
             same = false;
             compare ("The walk",
                      juce::String (direction) + " to step " + juce::String (step) + " of " + juce::String ((int) history.size() - 1)
-                         + " (after \"" + song.getUndoManager().getUndoDescription() + "\") doesn't give the song as it was there",
+                         + " (after \"" + song.getHistory().getUndoName() + "\") doesn't give the song as it was there",
                      history[(size_t) step], now);
         }
     };

@@ -309,7 +309,7 @@ TEST_CASE ("Dropped files go on the track that suits them, or on new tracks belo
     auto project = createProject (temp.folder.getChildFile ("Project"));
     auto& song = project->getSong();
     const auto target = phazite::getTrackIDs (song).front();
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     // The audio suits the empty track; the MIDI file gets a new track below it, named after the file. A file that is
     // neither is left out.
@@ -326,13 +326,13 @@ TEST_CASE ("Dropped files go on the track that suits them, or on new tracks belo
     const auto indexOf = [&tracks] (phazite::TrackID track) { return std::find (tracks.begin(), tracks.end(), track) - tracks.begin(); };
     CHECK (phazite::getTrackName (song, midiTrack) == juce::String ("Chords"));
     CHECK (indexOf (midiTrack) == indexOf (target) + 1);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Add Files"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Add Files"));
 
     // MIDI doesn't go on a track with audio on it.
     const auto more = phazite::importFiles (song, { chords.getFullPathName() }, target, beats (0.0));
     REQUIRE (more.size() == 1);
     CHECK (phazite::getClipTrack (song, more[0]) != target);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Add File"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Add File"));
 
     phazite::undo (song);
     CHECK (phazite::getTrackIDs (song).size() == 2);

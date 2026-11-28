@@ -16,7 +16,9 @@ namespace phazite
 {
 struct ParameterRef;
 struct SongState;
+class SongHistory;
 class SongValues;
+struct SongHistoryListener;
 
 class Song final : public juce::ReferenceCountedObject
 {
@@ -35,96 +37,30 @@ public:
     SongValues* getValues() noexcept { return values.get(); }
     const SongValues* getValues() const noexcept { return values.get(); }
 
-    // Its undo history, which keeps the last steps up to the number set for songs made from then on (as the app starts, from
-    // its settings: services/Settings.h, undoSteps), however much each step holds. What Phazite keeps of it beside JUCE's
-    // (History) is read and written only by the undo code (model/commands/internal/Undo.h), which finds it from the undo
-    // manager a command names.
-    juce::UndoManager& getUndoManager() noexcept { return undoManager; }
-    const juce::UndoManager& getUndoManager() const noexcept { return undoManager; }
+    // Its undo history (model/base/internal/SongHistory.h, Phazite's own), which keeps the last steps up to the number set for
+    // songs made from then on (as the app starts, from its settings: services/Settings.h, undoSteps), however much each step
+    // holds. Moved only by the undo code (model/commands/internal/Undo.h). In Song.cpp.
+    SongHistory& getHistory() noexcept;
+    const SongHistory& getHistory() const noexcept;
 
     static constexpr int defaultUndoSteps = 1000, minimumUndoSteps = 10, maximumUndoSteps = 100000;
     static void setUndoSteps (int steps); // limited to the range above. Message thread
     static int getUndoSteps();
 
-    // What follows its history as it moves by hand, told once each move is whole, after JUCE's undo or redo has returned: an
-    // undo or a redo (model/commands/internal/Undo.h: undo(), redo()), a step taken back alone (a drag's Escape, a trial put
-    // back or tried again from its start) and each of a version's held steps done again or undone (Trial::holdHistory(),
-    // putBackHeld()). Told by the undo code alone, never as the song's values tell (during an undo the rest of
-    // the step may not be back yet): what reads the song for what a move set reads it here (model/playback/internal/
-    // PlaybackSession.h: what a pass writing automation writes from then). Message thread.
-    // So only phazite::undo(), redo() and the undo code (Undo.h: a gesture's roll-back, a trial, the held steps) move a song's
-    // history, never juce::UndoManager::undo() or redo() called on it directly, which would tell no one: what follows a move
-    // (these listeners: the automation writer, through the playback session) is told from there. And a listener begins no
-    // undo step and changes nothing of the song while it is told, nor moves the history again (History::tellMoved() asserts
-    // it): what it would write it writes later (AutomationWriter.h: what followValuesSetByHand() finishes, at the next turn of
-    // the message loop, in a step of its own).
-    struct HistoryListener
-    {
-        virtual ~HistoryListener() = default;
-        virtual void historyMoved() = 0;
-    };
+    // What follows its history as it moves by hand, told by the history once each move is whole: an undo or a redo
+    // (model/commands/internal/Undo.h: undo(), redo()), a step taken back alone (a drag's Escape, a trial put back or tried
+    // again from its start) and each of a version's held steps done again or undone (Trial::holdHistory(), putBackHeld()).
+    // Never told as the song's values tell (during an undo the rest of the step may not be back yet): what reads the song for
+    // what a move set reads it here (model/playback/internal/PlaybackSession.h: what a pass writing automation writes from
+    // then). Message thread.
+    // Only phazite::undo(), redo() and the undo code (Undo.h: a gesture's roll-back, a trial, the held steps) move a song's
+    // history. A listener begins no undo step and changes nothing of the song while it is told, nor moves the history again
+    // (SongHistory asserts it): what it would write it writes later (AutomationWriter.h: what followValuesSetByHand()
+    // finishes, at the next turn of the message loop, in a step of its own). Defined with the history (SongHistory.h).
+    using HistoryListener = SongHistoryListener;
 
-    void addHistoryListener (HistoryListener* listener) { undoManager.moveListeners.add (listener); }
-    void removeHistoryListener (HistoryListener* listener) { undoManager.moveListeners.remove (listener); }
-
-    class History final : public juce::UndoManager
-    {
-    public:
-        // What follows its moves (HistoryListener), told by the undo code once each is whole (tellMoved()).
-        juce::ListenerList<HistoryListener> moveListeners;
-        void tellMoved()
-        {
-            jassert (! tellingMoved); // a listener moved the history again while it was told
-            const juce::ScopedValueSetter<bool> telling (tellingMoved, true);
-           #if JUCE_DEBUG
-            const auto before = markHistory();
-           #endif
-            moveListeners.call ([] (HistoryListener& listener) { listener.historyMoved(); });
-           #if JUCE_DEBUG
-            jassert (markHistory().isSameAs (before)); // a listener began a step, or changed the song through its history
-           #endif
-        }
-
-    private:
-        bool tellingMoved = false;
-
-        // What a step begun or a change made through the history changes: the newest step's actions (a new step's, or one
-        // added to it), the name the next one takes, and whether there is a step to undo and one to redo (a change takes the
-        // redo steps away). For the assertion alone.
-        struct HistoryMark
-        {
-            juce::Array<const juce::UndoableAction*> actions {};
-            juce::String name {};
-            bool canUndo = false, canRedo = false;
-
-            bool isSameAs (const HistoryMark& other) const
-            {
-                return actions == other.actions && name == other.name && canUndo == other.canUndo && canRedo == other.canRedo;
-            }
-        };
-
-        [[maybe_unused]] HistoryMark markHistory() const
-        {
-            HistoryMark mark;
-            getActionsInCurrentTransaction (mark.actions);
-            mark.name = getCurrentTransactionName();
-            mark.canUndo = juce::UndoManager::canUndo();
-            mark.canRedo = juce::UndoManager::canRedo();
-            return mark;
-        }
-
-    public:
-        // How many of the redo steps JUCE holds, the last ones, are none of the song's: JUCE appends the redo steps it put
-        // aside as a step began whenever a step is taken back alone (a drag's Escape, a trial put back), and those it put
-        // aside long before are among them where no redo step was there as the step began (JUCE workaround W56
-        // (docs/juce-workarounds.md)).
-        int staleRedoSteps = 0;
-
-        // The steps it keeps (Song::setUndoSteps() as the song was made), and how many more for a while (a version open:
-        // Trial::holdHistory()).
-        int stepsKept = defaultUndoSteps;
-        void keepMoreSteps (int more) { setMaxNumberOfStoredUnits (1, stepsKept + more); }
-    };
+    void addHistoryListener (HistoryListener*);
+    void removeHistoryListener (HistoryListener*);
 
     // Where its files are: its project file, which the paths it keeps of the files it plays start from (none for a song
     // outside a project, which keeps whole paths); and the folder of what Phazite makes for it and can make again (renders
@@ -242,7 +178,7 @@ public:
     bool isWritingOutsideHistory() const noexcept { return writingOutsideHistory > 0; }
 
 private:
-    History undoManager;
+    std::unique_ptr<SongHistory> history; // before the values, so that it goes after them
     juce::File file, cacheFolder;
     mutable juce::File ownCacheFolder; // in the temporary folder, while no other is given
     int changesOutsideHistory = 0;
@@ -254,7 +190,7 @@ private:
     bool showingOther = false;
     int writingOutsideHistory = 0;      // OutsideHistory scopes alive
     std::uint64_t nextID = 1;           // the count of IDs (makeID())
-    std::unique_ptr<SongValues> values; // after the history, so that it goes first
+    std::unique_ptr<SongValues> values; // after the history, so that they go first
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (Song)
     JUCE_DECLARE_NON_COPYABLE (Song)

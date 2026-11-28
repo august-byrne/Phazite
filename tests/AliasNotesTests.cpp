@@ -593,7 +593,7 @@ TEST_CASE ("Every controller edit made through an alias is made once, and every 
                             { at (3.0), ControlKind::controller, 1, 80, 1 },
                             { at (2.5), ControlKind::pitchWheel, 0, 9000, 1 } });
     REQUIRE (haveTheSameControls (song, a.members));
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck check (a.song.context);
 
     // A lane's values that play, through each member, as beats from its content start and values.
@@ -698,7 +698,7 @@ TEST_CASE ("A controller value before where a trimmed clip of its group starts i
     auto& song = a.getSong();
     phazite::addControls (song, a.clip,
                           { { at (0.5), ControlKind::controller, 1, 33, 1 }, { at (2.0), ControlKind::controller, 1, 44, 1 } });
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck check (a.song.context);
 
     // The mod wheel's values a member reads, as beats from its content start and values.
@@ -1183,7 +1183,7 @@ TEST_CASE ("Quantize of a note selected in two clips of its group the piano roll
     REQUIRE (aliases.size() == 1);
     const auto alias = aliases.front();
     phazite::moveClip (song, alias, at (8.0), screen.tracks[1]);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     screen.pianoRoll.showClips ({ screen.clip, alias });
     phazite::test::dispatchPendingMessages();
     REQUIRE (screen.pianoRoll.getClips().size() == 2);
@@ -1212,7 +1212,7 @@ TEST_CASE ("The transform bar's Apply of a note selected in two clips of its gro
     REQUIRE (aliases.size() == 1);
     const auto alias = aliases.front();
     phazite::moveClip (song, alias, at (8.0), screen.tracks[1]);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     screen.pianoRoll.showClips ({ screen.clip, alias });
     phazite::test::dispatchPendingMessages();
     REQUIRE (screen.pianoRoll.getClips().size() == 2);
@@ -1342,7 +1342,7 @@ TEST_CASE ("A duplicated track's clips of an alias group join the group, its lon
     auto& song = a.getSong();
     const auto lone = a.song.addMidiClip (a.song.firstTrack, 24.0, 4.0);
     a.song.addNote (lone, 50, 24.0, 1.0);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     auto check = std::make_unique<phazite::test::UndoCheck> (a.song.context);
 
     std::vector<phazite::TrackID> copies;
@@ -1419,7 +1419,7 @@ TEST_CASE ("A song with an alias group saved and opened again goes on as it was:
     CHECK (sorted (phazite::getLinkedClips (a.song.context, a.clip)) == sorted (a.members));
     phazite::test::checkSong (song);
 
-    REQUIRE_FALSE (song.getUndoManager().canUndo());
+    REQUIRE_FALSE (song.getHistory().canUndo());
     const auto opened = phazite::test::writeSong (song, phazite::test::SongPart::whole);
     phazite::undo (song);
     CHECK (phazite::test::writeSong (song, phazite::test::SongPart::whole) == opened);

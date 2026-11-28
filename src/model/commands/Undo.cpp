@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <functional>
-#include <map>
 #include <utility>
 #include <vector>
 
@@ -14,23 +13,23 @@ namespace phazite
 namespace
 {
     // The song's histories with a gesture in progress (message thread only).
-    std::vector<juce::UndoManager*>& getOpenGestures()
+    std::vector<SongHistory*>& getOpenGestures()
     {
-        static std::vector<juce::UndoManager*> open;
+        static std::vector<SongHistory*> open;
         return open;
     }
 
-    bool isInGesture (juce::UndoManager& undoManager)
+    bool isInGesture (SongHistory& history)
     {
         const auto& open = getOpenGestures();
-        return std::find (open.begin(), open.end(), &undoManager) != open.end();
+        return std::find (open.begin(), open.end(), &history) != open.end();
     }
 
     // The changes waiting for a song's gesture to end (Gesture::whenEnded()), each with its history and its owner, in order
     // (message thread only).
     struct WaitingChange
     {
-        juce::UndoManager* undoManager = nullptr;
+        SongHistory* history = nullptr;
         const void* owner = nullptr;
         std::function<void()> change;
     };
@@ -62,113 +61,18 @@ namespace
         return outcome;
     }
 
-    // Each history's moves by hand (countHistoryMoves()), by its undo manager (message thread only).
-    std::map<const juce::UndoManager*, std::uint64_t>& getHistoryMoves()
-    {
-        static std::map<const juce::UndoManager*, std::uint64_t> moves;
-        return moves;
-    }
-
-    void noteHistoryMove (const juce::UndoManager& undoManager)
-    {
-        ++getHistoryMoves()[&undoManager];
-    }
-
     // "Undo Change Volume": the verb with the name of the step, when there is a step and it is named.
     juce::String withStep (const juce::String& verb, bool hasStep, const juce::String& step)
     {
         return hasStep && step.isNotEmpty() ? verb + " " + step : verb;
     }
-
-    //==========================================================================
-    // The redo steps that are the song's (JUCE workaround W56 (docs/juce-workarounds.md)). JUCE puts the redo steps aside as a
-    // step is performed while there are some, empties what it put aside only then, and appends all it holds whenever a step is
-    // taken back alone (undoCurrentTransactionOnly(): a drag's Escape, a trial put back); so a step taken back alone where
-    // there were no redo steps as it began appended those put aside long before, which are none of the song's. They are
-    // always the last of its redo steps: Phazite counts them (Song::History::staleRedoSteps), and nothing reaches past the
-    // song's own.
-    Song::History* findSongHistory (juce::UndoManager& undoManager)
-    {
-        return dynamic_cast<Song::History*> (&undoManager);
-    }
-
-    const Song::History* findSongHistory (const juce::UndoManager& undoManager)
-    {
-        return dynamic_cast<const Song::History*> (&undoManager);
-    }
-
-    int countJuceRedoSteps (const juce::UndoManager& undoManager)
-    {
-        return undoManager.getRedoDescriptions().size();
-    }
-
-    // The steps an undo can take back, all of them (none counted past: an undo reaches each).
-    int countUndoSteps (const juce::UndoManager& undoManager)
-    {
-        return undoManager.getUndoDescriptions().size();
-    }
-
-    int countRedoSteps (const juce::UndoManager& undoManager)
-    {
-        const auto all = countJuceRedoSteps (undoManager);
-        const auto* history = findSongHistory (undoManager);
-        return history != nullptr ? juce::jmax (0, all - history->staleRedoSteps) : all;
-    }
-
-    // As a step begins, and at an undo or a redo: no more of them than JUCE holds (a step performed since put every redo step
-    // aside, or the history was cleared), which a step's beginning can't be in the middle of.
-    void settleRedoSteps (juce::UndoManager& undoManager)
-    {
-        if (auto* history = findSongHistory (undoManager))
-            history->staleRedoSteps = juce::jmin (history->staleRedoSteps, countJuceRedoSteps (undoManager));
-    }
-
-    // What follows the song's history as it moves (Song.h: HistoryListener), told once a move is whole: after each of JUCE's
-    // undo() and redo() and each step taken back alone has returned, never from inside one.
-    void tellMoved (juce::UndoManager& undoManager)
-    {
-        if (auto* history = findSongHistory (undoManager))
-            history->tellMoved();
-    }
-
-    void undoStep (juce::UndoManager& undoManager)
-    {
-        undoManager.undo();
-        tellMoved (undoManager);
-    }
-
-    void redoStep (juce::UndoManager& undoManager)
-    {
-        undoManager.redo();
-        tellMoved (undoManager);
-    }
-
-    // A step taken back alone, the song's own redo steps as many as as it began: those JUCE appends past them aren't.
-    void takeBackAlone (juce::UndoManager& undoManager, int redoStepsBefore)
-    {
-        undoManager.undoCurrentTransactionOnly();
-
-        if (auto* history = findSongHistory (undoManager))
-            history->staleRedoSteps = juce::jmax (0, countJuceRedoSteps (undoManager) - redoStepsBefore);
-
-        tellMoved (undoManager);
-    }
-
-    // What startHistoryAgain() performs into the last step to make JUCE drop every step under it: nothing.
-    struct NoChange final : juce::UndoableAction
-    {
-        bool perform() override { return true; }
-        bool undo() override { return true; }
-    };
 } // namespace
 
 // The song's history takes a step back or forth: what plays follows the song (its playback session listens to it), values set
 // by hand included. What a trial tries is kept first, so that an undo takes it back, as a step that can be redone.
 std::uint64_t countHistoryMoves (const Song& song)
 {
-    const auto& moves = getHistoryMoves();
-    const auto found = moves.find (&song.getUndoManager());
-    return found != moves.end() ? found->second : 0;
+    return song.getHistory().countMovesByHand();
 }
 
 void undo (Song& song)
@@ -176,11 +80,10 @@ void undo (Song& song)
     if (song.isShowingOther())
         return; // a trial holds the history (Trial::holdHistory())
 
-    auto& undoManager = song.getUndoManager();
-    Trial::keepOpenTrial (undoManager);
-    settleRedoSteps (undoManager);
-    noteHistoryMove (undoManager);
-    undoStep (undoManager);
+    auto& history = song.getHistory();
+    Trial::keepOpenTrial (song);
+    history.noteMoveByHand();
+    history.undoStep();
 }
 
 void redo (Song& song)
@@ -188,37 +91,35 @@ void redo (Song& song)
     if (song.isShowingOther())
         return;
 
-    auto& undoManager = song.getUndoManager();
-    Trial::keepOpenTrial (undoManager);
-    settleRedoSteps (undoManager);
+    auto& history = song.getHistory();
+    Trial::keepOpenTrial (song);
 
-    if (countRedoSteps (undoManager) == 0)
-        return; // none of the song's
+    if (! history.canRedo())
+        return;
 
-    noteHistoryMove (undoManager);
-    redoStep (undoManager);
+    history.noteMoveByHand();
+    history.redoStep();
 }
 
 bool canUndo (const Song& song)
 {
-    return ! song.isShowingOther() && song.getUndoManager().canUndo();
+    return ! song.isShowingOther() && song.getHistory().canUndo();
 }
 
 bool canRedo (const Song& song)
 {
-    return ! song.isShowingOther() && countRedoSteps (song.getUndoManager()) > 0;
+    return ! song.isShowingOther() && song.getHistory().canRedo();
 }
 
 HistorySteps getHistorySteps (const Song& song)
 {
-    // JUCE lists the steps Undo would take back newest first, and those Redo would do again oldest first.
-    const auto& undoManager = song.getUndoManager();
-    auto done = undoManager.getUndoDescriptions();
-    auto ahead = undoManager.getRedoDescriptions();
-    ahead.removeRange (countRedoSteps (undoManager), ahead.size());
+    // The steps Undo would take back newest first, and those Redo would do again oldest first.
+    const auto& history = song.getHistory();
+    auto done = history.getUndoNames();
+    auto ahead = history.getRedoNames();
 
     // While a trial holds the history, under the steps on top of it and its own: the song's redo steps, done again.
-    if (const auto* held = Trial::findHolding (undoManager))
+    if (const auto* held = Trial::findHolding (history))
     {
         const auto above = held->countStepsOnTop() + held->heldSets;
         ahead.clear();
@@ -240,28 +141,16 @@ HistorySteps getHistorySteps (const Song& song)
 
 void startHistoryAgain (Song& song, int lastSteps)
 {
-    auto& undoManager = song.getUndoManager();
-    auto* history = findSongHistory (undoManager);
+    auto& history = song.getHistory();
 
-    if (lastSteps <= 0 || undoManager.getNumActionsInCurrentTransaction() == 0)
+    if (lastSteps <= 0 || history.countChangesInOpenStep() == 0)
     {
         jassert (lastSteps <= 0); // the last a step with changes, just ended
-        undoManager.clearUndoHistory();
-        settleRedoSteps (undoManager);
+        history.clear();
         return;
     }
 
-    // JUCE drops the oldest steps only as one is performed, while it holds more than it keeps: keeping so many, a change of
-    // nothing performed into the last step drops every step under them (JUCE workaround W56 (docs/juce-workarounds.md)).
-    undoManager.setMaxNumberOfStoredUnits (1, lastSteps);
-    undoManager.perform (new NoChange());
-
-    if (history != nullptr)
-        history->keepMoreSteps (song.isShowingOther() ? 2 : 0);
-    else
-        undoManager.setMaxNumberOfStoredUnits (1, Song::defaultUndoSteps);
-
-    settleRedoSteps (undoManager);
+    history.keepLastSteps (lastSteps);
 }
 
 void undoOrRedo (Song& song)
@@ -280,8 +169,8 @@ juce::String describeUndo (Song* song)
     if (song->isShowingOther())
         return "Undo (Back to Now first)"; // greyed: a version is open (Trial::holdHistory())
 
-    auto& undoManager = song->getUndoManager();
-    return withStep ("Undo", undoManager.canUndo(), undoManager.getUndoDescription());
+    const auto& history = song->getHistory();
+    return withStep ("Undo", history.canUndo(), history.getUndoName());
 }
 
 juce::String describeRedo (Song* song)
@@ -292,7 +181,7 @@ juce::String describeRedo (Song* song)
     if (song->isShowingOther())
         return "Redo (Back to Now first)";
 
-    return withStep ("Redo", canRedo (*song), song->getUndoManager().getRedoDescription());
+    return withStep ("Redo", canRedo (*song), song->getHistory().getRedoName());
 }
 
 juce::String describeUndoOrRedo (Song* song)
@@ -301,36 +190,35 @@ juce::String describeUndoOrRedo (Song* song)
 }
 
 UndoStep::UndoStep (Song& song, const juce::String& stepName)
-    : UndoStep (song.getUndoManager(), stepName)
+    : UndoStep (song.getHistory(), stepName)
 {
 }
 
-UndoStep::UndoStep (juce::UndoManager& manager, const juce::String& stepName)
-    : undoManager (manager),
+UndoStep::UndoStep (SongHistory& songHistory, const juce::String& stepName)
+    : history (songHistory),
       outer (current),
       name (stepName)
 {
     // Within a gesture, a trial's change, or another step for the same song, it joins that one. Else what a trial tried is
     // kept first, as a step of its own.
-    auto joinsOuterStep = isInGesture (undoManager);
+    auto joinsOuterStep = isInGesture (history);
 
     for (auto* trial : getOpenTrials())
-        joinsOuterStep = joinsOuterStep || (trial->applying && trial->getUndoManager() == &undoManager);
+        joinsOuterStep = joinsOuterStep || (trial->applying && trial->getHistory() == &history);
 
     for (auto* step = outer; step != nullptr && ! joinsOuterStep; step = step->outer)
-        joinsOuterStep = &step->undoManager == &undoManager;
+        joinsOuterStep = &step->history == &history;
 
     if (! joinsOuterStep)
     {
-        Trial::keepOpenTrial (undoManager);
-        settleRedoSteps (undoManager);
-        noteHistoryMove (undoManager);
-        undoManager.beginNewTransaction (name);
+        Trial::keepOpenTrial (history, nullptr);
+        history.noteMoveByHand();
+        history.beginStep (name);
         begun = true;
-        Trial::stepBegins (undoManager, this, name);
+        Trial::stepBegins (history, this, name);
     }
 
-    if (findOutermostStep (undoManager, outer) == nullptr)
+    if (findOutermostStep (history, outer) == nullptr)
         getStepOutcome().clear(); // what an earlier step said is no news of this one
 
     current = this;
@@ -341,19 +229,19 @@ UndoStep::~UndoStep()
     jassert (current == this); // steps end in the reverse order of their beginning, on the message thread
     current = outer;
 
-    if (findOutermostStep (undoManager, outer) == nullptr)
+    if (findOutermostStep (history, outer) == nullptr)
         getStepOutcome() = outcome;
 
     if (begun)
-        Trial::stepEnds (undoManager, this);
+        Trial::stepEnds (history, this);
 }
 
-UndoStep* UndoStep::findOutermostStep (juce::UndoManager& manager, UndoStep* from)
+UndoStep* UndoStep::findOutermostStep (SongHistory& songHistory, UndoStep* from)
 {
     UndoStep* found = nullptr;
 
     for (auto* step = from; step != nullptr; step = step->outer)
-        if (&step->undoManager == &manager)
+        if (&step->history == &songHistory)
             found = step;
 
     return found;
@@ -361,13 +249,13 @@ UndoStep* UndoStep::findOutermostStep (juce::UndoManager& manager, UndoStep* fro
 
 void UndoStep::tellOutcome (Song& song, const juce::String& asked, const juce::String& made, const juce::String& said)
 {
-    auto* step = findOutermostStep (song.getUndoManager(), current);
+    auto* step = findOutermostStep (song.getHistory(), current);
 
     if (step == nullptr)
         return;
 
     if (step->begun && step->name == asked && made.isNotEmpty())
-        song.getUndoManager().setCurrentTransactionName (made);
+        song.getHistory().renameStep (made);
 
     step->outcome = said;
 }
@@ -382,15 +270,14 @@ Gesture::Gesture (Song& s, const juce::String& name)
     : song (s),
       open (true)
 {
-    auto& undoManager = song.getUndoManager();
-    jassert (! isInGesture (undoManager)); // one at a time for a song
-    Trial::keepOpenTrial (undoManager);
-    settleRedoSteps (undoManager);
-    redoStepsBefore = countRedoSteps (undoManager);
-    noteHistoryMove (undoManager);
-    undoManager.beginNewTransaction (name);
-    getOpenGestures().push_back (&undoManager);
-    Trial::stepBegins (undoManager, this, name);
+    auto& history = song.getHistory();
+    jassert (! isInGesture (history)); // one at a time for a song
+    Trial::keepOpenTrial (history, nullptr);
+    redoStepsBefore = history.countAhead();
+    history.noteMoveByHand();
+    history.beginStep (name);
+    getOpenGestures().push_back (&history);
+    Trial::stepBegins (history, this, name);
 }
 
 Gesture::~Gesture()
@@ -404,18 +291,17 @@ void Gesture::commit()
         return;
 
     auto& gestures = getOpenGestures();
-    auto* undoManager = &song.getUndoManager();
-    gestures.erase (std::remove (gestures.begin(), gestures.end(), undoManager), gestures.end());
+    auto* history = &song.getHistory();
+    gestures.erase (std::remove (gestures.begin(), gestures.end(), history), gestures.end());
     open = false;
 
     // An edit of a song shown in place (a version open) ends what shows it first, so that what waited is a step after it.
-    Trial::stepEnds (*undoManager, this);
+    Trial::stepEnds (*history, this);
 
     // What waited for it, now, in order: each takes it out before it runs, so that one it adds meanwhile waits on.
-    for (auto& waiting = getWaitingChanges(); ! isInGesture (*undoManager);) // until a change begins another gesture
+    for (auto& waiting = getWaitingChanges(); ! isInGesture (*history);) // until a change begins another gesture
     {
-        const auto next =
-            std::find_if (waiting.begin(), waiting.end(), [undoManager] (const auto& each) { return each.undoManager == undoManager; });
+        const auto next = std::find_if (waiting.begin(), waiting.end(), [history] (const auto& each) { return each.history == history; });
 
         if (next == waiting.end())
             break;
@@ -428,7 +314,7 @@ void Gesture::commit()
 
 bool Gesture::isInProgress (Song& song)
 {
-    return isInGesture (song.getUndoManager());
+    return isInGesture (song.getHistory());
 }
 
 void Gesture::whenEnded (Song& song, const void* owner, std::function<void()> change)
@@ -439,7 +325,7 @@ void Gesture::whenEnded (Song& song, const void* owner, std::function<void()> ch
         return;
     }
 
-    getWaitingChanges().push_back ({ &song.getUndoManager(), owner, std::move (change) });
+    getWaitingChanges().push_back ({ &song.getHistory(), owner, std::move (change) });
 }
 
 void Gesture::forget (const void* owner)
@@ -452,7 +338,7 @@ void Gesture::rollBack()
     if (! open)
         return;
 
-    takeBackAlone (song.getUndoManager(), redoStepsBefore);
+    song.getHistory().takeBackOpenStep (redoStepsBefore);
     commit();
 }
 
@@ -463,7 +349,7 @@ Trial::Trial (Song& s, const juce::String& stepName, std::function<void()> keepW
       keepFirst (std::move (keepWhatWasTried))
 {
     // One trial with changes at a time for a history: one tried meanwhile is kept first, as a step beginning would keep it.
-    keepOpenTrial (s.getUndoManager());
+    keepOpenTrial (s);
     getOpenTrials().push_back (this);
 }
 
@@ -472,28 +358,28 @@ Trial::~Trial()
     putBack();
 }
 
-juce::UndoManager* Trial::getUndoManager() const
+SongHistory* Trial::getHistory() const
 {
-    return song != nullptr ? &song->getUndoManager() : nullptr;
+    return song != nullptr ? &song->getHistory() : nullptr;
 }
 
 bool Trial::hasChanges() const
 {
     // Holding the history: with its step. Else begun, and with changes since: a step that began elsewhere meanwhile, while it
     // had none, made it begin again.
-    auto* undoManager = getUndoManager();
+    auto* history = getHistory();
 
     if (holding)
         return open && heldSets > 0;
 
-    return open && begun && undoManager != nullptr && undoManager->getNumActionsInCurrentTransaction() > 0;
+    return open && begun && history != nullptr && history->countChangesInOpenStep() > 0;
 }
 
 void Trial::apply (const std::function<void()>& change, bool fromStart)
 {
-    auto* undoManager = getUndoManager();
+    auto* history = getHistory();
 
-    if (! open || undoManager == nullptr)
+    if (! open || history == nullptr)
         return;
 
     // Holding the history: from the song's own, always, its step undone first; not under a step begun on top of it, nor
@@ -506,8 +392,8 @@ void Trial::apply (const std::function<void()>& change, bool fromStart)
             return;
 
         undoHeld();
-        noteHistoryMove (*undoManager);
-        undoManager->beginNewTransaction (name);
+        history->noteMoveByHand();
+        history->beginStep (name);
         begun = true;
 
         {
@@ -515,14 +401,14 @@ void Trial::apply (const std::function<void()>& change, bool fromStart)
             change();
         }
 
-        heldSets = undoManager->getNumActionsInCurrentTransaction() > 0 ? 1 : 0;
-        heldAt = countUndoSteps (*undoManager);
+        heldSets = history->countChangesInOpenStep() > 0 ? 1 : 0;
+        heldAt = history->countDone();
         return;
     }
 
     if (fromStart && hasChanges())
     {
-        takeBackAlone (*undoManager, redoStepsBefore);
+        history->takeBackOpenStep (redoStepsBefore);
         begun = false;
     }
 
@@ -530,13 +416,12 @@ void Trial::apply (const std::function<void()>& change, bool fromStart)
     {
         // Another trial of the history with changes is kept first, closed, so that each has its own step: begun alongside it,
         // each counted the other's changes as its own, and one kept or put back the other's with its own (2026-11-14).
-        keepOpenTrial (*undoManager, this);
-        settleRedoSteps (*undoManager);
-        redoStepsBefore = countRedoSteps (*undoManager);
-        noteHistoryMove (*undoManager);
-        undoManager->beginNewTransaction (name);
+        keepOpenTrial (*history, this);
+        redoStepsBefore = history->countAhead();
+        history->noteMoveByHand();
+        history->beginStep (name);
         begun = true;
-        stepBegins (*undoManager, this, name);
+        stepBegins (*history, this, name);
     }
 
     const juce::ScopedValueSetter<bool> applyingNow (applying, true);
@@ -545,9 +430,9 @@ void Trial::apply (const std::function<void()>& change, bool fromStart)
 
 void Trial::undoHeld()
 {
-    if (auto* undoManager = getUndoManager())
+    if (auto* history = getHistory())
         for (; heldSets > 0; --heldSets)
-            undoStep (*undoManager);
+            history->undoStep();
 }
 
 void Trial::rename (const juce::String& newName)
@@ -555,7 +440,7 @@ void Trial::rename (const juce::String& newName)
     name = newName;
 
     if (! holding && hasChanges())
-        getUndoManager()->setCurrentTransactionName (name);
+        getHistory()->renameStep (name);
 }
 
 void Trial::keep (const juce::String& keptName)
@@ -565,12 +450,12 @@ void Trial::keep (const juce::String& keptName)
 
     // Holding the history, its step is kept under the name it was given, which no step on top of it can be renamed past.
     if (! holding && hasChanges())
-        getUndoManager()->setCurrentTransactionName (keptName);
+        getHistory()->renameStep (keptName);
 
     close();
 
-    if (auto* undoManager = getUndoManager())
-        stepEnds (*undoManager, this);
+    if (auto* history = getHistory())
+        stepEnds (*history, this);
 }
 
 void Trial::putBack()
@@ -585,12 +470,12 @@ void Trial::putBack()
     }
 
     if (hasChanges())
-        takeBackAlone (*getUndoManager(), redoStepsBefore);
+        getHistory()->takeBackOpenStep (redoStepsBefore);
 
     close();
 
-    if (auto* undoManager = getUndoManager())
-        stepEnds (*undoManager, this);
+    if (auto* history = getHistory())
+        stepEnds (*history, this);
 }
 
 void Trial::close()
@@ -607,8 +492,8 @@ void Trial::close()
 
 int Trial::countStepsOnTop() const
 {
-    auto* undoManager = getUndoManager();
-    return holding && undoManager != nullptr ? juce::jmax (0, countUndoSteps (*undoManager) - heldAt) : 0;
+    auto* history = getHistory();
+    return holding && history != nullptr ? juce::jmax (0, history->countDone() - heldAt) : 0;
 }
 
 void Trial::holdHistory (Holder heldBy)
@@ -620,50 +505,48 @@ void Trial::holdHistory (Holder heldBy)
 
     holder = std::move (heldBy);
     holding = true;
-    auto& undoManager = song->getUndoManager();
-    settleRedoSteps (undoManager);
-    heldRedo = countRedoSteps (undoManager);
+    auto& history = song->getHistory();
+    heldRedo = history.countAhead();
     song->setShowingOther (true); // before the redo steps are done again: what hears it takes the song as it is
 
     // The song's redo steps done again, out of sight, so that its step goes on top of them and putBackHeld() takes everything
-    // back with undos alone (JUCE workaround W56 (docs/juce-workarounds.md)).
+    // back with undos alone: a version kept as a restore keeps them under it, and Undo reaches them (countUndosBack()).
     for (int i = 0; i < heldRedo; ++i)
-        redoStep (undoManager);
+        history.redoStep();
 
-    heldAt = countUndoSteps (undoManager);
+    heldAt = history.countDone();
 }
 
 void Trial::putBackHeld (const std::function<void()>& whileHeld)
 {
-    auto* undoManager = getUndoManager();
+    auto* history = getHistory();
 
-    if (! open || ! holding || undoManager == nullptr)
+    if (! open || ! holding || history == nullptr)
         return;
 
     const juce::ScopedValueSetter<bool> puttingBackNow (puttingBack, true); // what ends meanwhile is no edit
 
     // A trial with changes on top of it (Swap's), put back by its own putBack(), so that it leaves nothing begun.
     for (auto* trial : std::vector<Trial*> (getOpenTrials())) // a copy: putting one back closes it
-        if (isOpenTrial (trial) && trial != this && ! trial->holding && trial->getUndoManager() == undoManager && trial->hasChanges())
+        if (isOpenTrial (trial) && trial != this && ! trial->holding && trial->getHistory() == history && trial->hasChanges())
             trial->putBack();
 
-    // Steps begun on top of it and still open, taken back first (undone: what JUCE holds past the song's redo steps is none
-    // of its own, below); they go on after, on the song's own.
+    // Steps begun on top of it and still open, taken back first (undone, and dropped below); they go on after, on the song's
+    // own.
     const auto goesOn = ! stepsOnTop.empty();
     const auto goesOnAs = stepOnTopName;
 
     for (auto above = countStepsOnTop(); above > 0; --above)
-        undoStep (*undoManager);
+        history->undoStep();
 
     undoHeld();
     const auto ownRedoSteps = heldRedo;
 
     for (; heldRedo > 0; --heldRedo)
-        undoStep (*undoManager);
+        history->undoStep();
 
-    // The song's redo steps as they were: those it had (done again under its step, undone now), JUCE's past them none of its.
-    if (auto* history = findSongHistory (*undoManager))
-        history->staleRedoSteps = juce::jmax (0, countJuceRedoSteps (*undoManager) - ownRedoSteps);
+    // The song's redo steps as they were: those it had (done again under its step, undone now), and none past them.
+    history->dropRedoStepsPast (ownRedoSteps);
 
     if (whileHeld != nullptr)
         whileHeld();
@@ -671,16 +554,17 @@ void Trial::putBackHeld (const std::function<void()>& whileHeld)
     close();
 
     if (goesOn)
-        undoManager->beginNewTransaction (goesOnAs);
+        history->beginStep (goesOnAs);
 }
 
-bool Trial::putBackShowing (juce::UndoManager& undoManager)
+bool Trial::putBackShowing (Song& song)
 {
+    const auto& history = song.getHistory();
     const auto trials = getOpenTrials(); // a copy: putting one back closes it
 
     for (auto* trial : trials)
     {
-        if (! isOpenTrial (trial) || ! trial->holding || trial->getUndoManager() != &undoManager)
+        if (! isOpenTrial (trial) || ! trial->holding || trial->getHistory() != &history)
             continue;
 
         // A copy: the call puts the trial back, which may destroy it. Its owner may refuse (a render has the song): then it
@@ -691,13 +575,13 @@ bool Trial::putBackShowing (juce::UndoManager& undoManager)
             trial->putBack();
     }
 
-    return findHolding (undoManager) == nullptr;
+    return findHolding (history) == nullptr;
 }
 
 bool Trial::makeWayForEdit (Song& song)
 {
-    auto& undoManager = song.getUndoManager();
-    auto* held = findHolding (undoManager);
+    const auto& history = song.getHistory();
+    auto* held = findHolding (history);
 
     if (held == nullptr)
         return true;
@@ -706,41 +590,41 @@ bool Trial::makeWayForEdit (Song& song)
     // kept as a step, where its branch couldn't be made): what asked was told it must be made, so it doesn't go on.
     const auto edited = held->holder.edited;
     const auto made = edited != nullptr && edited (true);
-    return made && findHolding (undoManager) == nullptr;
+    return made && findHolding (history) == nullptr;
 }
 
 bool Trial::isStepOpenOnHeld (const Song& song)
 {
-    const auto* held = findHolding (song.getUndoManager());
+    const auto* held = findHolding (song.getHistory());
     return held != nullptr && ! held->stepsOnTop.empty();
 }
 
 bool Trial::isTrialOnHeld (const Song& song)
 {
-    const auto& undoManager = song.getUndoManager();
+    const auto& history = song.getHistory();
 
-    if (findHolding (undoManager) == nullptr)
+    if (findHolding (history) == nullptr)
         return false;
 
     for (auto* trial : getOpenTrials())
-        if (! trial->holding && trial->getUndoManager() == &undoManager && trial->hasChanges())
+        if (! trial->holding && trial->getHistory() == &history && trial->hasChanges())
             return true;
 
     return false;
 }
 
-Trial* Trial::findHolding (const juce::UndoManager& undoManager)
+Trial* Trial::findHolding (const SongHistory& history)
 {
     for (auto* trial : getOpenTrials())
-        if (trial->holding && trial->getUndoManager() == &undoManager)
+        if (trial->holding && trial->getHistory() == &history)
             return trial;
 
     return nullptr;
 }
 
-void Trial::stepBegins (juce::UndoManager& undoManager, const void* by, const juce::String& stepName)
+void Trial::stepBegins (SongHistory& history, const void* by, const juce::String& stepName)
 {
-    auto* held = findHolding (undoManager);
+    auto* held = findHolding (history);
 
     if (held == nullptr || held->applying)
         return;
@@ -749,17 +633,11 @@ void Trial::stepBegins (juce::UndoManager& undoManager, const void* by, const ju
         held->stepOnTopName = stepName;
 
     held->stepsOnTop.push_back (by);
-
-    // Each step that may come on top of it kept beside the song's own (and the trial's step), so that none of them goes as
-    // they come: JUCE drops steps only as one is performed, never as the limit rises (JUCE workaround W56
-    // (docs/juce-workarounds.md)).
-    if (auto* history = findSongHistory (undoManager))
-        history->keepMoreSteps (juce::jmax (2, 1 + held->countStepsOnTop() + (int) held->stepsOnTop.size()));
 }
 
-void Trial::stepEnds (juce::UndoManager& undoManager, const void* by)
+void Trial::stepEnds (SongHistory& history, const void* by)
 {
-    auto* held = findHolding (undoManager);
+    auto* held = findHolding (history);
 
     if (held == nullptr)
         return;
@@ -784,16 +662,16 @@ void Trial::stepEnds (juce::UndoManager& undoManager, const void* by)
     if (edited != nullptr && edited (false))
         return;
 
-    if (auto* still = findHolding (undoManager))
+    if (auto* still = findHolding (history))
         still->keep (still->name);
 }
 
-void Trial::keepOpenTrial (juce::UndoManager& undoManager)
+void Trial::keepOpenTrial (Song& song)
 {
-    keepOpenTrial (undoManager, nullptr);
+    keepOpenTrial (song.getHistory(), nullptr);
 }
 
-void Trial::keepOpenTrial (juce::UndoManager& undoManager, const Trial* except)
+void Trial::keepOpenTrial (SongHistory& history, const Trial* except)
 {
     const auto trials = getOpenTrials(); // a copy: keeping one closes it
 
@@ -801,7 +679,7 @@ void Trial::keepOpenTrial (juce::UndoManager& undoManager, const Trial* except)
     {
         // One whose keep is under way is kept by it, once. One that holds the history stays: what begins goes on top of it, and
         // is told to it as it ends (stepEnds()).
-        if (! isOpenTrial (trial) || trial == except || trial->getUndoManager() != &undoManager || trial->applying || trial->keepPending
+        if (! isOpenTrial (trial) || trial == except || trial->getHistory() != &history || trial->applying || trial->keepPending
             || trial->holding)
             continue;
 
@@ -824,7 +702,7 @@ void Trial::keepOpenTrial (juce::UndoManager& undoManager, const Trial* except)
 bool Trial::isKeepPending (const Song& song)
 {
     for (auto* trial : getOpenTrials())
-        if (trial->getUndoManager() == &song.getUndoManager() && trial->keepPending)
+        if (trial->getHistory() == &song.getHistory() && trial->keepPending)
             return true;
 
     return false;
@@ -833,7 +711,7 @@ bool Trial::isKeepPending (const Song& song)
 bool Trial::isInProgress (const Song& song)
 {
     for (auto* trial : getOpenTrials())
-        if (trial->getUndoManager() == &song.getUndoManager() && (trial->holding || trial->hasChanges()))
+        if (trial->getHistory() == &song.getHistory() && (trial->holding || trial->hasChanges()))
             return true;
 
     return false;
@@ -842,7 +720,7 @@ bool Trial::isInProgress (const Song& song)
 bool Trial::isTrying (const Song& song)
 {
     for (auto* trial : getOpenTrials())
-        if (trial->getUndoManager() == &song.getUndoManager() && ! trial->holding && trial->hasChanges())
+        if (trial->getHistory() == &song.getHistory() && ! trial->holding && trial->hasChanges())
             return true;
 
     return false;
@@ -850,25 +728,24 @@ bool Trial::isTrying (const Song& song)
 
 //==============================================================================
 RecordingStep::RecordingStep (Song& song, const juce::String& name)
-    : undoManager (song.getUndoManager())
+    : history (song.getHistory())
 {
-    if (! isInGesture (undoManager))
+    if (! isInGesture (history))
     {
-        Trial::keepOpenTrial (undoManager);
-        settleRedoSteps (undoManager);
-        undoManager.beginNewTransaction (name);
+        Trial::keepOpenTrial (history, nullptr);
+        history.beginStep (name);
         begun = true;
 
         // On a song shown in place (a version open), what it records goes on top of what shows it, and is an edit of it as
         // it ends with changes (a branch), as any step's; one that records nothing changed nothing.
-        Trial::stepBegins (undoManager, this, name);
+        Trial::stepBegins (history, this, name);
     }
 }
 
 RecordingStep::~RecordingStep()
 {
     if (begun)
-        Trial::stepEnds (undoManager, this);
+        Trial::stepEnds (history, this);
 }
 
 std::function<void()> withSong (const Selection& selection, std::function<void (Song&)> action)
@@ -889,12 +766,12 @@ std::function<bool()> ifSong (const Selection& selection, std::function<bool (co
     };
 }
 
-std::function<juce::UndoManager*()> undoTargetOf (const Selection& selection)
+std::function<SongHistory*()> undoTargetOf (const Selection& selection)
 {
-    return [&selection]() -> juce::UndoManager*
+    return [&selection]() -> SongHistory*
     {
         auto* song = selection.getSong();
-        return song != nullptr ? &song->getUndoManager() : nullptr;
+        return song != nullptr ? &song->getHistory() : nullptr;
     };
 }
 } // namespace phazite

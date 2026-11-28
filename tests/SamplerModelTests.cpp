@@ -44,7 +44,7 @@ struct Screen
     {
         sampler = song.setInstrument (song.firstTrack, Sampler::typeID);
         REQUIRE (sampler.isValid());
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
     }
 
     phazite::Song& getSong() const { return *phazite::findSong (song.context); }

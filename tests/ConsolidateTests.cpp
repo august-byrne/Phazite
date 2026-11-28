@@ -45,7 +45,7 @@ struct Song
         phazite::setTrackName (song, keys, "Keys");
         phazite::setTrackName (song, bass, "Bass");
         REQUIRE (project->save().wasOk());
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
         setSong (context, &song);
     }
 
@@ -120,7 +120,7 @@ TEST_CASE ("Consolidate joins a track's selected MIDI clips into one, their note
     phazite::trimClipStart (model, second, at (8.0)); // its note at beat 7.5 now plays from 8
     REQUIRE (phazite::getClipRange (model, first) == phazite::BeatRange (at (0.0), at (4.0)));
     REQUIRE (phazite::getClipRange (model, second) == phazite::BeatRange (at (8.0), at (12.0)));
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
 
     auto& selection = getSelection (song.context);
     selection.selectOnly (first);
@@ -169,7 +169,7 @@ TEST_CASE ("Consolidate renders a track's audio clips before its devices into on
     const auto quiet = phazite::test::addAudioClip (model, song.bass, "Sine", sound, 2.0, 1.5);
     phazite::setClipGain (model, quiet, -6.0f);
     phazite::test::addOwnDevice (model, song.bass, phazite::devices::Stereo::typeID, { { "gain", 6.0f } });
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
 
     auto& selection = getSelection (song.context);
     selection.selectOnly (loud);
@@ -220,7 +220,7 @@ TEST_CASE ("With a time range selected across tracks, Consolidate joins what lie
             phazite::test::addMidiNote (model, clip, 60, at (beat), lasting (0.5));
     }
 
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     auto& range = getRangeSelection (song.context);
     range.set ({ at (2.0), at (6.0) }, { song.keys, song.bass });
     song.consolidate();

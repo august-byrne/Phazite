@@ -112,11 +112,11 @@ TEST_CASE ("Song's own areas: a whole copy writes the song's own and its count o
     CHECK (indexOf (schema::MERGING) > indexOf (schema::MASTER));
 
     // An ID made: the count moves on, telling no one (no undo step).
-    const auto steps = song.getUndoManager().getUndoDescriptions().size();
+    const auto steps = song.getHistory().getUndoNames().size();
     const auto next = phazite::getNextID (song);
     CHECK (song.makeID() == next);
     CHECK (phazite::getNextID (song) == next + 1);
-    CHECK (song.getUndoManager().getUndoDescriptions().size() == steps);
+    CHECK (song.getHistory().getUndoNames().size() == steps);
     CHECK (phazite::readID (phazite::test::copyWholeSong (song)[schema::nextID]) == next + 1);
     phazite::test::checkSong (song);
 }
@@ -132,7 +132,7 @@ TEST_CASE ("Song's own areas: a merge waiting set by hand in a song just opened 
     // A song made: its whole copy holds the merge, and a song made from that copy holds it as its own.
     {
         const auto song = phazite::createSong();
-        REQUIRE_FALSE (song->getUndoManager().canUndo());
+        REQUIRE_FALSE (song->getHistory().canUndo());
         phazite::setWaitingMerge (*song, phazite::writeMergingElement (merge));
         const auto made = phazite::makeSong (phazite::test::copyWholeSong (*song));
         REQUIRE (made != nullptr);
@@ -145,7 +145,7 @@ TEST_CASE ("Song's own areas: a merge waiting set by hand in a song just opened 
     REQUIRE (s.getProject().save().wasOk());
     REQUIRE (s.reopenAs (phazite::test::TestSong::Reopening::withoutSaving));
     auto& opened = *phazite::findSong (s.context);
-    REQUIRE_FALSE (opened.getUndoManager().canUndo());
+    REQUIRE_FALSE (opened.getHistory().canUndo());
     phazite::setWaitingMerge (opened, phazite::writeMergingElement (merge));
     REQUIRE (s.getProject().save().wasOk());
     REQUIRE (s.reopenAs (phazite::test::TestSong::Reopening::withoutSaving));
@@ -170,7 +170,7 @@ TEST_CASE ("Song's own areas: the standing undoes by entry: a key set outside th
 {
     const auto song = phazite::createSong();
     phazite::setLastKey (*song, { .root = 1 });
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     const auto base = repeat ('a', schema::versionsBaseDigits);
     const auto firstBranch = repeat ('d', schema::versionsBranchDigits);
 
@@ -482,7 +482,7 @@ TEST_CASE ("Song's own areas, with the tracks': a project opened is the same son
         phazite::toggleLoop (song);
 
         // The merge waiting set by hand, as a song just opened holds one: in a song with nothing to undo (setWaitingMerge()).
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
         phazite::setWaitingMerge (
             song, phazite::writeMergingElement ({ .version = repeat ('a', 64), .head = repeat ('b', 64), .before = repeat ('c', 64) }));
     }

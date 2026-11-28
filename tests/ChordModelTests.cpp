@@ -246,7 +246,7 @@ TEST_CASE ("Removed time keeps one key change where it was, the last in it, as r
     phazite::setLaneKey (song.context, beat (10.0), { 5, Scale::minor }); // F minor, made later, earlier in the range
     phazite::setLaneKey (song.context, beat (20.0), { 0, Scale::major }); // C, after the range
     REQUIRE (phazite::getLaneKeyChanges (song.context).size() == 5);
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
     phazite::test::UndoCheck undo (song.getSong());
 
     undo.check ("Remove Time",
@@ -286,7 +286,7 @@ TEST_CASE ("Delete All Chords takes every chord and the key changes after the so
     Song song;
     CHECK_FALSE (phazite::hasLaneChords (song.context));
     phazite::deleteAllLaneChords (song.context); // nothing to delete: no undo step
-    CHECK_FALSE (song.getSong().getUndoManager().canUndo());
+    CHECK_FALSE (song.getSong().getHistory().canUndo());
 
     phazite::setLaneKey (song.context, beat (0.0), { 2, Scale::minor });
     phazite::applyProgression (song.context, getProgression ("popAnthem"), beats (0.0, 16.0));
@@ -412,7 +412,7 @@ TEST_CASE ("Every edit of the chord lane is one exact undo step, and the walk ba
     const auto clip = phazite::test::addMidiClip (model, track, beats (0.0, 8.0));
     phazite::test::addMidiNote (model, clip, 60, beat (0.0), phazite::BeatDuration::fromBeats (1.0));
     phazite::test::addMidiNote (model, clip, 64, beat (4.0), phazite::BeatDuration::fromBeats (1.0));
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     phazite::test::UndoCheck undo (model);
 
     const auto inStep = [&undo, &model] (const char* name, const std::function<void()>& edit)

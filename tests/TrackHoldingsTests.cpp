@@ -132,7 +132,7 @@ struct Holdings
         REQUIRE (phazite::getSends (song, goneReturn).size() == 1);
         REQUIRE (phazite::getSends (song, audio).size() == 1);
         phazite::test::checkSong (song);
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
     }
 
     const phazite::SongValues& values() const { return *song.getValues(); }
@@ -173,7 +173,7 @@ struct Holdings
                         remove();
                     });
 
-        CHECK (song.getUndoManager().getUndoDescription() == name);
+        CHECK (song.getHistory().getUndoName() == name);
         checkNothingOf (gone);
 
         const auto after = phazite::test::writeSong (song, phazite::test::SongPart::whole);
@@ -205,7 +205,7 @@ struct Holdings
 
         const auto version = phazite::test::copyWholeSong (song);
         phazite::undo (song);
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
         return version;
     }
 };
@@ -331,7 +331,7 @@ struct AliasAcrossTracks
 
         REQUIRE (phazite::getClipTrack (song, alias) == onto);
         REQUIRE (phazite::getAliasClips (song, clip) == std::vector { clip, alias });
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
     }
 
     // A remover, as one named undo step, then Undo and Redo: after it, the clip that stays is no alias any more and holds the
@@ -489,7 +489,7 @@ TEST_CASE ("Track holdings: a merge's choice of a whole track gives it the side'
         phazite::removeSend (h.song, sends[0].id);
     }
 
-    h.song.getUndoManager().clearUndoHistory();
+    h.song.getHistory().clear();
     const auto now = phazite::test::copyWholeSong (h.song);
 
     // The other line's track whole, chosen: a clash only a commit's song from anyone makes (a merge of two of Phazite's
@@ -558,7 +558,7 @@ TEST_CASE ("Track holdings: a merge's choice of the whole master gives it the si
     const ParameterRef chainVolume { chains[0].id, schema::chainVolumeParameter };
     h.s.setMacroValue (masterMacro, 0.25f);
     h.s.modulate (masterMacro, chainVolume, -0.5f);
-    h.song.getUndoManager().clearUndoHistory();
+    h.song.getHistory().clear();
     const phazite::ModulatorPlace inContainer { .onMaster = true, .container = container };
     const auto macros = phazite::getOwnedModulators (h.song, inContainer);
     REQUIRE (macros.size() == masterMacros.size());
@@ -577,7 +577,7 @@ TEST_CASE ("Track holdings: a merge's choice of the whole master gives it the si
 
     REQUIRE (phazite::getOwnedModulators (h.song, inContainer) != macros);
 
-    h.song.getUndoManager().clearUndoHistory();
+    h.song.getHistory().clear();
     const auto now = phazite::test::copyWholeSong (h.song);
     phazite::MergeClash clash;
     clash.line = "Master";

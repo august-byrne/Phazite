@@ -353,7 +353,7 @@ struct Script
         REQUIRE_FALSE (phazite::getTrackIDs (song).empty());
         one = phazite::getTrackIDs (song).front();
         phazite::setTrackName (song, one, "One");
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
 
         setSong (context, &song);
         addModelCommands (registry, context, [this] (std::function<void (bool)> then) { then (project->save().wasOk()); });
@@ -401,7 +401,7 @@ struct Script
         else
             undoCheck->check (id, invoke);
 
-        const auto step = song.getUndoManager().getUndoDescription();
+        const auto step = song.getHistory().getUndoName();
         undoLines.add (id + ": " + (step.isEmpty() ? juce::String ("(nothing to undo)") : step));
         snapshot (id);
         commandsRun.addIfNotAlreadyThere (id);
@@ -1183,7 +1183,7 @@ TEST_CASE ("Every command of the whole window that changes the song, run once th
     REQUIRE (phazite::hasAudioClips (song, { audio }));
     phazite::renderMissingClipAudio (song); // as inside each check below
     dispatchPendingMessages();
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     dispatchPendingMessages();
 
     phazite::test::UndoCheck check (context);

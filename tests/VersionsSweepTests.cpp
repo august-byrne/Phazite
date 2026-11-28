@@ -221,7 +221,7 @@ TEST_CASE ("The sweep keeps the song before a merge that waits, in the open song
     // Set by hand, as a song just opened holds one: in a song with nothing to undo (VersionHistory.h: setWaitingMerge()).
     const auto setMerge = [&s] (const juce::ValueTree& element)
     {
-        s.song->getUndoManager().clearUndoHistory();
+        s.song->getHistory().clear();
         phazite::setWaitingMerge (*s.song, element);
     };
 

@@ -133,7 +133,7 @@ struct SynthSong
     {
         track = phazite::ensureTracks (*song, 1).front();
         synth = phazite::test::addOwnDevice (*song, track, phazite::devices::Synth::typeID);
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     phazite::Song::Ptr song = phazite::createSong();
@@ -197,7 +197,7 @@ TEST_CASE ("Song values' MIDI links: each edit through the model tells the links
     phazite::test::checkSong (song);
 
     // A link the song holds made again as it is, and a controller unlinked that has no link: no change, nothing told, no step.
-    const auto steps = song.getUndoManager().getUndoDescriptions().size();
+    const auto steps = song.getHistory().getUndoNames().size();
     const auto same = w.hear (
         [&]
         {
@@ -208,7 +208,7 @@ TEST_CASE ("Song values' MIDI links: each edit through the model tells the links
     CHECK (same.told.links == 0);
     CHECK (same.project == 0);
     CHECK (same.versions == 0);
-    CHECK (song.getUndoManager().getUndoDescriptions().size() == steps);
+    CHECK (song.getHistory().getUndoNames().size() == steps);
 }
 
 TEST_CASE ("Song values' MIDI links: another area's change tells nothing of the links, nor its Undo and its Redo")
@@ -255,7 +255,7 @@ TEST_CASE ("Song values' MIDI links: links set equal to those the song holds mak
 
     auto& values = *song.getValues();
     const auto held = values.midiLinks.get();
-    const auto steps = song.getUndoManager().getUndoDescriptions().size();
+    const auto steps = song.getHistory().getUndoNames().size();
     Told told;
     values.addListener (&told);
 
@@ -268,7 +268,7 @@ TEST_CASE ("Song values' MIDI links: links set equal to those the song holds mak
         values.setMidiLinks (song, alike);
     }
 
-    CHECK (song.getUndoManager().getUndoDescriptions().size() == steps);
+    CHECK (song.getHistory().getUndoNames().size() == steps);
     CHECK (told.links == 0);
     CHECK (values.midiLinks.get().isSameAs (held));
     values.removeListener (&told);
@@ -282,7 +282,7 @@ TEST_CASE ("Song values' MIDI links: the MIDILINKS its first link makes goes wit
     const auto synth = t.setInstrument (t.firstTrack, phazite::devices::Synth::typeID);
     const auto other = t.addTrack ("Other");
     const auto bus = t.addBus ("Bus", { other });
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
     const ParameterRef cutoff { synth, "cutoff" }, resonance { synth, "resonance" };
 

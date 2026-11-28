@@ -84,7 +84,7 @@ TrackValue held (const phazite::Song& song, TrackID id)
 // The name of the step a change made last.
 juce::String lastStep (phazite::Song& song)
 {
-    return song.getUndoManager().getUndoDescription();
+    return song.getHistory().getUndoName();
 }
 
 // A track's lanes as its copy must show them: each of the original's devices' parameters named by the copy's device in its
@@ -148,7 +148,7 @@ TEST_CASE ("Track writers: the setters write nothing for what the song holds, re
 {
     phazite::test::TestSong s;
     auto& song = *phazite::findSong (s.context);
-    auto& undo = song.getUndoManager();
+    auto& undo = song.getHistory();
     const auto track = s.firstTrack;
     const auto folder = phazite::addTrackAtEnd (song, true, nullptr);
     const auto inner = phazite::addTrackAtEnd (song, true, nullptr);
@@ -164,7 +164,7 @@ TEST_CASE ("Track writers: the setters write nothing for what the song holds, re
         CHECK_FALSE (phazite::setTrackPlace (song, inner, folder, 0));
         phazite::setChannelVolume (song, track, phazite::getChannelVolume (song, track));
         phazite::setChannelPan (song, track, phazite::getChannelPan (song, track));
-        CHECK (undo.getNumActionsInCurrentTransaction() == 0);
+        CHECK (undo.countChangesInOpenStep() == 0);
     }
 
     // (b) What the song can't hold: refused, nothing written.
@@ -189,11 +189,11 @@ TEST_CASE ("Track writers: the setters write nothing for what the song holds, re
 
         CHECK_FALSE (phazite::eraseTrack (song, phazite::getMasterID (song)));
         CHECK_FALSE (phazite::setTrackListOrder (song, folder, { track }));
-        CHECK (undo.getNumActionsInCurrentTransaction() == 0);
+        CHECK (undo.countChangesInOpenStep() == 0);
     }
 
     // (c) Outside the history: written, no action.
-    undo.clearUndoHistory();
+    undo.clear();
 
     {
         const phazite::Song::OutsideHistory outside (song);
@@ -758,7 +758,7 @@ TEST_CASE ("Track writers: a track moved to where it is makes no undo step, in a
         CHECK_FALSE (phazite::setTrackPlace (song, a, bus, 0));
         CHECK_FALSE (phazite::setTrackPlace (song, b, bus, 1));
         CHECK_FALSE (phazite::setTrackPlace (song, c, {}, 0));
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 
     CHECK (undo.getNumSteps() == steps);
@@ -788,7 +788,7 @@ TEST_CASE ("Track writers: the master set whole, tracks ensured, a track's outpu
         value.id = {};
         value.volume = -3.0f;
         CHECK_FALSE (phazite::setTrack (song, value));
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 
     // Tracks ensured: as many as asked for, the first kept, in one step; none more where there are as many.
@@ -826,7 +826,7 @@ TEST_CASE ("Track writers: the master set whole, tracks ensured, a track's outpu
         const phazite::Key key { .root = 2, .scale = phazite::Scale::dorian };
         const phazite::UndoStep step (song, "Master Key");
         phazite::setTrackKey (song, master, key);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
         CHECK (held (song, master) == before);
         CHECK (phazite::getLastKey (song) == key);
     }

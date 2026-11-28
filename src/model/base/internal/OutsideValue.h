@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A value of the song's that is never in its undo history: view state and how the song plays, written outside it alone, as a
 // device's window place (DevicesOutside.h), which no step holds, no Undo puts back and no step may write. Unlike an area
-// (ValueArea.h), it knows no undo manager at all, so that nothing can put it in a step: set() moves it to its next value and
+// (ValueArea.h), it knows no undo history at all, so that nothing can put it in a step: set() moves it to its next value and
 // tells its listeners, whatever step is open. A value type as an area's: copyable, its copies cheap, and the same as another
 // without a look inside where it says so (a member isSameAs()), else by ==; setting the same value is nothing.
 //

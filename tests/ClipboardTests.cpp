@@ -46,7 +46,7 @@ struct Song
         volume = phazite::getVolume (context, tracks[0]).getRef();
         phazite::addAutomationPoint (context, volume, { BeatPosition::fromBeats (1.0), 0.2f });
         phazite::addAutomationPoint (context, volume, { BeatPosition::fromBeats (3.0), 0.8f });
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
     }
 
     ~Song() { setSong (context, nullptr); }
@@ -103,7 +103,7 @@ TEST_CASE ("Copied clips paste at the playhead on the selected track, as copies,
     // Copying changes nothing in the song.
     selection.selectOnly (song.clip);
     REQUIRE (song.registry.invoke ("edit.copy"));
-    CHECK_FALSE (song.getSong().getUndoManager().canUndo());
+    CHECK_FALSE (song.getSong().getHistory().canUndo());
     CHECK (song.isEnabled ("edit.paste"));
 
     selection.selectOnly (song.tracks[1]);
@@ -138,7 +138,7 @@ TEST_CASE ("Clips copied from more tracks than there are below the selected one 
     REQUIRE (reverb.isValid());
     const auto second = phazite::insertMidiClip (song.getSong(), song.tracks[1], { at (0.0), at (2.0) }, nullptr);
     REQUIRE (second.isValid());
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
     auto& selection = getSelection (song.context);
     selection.selectOnly (song.clip);
     selection.addToSelection (second);
@@ -177,7 +177,7 @@ TEST_CASE ("Cut clips paste back onto their own track with the automation that w
     auto& selection = getSelection (song.context);
     const auto later = phazite::insertMidiClip (song.getSong(), song.tracks[0], { at (10.0), at (14.0) }, nullptr);
     REQUIRE (later.isValid());
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
 
     selection.selectOnly (song.clip);
     REQUIRE (song.registry.invoke ("edit.cut"));
@@ -231,7 +231,7 @@ TEST_CASE ("Copied notes paste at the playhead in the clip the piano roll shows 
     const auto from = song.clip;
     const auto to = phazite::insertMidiClip (song.getSong(), song.tracks[1], { at (8.0), at (12.0) }, nullptr);
     REQUIRE (to.isValid());
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
 
     songSelection.setNoteClips ({ from });
     songSelection.selectNotes (phazite::getRefs (phazite::getClipNotes (song.getSong(), from)));
@@ -283,7 +283,7 @@ TEST_CASE ("Tracks added for pasted clips go after the last track, outside any f
     const auto reverb = phazite::insertReturnTrack (document, "Reverb", nullptr);
     const auto second = phazite::insertMidiClip (document, song.tracks[1], { at (0.0), at (2.0) }, nullptr);
     REQUIRE (phazite::getParentFolder (document, song.tracks[1]) == folder);
-    document.getUndoManager().clearUndoHistory();
+    document.getHistory().clear();
 
     auto& selection = getSelection (song.context);
     selection.selectOnly (song.clip);
@@ -313,7 +313,7 @@ TEST_CASE ("With a folder or a return selected, Paste puts clips from the first 
     const auto folder = phazite::insertFolder (document, song.tracks[0], nullptr);
     phazite::moveTracksTo (document, { song.tracks[1] }, folder, phazite::TrackDrop::into);
     const auto reverb = phazite::insertReturnTrack (document, "Reverb", nullptr);
-    document.getUndoManager().clearUndoHistory();
+    document.getHistory().clear();
 
     auto& selection = getSelection (song.context);
     selection.selectOnly (song.clip);
@@ -356,7 +356,7 @@ TEST_CASE ("Pasted clips go to the next track below that holds their kind, or to
         phazite::importFile (document, audioTrack, phazite::test::writeSound (temp.folder.getChildFile ("Loop.wav"), 1.0), at (0.0));
     REQUIRE (phazite::isAudioClip (document, audio));
     phazite::insertMidiClip (document, song.tracks[1], { at (0.0), at (2.0) }, nullptr); // notes there too
-    document.getUndoManager().clearUndoHistory();
+    document.getHistory().clear();
     auto& selection = getSelection (song.context);
     phazite::test::UndoCheck undo (document);
 
@@ -399,7 +399,7 @@ TEST_CASE ("A linked clip pastes as a copy of its own, with its notes, which an 
     const auto linked = phazite::copyClips (song.getSong(), { song.clip }, true);
     REQUIRE (linked.size() == 1);
     REQUIRE (phazite::hasAliases (song.getSong(), linked));
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
 
     auto& selection = getSelection (song.context);
     selection.selectOnly (linked.front());
@@ -432,7 +432,7 @@ TEST_CASE ("An audio clip pastes with its file and the part of it it plays")
     const auto file = phazite::test::writeSound (temp.folder.getChildFile ("Take.wav"), 4.0);
     const auto take = phazite::test::addAudioClip (song.getSong(), song.tracks[0], "Take", file, 6.0, 1.5, 0.5); // beats 12 to 15
     REQUIRE (take.isValid());
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
 
     auto& selection = getSelection (song.context);
     selection.selectOnly (take);
@@ -525,7 +525,7 @@ TEST_CASE ("A time range across two tracks pastes on both, each with its own tra
     const auto pan = phazite::getPan (song.context, song.tracks[1]).getRef();
     phazite::addAutomationPoint (song.context, pan, { BeatPosition::fromBeats (1.0), 0.0f });
     phazite::addAutomationPoint (song.context, pan, { BeatPosition::fromBeats (3.0), 1.0f });
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
     const auto panAt = [&song, pan] (double beat)
     {
         return phazite::getAutomationPositions (song.context, pan, { BeatPosition::fromBeats (beat), BeatPosition::fromBeats (beat) }, 1)
@@ -568,7 +568,7 @@ TEST_CASE ("Clips copied from a track that has gone since paste on the selected 
     const auto third = phazite::ensureTracks (song.getSong(), 3).back();
     const auto gone = phazite::insertMidiClip (song.getSong(), third, { at (0.0), at (2.0) }, nullptr);
     REQUIRE (gone.isValid());
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
     auto& selection = getSelection (song.context);
     selection.selectOnly (gone);
     REQUIRE (song.registry.invoke ("edit.copy"));
@@ -613,7 +613,7 @@ TEST_CASE ("Paste and Duplicate name their step for the notes made where some wo
     phazite::addSelectionCommands (song.registry, getSelection (song.context), getRangeSelection (song.context));
     REQUIRE (phazite::insertMidiClip (song.getSong(), song.tracks[0], { at (4.0), at (8.0) }, nullptr).isValid());
     phazite::addNote (song.getSong(), song.clip, 67, at (3.0), lasting (0.5), 80);
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
     (void) phazite::takeCommandOutcome();
 
     auto& songSelection = song.context.getSongSelection();

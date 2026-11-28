@@ -45,7 +45,7 @@ struct Mix
         // A compressor on the bass, which can listen to the kick.
         compressor = addCompressor (bass);
 
-        s.getUndoManager().clearUndoHistory();
+        s.getHistory().clear();
         setSong (context, song.get());
     }
 

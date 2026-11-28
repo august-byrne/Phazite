@@ -151,7 +151,7 @@ struct SectionsSong
     {
         verse = phazite::insertSection (*song, at (0.0), { .name = "Verse", .length = lasting (16.0), .role = "verse" });
         chorus = phazite::insertSection (*song, at (16.0), { .name = "Chorus", .length = lasting (8.0), .role = "chorus" });
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     phazite::Song::Ptr song = phazite::createSong();
@@ -246,7 +246,7 @@ TEST_CASE ("Song values' sections: each edit through the model tells the section
 
     // A section given the name or the colour it has, and one that isn't there renamed: no change, nothing told, no step.
     phazite::undo (song);
-    const auto steps = song.getUndoManager().getUndoDescriptions().size();
+    const auto steps = song.getHistory().getUndoNames().size();
     const auto same = w.hear (
         [&]
         {
@@ -258,7 +258,7 @@ TEST_CASE ("Song values' sections: each edit through the model tells the section
     CHECK (same.told.sections == 0);
     CHECK (same.project == 0);
     CHECK (same.versions == 0);
-    CHECK (song.getUndoManager().getUndoDescriptions().size() == steps);
+    CHECK (song.getHistory().getUndoNames().size() == steps);
 }
 
 TEST_CASE ("Song values' sections: another area's change tells nothing of the sections, nor its Undo and its Redo")
@@ -298,7 +298,7 @@ TEST_CASE ("Song values' sections: sections set equal to those the song holds ma
     auto& song = *s.song;
     auto& values = *song.getValues();
     const auto held = values.sections.get();
-    const auto steps = song.getUndoManager().getUndoDescriptions().size();
+    const auto steps = song.getHistory().getUndoNames().size();
     Told told;
     values.addListener (&told);
 
@@ -311,7 +311,7 @@ TEST_CASE ("Song values' sections: sections set equal to those the song holds ma
         values.setSections (song, alike);
     }
 
-    CHECK (song.getUndoManager().getUndoDescriptions().size() == steps);
+    CHECK (song.getHistory().getUndoNames().size() == steps);
     CHECK (told.sections == 0);
     CHECK (values.sections.get().isSameAs (held));
     values.removeListener (&told);
@@ -325,7 +325,7 @@ TEST_CASE ("Song values' sections: the SECTIONS its first section makes goes wit
     const auto track = t.firstTrack;
     REQUIRE (t.addMidiClip (track, 0.0, 8.0).isValid());
     REQUIRE (t.addMidiClip (track, 16.0, 8.0).isValid());
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     const auto edit = [&song, &undo] (const juce::String& name, const std::function<void()>& change)

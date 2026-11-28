@@ -1014,7 +1014,7 @@ TEST_CASE ("Song values' modulation: a set equal to what the song holds makes no
         CHECK_FALSE (phazite::setAllModulation (song, phazite::getModulationValue (song)));
         CHECK_FALSE (phazite::setModulatorOrder (song, { .track = track }, { lfo, macro }));
         s.setMacroValue (macro, 0.0f);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 
     CHECK (told.calls == 0);

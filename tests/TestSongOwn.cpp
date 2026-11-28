@@ -105,7 +105,7 @@ void changeWaitingMerge (Song& song, const juce::Identifier& property, const juc
 
     // Set by hand in a song with nothing to undo (setWaitingMerge()), its history let go first, as one opened from such a file
     // has none.
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     setWaitingMerge (song, merging);
 }
 } // namespace phazite::test

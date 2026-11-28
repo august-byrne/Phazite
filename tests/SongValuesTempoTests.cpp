@@ -185,7 +185,7 @@ TEST_CASE ("Song values' tempo map: a map set equal to the one the song holds ma
     phazite::addTempoChange (song, at (8.0), 140.0);
     auto& values = *song.getValues();
     const auto held = values.tempoMap.get();
-    const auto steps = song.getUndoManager().getUndoDescriptions().size();
+    const auto steps = song.getHistory().getUndoNames().size();
     Told told;
     values.addListener (&told);
 
@@ -199,7 +199,7 @@ TEST_CASE ("Song values' tempo map: a map set equal to the one the song holds ma
         values.setTempoMap (song, alike);
     }
 
-    CHECK (song.getUndoManager().getUndoDescriptions().size() == steps);
+    CHECK (song.getHistory().getUndoNames().size() == steps);
     CHECK (told.tempo == 0);
     CHECK (values.tempoMap.get().isSameAs (held));
     values.removeListener (&told);

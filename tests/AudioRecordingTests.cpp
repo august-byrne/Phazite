@@ -90,14 +90,14 @@ TEST_CASE ("A track's input lists the device's inputs, alone and in pairs, is on
     phazite::setTrackInput (context, track, "1+2");
     CHECK (phazite::getTrackInput (context, track) == juce::String ("1+2"));
     CHECK (phazite::getLastInput (context) == juce::String ("1+2"));
-    CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Change Input"));
+    CHECK (song->getHistory().getUndoName() == juce::String ("Change Input"));
     phazite::setArmed (context, track, true);
     CHECK (phazite::isArmed (context, track));
     CHECK (phazite::getArmedTracks (context) == std::vector { track });
     CHECK (phazite::getInputMonitoring (context, track) == phazite::InputMonitoring::whileArmed);
     phazite::setInputMonitoring (context, track, phazite::InputMonitoring::never);
     CHECK (phazite::getInputMonitoring (context, track) == phazite::InputMonitoring::never);
-    CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Change Input Monitoring"));
+    CHECK (song->getHistory().getUndoName() == juce::String ("Change Input Monitoring"));
 
     // Undoing the input leaves the track without one, and disarmed; arming is no undo step and isn't saved.
     phazite::undo (*song);
@@ -136,7 +136,7 @@ struct EngineStudio
         phazite::setInputMonitoring (song.context, song.firstTrack, phazite::InputMonitoring::never);
         phazite::setArmed (song.context, song.firstTrack, true);
         REQUIRE (phazite::isArmed (song.context, song.firstTrack));
-        song.context.getUndoManager()->clearUndoHistory();
+        song.context.getSongHistory()->clear();
     }
 
     bool isRecording() const { return song.commands.find ("transport.record")->isTicked(); }
@@ -175,7 +175,7 @@ TEST_CASE ("What comes into an armed track's input while recording becomes a cli
     EngineStudio studio;
     phazite::movePlayhead (studio.song.context, phazite::BeatPosition::fromBeats (0.5)); // between beats
     studio.record (2.2);
-    CHECK (studio.song.context.getUndoManager()->getUndoDescription() == juce::String ("Record"));
+    CHECK (studio.song.context.getSongHistory()->getUndoName() == juce::String ("Record"));
 
     const auto clips = phazite::getClips (studio.song.context, studio.song.firstTrack);
     REQUIRE (clips.size() == 1);
@@ -438,7 +438,7 @@ TEST_CASE ("A write that fails while a control is held keeps the take, a Record 
     REQUIRE (clips.size() == 1);
     const auto file = phazite::getClipFile (song, clips[0].id);
     CHECK (file.existsAsFile());
-    CHECK (context.getUndoManager()->getUndoDescription() == juce::String ("Record"));
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
 
     // Undo takes back the take alone.
     phazite::undo (song);
@@ -514,7 +514,7 @@ TEST_CASE ("A write that fails during a take, as on a full drive, stops recordin
     // The session sees the write fail, and stops: the take kept as Stop keeps it, in a Record step, and the user told.
     REQUIRE (phazite::test::dispatchMessagesUntil ([&studio] { return ! studio.isRecording(); }));
     CHECK_FALSE (phazite::isPlaying (context));
-    CHECK (context.getUndoManager()->getUndoDescription() == juce::String ("Record"));
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
     REQUIRE (problems.size() == 1);
     CHECK (problems[0].startsWith ("Recording stopped: Phazite couldn't write the recording to the drive"));
 
@@ -567,7 +567,7 @@ TEST_CASE ("An audio device that starts again at another rate during a take ends
     host.prepare (44100.0, EnginePlayback::blockSize, 2, EnginePlayback::blockSize);
     CHECK_FALSE (studio.isRecording());
     CHECK_FALSE (phazite::isPlaying (context));
-    CHECK (context.getUndoManager()->getUndoDescription() == juce::String ("Record"));
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Record"));
     REQUIRE (problems.size() == 1);
     CHECK (problems[0].startsWith ("Recording stopped: The audio device started again at 44.1 kHz, not at the 48 kHz"));
 
@@ -588,7 +588,7 @@ TEST_CASE ("A track armed while recording waits for Stop, after the playhead is 
     const auto second = studio.song.addTrack ("Second");
     phazite::setTrackInput (studio.song.context, second, "2");
     phazite::setInputMonitoring (studio.song.context, second, phazite::InputMonitoring::never);
-    studio.song.context.getUndoManager()->clearUndoHistory();
+    studio.song.context.getSongHistory()->clear();
 
     studio.song.run ("transport.record");
     REQUIRE (studio.isRecording());
@@ -634,7 +634,7 @@ TEST_CASE ("Recording round a looped range of any length makes takes of one clip
 
     phazite::setClipTake (studio.song.context, clips[0].id, 1);
     CHECK (phazite::getClipTakes (studio.song.context, clips[0].id).playing == 1);
-    CHECK (studio.song.context.getUndoManager()->getUndoDescription() == juce::String ("Choose Take"));
+    CHECK (studio.song.context.getSongHistory()->getUndoName() == juce::String ("Choose Take"));
 }
 
 TEST_CASE ("Recorded from before a looped range, a take keeps its first time round whole, the part before the range a clip of its own")
@@ -978,7 +978,7 @@ TEST_CASE ("Punched in, only what falls in the looped range is kept, in place of
     phazite::loopBeatRange (*phazite::findSong (studio.song.context), 4.0, 8.0); // from 2 s to 4 s
     phazite::setPunchOn (studio.song.context, true);
     REQUIRE (phazite::canPunch (studio.song.context));
-    studio.song.context.getUndoManager()->clearUndoHistory();
+    studio.song.context.getSongHistory()->clear();
 
     studio.record (4.8);
     CHECK (phazite::isLoopOn (studio.song.context)); // the take didn't loop, and the loop is as it was
@@ -1175,7 +1175,7 @@ TEST_CASE ("An input recorded on a new track adds a track called Audio after the
     auto& context = song.context;
     auto& selection = getSelection (context);
     selection.selectOnly (song.firstTrack);
-    song.context.getUndoManager()->clearUndoHistory();
+    song.context.getSongHistory()->clear();
 
     const auto track = phazite::addTrackForInput (context, "1+2");
     REQUIRE (track.isValid());
@@ -1187,7 +1187,7 @@ TEST_CASE ("An input recorded on a new track adds a track called Audio after the
     CHECK (phazite::getLastInput (context) == juce::String ("1+2"));
     CHECK (phazite::isArmed (context, track));
     CHECK (selection.getTracks() == std::vector { track });
-    CHECK (context.getUndoManager()->getUndoDescription() == juce::String ("Add Audio Track"));
+    CHECK (context.getSongHistory()->getUndoName() == juce::String ("Add Audio Track"));
     CHECK (phazite::describeRecordTargets (context) == juce::String ("Audio (In 1+2)"));
 
     // The next is called Audio 2; an input the device doesn't have adds none.

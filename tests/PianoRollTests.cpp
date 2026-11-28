@@ -32,7 +32,7 @@ struct PianoRollScreen
     PianoRollScreen()
     {
         tracks = phazite::ensureTracks (song, 2);
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
 
         phazite::ui::addTimelineCommands (registry, [this] { return &pianoRoll; });
         pianoRoll.addCommands (registry);
@@ -881,7 +881,7 @@ TEST_CASE ("Escape during a drag takes back all it did, and otherwise is the com
     mouse.pause();
     CHECK (screen.get (note).start.inBeats() == doctest::Approx (startBefore));
     CHECK (phazite::describeUndo (&screen.song) == juce::String ("Undo Add Note"));
-    CHECK_FALSE (screen.song.getUndoManager().canRedo());
+    CHECK_FALSE (screen.song.getHistory().canRedo());
 
     // A note a press added goes with Escape before the mouse goes up.
     mouse.press (screen.at (5.1));
@@ -1172,7 +1172,7 @@ TEST_CASE ("With Snap on, a move takes notes by the grid's steps from where they
     const auto offGrid = 1.0 + step * 0.3; // as a note played live is
     phazite::moveNote (screen.context, first, beats (offGrid), pitch);
     phazite::test::dispatchPendingMessages();
-    screen.song.getUndoManager().clearUndoHistory();
+    screen.song.getHistory().clear();
     mouse.click (screen.middleOf (first));
     mouse.click (screen.middleOf (second), juce::ModifierKeys::shiftModifier);
     REQUIRE (screen.getSelected().size() == 2);
@@ -1309,7 +1309,7 @@ TEST_CASE ("Notes that a split or a trim left outside a clip aren't shown, selec
     screen.select (right);
     screen.pianoRoll.zoomTo ({ beats (4.0), beats (8.0) });
     screen.pianoRoll.setActive (true);
-    screen.song.getUndoManager().clearUndoHistory();
+    screen.song.getHistory().clear();
 
     // What the clip holds, by where each note starts in the song, in that order.
     const auto sameStarts = [&screen, right] (std::vector<double> expected)

@@ -502,7 +502,7 @@ std::unique_ptr<SongExport> startExport (Song& song, const juce::File& file, con
 {
     // The song's own: another shown for a while (a version open) goes first, as a save sends it. It goes but while a render
     // has the song, during which no export starts.
-    [[maybe_unused]] const auto own = Trial::putBackShowing (song.getUndoManager());
+    [[maybe_unused]] const auto own = Trial::putBackShowing (song);
     jassert (own);
 
     if (settings.stems)

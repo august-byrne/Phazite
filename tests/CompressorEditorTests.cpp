@@ -51,7 +51,7 @@ struct Song
         compressor = phazite::test::addOwnDevice (*song, tracks[1], Compressor::typeID);
         REQUIRE (compressor.isValid());
         phazite::getSession (context)->update();
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { phazite::setSong (context, nullptr); }
@@ -684,7 +684,7 @@ TEST_CASE ("Shaping transients, the compressor's history shows its gain up and d
 {
     Song song;
     phazite::setSidechainSource (song.context, song.compressor, song.getTrack (0));
-    song.song->getUndoManager().clearUndoHistory();
+    song.song->getHistory().clear();
     phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
     auto& history = editor.getHistory();
@@ -988,7 +988,7 @@ TEST_CASE ("Five notches of the wheel on the Look-Ahead are one undo step and on
 
     // A value set by hand already: the first adds the device's values, a plan of its own (PerformanceGateTests.cpp).
     song.getDevice().getParameter ("attack").setValue (20.0f);
-    song.song->getUndoManager().clearUndoHistory();
+    song.song->getHistory().clear();
     phazite::test::PlanCounter plans (song.context);
     plans.take();
     phazite::test::UndoCheck undo (*song.song);

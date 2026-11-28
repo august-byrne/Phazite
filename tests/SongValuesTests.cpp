@@ -136,7 +136,7 @@ struct Kept
         phazite::addNote (*song, clip, 60, phazite::test::at (1.0), phazite::test::lasting (1.0), 100);
         phazite::addNote (*song, clip, 64, phazite::test::at (2.0), phazite::test::lasting (1.0), 90);
         phazite::addControl (*song, clip, phazite::test::at (0.5), ControlKind::controller, 64, 127);
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
         song->getValues()->addListener (&told);
     }
 
@@ -1070,7 +1070,7 @@ TEST_CASE ("Song values: every clip of a song by its ID, its track's list and it
 TEST_CASE ("Song values: the song's clips as an area of the song's, changed in a step and taken back and forth whole")
 {
     auto song = phazite::createSong();
-    phazite::ValueArea<phazite::SongClips> area (song->getUndoManager(), {});
+    phazite::ValueArea<phazite::SongClips> area (song->getHistory(), {});
     const auto start = area.get();
 
     {

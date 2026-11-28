@@ -12,6 +12,7 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/base/internal/SongOwnArea.h"
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/TracksArea.h"
@@ -525,9 +526,9 @@ int ProjectContext::getSongVersion() const noexcept
     return impl->songWatcher->getVersion();
 }
 
-juce::UndoManager* ProjectContext::getUndoManager() const noexcept
+SongHistory* ProjectContext::getSongHistory() const noexcept
 {
-    return impl->song != nullptr ? &impl->song->getUndoManager() : nullptr;
+    return impl->song != nullptr ? &impl->song->getHistory() : nullptr;
 }
 
 SongSelection& ProjectContext::getSongSelection() noexcept

@@ -131,10 +131,11 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   step's other areas may not be back yet.
 
 `tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, window modules
-and classes below the UI, undo steps begun outside the undo code or in the UI, include loops in the model and the
-services, `internal/` headers included in the UI, source files outside an area's folder, includes and CMake source paths
-that name no file exactly, Tracktion Engine, threads ended by force, immer's headers included outside the
-model, and colours, font sizes and corner radii written
+and classes below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the
+song's history named in the UI, include loops in the model and the services, `internal/` headers included in the UI,
+source files outside an area's folder, includes and CMake source paths that name no file exactly, Tracktion Engine,
+threads ended by force, immer's headers included outside the model, `juce::UndoManager` or `juce::UndoableAction` named
+in `src/` (the song's undo history is Phazite's own, `SongHistory`), and colours, font sizes and corner radii written
 as literals in the UI rather than taken from the design tokens. It compares each count with its budget in
 `tools/architecture-budget.txt`, where every budget is 0 but the literals', the count there was when that rule came,
 which only falls; every count must equal its budget. CI and the pre-commit hook run it; run

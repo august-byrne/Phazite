@@ -53,7 +53,7 @@ struct Devices
         inside = TestPlugin::add (open, track);
         container = phazite::groupIntoContainer (open, { inside });
         REQUIRE (container.isValid());
-        open.getUndoManager().clearUndoHistory();
+        open.getHistory().clear();
 
         TestPlugin::setGain (open, plugin, 0.25f);
         TestPlugin::setGain (open, inside, 0.5f);
@@ -87,11 +87,11 @@ TEST_CASE ("A save stores the plug-ins' settings, programs and values moved by a
 
     const phazite::ParameterRef gain { devices.plugin, TestPlugin::gainID };
     phazite::addPoint (song, gain, { phazite::BeatPosition(), 0.8f, 0.0f });
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::getSession (devices.song.context)->update(); // a plan that moves it
 
     REQUIRE (devices.song.getProject().save().wasOk());
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
 
     // Its settings and its program, and the one in the container's settings.
     const auto element = devices.findState (devices.plugin);
@@ -143,14 +143,14 @@ TEST_CASE ("Storing a plug-in's, or a track's plug-ins' states, writes them into
 
     // One plug-in: its own settings alone.
     plugins.store (devices.plugin);
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     CHECK (storedGain (devices.plugin) == doctest::Approx (0.25f));
 
     // A track's: those in its containers too.
     TestPlugin::setGain (song, devices.plugin, 0.75f);
     TestPlugin::setGain (song, devices.inside, 0.6f);
     plugins.storeTrack (devices.track);
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     CHECK (storedGain (devices.plugin) == doctest::Approx (0.75f));
     CHECK (storedGain (devices.inside) == doctest::Approx (0.6f));
 
@@ -158,14 +158,14 @@ TEST_CASE ("Storing a plug-in's, or a track's plug-ins' states, writes them into
     TestPlugin::setGain (song, devices.plugin, 0.1f);
     TestPlugin::setGain (song, devices.inside, 0.2f);
     song.storeDeviceStates (devices.track.getRaw());
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     CHECK (storedGain (devices.plugin) == doctest::Approx (0.1f));
     CHECK (storedGain (devices.inside) == doctest::Approx (0.2f));
 
     // And every device's.
     TestPlugin::setGain (song, devices.plugin, 0.3f);
     plugins.storeAll();
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     CHECK (storedGain (devices.plugin) == doctest::Approx (0.3f));
 }
 
@@ -173,7 +173,7 @@ TEST_CASE ("Duplicates, containers and presets take devices' states as they are,
 {
     Devices devices;
     auto& song = devices.getSong();
-    auto& undoManager = song.getUndoManager();
+    auto& history = song.getHistory();
     const auto pluginID = devices.plugin;
     const auto storedGain = [&devices, pluginID] { return getStoredGain (devices.findState (pluginID)[schema::pluginState].toString()); };
 
@@ -191,7 +191,7 @@ TEST_CASE ("Duplicates, containers and presets take devices' states as they are,
     }
 
     phazite::undo (song);
-    CHECK_FALSE (undoManager.canUndo());
+    CHECK_FALSE (history.canUndo());
     CHECK (phazite::getTrackIDs (song).size() == 1);
     CHECK (storedGain() == doctest::Approx (0.75f));
 
@@ -203,7 +203,7 @@ TEST_CASE ("Duplicates, containers and presets take devices' states as they are,
     }
 
     phazite::undo (song);
-    CHECK_FALSE (undoManager.canUndo());
+    CHECK_FALSE (history.canUndo());
     CHECK_FALSE (phazite::findContainerOf (song, pluginID).isValid());
     CHECK (storedGain() == doctest::Approx (0.6f));
 
@@ -214,7 +214,7 @@ TEST_CASE ("Duplicates, containers and presets take devices' states as they are,
     TestPlugin::setGain (song, pluginID, 0.3f);
     phazite::makeTrackPreset (song, devices.track);
     CHECK (storedGain() == doctest::Approx (0.3f));
-    CHECK_FALSE (undoManager.canUndo());
+    CHECK_FALSE (history.canUndo());
 }
 
 TEST_CASE ("A folder ungrouped, or deleted, stores its bus's plug-ins' states first, so that its Undo brings them back as they were")
@@ -236,7 +236,7 @@ TEST_CASE ("A folder ungrouped, or deleted, stores its bus's plug-ins' states fi
         REQUIRE (plugin.isValid());
     }
 
-    open.getUndoManager().clearUndoHistory();
+    open.getHistory().clear();
     session->update();
     REQUIRE (phazite::findPluginInstance (open, plugin) != nullptr);
 

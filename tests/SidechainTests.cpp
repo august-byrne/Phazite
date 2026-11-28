@@ -116,12 +116,12 @@ TEST_CASE ("Picking a sidechain's source is one undo step, and deleting the sour
     Song song;
     auto& model = *song.song;
     const auto ducker = song.add (song.bass, TestSidechain::typeID);
-    auto& undoManager = model.getUndoManager();
+    auto& history = model.getHistory();
     CHECK_FALSE (phazite::getSidechainSource (model, ducker).isValid());
 
     phazite::setSidechainSource (model, ducker, song.kick);
     CHECK (phazite::getSidechainSource (model, ducker) == song.kick);
-    CHECK (undoManager.getUndoDescription() == juce::String ("Sidechain from Kick"));
+    CHECK (history.getUndoName() == juce::String ("Sidechain from Kick"));
 
     // Its own track would make a loop, so nothing changes.
     phazite::setSidechainSource (model, ducker, song.bass);
@@ -129,7 +129,7 @@ TEST_CASE ("Picking a sidechain's source is one undo step, and deleting the sour
 
     phazite::setSidechainSource (model, ducker, TrackID());
     CHECK_FALSE (phazite::getSidechainSource (model, ducker).isValid());
-    CHECK (undoManager.getUndoDescription() == juce::String ("Turn Sidechain Off"));
+    CHECK (history.getUndoName() == juce::String ("Turn Sidechain Off"));
     phazite::undo (model);
     CHECK (phazite::getSidechainSource (model, ducker) == song.kick);
 
@@ -220,7 +220,7 @@ TEST_CASE ("A bus can be a sidechain's key, but not for a device on a track in i
 
     phazite::setSidechainSource (model, ducker, drums);
     CHECK (phazite::getSidechainSource (model, ducker) == drums);
-    CHECK (model.getUndoManager().getUndoDescription() == juce::String ("Sidechain from Drums"));
+    CHECK (model.getHistory().getUndoName() == juce::String ("Sidechain from Drums"));
     CHECK (phazite::describeSidechainSource (model, ducker).name == juce::String ("Drums"));
 
     // A plain folder only scales its tracks, with no sound of its own to hear: made one, the bus's listeners hear the sound
@@ -353,7 +353,7 @@ TEST_CASE ("Phazite's compressor ducks under the key chosen for it, set up to du
     // On the bass, from the kick: it pumps, from -14 dB, 14 dB down, in 1 ms, held 120 ms from the hit and back in a straight
     // line over 80 ms; the key whole, as the kick plays no drum sampler; its curve as it was, for when it compresses.
     const auto compressor = song.addCompressor (song.bass);
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     phazite::setSidechainSource (model, compressor, song.kick);
     CHECK (valueOf (compressor, "mode") == doctest::Approx (duckMode));
 
@@ -366,7 +366,7 @@ TEST_CASE ("Phazite's compressor ducks under the key chosen for it, set up to du
     }
 
     CHECK (valueOf (compressor, "point2X") == doctest::Approx (phazite::devices::curves::axisForDecibels (-18.0f)).epsilon (1.0e-5));
-    CHECK (model.getUndoManager().getUndoDescription() == juce::String ("Sidechain from Kick"));
+    CHECK (model.getHistory().getUndoName() == juce::String ("Sidechain from Kick"));
 
     // One step: undo puts back the source, the mode and the settings.
     phazite::undo (model);
@@ -501,12 +501,12 @@ TEST_CASE ("Phazite's vocoder plays the track its sidechain listens to as its ca
     const auto carrier = [&model, vocoder]
     { return juce::roundToInt (phazite::getValueSetByHand (model, phazite::ParameterRef { vocoder, "carrier" })); };
     REQUIRE (carrier() == (int) phazite::devices::Vocoder::Carrier::buzz);
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
 
     phazite::setSidechainSource (model, vocoder, song.keys);
     CHECK (phazite::getSidechainSource (model, vocoder) == song.keys);
     CHECK (carrier() == (int) phazite::devices::Vocoder::Carrier::track);
-    CHECK (model.getUndoManager().getUndoDescription() == juce::String ("Sidechain from Keys"));
+    CHECK (model.getHistory().getUndoName() == juce::String ("Sidechain from Keys"));
 
     // One step: undo puts back the buzz with the source. Listening to none again leaves its carrier as it is.
     phazite::undo (model);
@@ -526,7 +526,7 @@ TEST_CASE ("Phazite's multiband, as it was made, starts ducking its lows when it
     { return phazite::getValueSetByHand (model, phazite::ParameterRef { device, id }); };
     const auto multiband = phazite::test::addOwnDevice (model, song.bass, Multiband::typeID);
     REQUIRE (multiband.isValid());
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     phazite::setSidechainSource (model, multiband, song.kick);
 
     // Its low band hears the key, through the compressor's ducking curve (8:1 over -30 dB), quick to grip; the other bands as
@@ -541,7 +541,7 @@ TEST_CASE ("Phazite's multiband, as it was made, starts ducking its lows when it
     CHECK (valueOf (multiband, "midKey") == doctest::Approx (0.0f));
     CHECK (valueOf (multiband, "masterKey") == doctest::Approx (0.0f));
     CHECK (valueOf (multiband, "midPoint2X") == doctest::Approx (phazite::devices::curves::axisForDecibels (0.0f)));
-    CHECK (model.getUndoManager().getUndoDescription() == juce::String ("Sidechain from Kick"));
+    CHECK (model.getHistory().getUndoName() == juce::String ("Sidechain from Kick"));
 
     // One step: undo puts back both the source and the settings.
     phazite::undo (model);
@@ -564,7 +564,7 @@ TEST_CASE ("Duck Under puts a compressor on a track, ducking under another, as o
 {
     Song song;
     auto& model = *song.song;
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     const auto compressor = phazite::duckUnder (model, song.bass, song.kick);
     REQUIRE (compressor.isValid());
     CHECK (phazite::getDeviceChannel (model, compressor) == song.bass);
@@ -573,7 +573,7 @@ TEST_CASE ("Duck Under puts a compressor on a track, ducking under another, as o
            == doctest::Approx ((float) phazite::devices::Compressor::Mode::duck)); // its Duck mode, as it is set up to duck
     CHECK (phazite::getValueSetByHand (model, phazite::ParameterRef { compressor, "attack" }) == doctest::Approx (1.0f));
     CHECK (phazite::hearsSidechain (model, compressor));
-    CHECK (model.getUndoManager().getUndoDescription() == juce::String ("Duck Bass Under Kick"));
+    CHECK (model.getHistory().getUndoName() == juce::String ("Duck Bass Under Kick"));
 
     phazite::undo (model);
     CHECK (phazite::getDevices (model, song.bass).empty());

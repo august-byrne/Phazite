@@ -64,7 +64,7 @@ struct Song
         phazite::setSong (context, song.get());
         phazite::chooseInstrument (context, a, find ("phaziteSynth"));
         phazite::addEffect (context, a, find ("phaziteCompressor"));
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { phazite::setSong (context, nullptr); }
@@ -170,7 +170,7 @@ TEST_CASE ("Lanes show under the track whose device they are, as view state with
     CHECK (lanesOf (context, a) == std::vector { song.makeup(), song.volume() });
     CHECK (phazite::getAutomationLanes (context, a)[0].height == phazite::AutomationLane::defaultHeight);
     CHECK (lanesOf (context, song.b).empty());
-    CHECK_FALSE (song.song->getUndoManager().canUndo());
+    CHECK_FALSE (song.song->getHistory().canUndo());
 
     phazite::setAutomationLaneHeight (context, song.makeup(), 1000);
     CHECK (phazite::getAutomationLanes (context, a)[0].height == phazite::AutomationLane::maxHeight);
@@ -186,7 +186,7 @@ TEST_CASE ("Lanes show under the track whose device they are, as view state with
     // A lane of a device that is gone doesn't show, and a parameter that isn't there gets none.
     const auto makeup = song.makeup();
     phazite::showAutomationLane (context, makeup);
-    CHECK_FALSE (song.song->getUndoManager().canUndo()); // none of it was an undo step
+    CHECK_FALSE (song.song->getHistory().canUndo()); // none of it was an undo step
     phazite::removeDevice (context, makeup.device);
     CHECK (lanesOf (context, a).empty());
     CHECK_FALSE (phazite::showAutomationLane (context, makeup).isValid());
@@ -217,7 +217,7 @@ TEST_CASE ("Automation never hides: every automated parameter has a lane, which 
     phazite::showAutomationLane (context, volume);
     phazite::addAutomationPoint (context, makeup, { beats (4), 0.25f });
     CHECK (lanesOf (context, a) == std::vector { volume, makeup });
-    song.song->getUndoManager().clearUndoHistory();
+    song.song->getHistory().clear();
 
     // A lane collapses and expands where it is; showing it expands it too. None of it is an undo step.
     phazite::setAutomationLaneCollapsed (context, makeup, true);
@@ -232,7 +232,7 @@ TEST_CASE ("Automation never hides: every automated parameter has a lane, which 
     CHECK_FALSE (phazite::getAutomationLanes (context, a)[1].collapsed);
     phazite::setAutomationLanesCollapsed (context, a, false);
     CHECK_FALSE (phazite::getAutomationLanes (context, a)[0].collapsed);
-    CHECK_FALSE (song.song->getUndoManager().canUndo());
+    CHECK_FALSE (song.song->getHistory().canUndo());
 
     // Removing a lane with automation deletes the automation, as one step that brings both back.
     phazite::removeAutomationLane (context, makeup);
@@ -282,7 +282,7 @@ TEST_CASE ("A lane shown or removed leaves the undo history's clips and sends wh
     CHECK (clipsOf() == std::vector { first });
     phazite::undo (*song.song);
     CHECK (clipsOf().empty());
-    CHECK_FALSE (song.song->getUndoManager().canUndo());
+    CHECK_FALSE (song.song->getHistory().canUndo());
 
     // A lane shown while the steps are undone doesn't move them either.
     phazite::showAutomationLane (context, song.makeup());
@@ -457,7 +457,7 @@ TEST_CASE ("Write modes are each track's, the song's, and changing one is no und
     CHECK (phazite::getAutomationMode (context, b) == AutomationMode::read);
     CHECK (phazite::test::getTrackProperty (*song.song, a, phazite::schema::trackAutomationMode).toString() == juce::String ("touch"));
     CHECK (phazite::isWritingAutomation (*song.song));
-    CHECK_FALSE (song.song->getUndoManager().canUndo());
+    CHECK_FALSE (song.song->getHistory().canUndo());
 
     // The commands set the selected tracks' modes.
     phazite::CommandRegistry registry;
@@ -723,7 +723,7 @@ TEST_CASE ("A control turned moves its curve's one point, the song's too, in the
     Song song;
     auto& context = song.context;
     phazite::addAutomationPoint (context, song.volume(), { beats (2), 0.5f });
-    song.song->getUndoManager().clearUndoHistory();
+    song.song->getHistory().clear();
 
     auto volume = phazite::getVolume (context, song.a);
     volume.beginGesture();
@@ -1217,7 +1217,7 @@ int countActionsOf (phazite::test::UndoCheck& undo, phazite::Song& song, const c
                 {
                     const phazite::UndoStep step (song, name);
                     change();
-                    actions = song.getUndoManager().getNumActionsInCurrentTransaction();
+                    actions = song.getHistory().countChangesInOpenStep();
                 });
     return actions;
 }
@@ -1294,7 +1294,7 @@ TEST_CASE ("Automation's point edits give the song's curves one value for each e
                     {
                         const phazite::UndoStep step (model, name);
                         change();
-                        actions = model.getUndoManager().getNumActionsInCurrentTransaction();
+                        actions = model.getHistory().countChangesInOpenStep();
                     });
     };
 
@@ -1434,7 +1434,7 @@ TEST_CASE ("Selected points stay selected, the same points' keys, through every 
         phazite::addPoint (model, makeup, { beats (i * 2.0), 0.2f + (float) i * 0.1f });
 
     phazite::addPoint (model, volume, { beats (2), 0.5f });
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     phazite::test::UndoCheck undo (model);
 
     const auto selected = [&]
@@ -1529,7 +1529,7 @@ TEST_CASE ("A point made after an Undo never takes the undone point's key, and a
     const auto makeup = song.makeup();
     auto& selection = phazite::getSelection (song.context);
     phazite::addPoint (model, makeup, { beats (0), 0.2f });
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
 
     const auto selected = [&selection]
     {
@@ -1592,7 +1592,7 @@ TEST_CASE ("Bending several points gives each its bend in the order given, the c
     auto& model = *song.song;
     const auto makeup = song.makeup();
     addPoints (model, makeup, { { beats (0), 0.2f }, { beats (2), 0.4f, 0.25f }, { beats (4), 0.6f }, { beats (6), 0.8f } });
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     phazite::test::UndoCheck undo (model);
     const auto keys = phazite::getPointKeys (model, makeup);
 
@@ -1636,7 +1636,7 @@ TEST_CASE ("Automation's time edits, copies and points added together give their
                      { beats (6), 0.2f },
                      { beats (16), 0.2f } });
         addPoints (model, volume, { { beats (0), 0.5f } });
-        model.getUndoManager().clearUndoHistory();
+        model.getHistory().clear();
         phazite::test::UndoCheck undo (model);
 
         // Edges at 1, 7 (where it was) and 9, 15 (where it lands), each a point and one just before it; what was in it moved
@@ -1660,7 +1660,7 @@ TEST_CASE ("Automation's time edits, copies and points added together give their
     {
         addPoints (model, makeup, { { beats (0), 0.2f }, { beats (16), 0.2f } });
         addPoints (model, volume, { { beats (0), 0.5f } });
-        model.getUndoManager().clearUndoHistory();
+        model.getHistory().clear();
         phazite::test::UndoCheck undo (model);
 
         // Copied from 2 to 6, pasted 8 later: edges at 10 and 14, what was between them gone, the copy's points from 10.
@@ -1685,7 +1685,7 @@ TEST_CASE ("Automation's time edits, copies and points added together give their
         addPoints (model, makeup,
                    { { beats (0), 0.2f }, { beats (4), 0.2f }, { beats (5), 0.8f }, { beats (6), 0.4f }, { beats (10), 0.4f } });
         addPoints (model, volume, { { beats (0), 0.5f }, { beats (12), 0.5f } });
-        model.getUndoManager().clearUndoHistory();
+        model.getHistory().clear();
         phazite::test::UndoCheck undo (model);
         auto& selection = phazite::getSelection (song.context);
         phazite::selectPoints (selection, makeup, { 0, 4 });
@@ -1713,7 +1713,7 @@ TEST_CASE ("Automation's time edits, copies and points added together give their
     {
         addPoints (model, makeup, { { beats (0), 0.2f }, { beats (4), 0.2f }, { beats (5), 0.6f }, { beats (8), 0.6f } });
         addPoints (model, volume, { { beats (0), 0.5f } });
-        model.getUndoManager().clearUndoHistory();
+        model.getHistory().clear();
         phazite::test::UndoCheck undo (model);
 
         // A point at each beat and one just before it, at the line's value there: four on each curve.
@@ -1738,7 +1738,7 @@ TEST_CASE ("Automation's time edits, copies and points added together give their
     {
         addPoints (model, makeup, { { beats (0), 0.2f }, { beats (2), 0.3f }, { beats (4), 0.4f }, { beats (6), 0.5f } });
         addPoints (model, volume, { { beats (3), 0.5f } });
-        model.getUndoManager().clearUndoHistory();
+        model.getHistory().clear();
         phazite::test::UndoCheck undo (model);
 
         CHECK (countActionsOf (undo, model, "Remove Points", [&] { phazite::removeAutomationPointsIn (model, { beats (2), beats (6) }); })
@@ -1750,7 +1750,7 @@ TEST_CASE ("Automation's time edits, copies and points added together give their
     SUBCASE ("Points added to several curves together, one made")
     {
         addPoints (model, makeup, { { beats (0), 0.2f }, { beats (4), 0.2f } });
-        model.getUndoManager().clearUndoHistory();
+        model.getHistory().clear();
         phazite::test::UndoCheck undo (model);
 
         // Each parameter's in the order given, its first point's place among them; two at one beat a jump, in their order.
@@ -1776,7 +1776,7 @@ TEST_CASE ("Automation's time edits, copies and points added together give their
                      { beats (4), 0.3f },
                      { beats (5), 0.5f },
                      { beats (8), 0.1f } });
-        model.getUndoManager().clearUndoHistory();
+        model.getHistory().clear();
         phazite::test::UndoCheck undo (model);
         const auto keys = phazite::getPointKeys (model, makeup);
 
@@ -1816,7 +1816,7 @@ TEST_CASE ("A whole curve set, taken out, renamed and put in order by its parame
     const auto panOfB = phazite::getPan (song.context, song.b).getRef();
     addPoints (model, makeup, { { beats (0), 0.2f }, { beats (2), 0.4f, 0.25f }, { beats (4), 0.6f } });
     addPoints (model, volume, { { beats (0), 0.5f } });
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     phazite::test::UndoCheck undo (model);
     CurvesTold told (model);
     auto& selection = phazite::getSelection (song.context);
@@ -1990,7 +1990,7 @@ TEST_CASE ("A duplicated track and a duplicated chain give their copies their or
     addPoints (model, makeup, { { beats (0), 0.2f }, { beats (2), 0.4f, 0.25f } });
     addPoints (model, volume, { { beats (1), 0.5f } });
     addPoints (model, volumeOfB, { { beats (3), 0.7f } });
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     phazite::test::UndoCheck undo (model);
 
     std::vector<phazite::TrackID> copies;

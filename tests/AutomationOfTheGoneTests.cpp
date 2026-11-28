@@ -150,7 +150,7 @@ struct Automated
 
         REQUIRE (phazite::getCurveKeys (song) == getAll());
         phazite::test::checkSong (song);
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
     }
 
     // Every parameter automated, in the order their curves were made.
@@ -209,7 +209,7 @@ struct Automated
             phazite::test::UndoCheck undo (s.context);
             undo.check (name, remove);
             CHECK (undo.getNumSteps() == 1);
-            CHECK (song.getUndoManager().getUndoDescription() == name);
+            CHECK (song.getHistory().getUndoName() == name);
             checkGone();
 
             undo.stepBackOrForth ("Undo", [&song] { phazite::undo (song); });
@@ -247,7 +247,7 @@ struct Automated
 
         const auto version = phazite::test::copyWholeSong (song);
         phazite::undo (song);
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
         return version;
     }
 
@@ -299,7 +299,7 @@ TEST_CASE ("Automation of the gone: a chain removed takes its curves and its dev
 {
     Automated a;
     REQUIRE (phazite::addChain (a.s.context, a.container).isValid());
-    a.getSong().getUndoManager().clearUndoHistory();
+    a.getSong().getHistory().clear();
     a.checkRemoval ("Remove Chain", [&a] { phazite::removeChain (a.s.context, a.chain); }, { a.chainVolume, a.delayMix });
     CHECK (phazite::getChains (a.getSong(), a.container).size() == 1);
 }
@@ -389,12 +389,12 @@ TEST_CASE ("Automation of the gone: a bus folder ungrouped takes the modulations
     };
 
     checkThere();
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     phazite::test::UndoCheck undo (a.s.context);
     undo.check ("Ungroup Folder", a.inStep ("Ungroup Folder", [&a] { phazite::ungroupFolder (a.getSong(), a.bus); }));
     CHECK (undo.getNumSteps() == 1);
-    CHECK (song.getUndoManager().getUndoDescription() == "Ungroup Folder");
+    CHECK (song.getHistory().getUndoName() == "Ungroup Folder");
     checkGone();
 
     undo.stepBackOrForth ("Undo", [&song] { phazite::undo (song); });
@@ -538,6 +538,6 @@ TEST_CASE ("Automation of the gone: what names nothing taken away again finds no
     }
 
     CHECK (phazite::getCurvesValue (song).isSameAs (after));
-    CHECK (song.getUndoManager().getUndoDescription() == "Bring Back"); // no step of its own: it changed nothing
+    CHECK (song.getHistory().getUndoName() == "Bring Back"); // no step of its own: it changed nothing
     phazite::test::checkSong (song);
 }

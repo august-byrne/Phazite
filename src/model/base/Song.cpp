@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Song.h"
+#include "internal/SongHistory.h"
 #include "internal/SongValues.h"
 
 #include <atomic>
@@ -24,10 +25,30 @@ int Song::getUndoSteps()
 
 Song::~Song()
 {
-    values = nullptr; // its areas' tellers, before the history their areas hold actions in
+    values = nullptr; // its areas' tellers, before the history their areas hold changes in
 
     if (ownCacheFolder != juce::File())
         ownCacheFolder.deleteRecursively();
+}
+
+SongHistory& Song::getHistory() noexcept
+{
+    return *history;
+}
+
+const SongHistory& Song::getHistory() const noexcept
+{
+    return *history;
+}
+
+void Song::addHistoryListener (HistoryListener* listener)
+{
+    history->addListener (listener);
+}
+
+void Song::removeHistoryListener (HistoryListener* listener)
+{
+    history->removeListener (listener);
 }
 
 void Song::setCacheFolder (const juce::File& folder)
@@ -110,10 +131,9 @@ void Song::setShowingOther (bool showing)
 
     showingOther = showing;
 
-    // The step that shows the other, and one begun on top of it (an edit, which may be taken back), kept beside every step of
-    // its own, so that neither takes one of them away as it begins; more as more begin on top of it (Trial::stepBegins()). JUCE drops steps only as one is performed, never as the
-    // limit falls (JUCE workaround W56 (docs/juce-workarounds.md)).
-    undoManager.keepMoreSteps (showing ? 2 : 0);
+    // The history drops none of its steps while it shows the other, so that neither the step that shows it nor the steps
+    // begun on top of it take one of the song's own away (Trial::holdHistory()).
+    history->pauseDropping (showing);
 }
 
 Song::OutsideHistory::OutsideHistory (Song& s)

@@ -8,6 +8,7 @@
 #include "internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
@@ -16,7 +17,10 @@
 #include "model/transport/internal/Playback.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <memory>
 #include <set>
+#include <utility>
 #include <vector>
 
 namespace phazite
@@ -63,13 +67,13 @@ std::vector<TrackID> RangeSelection::getTracks() const
 
 namespace
 {
-    // RangeSelection::setInUndoStep()'s part of an undo step: performed or redone, it sets the range; undone, it puts
-    // back the range there was. It holds the range weakly, since a range can go before its song's undo history does
-    // (tests declare the range after the song).
-    class SetRange : public juce::UndoableAction
+    // RangeSelection::setInUndoStep()'s part of an undo step: redone, it sets the range again; undone, it puts back the range
+    // there was. It holds the range weakly, since a range can go before its song's undo history does (tests declare the
+    // range after the song).
+    class RangeChange final : public SongHistory::Change
     {
     public:
-        SetRange (RangeSelection& selection, BeatRange newRange, const std::vector<TrackID>& newTracks)
+        RangeChange (RangeSelection& selection, BeatRange newRange, const std::vector<TrackID>& newTracks)
             : target (&selection),
               before (selection.getRange()),
               after (newRange),
@@ -78,28 +82,38 @@ namespace
         {
         }
 
-        bool perform() override { return apply (after, tracksAfter); }
-        bool undo() override { return apply (before, tracksBefore); }
+        void putBack() override { apply (before, tracksBefore); }
+        void putForward() override { apply (after, tracksAfter); }
+
+        std::size_t getSizeInBytes() const noexcept override
+        {
+            return sizeof (*this) + (tracksBefore.capacity() + tracksAfter.capacity()) * sizeof (TrackID);
+        }
 
     private:
         juce::WeakReference<RangeSelection> target;
-        BeatRange before, after;
-        std::vector<TrackID> tracksBefore, tracksAfter;
+        BeatRange before {}, after {};
+        std::vector<TrackID> tracksBefore {}, tracksAfter {};
 
-        // Always true: JUCE stops undoing a step at an action that fails, and clears the undo history.
-        bool apply (BeatRange newRange, const std::vector<TrackID>& ids)
+        void apply (BeatRange newRange, const std::vector<TrackID>& ids)
         {
             if (auto* selection = target.get())
                 selection->set (newRange, ids);
-
-            return true;
         }
     };
 } // namespace
 
 void RangeSelection::setInUndoStep (Song& song, BeatRange newRange, const std::vector<TrackID>& newTracks)
 {
-    song.getUndoManager().perform (new SetRange (*this, newRange, newTracks)); // the undo manager owns it
+    auto& history = song.getHistory();
+    jassert (! history.isMoving()); // nothing changes the song while an undo or a redo is under way
+
+    if (history.isMoving())
+        return;
+
+    auto change = std::make_unique<RangeChange> (*this, newRange, newTracks);
+    change->putForward();
+    history.record (std::move (change));
 }
 
 //==============================================================================

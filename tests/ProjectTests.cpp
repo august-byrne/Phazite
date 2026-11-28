@@ -487,7 +487,7 @@ TEST_CASE ("The tests' changes that no undo step makes leave the project unsaved
     phazite::test::changeSongInStep (song);
     REQUIRE (project->save().wasOk());
     REQUIRE_FALSE (project->hasUnsavedChanges());
-    const auto steps = song.getUndoManager().getUndoDescriptions();
+    const auto steps = song.getHistory().getUndoNames();
     const auto undoAndRedo = [&song]
     {
         phazite::undo (song);
@@ -496,7 +496,7 @@ TEST_CASE ("The tests' changes that no undo step makes leave the project unsaved
 
     phazite::test::changeOutsideHistory (song);
     CHECK (project->hasUnsavedChanges());
-    CHECK (song.getUndoManager().getUndoDescriptions() == steps);
+    CHECK (song.getHistory().getUndoNames() == steps);
     undoAndRedo();
     CHECK (project->hasUnsavedChanges());
     REQUIRE (project->save().wasOk());
@@ -504,7 +504,7 @@ TEST_CASE ("The tests' changes that no undo step makes leave the project unsaved
 
     phazite::test::setKeptOutsideHistory (song, 4);
     CHECK (project->hasUnsavedChanges());
-    CHECK (song.getUndoManager().getUndoDescriptions() == steps);
+    CHECK (song.getHistory().getUndoNames() == steps);
     undoAndRedo();
     CHECK (phazite::test::getKeptOutsideHistory (song) == 4);
     CHECK (project->hasUnsavedChanges());
@@ -779,7 +779,7 @@ TEST_CASE ("A project's first save moves it to a folder of its own, where it goe
     const auto clip = phazite::importFile (song, track, kick, beats (0.0));
     REQUIRE (phazite::isAudioClip (song, clip));
     REQUIRE (phazite::getClipFile (song, clip).isAChildOf (project->getAudioFolder()));
-    REQUIRE (song.getUndoManager().canUndo());
+    REQUIRE (song.getHistory().canUndo());
     REQUIRE (project->autosave().wasOk());
     REQUIRE (phazite::Project::getAutosaveFile (oldFile).existsAsFile());
 
@@ -806,7 +806,7 @@ TEST_CASE ("A project's first save moves it to a folder of its own, where it goe
     CHECK (project->getFile() == newFile);
     CHECK (newFile.existsAsFile());
     CHECK_FALSE (project->hasUnsavedChanges());
-    CHECK (song.getUndoManager().canUndo());
+    CHECK (song.getHistory().canUndo());
 
     // The clip plays the new folder's copy of its audio. The old folder stays, for its owner to delete once the project
     // has closed, without the autosave, whose changes are saved now.
@@ -939,10 +939,10 @@ TEST_CASE ("A new project opens from its first save with what it starts with, wi
     // It is opened from its save: nothing of what was added is an undo step or, once the message loop has run, an unsaved
     // change.
     CHECK (project->getFile().existsAsFile());
-    CHECK_FALSE (project->getSong().getUndoManager().canUndo());
+    CHECK_FALSE (project->getSong().getHistory().canUndo());
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (project->hasUnsavedChanges());
-    CHECK_FALSE (project->getSong().getUndoManager().canUndo());
+    CHECK_FALSE (project->getSong().getHistory().canUndo());
 }
 
 TEST_CASE ("A project with MIDI clips and an alias opens without unsaved changes")
@@ -1205,9 +1205,9 @@ TEST_CASE ("Only a change to what the project holds is an unsaved change, made w
     CHECK_FALSE (project->hasUnsavedChanges());
 
     // And a change to what the song holds made without an undo step: the key new tracks get (Notes.h: setLastKey()).
-    const auto undoSteps = song.getUndoManager().getUndoDescriptions();
+    const auto undoSteps = song.getHistory().getUndoNames();
     phazite::setLastKey (song, phazite::Key { 3, phazite::Scale::minor });
-    REQUIRE (song.getUndoManager().getUndoDescriptions() == undoSteps);
+    REQUIRE (song.getHistory().getUndoNames() == undoSteps);
     CHECK (project->hasUnsavedChanges());
 }
 
@@ -1905,7 +1905,7 @@ TEST_CASE ("A write mode, the master's too, is an unsaved change without an undo
     phazite::setAutomationMode (song, master, phazite::AutomationMode::latch);
     phazite::test::dispatchPendingMessages();
     CHECK (project->hasUnsavedChanges());
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     CHECK (phazite::isWritingAutomation (song));
 }
 
@@ -1928,11 +1928,11 @@ TEST_CASE ("View settings are saved, but changing them isn't an unsaved change")
 
     // Without undo steps, so that the view settings below can be seen to make none. The save stores the plug-in's
     // settings, but is no undo step.
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::dispatchPendingMessages();
     REQUIRE (project->save().wasOk());
     REQUIRE_FALSE (project->hasUnsavedChanges());
-    REQUIRE_FALSE (song.getUndoManager().canUndo());
+    REQUIRE_FALSE (song.getHistory().canUndo());
 
     // Every view setting: tracks' heights (one shown so short that it collapses), a collapsed folder, a pinned track, drum
     // mode and rows, both editors' grids, which gives the piano roll's its element, and where a device's window was (as the
@@ -1953,7 +1953,7 @@ TEST_CASE ("View settings are saved, but changing them isn't an unsaved change")
 
     // No unsaved change, nothing to undo, and nothing for autosave to write.
     CHECK_FALSE (project->hasUnsavedChanges());
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     REQUIRE (project->autosave().wasOk());
     CHECK_FALSE (phazite::Project::getAutosaveFile (project->getFile()).exists());
 
@@ -1971,7 +1971,7 @@ TEST_CASE ("View settings are saved, but changing them isn't an unsaved change")
 
     // Saved and opened again, they are all there.
     REQUIRE (project->save().wasOk());
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     const auto file = project->getFile();
     project = nullptr;
     project = openProject (file);
@@ -2073,17 +2073,17 @@ TEST_CASE ("Saving stores plug-ins' own settings, without an undo step")
 
     // Saved without undo steps.
     REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return phazite::getPluginsLoading (song).isEmpty(); })); // in its helper
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     REQUIRE (project->save().wasOk());
     REQUIRE_FALSE (project->hasUnsavedChanges());
-    REQUIRE_FALSE (song.getUndoManager().canUndo());
+    REQUIRE_FALSE (song.getHistory().canUndo());
 
     // Its gain turned in its window: it is an unsaved change. Saved, it is in the project, with nothing to undo and nothing
     // unsaved.
     TestPlugin::setGain (song, plugin, 0.25f);
     CHECK (phazite::test::dispatchMessagesUntil ([&project] { return project->hasUnsavedChanges(); })); // as its helper tells
     REQUIRE (project->save().wasOk());
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     CHECK_FALSE (project->hasUnsavedChanges());
 
     // Nor do autosave and saving a copy add an undo step.
@@ -2094,7 +2094,7 @@ TEST_CASE ("Saving stores plug-ins' own settings, without an undo step")
     juce::String error;
     const auto copy = project->saveCopyAs (temp.folder, "Copy", error);
     REQUIRE (copy.existsAsFile());
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
 
     // Opened again, the project plays the gain it was saved with, and the copy the one it had then.
     const auto file = project->getFile();

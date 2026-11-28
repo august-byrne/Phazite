@@ -43,7 +43,7 @@ struct Song
         const auto imported = phazite::importFiles (context, { file.getFullPathName() }, b, beat (0.0));
         REQUIRE (imported.size() == 1);
         audio = imported[0];
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { setSong (context, nullptr); }
@@ -175,7 +175,7 @@ TEST_CASE ("A reversed clip plays the same part of its audio, backwards, where i
     // The clip plays the file from half a second in, for two and a half seconds.
     phazite::trimClipStart (context, song.audio, beat (1.0));
     phazite::trimClipEnd (context, song.audio, beat (6.0));
-    song.song->getUndoManager().clearUndoHistory();
+    song.song->getHistory().clear();
 
     phazite::setClipReversed (context, song.audio, true);
     CHECK (song.get().reversed);
@@ -210,7 +210,7 @@ TEST_CASE ("A clip that follows the tempo keeps its start and its audio, and its
     Song song;
     auto& context = song.context;
     phazite::trimClipStart (context, song.audio, beat (2.0)); // it plays the file from a second in
-    song.song->getUndoManager().clearUndoHistory();
+    song.song->getHistory().clear();
 
     // From the song's tempo, so nothing changes yet.
     phazite::setClipFollowsTempo (context, song.audio, true);
@@ -471,7 +471,7 @@ TEST_CASE ("A slip keeps the part a clip plays inside its file, as long as it wa
     auto& context = song.context;
     phazite::trimClipStart (context, song.audio, beat (1.0));
     phazite::trimClipEnd (context, song.audio, beat (6.0)); // half a second in, for two and a half seconds
-    song.song->getUndoManager().clearUndoHistory();
+    song.song->getHistory().clear();
     phazite::test::UndoCheck undo (*song.song);
 
     const auto part = [&song] { return phazite::getFilePart (*phazite::getClipValue (*song.song, song.audio)); };
@@ -521,7 +521,7 @@ TEST_CASE ("A clip that plays more than its whole file can't slip: the part it p
     clip.fileStart = 0.0;
     clip.fileEnd = fileLength + 1.0;
     phazite::setClip (*song.song, clip);
-    song.song->getUndoManager().clearUndoHistory();
+    song.song->getHistory().clear();
 
     const auto part = [&song] { return phazite::getFilePart (*phazite::getClipValue (*song.song, song.audio)); };
     const auto slip = [&song, &context] (double beats)

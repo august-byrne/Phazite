@@ -219,7 +219,7 @@ struct NotesByClip
 int readChannel (const juce::ValueTree& element, const juce::Identifier& property);
 template <ElementView View>
 int readChannel (const View& element, const schema::Name& property);
-void writeChannel (juce::ValueTree& element, const juce::Identifier& property, int channel, juce::UndoManager*);
+void writeChannel (juce::ValueTree& element, const juce::Identifier& property, int channel);
 
 // A clip's notes and controllers' values, read from its NOTE and CONTROL children, each kind in its order, whatever the order
 // of the two kinds among each other: each number read as the loader reads it (SongText.h: readValueNumber(), the same number
@@ -270,7 +270,6 @@ bool setNoteProperty (NoteValues&, const juce::Identifier& property, const juce:
 
 // Gives a clip (to) another's notes and controllers' values (from's, its alias group's keeper), in the same order and with
 // the same IDs, where its own were: an alias group's clips hold the same (Schema.h: clipLink). Only what differs is written.
-// For a copy of the song, its elements whole (a merge's: model/versions/internal/SongMerge.h), in the undo history given, or
-// outside any.
-void giveClipEvents (const juce::ValueTree& from, juce::ValueTree to, juce::UndoManager*);
+// For a copy of the song, its elements whole (a merge's: model/versions/internal/SongMerge.h).
+void giveClipEvents (const juce::ValueTree& from, juce::ValueTree to);
 } // namespace phazite

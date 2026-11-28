@@ -40,7 +40,7 @@ namespace
 phazite::Song::Ptr newSong()
 {
     auto song = phazite::createSong();
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     return song;
 }
 
@@ -50,7 +50,7 @@ phazite::Song::Ptr newSongWithProbes()
 {
     auto song = phazite::createSong();
     phazite::ensureTracks (*song, 4);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     return song;
 }
 
@@ -81,7 +81,7 @@ bool isSet (const phazite::Song& song, const char* probe)
 TEST_CASE ("An undo step begun inside another for the same song joins it")
 {
     auto song = newSongWithProbes();
-    auto& undo = song->getUndoManager();
+    auto& undo = song->getHistory();
 
     SUBCASE ("Inside another for the same song: one step, named after the outer one")
     {
@@ -97,8 +97,8 @@ TEST_CASE ("An undo step begun inside another for the same song joins it")
             change (*song, "c", 3);
         }
 
-        CHECK (undo.getUndoDescription() == juce::String ("Outer"));
-        CHECK (undo.getUndoDescriptions().size() == 1);
+        CHECK (undo.getUndoName() == juce::String ("Outer"));
+        CHECK (undo.getUndoNames().size() == 1);
 
         // One undo reverts all of it.
         phazite::undo (*song);
@@ -120,11 +120,11 @@ TEST_CASE ("An undo step begun inside another for the same song joins it")
             change (*song, "b", 2);
         }
 
-        CHECK (undo.getUndoDescription() == juce::String ("Second"));
+        CHECK (undo.getUndoName() == juce::String ("Second"));
         phazite::undo (*song);
         CHECK (isSet (*song, "a"));
         CHECK_FALSE (isSet (*song, "b"));
-        CHECK (undo.getUndoDescription() == juce::String ("First"));
+        CHECK (undo.getUndoName() == juce::String ("First"));
         phazite::undo (*song);
         CHECK_FALSE (isSet (*song, "a"));
         CHECK_FALSE (undo.canUndo());
@@ -148,10 +148,10 @@ TEST_CASE ("An undo step begun inside another for the same song joins it")
             }
         }
 
-        CHECK (undo.getUndoDescription() == juce::String ("Outer"));
-        CHECK (undo.getUndoDescriptions().size() == 1);
-        CHECK (other->getUndoManager().getUndoDescription() == juce::String ("Inner"));
-        CHECK (other->getUndoManager().getUndoDescriptions().size() == 1);
+        CHECK (undo.getUndoName() == juce::String ("Outer"));
+        CHECK (undo.getUndoNames().size() == 1);
+        CHECK (other->getHistory().getUndoName() == juce::String ("Inner"));
+        CHECK (other->getHistory().getUndoNames().size() == 1);
 
         phazite::undo (*other);
         CHECK_FALSE (isSet (*other, "b"));
@@ -201,7 +201,7 @@ TEST_CASE ("Undo and redo say what they would undo")
     CHECK (phazite::describeUndoOrRedo (nullptr) == juce::String ("Undo"));
 
     // An unnamed step: the bare verb.
-    song->getUndoManager().beginNewTransaction();
+    song->getHistory().beginStep ({});
     phazite::test::setStepProbe (*song, "2");
     CHECK (phazite::canUndo (*song));
     CHECK (phazite::describeUndo (song.get()) == juce::String ("Undo"));
@@ -251,7 +251,7 @@ TEST_CASE ("An undo that puts back what devices play keeps what it undid to redo
 TEST_CASE ("A gesture is one named undo step until it ends, and rolling it back leaves nothing to undo or redo")
 {
     auto song = newSongWithProbes();
-    auto& undo = song->getUndoManager();
+    auto& undo = song->getHistory();
 
     {
         phazite::Gesture gesture (*song, "Drag");
@@ -272,7 +272,7 @@ TEST_CASE ("A gesture is one named undo step until it ends, and rolling it back 
         CHECK_FALSE (gesture.isOpen());
     }
 
-    CHECK (undo.getUndoDescription() == juce::String ("Drag"));
+    CHECK (undo.getUndoName() == juce::String ("Drag"));
     phazite::undo (*song);
     CHECK_FALSE (isSet (*song, "a"));
     CHECK_FALSE (isSet (*song, "b"));
@@ -291,7 +291,7 @@ TEST_CASE ("A gesture is one named undo step until it ends, and rolling it back 
 
     CHECK (valueOf (*song, "a") == 4);
     CHECK_FALSE (isSet (*song, "c"));
-    CHECK (undo.getUndoDescription() == juce::String ("Drag"));
+    CHECK (undo.getUndoName() == juce::String ("Drag"));
     CHECK_FALSE (phazite::canRedo (*song));
 
     // Ended without either, it keeps its changes.
@@ -300,8 +300,100 @@ TEST_CASE ("A gesture is one named undo step until it ends, and rolling it back 
         change (*song, "d", 7);
     }
 
-    CHECK (undo.getUndoDescription() == juce::String ("Kept"));
+    CHECK (undo.getUndoName() == juce::String ("Kept"));
     CHECK (valueOf (*song, "d") == 7);
+}
+
+TEST_CASE ("An Undo during a gesture, then its Escape: the song as before the gesture, and the redo steps as it began with them")
+{
+    // The keys run no Undo while a mouse button is down (src/ui/input/KeyDispatcher.cpp): this pins what the history does if
+    // one comes all the same. The Undo takes back the gesture's first part, and a change after it makes a step without a
+    // name, which the Escape takes back; the redo steps are then as many as the gesture began with.
+    auto song = newSongWithProbes();
+    auto& history = song->getHistory();
+
+    {
+        const phazite::UndoStep step (*song, "Set A");
+        change (*song, "a", 1);
+    }
+
+    SUBCASE ("Begun with nothing to redo: nothing to redo after it")
+    {
+        {
+            phazite::Gesture gesture (*song, "Drag");
+            change (*song, "b", 2);
+            phazite::undo (*song);
+            CHECK_FALSE (isSet (*song, "b"));
+            change (*song, "c", 3);
+            gesture.rollBack();
+        }
+
+        CHECK (valueOf (*song, "a") == 1);
+        CHECK_FALSE (isSet (*song, "b"));
+        CHECK_FALSE (isSet (*song, "c"));
+        CHECK_FALSE (phazite::canRedo (*song));
+        CHECK (history.getUndoNames() == juce::StringArray { "Set A" });
+    }
+
+    SUBCASE ("Begun with a step to redo: Redo offers the gesture's first part")
+    {
+        {
+            const phazite::UndoStep step (*song, "Set D");
+            change (*song, "d", 4);
+        }
+
+        phazite::undo (*song);
+        REQUIRE (history.getRedoNames() == juce::StringArray { "Set D" });
+
+        {
+            phazite::Gesture gesture (*song, "Drag");
+            change (*song, "b", 2);
+            phazite::undo (*song);
+            change (*song, "c", 3);
+            gesture.rollBack();
+        }
+
+        CHECK (valueOf (*song, "a") == 1);
+        CHECK_FALSE (isSet (*song, "b"));
+        CHECK_FALSE (isSet (*song, "c"));
+        CHECK_FALSE (isSet (*song, "d"));
+        CHECK (history.getUndoNames() == juce::StringArray { "Set A" });
+        CHECK (history.getRedoNames() == juce::StringArray { "Drag" });
+        phazite::redo (*song);
+        CHECK (valueOf (*song, "b") == 2);
+        CHECK_FALSE (phazite::canRedo (*song));
+    }
+}
+
+TEST_CASE ("An Undo during a gesture, then its commit: the gesture's first part offered to Redo until the next change, which "
+           "makes a step without a name")
+{
+    // As above, the user can't reach it: this pins it.
+    auto song = newSongWithProbes();
+    auto& history = song->getHistory();
+
+    {
+        const phazite::UndoStep step (*song, "Set A");
+        change (*song, "a", 1);
+    }
+
+    {
+        phazite::Gesture gesture (*song, "Drag");
+        change (*song, "b", 2);
+        phazite::undo (*song);
+        CHECK_FALSE (isSet (*song, "b"));
+        CHECK (history.getRedoNames() == juce::StringArray { "Drag" });
+        change (*song, "c", 3);
+        CHECK_FALSE (phazite::canRedo (*song));
+        CHECK (history.getUndoName().isEmpty());
+        gesture.commit();
+    }
+
+    CHECK (history.getUndoNames() == juce::StringArray { "", "Set A" });
+    phazite::undo (*song);
+    CHECK_FALSE (isSet (*song, "c"));
+    CHECK (valueOf (*song, "a") == 1);
+    CHECK (history.getUndoName() == juce::String ("Set A"));
 }
 
 TEST_CASE ("The undo history lists the song's steps by name, oldest first, and goes back or forth to one as Undo and Redo do")
@@ -385,10 +477,10 @@ TEST_CASE ("The undo check passes a change that is one exact undo step, and one 
                  });
     CHECK (check.getNumSteps() == 1);
     CHECK (phazite::test::getStepProbe (*song) == "1"); // the song is left as the change left it
-    CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Set Value"));
+    CHECK (song->getHistory().getUndoName() == juce::String ("Set Value"));
 
     // A switch that is no undo step, a view setting, and how the song plays: no step, and nothing to undo.
-    check.check ("Mute", [&song, track] { phazite::setTrackMuted (*song, track, true, nullptr); });
+    check.check ("Mute", [&song, track] { phazite::setTrackMuted (*song, track, true); });
     check.check ("Collapse", [&song, track] { phazite::setCollapsed (*song, track, true); });
     check.check ("Metronome", [&song] { phazite::setMetronomeOn (*song, true); });
     CHECK (check.getNumSteps() == 1);
@@ -450,7 +542,7 @@ TEST_CASE ("The undo check fails a change that Undo doesn't take back whole, and
     SUBCASE ("A change that joins the step before")
     {
         // A change through the history that begins no step joins the one in progress: the check sees no step of its own.
-        song->getUndoManager().beginNewTransaction ("First");
+        song->getHistory().beginStep ("First");
         change (*song, "a", 1);
         KeptFailures kept (*song);
         kept.check.check ("Joins", [&song] { change (*song, "b", 2); });
@@ -499,7 +591,7 @@ TEST_CASE ("The undo check fails a change that Undo doesn't take back whole, and
                           {
                               const phazite::UndoStep step (*song, "Rename and Mute");
                               phazite::setTrackName (*song, track, "Lead");
-                              phazite::setTrackMuted (*song, track, true, nullptr);
+                              phazite::setTrackMuted (*song, track, true);
                           });
 
         REQUIRE (kept.failures.size() == 1);
@@ -740,12 +832,12 @@ TEST_CASE ("Two trials of a song's history never share a step: a wheel's burst a
     const auto note = phazite::addNote (song.context, clip, 60, phazite::BeatPosition(), phazite::BeatDuration::fromBeats (1.0), 60);
     REQUIRE (note.isValid());
     auto& target = *phazite::findSong (song.context);
-    target.getUndoManager().clearUndoHistory();
+    target.getHistory().clear();
     phazite::test::UndoCheck undo (target);
     const auto velocity = [&] { return phazite::getNote (song.context, note).value().velocity; };
     const auto tryName = [&] (phazite::Trial& trial, const juce::String& name)
     { trial.apply ([&] { phazite::setTrackName (target, song.firstTrack, name); }, true); };
-    const auto history = [&] { return target.getUndoManager().getUndoDescriptions().joinIntoString (", ").toStdString(); };
+    const auto history = [&] { return target.getHistory().getUndoNames().joinIntoString (", ").toStdString(); };
 
     SUBCASE ("A Swap open with nothing tried, a burst, a try, and the burst going on")
     {
@@ -829,7 +921,7 @@ TEST_CASE ("What waits for a gesture's end runs after it: committed, rolled back
         gesture.rollBack();
         CHECK (phazite::test::getStepProbe (*song).isEmpty());
         CHECK (phazite::test::getTrackProbe (*song, 0) == 1);
-        CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Kept"));
+        CHECK (song->getHistory().getUndoName() == juce::String ("Kept"));
     }
 
     SUBCASE ("Destroyed: as it commits")
@@ -886,7 +978,7 @@ TEST_CASE ("A drag of note edits rolled back, or a trial put back, with steps wa
     const auto second = phazite::addNote (target, clip, 64, at (1.0), lasting (1.0), 90);
     REQUIRE (first.isValid());
     REQUIRE (second.isValid());
-    target.getUndoManager().clearUndoHistory();
+    target.getHistory().clear();
     phazite::test::UndoCheck check (song.context);
 
     // The clip and its notes, as the model gives them.

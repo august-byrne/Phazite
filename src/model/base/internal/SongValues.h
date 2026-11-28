@@ -74,7 +74,7 @@
 //      there: one set of the next value, in the step in progress or, while the song is written outside the history
 //      (Song::OutsideHistory), outside it; a value equal to the one held is nothing, or ValueArea.h's setWithoutStep() where
 //      only identity differs); in SongValues.cpp its area header included, its place in the constructor's initialiser list
-//      (<area> (song.getUndoManager(), its empty value)) and its teller's after the others', the destructor letting go of its
+//      (<area> (song.getHistory(), its empty value)) and its teller's after the others', the destructor letting go of its
 //      teller before the others' (the reverse of their making), and a line of takeIn(), which sets each area to the state a
 //      song is made of. Each new file listed in CMakeLists.txt (phazite_core) and in src/model/README.md. Its code, outside
 //      model/base (as model/transport/internal/Tempo.h), reads it by ID, by reference into the area's value where it asks

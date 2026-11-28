@@ -46,7 +46,7 @@ struct Screen
     {
         phazite::ensureTracks (*song, 2);
         setSong (context, song.get());
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
         phazite::test::dispatchPendingMessages();
     }
 
@@ -226,7 +226,7 @@ TEST_CASE ("Selected notes show the range of their values, which a step changes 
     const auto clip = phazite::addMidiClipAt (screen.context, screen.track (0), BeatPosition());
     const auto c4 = phazite::addNote (screen.context, clip, 60, BeatPosition(), BeatDuration::fromBeats (1.0), 64);
     const auto e4 = phazite::addNote (screen.context, clip, 64, BeatPosition::fromBeats (1.0), BeatDuration::fromBeats (0.5), 100);
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
     auto& selection = screen.context.getSongSelection();
     selection.setNoteClips ({ clip });
     selection.selectNotes ({ c4, e4 });
@@ -298,7 +298,7 @@ TEST_CASE ("Typing the lowest of several items' values sets every item to it, as
     const auto clip = phazite::addMidiClipAt (screen.context, screen.track (0), BeatPosition());
     const auto c4 = phazite::addNote (screen.context, clip, 60, BeatPosition(), BeatDuration::fromBeats (1.0), 64);
     const auto e4 = phazite::addNote (screen.context, clip, 64, BeatPosition::fromBeats (1.0), BeatDuration::fromBeats (0.5), 100);
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
     auto& selection = screen.context.getSongSelection();
     selection.setNoteClips ({ clip });
     selection.selectNotes ({ c4, e4 });
@@ -338,7 +338,7 @@ TEST_CASE ("Selected notes' MIDI channel shows as a range, moves by a step for e
     const auto clip = phazite::addMidiClipAt (screen.context, screen.track (0), BeatPosition());
     const auto c4 = phazite::addNote (screen.context, clip, 60, BeatPosition(), BeatDuration::fromBeats (1.0), 64);
     const auto e4 = phazite::addNote (screen.context, clip, 64, BeatPosition::fromBeats (1.0), BeatDuration::fromBeats (0.5), 100);
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
     auto& selection = screen.context.getSongSelection();
     selection.setNoteClips ({ clip });
     selection.selectNotes ({ c4 });

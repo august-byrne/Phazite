@@ -40,7 +40,7 @@ struct Screen
         synth = phazite::test::setOwnInstrument (s, song.firstTrack, Synth::typeID);
         REQUIRE (synth.isValid());
         phazite::getSession (song.context)->update();
-        s.getUndoManager().clearUndoHistory();
+        s.getHistory().clear();
 
         editor = std::make_unique<SynthEditor> (phazite::makeDeviceHandle (s, synth));
         window = std::make_unique<phazite::test::TestWindow> (*editor, editor->getWidth(), editor->getHeight());
@@ -474,7 +474,7 @@ TEST_CASE ("The synth's pitch knob takes a value typed at its value, exactly, an
 
     screen.window->pressKey (juce::KeyPress (juce::KeyPress::returnKey));
     CHECK (juce::exactlyEqual (pitch(), 7.0f));
-    CHECK (s.getUndoManager().getUndoDescription() == juce::String ("Change Osc 2 Pitch"));
+    CHECK (s.getHistory().getUndoName() == juce::String ("Change Osc 2 Pitch"));
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
     CHECK (readout->getText() == juce::String ("+7 st"));
     phazite::test::dispatchPendingMessages();

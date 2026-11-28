@@ -60,7 +60,7 @@ struct PlaylistScreen
     PlaylistScreen()
     {
         tracks = phazite::ensureTracks (*song, 3);
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
 
         phazite::addTrackCommands (registry, selection); // Collapse All's
         phazite::ui::addTimelineCommands (registry, [this] { return &playlist; });
@@ -321,7 +321,7 @@ TEST_CASE ("A clip dragged along its track takes the automation under it, Ctrl c
          { std::pair (0.0, 0.5f), std::pair (5.0, 0.5f), std::pair (6.0, 0.9f), std::pair (7.0, 0.5f), std::pair (16.0, 0.5f) })
         phazite::addAutomationPoint (screen.context, volume, { phazite::BeatPosition::fromBeats (beat), value });
 
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::dispatchPendingMessages();
 
     const auto valueAt = [&screen, &volume] (double beat)
@@ -710,7 +710,7 @@ TEST_CASE ("The button over the track headers, and Alt+U, collapse every track a
     CHECK (phazite::getAutomationLanes (screen.context, screen.tracks[0])[0].collapsed);
     CHECK (phazite::test::findComponentWithTitle (screen.playlist, "Expand all") == button);
     CHECK (phazite::getCurrentName (*screen.registry.find ("track.collapseAll")) == juce::String ("Expand All"));
-    CHECK_FALSE (screen.getSong().getUndoManager().canUndo()); // view state
+    CHECK_FALSE (screen.getSong().getHistory().canUndo()); // view state
 
     // Alt+U, as in Ableton Live.
     screen.window.pressKey (juce::KeyPress ('u', juce::ModifierKeys::altModifier, 0));
@@ -821,7 +821,7 @@ TEST_CASE ("With FL Studio's keymap, Ctrl+B repeats a selected time range, and t
     REQUIRE (starts.size() == 2);
     CHECK (starts[1] == doctest::Approx (8.0));
     CHECK (screen.getClipStarts (1).empty());
-    CHECK (screen.getSong().getUndoManager().getUndoDescription() == juce::String ("Duplicate Range"));
+    CHECK (screen.getSong().getHistory().getUndoName() == juce::String ("Duplicate Range"));
     CHECK (screen.range.getRange().getStart().inBeats() == doctest::Approx (8.0));
     CHECK (screen.range.getRange().getEnd().inBeats() == doctest::Approx (16.0));
     const auto loop = phazite::getLoopBeats (screen.getSong());
@@ -1203,7 +1203,7 @@ TEST_CASE ("Clips that overlap on a track show one under another, and each is gr
     const auto first = screen.addClip (0, 0.0, 8.0);
     const auto second = screen.addClip (0, 4.0, 8.0);
     const auto alone = screen.addClip (1, 0.0, 8.0);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::dispatchPendingMessages();
 
     // The first, made first, above the second, a pixel apart, together as tall as a clip alone on its track.
@@ -2038,7 +2038,7 @@ TEST_CASE ("The sections strip adds, selects, resizes, moves and copies sections
 {
     PlaylistScreen screen;
     auto& context = screen.context;
-    auto& undo = screen.getSong().getUndoManager();
+    auto& undo = screen.getSong().getHistory();
     screen.playlist.zoomTo ({ phazite::BeatPosition(), phazite::BeatPosition::fromBeats (64.0) });
 
     auto* strip = phazite::test::findComponentWithTitle (screen.playlist, "Sections");
@@ -2075,7 +2075,7 @@ TEST_CASE ("The sections strip adds, selects, resizes, moves and copies sections
     mouse.press ({ x (32.0) - 2, y });
     mouse.dragTo ({ x (16.0), y });
     mouse.release();
-    CHECK (undo.getUndoDescription() == juce::String ("Resize Section"));
+    CHECK (undo.getUndoName() == juce::String ("Resize Section"));
     CHECK (sectionNamed ("Section 1")->range.getEnd().inBeats() == doctest::Approx (16.0));
     CHECK (sectionNamed ("Section 2")->range.getStart().inBeats() == doctest::Approx (16.0));
 
@@ -2084,7 +2084,7 @@ TEST_CASE ("The sections strip adds, selects, resizes, moves and copies sections
     mouse.press ({ x (8.0), y });
     mouse.dragTo ({ x (46.0), y });
     mouse.release();
-    CHECK (undo.getUndoDescription() == juce::String ("Move Section"));
+    CHECK (undo.getUndoName() == juce::String ("Move Section"));
     CHECK (sectionNamed ("Section 2")->range.getStart().inBeats() == doctest::Approx (0.0));
     CHECK (sectionNamed ("Section 1")->range.getStart().inBeats() == doctest::Approx (32.0));
 
@@ -2093,7 +2093,7 @@ TEST_CASE ("The sections strip adds, selects, resizes, moves and copies sections
     mouse.press ({ x (4.0), y }, juce::ModifierKeys::commandModifier);
     mouse.dragTo ({ x (47.0), y });
     mouse.release();
-    CHECK (undo.getUndoDescription() == juce::String ("Copy Section"));
+    CHECK (undo.getUndoName() == juce::String ("Copy Section"));
     const auto sections = phazite::getSongSections (context);
     REQUIRE (sections.size() == 3);
     CHECK (sections[2].name == juce::String ("Section 2"));
@@ -2320,12 +2320,12 @@ TEST_CASE ("A track without an instrument has an arm switch: with an input, a cl
     // With an input, a click arms the track; its header says what it records, and the click is no undo step.
     phazite::setTrackInput (screen.context, screen.tracks[0], "1");
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::Mouse mouse (*arm);
     mouse.click (arm->getLocalBounds().getCentre());
     CHECK (phazite::isArmed (screen.context, screen.tracks[0]));
     CHECK (arm->getToggleState());
-    CHECK_FALSE (screen.getSong().getUndoManager().canUndo());
+    CHECK_FALSE (screen.getSong().getHistory().canUndo());
     CHECK (isLabelShown ("In 1"));
 
     // Armed elsewhere (the Arm Track command, the mixer), it shows at the displays' next tick.
@@ -2751,7 +2751,7 @@ TEST_CASE ("A Ctrl+click on a clip whose pointer slips copies nothing, and a dra
     // on its original, in a sub-row of its own, playing twice.
     PlaylistScreen screen;
     const auto clip = screen.addClip (0, 4.0, 4.0);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::dispatchPendingMessages();
     phazite::test::Mouse mouse (*screen.lanes);
     const auto from = screen.at (6.0, 0).translated (0, phazite::ui::TrackHeight::standard / 4);
@@ -2812,7 +2812,7 @@ TEST_CASE ("A drag of selected clips that ends where it began keeps them all sel
     // A drag by less than half a grid step moves nothing: taken for the click, it selected the clip pressed alone.
     PlaylistScreen screen;
     const auto first = screen.addClip (0, 4.0, 4.0), second = screen.addClip (0, 12.0, 4.0);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::dispatchPendingMessages();
     phazite::test::Mouse mouse (*screen.lanes);
     const auto lower = phazite::ui::TrackHeight::standard / 4;
@@ -2864,7 +2864,7 @@ TEST_CASE ("A sound file dropped on a track's row in the playlist becomes a clip
     auto& context = screen.session.getContext();
     auto& song = *phazite::findSong (context);
     const auto tracks = phazite::ensureTracks (song, 2);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     auto& playlist = screen.showView<phazite::ui::Playlist> ("view.playlist");
     auto* lanes = phazite::test::findComponentWithTitle (playlist, "Tracks");
     REQUIRE (lanes != nullptr);
@@ -3211,7 +3211,7 @@ TEST_CASE ("A clip dragged to another track takes that track's look, as a playli
     mouse.press (start);
     mouse.dragTo (start.translated (4, screen.heightOf (0)));
     phazite::test::dispatchPendingMessages();
-    REQUIRE (screen.getSong().getUndoManager().canUndo());
+    REQUIRE (screen.getSong().getHistory().canUndo());
     CHECK (phazite::getClipTrack (screen.getSong(), dragged) == screen.tracks[1]);
     CHECK (findClipComponent (screen, dragged)->getColour() == blue);
     checkShowsAsBuiltAfresh (screen);

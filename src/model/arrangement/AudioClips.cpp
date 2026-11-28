@@ -711,7 +711,7 @@ bool shareTheSound (const View& first, const View& other)
 template bool shareTheSound (const NodeView&, const NodeView&);
 template bool shareTheSound (const TreeView&, const TreeView&);
 
-void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to, juce::UndoManager* undo)
+void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to)
 {
     if (shareTheSound (from, to))
         return;
@@ -719,16 +719,16 @@ void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to, juce::Und
     for (const auto& [name, none] : getSharedProperties())
     {
         if (from.hasProperty (name))
-            to.setProperty (name, from[name], undo);
+            to.setProperty (name, from[name], nullptr);
         else
-            to.removeProperty (name, undo);
+            to.removeProperty (name, nullptr);
     }
 
     for (const auto& marker : getWarpElements (to))
-        to.removeChild (marker, undo);
+        to.removeChild (marker, nullptr);
 
     for (const auto& marker : getWarpElements (from))
-        to.appendChild (marker.createCopy(), undo);
+        to.appendChild (marker.createCopy(), nullptr);
 }
 
 //==============================================================================

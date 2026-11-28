@@ -131,7 +131,7 @@ struct WithPlugin
         s.waitForPlugins();
         gain = { plugin, TestPlugin::gainID };
         tone = { plugin, TestPlugin::toneID };
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
     }
 
     phazite::SandboxedInstance& getInstance() const
@@ -336,7 +336,7 @@ TEST_CASE ("Song values' device store: J.1 c, a state a save stored after a pres
     const auto stored = findTold (told.take(), Kind::state, p.plugin);
     REQUIRE (stored.has_value());
     CHECK (stored->changesSong);
-    CHECK_FALSE (p.song.getUndoManager().canUndo()); // a store is no step
+    CHECK_FALSE (p.song.getHistory().canUndo()); // a store is no step
 
     // The preset loaded: its state set in the step, given to the plug-in.
     phazite::test::UndoCheck undo (p.s.context);
@@ -390,7 +390,7 @@ TEST_CASE ("Song values' device store: a chain muted and soloed with no step, re
     REQUIRE (phazite::addChain (song, container).isValid());
     const auto chains = phazite::getChains (song, container);
     REQUIRE (chains.size() == 2);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     Told told (song);
 
     phazite::setChainMuted (song, chains[0], true);
@@ -399,7 +399,7 @@ TEST_CASE ("Song values' device store: a chain muted and soloed with no step, re
     CHECK (findTold (entries, Kind::chainMute, chains[0])->appeared);
     CHECK (findTold (entries, Kind::chainSolo, chains[1])->appeared);
     CHECK (findTold (entries, Kind::chainSolo, chains[1])->place.container == container);
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
 
     // A copy of the soloed chain is soloed too, its switch set in the step that makes it.
     phazite::test::UndoCheck undo (s.context);
@@ -549,7 +549,7 @@ TEST_CASE ("Song values' device store: J.1 e, an answer that comes for a plug-in
     const auto written = findTold (told.take(), Kind::state, p.plugin);
     REQUIRE (written.has_value());
     CHECK_FALSE (written->isInSong); // no device of the song's: no change of the song's, counted by no one
-    CHECK_FALSE (p.song.getUndoManager().canRedo());
+    CHECK_FALSE (p.song.getHistory().canRedo());
     phazite::test::checkSong (p.song);
 
     // The Undo of the removal: the answer's state, the store's entry as the answer left it.
@@ -622,7 +622,7 @@ TEST_CASE ("Song values' device store: a copied chain unsoloed after the duplica
     const auto chains = phazite::getChains (song, container);
     REQUIRE (chains.size() == 2);
     phazite::setChainSoloed (song, chains[1], true);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     DeviceID copy;
 
@@ -762,7 +762,7 @@ TEST_CASE ("Song values' device store: a gesture on a plug-in's control rolled b
     CHECK (p.getInstanceGain() == doctest::Approx (1.0f));
     CHECK (phazite::findPluginValue (p.song, p.plugin, p.tone.parameter).value_or (-1.0f) == doctest::Approx (0.7f));
     CHECK (p.getInstanceTone() == doctest::Approx (0.7f));
-    CHECK_FALSE (p.song.getUndoManager().canRedo());
+    CHECK_FALSE (p.song.getHistory().canRedo());
     CHECK (phazite::getHistorySteps (p.song).done == juce::StringArray { "Turn Tone" });
     phazite::test::checkSong (p.song);
 }
@@ -773,12 +773,12 @@ TEST_CASE ("Song values' device store: a window's place is no step and is told n
     phazite::test::TestSong s;
     auto& song = *phazite::findSong (s.context);
     const auto equalizer = s.addEffect (s.firstTrack, "phaziteEq");
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     Told told (song);
 
     phazite::setWindowPlace (song, equalizer, { .x = 30, .y = 40 });
     CHECK (told.calls == 0);
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     const auto copy = phazite::test::copyDevice (song, equalizer);
     CHECK ((int) copy[phazite::schema::deviceWindowX] == 30);
     CHECK ((int) copy[phazite::schema::deviceWindowY] == 40);

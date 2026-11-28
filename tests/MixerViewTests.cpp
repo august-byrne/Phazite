@@ -380,7 +380,7 @@ struct BigMixer
     explicit BigMixer (int numTracks)
     {
         tracks = phazite::ensureTracks (*song, numTracks);
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
         setSong (context, song.get());
         phazite::test::dispatchPendingMessages();
         channels = dynamic_cast<juce::Viewport*> (phazite::test::findComponentWithTitle (mixer, "Channels"));
@@ -506,7 +506,7 @@ TEST_CASE ("When a send makes a loop of another's, the mixer takes that strip's 
     const auto r2 = phazite::addReturnTrack (*song, "R2", nullptr);
     const auto r3 = phazite::addReturnTrack (*song, "R3", nullptr);
     REQUIRE (phazite::addSend (*song, r1, r3, false).isValid());
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     phazite::ProjectContext context { phazite::test::getEngineContext() };
     setSong (context, song.get());
     phazite::CommandRegistry registry;

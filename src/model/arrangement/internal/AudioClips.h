@@ -220,7 +220,7 @@ template <ElementView View>
 bool shareTheSound (const View& first, const View& other);
 extern template bool shareTheSound (const NodeView&, const NodeView&);
 extern template bool shareTheSound (const TreeView&, const TreeView&);
-void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to, juce::UndoManager*);
+void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to);
 
 // A clip recorded round a looped range (Schema.h: clipTakes): how many takes its file holds, 0 for a clip without any, and
 // the one it plays (from 1); and playing another, the same part of it (in the caller's undo step).

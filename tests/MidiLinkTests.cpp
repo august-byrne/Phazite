@@ -965,9 +965,9 @@ TEST_CASE ("A knob turned while a wheel's burst or a Swap's trial is open: each 
     const auto note = phazite::addNote (s.song.context, clip, 60, phazite::BeatPosition(), phazite::BeatDuration::fromBeats (1.0), 60);
     REQUIRE (note.isValid());
     auto& song = getSong (s.song);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     // The steps to undo, the newest first.
-    const auto history = [&song] { return song.getUndoManager().getUndoDescriptions().joinIntoString (", ").toStdString(); };
+    const auto history = [&song] { return song.getHistory().getUndoNames().joinIntoString (", ").toStdString(); };
 
     SUBCASE ("The wheel's burst")
     {

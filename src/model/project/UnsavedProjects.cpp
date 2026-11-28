@@ -5,6 +5,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/engine/AppInfo.h"
 #include "model/versions/VersionsModel.h"
 
@@ -244,7 +245,7 @@ int UnsavedFolder::recoverUnusedAudio (Song& song)
         paths.add (file.getFullPathName());
 
     const auto added = importFiles (song, paths, {}, BeatPosition());
-    song.getUndoManager().clearUndoHistory(); // the project was just opened: restoring it is no undo step
+    song.getHistory().clear(); // the project was just opened: restoring it is no undo step
     return (int) added.size();
 }
 } // namespace phazite

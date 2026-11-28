@@ -132,7 +132,7 @@ struct StandingHistory
 {
     void inStep (const juce::String& name, const std::function<SongStanding (SongStanding)>& change)
     {
-        history.beginNewTransaction (name);
+        history.beginStep (name);
         area.set (change (area.get()));
     }
 
@@ -140,11 +140,11 @@ struct StandingHistory
     // step's Undo and Redo take the keyed path (withChanges()), not the open action's taking the write in.
     void outside (const std::function<SongStanding (SongStanding)>& change)
     {
-        history.beginNewTransaction();
+        history.beginStep ({});
         area.setOutsideHistory (change (area.get()));
     }
 
-    juce::UndoManager history;
+    phazite::SongHistory history { phazite::Song::defaultUndoSteps };
     phazite::ValueArea<SongStanding> area { history, SongStanding() };
 };
 
@@ -270,7 +270,7 @@ TEST_CASE ("Song's own: a song with every field set through the model is written
     unchosen.head = merge.head;
     unchosen.before = merge.before;
     // Set by hand in a song with nothing to undo, as one just opened (setWaitingMerge()).
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::setWaitingMerge (song, phazite::writeMergingElement (unchosen));
     CHECK (phazite::doesLoopFollowSong (song));
     CHECK (phazite::getLoopBeats (song) == phazite::getSongLoopBeats (song));
@@ -805,24 +805,24 @@ TEST_CASE ("Song's own, keyed standing (design D.2): a key set outside the histo
     standing.inStep ("Take the Newer Versions", [] (SongStanding s) { return withBase (s, 'b'); });
     standing.outside ([] (SongStanding s) { return withKey (s, 7); });
 
-    standing.history.undo();
+    standing.history.undoStep();
     CHECK (standing.area.get() == withBase (withKey ({}, 7), 'a'));
-    standing.history.redo();
+    standing.history.redoStep();
     CHECK (standing.area.get() == withBase (withKey ({}, 7), 'b'));
 
     // The base the versions write outside the history after a step that set a key (a version applied): the step's Undo puts
     // the key back and leaves the base; its Redo the step's key.
     standing.inStep ("Bring Back", [] (SongStanding s) { return withKey (s, 3); });
     standing.outside ([] (SongStanding s) { return withBase (s, 'c'); });
-    standing.history.undo();
+    standing.history.undoStep();
     CHECK (standing.area.get() == withBase (withKey ({}, 7), 'c'));
-    standing.history.redo();
+    standing.history.redoStep();
     CHECK (standing.area.get() == withBase (withKey ({}, 3), 'c'));
 
     // A key set by hand after a step that set one is lost by its Undo, as the tree's Undo of a property loses it.
     standing.inStep ("A Merge's Choice", [] (SongStanding s) { return withKey (s, 4); });
     standing.outside ([] (SongStanding s) { return withKey (s, 10); });
-    standing.history.undo();
+    standing.history.undoStep();
     CHECK (standing.area.get() == withBase (withKey ({}, 3), 'c'));
 }
 

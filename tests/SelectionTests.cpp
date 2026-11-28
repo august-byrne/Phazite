@@ -54,7 +54,7 @@ struct Song
                                         { .name = "Verse", .length = phazite::BeatDuration::fromBeats (16.0) });
         REQUIRE (intro.isValid());
         REQUIRE (verse.isValid());
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
     }
 
     ~Song() { selection.deselectAll(); }

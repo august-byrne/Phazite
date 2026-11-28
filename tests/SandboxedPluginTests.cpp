@@ -3696,7 +3696,7 @@ TEST_CASE ("Delete of notes waits for no plug-in; a macro, Bring Back and a pres
         selection.selectNotes ({ note });
         song.run ("edit.delete");
         CHECK_FALSE (song.commands.isWaitingForPluginStates());
-        CHECK (opened.getUndoManager().getUndoDescription().startsWith ("Delete"));
+        CHECK (opened.getHistory().getUndoName().startsWith ("Delete"));
     }
 
     // Bring Back of the commit before the change, straight after it: set back where it differs from what the plug-in has now

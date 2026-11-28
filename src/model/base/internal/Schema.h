@@ -607,7 +607,7 @@ inline bool isAmong (const juce::Identifier& p, const IdentifierList& list)
 // The properties described on an element type of a kind, in their order.
 IdentifierList findProperties (const juce::Identifier& type, Kind);
 
-// Written without the undo manager (model/plugins/internal/DeviceStore.h: setWindowPlace()).
+// Written outside the undo history (model/plugins/internal/DeviceStore.h: setWindowPlace()).
 inline const IdentifierList& getDeviceViewProperties()
 {
     static const IdentifierList list = findProperties (DEVICE, Kind::view);

@@ -503,7 +503,7 @@ TEST_CASE ("Tempo map value: time signatures given along the song are one exact 
 {
     const auto songPtr = phazite::createSong();
     auto& song = *songPtr;
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     const auto signaturesOf = [&song]
@@ -525,7 +525,7 @@ TEST_CASE ("Tempo map value: time signatures given along the song are one exact 
                                                               { phazite::BeatPosition(), { 6, 8 } },
                                                               { phazite::BeatPosition::fromBeats (14.0), { 7, 8 } } });
                 });
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Change Time Signatures"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Change Time Signatures"));
     CHECK (signaturesOf() == std::vector<juce::String> { "0:6/8", "6:4/4", "14:7/8" });
     CHECK (phazite::getTimeSignature (song) == phazite::TimeSignature { 6, 8 });
     CHECK (phazite::getBars (song).getBarAt (phazite::BeatPosition::fromBeats (6.0)) == 2);
@@ -534,8 +534,8 @@ TEST_CASE ("Tempo map value: time signatures given along the song are one exact 
     CHECK (signaturesOf() == std::vector<juce::String> { "0:3/4" });
 
     // Nothing, no step: the same again, none, an invalid one, one before the song, a first after the song's start.
-    const auto steps = song.getUndoManager().getUndoDescriptions().size();
-    const auto description = song.getUndoManager().getUndoDescription();
+    const auto steps = song.getHistory().getUndoNames().size();
+    const auto description = song.getHistory().getUndoName();
 
     for (const auto& changes : std::vector<std::vector<phazite::TimeSignatureChange>> {
              { { phazite::BeatPosition(), { 3, 4 } } },
@@ -548,7 +548,7 @@ TEST_CASE ("Tempo map value: time signatures given along the song are one exact 
         CHECK (signaturesOf() == std::vector<juce::String> { "0:3/4" });
     }
 
-    CHECK (song.getUndoManager().getUndoDescriptions().size() == steps);
-    CHECK (song.getUndoManager().getUndoDescription() == description);
+    CHECK (song.getHistory().getUndoNames().size() == steps);
+    CHECK (song.getHistory().getUndoName() == description);
     undo.walkBackAndForth();
 }

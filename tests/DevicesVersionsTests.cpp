@@ -831,7 +831,7 @@ TEST_CASE ("A merge's clash on a device, a container or a chain is chosen throug
         const phazite::UndoStep step (song, "Refused");
         CHECK (phazite::chooseDeviceClash (song, *refused, 2, { .base = merge.base, .before = merge.ours, .theirs = merge.theirs })
                == phazite::AreaChoice::refused);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 
     // What isn't the devices': a path through none of them.
@@ -983,7 +983,7 @@ TEST_CASE ("A merge's clash on what the store holds of a plug-in or a chain is c
         const phazite::UndoStep step (song, "Refused");
         CHECK (phazite::chooseDeviceStoreClash (song, *refused, 2, { .base = merge.base, .before = merge.ours, .theirs = merge.theirs })
                == phazite::AreaChoice::refused);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 
     // A plug-in's state on a chain isn't the store's: the devices' chooser refuses it.
@@ -993,7 +993,7 @@ TEST_CASE ("A merge's clash on what the store holds of a plug-in or a chain is c
                == phazite::AreaChoice::notTheArea);
         CHECK (phazite::chooseDeviceClash (song, onChain, 2, { .base = merge.base, .before = merge.ours, .theirs = merge.theirs })
                == phazite::AreaChoice::refused);
-        CHECK (song.getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (song.getHistory().countChangesInOpenStep() == 0);
     }
 }
 
@@ -1335,7 +1335,7 @@ TEST_CASE ("What the store holds of a plug-in of 200 values set by hand: a versi
         {
             const phazite::UndoStep step (song, "Bring Back");
             bringBack (song, version);
-            applied.actions = song.getUndoManager().getNumActionsInCurrentTransaction();
+            applied.actions = song.getHistory().countChangesInOpenStep();
         }
         else
         {

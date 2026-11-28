@@ -217,11 +217,11 @@ TEST_CASE ("Random songs: each edit's plan, compiled from what the edit changed,
             INFO ("step " << step);
             const auto kind = edits.random.nextInt (10);
 
-            if (kind == 0 && song->getUndoManager().canUndo())
+            if (kind == 0 && song->getHistory().canUndo())
             {
                 phazite::undo (*song);
             }
-            else if (kind == 1 && song->getUndoManager().canRedo())
+            else if (kind == 1 && song->getHistory().canRedo())
             {
                 phazite::redo (*song);
             }

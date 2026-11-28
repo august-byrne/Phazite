@@ -156,7 +156,7 @@ struct EngineTake
         phazite::routeLiveMidiInput (*phazite::findSong (song.context)); // live MIDI plays the track with an instrument
         playback.play (0.01);
         REQUIRE (phazite::getLiveMidiTrack (song.context) == song.firstTrack);
-        song.context.getUndoManager()->clearUndoHistory();
+        song.context.getSongHistory()->clear();
     }
 
     bool isRecording() const { return song.commands.find ("transport.record")->isTicked(); }
@@ -215,7 +215,7 @@ TEST_CASE ("What is played while recording becomes a clip on live MIDI's track, 
     CHECK (notes[0].velocity == 102);
     CHECK (notes[0].start.inBeats() == doctest::Approx (0.5).epsilon (withinABlock));
     CHECK (notes[0].length.inBeats() == doctest::Approx (0.5).epsilon (withinABlock));
-    CHECK (take.song.context.getUndoManager()->getUndoDescription() == juce::String ("Record"));
+    CHECK (take.song.context.getSongHistory()->getUndoName() == juce::String ("Record"));
 
     phazite::undo (*phazite::findSong (take.song.context));
     CHECK (phazite::getClips (take.song.context, take.song.firstTrack).empty());
@@ -642,7 +642,7 @@ TEST_CASE ("The playhead moved while recording: what was played before is kept, 
     CHECK (notes[1].start.inBeats() == doctest::Approx (8.5).epsilon (withinABlock));
 
     // Each stretch its own Record step: undone, the last goes and the first stays.
-    CHECK (take.song.context.getUndoManager()->getUndoDescription() == juce::String ("Record"));
+    CHECK (take.song.context.getSongHistory()->getUndoName() == juce::String ("Record"));
     phazite::undo (*phazite::findSong (take.song.context));
     CHECK (phazite::getClips (take.song.context, take.song.firstTrack).size() == 1);
 }
@@ -1015,7 +1015,7 @@ TEST_CASE ("A sustain pedal recorded with a part shows in the piano roll's Susta
     CHECK (phazite::getControlValues (take.song.context, { clips[0].id }, pedal).empty());
     CHECK (pixelAt (2.1) == up);
     CHECK (levelBetween (1.1, 1.45) < held * 0.01f);
-    CHECK (take.song.context.getUndoManager()->getUndoDescription() == juce::String ("Delete Sustain Pedal"));
+    CHECK (take.song.context.getSongHistory()->getUndoName() == juce::String ("Delete Sustain Pedal"));
 }
 
 TEST_CASE ("With Overdub, a controller recorded into a clip takes the place of its earlier values there, from its first to its last")
@@ -1399,7 +1399,7 @@ TEST_CASE ("A jump while a control is held places the take before once the drag 
     volume.cancelGesture(); // Escape: the drag goes, the takes stay
     const auto clips = phazite::getClips (take.song.context, take.song.firstTrack);
     REQUIRE (clips.size() == 2);
-    CHECK (take.song.context.getUndoManager()->getUndoDescription() == juce::String ("Record"));
+    CHECK (take.song.context.getSongHistory()->getUndoName() == juce::String ("Record"));
     const auto first = getControls (song, clips[0].id);
     CHECK (std::none_of (first.begin(), first.end(),
                          [] (const RecordedControl& control) { return control.number == 64 && control.value == 0; }));
@@ -1738,7 +1738,7 @@ TEST_CASE ("Capture while stopped sets the tempo from the notes and puts them at
     for (size_t i = 0; i < notes.size(); ++i)
         CHECK (notes[i].start.inBeats() == doctest::Approx ((double) i).epsilon (withinABlock));
 
-    CHECK (take.song.context.getUndoManager()->getUndoDescription() == juce::String ("Capture"));
+    CHECK (take.song.context.getSongHistory()->getUndoName() == juce::String ("Capture"));
 }
 
 TEST_CASE ("Capture while stopped, in a song with clips, keeps its tempo and goes after the track's clips")

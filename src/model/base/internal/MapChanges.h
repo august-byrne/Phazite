@@ -10,6 +10,7 @@
 #include "model/base/internal/ValueArea.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -24,6 +25,14 @@ struct MapChange
     Key key {};
     std::optional<Entry> before {}, after {};
 };
+
+// What a list of changes holds beyond itself, in bytes: its storage as allocated (what the entries hold they share with the
+// maps). For a keyed value's sizeOfChanges() (ValueArea.h).
+template <typename Key, typename Entry>
+std::size_t sizeOfMapChanges (const std::vector<MapChange<Key, Entry>>& changes)
+{
+    return changes.capacity() * sizeof (MapChange<Key, Entry>);
+}
 
 // Each for a map of any hash, key equality, memory policy and branching (as SongCurves' map, by its parameters' own hash).
 template <typename Key, typename Entry, typename Hash, typename Equal, typename MemoryPolicy, auto bits>

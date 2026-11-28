@@ -171,7 +171,7 @@ TEST_CASE ("A clip dragged onto a track of the other kind, a folder or a return 
     const auto notes = screen.addMidiClip (1, 0.0, 2.0);  // track 1: notes
     const auto folder = phazite::insertFolder (screen.getSong(), screen.tracks[2], nullptr);
     const auto returnTrack = phazite::insertReturnTrack (screen.getSong(), "Reverb", nullptr);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     screen.selection().clear();
     phazite::test::deliverChanges();
 
@@ -320,7 +320,7 @@ TEST_CASE ("In an automation lane, a double-click on empty space adds a point, o
     PlaylistScreen screen;
     const auto volume = phazite::getVolume (screen.context, screen.tracks[0]);
     phazite::showAutomationLane (phazite::getVolume (screen.context, screen.tracks[0]));
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::dispatchPendingMessages();
     auto* lane = phazite::test::findComponentWithTitle (screen.playlist, "Automation of Volume");
     REQUIRE (lane != nullptr);
@@ -411,7 +411,7 @@ TEST_CASE ("The playlist's Slip tool moves the audio inside a clip by the grid's
     const auto clip = screen.addAudioClip (2, 2.0);            // 4 seconds: beats 2 to 10
     phazite::trimClipEnd (screen.context, clip, beatAt (8.0)); // its file's first 3 seconds: a slip keeps it in the file
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     screen.playlist.setTool (Tool::slip);
     Mouse mouse (*screen.lanes);
     UndoCheck undo (screen.getSong());
@@ -444,7 +444,7 @@ TEST_CASE ("The playlist's Mute and Delete tools act once on each clip the drag 
         const auto a = screen.addMidiClip (0, 0.0, 2.0), b = screen.addMidiClip (0, 4.0, 2.0), c = screen.addMidiClip (1, 0.0, 2.0);
         const auto untouched = screen.addMidiClip (2, 0.0, 2.0);
         phazite::test::dispatchPendingMessages();
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         screen.playlist.setTool (tool);
         Mouse mouse (*screen.lanes);
         UndoCheck undo (screen.getSong());
@@ -489,7 +489,7 @@ TEST_CASE ("The playlist's Select tool selects the clips in a rectangle, Ctrl ad
     PlaylistScreen screen;
     const auto a = screen.addMidiClip (0, 0.0, 2.0), b = screen.addMidiClip (1, 4.0, 2.0), c = screen.addMidiClip (2, 8.0, 2.0);
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     screen.playlist.setTool (Tool::select);
     auto& selection = screen.context.getSongSelection();
     Mouse mouse (*screen.lanes);
@@ -567,7 +567,7 @@ TEST_CASE ("The Smart Tool trims a clip's start to the grid from its left edge, 
     PlaylistScreen screen;
     const auto clip = screen.addMidiClip (0, 2.5, 7.0); // from 2.5 to 9.5: both ends off the grid
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     Mouse mouse (*screen.lanes);
     UndoCheck undo (screen.getSong());
 
@@ -619,7 +619,7 @@ TEST_CASE ("The Smart Tool fades an audio clip from its top corners, and crossfa
     phazite::moveClip (screen.context, second, beatAt (6.0), screen.tracks[2]);
     REQUIRE (screen.get (second).range == phazite::BeatRange (beatAt (6.0), beatAt (12.0)));
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     Mouse mouse (*screen.lanes);
     UndoCheck undo (screen.getSong());
 
@@ -685,7 +685,7 @@ TEST_CASE ("Ctrl and Shift and a drag make an alias of a clip, linked to it, as 
     PlaylistScreen screen;
     const auto clip = screen.addMidiClip (0, 0.0, 4.0);
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     Mouse mouse (*screen.lanes);
     UndoCheck undo (screen.getSong());
 
@@ -715,7 +715,7 @@ TEST_CASE ("A clip off the grid dragged to another track stays at its place in t
     PlaylistScreen screen;
     const auto clip = screen.addMidiClip (0, 1.3, 4.0);
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     Mouse mouse (*screen.lanes);
     UndoCheck undo (screen.getSong());
 
@@ -754,7 +754,7 @@ TEST_CASE ("A clip dragged out of the playlist's view and back lands where the p
     PlaylistScreen screen;
     const auto clip = screen.addMidiClip (0, 2.0, 4.0);
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     Mouse mouse (*screen.lanes);
     UndoCheck undo (screen.getSong());
     const auto press = screen.lower (3.0, 0);
@@ -792,7 +792,7 @@ TEST_CASE ("A drag let go outside the playlist's window ends there, as one undo 
     PlaylistScreen screen;
     const auto clip = screen.addMidiClip (0, 4.0, 4.0);
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     Mouse mouse (*screen.lanes);
     UndoCheck undo (screen.getSong());
 
@@ -825,7 +825,7 @@ TEST_CASE ("A tool's key pressed in the middle of a drag changes the tool once t
     PlaylistScreen screen;
     const auto a = screen.addMidiClip (0, 0.0, 2.0), b = screen.addMidiClip (0, 4.0, 2.0);
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     screen.playlist.setTool (Tool::erase);
     Mouse mouse (*screen.lanes);
     UndoCheck undo (screen.getSong());
@@ -856,7 +856,7 @@ TEST_CASE ("The piano roll's Slice tool splits a note on the grid where it is cl
 {
     PianoRollScreen screen;
     const auto note = screen.addNote (1.5, 0, 3.0); // off the grid: from beat 1.5 to 4.5
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     screen.pianoRoll.setTool (Tool::slice);
     Mouse mouse (*screen.notes);
     UndoCheck undo (screen.getSong());
@@ -888,7 +888,7 @@ TEST_CASE ("The piano roll's Mute and Delete tools act once on each note the dra
         CAPTURE (phazite::ui::getToolName (tool).toStdString());
         PianoRollScreen screen;
         const auto a = screen.addNote (1.0), b = screen.addNote (3.0), c = screen.addNote (3.0, 2), untouched = screen.addNote (6.0, 4);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         screen.pianoRoll.setTool (tool);
         Mouse mouse (*screen.notes);
         UndoCheck undo (screen.getSong());
@@ -932,7 +932,7 @@ TEST_CASE ("The piano roll's Select tool selects the notes in a rectangle, Ctrl 
 {
     PianoRollScreen screen;
     const auto a = screen.addNote (1.0), b = screen.addNote (3.0, 2), c = screen.addNote (6.0, -3);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     screen.pianoRoll.setTool (Tool::select);
     Mouse mouse (*screen.notes);
     UndoCheck undo (screen.getSong());
@@ -1015,7 +1015,7 @@ TEST_CASE ("A note dragged out of the piano roll's view and back lands where the
 {
     PianoRollScreen screen;
     const auto note = screen.addNote (2.0);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     Mouse mouse (*screen.notes);
     UndoCheck undo (screen.getSong());
 
@@ -1070,7 +1070,7 @@ TEST_CASE ("A note dragged past its clip's end and back leaves the clip as it wa
     screen.pianoRoll.zoomTo ({ beatAt (0.0), beatAt (16.0) });
     phazite::test::deliverChanges();
     const auto note = screen.addNote (6.0);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     Mouse mouse (*screen.notes);
     UndoCheck undo (screen.getSong());
     const auto clipEnd = [&screen] { return phazite::getClip (screen.context, screen.clip).value().range.getEnd().inBeats(); };
@@ -1204,7 +1204,7 @@ TEST_CASE ("In the piano roll, a tool's key pressed in the middle of a drag chan
 {
     PianoRollScreen screen;
     const auto a = screen.addNote (1.0), b = screen.addNote (3.0);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     screen.pianoRoll.setTool (Tool::erase);
     Mouse mouse (*screen.notes);
     UndoCheck undo (screen.getSong());

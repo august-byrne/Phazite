@@ -33,7 +33,7 @@ phazite::Song::Ptr newSong()
 {
     auto song = phazite::createSong();
     phazite::ensureTracks (*song, probes.size());
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     return song;
 }
 
@@ -59,7 +59,7 @@ int valueOf (const phazite::Song& song, const char* probe)
 TEST_CASE ("A trial's changes are one step, kept under a name of its own or put back with nothing to redo")
 {
     auto song = newSong();
-    auto& undo = song->getUndoManager();
+    auto& undo = song->getHistory();
     change (*song, "before", 1);
 
     SUBCASE ("Kept: one step, with the name it was kept by")
@@ -72,7 +72,7 @@ TEST_CASE ("A trial's changes are one step, kept under a name of its own or put 
         trial.keep ("Kept It");
         CHECK_FALSE (trial.isOpen());
         CHECK_FALSE (phazite::Trial::isInProgress (*song));
-        CHECK (undo.getUndoDescription() == juce::String ("Kept It"));
+        CHECK (undo.getUndoName() == juce::String ("Kept It"));
         phazite::undo (*song);
         CHECK (valueOf (*song, "tried") == -1);
         CHECK (valueOf (*song, "before") == 1);
@@ -97,7 +97,7 @@ TEST_CASE ("A trial's changes are one step, kept under a name of its own or put 
         CHECK (valueOf (*song, "a") == -1);
         CHECK (valueOf (*song, "b") == 1);
         trial.keep ("B");
-        CHECK (undo.getNumActionsInCurrentTransaction() == 1);
+        CHECK (undo.countChangesInOpenStep() == 1);
     }
 
     SUBCASE ("Steps begun in a change it applies join it")
@@ -110,7 +110,7 @@ TEST_CASE ("A trial's changes are one step, kept under a name of its own or put 
                 change (*song, "inner", 1);
             });
         trial.keep ("Outer");
-        CHECK (undo.getUndoDescription() == juce::String ("Outer"));
+        CHECK (undo.getUndoName() == juce::String ("Outer"));
     }
 
     SUBCASE ("Destroyed while open, it puts back what it tried")
@@ -127,7 +127,7 @@ TEST_CASE ("A trial's changes are one step, kept under a name of its own or put 
 TEST_CASE ("A trial gives way: any other step, gesture, recording or undo keeps what it tried first")
 {
     auto song = newSong();
-    auto& undo = song->getUndoManager();
+    auto& undo = song->getHistory();
     auto keptFirst = 0;
     std::unique_ptr<phazite::Trial> trial;
     const auto open = [&]
@@ -152,10 +152,10 @@ TEST_CASE ("A trial gives way: any other step, gesture, recording or undo keeps 
 
         CHECK (keptFirst == 1);
         CHECK_FALSE (trial->isOpen());
-        CHECK (undo.getUndoDescription() == juce::String ("Other"));
+        CHECK (undo.getUndoName() == juce::String ("Other"));
         phazite::undo (*song);
         CHECK (valueOf (*song, "tried") == 1);
-        CHECK (undo.getUndoDescription() == juce::String ("Tried"));
+        CHECK (undo.getUndoName() == juce::String ("Tried"));
     }
 
     SUBCASE ("A gesture")
@@ -165,7 +165,7 @@ TEST_CASE ("A trial gives way: any other step, gesture, recording or undo keeps 
         change (*song, "dragged", 1);
         gesture.commit();
         CHECK (keptFirst == 1);
-        CHECK (undo.getUndoDescription() == juce::String ("Drag"));
+        CHECK (undo.getUndoName() == juce::String ("Drag"));
     }
 
     SUBCASE ("An undo takes back what was tried, which can be redone")
@@ -174,7 +174,7 @@ TEST_CASE ("A trial gives way: any other step, gesture, recording or undo keeps 
         phazite::undo (*song);
         CHECK (keptFirst == 1);
         CHECK (valueOf (*song, "tried") == -1);
-        CHECK (undo.getRedoDescription() == juce::String ("Tried"));
+        CHECK (undo.getRedoName() == juce::String ("Tried"));
         phazite::redo (*song);
         CHECK (valueOf (*song, "tried") == 1);
     }
@@ -192,7 +192,7 @@ TEST_CASE ("A trial gives way: any other step, gesture, recording or undo keeps 
         trial->apply ([&] { change (*song, "tried", 1); });
         trial->keep ("Tried");
         CHECK (keptFirst == 0);
-        CHECK (undo.getUndoDescription() == juce::String ("Tried"));
+        CHECK (undo.getUndoName() == juce::String ("Tried"));
         phazite::undo (*song);
         CHECK (valueOf (*song, "other") == 1); // the other step is a step of its own
     }
@@ -206,7 +206,7 @@ TEST_CASE ("Swap tries sounds on a drum pad and keeps one as one undo step, copi
     const auto two = phazite::test::writeSound (song.getSoundsFolder().getChildFile ("Kick Two.wav"), 0.3);
     const auto handle = phazite::getDeviceHandle (song.context, drums);
     const auto audio = song.getProject().getFile().getSiblingFile ("Audio");
-    auto& undo = *song.context.getUndoManager();
+    auto& undo = *song.context.getSongHistory();
     const auto before = handle.getPadName (36);
 
     {
@@ -226,7 +226,7 @@ TEST_CASE ("Swap tries sounds on a drum pad and keeps one as one undo step, copi
         CHECK (handle.getPadName (36) == juce::String ("Kick Two"));
         CHECK (swap.getTried() == two);
         CHECK_FALSE (audio.getChildFile ("Kick Two.wav").existsAsFile());
-        CHECK (undo.getUndoDescription() == juce::String ("Put Kick Two on Pad 36"));
+        CHECK (undo.getUndoName() == juce::String ("Put Kick Two on Pad 36"));
 
         swap.keep();
         CHECK_FALSE (swap.isOpen());
@@ -240,7 +240,7 @@ TEST_CASE ("Swap tries sounds on a drum pad and keeps one as one undo step, copi
     CHECK (handle.hasPadSound (36));
     CHECK (audio.getChildFile ("Kick Two.wav").existsAsFile());
     CHECK_FALSE (audio.getChildFile ("Kick One.wav").existsAsFile());
-    CHECK (undo.getUndoDescription() == juce::String ("Put Kick Two on Pad 36"));
+    CHECK (undo.getUndoName() == juce::String ("Put Kick Two on Pad 36"));
     phazite::undo (*phazite::findSong (song.context));
     CHECK (handle.getPadName (36) == before);
 
@@ -253,7 +253,7 @@ TEST_CASE ("Swap tries sounds on a drum pad and keeps one as one undo step, copi
     }
 
     CHECK (handle.getPadName (36) == before);
-    CHECK (undo.getRedoDescription() == juce::String ("Put Kick Two on Pad 36"));
+    CHECK (undo.getRedoName() == juce::String ("Put Kick Two on Pad 36"));
 
     // A swap ended without either puts back what it tried.
     {
@@ -271,7 +271,7 @@ TEST_CASE ("Anything else that changes the song keeps what a swap tries, as a st
     const auto kick = phazite::test::writeSound (song.getSoundsFolder().getChildFile ("Kick One.wav"), 0.2);
     const auto handle = phazite::getDeviceHandle (song.context, drums);
     const auto before = handle.getPadName (36);
-    auto& undo = *song.context.getUndoManager();
+    auto& undo = *song.context.getSongHistory();
     auto& model = *phazite::findSong (song.context);
 
     SUBCASE ("Another change")
@@ -284,7 +284,7 @@ TEST_CASE ("Anything else that changes the song keeps what a swap tries, as a st
 
         phazite::undo (model); // the rename
         CHECK (handle.getPadName (36) == juce::String ("Kick One"));
-        CHECK (undo.getUndoDescription() == juce::String ("Put Kick One on Pad 36"));
+        CHECK (undo.getUndoName() == juce::String ("Put Kick One on Pad 36"));
         phazite::undo (model);
         CHECK (handle.getPadName (36) == before);
     }
@@ -296,7 +296,7 @@ TEST_CASE ("Anything else that changes the song keeps what a swap tries, as a st
         phazite::undo (model);
         CHECK_FALSE (swap.isOpen());
         CHECK (handle.getPadName (36) == before);
-        CHECK (undo.getRedoDescription() == juce::String ("Put Kick One on Pad 36"));
+        CHECK (undo.getRedoName() == juce::String ("Put Kick One on Pad 36"));
     }
 
     SUBCASE ("A save, which saves it kept as tried; its sound then copied into the project in the background, a step of its own")
@@ -308,7 +308,7 @@ TEST_CASE ("Anything else that changes the song keeps what a swap tries, as a st
         CHECK (handle.getPadName (36) == juce::String ("Kick One"));
         phazite::test::waitForAudioWork (song.context);
         CHECK (song.getProject().getFile().getSiblingFile ("Audio").getChildFile ("Kick One.wav").existsAsFile());
-        CHECK (undo.getUndoDescription() == juce::String ("Copy Sounds into the Project"));
+        CHECK (undo.getUndoName() == juce::String ("Copy Sounds into the Project"));
     }
 
     SUBCASE ("Its device going")
@@ -335,7 +335,7 @@ TEST_CASE ("Swap tries presets on one of Phazite's own devices, and the device i
     const auto eq = song.addEffect (song.firstTrack, phazite::devices::Equalizer::typeID);
     REQUIRE (phazite::saveDevicePreset (song.context, eq, folder.getChildFile ("Bright.phazitepreset")));
     song.setParameter (synth, "osc2Pitch", 12.0f);
-    auto& undo = *song.context.getUndoManager();
+    auto& undo = *song.context.getSongHistory();
 
     {
         phazite::Swap swap (song.context, synth);
@@ -363,7 +363,7 @@ TEST_CASE ("Swap tries presets on one of Phazite's own devices, and the device i
     }
 
     CHECK (pitch.getValue() == doctest::Approx (7.0f));
-    CHECK (undo.getUndoDescription() == juce::String ("Load Preset Fifth"));
+    CHECK (undo.getUndoName() == juce::String ("Load Preset Fifth"));
     phazite::undo (*phazite::findSong (song.context));
     CHECK (pitch.getValue() == doctest::Approx (12.0f));
 }
@@ -376,7 +376,7 @@ TEST_CASE ("A kit's preset tried by Swap copies nothing; kept, or kept by anothe
     const auto drums = song.setInstrument (song.firstTrack, phazite::devices::DrumSampler::typeID);
     const auto handle = phazite::getDeviceHandle (song.context, drums);
     const auto audio = song.getProject().getAudioFolder();
-    auto& undo = *song.context.getUndoManager();
+    auto& undo = *song.context.getSongHistory();
 
     // A kit's preset whose sound is beside it, outside the project ("Kit Sounds/Boom.wav"); the kit then as it was, the
     // project's copy of the sound gone.
@@ -411,7 +411,7 @@ TEST_CASE ("A kit's preset tried by Swap copies nothing; kept, or kept by anothe
 
         phazite::test::waitForAudioWork (song.context);
         CHECK (padFile() == juce::String ("Audio/Boom.wav"));
-        CHECK (undo.getUndoDescription() == juce::String ("Load Preset Kit"));
+        CHECK (undo.getUndoName() == juce::String ("Load Preset Kit"));
     }
 
     SUBCASE ("Tried, then kept by another change: as it was tried, then its sounds copied in as a step of their own")
@@ -426,12 +426,12 @@ TEST_CASE ("A kit's preset tried by Swap copies nothing; kept, or kept by anothe
 
         phazite::test::waitForAudioWork (song.context);
         CHECK (padFile() == juce::String ("Audio/Boom.wav"));
-        CHECK (undo.getUndoDescription() == juce::String ("Copy Sounds into the Project"));
+        CHECK (undo.getUndoName() == juce::String ("Copy Sounds into the Project"));
         phazite::undo (model);
         CHECK (padFile() == beside.getFullPathName());
-        CHECK (undo.getUndoDescription() == juce::String ("Rename Track"));
+        CHECK (undo.getUndoName() == juce::String ("Rename Track"));
         phazite::undo (model);
-        CHECK (undo.getUndoDescription() == juce::String ("Load Preset Kit"));
+        CHECK (undo.getUndoName() == juce::String ("Load Preset Kit"));
     }
 
     CHECK (phazite::AudioWork::getMessageThreadReads() == before);

@@ -256,7 +256,7 @@ TEST_CASE ("Dragging an EQ band's dot moves its frequency and gain as one undo s
     phazite::test::TestSong song;
     auto& s = *phazite::findSong (song.context);
     const auto eq = addEq (song);
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
 
     phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
@@ -399,7 +399,7 @@ TEST_CASE ("The EQ's editor has the selected band's Placement, Dynamic and Thres
     phazite::test::checkChildrenApart (editor);
 
     // Picking a placement sets the band's, as one undo step.
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     placement->setSelectedItemIndex (1, juce::sendNotificationSync);
     CHECK (valueOf (s, eq, "band3Placement") == doctest::Approx (1.0f));
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Band 3 Placement"));
@@ -434,7 +434,7 @@ TEST_CASE ("The EQ's editor picks its Phase with two buttons, and shows the late
     phazite::test::checkChildrenApart (editor);
 
     // Linear, as one undo step: the device made anew at its latency, which shows beside the choice.
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     linear->triggerClick();
     phazite::test::dispatchPendingMessages();
     CHECK (valueOf (s, eq, "phase") == doctest::Approx (1.0f));
@@ -675,7 +675,7 @@ TEST_CASE ("A dynamic EQ band's handle drags its Dynamic as one undo step, and i
     CHECK (handle->y == doctest::Approx ((0.5 - (3.0 - 9.0) / 48.0) * height));
 
     // Dragged up 30 pixels: the Dynamic up by as many decibels, the band's frequency and gain as they were, one undo step.
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     phazite::test::Mouse mouse (editor.getGraph());
     mouse.moveTo (handle->roundToInt());
     CHECK (editor.getGraph().getMouseCursor() == juce::MouseCursor (juce::MouseCursor::UpDownResizeCursor));
@@ -734,7 +734,7 @@ TEST_CASE ("A small Dynamic's handle, within a dot's reach, is taken where it is
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
 
     // Make Dynamic, as the dot's right-click menu offers it: -6 dB, one undo step.
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     editor.makeDynamic (3);
     CHECK (valueOf (s, eq, "band4Dynamic") == doctest::Approx (-6.0f));
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Make Band 4 Dynamic"));

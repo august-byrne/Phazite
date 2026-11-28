@@ -129,7 +129,7 @@ TEST_CASE ("Notes typed in the Project view go into the song, a burst of typing 
     notes.insertTextAtCaret (" up");
     phazite::test::dispatchPendingMessages();
     screen.click (screen.shell.getPanel (Panel::song));
-    CHECK (screen.getSong().getUndoManager().getUndoDescription() == juce::String ("Change Notes"));
+    CHECK (screen.getSong().getHistory().getUndoName() == juce::String ("Change Notes"));
     phazite::undo (screen.getSong());
     CHECK (phazite::getProjectNotes (context).isEmpty());
 
@@ -148,7 +148,7 @@ TEST_CASE ("Notes typed in the Project view go into the song, a burst of typing 
     clock.advance (2.0);
     view.tickNow();
     CHECK_FALSE (phazite::Gesture::isInProgress (screen.getSong()));
-    CHECK (screen.getSong().getUndoManager().getUndoDescription() == juce::String ("Change Notes"));
+    CHECK (screen.getSong().getHistory().getUndoName() == juce::String ("Change Notes"));
     CHECK (phazite::getProjectNotes (context) == juce::String ("Verse"));
 
     // The project read again between a key and the field's telling of it, a message later (the answer of the check for
@@ -207,7 +207,7 @@ TEST_CASE ("The Project view lists the song's audio files, a missing one with it
     view.refreshNow();
     REQUIRE (view.getNumAudioFiles() == 1);
     CHECK (view.describeAudioFile (0) == "Kick found.wav: " + trackName);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Locate Audio File"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Locate Audio File"));
 
     // A file in the project's folder that nothing plays: how many, with Clean Up (once the versions are read, which play
     // files too).

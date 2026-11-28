@@ -42,7 +42,7 @@ struct Song
         REQUIRE (synth.isValid());
         REQUIRE (phazite::isSynth (song, synth));
         phazite::test::dispatchPendingMessages();
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
     }
 
     ~Song() { setSong (context, nullptr); }
@@ -152,9 +152,9 @@ TEST_CASE ("What a wavetable oscillator plays is kept in the project, and choosi
         CHECK (song.describeUndo() == juce::String ("Undo Put Vowels on Osc 1"));
 
         // The one it plays already: no step.
-        s.getUndoManager().clearUndoHistory();
+        s.getHistory().clear();
         phazite::setFactoryWavetable (s, song.synth, 0, factory ("Vowels"));
-        CHECK_FALSE (s.getUndoManager().canUndo());
+        CHECK_FALSE (s.getHistory().canUndo());
 
         // Undo and redo, as the oscillator plays them too.
         phazite::setFactoryWavetable (s, song.synth, 1, factory ("Growl"));
@@ -213,11 +213,11 @@ TEST_CASE ("A sound file becomes a wavetable oscillator's table, the project pla
     CHECK (song.getPlayedTable (1) == juce::String ("Buzz"));
 
     // Not a sound: nothing changes.
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     const auto text = temp.folder.getChildFile ("notes.txt");
     REQUIRE (text.replaceWithText ("not a sound"));
     CHECK_FALSE (phazite::setWavetableFile (s, song.synth, 0, text));
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
 
     // A file that isn't there any more: the oscillator plays its factory table.
     phazite::test::writeDeviceSoundByHand (s, song.synth, phazite::schema::getOscillatorWavetableFile (0), "Audio/Gone.wav");

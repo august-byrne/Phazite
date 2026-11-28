@@ -201,7 +201,7 @@ TEST_CASE ("The song keeps the loop, where playback starts and the metronome on 
     namespace schema = phazite::schema;
     Song song;
     auto& state = song.getSong();
-    state.getUndoManager().clearUndoHistory();
+    state.getHistory().clear();
 
     // Beats 4 to 12 looped and playback starting at beat 6: at 120 BPM, 2 to 6 seconds and 3. None is an undo step.
     phazite::loopBeatRange (state, 4.0, 12.0);
@@ -217,7 +217,7 @@ TEST_CASE ("The song keeps the loop, where playback starts and the metronome on 
     CHECK (song.isLooping());
     CHECK (song.getPlayStartSeconds() == doctest::Approx (3.0));
     CHECK (phazite::isMetronomeOn (state));
-    CHECK_FALSE (state.getUndoManager().canUndo());
+    CHECK_FALSE (state.getHistory().canUndo());
 
     // They keep their beats when the tempo changes, when the change is undone, and when the time signature changes, which
     // leaves their times too (a beat is a quarter note in 6/8 too: half a second at 120 BPM).

@@ -68,7 +68,7 @@ struct LanesScreen : PlaylistScreen
         volume = phazite::getVolume (context, tracks[0]).getRef();
         phazite::showAutomationLane (phazite::getVolume (context, tracks[0]));
         phazite::addTempoChange (context, beatAt (8.0), 140.0);
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
         phazite::test::dispatchPendingMessages();
 
         lane = phazite::test::findComponentWithTitle (playlist, "Automation of Volume");
@@ -107,7 +107,7 @@ struct AudioScreen
         const auto imported = phazite::importFiles (context, { file.getFullPathName() }, track, beatAt (4.0));
         REQUIRE (imported.size() == 1);
         clip = imported[0];
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
 
         phazite::addUndoCommands (registry, phazite::getSelection (context));
         phazite::addSelectionCommands (registry, phazite::getSelection (context), phazite::getRangeSelection (context), &context);
@@ -161,7 +161,7 @@ TEST_CASE ("While a clip is dragged, Ctrl+Z, Redo and Delete run nothing, and th
     PlaylistScreen screen;
     const auto clip = screen.addMidiClip (0, 0.0, 2.0), other = screen.addMidiClip (1, 0.0, 2.0);
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     Mouse mouse (*screen.lanes);
     UndoCheck undo (screen.getSong());
 
@@ -232,7 +232,7 @@ TEST_CASE ("While a note, an automation point, a tempo change, a velocity or an 
     {
         PianoRollScreen screen;
         const auto note = screen.addNote (1.0);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         Mouse mouse (*screen.notes);
         UndoCheck undo (screen.getSong());
 
@@ -258,7 +258,7 @@ TEST_CASE ("While a note, an automation point, a tempo change, a velocity or an 
     {
         PianoRollScreen screen;
         const auto note = screen.addNote (1.0);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         Mouse mouse (*screen.velocity);
         UndoCheck undo (screen.getSong());
         const auto x = screen.xOf (1.0);
@@ -287,7 +287,7 @@ TEST_CASE ("While a note, an automation point, a tempo change, a velocity or an 
         LanesScreen screen;
         phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (4.0), 0.5f });
         phazite::test::deliverChanges();
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::dispatchPendingMessages();
         UndoCheck undo (screen.getSong());
 
@@ -363,7 +363,7 @@ TEST_CASE ("What a drag holds, deleted through the model in the middle of it, le
         PlaylistScreen screen;
         const auto clip = screen.addMidiClip (0, 0.0, 2.0);
         phazite::test::dispatchPendingMessages();
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         Mouse mouse (*screen.lanes);
         UndoCheck undo (screen.getSong());
 
@@ -389,7 +389,7 @@ TEST_CASE ("What a drag holds, deleted through the model in the middle of it, le
     {
         PianoRollScreen screen;
         const auto note = screen.addNote (1.0);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         Mouse mouse (*screen.notes);
         UndoCheck undo (screen.getSong());
 
@@ -421,7 +421,7 @@ TEST_CASE ("What a drag holds, deleted through the model in the middle of it, le
         phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (12.0), 0.25f });
         phazite::test::deliverChanges();
         phazite::addTempoChange (screen.context, beatAt (16.0), 100.0);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::dispatchPendingMessages();
         UndoCheck undo (screen.getSong());
 
@@ -483,7 +483,7 @@ TEST_CASE ("Another project opened in the middle of a drag ends it in the song i
     const auto checkLeftAlone = [] (const std::pair<phazite::Song::Ptr, juce::String>& opened)
     {
         CHECK (writeSong (*opened.first, SongPart::undoable) == opened.second);
-        CHECK_FALSE (opened.first->getUndoManager().canUndo());
+        CHECK_FALSE (opened.first->getHistory().canUndo());
     };
 
     SUBCASE ("A clip, in the playlist")
@@ -492,7 +492,7 @@ TEST_CASE ("Another project opened in the middle of a drag ends it in the song i
         PlaylistScreen screen;
         const auto clip = screen.addMidiClip (0, 0.0, 2.0);
         phazite::test::dispatchPendingMessages();
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         const phazite::Song::Ptr song (&screen.getSong());
         Mouse mouse (*screen.lanes);
         UndoCheck undo (*song);
@@ -520,7 +520,7 @@ TEST_CASE ("Another project opened in the middle of a drag ends it in the song i
         std::pair<phazite::Song::Ptr, juce::String> opened;
         PianoRollScreen screen;
         const auto note = screen.addNote (1.0);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         const phazite::Song::Ptr song (&screen.getSong());
         UndoCheck undo (*song);
         Mouse mouse (*screen.notes);
@@ -573,7 +573,7 @@ TEST_CASE ("Another project opened in the middle of a drag ends it in the song i
         LanesScreen screen;
         phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (4.0), 0.5f });
         phazite::test::deliverChanges();
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::dispatchPendingMessages();
         const phazite::Song::Ptr song (&screen.getSong());
         UndoCheck undo (*song);
@@ -652,8 +652,8 @@ TEST_CASE ("Escape in the middle of a drag takes back all it did in every editor
 {
     const auto checkNothingLeft = [] (phazite::Song& song)
     {
-        CHECK_FALSE (song.getUndoManager().canUndo());
-        CHECK_FALSE (song.getUndoManager().canRedo());
+        CHECK_FALSE (song.getHistory().canUndo());
+        CHECK_FALSE (song.getHistory().canRedo());
     };
 
     SUBCASE ("Clips in the playlist: moved, copied, trimmed, and placed by the Draw tool")
@@ -661,7 +661,7 @@ TEST_CASE ("Escape in the middle of a drag takes back all it did in every editor
         PlaylistScreen screen;
         const auto clip = screen.addMidiClip (0, 0.0, 2.0);
         phazite::test::dispatchPendingMessages();
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         screen.selection().clear();
         Mouse mouse (*screen.lanes);
         UndoCheck undo (screen.getSong());
@@ -726,7 +726,7 @@ TEST_CASE ("Escape in the middle of a drag takes back all it did in every editor
     {
         PianoRollScreen screen;
         const auto note = screen.addNote (1.0);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         Mouse mouse (*screen.notes);
         UndoCheck undo (screen.getSong());
 
@@ -752,7 +752,7 @@ TEST_CASE ("Escape in the middle of a drag takes back all it did in every editor
         LanesScreen screen;
         phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (4.0), 0.5f });
         phazite::test::deliverChanges();
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::dispatchPendingMessages();
         UndoCheck undo (screen.getSong());
 
@@ -860,8 +860,8 @@ TEST_CASE ("Escape in the middle of a drag of the ruler's loop or playhead, a se
 {
     const auto checkNothingLeft = [] (phazite::Song& song)
     {
-        CHECK_FALSE (song.getUndoManager().canUndo());
-        CHECK_FALSE (song.getUndoManager().canRedo());
+        CHECK_FALSE (song.getHistory().canUndo());
+        CHECK_FALSE (song.getHistory().canRedo());
     };
 
     PlaylistScreen screen;
@@ -933,7 +933,7 @@ TEST_CASE ("Escape in the middle of a drag of the ruler's loop or playhead, a se
         screen.playlist.zoomTo ({ beatAt (0.0), range.getEnd() + phazite::BeatDuration::fromBeats (16.0) }); // all of it, and room
         const auto clip = screen.addMidiClip (0, 0.0, 2.0);
         screen.selection().selectOnly (clip);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::deliverChanges();
 
         auto* strip = dynamic_cast<phazite::ui::SectionsStrip*> (phazite::test::findComponentWithTitle (screen.playlist, "Sections"));
@@ -957,7 +957,7 @@ TEST_CASE ("Escape in the middle of a drag of the ruler's loop or playhead, a se
     SUBCASE ("A chord's edge")
     {
         phazite::addLaneChord (screen.context, { beatAt (0.0), beatAt (4.0) }, { 1, 0, phazite::ChordType::major, 0 });
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::deliverChanges();
 
         auto* lane = dynamic_cast<phazite::ui::ChordLane*> (phazite::test::findComponentWithTitle (screen.playlist, "Chords"));
@@ -997,7 +997,7 @@ TEST_CASE ("Escape in the middle of a drag of the ruler's loop or playhead, a se
         mouse.press (middle);
         mouse.dragTo (middle.translated (0, -80));
         mouse.release();
-        CHECK (screen.getSong().getUndoManager().canUndo());
+        CHECK (screen.getSong().getHistory().canUndo());
     }
 
     SUBCASE ("A device's Mix knob; and a slider whose owner can't take its drag back, which Escape leaves alone")
@@ -1011,7 +1011,7 @@ TEST_CASE ("Escape in the middle of a drag of the ruler's loop or playhead, a se
         const auto effects = phazite::getEffects (screen.context, screen.tracks[0]);
         REQUIRE_FALSE (effects.empty());
         const auto reverb = effects.back().id;
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
 
         phazite::ui::Knob knob ("Mix", 1.0);
         phazite::ui::strip::MixAttachment attachment (knob, phazite::getMix (screen.context, reverb));
@@ -1046,7 +1046,7 @@ TEST_CASE ("The copies of a Ctrl+drag go as soon as the drag comes back to where
         PlaylistScreen screen;
         const auto clip = screen.addMidiClip (0, 0.0, 2.0);
         phazite::test::dispatchPendingMessages();
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         Mouse mouse (*screen.lanes);
         UndoCheck undo (screen.getSong());
 
@@ -1097,7 +1097,7 @@ TEST_CASE ("The copies of a Ctrl+drag go as soon as the drag comes back to where
     {
         PianoRollScreen screen;
         const auto note = screen.addNote (1.0);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         Mouse mouse (*screen.notes);
         UndoCheck undo (screen.getSong());
         const auto from = screen.middleOf (note);
@@ -1140,7 +1140,7 @@ TEST_CASE ("Automation points and tempo changes off the grid keep their offset f
     phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (4.3), 0.5f });
     phazite::test::deliverChanges();
     phazite::moveTempoChange (screen.context, 1, beatAt (8.3), 140.0);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::dispatchPendingMessages();
     UndoCheck undo (screen.getSong());
 
@@ -1217,7 +1217,7 @@ TEST_CASE ("A trackpad's parts of a notch add up over each place the wheel acts 
         const auto note = screen.addNote (1.0, 0, 1.0, 60);
         const auto other = screen.addNote (5.0, 0, 1.0, 60);
         screen.selection().selectNotes ({ other });
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::deliverChanges();
         Mouse mouse (*screen.velocity);
         UndoCheck undo (screen.getSong());
@@ -1256,7 +1256,7 @@ TEST_CASE ("A trackpad's parts of a notch add up over each place the wheel acts 
                                mouse.moveTo ({ screen.xOf (1.0), -20 });
                            });
         CHECK (screen.get (note).velocity == 84);
-        CHECK (screen.getSong().getUndoManager().getUndoDescriptions().joinIntoString (", ").toStdString()
+        CHECK (screen.getSong().getHistory().getUndoNames().joinIntoString (", ").toStdString()
                == "Change Velocity, Transpose Notes, Change Velocity, Change Velocity, Change Velocity");
 
         // Over no note's stem it scrolls, as over the notes: it changed the selected note's velocity, unseen.
@@ -1273,7 +1273,7 @@ TEST_CASE ("A trackpad's parts of a notch add up over each place the wheel acts 
                             mouse.scroll ({ screen.xOf (1.0), 20 }, 0.0f, partOfNotch (4), {}, true);
                     });
         CHECK (screen.get (note).velocity == 84);
-        CHECK (screen.getSong().getUndoManager().getUndoDescriptions().joinIntoString (", ").toStdString()
+        CHECK (screen.getSong().getHistory().getUndoNames().joinIntoString (", ").toStdString()
                == "Change Velocity, Transpose Notes, Change Velocity, Change Velocity, Change Velocity");
         undo.walkBackAndForth();
     }
@@ -1309,7 +1309,7 @@ TEST_CASE ("A trackpad's parts of a notch add up over each place the wheel acts 
     {
         PlaylistScreen screen;
         phazite::ensureTracks (screen.getSong(), 24);
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::dispatchPendingMessages();
         Mouse mouse (*screen.lanes);
         UndoCheck undo (screen.getSong());
@@ -1415,7 +1415,7 @@ TEST_CASE ("A precision touchpad scrolls the editors by its own distance, either
 
         check (playlistScreen.playlist, *playlistScreen.lanes, playlistScreen.xOf (6.0));
         check (pianoRollScreen.pianoRoll, *pianoRollScreen.notes, pianoRollScreen.xOf (3.0));
-        CHECK (playlistScreen.getSong().getUndoManager().getNumActionsInCurrentTransaction() == 0);
+        CHECK (playlistScreen.getSong().getHistory().countChangesInOpenStep() == 0);
     }
 
     SUBCASE ("The audio clip editor, which shows its clip whole, as Ctrl and the wheel leave it")
@@ -1451,9 +1451,9 @@ juce::String describeFiles (const juce::File& folder)
 // What a song's undo history holds: its steps' names either way, and the changes in the step in progress (a drag's).
 juce::String describeHistory (phazite::Song& song)
 {
-    const auto& history = song.getUndoManager();
-    return history.getUndoDescriptions().joinIntoString (", ") + " | " + history.getRedoDescriptions().joinIntoString (", ") + " | "
-           + juce::String (history.getNumActionsInCurrentTransaction());
+    const auto& history = song.getHistory();
+    return history.getUndoNames().joinIntoString (", ") + " | " + history.getRedoNames().joinIntoString (", ") + " | "
+           + juce::String (history.countChangesInOpenStep());
 }
 
 // The first of Phazite's own devices, on a track.
@@ -1484,7 +1484,7 @@ TEST_CASE ("While the mouse drags in the playlist or the piano roll, no command 
     const auto tracks = phazite::ensureTracks (song, 2);
     const auto clip = phazite::insertMidiClip (song, tracks[0], { beatAt (0.0), beatAt (8.0) }, nullptr);
     REQUIRE (clip.isValid());
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::dispatchPendingMessages();
     const auto project = context.getProjectNumber();
 
@@ -1665,7 +1665,7 @@ TEST_CASE ("Escape puts back exactly what was selected as the mouse went down, w
         REQUIRE (device.isValid());
         const auto note = phazite::addNote (screen.context, other, 60, beatAt (4.0), phazite::BeatDuration::fromBeats (1.0), 100);
         phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (4.0), 0.5f });
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::dispatchPendingMessages();
         auto& selection = screen.selection();
         Mouse mouse (*screen.lanes);
@@ -1710,7 +1710,7 @@ TEST_CASE ("Escape puts back exactly what was selected as the mouse went down, w
         phazite::test::deliverChanges();
         CHECK (selection.getDevices() == std::vector { device });
         CHECK (screen.getPoints()[0].beat.inBeats() == doctest::Approx (4.0));
-        CHECK_FALSE (screen.getSong().getUndoManager().canUndo());
+        CHECK_FALSE (screen.getSong().getHistory().canUndo());
     }
 
     SUBCASE ("In the piano roll")
@@ -1719,7 +1719,7 @@ TEST_CASE ("Escape puts back exactly what was selected as the mouse went down, w
         const auto note = screen.addNote (1.0);
         const auto device = addOwnDevice (screen.context, screen.tracks[1]);
         REQUIRE (device.isValid());
-        screen.getSong().getUndoManager().clearUndoHistory();
+        screen.getSong().getHistory().clear();
         phazite::test::dispatchPendingMessages();
         auto& selection = screen.selection();
         Mouse mouse (*screen.notes);
@@ -1747,6 +1747,6 @@ TEST_CASE ("Escape puts back exactly what was selected as the mouse went down, w
         dragAndEscape();
         CHECK (selection.getDevices() == std::vector { device });
         CHECK (selection.getNotes().empty());
-        CHECK_FALSE (screen.getSong().getUndoManager().canUndo());
+        CHECK_FALSE (screen.getSong().getHistory().canUndo());
     }
 }

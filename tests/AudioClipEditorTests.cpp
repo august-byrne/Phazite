@@ -43,7 +43,7 @@ struct EditorScreen
         REQUIRE (imported.size() == 1);
         vocal = imported[0];
         context.getSongSelection().clear();
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
 
         phazite::addSelectionCommands (registry, getSelection (context), getRangeSelection (context), &context);
         phazite::ui::addTimelineCommands (registry, [this] { return &editor; });

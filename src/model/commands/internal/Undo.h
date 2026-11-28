@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Undo and redo, and the undo convention: every change to a project is one named undo step in the song's history
-// (Song::getUndoManager(), model/base/Song.h), which a command (through its undoTarget) or a model function that
+// (Song::getHistory(), model/base/internal/SongHistory.h), which a command (through its undoTarget) or a model function that
 // is a change of its own begins with an UndoStep.
 #pragma once
 
 #include "model/base/Song.h"
 #include "model/base/internal/Selection.h"
+#include "model/base/internal/SongHistory.h"
 
 #include <cstdint>
 #include <functional>
@@ -27,9 +28,7 @@ void redo (Song&);
 std::uint64_t countHistoryMoves (const Song&);
 
 // Whether the song has a change to undo, or an undone change to redo: neither while a trial holds its history
-// (Trial::holdHistory(): a version open), whose undo() and redo() do nothing. A redo step is only one of the song's: JUCE's
-// history can hold more after a step taken back alone, which Phazite counts (Song::History::staleRedoSteps; JUCE workaround W56
-// (docs/juce-workarounds.md)), and nothing here reaches them.
+// (Trial::holdHistory(): a version open), whose undo() and redo() do nothing.
 bool canUndo (const Song&);
 bool canRedo (const Song&);
 
@@ -67,7 +66,7 @@ class UndoStep
 {
 public:
     UndoStep (Song&, const juce::String& name);
-    UndoStep (juce::UndoManager&, const juce::String& name); // a song's history, as a command's undo target names it
+    UndoStep (SongHistory&, const juce::String& name); // a song's history, as a command's undo target names it
     ~UndoStep();
 
     // What a change made that the name its step was given before it ran doesn't say: the step is named for what was made
@@ -78,15 +77,15 @@ public:
     static void tellOutcome (Song&, const juce::String& asked, const juce::String& made, const juce::String& outcome);
 
 private:
-    juce::UndoManager& undoManager;
+    SongHistory& history;
     UndoStep* const outer;
     const juce::String name;
-    bool begun = false;                        // whether it began the history's transaction, rather than join one
+    bool begun = false;                        // whether it began the history's step, rather than join one
     juce::String outcome;                      // what tellOutcome() said, given out as it ends
     static inline UndoStep* current = nullptr; // the innermost step in progress
 
     // The outermost of the steps in progress from this one out that is for the history, or none.
-    static UndoStep* findOutermostStep (juce::UndoManager&, UndoStep* from);
+    static UndoStep* findOutermostStep (SongHistory&, UndoStep* from);
 
     JUCE_DECLARE_NON_COPYABLE (UndoStep)
 };
@@ -119,7 +118,7 @@ public:
 private:
     Song& song;
     bool open = false;
-    int redoStepsBefore = 0; // the song's own redo steps as it began, which a roll back leaves as they were
+    int redoStepsBefore = 0; // the redo steps the song had as it began, which a roll back leaves as they were
 
     JUCE_DECLARE_NON_COPYABLE (Gesture)
 };
@@ -150,17 +149,17 @@ public:
 
     // Keeps the trial open for a song, if it has changes: what a change that begins elsewhere does first. A trial that holds
     // the history (below) isn't kept so: what begins goes on top of it.
-    static void keepOpenTrial (juce::UndoManager&);
+    static void keepOpenTrial (Song&);
 
     // A trial that shows another song for a while rather than one to keep (a version opened live: model/versions/
     // VersionsModel.h, openVersion()) holds the song's history: from now until it closes the song says so
-    // (Song::setShowingOther(), which keeps two undo steps more meanwhile, its own and one on top of it, and more as more begin
-    // on top of it, so that none takes any of the song's away), its undo and redo do nothing (canUndo() and canRedo() are false), and a write of the song (a
+    // (Song::setShowingOther(), while which the history drops none of its steps, so that none begun on top of it takes any of
+    // the song's away), its undo and redo do nothing (canUndo() and canRedo() are false), and a write of the song (a
     // save, an export: putBackShowing()) puts it back first by its owner's putBack, so that no file holds what it shows.
     //
     // Before its first change. The song's redo steps are done again first, out of sight, so that what it shows goes on top of
-    // them and putBackHeld() takes all of it back with undos alone, and the song's redo steps are what they were (JUCE can't
-    // take a step back alone once another began on top of it: JUCE workaround W56 (docs/juce-workarounds.md)). Every change
+    // them and putBackHeld() takes all of it back with undos alone, and the song's redo steps are what they were: so a
+    // version kept as a restore keeps the song's redo steps under it, which Undo reaches (countUndosBack()). Every change
     // made through apply() starts again from the song's own (fromStart, always).
     //
     // A step that begins meanwhile (an UndoStep, a gesture, a RecordingStep, another trial such as Swap's) goes on top of it
@@ -169,8 +168,8 @@ public:
     // holds on until it can end it (a branch waiting for what it needs: VersionsModel.cpp), steps that end meanwhile joining
     // the edit; refused, the trial is kept as it is. Without changes (a press that changed nothing, a drag ended with Escape,
     // a trial put back), nothing happened, and it holds on. An edit that can't wait for a step to end (recording) asks
-    // first: makeWayForEdit(). The history keeps as many more steps meanwhile as can be on top of it (Song::History), so that
-    // none of the song's goes as they come.
+    // first: makeWayForEdit(). The history drops no step meanwhile (SongHistory::pauseDropping()), so that none of the
+    // song's goes as they come.
     struct Holder
     {
         std::function<void()> putBack;                // takes it back: Back to Now, by putBackHeld(); may refuse (open still)
@@ -189,7 +188,7 @@ public:
     // What a write of a song (a save, an autosave, an export: model/project/internal/Project.h) does first: the trial that
     // holds its history, if one is open, put back by its owner, which may refuse (then nothing is written); one without an
     // owner's way put back as it is. Whether none holds it now.
-    static bool putBackShowing (juce::UndoManager&);
+    static bool putBackShowing (Song&);
 
     // The trial that holds the history put back: a trial with changes on top of it (Swap's) put back first, by its own
     // putBack(); steps begun on top of it and still open taken back (they go on, as a step of the song's own); its step and
@@ -232,7 +231,7 @@ private:
     std::function<void()> keepFirst;
     Holder holder;
     bool open = true, begun = false, applying = false, keepPending = false, holding = false;
-    int redoStepsBefore = 0; // the song's own redo steps as its step began, which putBack() leaves as they were
+    int redoStepsBefore = 0; // the redo steps the song had as its step began, which putBack() leaves as they were
 
     // While it holds the history: its steps (one, or none before a change), the song's redo steps done again under them, and
     // the song's undo steps under what begins on top of it (its own and those included); the steps begun on top of it and
@@ -242,15 +241,15 @@ private:
     juce::String stepOnTopName;
     bool puttingBack = false;
 
-    juce::UndoManager* getUndoManager() const;
+    SongHistory* getHistory() const;
     void close();
     void undoHeld();
-    static void keepOpenTrial (juce::UndoManager&, const Trial* except);
-    static Trial* findHolding (const juce::UndoManager&);
+    static void keepOpenTrial (SongHistory&, const Trial* except);
+    static Trial* findHolding (const SongHistory&);
 
     // A step begun or ended by what began it (an UndoStep, a gesture, a trial): told to the trial that holds the history.
-    static void stepBegins (juce::UndoManager&, const void* by, const juce::String& stepName);
-    static void stepEnds (juce::UndoManager&, const void* by);
+    static void stepBegins (SongHistory&, const void* by, const juce::String& stepName);
+    static void stepEnds (SongHistory&, const void* by);
 
     friend class UndoStep;
     friend class Gesture;
@@ -273,7 +272,7 @@ public:
     ~RecordingStep();
 
 private:
-    juce::UndoManager& undoManager;
+    SongHistory& history;
     bool begun = false;
 
     JUCE_DECLARE_NON_COPYABLE (RecordingStep)
@@ -285,5 +284,5 @@ private:
 // target of a command that changes it.
 std::function<void()> withSong (const Selection&, std::function<void (Song&)> action);
 std::function<bool()> ifSong (const Selection&, std::function<bool (const Song&)> test);
-std::function<juce::UndoManager*()> undoTargetOf (const Selection&);
+std::function<SongHistory*()> undoTargetOf (const Selection&);
 } // namespace phazite

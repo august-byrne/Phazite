@@ -26,7 +26,7 @@ struct Tracks
         for (int i = 0; i < numTracks; ++i)
             phazite::setTrackName (*song, ids[(size_t) i], juce::String::charToString ((juce::juce_wchar) ('A' + i)));
 
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
         setSong (context, song.get());
         phazite::addSelectionCommands (registry, selection, range, &context);
         phazite::addTrackCommands (registry, selection);
@@ -76,7 +76,7 @@ struct Tracks
             selection.addToSelection ((*this)[name]);
     }
 
-    juce::String getUndoName() const { return song->getUndoManager().getUndoDescription(); }
+    juce::String getUndoName() const { return song->getHistory().getUndoName(); }
 
     // A track's own color, as the song keeps it: transparent while it has none.
     juce::Colour getOwnColour (phazite::TrackID track) const
@@ -280,7 +280,7 @@ TEST_CASE ("Track heights stay within limits, and change for the selection or al
 
     phazite::setSavedTrackHeight (song, a, 0);
     CHECK (tracks.heightOf (a) == phazite::ui::TrackHeight::minimum);
-    CHECK_FALSE (song.getUndoManager().canUndo()); // heights aren't undo steps
+    CHECK_FALSE (song.getHistory().canUndo()); // heights aren't undo steps
 
     tracks.select ({ "B" });
     REQUIRE (tracks.registry.invoke ("track.taller"));
@@ -327,7 +327,7 @@ TEST_CASE ("A track collapses to a thin row by its command, or by getting shorte
     tracks.setShownHeight (a, 29);
     CHECK_FALSE (phazite::isCollapsed (song, a));
     CHECK (tracks.shownHeightOf (a) == phazite::ui::TrackHeight::minimum);
-    CHECK_FALSE (song.getUndoManager().canUndo()); // collapsing changes the view, as heights do
+    CHECK_FALSE (song.getHistory().canUndo()); // collapsing changes the view, as heights do
 
     // A collapsed folder keeps its height, shorter than a track's at first (its tracks are hidden instead), and doesn't collapse
     // by resizing.
@@ -414,7 +414,7 @@ TEST_CASE ("Pinning a track is kept in the project, but isn't an undo step")
     REQUIRE (tracks.registry.invoke ("track.pin"));
     CHECK (phazite::isPinned (song, tracks["B"]));
     CHECK (tracks.registry.find ("track.pin")->isTicked());
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
 
     REQUIRE (tracks.registry.invoke ("track.pin"));
     CHECK_FALSE (phazite::isPinned (song, tracks["B"]));
@@ -487,10 +487,10 @@ TEST_CASE ("The track switches work on lists of tracks")
     }
 
     // Collapsing and pinning change the view, so they aren't undo steps.
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::toggleTracksCollapsed (song, both);
     phazite::toggleTracksPinned (song, both);
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
 
     SUBCASE ("A track in a muted folder isn't muted itself, and Mute switches its own switch")
     {
@@ -714,15 +714,15 @@ TEST_CASE ("Renaming a track is an undo step, and an empty name gives it its num
 {
     auto song = phazite::createSong();
     const auto track = phazite::getTrackIDs (*song)[0];
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     phazite::renameTrack (*song, track, "  Bass ");
     CHECK (phazite::getTrackName (*song, track) == juce::String ("Bass"));
-    CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Rename Track"));
+    CHECK (song->getHistory().getUndoName() == juce::String ("Rename Track"));
 
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     phazite::renameTrack (*song, track, "Bass");
-    CHECK_FALSE (song->getUndoManager().canUndo());
+    CHECK_FALSE (song->getHistory().canUndo());
 
     phazite::renameTrack (*song, track, "");
     CHECK (phazite::getTrackName (*song, track) != juce::String ("Bass"));

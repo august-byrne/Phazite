@@ -303,7 +303,7 @@ void AudioWork::add (std::unique_ptr<Job> job)
 
     // As an edit made at once would: a Swap's trial open keeps what it tried first, now, as a step of its own.
     if (auto* open = findSong (context); open != nullptr && ! job->isForTheOpenTrial())
-        Trial::keepOpenTrial (open->getUndoManager());
+        Trial::keepOpenTrial (*open);
 
     auto state = std::make_shared<State>();
     state->title = job->getTitle();

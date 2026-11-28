@@ -144,7 +144,7 @@ DeviceStore withSwitch (DeviceStore store, std::uint64_t chain, bool solo, bool 
 // in the history (set()) or outside it.
 struct StoreSong
 {
-    StoreSong() { song->getUndoManager().clearUndoHistory(); }
+    StoreSong() { song->getHistory().clear(); }
 
     juce::String now() const { return describe (area.get()); }
 
@@ -161,7 +161,7 @@ struct StoreSong
     void redo() { phazite::redo (*song); }
 
     phazite::Song::Ptr song = phazite::createSong();
-    phazite::ValueArea<DeviceStore> area { song->getUndoManager(), DeviceStore() };
+    phazite::ValueArea<DeviceStore> area { song->getHistory(), DeviceStore() };
 };
 
 //==============================================================================
@@ -624,7 +624,7 @@ TEST_CASE ("Device store, J.1 c: a state stored outside the history after a pres
     const auto plugin = phazite::test::addPluginDevice (*song, track, phazite::test::TestPlugin::getDescription());
     const auto stateOf = [&song, plugin] { return phazite::getPluginState (*song, plugin).toString(); };
     phazite::test::storePluginState (*song, plugin, juce::MemoryBlock ("S0", 2));
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     {
         const phazite::UndoStep step (*song, "Load Preset");
@@ -698,7 +698,7 @@ TEST_CASE ("Device store, J.1 e: an answer written by ID for a device a step too
 }
 
 //==============================================================================
-TEST_CASE ("Device store: a value outside the history knows no undo manager; set, it tells its listeners once, and nothing for the "
+TEST_CASE ("Device store: a value outside the history knows no undo history; set, it tells its listeners once, and nothing for the "
            "same value")
 {
     struct Told final : phazite::OutsideValue<phazite::DevicesOutside>::Listener
@@ -743,7 +743,7 @@ TEST_CASE ("Device store: a plug-in's value set in its own window reaches no und
     auto& open = *phazite::findSong (song.context);
     const auto plugin = phazite::test::TestPlugin::add (open, song.firstTrack);
     song.waitForPlugins();
-    open.getUndoManager().clearUndoHistory();
+    open.getHistory().clear();
     const phazite::ParameterRef gain { plugin, phazite::test::TestPlugin::gainID };
 
     // A value of the song's for its gain, set by a control; then a step that changes nothing of it.
@@ -779,7 +779,7 @@ TEST_CASE ("Device store: a plug-in's first value set by hand, undone, gives the
     auto& open = *phazite::findSong (song.context);
     const auto plugin = phazite::test::TestPlugin::add (open, song.firstTrack);
     song.waitForPlugins();
-    open.getUndoManager().clearUndoHistory();
+    open.getHistory().clear();
     const phazite::ParameterRef gain { plugin, phazite::test::TestPlugin::gainID };
     auto* instance = phazite::findPluginInstance (open, plugin);
     REQUIRE (instance != nullptr);
@@ -822,11 +822,11 @@ TEST_CASE ("Device store: a chain's mute and solo are no undo steps, and survive
     REQUIRE (phazite::addChain (*song, container).isValid());
     const auto chains = phazite::getChains (*song, container);
     REQUIRE (chains.size() == 3);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     phazite::setChainMuted (*song, chains[1], true);
     phazite::setChainSoloed (*song, chains[2], true);
-    CHECK_FALSE (song->getUndoManager().canUndo());
+    CHECK_FALSE (song->getHistory().canUndo());
     CHECK (phazite::isChainMuted (*song, chains[1]));
     CHECK (phazite::isChainSoloed (*song, chains[2]));
     CHECK_FALSE (phazite::isChainHeard (*song, chains[0])); // another is soloed
@@ -886,12 +886,12 @@ TEST_CASE ("Device store: a window's place written is no undo step and no unsave
     auto& open = *phazite::findSong (song.context);
     const auto equalizer = song.addEffect (song.firstTrack, phazite::devices::Equalizer::typeID);
     REQUIRE (song.getProject().save().wasOk());
-    open.getUndoManager().clearUndoHistory();
+    open.getHistory().clear();
     REQUIRE_FALSE (song.getProject().hasUnsavedChanges());
 
     phazite::setWindowPlace (open, equalizer, { .x = 40, .y = 60 });
     phazite::test::dispatchPendingMessages();
-    CHECK_FALSE (open.getUndoManager().canUndo());
+    CHECK_FALSE (open.getHistory().canUndo());
     CHECK_FALSE (song.getProject().hasUnsavedChanges());
     CHECK (phazite::getWindowPlace (open, equalizer) == std::optional (phazite::WindowPlace { .x = 40, .y = 60 }));
 

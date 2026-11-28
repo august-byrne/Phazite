@@ -43,7 +43,7 @@ TEST_CASE ("A slider linked to a track's volume sets it, one undo step per chang
     const auto before = volume();
     slider.setValue (phazite::decibelsToFaderPosition (-12.0f), juce::sendNotificationSync);
     CHECK (volume() == doctest::Approx (-12.0f).epsilon (0.01));
-    CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Change Volume"));
+    CHECK (song->getHistory().getUndoName() == juce::String ("Change Volume"));
 
     // Undo (as the app's commands do it) puts the old volume back.
     phazite::undo (*song);
@@ -59,7 +59,7 @@ TEST_CASE ("A slider linked to a track's volume sets it, one undo step per chang
     CHECK (phazite::faderPositionToDecibels ((float) slider.getValue()) == doctest::Approx (-3.0f).epsilon (0.01));
 
     // A drag is one step, even when the strip hands the slider a handle of the same parameter meanwhile.
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     slider.onDragStart();
     slider.setValue (phazite::decibelsToFaderPosition (-6.0f), juce::sendNotificationSync);
     attachment.setParameter (phazite::getVolume (context, track));
@@ -68,7 +68,7 @@ TEST_CASE ("A slider linked to a track's volume sets it, one undo step per chang
     CHECK (volume() == doctest::Approx (-9.0f).epsilon (0.01));
     phazite::undo (*song);
     CHECK (volume() == doctest::Approx (-3.0f).epsilon (0.01));
-    CHECK_FALSE (song->getUndoManager().canUndo());
+    CHECK_FALSE (song->getHistory().canUndo());
 
     // The master volume's parameter has its own ID.
     attachment.setParameter (phazite::getMasterVolume (context));
@@ -366,13 +366,13 @@ TEST_CASE ("A knob takes a value typed: a number typed while it has the keys ope
     knob.setBounds (80, 40, 40, 40);
     other.setBounds (150, 40, 40, 40);
     phazite::test::TestWindow window (holder, 200, 120);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     // Clicked, it has the keys, and nothing changed. A number typed opens its field, over it, with what was typed and the keys.
     phazite::test::Mouse mouse (holder);
     mouse.click (knob.getBounds().getCentre());
     REQUIRE (knob.hasKeyboardFocus (false));
-    CHECK_FALSE (song->getUndoManager().canUndo());
+    CHECK_FALSE (song->getHistory().canUndo());
     window.pressKey (juce::KeyPress ('3', {}, '3'));
     auto* field = knob.getValueField();
     REQUIRE (field != nullptr);
@@ -390,7 +390,7 @@ TEST_CASE ("A knob takes a value typed: a number typed while it has the keys ope
     window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
     CHECK (pan() == doctest::Approx (-0.3f));
     CHECK (knob.getValue() == doctest::Approx (-0.3));
-    CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Change Pan"));
+    CHECK (song->getHistory().getUndoName() == juce::String ("Change Pan"));
     CHECK (knob.getValueField() == nullptr);
     CHECK (knob.hasKeyboardFocus (false));
     phazite::test::dispatchPendingMessages(); // the field goes, a message after it closed
@@ -400,7 +400,7 @@ TEST_CASE ("A knob takes a value typed: a number typed while it has the keys ope
     phazite::undo (*song);
     CHECK (pan() == doctest::Approx (0.0f));
     attachment.update();
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     // Enter alone opens nothing: it keeps its meaning where the knob is (a window's default button, the piano roll's Apply).
     window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
@@ -434,7 +434,7 @@ TEST_CASE ("A knob takes a value typed: a number typed while it has the keys ope
         window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
         phazite::test::dispatchPendingMessages();
         CHECK (pan() == doctest::Approx (0.0f));
-        CHECK_FALSE (song->getUndoManager().canUndo());
+        CHECK_FALSE (song->getHistory().canUndo());
     }
 
     // The keys going elsewhere set what it says, as a click elsewhere does: "-50" is half left.
@@ -764,7 +764,7 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
         phazite::setChannelVolume (*song, track, 0.0f);
         panKnob->attachment.update();
         faderAttachment.update();
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     };
 
     restart();
@@ -785,10 +785,10 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
         phazite::ui::WheelBurst::endAll();
         CHECK_FALSE (inGesture());
         CHECK_FALSE (phazite::ui::WheelBurst::isAnyOpen());
-        CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Change Pan"));
+        CHECK (song->getHistory().getUndoName() == juce::String ("Change Pan"));
         phazite::undo (*song);
         CHECK (pan() == doctest::Approx (0.0f));
-        CHECK_FALSE (song->getUndoManager().canUndo());
+        CHECK_FALSE (song->getHistory().canUndo());
         phazite::redo (*song);
         CHECK (pan() == doctest::Approx (last));
     }
@@ -826,7 +826,7 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
         CHECK (pan() == doctest::Approx (turned));
         phazite::undo (*song);
         CHECK (pan() == doctest::Approx (0.0f));
-        CHECK_FALSE (song->getUndoManager().canUndo());
+        CHECK_FALSE (song->getHistory().canUndo());
     }
 
     SUBCASE ("Its keyboard focus going ends it")
@@ -845,13 +845,13 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
         CHECK (pan() > 0.0f);
         CHECK (volume() > 0.0f);
         phazite::ui::WheelBurst::endAll();
-        CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Change Volume"));
+        CHECK (song->getHistory().getUndoName() == juce::String ("Change Volume"));
         phazite::undo (*song);
         CHECK (volume() == doctest::Approx (0.0f));
-        CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Change Pan"));
+        CHECK (song->getHistory().getUndoName() == juce::String ("Change Pan"));
         phazite::undo (*song);
         CHECK (pan() == doctest::Approx (0.0f));
-        CHECK_FALSE (song->getUndoManager().canUndo());
+        CHECK_FALSE (song->getHistory().canUndo());
     }
 
     SUBCASE ("A mixer's fader: a burst is one step")
@@ -865,7 +865,7 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
         CHECK_FALSE (inGesture());
         phazite::undo (*song);
         CHECK (volume() == doctest::Approx (0.0f));
-        CHECK_FALSE (song->getUndoManager().canUndo());
+        CHECK_FALSE (song->getHistory().canUndo());
     }
 
     SUBCASE ("Hidden, it ends")
@@ -884,7 +884,7 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
         panKnob = nullptr;
         CHECK_FALSE (inGesture());
         CHECK_FALSE (phazite::ui::WheelBurst::isAnyOpen());
-        CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Change Pan"));
+        CHECK (song->getHistory().getUndoName() == juce::String ("Change Pan"));
     }
 
     SUBCASE ("A drag begun on it ends it, and is a step of its own")
@@ -901,7 +901,7 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
         CHECK (pan() == doctest::Approx (turned));
         phazite::undo (*song);
         CHECK (pan() == doctest::Approx (0.0f));
-        CHECK_FALSE (song->getUndoManager().canUndo());
+        CHECK_FALSE (song->getHistory().canUndo());
     }
 
     SUBCASE ("Turned off, or with the wheel off, it does nothing")
@@ -916,7 +916,7 @@ TEST_CASE ("A burst of the wheel on a knob or a fader is one undo step, which a 
         notch (knob);
         CHECK (pan() == doctest::Approx (0.0f));
         CHECK_FALSE (phazite::ui::WheelBurst::isAnyOpen());
-        CHECK_FALSE (song->getUndoManager().canUndo());
+        CHECK_FALSE (song->getHistory().canUndo());
     }
 
     phazite::ui::WheelBurst::endAll();

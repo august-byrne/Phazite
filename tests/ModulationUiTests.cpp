@@ -35,7 +35,7 @@ struct Song
             if (each.description.fileOrIdentifier == juce::String ("phaziteCompressor"))
                 phazite::addEffect (context, a, each);
 
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { setSong (context, nullptr); }

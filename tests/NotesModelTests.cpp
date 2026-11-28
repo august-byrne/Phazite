@@ -48,7 +48,7 @@ struct Song
         c = phazite::addNote (context, clip, 60, beat (4.0), beats (1.0), 100);
         e = phazite::addNote (context, clip, 64, beat (6.0), beats (1.0), 90);
         g = phazite::addNote (context, otherClip, 67, beat (1.0), beats (0.5), 80);
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
     }
 
     ~Song() { setSong (context, nullptr); }
@@ -124,7 +124,7 @@ TEST_CASE ("The piano roll's edits of notes by ID join the step they are in")
 {
     Song song;
     auto& context = song.context;
-    auto& undo = song.getSong().getUndoManager();
+    auto& undo = song.getSong().getHistory();
 
     {
         const phazite::UndoStep step (song.getSong(), "Edit Notes");
@@ -135,7 +135,7 @@ TEST_CASE ("The piano roll's edits of notes by ID join the step they are in")
         phazite::nudgeNotes (context, { song.c, song.e }, beats (-0.5));
     }
 
-    CHECK (undo.getUndoDescription() == juce::String ("Edit Notes"));
+    CHECK (undo.getUndoName() == juce::String ("Edit Notes"));
     const auto c = phazite::getNote (context, song.c);
     REQUIRE (c.has_value());
     CHECK (c->pitch == 62);
@@ -147,7 +147,7 @@ TEST_CASE ("The piano roll's edits of notes by ID join the step they are in")
     // A step of its own for the velocity wheel.
     phazite::changeNoteVelocities (context, { song.c }, 5);
     CHECK (phazite::getNote (context, song.c)->velocity == 75);
-    CHECK (undo.getUndoDescription() == juce::String ("Change Velocity"));
+    CHECK (undo.getUndoName() == juce::String ("Change Velocity"));
 
     // Replaced by a transform's result: the notes keep their IDs; then deleted.
     auto data = phazite::getNotes (context, { song.clip });
@@ -155,7 +155,7 @@ TEST_CASE ("The piano roll's edits of notes by ID join the step they are in")
         note.pitch += 12;
 
     const auto replaced = phazite::replaceNotes (context, { song.c, song.e }, data, "Transpose Notes");
-    CHECK (undo.getUndoDescription() == juce::String ("Transpose Notes"));
+    CHECK (undo.getUndoName() == juce::String ("Transpose Notes"));
     REQUIRE (replaced.size() == 2);
     CHECK (std::find (replaced.begin(), replaced.end(), song.c) != replaced.end());
     CHECK (phazite::getNote (context, song.c)->pitch == 74);
@@ -173,17 +173,17 @@ TEST_CASE ("A track's key and drum rows by ID")
 {
     Song song;
     auto& context = song.context;
-    auto& undo = song.getSong().getUndoManager();
+    auto& undo = song.getSong().getHistory();
     const auto a = song.a;
 
     CHECK_FALSE (phazite::getTrackKey (context, a).has_value());
     phazite::chooseTrackKey (context, a, phazite::Key { 9, phazite::Scale::minor });
     CHECK (phazite::getTrackKey (context, a) == phazite::Key { 9, phazite::Scale::minor });
-    CHECK (undo.getUndoDescription() == juce::String ("Set Key"));
+    CHECK (undo.getUndoName() == juce::String ("Set Key"));
 
     phazite::useKeyOnEveryTrack (context, phazite::Key { 2, phazite::Scale::dorian });
     CHECK (phazite::getTrackKey (context, song.b) == phazite::Key { 2, phazite::Scale::dorian });
-    CHECK (undo.getUndoDescription() == juce::String ("Use This Key on Every Track"));
+    CHECK (undo.getUndoName() == juce::String ("Use This Key on Every Track"));
 
     // Drum mode comes with the drum sampler; its rows' order and hidden rows are view state.
     CHECK_FALSE (phazite::isDrumTrack (context, a));
@@ -193,7 +193,7 @@ TEST_CASE ("A track's key and drum rows by ID")
     CHECK (phazite::getSamplerSounds (context, a)->size() == 16);
     CHECK (phazite::getNoteNumbersPlayed (context, { song.clip, song.otherClip }) == std::vector { 60, 64, 67 });
 
-    undo.clearUndoHistory();
+    undo.clear();
     phazite::setDrumRowOrder (context, a, { 38, 36 });
     phazite::hideDrumRow (context, a, 42);
     CHECK (phazite::getDrumRowOrder (context, a) == std::vector { 38, 36 });
@@ -253,7 +253,7 @@ TEST_CASE ("The inspector's start for several notes moves them together, as far 
     REQUIRE (late.isValid());
     const auto first = phazite::addNote (song.context, late, 60, beat (33.0), beats (1.0), 100);
     const auto second = phazite::addNote (song.context, late, 62, beat (34.0), beats (1.0), 100);
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
     phazite::test::UndoCheck undo (song.getSong());
     const auto startOf = [&song] (phazite::NoteRef note) { return phazite::getNote (song.context, note).value().start.inBeats(); };
 

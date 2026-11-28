@@ -52,7 +52,7 @@ struct Song
         device = phazite::test::addOwnDevice (*song, phazite::getTrackIDs (*song)[0], typeID);
         REQUIRE (device.isValid());
         phazite::getSession (context)->update();
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { phazite::setSong (context, nullptr); }
@@ -1037,7 +1037,7 @@ TEST_CASE ("The vocoder's carrier track is picked beside its carrier: the track 
     Song song (phazite::devices::Vocoder::typeID);
     const auto tracks = phazite::ensureTracks (*song.song, 2);
     phazite::setTrackName (*song.song, tracks[1], "Synth");
-    song.song->getUndoManager().clearUndoHistory();
+    song.song->getHistory().clear();
     auto shown = phazite::ui::createDeviceEditor (song.context, song.device);
     auto* editor = dynamic_cast<phazite::ui::VocoderEditor*> (shown.get());
     REQUIRE (editor != nullptr);

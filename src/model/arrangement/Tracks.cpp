@@ -586,12 +586,12 @@ std::vector<TrackPad> getPadTracks (const Song& song)
     return pads;
 }
 
-void setTrackMuted (Song& song, TrackID id, bool muted, juce::UndoManager* undo)
+void setTrackMuted (Song& song, TrackID id, bool muted, bool inHistory)
 {
     // Off is no entry at all, as it is at first: unmuted again, the track is as it was, which a version's changes then don't
     // count (docs/design/versions.md). One entry set, the switches' setter asked only where it differs.
     if (getTracksValue (song).tracks.find (id.getRaw()) != nullptr)
-        setTrackSwitches (song, withMute (getTrackSwitches (song), id.getRaw(), muted), undo != nullptr);
+        setTrackSwitches (song, withMute (getTrackSwitches (song), id.getRaw(), muted), inHistory);
 }
 
 void setTrackSoloed (Song& song, TrackID id, bool soloed)
@@ -692,10 +692,10 @@ void setTrackView (Song& song, TrackID id, TrackView view)
     values->setTracksOutside (*key == 0 ? withMasterView (outside, std::move (view)) : withTrackView (outside, *key, std::move (view)));
 }
 
-void setTrackFrozen (Song& song, TrackID id, bool frozen, juce::UndoManager* undo)
+void setTrackFrozen (Song& song, TrackID id, bool frozen, bool inHistory)
 {
     if (getTracksValue (song).tracks.find (id.getRaw()) != nullptr)
-        setTrackSwitches (song, withFrozen (getTrackSwitches (song), id.getRaw(), frozen), undo != nullptr);
+        setTrackSwitches (song, withFrozen (getTrackSwitches (song), id.getRaw(), frozen), inHistory);
 }
 
 std::optional<int> getSavedTrackHeight (const Song& song, TrackID id)

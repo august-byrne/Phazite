@@ -109,7 +109,7 @@ struct PlayingSong
         tracks = phazite::ensureTracks (*song, 2);
         clip = phazite::insertMidiClip (*song, tracks[0], { beats (0.0), beats (256.0) }, nullptr);
         REQUIRE (clip.isValid());
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
         setSong (context, song.get());
         phazite::test::dispatchPendingMessages();
     }

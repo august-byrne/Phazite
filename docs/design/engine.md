@@ -61,10 +61,11 @@ sends, automation, modulators and macros, sections and the chord lane.
   entry a step didn't change survives that step's Undo: what is written in steps and outside the history alike (the
   devices' store, the tracks' switches, the song's standing). A value outside the history (`OutsideValue.h`) is never
   in a step: view state and how the song plays (the rows' view, the windows' places, the loop, the grids).
-- **The history.** The song's undo history is JUCE's `UndoManager` holding, for each step, one action for each area the
-  step changed, with the area's value before and after; Undo puts each back by its area's rule. A whole song can't simply
-  be put back, because three areas are written outside steps too. Gestures and trials (`src/model/commands/internal/
-  Undo.h`) are steps kept open.
+- **The history.** The song's undo history is Phazite's own (`SongHistory`, `src/model/base/internal/SongHistory.h`):
+  named steps, each the changes it made, one for each area the step changed with the area's value before and after, and
+  the range selected where a command moved it; Undo puts each back by its area's rule. A step begins at its first change
+  and stays open until another begins, an undo or a redo. A whole song can't simply be put back, because three areas are
+  written outside steps too. Gestures and trials (`src/model/commands/internal/Undo.h`) are steps kept open.
 - **One listener.** What hears the song change (what plays it, the open project's views, the unsaved mark, the versions,
   frozen tracks) implements `SongValues::Listener`: a function for each area, told once for each change of its value, with
   what changed by ID. A listener only marks; it reads the song at a later moment, as during an Undo the step's other areas

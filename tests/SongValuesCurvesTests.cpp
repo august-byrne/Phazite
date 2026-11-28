@@ -619,7 +619,7 @@ TEST_CASE ("Song values' curves: a version without automation applied takes the 
                 {
                     const phazite::UndoStep step (song, "Without Automation");
                     phazite::makeSongLike (song, version);
-                    actions = song.getUndoManager().getNumActionsInCurrentTransaction();
+                    actions = song.getHistory().countChangesInOpenStep();
                 });
     song.getValues()->removeListener (&told);
 

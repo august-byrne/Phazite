@@ -353,7 +353,7 @@ TrackSwitches withMode (TrackSwitches switches, std::uint64_t key, std::optional
 
 constexpr int mutes = 0, solos = 1, frozen = 2;
 
-// The switches' keyed area on an undo manager of its own, as a song's history holds an area: the changes a test makes, in a
+// The switches' keyed area on a history of its own, as a song's history holds an area: the changes a test makes, in a
 // step (set()) or outside the history.
 struct SwitchesHistory
 {
@@ -361,13 +361,13 @@ struct SwitchesHistory
 
     void inStep (const juce::String& name, const std::function<TrackSwitches (TrackSwitches)>& change)
     {
-        history.beginNewTransaction (name);
+        history.beginStep (name);
         area.set (change (area.get()));
     }
 
     void outside (const std::function<TrackSwitches (TrackSwitches)>& change) { area.setOutsideHistory (change (area.get())); }
 
-    juce::UndoManager history;
+    phazite::SongHistory history { phazite::Song::defaultUndoSteps };
     phazite::ValueArea<TrackSwitches> area { history, TrackSwitches() };
 };
 
@@ -484,14 +484,14 @@ void checkOpenedAsVersion (phazite::Song& song)
         checkRoundTrip (element);
 
     const auto version = parse (writeText (phazite::test::copyWholeSong (song)));
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     {
         const phazite::UndoStep step (song, "Make Song Like");
         phazite::makeSongLike (song, version);
     }
 
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
 }
 
 // What a piece of work looks at (Visits.h), reads of its tracks whole, and allocates (the second time it runs).
@@ -910,19 +910,19 @@ TEST_CASE ("Tracks' values, J.1 a: the Undo of a step that mutes and freezes a t
     switches.inStep ("Bounce in Place", [] (TrackSwitches s) { return withSwitch (withSwitch (s, mutes, 1, true), frozen, 1, true); });
     switches.outside ([] (TrackSwitches s) { return withSwitch (s, solos, 2, true); });
     CHECK (switches.now() == "mutes 1 | solos 2 | frozen 1 | modes");
-    switches.history.undo();
+    switches.history.undoStep();
     CHECK (switches.now() == "mutes | solos 2 | frozen | modes");
-    switches.history.redo();
+    switches.history.redoStep();
     CHECK (switches.now() == "mutes 1 | solos 2 | frozen 1 | modes");
 
     // The tree today, on a real song: the mute in the step back by its Undo, the solo set by hand after it kept.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     {
         const phazite::UndoStep step (*song, "Bounce in Place");
-        phazite::setTrackMuted (*song, tracks[0], true, &song->getUndoManager());
+        phazite::setTrackMuted (*song, tracks[0], true, true);
     }
 
     phazite::setTrackSoloed (*song, tracks[1], true);
@@ -942,9 +942,9 @@ TEST_CASE ("Tracks' values, J.1 b: a switch set outside the history survives the
     switches.outside ([] (TrackSwitches s) { return withSwitch (s, mutes, 1, true); });
     switches.inStep ("A Version Applied", [] (TrackSwitches s) { return withMode (s, 3, Mode::latch); });
     switches.outside ([] (TrackSwitches s) { return withSwitch (s, solos, 1, true); });
-    switches.history.undo();
+    switches.history.undoStep();
     CHECK (switches.now() == "mutes 1 | solos 1 | frozen | modes");
-    switches.history.redo();
+    switches.history.redoStep();
     CHECK (switches.now() == "mutes 1 | solos 1 | frozen | modes 3=latch");
 
     // A step that changed the mode of track 5, then the mode set by hand: its Undo gives back the mode before the step, its
@@ -953,16 +953,16 @@ TEST_CASE ("Tracks' values, J.1 b: a switch set outside the history survives the
     switches.inStep ("A Merge's Choice", [] (TrackSwitches s) { return withSwitch (withMode (s, 5, Mode::write), mutes, 5, true); });
     switches.outside ([] (TrackSwitches s) { return withSwitch (withMode (s, 5, Mode::latch), mutes, 5, false); });
     CHECK (switches.now() == "mutes 1 | solos 1 | frozen | modes 3=latch 5=latch");
-    switches.history.undo();
+    switches.history.undoStep();
     CHECK (switches.now() == "mutes 1 | solos 1 | frozen | modes 3=latch 5=touch");
-    switches.history.redo();
+    switches.history.redoStep();
     CHECK (switches.now() == "mutes 1 5 | solos 1 | frozen | modes 3=latch 5=write");
 
     // The tree today: a mode set by hand survives the Undo of a rename; a mute set in a step and taken off by hand after it
     // is on again after the step's Undo and Redo.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     phazite::setAutomationMode (*song, tracks[0], phazite::AutomationMode::touch);
     phazite::renameTrack (*song, tracks[1], "Renamed");
     phazite::undo (*song);
@@ -970,7 +970,7 @@ TEST_CASE ("Tracks' values, J.1 b: a switch set outside the history survives the
 
     {
         const phazite::UndoStep step (*song, "A Merge's Choice");
-        phazite::setTrackMuted (*song, tracks[1], true, &song->getUndoManager());
+        phazite::setTrackMuted (*song, tracks[1], true, true);
     }
 
     phazite::setTrackMuted (*song, tracks[1], false);
@@ -997,9 +997,9 @@ TEST_CASE ("Tracks' values, J.1 c: a version's switches applied in a step and un
 
     const auto after = switches.area.get();
     CHECK (switches.now() == "mutes 3 | solos | frozen 4 | modes 0=write 3=latch");
-    switches.history.undo();
+    switches.history.undoStep();
     CHECK (switches.area.get().isSameAs (before)); // the very value, nothing written since
-    switches.history.redo();
+    switches.history.redoStep();
     CHECK (switches.area.get().isSameAs (after));
 }
 
@@ -1152,7 +1152,7 @@ TEST_CASE ("Tracks' values, J.1 on a song: a mute set outside the history surviv
 {
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     phazite::setTrackMuted (*song, tracks[0], true); // outside the history, as a mute's click
     phazite::renameTrack (*song, tracks[0], "Renamed");
     REQUIRE (phazite::canUndo (*song));
@@ -1172,7 +1172,7 @@ TEST_CASE ("Tracks' values, J.1 on a song: a version applied in a step that mute
     phazite::setTrackMuted (*song, tracks[0], true);
     const auto version = phazite::test::copyWholeSong (*song); // the version: the first track muted
     phazite::setTrackMuted (*song, tracks[0], false);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     {
         const phazite::UndoStep step (*song, "Bring Back");

@@ -589,8 +589,7 @@ TEST_CASE ("Song values' tracks: each edit of tracks, its Undo and its Redo tell
 
     // A bounce's freeze of its source, in its step (what is frozen outside the history: the case below).
     const auto file = phazite::test::writeSound (s.getSoundsFolder().getChildFile ("Frozen.wav"), 0.1);
-    checkHeard ("Bounce's Freeze", w.hearEach ("Bounce", [&] { phazite::freezeFromFile (song, third, file, &song.getUndoManager()); }),
-                true);
+    checkHeard ("Bounce's Freeze", w.hearEach ("Bounce", [&] { phazite::freezeFromFile (song, third, file, true); }), true);
 
     const auto deleted = w.hearEach ("Delete", [&] { phazite::deleteTracks (song, { second }, nullptr); });
     checkHeard ("Delete", deleted, true);

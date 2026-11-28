@@ -117,7 +117,7 @@ struct DeviceStore
 };
 
 // The entries that differ between two stores, a list for each map (MapChanges.h); and a store with exactly those moved back
-// or forward: the keyed value's functions (ValueArea.h).
+// or forward; and what the changes hold beyond themselves: the keyed value's functions (ValueArea.h).
 struct DeviceStoreChanges
 {
     std::vector<MapChange<PluginValueKey, PluginValueEntry>> pluginValues {};
@@ -131,6 +131,7 @@ struct DeviceStoreChanges
 
 DeviceStoreChanges findChanges (const DeviceStore& before, const DeviceStore& after);
 DeviceStore withChanges (DeviceStore now, const DeviceStoreChanges&, ChangeDirection);
+std::size_t sizeOfChanges (const DeviceStoreChanges&);
 
 // A plug-in's held value as the song first set the parameter (PluginValueEntry, not the song's), and a value of the song's.
 PluginValueEntry makeHeldPluginValue (float value);
@@ -264,10 +265,10 @@ void writeWindowPlace (Sink&, WindowPlace);
 extern template void writeWindowPlace (TextSink&, WindowPlace);
 extern template void writeWindowPlace (TreeSink&, WindowPlace);
 
-// A DEVICE's or a CHAIN's store and window's place taken out of it (keepStoreAsHeld(), before it writes them back), with
-// an undo manager or none: the store's properties and the window's of a DEVICE and its VALUE children, a CHAIN's mute and
+// A DEVICE's or a CHAIN's store and window's place taken out of it (keepStoreAsHeld(), before it writes them back): the
+// store's properties and the window's of a DEVICE and its VALUE children, a CHAIN's mute and
 // solo. Nothing for another element.
-void takeStoreOutOf (juce::ValueTree element, juce::UndoManager*);
+void takeStoreOutOf (juce::ValueTree element);
 
 // A DEVICE or a CHAIN of a file being opened made to hold what the song holds of the store and the window's place, as Phazite
 // writes it (model/project/internal/SongLoader.h: makeDocumentConsistent(); the one rule, readHeldStoreOf()'s): what it holds read as

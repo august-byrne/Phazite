@@ -26,6 +26,7 @@
 
 #include <juce_data_structures/juce_data_structures.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -60,7 +61,7 @@ struct TrackSwitches
 };
 
 // The entries that differ between two values of the switches, a list for each map (MapChanges.h); and a value with exactly
-// those moved back or forward: the keyed value's functions (ValueArea.h).
+// those moved back or forward; and what the changes hold beyond themselves: the keyed value's functions (ValueArea.h).
 struct TrackSwitchesChanges
 {
     std::vector<MapChange<std::uint64_t, bool>> mutes {}, solos {}, frozen {};
@@ -69,6 +70,7 @@ struct TrackSwitchesChanges
 
 TrackSwitchesChanges findChanges (const TrackSwitches& before, const TrackSwitches& after);
 TrackSwitches withChanges (TrackSwitches now, const TrackSwitchesChanges&, ChangeDirection);
+std::size_t sizeOfChanges (const TrackSwitchesChanges&);
 
 // The switches with one entry of one key set (a switch on, or off: none), or the mode (none for read): the very value given
 // where it holds that entry so already, so that a set of it is no change (a look in one map, no value compared): what a

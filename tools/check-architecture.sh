@@ -37,11 +37,13 @@
 #                             included in model, services, engine, sandbox or devices
 #   model-window-references   JUCE window classes (juce::Component, juce::KeyPress...) named in model,
 #                             services, engine, sandbox or devices
-#   model-undo-steps          beginNewTransaction in model or services outside the undo code
+#   model-undo-steps          undo steps begun, renamed or counted, or the song's history moved (beginStep,
+#                             renameStep, noteMoveByHand, undoStep, redoStep, takeBackOpenStep, keepLastSteps,
+#                             dropRedoStepsPast) in model or services outside the undo code (src/model/commands/Undo.cpp and the history itself, SongHistory)
 #   model-include-loops       model and services files whose includes lead back to themselves
 #   ui-internal-includes      the model's internal/ headers (each area's own, for the model, the app and the
 #                             tests) included in ui
-#   ui-undo-steps             calls that begin an undo step, in ui and app
+#   ui-undo-steps             undo steps begun (UndoStep) or the song's history named (SongHistory), in ui and app
 #   flat-files                C/C++ files directly in src/model, src/ui, src/engine, src/sandbox, src/host or
 #                             src/devices instead of an area's folder
 #   unresolved-includes       #include "..." lines in src/, tests/ and tools/ that name no file with its exact
@@ -75,6 +77,8 @@
 #                             song's values (src/model/base/internal/ValueArea.h) stay inside the model, and the layers
 #                             above get Phazite's own types of it. The model and the tests include them through
 #                             src/model/base/internal/Immer.h, the one file that includes immer's headers itself.
+#   juce-undo                 juce::UndoManager or juce::UndoableAction named anywhere in src/: the song's undo
+#                             history is Phazite's own (SongHistory, src/model/base/internal/SongHistory.h).
 # Comments and the text of string and character literals don't count. A C/C++ file in src/ outside the eight
 # layers fails the check whatever the budgets.
 # Exit codes: 0 = every count equals its budget (and every raise checked says why); 1 = a count differs from
@@ -86,10 +90,12 @@
 cd "$(git rev-parse --show-toplevel)" || exit 2
 
 # Settings. Lists of paths are separated by spaces.
-# The calls that begin an undo step (an extended regular expression), counted in src/ui and src/app.
-undo_functions='beginNewTransaction|UndoStep'
-# The undo code: the model files that may call beginNewTransaction.
-undo_implementation='src/model/commands/Undo.cpp'
+# What begins an undo step or names the song's history (an extended regular expression), counted in src/ui and src/app:
+# the UI holds the history only as an opaque pointer, a command's undoTarget (its own beginStep, a timeline gesture's, asks
+# the model).
+undo_functions='UndoStep|SongHistory'
+# The undo code: the model files that may begin a step or move the song's history.
+undo_implementation='src/model/commands/Undo.cpp src/model/base/SongHistory.cpp src/model/base/internal/SongHistory.h'
 
 budget_file=tools/architecture-budget.txt
 awk=${AWK:-awk}
@@ -150,7 +156,7 @@ function setup(    i, n, s, parts) {
 
     ruleNames = "upward-includes model-window-includes model-window-references model-undo-steps"
     ruleNames = ruleNames " model-include-loops ui-internal-includes ui-undo-steps flat-files unresolved-includes"
-    ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model"
+    ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model juce-undo"
     nrules = split(ruleNames, rules, " ")
     for (i = 1; i <= nrules; i++) known[rules[i]] = 1
 
@@ -173,7 +179,8 @@ function setup(    i, n, s, parts) {
     reImmerInclude = "^immer/"
     reModelInternal = "^src/model/[^/]+/internal/"
     reInclude = "^[[:blank:]]*#[[:blank:]]*(include|import)[[:blank:]]*[<" DQ "]"
-    reModelUndo = W "beginNewTransaction" W
+    reModelUndo = W "(beginStep|renameStep|noteMoveByHand|undoStep|redoStep|takeBackOpenStep|keepLastSteps|dropRedoStepsPast)" W
+    reJuceUndo = W "juce::(UndoManager|UndoableAction)" W
     reUiUndo = W "(" undo_functions ")" W
     reTracktionName = W "(te|tracktion|tracktion_engine|tracktion_graph|tracktion_core)::"
     # A namespace that names Tracktion: namespace te = ..., namespace x = tracktion..., using namespace
@@ -207,13 +214,13 @@ function setup(    i, n, s, parts) {
     instead["model-window-includes"] = "move window and key code to src/ui or src/app; the model uses juce_core, juce_events, juce_data_structures, juce_audio_basics, and juce_graphics for colours, and the engine and devices use juce_core, juce_audio_basics and juce_dsp."
     what["model-window-references"] = what["model-window-includes"]
     instead["model-window-references"] = instead["model-window-includes"]
-    what["model-undo-steps"] = "beginNewTransaction in model or services outside the undo code"
+    what["model-undo-steps"] = "undo steps begun, renamed or counted, or the song" q "s history moved, in model or services outside the undo code"
     instead["model-undo-steps"] = "a command" q "s undoTarget, or phazite::UndoStep in a model function that is a change of its own."
     what["model-include-loops"] = "model and services files whose includes lead back to themselves"
     instead["model-include-loops"] = "move what both need into a lower header, or split the file."
     what["ui-internal-includes"] = "the model" q "s internal/ headers included in src/ui"
     instead["ui-internal-includes"] = "include the model header outside internal/ that offers what the UI needs, or add a model function that takes and returns Phazite" q "s own types."
-    what["ui-undo-steps"] = "calls starting an undo step in src/ui and src/app"
+    what["ui-undo-steps"] = "undo steps begun (UndoStep) or the song" q "s history named (SongHistory) in src/ui and src/app"
     instead["ui-undo-steps"] = "a command with an undoTarget, or a model function that starts its own step."
     what["flat-files"] = "C/C++ files directly in src/model, src/ui, src/engine, src/sandbox, src/host or src/devices"
     instead["flat-files"] = "put it in its area" q "s folder."
@@ -229,6 +236,8 @@ function setup(    i, n, s, parts) {
     instead["ui-design-literals"] = "take it from the design tokens (src/ui/theme/DesignTokens.h, read with ui::getPalette (component)), adding a token where none fits. This budget only falls: never raise it."
     what["immer-outside-model"] = "includes of the immer library" q "s headers (immer/...) in src/ outside src/model"
     instead["immer-outside-model"] = "keep the song" q "s values inside the model (src/model/base/internal/ValueArea.h): add a model function that takes and returns Phazite" q "s own types (IDs, plain values, handles) for what the layer above needs."
+    what["juce-undo"] = "juce::UndoManager or juce::UndoableAction named in src/"
+    instead["juce-undo"] = "the song" q "s undo history is Phazite" q "s own: SongHistory (src/model/base/internal/SongHistory.h), moved by the undo code (src/model/commands/internal/Undo.h)."
 }
 
 { sub(CR "$", "") }
@@ -387,9 +396,10 @@ function treeLine(line,    path, lineno, text, s, n) {
     if (index(s, "namespace")) n += count(s, reTracktionNamespace)
     hitLine("tracktion", path, lineno, text, n)
     if (index(s, "Thread")) hitLine("thread-kills", path, lineno, text, count(s, reThreadKill))
+    if (index(path, "src/") == 1 && index(s, "juce::Undo")) hitLine("juce-undo", path, lineno, text, count(s, reJuceUndo))
     if (curLayer == "model" || curLayer == "services" || curLayer == "engine" || curLayer == "sandbox" || curLayer == "devices") {
         if (index(s, "juce::")) hitLine("model-window-references", path, lineno, text, count(s, reWindowClass))
-        if ((curLayer == "model" || curLayer == "services") && index(s, "beginNewTransaction") && !(path in isUndoCode))
+        if ((curLayer == "model" || curLayer == "services") && (index(s, "Step") || index(s, "MoveByHand")) && !(path in isUndoCode))
             hitLine("model-undo-steps", path, lineno, text, count(s, reModelUndo))
     }
     else if (curLayer == "ui" || curLayer == "app") {
@@ -975,7 +985,10 @@ AWK
 # corner) and 2 in src/app/Fixture.cpp, but none in src/ui/theme, in a transparent colour, a colour or size worked out
 # from variables or tokens, a line thickness, layout, a string, a comment, a call whose arguments go on to the next line,
 # or a variable that isn't const. immer-outside-model counts 3: in src/ui, src/engine and src/Fixture.cpp (in no layer), but
-# none in src/model, a comment, a string, tests/ or tools/.
+# none in src/model, a comment, a string, tests/ or tools/. juce-undo counts 1: in src/model/a/Fixture.h, but none in a
+# comment, a string or tests/. ui-undo-steps counts 2 (src/ui/Fixture.cpp and src/app/Fixture.cpp), and none in
+# getSongHistory() or the UI's own beginStep; model-undo-steps counts 3, in src/model/a/Fixture.h, but none in the undo
+# code or in a longer name (renameSteps).
 fixture() {
     cat <<'FIXTURE'
 src/model/a/Fixture.h:1:#include "../../ui/Panels.h"
@@ -986,12 +999,13 @@ src/model/a/Fixture.h:5:#include "../commands/Registry.h"
 src/model/a/Fixture.h:6:/* #include <juce_gui_extra/juce_gui_extra.h>
 src/model/a/Fixture.h:7:   juce::KeyPress k; */ juce::Component* c; juce::Colour col; juce::ComponentPeer* p;
 src/model/a/Fixture.h:8:auto s = "juce::KeyPress"; auto e = juce::KeyPress::escapeKey;
-src/model/a/Fixture.h:9:edit.getUndoManager().beginNewTransaction ("Add");
+src/model/a/Fixture.h:9:edit.getHistory().beginStep ("Add"); h.renameStep ("Rename"); h.noteMoveByHand(); h.renameSteps();
 src/model/a/Fixture.h:10:te::Edit* e; tracktion::engine::Clip* c; // te::Track
+src/model/a/Fixture.h:11:juce::UndoManager* um; auto s = "juce::UndoableAction"; // juce::UndoableAction
 src/model/a/internal/Side.h:1:#include <tracktion_engine/tracktion_engine.h>
 src/model/Flat.h:1:/* #include <tracktion_engine/tracktion_engine.h>
 src/model/Flat.h:2:   namespace te = tracktion; */ auto s = "namespace te = tracktion;";
-src/model/Undo.cpp:1:um.beginNewTransaction (name);
+src/model/Undo.cpp:1:history.beginStep (name); history.undoStep(); history.renameStep (name); history.noteMoveByHand();
 src/model/b/One.h:1:#include "Two.h"
 src/model/b/Two.h:1:#include "One.h"
 src/model/b/Two.cpp:1:#include "Two.h"
@@ -1013,7 +1027,7 @@ src/ui/Fixture.cpp:6:char q = '"'; auto n = 1'000; tracktion::engine::Edit* t;
 src/ui/Fixture.cpp:7:auto r = R"x(te::A ")" )x"; std::vector<te::B*, te::C> v;
 src/ui/Fixture.cpp:8:using namespace tracktion; namespace tr = tracktion; namespace te = tracktion;
 src/ui/Fixture.cpp:9:using Edits = juce::Array<te::Edit*>; namespace tempo = phazite::tempo; namespace tracks {}
-src/ui/Fixture.cpp:10:undo.beginNewTransaction ("Add"); // beginNewTransaction
+src/ui/Fixture.cpp:10:phazite::SongHistory* history; gesture.beginStep (context, "Add"); // UndoStep
 src/ui/Fixture.cpp:11:auto m = R"(te::E
 src/ui/Fixture.cpp:12:te::F)"; te::G g; auto c = L'x'; auto u = u8'y';
 src/ui/Fixture.cpp:13:#include "model/a/internal/Side.h"
@@ -1026,9 +1040,10 @@ src/ui/Fixture.cpp:19:constexpr float corner = 3.0f, gap = 2.0f; constexpr int f
 src/ui/Fixture.cpp:20:auto s = "juce::Colours::green"; g.fillRoundedRectangle (juce::Rectangle<float> (0.0f, 0.0f, 4.0f, 4.0f), 2.0f); g.fillRoundedRectangle (area,
 src/ui/Fixture.cpp:21:    2.0f); auto h = juce::FontOptions (TextSize::body * 0.8f); float cornerRadius = 4.0f;
 src/ui/Fixture.cpp:22:#include <immer/flex_vector.hpp>
+src/ui/Fixture.cpp:23:auto* target = context.getSongHistory(); // a command's undoTarget, not counted
 src/ui/views/Fixture3.cpp:1:#include "../../model/a/internal/Side.h"
 src/ui/views/Fixture3.cpp:2:#include "../../app/MainWindow.h"
-src/app/Fixture.cpp:1:e->getUndoManager().beginNewTransaction ("Rename"); te::Edit* e2;
+src/app/Fixture.cpp:1:const phazite::UndoStep step (song, "Rename"); te::Edit* e2;
 src/app/Fixture.cpp:2:#include "model/a/internal/Side.h"
 src/app/Fixture.cpp:3:g.setColour (juce::Colours::white.withAlpha (0.5f)); g.fillRoundedRectangle (area, 6.0f);
 src/app/Fixture.cpp:4:auto s = "#include <immer/set.hpp>";
@@ -1041,7 +1056,7 @@ src/devices/x/Dsp.h:4:#include "model/b/One.h"
 src/devices/x/Dsp.h:5:#  include <juce_gui_basics/juce_gui_basics.h>
 src/devices/x/Dsp.cpp:1:#include "Dsp.h"
 src/devices/x/Dsp.cpp:2:te::Edit* e; juce::Component* c; juce::AudioBuffer<float> b; // tracktion::Edit
-src/devices/x/Dsp.cpp:3:s.beginNewTransaction ("x"); auto t = "te::Edit";
+src/devices/x/Dsp.cpp:3:s.beginStep ("x"); auto t = "te::Edit";
 src/devices/x/Dsp.h:6:#include "engine/x/Eng.h"
 src/devices/Flat.h:1:// a file outside an area's folder
 src/engine/x/Eng.h:1:#include "devices/x/Dsp.h"
@@ -1067,6 +1082,7 @@ tests/Fixture.cpp:4:std::unique_ptr<te::Edit> edit; // te::Track
 tests/Fixture.cpp:5:namespace tr = tracktion::engine; using namespace te; auto p = "#include <tracktion_engine/tracktion_engine.h>";
 tests/Fixture.cpp:6:stopThread (timeout); waitForThreadToExit (100);
 tests/Fixture.cpp:7:#include <immer/map.hpp>
+tests/Fixture.cpp:8:juce::UndoManager history;
 tests/TestHelpers.h:1:// test helpers
 tools/x/Tool.cpp:1:#include "Missing.h"
 tools/x/Tool.cpp:2:#include <tracktion_core/tracktion_core.h>
@@ -1098,7 +1114,7 @@ fixture_expectations() {
 @expect upward-includes 11
 @expect model-window-includes 3
 @expect model-window-references 5
-@expect model-undo-steps 1
+@expect model-undo-steps 3
 @expect model-include-loops 2
 @expect ui-internal-includes 2
 @expect ui-undo-steps 2
@@ -1109,6 +1125,7 @@ fixture_expectations() {
 @expect thread-kills 5
 @expect ui-design-literals 14
 @expect immer-outside-model 3
+@expect juce-undo 1
 @expect no-layer 1
 EXPECT
 }
@@ -1134,7 +1151,7 @@ self_test() {
         fixture_cmake | sed 's/^/=/'
         printf '\n'
         fixture_expectations
-    } | run_awk self-test -v undo_implementation=src/model/Undo.cpp -v undo_functions=beginNewTransaction)
+    } | run_awk self-test -v undo_implementation=src/model/Undo.cpp -v undo_functions="UndoStep|SongHistory")
     [ $? -eq 0 ] && return 0
     printf '%s\n' "tools/check-architecture.sh: this awk ($awk) counts the built-in examples wrong:" "$st_report" >&2
     exit 2

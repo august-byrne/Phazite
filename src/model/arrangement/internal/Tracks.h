@@ -260,9 +260,9 @@ struct TrackPad
 std::optional<TrackPad> getTrackPad (const Song&, TrackID);
 std::vector<TrackPad> getPadTracks (const Song&);
 
-// The switches set, not as undo steps (as in many DAWs); a mute in the caller's undo step with its undo manager (a bounce
+// The switches set, not as undo steps (as in many DAWs); a mute in the caller's undo step where inHistory says so (a bounce
 // mutes the track it rendered as part of its step).
-void setTrackMuted (Song&, TrackID, bool, juce::UndoManager* = nullptr);
+void setTrackMuted (Song&, TrackID, bool, bool inHistory = false);
 void setTrackSoloed (Song&, TrackID, bool);
 
 // A track's name and color, in the caller's undo step (renameTrack() and setTrackColours() are steps of their own).
@@ -295,8 +295,8 @@ void setTrackSwitches (Song&, TrackSwitches, bool inHistory);
 void setTrackView (Song&, TrackID, TrackView);
 
 // A track's frozen switch (Schema.h: trackFrozen; model/mixer/internal/Freeze.h), as its mute: outside the history (a
-// freeze rendered, the freeze keeper's unfreezing), or in the caller's step with its undo manager (Bounce in Place).
-void setTrackFrozen (Song&, TrackID, bool, juce::UndoManager* = nullptr);
+// freeze rendered, the freeze keeper's unfreezing), or in the caller's step where inHistory says so (Bounce in Place).
+void setTrackFrozen (Song&, TrackID, bool, bool inHistory = false);
 
 // View settings the project keeps for each track, without undo steps; their on-screen meaning is the playlist's
 // (ui/playlist/TrackHeights.h).

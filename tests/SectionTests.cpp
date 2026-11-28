@@ -48,7 +48,7 @@ struct Song
         if (const auto* outline = phazite::findOutline ("electronic"))
             phazite::applyOutline (*song, *outline);
 
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { selection.deselectAll(); }
@@ -181,7 +181,7 @@ TEST_CASE ("Applying the electronic outline creates its seven sections at the pr
 
     const auto* outline = phazite::findOutline ("electronic");
     REQUIRE (outline != nullptr);
-    song->getUndoManager().beginNewTransaction ("Apply Outline");
+    song->getHistory().beginStep ("Apply Outline");
     phazite::applyOutline (*song, *outline);
 
     const auto sections = phazite::getSections (*song);
@@ -211,7 +211,7 @@ TEST_CASE ("Applying the electronic outline creates its seven sections at the pr
     CHECK (phazite::getAppliedOutline (*song) == juce::String ("electronic"));
 
     // Another outline replaces them, and undo brings them back.
-    song->getUndoManager().beginNewTransaction ("Apply Outline");
+    song->getHistory().beginStep ("Apply Outline");
     phazite::applyOutline (*song, *phazite::findOutline ("pop"));
     CHECK (phazite::getSections (*song).size() == 10);
 
@@ -271,7 +271,7 @@ TEST_CASE ("Moving the Drop moves everything in it")
     song.addClip (0, 96, 160, "Riff"); // the first Drop, exactly
     song.addClip (1, 80, 112, "Fill"); // from the Build-up into the Drop
     song.addClip (0, 160, 176, "Pad"); // in the Breakdown
-    song.getSong().getUndoManager().beginNewTransaction ("Move Section");
+    song.getSong().getHistory().beginStep ("Move Section");
 
     // Before the first Build-up.
     phazite::moveSection (song.getSong(), song.id (2), at (64));
@@ -428,7 +428,7 @@ TEST_CASE ("The section commands")
 {
     Song song;
     song.addClip (0, 96, 160, "Riff");
-    auto& undoManager = song.getSong().getUndoManager();
+    auto& history = song.getSong().getHistory();
 
     song.selection.selectOnly (song.id (2));
     CHECK (phazite::getSelectedClips (song.selection).empty()); // a section isn't a clip
@@ -437,7 +437,7 @@ TEST_CASE ("The section commands")
 
     REQUIRE (song.registry.invoke ("edit.duplicate"));
     CHECK (phazite::getSections (song.getSong()).size() == 8);
-    CHECK (undoManager.getUndoDescription() == juce::String ("Duplicate Section"));
+    CHECK (history.getUndoName() == juce::String ("Duplicate Section"));
     CHECK (phazite::getSelectedSections (song.selection).front().range.getStart().inBeats() == doctest::Approx (160.0));
 
     REQUIRE (song.registry.invoke ("edit.delete"));
@@ -455,7 +455,7 @@ TEST_CASE ("The section commands")
     REQUIRE (song.registry.invoke ("section.outline.hipHop"));
     CHECK (phazite::getSections (song.getSong()).size() == 7);
     CHECK (song.registry.find ("section.outline.hipHop")->isTicked());
-    CHECK (undoManager.getUndoDescription() == juce::String ("Apply Outline: Hip-hop and trap"));
+    CHECK (history.getUndoName() == juce::String ("Apply Outline: Hip-hop and trap"));
 }
 
 TEST_CASE ("Deleting and duplicating sections directly")
@@ -569,33 +569,33 @@ TEST_CASE ("Each role has its palette colour")
 TEST_CASE ("Section edits made with the mouse are undo steps of their own, and new sections don't overlap")
 {
     Song song;
-    auto& undo = song.getSong().getUndoManager();
+    auto& undo = song.getSong().getHistory();
 
     // Moving, copying and resizing, each named for Undo.
     phazite::moveSection (song.getSong(), song.id (2), at (0.0));
-    CHECK (undo.getUndoDescription() == juce::String ("Move Section"));
+    CHECK (undo.getUndoName() == juce::String ("Move Section"));
     phazite::undo (song.getSong());
 
     phazite::copySection (song.getSong(), song.id (2), at (0.0), true);
-    CHECK (undo.getUndoDescription() == juce::String ("Copy Section as Aliases"));
+    CHECK (undo.getUndoName() == juce::String ("Copy Section as Aliases"));
     phazite::undo (song.getSong());
 
     phazite::resizeSection (song.getSong(), song.id (0), lasting (32.0), true);
-    CHECK (undo.getUndoDescription() == juce::String ("Resize Section"));
+    CHECK (undo.getUndoName() == juce::String ("Resize Section"));
     phazite::undo (song.getSong());
 
     // Renaming, but not to nothing or to the same name, and a color.
     phazite::renameSection (song.getSong(), song.id (0), "  Opening  ");
     CHECK (song.section (0).name == juce::String ("Opening"));
-    CHECK (undo.getUndoDescription() == juce::String ("Rename Section"));
-    undo.clearUndoHistory();
+    CHECK (undo.getUndoName() == juce::String ("Rename Section"));
+    undo.clear();
     phazite::renameSection (song.getSong(), song.id (0), " ");
     phazite::renameSection (song.getSong(), song.id (0), "Opening");
     CHECK_FALSE (undo.canUndo());
 
     phazite::setSectionColour (song.getSong(), song.id (0), juce::Colours::orange);
     CHECK (song.section (0).colour == juce::Colours::orange);
-    CHECK (undo.getUndoDescription() == juce::String ("Change Section Color"));
+    CHECK (undo.getUndoName() == juce::String ("Change Section Color"));
 
     // Every beat of the song is in a section, so there is no room for a new one in it; after it, a new one starts at the
     // bar and lasts 8 bars.
@@ -605,7 +605,7 @@ TEST_CASE ("Section edits made with the mouse are undo steps of their own, and n
     CHECK (added->range.getStart().inBeats() == doctest::Approx (388.0));
     CHECK (added->range.getEnd().inBeats() == doctest::Approx (388.0 + 32.0));
     CHECK (song.selection.isSelected (added->id));
-    CHECK (undo.getUndoDescription() == juce::String ("Add Section"));
+    CHECK (undo.getUndoName() == juce::String ("Add Section"));
 
     // In a song without sections: from the bar the beat is in, and a new one before another stops at it.
     auto empty = phazite::createSong();
@@ -634,7 +634,7 @@ TEST_CASE ("Every edit of the sections is one exact undo step, and the walk back
     const auto alias = phazite::copyClips (model, { riff }, true);
     REQUIRE (alias.size() == 1);
     phazite::moveClip (model, alias[0], at (260), song.getTrack (1));
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     phazite::test::UndoCheck undo (model);
 
     const auto inStep = [&undo, &model] (const char* name, const std::function<void()>& edit)
@@ -692,7 +692,7 @@ TEST_CASE ("Moving and copying time leave a tempo change in the range where it i
     phazite::test::addMidiNote (model, riff, 60, at (0), lasting (1.0));
     REQUIRE (phazite::addTempoChange (model, at (100), 140.0) == 1); // in the Drop
     REQUIRE (phazite::addTempoChange (model, at (330), 90.0) == 2);  // in the Outro
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     phazite::test::UndoCheck undo (model);
 
     const auto tempos = [&model]

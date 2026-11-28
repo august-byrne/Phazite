@@ -11,6 +11,7 @@
 #include "internal/NotesArea.h"
 #include "internal/SectionsArea.h"
 #include "internal/SendsArea.h"
+#include "internal/SongHistory.h"
 #include "internal/SongOwnArea.h"
 #include "internal/SongState.h"
 #include "internal/TempoMapArea.h"
@@ -23,13 +24,9 @@
 namespace phazite
 {
 Song::Song (SongState state)
+    : history (std::make_unique<SongHistory> (getUndoSteps()))
 {
     JUCE_ASSERT_MESSAGE_THREAD
-
-    // By steps alone: JUCE weighs each change by the size of its record, not by what it holds, so a budget of units kept as
-    // few as 30 steps after a drag of many notes.
-    undoManager.stepsKept = getUndoSteps();
-    undoManager.keepMoreSteps (0);
 
     values = std::make_unique<SongValues> (*this);
     values->takeIn (*this, std::move (state));
@@ -37,21 +34,21 @@ Song::Song (SongState state)
 
 //==============================================================================
 SongValues::SongValues (Song& song)
-    : clips (song.getUndoManager(), {}),
-      notes (song.getUndoManager(), {}),
-      tempoMap (song.getUndoManager(), makeDefaultTempoMap()),
-      chordLane (song.getUndoManager(), {}),
-      midiLinks (song.getUndoManager(), {}),
-      curves (song.getUndoManager(), {}),
-      sections (song.getUndoManager(), {}),
-      modulation (song.getUndoManager(), {}),
-      sends (song.getUndoManager(), {}),
-      deviceStore (song.getUndoManager(), {}),
-      devices (song.getUndoManager(), {}),
-      trackSwitches (song.getUndoManager(), {}),
-      tracks (song.getUndoManager(), {}),
-      songOwn (song.getUndoManager(), {}),
-      songStanding (song.getUndoManager(), {}),
+    : clips (song.getHistory(), {}),
+      notes (song.getHistory(), {}),
+      tempoMap (song.getHistory(), makeDefaultTempoMap()),
+      chordLane (song.getHistory(), {}),
+      midiLinks (song.getHistory(), {}),
+      curves (song.getHistory(), {}),
+      sections (song.getHistory(), {}),
+      modulation (song.getHistory(), {}),
+      sends (song.getHistory(), {}),
+      deviceStore (song.getHistory(), {}),
+      devices (song.getHistory(), {}),
+      trackSwitches (song.getHistory(), {}),
+      tracks (song.getHistory(), {}),
+      songOwn (song.getHistory(), {}),
+      songStanding (song.getHistory(), {}),
       clipsTeller (std::make_unique<ClipsTeller> (clips, listeners)),
       notesTeller (std::make_unique<NotesTeller> (notes, listeners)),
       tempoMapTeller (std::make_unique<TempoMapTeller> (tempoMap, listeners)),

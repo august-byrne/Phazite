@@ -19,7 +19,7 @@ TEST_CASE ("The top bar's tempo is a drag of one undo step, or a step for each c
 {
     auto song = phazite::createSong();
     phazite::ProjectContext context { phazite::test::getEngineContext() };
-    auto& undo = song->getUndoManager();
+    auto& undo = song->getHistory();
 
     CHECK_FALSE (phazite::getTempoHandle (context).isValid()); // no project open
     CHECK (phazite::getTempoHandle (context).getValue() == doctest::Approx (120.0));
@@ -27,7 +27,7 @@ TEST_CASE ("The top bar's tempo is a drag of one undo step, or a step for each c
     setSong (context, song.get());
     auto tempo = phazite::getTempoHandle (context);
     REQUIRE (tempo.isValid());
-    undo.clearUndoHistory();
+    undo.clear();
 
     tempo.beginGesture();
     CHECK (tempo.isInGesture());
@@ -36,7 +36,7 @@ TEST_CASE ("The top bar's tempo is a drag of one undo step, or a step for each c
     tempo.endGesture();
     CHECK_FALSE (tempo.isInGesture());
     CHECK (tempo.getValue() == doctest::Approx (90.0));
-    CHECK (undo.getUndoDescription() == juce::String ("Change Tempo"));
+    CHECK (undo.getUndoName() == juce::String ("Change Tempo"));
     phazite::undo (*song);
     CHECK (phazite::getTempo (*song) == doctest::Approx (120.0)); // the whole drag at once
     CHECK_FALSE (undo.canUndo());
@@ -75,7 +75,7 @@ TEST_CASE ("The transport's switches and the time signature by the project's con
     CHECK (phazite::getTimeSignature (context) == phazite::TimeSignature { 4, 4 });
     phazite::setTimeSignature (context, { 6, 8 });
     CHECK (phazite::getTimeSignature (context) == phazite::TimeSignature { 6, 8 });
-    CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Change Time Signature"));
+    CHECK (song->getHistory().getUndoName() == juce::String ("Change Time Signature"));
     setSong (context, nullptr);
 }
 
@@ -85,7 +85,7 @@ TEST_CASE ("A drag of the playhead pauses playback where it is and plays on from
     phazite::ProjectContext context { phazite::test::getEngineContext() };
     CHECK_FALSE (phazite::pausePlayback (context)); // no project
     setSong (context, song.get());
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     // Stopped: nothing to pause, and nothing to play on afterwards.
     CHECK_FALSE (phazite::pausePlayback (context));
@@ -102,7 +102,7 @@ TEST_CASE ("A drag of the playhead pauses playback where it is and plays on from
     CHECK (phazite::getPlayheadBeat (*song).inBeats() >= 6.0 - 1.0e-6);
     CHECK (phazite::getPlayheadBeat (*song).inBeats() < 7.0);
     phazite::playOrStop (*song);
-    CHECK_FALSE (song->getUndoManager().canUndo()); // none of it an undo step
+    CHECK_FALSE (song->getHistory().canUndo()); // none of it an undo step
     setSong (context, nullptr);
 }
 

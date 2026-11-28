@@ -45,7 +45,7 @@ struct LaneSong
     LaneSong()
     {
         clip = song.addMidiClip (song.firstTrack, 0.0, 8.0);
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
     }
 
     phazite::Song& getSong() const { return *phazite::findSong (song.context); }
@@ -344,8 +344,8 @@ TEST_CASE ("Values set as they are change nothing: no undo action, no unsaved ch
     song.add (2.0, pedal, 0);
     song.add (1.5, modWheel, 40);
     song.song.saveWithPluginStates();
-    auto& history = song.getSong().getUndoManager();
-    history.clearUndoHistory();
+    auto& history = song.getSong().getHistory();
+    history.clear();
     REQUIRE_FALSE (song.song.getProject().hasUnsavedChanges());
     const auto wholeClip = [&song] { return phazite::copyWholeClip (song.getSong(), song.clip); };
     const auto before = wholeClip();
@@ -356,7 +356,7 @@ TEST_CASE ("Values set as they are change nothing: no undo action, no unsaved ch
         phazite::setControlValues (song.song.context, song.clip, pedal, between (1.0, 1.5), LaneSong::points ({ { 1.0, 127 } }));
         phazite::setControlValues (song.song.context, song.clip, pedal, between (0.5, 3.0),
                                    LaneSong::points ({ { 1.0, 127 }, { 1.5, 127 }, { 2.0, 0 }, { 2.5, 0 } }));
-        CHECK (history.getNumActionsInCurrentTransaction() == 0);
+        CHECK (history.countChangesInOpenStep() == 0);
     }
 
     CHECK_FALSE (history.canUndo());
@@ -369,7 +369,7 @@ TEST_CASE ("Values set as they are change nothing: no undo action, no unsaved ch
         phazite::UndoStep step (song.getSong(), "Draw Sustain Pedal");
         phazite::setControlValues (song.song.context, song.clip, pedal, between (0.5, 3.0),
                                    LaneSong::points ({ { 1.0, 127 }, { 2.0, 10 } }));
-        CHECK (history.getNumActionsInCurrentTransaction() == 1);
+        CHECK (history.countChangesInOpenStep() == 1);
     }
 
     CHECK (song.valuesOf (pedal) == Values { { 1.0, 127 }, { 2.0, 10 } });
@@ -392,7 +392,7 @@ TEST_CASE ("Delete All of a long take's bend, its mod wheel between, is one chan
                 .isValid());
 
     phazite::addControls (song.getSong(), take, many);
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
 
     // What the clip holds but the bend's values, in its order: its whole state's children (WholeState.h), each as text.
     const auto allButTheBend = [&]

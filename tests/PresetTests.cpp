@@ -54,7 +54,7 @@ struct Song
         REQUIRE (project != nullptr);
         phazite::ensureTracks (getSong(), 2);
         setSong (context, &getSong());
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
     }
 
     ~Song() { setSong (context, nullptr); }
@@ -976,12 +976,12 @@ TEST_CASE ("A device's preset loads into a device of its kind, in place of its s
     phazite::setMix (s, quiet, 0.6f);
     TestPlugin::setGain (s, loud, 0.9f);
     phazite::setMix (s, loud, 0.1f);
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
 
     // Saving the preset stores the plug-in's settings in the project, but is no undo step.
     const auto file = temp.folder.getChildFile ("Quiet" + juce::String (phazite::presetExtension));
     REQUIRE (phazite::saveDevicePreset (song.context, quiet, file));
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
 
     // Loaded into the loud one: its settings and mix, as one undo step named after the preset.
     REQUIRE (phazite::loadPresetInto (song.context, loud, file));
@@ -995,7 +995,7 @@ TEST_CASE ("A device's preset loads into a device of its kind, in place of its s
     phazite::test::dispatchPendingMessages();
     CHECK (TestPlugin::getGain (s, loud) == doctest::Approx (0.9f));
     CHECK (phazite::getMix (s, loud) == doctest::Approx (0.1f));
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
 
     // Not into a device of another kind, nor a container's or a track's preset: none is an undo step.
     const auto eq = song.addEffect (track, "phaziteEq");
@@ -1006,14 +1006,14 @@ TEST_CASE ("A device's preset loads into a device of its kind, in place of its s
     const auto container = phazite::groupIntoContainer (song.context, { eq });
     const auto containerFile = temp.folder.getChildFile ("Chain" + juce::String (phazite::presetExtension));
     REQUIRE (phazite::saveDevicePreset (song.context, container, containerFile));
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
 
     CHECK_FALSE (phazite::loadPresetInto (song.context, loud, eqFile));
     CHECK_FALSE (phazite::loadPresetInto (song.context, loud, trackFile));
     CHECK_FALSE (phazite::loadPresetInto (song.context, loud, containerFile));
     CHECK_FALSE (phazite::loadPresetInto (song.context, phazite::getEffects (song.context, track).back().id, containerFile));
     CHECK_FALSE (phazite::loadPresetInto (song.context, {}, file));
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
     CHECK (TestPlugin::getGain (s, loud) == doctest::Approx (0.9f));
 
     // One of Phazite's own takes a preset of its type: the EQ in the container, as its Presets menu loads one.
@@ -1040,7 +1040,7 @@ TEST_CASE ("A preset loaded into one of Phazite's devices sets every parameter: 
     const auto file = temp.folder.getChildFile ("Lift" + juce::String (phazite::presetExtension));
     REQUIRE (file.replaceWithText (R"({ "kind": "device", "device": { "type": "phaziteEq", "name": "EQ", "instrument": false,
                                         "parameters": { "band1Gain": 3.0 } } })"));
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
 
     // Loaded: as a new EQ would be with the preset, every parameter.
     REQUIRE (phazite::loadPresetInto (song.context, eq, file));

@@ -135,6 +135,12 @@ TrackSwitches withChanges (TrackSwitches now, const TrackSwitchesChanges& change
     return now;
 }
 
+std::size_t sizeOfChanges (const TrackSwitchesChanges& changes)
+{
+    return sizeOfMapChanges (changes.mutes) + sizeOfMapChanges (changes.solos) + sizeOfMapChanges (changes.frozen)
+           + sizeOfMapChanges (changes.modes);
+}
+
 namespace
 {
     immer::map<std::uint64_t, bool> withSwitchSet (const immer::map<std::uint64_t, bool>& switches, std::uint64_t key, bool on)

@@ -130,7 +130,7 @@ TEST_CASE ("Changes through a parameter handle are named undo steps: one per ges
 {
     auto song = phazite::createSong();
     const auto reverb = addReverb (*song);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     auto handle = phazite::makeParameterHandle (*song, { reverb, "size" }); // its steps are called "Change Size"
 
@@ -195,7 +195,7 @@ TEST_CASE ("A gesture begun during another for the same project joins it: a drag
 {
     auto song = phazite::createSong();
     const auto reverb = addReverb (*song);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     auto size = phazite::makeParameterHandle (*song, { reverb, "size" }, "Move Both");
     auto damping = phazite::makeParameterHandle (*song, { reverb, "damping" });

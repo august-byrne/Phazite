@@ -102,12 +102,12 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   step; a value the plug-in sets itself (its own window's knob, its own preset) comes from its helper
   (`PluginInstances::listen()`, `onParameterChanged`, `src/model/plugins/PluginInstances.cpp`), which stores the
   plug-in's value outside the history and tells the song (`tellValueSetByHand (..., true)`), and the automation's
-  watcher then moves the point (`AutomationWatcher::valueSetByHand()`) with the song's undo manager but no step of its
-  own. JUCE's undo manager puts such a change into its current transaction, the step done last, unless a new one was
-  begun (`juce::UndoManager::perform()`). So the point's move joins whatever step was last, named for something
-  else; an Undo of that step takes the point back while the plug-in keeps its value (its lane and its sound then
-  disagree until the next move); and after an Undo, which ends with `beginNewTransaction()`, the move becomes a
-  new step with no name, and the Redo is lost (JUCE moves the steps after the current one to its stash). To fix: move the point outside the history as the
+  watcher then moves the point (`AutomationWatcher::valueSetByHand()`) through the song's undo history but with no
+  step of its own. The song's history puts such a change into its open step, the step done last, unless a new one was
+  begun (`SongHistory::record()`). So the point's move joins whatever step was last, named for something else; an
+  Undo of that step takes the point back while the plug-in keeps its value (its lane and its sound then disagree until
+  the next move); and after an Undo, which leaves no step open, the move becomes a new step with no name, and the Redo
+  is lost (a new step drops the steps to redo). To fix: move the point outside the history as the
   plug-in's value is stored (both are the plug-in's own, which the next save stores), or in a step of its own named
   for the parameter, begun only when the point moves; then a test that turns a test plug-in's own parameter
   (`tests/TestPlugin.h`: `setGain()`) after an Undo and checks the Redo and the steps' names.

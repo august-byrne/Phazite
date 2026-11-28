@@ -1087,7 +1087,7 @@ void RandomEdits::edit()
                     const auto rendered = song.getCacheFolder().getNonexistentChildFile ("Rendered", ".wav");
 
                     if (sound.copyFileTo (rendered))
-                        freezeFromFile (song, track, rendered, &song.getUndoManager());
+                        freezeFromFile (song, track, rendered, true);
                 }
             }
             break;

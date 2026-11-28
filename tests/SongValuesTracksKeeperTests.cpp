@@ -67,7 +67,7 @@ struct Held
         folder = s.addBus ("Folder", { other });
         phazite::toggleTracksMuted (song, { other });
         phazite::setSavedTrackHeight (song, track, 96);
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
     }
 };
 } // namespace
@@ -144,7 +144,7 @@ TEST_CASE ("Song values' tracks' keeper: a version's line brought back and the m
     const auto version = phazite::test::copyWholeSong (song);
     phazite::renameTrack (song, h.track, "Since");
     phazite::moveTrackIntoFolder (song, h.track, h.folder);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (h.s.context);
 
     undo.check ("Line",
@@ -225,7 +225,7 @@ TEST_CASE ("Song values' tracks' keeper: a drag of a track's volume that a track
     CHECK_FALSE (phazite::hasTrack (song, added));
     CHECK (juce::exactlyEqual (phazite::getChannelVolume (song, h.track), volumeBefore));
     CHECK (phazite::getTracksValue (song) == tracksBefore);
-    CHECK_FALSE (song.getUndoManager().canRedo());
+    CHECK_FALSE (song.getHistory().canRedo());
     phazite::test::checkSong (song);
 }
 
@@ -269,7 +269,7 @@ TEST_CASE ("Song values' tracks' keeper: a trial across a track added and its in
                 });
 
     CHECK (undo.getNumSteps() == 1);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Kept Track"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Kept Track"));
     CHECK_FALSE (phazite::hasTrack (song, first));
     REQUIRE (phazite::hasTrack (song, kept));
     const auto instrument = phazite::getInstrument (h.s.context, kept);
@@ -297,7 +297,7 @@ TEST_CASE ("Song values' tracks' keeper: a trial across a track added and its in
     CHECK (undo.getNumSteps() == 1);
     CHECK_FALSE (phazite::hasTrack (song, putBack));
     CHECK (phazite::getTracksValue (song) == tracksBefore);
-    CHECK_FALSE (song.getUndoManager().canRedo());
+    CHECK_FALSE (song.getHistory().canRedo());
     undo.walkBackAndForth();
     phazite::test::checkSong (song);
 }
@@ -318,7 +318,7 @@ TEST_CASE ("Song values' tracks' keeper: a folder holding a track that plays, mo
     const auto quiet = s.addTrack ("Quiet");
     const auto bus = s.addBus ("Bus", { quiet });
     s.setVolume (bus, -100.0f);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     phazite::test::EnginePlayback playback;
     s.run ("transport.playStop");

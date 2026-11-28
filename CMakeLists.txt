@@ -371,6 +371,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/Schema.cpp
     src/model/base/Song.cpp
     src/model/base/Song.h
+    src/model/base/SongHistory.cpp
     src/model/base/SongOwnArea.cpp
     src/model/base/SongOwnValue.cpp
     src/model/base/SongText.cpp
@@ -420,6 +421,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/internal/SendsArea.h
     src/model/base/internal/SendsValue.h
     src/model/base/internal/Selection.h
+    src/model/base/internal/SongHistory.h
     src/model/base/internal/SongOwnArea.h
     src/model/base/internal/SongOwnValue.h
     src/model/base/internal/SongState.h
@@ -1572,6 +1574,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SitePictures.cpp
         tests/SongCheck.cpp
         tests/SongCheck.h
+        tests/SongHistoryTests.cpp
         tests/SongIDs.h
         tests/SongOwnAreasTests.cpp
         tests/SongOwnValueTests.cpp

@@ -139,7 +139,7 @@ TEST_CASE ("A device without an editor of its own gets a knob for each parameter
 {
     auto song = phazite::createSong();
     const auto eq = addDevice (*song, Equalizer::typeID);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     phazite::ui::DeviceKnobs knobs ((phazite::makeDeviceHandle (*song, eq)));
     REQUIRE (knobs.getNumKnobs() == 75);
@@ -473,7 +473,7 @@ TEST_CASE ("A part's switch shows in its tab where its column shows its parts un
     layout.showPart (column, quality);
     const phazite::ParameterRef parameter { saturator, "band" };
     const auto before = phazite::getValueSetByHand (s, parameter);
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     phazite::test::Mouse (*partSwitch).click (partSwitch->getLocalBounds().getCentre());
     CHECK (phazite::getValueSetByHand (s, parameter) != doctest::Approx (before));
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Band"));
@@ -641,7 +641,7 @@ TEST_CASE ("A right-click on a switch, a list, a choice's button or tab, or a pa
         auto handle = phazite::getParameter (song.context, kind.parameter);
         REQUIRE (handle.exists());
         const auto valueOf = [&s, &kind] { return phazite::getValueSetByHand (s, kind.parameter); };
-        s.getUndoManager().clearUndoHistory();
+        s.getHistory().clear();
 
         // The knob's menu less its first two items (Type a Value... and the line under it), under the parameter's name.
         auto menu = phazite::ui::ParameterMenuClicks::getMenuOf (*kind.control);
@@ -666,7 +666,7 @@ TEST_CASE ("A right-click on a switch, a list, a choice's button or tab, or a pa
         juce::PopupMenu::dismissAllActiveMenus();
         phazite::test::dispatchPendingMessages();
         CHECK (valueOf() == doctest::Approx (before));
-        CHECK_FALSE (s.getUndoManager().canUndo());
+        CHECK_FALSE (s.getHistory().canUndo());
         CHECK_FALSE (box.isPopupActive());
 
         // The switch shows the value set by hand, which nothing moves here. A control follows a change made elsewhere (an
@@ -699,7 +699,7 @@ TEST_CASE ("A right-click on a switch, a list, a choice's button or tab, or a pa
         CHECK (phazite::getModulations (handle).size() == modulationsBefore);
 
         // A left click switches it or chooses, as one undo step; a list's opens its own popup, from which a choice is one step.
-        s.getUndoManager().clearUndoHistory();
+        s.getHistory().clear();
         phazite::test::UndoCheck undo (song.context);
 
         if (kind.control == &box)

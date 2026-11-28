@@ -14,6 +14,8 @@
 
 namespace phazite
 {
+class SongHistory;
+
 //==============================================================================
 // Written with designated initializers that leave out what a command doesn't need. Every member has
 // a default ({}), because GCC's -Wmissing-field-initializers warns about left-out members without one.
@@ -26,10 +28,10 @@ struct Command
     juce::StringArray synonyms {}; // other words the palette's search should match
     std::function<void()> perform {};
     std::function<bool()> isEnabled {}; // optional: when false the command is greyed out and doesn't run
-    // Optional: the undo manager of the project this command changes (Undo.h: undoTargetOf(); ProjectContext's
-    // getUndoManager()). Running the command then begins an undo step named after it (an UndoStep, Undo.h), so the
-    // whole command undoes in one go.
-    std::function<juce::UndoManager*()> undoTarget {};
+    // Optional: the undo history of the project this command changes (Undo.h: undoTargetOf(); ProjectContext's
+    // getSongHistory()): an opaque pointer, which only the model reads. Running the command then begins an undo step named
+    // after it (an UndoStep, Undo.h), so the whole command undoes in one go.
+    std::function<SongHistory*()> undoTarget {};
     std::function<bool()> isTicked {}; // optional: for on/off settings, shown with a tick in menus
     // Optional: the name as it is now, which menus and the palette show, such as "Undo Change Volume".
     std::function<juce::String()> currentName {};

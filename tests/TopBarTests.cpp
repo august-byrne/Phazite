@@ -39,7 +39,7 @@ struct TopBarScreen
     {
         setSong (context, song.get());
         phazite::addMetronomeCommands (registry, getSelection (context), phazite::getAudioIO (phazite::test::getEngineContext()));
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
 
         // The bar shows the project at its next update.
         REQUIRE (phazite::test::dispatchMessagesUntil ([this] { return getTempoField().isEnabled(); }));
@@ -84,7 +84,7 @@ TEST_CASE ("While the tempo changes, the top bar shows what it stretches, with a
     const auto other = phazite::insertTrack (song, track, nullptr);
     REQUIRE (other.isValid());
     REQUIRE (phazite::insertMidiClip (song, other, { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (4.0) }, nullptr).isValid());
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
 
     // Nothing shows until the tempo is dragged.
     auto* window = screen.topBar.getTopLevelComponent();
@@ -117,7 +117,7 @@ TEST_CASE ("While the tempo changes, the top bar shows what it stretches, with a
     samplesMouse.click (samples->getLocalBounds().getCentre());
     CHECK (samples->getToggleState());
     CHECK (samples->getDescription() == juce::String ("All 2 follow the tempo"));
-    CHECK (screen.song->getUndoManager().getUndoDescription() == juce::String ("Samples Follow Tempo"));
+    CHECK (screen.song->getHistory().getUndoName() == juce::String ("Samples Follow Tempo"));
 
     // Patterns: now they keep their speed.
     phazite::test::Mouse patternsMouse (*patterns);
@@ -167,11 +167,11 @@ TEST_CASE ("The top bar's tempo field shows the song's tempo, and a drag on it i
     mouse.dragTo (centre.translated (0, -20));
     mouse.release();
     CHECK (phazite::getTempo (*screen.song) == doctest::Approx (130.0));
-    CHECK (screen.song->getUndoManager().getUndoDescription() == juce::String ("Change Tempo"));
+    CHECK (screen.song->getHistory().getUndoName() == juce::String ("Change Tempo"));
 
     phazite::undo (*screen.song);
     CHECK (phazite::getTempo (*screen.song) == doctest::Approx (120.0)); // the whole drag
-    CHECK_FALSE (screen.song->getUndoManager().canUndo());
+    CHECK_FALSE (screen.song->getHistory().canUndo());
 
     // A change made elsewhere shows there.
     phazite::setTempo (*screen.song, 95.5);
@@ -203,8 +203,8 @@ TEST_CASE ("Escape in the middle of a drag of the tempo, the playhead's position
     dragThenEscape (tempo, [&screen] { return phazite::getTempo (*screen.song) > 121.0; });
     CHECK (phazite::getTempo (*screen.song) == doctest::Approx (120.0));
     CHECK (tempo.getValue() == doctest::Approx (120.0));
-    CHECK_FALSE (screen.song->getUndoManager().canUndo());
-    CHECK_FALSE (screen.song->getUndoManager().canRedo());
+    CHECK_FALSE (screen.song->getHistory().canUndo());
+    CHECK_FALSE (screen.song->getHistory().canRedo());
 
     phazite::movePlayhead (*screen.song, phazite::BeatPosition::fromBeats (8.0));
     phazite::test::dispatchPendingMessages();

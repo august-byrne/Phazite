@@ -292,18 +292,17 @@ the engine follows as it follows an edit.
 - **Kept whole:** the version is made the song's in a trial that holds the song's undo history (`Trial::holdHistory()`,
   `model/commands/internal/Undo.h`), one step that Back to Now puts back, leaving nothing to redo: the song's own undo and
   redo steps are as they were. The song's redo steps are done again first, out of sight, under the version's step, and
-  Back to Now undoes them with it, as JUCE can't take a step back alone once another began on top of it (JUCE workaround
-  W56); the history keeps two steps more meanwhile (the version's and one begun on top of it), and one more for each step
-  begun inside another on top of it, so that none of the song's goes. What isn't an undo step may change while a version
+  Back to Now undoes them with it, so that Back to Now is undos alone and a version kept as a restore keeps Now's redo
+  steps under it, which Undo reaches; the history drops none of its steps meanwhile (`SongHistory::pauseDropping()`), so
+  that none of the song's goes. What isn't an undo step may change while a version
   is open (mute and solo, the loop, view state, a plug-in's settings in its window): Back to Now makes each as Now had it
   again, from a copy of the song taken as the version opened, while the song still shows it, so that none of it is a
   change of the project's, and gives the plug-ins changed meanwhile Now's settings again. A freeze waits for Back to Now.
   What is selected and the time range selected are kept as the version opens and put back at Back to Now, whatever was
   selected meanwhile, and whatever range Now's redo steps, done again under the version and undone with it, set.
-- **Redo never reaches a step thrown away.** JUCE appends the redo steps it put aside whenever a step is taken back alone
-  (a drag's Escape, a trial put back, a version closed), and those it put aside long before where there were none: Phazite
-  counts them, and Redo, its name and Undo History reach only the song's own (`Song::History::staleRedoSteps`; JUCE
-  workaround W56).
+- **Redo never reaches a step thrown away.** A step taken back alone (a drag's Escape, a trial put back) brings back only
+  the redo steps there were as it began, and Back to Now drops the version's steps past Now's redo steps
+  (`SongHistory::takeBackOpenStep()`, `dropRedoStepsPast()`).
 - **Now's meanwhile:** the project's unsaved mark, the title's star, the status bar's star and the Changes list are
   Now's: the version is no change of the song's, nor are the plug-ins' own changes meanwhile, and a save in the background
   under way as it opened ends with the project saved. The view says so under its bar ("The changes below are the song's
@@ -342,8 +341,8 @@ the engine follows as it follows an edit.
   makes a branch at Stop (earlier where a punch-in at Play sets a knob to its lane, or where the playhead is put elsewhere
   while it writes, as the pass is written there). Now's piece is split and written on
   the history's thread as the version opens, so the branch writes only the branches' small records. The branch's undo
-  history starts with the edit: Undo takes it back to the version, and nothing under it is reachable (JUCE drops those
-  steps as the branch is made: workaround W56). The project is saved after it, as after a switch; until that save lands,
+  history starts with the edit: Undo takes it back to the version, and nothing under it is reachable (the history keeps only the edit's steps:
+  `SongHistory::keepLastSteps()`). The project is saved after it, as after a switch; until that save lands,
   the project file holds the song saved last, which names the branch it was on, so a save cancelled and a close with
   Don't Save open that song on that branch, whole, Now's unsaved changes kept on its record as a switch keeps them. A
   notice says "You changed "Verse 2", so this is now the branch idea-3." with **Back to main** (a switch back). The

@@ -113,11 +113,11 @@ TEST_CASE ("The playlist's rows are its tracks top to bottom, without those in c
     CHECK (phazite::getTrackRow (context, song.b)->depth == 1);
 
     // Heights are view state: no undo steps.
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
     CHECK_FALSE (phazite::getTrackRow (context, song.a)->savedHeight.has_value());
     phazite::setSavedTrackHeight (context, song.a, 120);
     CHECK (phazite::getTrackRow (context, song.a)->savedHeight.value_or (0) == 120);
-    CHECK_FALSE (song.getSong().getUndoManager().canUndo());
+    CHECK_FALSE (song.getSong().getHistory().canUndo());
 
     // A track with an instrument takes a double-click's MIDI clip.
     CHECK_FALSE (phazite::getTrackRow (context, song.a)->hasInstrument);
@@ -170,29 +170,29 @@ TEST_CASE ("Tracks by ID are renamed, colored, moved and added, each as one undo
 {
     Song song;
     auto& context = song.context;
-    auto& undo = song.getSong().getUndoManager();
-    undo.clearUndoHistory();
+    auto& undo = song.getSong().getHistory();
+    undo.clear();
 
     phazite::renameTrack (context, song.a, "Lead");
     CHECK (phazite::getTrackName (song.getSong(), song.a) == juce::String ("Lead"));
-    CHECK (undo.getUndoDescription() == juce::String ("Rename Track"));
+    CHECK (undo.getUndoName() == juce::String ("Rename Track"));
 
     phazite::setTrackColours (context, { song.a, song.b }, juce::Colours::red);
     CHECK (phazite::getPlaylistRows (context)[1].colour == juce::Colours::red);
-    CHECK (undo.getUndoDescription() == juce::String ("Change Track Colors"));
+    CHECK (undo.getUndoName() == juce::String ("Change Track Colors"));
 
     phazite::moveTracksTo (context, { song.a }, song.b, phazite::TrackDrop::after);
     CHECK (phazite::getAllPlaylistTracks (context) == std::vector { song.b, song.a });
     phazite::moveTracksTo (context, { song.a }, song.b, phazite::TrackDrop::before);
     CHECK (phazite::getAllPlaylistTracks (context) == std::vector { song.a, song.b });
-    CHECK (undo.getUndoDescription() == juce::String ("Move Track"));
+    CHECK (undo.getUndoName() == juce::String ("Move Track"));
 
     const auto added = phazite::addTrackAtEnd (context, true);
     REQUIRE (added.isValid());
     CHECK (phazite::getPlaylistRows (context).back().id == added);
     CHECK (phazite::getPlaylistRows (context).back().kind == phazite::TrackType::folder);
     CHECK (context.getSongSelection().isSelected (added));
-    CHECK (undo.getUndoDescription() == juce::String ("Add Folder"));
+    CHECK (undo.getUndoName() == juce::String ("Add Folder"));
 }
 
 TEST_CASE ("Dragged tracks go before or after a track, into a folder after its last, and never a folder into itself")
@@ -264,7 +264,7 @@ TEST_CASE ("Collapse All collapses every row and lane while any is expanded, and
     const auto folder = phazite::groupIntoFolder (song.getSong(), { song.b }, nullptr);
     REQUIRE (folder.isValid());
     phazite::showAutomationLane (context, phazite::getVolume (context, song.a).getRef());
-    song.getSong().getUndoManager().clearUndoHistory();
+    song.getSong().getHistory().clear();
     REQUIRE (phazite::isAnyRowExpanded (context));
 
     phazite::toggleAllRowsCollapsed (song.getSong());
@@ -284,7 +284,7 @@ TEST_CASE ("Collapse All collapses every row and lane while any is expanded, and
     CHECK_FALSE (phazite::getTrackRow (context, song.a)->collapsed);
     CHECK_FALSE (phazite::getTrackRow (context, folder)->collapsed);
     CHECK_FALSE (phazite::getAutomationLanes (context, song.a)[0].collapsed);
-    CHECK_FALSE (song.getSong().getUndoManager().canUndo());
+    CHECK_FALSE (song.getSong().getHistory().canUndo());
 }
 
 TEST_CASE ("Clips by ID: what the playlist draws of them, and the tools' edits")
@@ -511,7 +511,7 @@ TEST_CASE ("Sections by ID are added, renamed, colored, moved, copied and resize
 {
     Song song;
     auto& context = song.context;
-    auto& undo = song.getSong().getUndoManager();
+    auto& undo = song.getSong().getHistory();
     const auto startsOf = [&context]
     {
         std::vector<double> starts;
@@ -526,7 +526,7 @@ TEST_CASE ("Sections by ID are added, renamed, colored, moved, copied and resize
     const auto first = phazite::addSectionAt (context, beat (1.0));
     REQUIRE (first.isValid());
     CHECK (context.getSongSelection().isSelected (first));
-    CHECK (undo.getUndoDescription() == juce::String ("Add Section"));
+    CHECK (undo.getUndoName() == juce::String ("Add Section"));
     const auto second = phazite::addSectionAt (context, beat (33.0));
     REQUIRE (second.isValid());
     CHECK_FALSE (context.getSongSelection().isSelected (first));
@@ -541,14 +541,14 @@ TEST_CASE ("Sections by ID are added, renamed, colored, moved, copied and resize
 
     phazite::renameSection (context, first, "Intro");
     CHECK (phazite::getSongSection (context, first)->name == juce::String ("Intro"));
-    CHECK (undo.getUndoDescription() == juce::String ("Rename Section"));
+    CHECK (undo.getUndoName() == juce::String ("Rename Section"));
     phazite::setSectionColour (context, first, juce::Colours::red);
     CHECK (phazite::getSongSection (context, first)->colour == juce::Colours::red);
-    CHECK (undo.getUndoDescription() == juce::String ("Change Section Color"));
+    CHECK (undo.getUndoName() == juce::String ("Change Section Color"));
 
     // Moved after the second, with the clip in it; the second makes room.
     phazite::moveSection (context, first, beat (64.0));
-    CHECK (undo.getUndoDescription() == juce::String ("Move Section"));
+    CHECK (undo.getUndoName() == juce::String ("Move Section"));
     auto sections = phazite::getSongSections (context);
     REQUIRE (sections.size() == 2);
     CHECK (sections[1].name == juce::String ("Intro"));
@@ -559,7 +559,7 @@ TEST_CASE ("Sections by ID are added, renamed, colored, moved, copied and resize
     // Copied to the start as aliases: the sections after it make room, and its clip is linked to the original.
     const auto copy = phazite::copySection (context, sections[1].id, beat (0.0), true);
     REQUIRE (copy.isValid());
-    CHECK (undo.getUndoDescription() == juce::String ("Copy Section as Aliases"));
+    CHECK (undo.getUndoName() == juce::String ("Copy Section as Aliases"));
     CHECK (phazite::getSongSection (context, copy)->name == juce::String ("Intro"));
     CHECK (startsOf() == std::vector { 0.0, 32.0, 64.0 });
     const auto clips = phazite::getClips (context, song.a);
@@ -569,7 +569,7 @@ TEST_CASE ("Sections by ID are added, renamed, colored, moved, copied and resize
 
     // Shorter, with the rest of the song moving back, and then alone, leaving a gap.
     phazite::resizeSection (context, copy, beats (16.0), true);
-    CHECK (undo.getUndoDescription() == juce::String ("Resize Section"));
+    CHECK (undo.getUndoName() == juce::String ("Resize Section"));
     CHECK (phazite::getSongSection (context, copy)->range.getEnd().inBeats() == doctest::Approx (16.0));
     CHECK (startsOf() == std::vector { 0.0, 16.0, 48.0 });
     phazite::resizeSection (context, copy, beats (8.0), false);

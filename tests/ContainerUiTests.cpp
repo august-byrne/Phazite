@@ -47,7 +47,7 @@ struct Song
             phazite::addEffect (context, track(), find (type));
 
         phazite::addContainerCommands (registry, getSelection (context));
-        song().getUndoManager().clearUndoHistory();
+        song().getHistory().clear();
     }
 
     ~Song() { setSong (context, nullptr); }

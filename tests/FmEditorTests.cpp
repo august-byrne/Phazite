@@ -34,7 +34,7 @@ struct Screen
         synth = song.setInstrument (song.firstTrack, FmSynth::typeID);
         REQUIRE (synth.isValid());
         phazite::getSession (song.context)->update();
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
         editor = std::make_unique<FmEditor> (phazite::makeDeviceHandle (getSong(), synth));
         window = std::make_unique<phazite::test::TestWindow> (*editor, editor->getWidth(), editor->getHeight());
     }

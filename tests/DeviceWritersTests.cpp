@@ -178,7 +178,7 @@ void checkOneStep (phazite::test::UndoCheck& undo, phazite::Song& song, const ju
     const auto steps = undo.getNumSteps();
     undo.check (name, change);
     CHECK (undo.getNumSteps() == steps + 1);
-    CHECK (song.getUndoManager().getUndoDescription() == name);
+    CHECK (song.getHistory().getUndoName() == name);
     phazite::test::checkSong (song);
 }
 
@@ -237,8 +237,8 @@ TEST_CASE ("Device writers: the setters write nothing for a value the song holds
     const auto track = s.firstTrack;
     const auto synth = s.setInstrument (track, dev::Synth::typeID);
     const auto eq = s.addEffect (track, dev::Equalizer::typeID);
-    auto& undo = song.getUndoManager();
-    undo.clearUndoHistory();
+    auto& undo = song.getHistory();
+    undo.clear();
 
     // (a) A value equal to what the song holds: nothing written, no action, through each setter.
     for (const auto id : { synth, eq })
@@ -296,7 +296,7 @@ TEST_CASE ("Device writers: the setters write nothing for a value the song holds
     }
 
     // (d) Outside the history: written, no action.
-    undo.clearUndoHistory();
+    undo.clear();
     {
         const phazite::Song::OutsideHistory outside (song);
         CHECK (phazite::setDeviceFields (song, eq, [] (DeviceValue& value) { value.off = true; }));
@@ -1122,7 +1122,7 @@ TEST_CASE ("Device writers: a value whose ID the song holds as another kind of i
     const auto container = phazite::addContainer (s.context, track);
     REQUIRE (container.isValid());
     const auto chain = phazite::getChains (song, container).front();
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     const auto before = writeWhole (song);
 
     // Each item's value given another kind's form: a device as a chain and as a container, a chain as a device and as a
@@ -1147,7 +1147,7 @@ TEST_CASE ("Device writers: a value whose ID the song holds as another kind of i
                 CHECK_FALSE (phazite::setDevice (song, value));
             }
 
-            CHECK_FALSE (song.getUndoManager().canUndo());
+            CHECK_FALSE (song.getHistory().canUndo());
             CHECK (writeWhole (song) == before);
         }
     }

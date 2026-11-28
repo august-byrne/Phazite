@@ -3416,7 +3416,7 @@ TEST_CASE ("Benchmark: a clip of 5,000 notes edited in the piano roll, and what 
 
         phazite::setClipNotes (song, screen.clip, notesOf (screen.clip, 0));
         phazite::setClipNotes (song, ghostClip, notesOf (ghostClip, 5));
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
         phazite::test::deliverChanges();
         const auto notes = screen.getAll();
         REQUIRE (notes.size() == (size_t) count);
@@ -3510,7 +3510,7 @@ TEST_CASE ("Benchmark: a clip of 5,000 notes edited in the piano roll, and what 
             }
         }
 
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
         phazite::setSong (context, song.get());
         phazite::test::dispatchPendingMessages();
 
@@ -3573,7 +3573,7 @@ TEST_CASE ("Benchmark: a clip's 5,000 notes read and changed through the model: 
         made.push_back ({ .clip = clip, .pitch = 54 + (i * 7) % 12, .start = at (i * 0.25 + 0.03), .length = lasting (0.2) });
 
     phazite::setClipNotes (*song, clip, made);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     const auto refs = getRefs (phazite::getClipNotes (*song, clip));
     REQUIRE (refs.size() == (size_t) count);
 
@@ -3632,7 +3632,7 @@ TEST_CASE ("Benchmark: a clip's 5,000 notes read and changed through the model: 
     //==========================================================================
     // Changing two values of every note (start and pitch), each named by its ID, in the undo history, as a step of a drag
     // changes them. Each pass moves every note on from where the pass before left it, so that every write is a change.
-    auto& undo = song->getUndoManager();
+    auto& undo = song->getHistory();
     const auto startOf = [] (int pass, size_t i) { return (double) i * 0.25 + 0.03 + (pass + 1) * 0.001; };
     const auto pitchOf = [] (int pass, size_t i) { return 54 + (int) ((i * 7 + (size_t) pass) % 12); };
     auto writePass = 0; // one count for every way, so that none writes what is there already
@@ -3641,7 +3641,7 @@ TEST_CASE ("Benchmark: a clip's 5,000 notes read and changed through the model: 
         { "1. One edit of them all, as a drag's step (placeNotes())",
           [&] (int)
           {
-              undo.beginNewTransaction();
+              undo.beginStep ({});
               const auto pass = ++writePass;
               std::vector<phazite::NoteData> placed;
 
@@ -3658,7 +3658,7 @@ TEST_CASE ("Benchmark: a clip's 5,000 notes read and changed through the model: 
         { "2. An edit for each of 100 of them (placeNote())",
           [&] (int)
           {
-              undo.beginNewTransaction();
+              undo.beginStep ({});
               const auto pass = ++writePass;
 
               for (size_t i = 0; i < shuffled.size() / 50; ++i)
@@ -3682,7 +3682,7 @@ TEST_CASE ("Benchmark: a clip's 5,000 notes read and changed through the model: 
                 way.times.push_back (millisecondsOf ([&] { way.read = way.pass (pass); }));
 
                 if (clearsUndo)
-                    undo.clearUndoHistory(); // not timed: the steps' memory, let go between the ways
+                    undo.clear(); // not timed: the steps' memory, let go between the ways
             }
         }
     };
@@ -3752,7 +3752,7 @@ TEST_CASE ("Benchmark: notes as values on a song of 100 tracks: a drag's step an
         phazite::moveClip (*song, alias, at (64.0), tracks[(size_t) i + 2]);
     }
 
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     const auto refs = getRefs (phazite::getClipNotes (*song, clip));
     REQUIRE (refs.size() == (size_t) count);
     const std::vector<phazite::NoteRef> dragged (refs.begin(), refs.begin() + 500);
@@ -3808,7 +3808,7 @@ TEST_CASE ("Benchmark: notes as values on a song of 100 tracks: a drag's step an
         added.push_back (stepped ("Add Note", [&] { phazite::addNote (*song, clip, 60, at (3.1), lasting (0.2), 100); }));
         aliasEdits.push_back (stepped ("Add Note", [&] { phazite::addNote (*song, linked, 72, at (70.1), lasting (0.2), 100); }));
         copies.push_back (millisecondsOf ([&] { juce::ignoreUnused (phazite::copyWholeSong (*song).getNumChildren()); }));
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     // What a drag of 500 notes over 60 moves keeps in the history: the process's memory before it and after it is committed.

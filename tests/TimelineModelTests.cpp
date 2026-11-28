@@ -113,7 +113,7 @@ TEST_CASE ("A song gesture is one undo step for the open project, and nothing wi
     }
 
     setSong (context, song.get());
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     {
         phazite::SongGesture gesture (context, "Rename Twice");
@@ -122,7 +122,7 @@ TEST_CASE ("A song gesture is one undo step for the open project, and nothing wi
         phazite::setTrackName (*song, track, "Twice");
     }
 
-    CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Rename Twice"));
+    CHECK (song->getHistory().getUndoName() == juce::String ("Rename Twice"));
     phazite::undo (*song);
     CHECK (phazite::getTrackName (*song, track) == name);
 

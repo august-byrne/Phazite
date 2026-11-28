@@ -99,7 +99,7 @@ struct Watched
     phazite::Song& song = *phazite::findSong (s.context);
     Told told {};
 
-    int countSteps() const { return song.getUndoManager().getUndoDescriptions().size(); }
+    int countSteps() const { return song.getHistory().getUndoNames().size(); }
 
     // What a change told, and how many steps it added to the history.
     struct Heard
@@ -317,7 +317,7 @@ TEST_CASE ("Song values' own: a version applied that differs in every counted pa
     Watched w;
     phazite::test::setStepProbe (w.song, "mine");
     phazite::setLastKey (w.song, { .root = 1 });
-    w.song.getUndoManager().clearUndoHistory();
+    w.song.getHistory().clear();
 
     auto other = phazite::test::copyWholeSong (w.song);
     other.setProperty (schema::outline, "theirs", nullptr);
@@ -492,7 +492,7 @@ TEST_CASE ("Song values' own: what is counted makes the project unsaved and its 
     merge.head = repeat ('b', 64);
     merge.before = repeat ('c', 64);
     // Set by hand in a song with nothing to undo, as one just opened (setWaitingMerge()).
-    w.song.getUndoManager().clearUndoHistory();
+    w.song.getHistory().clear();
     phazite::setWaitingMerge (w.song, phazite::writeMergingElement (merge));
     phazite::setWaitingMerge (w.song, {});
     check (false);

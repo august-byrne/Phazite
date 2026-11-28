@@ -120,7 +120,7 @@ struct EditorScreen
 void dragThenEscape (TestSong& song, TestWindow& window, juce::Component& graph, juce::Point<int> from, juce::Point<int> to)
 {
     auto& s = songOf (song);
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     phazite::test::UndoCheck undo (s);
     const auto before = songText (song);
 
@@ -140,22 +140,22 @@ void dragThenEscape (TestSong& song, TestWindow& window, juce::Component& graph,
                 });
 
     CHECK (songText (song) == before);
-    CHECK_FALSE (s.getUndoManager().canUndo());
-    CHECK_FALSE (s.getUndoManager().canRedo());
+    CHECK_FALSE (s.getHistory().canUndo());
+    CHECK_FALSE (s.getHistory().canRedo());
 }
 
 // A press and a release, without moving, at a place: the song as it was, nothing to undo.
 void pressAndLetGo (TestSong& song, juce::Component& graph, juce::Point<int> at)
 {
     auto& s = songOf (song);
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     const auto before = songText (song);
     Mouse mouse (graph);
     mouse.press (at);
     mouse.release();
     mouse.pause();
     CHECK (songText (song) == before);
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
 }
 
 // A drag of a handle by so far, from a press at a place.
@@ -483,7 +483,7 @@ TEST_CASE ("Escape in the middle of a drag in a device's graph puts back what wa
             // From dragged up far enough to push To ahead of it, then Escape: both as they were.
             phazite::setValueSetByHand (songOf (song), { saturator, "bandHigh" }, 8000.0f);
             juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
-            songOf (song).getUndoManager().clearUndoHistory();
+            songOf (song).getHistory().clear();
             const auto beforePush = songText (song);
             const juce::Point<int> pushing (juce::roundToInt (editor.getEdgeX (false)), y);
             Mouse mouse (view);
@@ -496,8 +496,8 @@ TEST_CASE ("Escape in the middle of a drag in a device's graph puts back what wa
             CHECK (valueOf (song, saturator, "bandLow") == 3000.0f);
             mouse.release();
             CHECK (songText (song) == beforePush);
-            CHECK_FALSE (songOf (song).getUndoManager().canUndo());
-            CHECK_FALSE (songOf (song).getUndoManager().canRedo());
+            CHECK_FALSE (songOf (song).getHistory().canUndo());
+            CHECK_FALSE (songOf (song).getHistory().canRedo());
         }
 
         const auto compressor = song.addEffect (song.firstTrack, phazite::devices::Compressor::typeID);
@@ -640,7 +640,7 @@ TEST_CASE (
     phazite::ui::EqEditor editor (phazite::getDeviceHandle (song.context, eq));
     TestWindow window (editor, editor.getWidth(), editor.getHeight());
     auto& s = songOf (song);
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     Mouse mouse (editor.getGraph());
 
     // Away from every dot, with band 3 selected: nothing turns.
@@ -651,7 +651,7 @@ TEST_CASE (
         qs.push_back (valueOf (song, eq, ("band" + juce::String (band) + "Q").toRawUTF8()));
 
     mouse.wheel ({ 2, 2 }, 0.5f);
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
 
     for (int band = 1; band <= phazite::devices::Equalizer::numBands; ++band)
         CHECK (valueOf (song, eq, ("band" + juce::String (band) + "Q").toRawUTF8()) == doctest::Approx (qs[(size_t) band - 1]));
@@ -667,7 +667,7 @@ TEST_CASE (
     CHECK_FALSE (phazite::Gesture::isInProgress (s));
     phazite::undo (s);
     CHECK (valueOf (song, eq, "band4Q") == doctest::Approx (qs[3]));
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
 }
 
 //==============================================================================
@@ -825,7 +825,7 @@ TEST_CASE ("A drag begun just after a turn of the same graph's wheel is a step o
         for (const auto escapes : { true, false })
         {
             CAPTURE (escapes);
-            s.getUndoManager().clearUndoHistory();
+            s.getHistory().clear();
             Mouse mouse (graph);
             const auto dot = editor.getDotPosition().roundToInt();
             mouse.wheel (graph.getLocalBounds().getCentre(), notch); // its step still open, until the wheel rests
@@ -849,7 +849,7 @@ TEST_CASE ("A drag begun just after a turn of the same graph's wheel is a step o
                 CHECK (valueOf (song, filter, "cutoff") == cutoff);
                 CHECK (valueOf (song, filter, "resonance") == resonance);
                 CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Drive"));
-                CHECK_FALSE (s.getUndoManager().canRedo());
+                CHECK_FALSE (s.getHistory().canRedo());
             }
             else
             {
@@ -864,7 +864,7 @@ TEST_CASE ("A drag begun just after a turn of the same graph's wheel is a step o
 
             phazite::undo (s);
             CHECK (valueOf (song, filter, "drive") == drive);
-            CHECK_FALSE (s.getUndoManager().canUndo());
+            CHECK_FALSE (s.getHistory().canUndo());
         }
     }
 
@@ -881,7 +881,7 @@ TEST_CASE ("A drag begun just after a turn of the same graph's wheel is a step o
         for (const auto escapes : { true, false })
         {
             CAPTURE (escapes);
-            s.getUndoManager().clearUndoHistory();
+            s.getHistory().clear();
             Mouse mouse (editor.getImage());
             mouse.wheel (from, -notch);
             const auto turned = valueOf (song, device, "width");
@@ -910,7 +910,7 @@ TEST_CASE ("A drag begun just after a turn of the same graph's wheel is a step o
             CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Width"));
             phazite::undo (s);
             CHECK (valueOf (song, device, "width") == width);
-            CHECK_FALSE (s.getUndoManager().canUndo());
+            CHECK_FALSE (s.getHistory().canUndo());
         }
     }
 }
@@ -924,7 +924,7 @@ TEST_CASE ("A drag along one of a graph's axes leaves the other's value as it wa
     phazite::ui::EqEditor editor (phazite::getDeviceHandle (song.context, eq));
     TestWindow window (editor, editor.getWidth(), editor.getHeight());
     auto& graph = editor.getGraph();
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
 
     // Sideways alone: the frequency moves, the gain is 3 exactly, and the project differs by the frequency alone.
     const auto before = songText (song);
@@ -937,7 +937,7 @@ TEST_CASE ("A drag along one of a graph's axes leaves the other's value as it wa
 
     // Pressed, trembled under a pixel and let go: no step, and nothing to save.
     save (song);
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     const auto saved = songText (song);
     const auto dot = editor.getDotPosition (3).roundToInt();
     Mouse mouse (graph);
@@ -946,7 +946,7 @@ TEST_CASE ("A drag along one of a graph's axes leaves the other's value as it wa
     mouse.release();
     mouse.pause();
     CHECK (songText (song) == saved);
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
     CHECK_FALSE (song.getProject().hasUnsavedChanges());
 
     // The filter's dot, through the dot such graphs share (GraphDot), whose axes go through pixels in floats, where a value
@@ -976,7 +976,7 @@ TEST_CASE ("A drag along one of a graph's axes leaves the other's value as it wa
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
 
     save (song);
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     const auto filterSaved = songText (song);
     const auto filterDot = filterEditor.getDotPosition().roundToInt();
     Mouse filterMouse (filterGraph);
@@ -985,7 +985,7 @@ TEST_CASE ("A drag along one of a graph's axes leaves the other's value as it wa
     filterMouse.release();
     filterMouse.pause();
     CHECK (songText (song) == filterSaved);
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
     CHECK_FALSE (song.getProject().hasUnsavedChanges());
 }
 
@@ -1485,13 +1485,13 @@ void checkGrammar (TestSong& song, const Grammar& g)
     };
     const auto undoAll = [&]
     {
-        while (s.getUndoManager().canUndo())
+        while (s.getHistory().canUndo())
             phazite::undo (s);
 
         refreshDisplays();
     };
 
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
     Mouse mouse (g.graph);
 
     // What a drag of it moves, in order; and its menu's first section is the first parameter's, as a knob's menu has it.
@@ -1526,7 +1526,7 @@ void checkGrammar (TestSong& song, const Grammar& g)
         juce::PopupMenu::dismissAllActiveMenus();
         phazite::test::dispatchPendingMessages();
         CHECK (songText (song) == before);
-        CHECK_FALSE (s.getUndoManager().canUndo());
+        CHECK_FALSE (s.getHistory().canUndo());
         mouse.pause();
     }
 
@@ -1553,12 +1553,12 @@ void checkGrammar (TestSong& song, const Grammar& g)
         field->setText (text);
         field->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
         CHECK (phazite::getValueSetByHand (s, g.moved.front()) == doctest::Approx (*expected).epsilon (1.0e-4));
-        CHECK (s.getUndoManager().canUndo());
+        CHECK (s.getHistory().canUndo());
         phazite::undo (s);
         CHECK (phazite::getValueSetByHand (s, g.moved.front()) == doctest::Approx (before));
         phazite::test::dispatchPendingMessages(); // the field goes, a message after it closed
         CHECK (drag.getValueField() == nullptr);
-        s.getUndoManager().clearUndoHistory();
+        s.getHistory().clear();
     }
 
     // A double-click puts back every default, exactly, as one undo step.
@@ -1577,7 +1577,7 @@ void checkGrammar (TestSong& song, const Grammar& g)
         }
 
         refreshDisplays();
-        s.getUndoManager().clearUndoHistory();
+        s.getHistory().clear();
         const auto changed = valuesOf();
         mouse.doubleClick (handleAt());
 
@@ -1587,12 +1587,12 @@ void checkGrammar (TestSong& song, const Grammar& g)
             CHECK (phazite::getValueSetByHand (s, g.moved[i]) == *parameterOf (g.moved[i]).getDefaultValue());
         }
 
-        REQUIRE (s.getUndoManager().canUndo());
+        REQUIRE (s.getHistory().canUndo());
         phazite::undo (s);
         CHECK (valuesOf() == changed);
-        CHECK_FALSE (s.getUndoManager().canUndo());
+        CHECK_FALSE (s.getHistory().canUndo());
         undoAll();
-        s.getUndoManager().clearUndoHistory();
+        s.getHistory().clear();
     }
 
     // Shift: a fifth as far, from the press or from the middle of the drag, without a jump.
@@ -1616,7 +1616,7 @@ void checkGrammar (TestSong& song, const Grammar& g)
             mouse.pause();
             const auto values = valuesOf();
             undoAll();
-            s.getUndoManager().clearUndoHistory();
+            s.getHistory().clear();
             return values;
         };
 
@@ -1649,7 +1649,7 @@ void checkGrammar (TestSong& song, const Grammar& g)
             phazite::ui::WheelBurst::endAll();
             CHECK (turned.getBaseValue() != doctest::Approx (before));
             undoAll();
-            s.getUndoManager().clearUndoHistory();
+            s.getHistory().clear();
         }
         else
         {
@@ -1663,7 +1663,7 @@ void checkGrammar (TestSong& song, const Grammar& g)
             mouse.wheel (*g.empty, 0.5f);
             phazite::ui::WheelBurst::endAll();
             CHECK (songText (song) == before);
-            CHECK_FALSE (s.getUndoManager().canUndo());
+            CHECK_FALSE (s.getHistory().canUndo());
         }
     }
 }
@@ -1677,7 +1677,7 @@ juce::Point<int> centreOf (const juce::Component& c)
 void checkSongChangesUnder (TestSong& song, juce::Component& graph, juce::Point<int> at)
 {
     auto& s = songOf (song);
-    REQUIRE (s.getUndoManager().canUndo()); // the device's adding
+    REQUIRE (s.getHistory().canUndo()); // the device's adding
     Mouse mouse (graph);
     mouse.press (at);
     mouse.dragTo (at + juce::Point<int> (10, -10));

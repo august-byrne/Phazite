@@ -31,7 +31,7 @@ struct Screen
         sampler = song.setInstrument (song.firstTrack, Sampler::typeID);
         REQUIRE (sampler.isValid());
         phazite::getSession (song.context)->update();
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
         editor = std::make_unique<SamplerEditor> (phazite::makeDeviceHandle (getSong(), sampler));
         window = std::make_unique<phazite::test::TestWindow> (*editor, editor->getWidth(), editor->getHeight());
     }

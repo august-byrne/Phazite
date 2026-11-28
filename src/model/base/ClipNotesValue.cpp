@@ -119,14 +119,14 @@ int readChannel (const View& element, const schema::Name& property)
     return readChannelNumber (element[property]);
 }
 
-void writeChannel (juce::ValueTree& element, const juce::Identifier& property, int channel, juce::UndoManager* undo)
+void writeChannel (juce::ValueTree& element, const juce::Identifier& property, int channel)
 {
     jassert (channel == keepChannel (channel)); // kept within 1 to 16 where the value was made
 
     if (channel = keepChannel (channel); channel == 1)
-        element.removeProperty (property, undo);
+        element.removeProperty (property, nullptr);
     else
-        element.setProperty (property, channel, undo);
+        element.setProperty (property, channel, nullptr);
 }
 
 namespace
@@ -344,7 +344,7 @@ bool setNoteProperty (NoteValues& note, const juce::Identifier& property, const 
     return true;
 }
 
-void giveClipEvents (const juce::ValueTree& from, juce::ValueTree to, juce::UndoManager* undo)
+void giveClipEvents (const juce::ValueTree& from, juce::ValueTree to)
 {
     const auto eventsOf = [] (const juce::ValueTree& clip)
     {
@@ -367,7 +367,7 @@ void giveClipEvents (const juce::ValueTree& from, juce::ValueTree to, juce::Undo
     {
         for (size_t i = 0; i < theirs.size(); ++i)
             if (! theirs[i].isEquivalentTo (mine[i]))
-                juce::ValueTree (mine[i]).copyPropertiesAndChildrenFrom (theirs[i], undo);
+                juce::ValueTree (mine[i]).copyPropertiesAndChildrenFrom (theirs[i], nullptr);
 
         return;
     }
@@ -376,11 +376,11 @@ void giveClipEvents (const juce::ValueTree& from, juce::ValueTree to, juce::Undo
     auto place = mine.empty() ? to.getNumChildren() : to.indexOf (mine.front());
 
     for (const auto& event : mine)
-        to.removeChild (event, undo);
+        to.removeChild (event, nullptr);
 
     place = juce::jmin (place, to.getNumChildren());
 
     for (const auto& event : theirs)
-        to.addChild (event.createCopy(), place++, undo);
+        to.addChild (event.createCopy(), place++, nullptr);
 }
 } // namespace phazite

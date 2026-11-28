@@ -501,7 +501,7 @@ void setAutomationModeOfSelection (ProjectContext& context, AutomationMode mode)
 //==============================================================================
 void addAutomationCommands (CommandRegistry& registry, ProjectContext& context)
 {
-    const auto undoTarget = [&context] { return context.getUndoManager(); };
+    const auto undoTarget = [&context] { return context.getSongHistory(); };
 
     registry.add ({ .id = "automation.automateLastTouched",
                     .name = "Automate Last Touched Parameter",

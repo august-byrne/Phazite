@@ -79,7 +79,7 @@ struct Song
         REQUIRE (phazite::addSend (song, bass, reverb, false).isValid());
 
         REQUIRE (project->save().wasOk());
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
         open();
     }
 
@@ -812,8 +812,7 @@ TEST_CASE ("A track frozen and its clip moved in the same turn of the message lo
     // Frozen and its clip moved in one step, as Bounce in Place freezes in a step of its own.
     {
         const phazite::UndoStep step (model, "Freeze and Move");
-        phazite::freezeFromFile (model, song.bass, phazite::test::writeSound (song.temp.folder.getChildFile ("Second.wav"), 2.0),
-                                 &model.getUndoManager());
+        phazite::freezeFromFile (model, song.bass, phazite::test::writeSound (song.temp.folder.getChildFile ("Second.wav"), 2.0), true);
         REQUIRE (isFrozen());
         phazite::moveClip (model, song.clip, phazite::test::at (0.0), song.bass);
     }
@@ -1144,7 +1143,7 @@ TEST_CASE ("Bounce in Place's Undo unmutes and unfreezes the original and keeps 
     auto& model = song.getSong();
     const auto other = phazite::insertPlainTrack (model, song.bass);
     REQUIRE (other.isValid());
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     bounce (song);
     REQUIRE (phazite::isTrackMuted (model, song.bass, false));
     REQUIRE (phazite::isFrozen (song.context, song.bass));
@@ -1220,7 +1219,7 @@ TEST_CASE ("Bounce in Place takes the automation and the modulation of the track
     phazite::setModulation (model, lfo, gain, 0.5f);
     phazite::setModulation (model, macro, level, -0.5f);
     phazite::setModulation (model, other, gain, 0.5f); // modulates the devices alone: stays behind
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     const auto levelPoints = phazite::getPoints (model, level);
 
     phazite::bounceSelectedTrack (song.context, song.host);
@@ -1322,7 +1321,7 @@ TEST_CASE ("Bounce in Place gives a macro copied onto the new track its original
     { return phazite::ParameterRef { DeviceID::fromRaw (id.getRaw()), juce::String (id.getRaw()) }; };
     phazite::addPoint (model, valueOf (macro), { at (0.0), 0.2f, 0.0f });
     phazite::addPoint (model, valueOf (macro), { at (4.0), 0.8f, 0.5f });
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
     const auto curve = phazite::getCurveValue (model, valueOf (macro));
     REQUIRE (curve.has_value());
     phazite::test::UndoCheck undo (song.context);

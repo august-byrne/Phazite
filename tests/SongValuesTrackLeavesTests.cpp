@@ -55,7 +55,7 @@ TEST_CASE ("Song values' track leaves: a track deleted keeps its mute, its heigh
     phazite::setSavedTrackHeight (song, track, 100);
     phazite::setAutomationMode (song, track, phazite::AutomationMode::latch);
     phazite::showLane (song, track, getVolume (song, track));
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     undo.check ("Delete Track",
@@ -104,7 +104,7 @@ TEST_CASE ("Song values' track leaves: a duplicate's copy takes its original's s
     phazite::setSavedTrackHeight (song, track, 120);
     phazite::setPinned (song, track, true);
     phazite::showLane (song, track, getVolume (song, track));
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
     std::vector<TrackID> copies;
 
@@ -239,7 +239,7 @@ TEST_CASE ("Song values' track leaves: a track a step took away, brought back by
     const auto version = phazite::test::copyWholeSong (song); // 60 high, no lane
     phazite::setSavedTrackHeight (song, track, 120);
     phazite::showLane (song, track, getVolume (song, track));
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     {
         const phazite::UndoStep step (song, "Delete Track");
@@ -271,7 +271,7 @@ TEST_CASE ("Song values' track leaves: a track a step took away, brought back by
     const auto soloed = phazite::test::copyWholeSong (song);
     phazite::toggleTracksSoloed (song, { other });
     phazite::toggleTracksMuted (song, { other });
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     undo.check ("Delete Track",
@@ -311,7 +311,7 @@ TEST_CASE ("Song values' track leaves: a version applied that changes a mute cha
     phazite::toggleTracksMuted (song, { track });
     const auto version = phazite::test::copyWholeSong (song); // the track muted
     phazite::toggleTracksMuted (song, { track });
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     undo.check ("Apply Version",

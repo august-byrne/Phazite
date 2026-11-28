@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CommandRegistry.h"
 #include "internal/Undo.h"
+#include "model/base/internal/SongHistory.h"
 
 #include <algorithm>
 
@@ -57,7 +58,7 @@ bool CommandRegistry::addMacro (const juce::String& id, const juce::String& name
     };
 
     // The macro is one undo step, in the project its first project-changing command uses.
-    macro.undoTarget = [this, commandIDs]() -> juce::UndoManager*
+    macro.undoTarget = [this, commandIDs]() -> SongHistory*
     {
         for (const auto& commandID : commandIDs)
             if (auto* command = find (commandID); command != nullptr && command->undoTarget != nullptr)
@@ -158,9 +159,9 @@ bool CommandRegistry::run (const juce::String& id)
     if (command == nullptr || ! isEnabled (*command))
         return false;
 
-    if (auto* undoManager = command->undoTarget != nullptr ? command->undoTarget() : nullptr)
+    if (auto* history = command->undoTarget != nullptr ? command->undoTarget() : nullptr)
     {
-        const UndoStep step (*undoManager, getCurrentName (*command)); // e.g. "Delete 2 Tracks"
+        const UndoStep step (*history, getCurrentName (*command)); // e.g. "Delete 2 Tracks"
         command->perform();
     }
     else

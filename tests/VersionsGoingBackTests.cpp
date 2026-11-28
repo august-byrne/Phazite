@@ -2043,7 +2043,7 @@ TEST_CASE ("Bring Back of the version the song is, and a clip or its notes set t
     REQUIRE (phazite::getAliasClips (*song, riff).size() == 2);
     REQUIRE (phazite::getAliasClips (*song, tone).size() == 2);
     REQUIRE_FALSE (phazite::getWarpMarkers (*song, tone).empty());
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     const auto version = phazite::test::copyWholeSong (*song);
 
     {

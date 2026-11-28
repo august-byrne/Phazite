@@ -36,7 +36,7 @@ struct Studio
     {
         plugin = TestPlugin::add (getSong(), song.firstTrack);
         REQUIRE (phazite::findPluginInstance (getSong(), plugin) != nullptr);
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
 
         phazite::ui::setPluginKeys (&keys);
         phazite::setPluginWindowServices (&services);
@@ -104,7 +104,7 @@ TEST_CASE ("A plug-in window's menu loads the presets saved for its plug-in into
     const auto eq = studio.song.addEffect (studio.song.firstTrack, "phaziteEq");
     REQUIRE (phazite::saveDevicePreset (context, eq, studio.presetFile ("Plug-ins/Test Effect/Not This One")));
     TestPlugin::setGain (song, studio.plugin, 0.5f);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     menu = menuBar->getMenuForIndex (0, "Plug-in");
     CHECK (item (menu, { "Load Preset" }).isEnabled);
@@ -179,7 +179,7 @@ TEST_CASE ("A plug-in with a sidechain has its key in its window's header, by th
     const auto effect = song.addEffect (listening, "PhaziteTestSidechain"); // plays its sidechain in place of its sound
     REQUIRE (phazite::hasSidechain (song.context, effect));
     auto& model = *phazite::findSong (song.context);
-    model.getUndoManager().clearUndoHistory();
+    model.getHistory().clear();
 
     juce::Component editor;
     phazite::test::TestWindow window { editor, 400, 300 }; // the plug-in's window

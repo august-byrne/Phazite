@@ -126,7 +126,7 @@ struct AudioAliases
         REQUIRE (phazite::getClipTrack (getSong(), onOther) == other);
         REQUIRE (phazite::getFilePart (*phazite::getClipValue (getSong(), snippet)).start == doctest::Approx (0.25));
         REQUIRE (shareTheSound());
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
     }
 
     phazite::Song& getSong() const { return *phazite::findSong (song.context); }
@@ -477,7 +477,7 @@ TEST_CASE ("Choosing another take of an audio clip of an alias group changes tha
     REQUIRE (sorted (phazite::getLinkedClips (test.context, clip)) == sorted ({ clip, alias }));
     REQUIRE (phazite::getClipTakes (test.context, alias).count == 3);
     REQUIRE (phazite::getClipTakes (test.context, alias).playing == 3);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     checkSong (song);
 
     const auto clipBefore = describeClip (song, clip), aliasBefore = describeClip (song, alias);

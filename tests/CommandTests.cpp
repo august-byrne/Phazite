@@ -23,7 +23,7 @@ phazite::Command makeCommand (const juce::String& id, const juce::String& name, 
 phazite::Command makeSongChange (const juce::String& id, const juce::String& name, phazite::Song& song, int value)
 {
     auto command = makeCommand (id, name, [&song, value] { phazite::test::setStepProbe (song, juce::String (value)); });
-    command.undoTarget = [&song] { return &song.getUndoManager(); };
+    command.undoTarget = [&song] { return &song.getHistory(); };
     return command;
 }
 
@@ -89,7 +89,7 @@ TEST_CASE ("The command palette's search ranks names, synonyms and categories")
 TEST_CASE ("A command that changes a song is one named undo step")
 {
     auto song = phazite::createSong();
-    auto& undo = song->getUndoManager();
+    auto& undo = song->getHistory();
 
     // Before the registry, whose undo commands keep a reference to it.
     phazite::Selection selection;
@@ -98,18 +98,18 @@ TEST_CASE ("A command that changes a song is one named undo step")
     registry.add (makeSongChange ("test.two", "Set to Two", *song, 2));
 
     REQUIRE (registry.invoke ("test.one"));
-    CHECK (undo.getUndoDescription() == juce::String ("Set to One"));
+    CHECK (undo.getUndoName() == juce::String ("Set to One"));
 
     SUBCASE ("A macro runs its commands in order, as one undo step")
     {
         REQUIRE (registry.addMacro ("test.both", "Set Twice", { "test.two", "test.one" }));
         REQUIRE (registry.invoke ("test.both"));
         CHECK (phazite::test::getStepProbe (*song) == "1");
-        CHECK (undo.getUndoDescription() == juce::String ("Set Twice"));
+        CHECK (undo.getUndoName() == juce::String ("Set Twice"));
 
-        REQUIRE (undo.undo());
+        REQUIRE (undo.undoStep());
         CHECK (phazite::test::getStepProbe (*song) == "1"); // back to before the macro: "Set to One"
-        CHECK (undo.getUndoDescription() == juce::String ("Set to One"));
+        CHECK (undo.getUndoName() == juce::String ("Set to One"));
     }
 
     SUBCASE ("FL Studio's undo-or-redo toggles the last change")
@@ -149,8 +149,8 @@ TEST_CASE ("A command that changes a song is one named undo step")
 TEST_CASE ("A model function that begins its own undo step is part of the step of the command that runs it")
 {
     auto song = phazite::createSong();
-    auto& undo = song->getUndoManager();
-    undo.clearUndoHistory();
+    auto& undo = song->getHistory();
+    undo.clear();
 
     phazite::CommandRegistry registry;
     auto command = makeCommand ("test.setTwice", "Set Twice",
@@ -159,13 +159,13 @@ TEST_CASE ("A model function that begins its own undo step is part of the step o
                                     setValueInOwnStep (*song, 1);
                                     setValueInOwnStep (*song, 2);
                                 });
-    command.undoTarget = [&song] { return &song->getUndoManager(); };
+    command.undoTarget = [&song] { return &song->getHistory(); };
     registry.add (std::move (command));
 
     // Run by the command, both changes are the command's one step.
     REQUIRE (registry.invoke ("test.setTwice"));
     CHECK (phazite::test::getStepProbe (*song) == "2");
-    CHECK (undo.getUndoDescription() == juce::String ("Set Twice"));
+    CHECK (undo.getUndoName() == juce::String ("Set Twice"));
 
     phazite::undo (*song);
     CHECK (phazite::test::getStepProbe (*song).isEmpty());
@@ -173,7 +173,7 @@ TEST_CASE ("A model function that begins its own undo step is part of the step o
 
     // Called on its own, the function is a step of its own.
     setValueInOwnStep (*song, 3);
-    CHECK (undo.getUndoDescription() == juce::String ("Set Value"));
+    CHECK (undo.getUndoName() == juce::String ("Set Value"));
     phazite::undo (*song);
     CHECK (phazite::test::getStepProbe (*song).isEmpty());
 }

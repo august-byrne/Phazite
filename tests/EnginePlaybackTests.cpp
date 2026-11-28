@@ -1082,7 +1082,7 @@ bool hasPanPoint (const std::vector<phazite::AutomationPoint>& points, double be
 TEST_CASE ("Undo or Redo with the loop gone round since a pass's last move: the round is kept, written after it as a step of its own")
 {
     // A reviewer, of known bug 174's fix: the pass followed the value an undo set at once, and with the loop gone round since
-    // its last move it wrote the round through the song's history inside the undo, which JUCE's UndoManager refuses (it
+    // its last move it wrote the round through the song's history inside the undo, which the history refuses (it
     // asserts, and the round was lost). Latch writes the pan; beats 0 to 2 are looped.
     TestSong song;
     song.setTempo (120.0);
@@ -1093,7 +1093,7 @@ TEST_CASE ("Undo or Redo with the loop gone round since a pass's last move: the 
     phazite::loopRange (song.context, { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (2.0) });
     EnginePlayback playback;
     auto& songState = *phazite::findSong (song.context);
-    auto& history = songState.getUndoManager();
+    auto& history = songState.getHistory();
     auto pan = phazite::getPan (song.context, track);
 
     song.run ("transport.playStop");
@@ -1104,7 +1104,7 @@ TEST_CASE ("Undo or Redo with the loop gone round since a pass's last move: the 
     CHECK (phazite::getValueSetByHand (songState, lane) == doctest::Approx (0.0f));
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&] { return hasPanPoint (phazite::getAutomationPoints (song.context, lane), 2.0, -0.5f, 0.001); }));
-    CHECK (history.getUndoDescription() == "Record Automation");
+    CHECK (history.getUndoName() == "Record Automation");
 
     // Redo, the loop gone round again since an undo that finished nothing: the same.
     pan.setValue (0.5f);
@@ -1116,7 +1116,7 @@ TEST_CASE ("Undo or Redo with the loop gone round since a pass's last move: the 
     CHECK (phazite::getValueSetByHand (songState, lane) == doctest::Approx (0.5f));
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&] { return hasPanPoint (phazite::getAutomationPoints (song.context, lane), 2.0, 0.0f, 0.001); }));
-    CHECK (history.getUndoDescription() == "Record Automation");
+    CHECK (history.getUndoName() == "Record Automation");
     playback.play (0.25);
     song.run ("transport.playStop");
 }
@@ -1149,7 +1149,7 @@ TEST_CASE ("Stop during a control's drag, then Escape: what was written as playb
     CHECK (hasPanPoint (points, 1.0, -0.5f));
     CHECK (hasPanPoint (points, 3.0, -0.5f));
     CHECK_FALSE (hasPanPoint (points, 2.0, 0.8f, 2.0));
-    CHECK (song.context.getUndoManager()->getUndoDescription() == juce::String ("Record Automation"));
+    CHECK (song.context.getSongHistory()->getUndoName() == juce::String ("Record Automation"));
     phazite::undo (*phazite::findSong (song.context));
     CHECK (phazite::getAutomationPoints (song.context, lane).empty());
 }

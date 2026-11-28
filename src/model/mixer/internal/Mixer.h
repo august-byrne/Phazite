@@ -278,7 +278,7 @@ extern template std::set<std::uint64_t> getItemIDsIn (const NodeView&);
 // that takes a device, a chain, a send, a fader or a track out of the song calls it, so that the song stays as
 // makeDocumentConsistent() (model/project/internal/SongLoader.h) would leave it. A pad's track that stays loses its pad fields through
 // the tracks' setters (model/arrangement/internal/Tracks.h: setTrackFields()), in the mode of the moment: outside the history
-// while the song is written outside it (the code before the tracks' writers always wrote them through the undo manager).
+// while the song is written outside it.
 void forgetWhatNamesTheGone (Song&);
 
 // Moves a device to another place among its channel's devices, as one undo step.

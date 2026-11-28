@@ -18,7 +18,7 @@ TEST_CASE ("A gesture's changes are one undo step, the first one's, however many
     const auto name = phazite::getTrackName (*song, track);
     phazite::ProjectContext context { phazite::test::getEngineContext() }; // the open project, as the app has it
     setSong (context, song.get());
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     {
         phazite::ui::TimelineGesture gesture;
@@ -28,10 +28,10 @@ TEST_CASE ("A gesture's changes are one undo step, the first one's, however many
         phazite::setTrackName (*song, track, "Moved");
     }
 
-    CHECK (song->getUndoManager().getUndoDescription() == juce::String ("Add Note"));
+    CHECK (song->getHistory().getUndoName() == juce::String ("Add Note"));
     phazite::undo (*song);
     CHECK (phazite::getTrackName (*song, track) == name);
-    CHECK_FALSE (song->getUndoManager().canUndo());
+    CHECK_FALSE (song->getHistory().canUndo());
     setSong (context, nullptr);
 }
 

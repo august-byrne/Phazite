@@ -466,7 +466,7 @@ void VelocityWheel::change (const std::vector<NoteRef>& refs, int change)
 
     if (impl->trial == nullptr)
     {
-        Trial::keepOpenTrial (song->getUndoManager());
+        Trial::keepOpenTrial (*song);
         impl->trial = std::make_unique<Trial> (*song, "Change Velocity", nullptr);
         impl->of = song;
     }

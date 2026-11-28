@@ -6,6 +6,7 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/Json.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/commands/internal/Undo.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/playback/internal/PlaybackSession.h"

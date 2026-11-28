@@ -1253,10 +1253,10 @@ TEST_CASE ("Performance gate: the plan after a device's knob moved on a song of 
 
     // Measured 2026-11-22 on Windows (MSVC's Debug build): 5,928 allocations before the compile read devices through the
     // conversion, 5,840 after, the same in every run; no device read whole and no walk, before and after. Measured 2026-11-23
-    // after the devices' switch, reading the area: 5,718 (5,797 just before it), no device read whole and no look. Another
-    // standard library counts otherwise.
+    // after the devices' switch, reading the area: 5,718 (5,797 just before it), no device read whole and no look; 5,714
+    // since the song's history is Phazite's own (2026-11-28). Another standard library counts otherwise.
 #if JUCE_WINDOWS
-    CHECK (*allocations <= 5718);
+    CHECK (*allocations <= 5714);
 #endif
 }
 
@@ -1308,21 +1308,22 @@ TEST_CASE ("Performance gate: the plan after a track's rename, colour, mute, hei
     {
         const char* what;
         std::function<void()> make;
-        int allocations; // at most, measured as the devices left the tree (Windows, MSVC's Debug build; 5,737 and 5,727 before)
+        // At most, measured as the song's history became Phazite's own (Windows, MSVC's Debug build; 5,657 and 5,647 before).
+        int allocations;
     };
 
     const std::vector<Edit> edits {
-        { "a track renamed", [&] { phazite::renameTrack (*song, track, "Renamed"); }, 5657 },
-        { "a track's colour", [&] { phazite::setTrackColours (*song, { track }, juce::Colour (0xff336699)); }, 5657 },
-        { "a track muted", [&] { phazite::toggleTracksMuted (*song, { track }); }, 5647 },
-        { "a track's height", [&] { phazite::setSavedTrackHeight (*song, track, 120); }, 5647 },
+        { "a track renamed", [&] { phazite::renameTrack (*song, track, "Renamed"); }, 5653 },
+        { "a track's colour", [&] { phazite::setTrackColours (*song, { track }, juce::Colour (0xff336699)); }, 5653 },
+        { "a track muted", [&] { phazite::toggleTracksMuted (*song, { track }); }, 5643 },
+        { "a track's height", [&] { phazite::setSavedTrackHeight (*song, track, 120); }, 5643 },
         { "a track's volume set",
           [&]
           {
               const phazite::UndoStep step (*song, "Change Volume");
               phazite::setChannelVolume (*song, track, -6.0f);
           },
-          5647 },
+          5643 },
     };
 
     for (const auto& edit : edits)
@@ -1876,7 +1877,7 @@ TEST_CASE ("Performance gate: a step of a knob's drag on a full drum sampler, am
         return; // nothing counted on this build, and nothing run
 
 #if JUCE_WINDOWS
-    CHECK (*allocations <= 40); // 239 before the devices' listener, 246 with it, 36 since the devices' switch
+    CHECK (*allocations <= 37); // 239 before the devices' listener, 246 with it, 36 since the devices' switch, 33 since the history's
 #endif
 }
 
@@ -2143,7 +2144,7 @@ TEST_CASE ("Performance gate: a chain duplicated reads its own items whole and n
     constexpr auto few = 4;
     CHECK (*besideSampler.allocations <= *beside.allocations + few);
 #if JUCE_WINDOWS
-    CHECK (*beside.allocations <= 80); // 150 before the devices' switch, 77 since
+    CHECK (*beside.allocations <= 75); // 150 before the devices' switch, 77 since, 72 since the history's
 #endif
 }
 
@@ -3108,7 +3109,7 @@ TEST_CASE ("Performance gate: a track deleted erases what it holds reading as mu
             phazite::addSend (*bare, track, bareReturn, false);
         }
 
-        bare->getUndoManager().clearUndoHistory();
+        bare->getHistory().clear();
         const auto bareVictim = bareTracks[1];
         const phazite::UndoStep step (*bare, "Erase");
         counts.bareClips = phazite::test::countAllocations ([&bare, bareVictim] { phazite::eraseTrackClips (*bare, { bareVictim }); });
@@ -4670,7 +4671,7 @@ TEST_CASE ("Performance gate: a device removed on a song of 200 curves of other 
         }
 
         REQUIRE (phazite::getCurveKeys (*song).size() == (size_t) numCurves);
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
         const auto before = phazite::getCurvesValue (*song);
         const auto pointsBefore = phazite::countCurvePointsRead();
         Counts counts;

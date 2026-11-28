@@ -16,7 +16,7 @@ TEST_CASE ("The metronome's and the count-in's commands switch them on and off, 
     selection.setSong (song.get());
     phazite::CommandRegistry registry;
     phazite::addMetronomeCommands (registry, selection, audio);
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     const auto* metronome = registry.find ("transport.metronome");
     REQUIRE (metronome != nullptr);
@@ -25,7 +25,7 @@ TEST_CASE ("The metronome's and the count-in's commands switch them on and off, 
     REQUIRE (registry.invoke ("transport.metronome"));
     CHECK (phazite::isMetronomeOn (*song));
     CHECK (metronome->isTicked());
-    CHECK_FALSE (song->getUndoManager().canUndo());
+    CHECK_FALSE (song->getHistory().canUndo());
 
     REQUIRE (registry.invoke ("transport.metronome"));
     CHECK_FALSE (phazite::isMetronomeOn (*song));
@@ -48,7 +48,7 @@ TEST_CASE ("The metronome's and the count-in's commands switch them on and off, 
     REQUIRE (registry.invoke ("transport.countIn"));
     CHECK_FALSE (phazite::isCountInOn (audio));
     CHECK_FALSE (otherRegistry.find ("transport.countIn")->isTicked());
-    CHECK_FALSE (song->getUndoManager().canUndo());
+    CHECK_FALSE (song->getHistory().canUndo());
     selection.setSong (nullptr);
     otherSelection.setSong (nullptr);
 }

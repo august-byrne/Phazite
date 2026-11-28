@@ -40,7 +40,7 @@ struct LaneScreen
         phazite::setSong (context, song.get());
         volume = phazite::getVolume (context, trackID (0)).getRef();
         phazite::showAutomationLane (context, volume);
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
 
         phazite::addSelectionCommands (registry, getSelection (context), getRangeSelection (context), &context);
         phazite::ui::addTimelineCommands (registry, [this] { return &playlist; });
@@ -147,7 +147,7 @@ TEST_CASE ("Dragging a point moves it on the grid as one step, and a double-clic
     LaneScreen screen;
     phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (4.0), 0.5f });
     phazite::test::dispatchPendingMessages();
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
 
     phazite::test::Mouse mouse (screen.lane());
     mouse.press (screen.at (4.0, 0.5f));
@@ -188,7 +188,7 @@ TEST_CASE ("A point's menu types its value in a field over it, in the parameter'
         phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (beat), value });
 
     phazite::test::dispatchPendingMessages();
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
     const auto& typeValue = *screen.registry.find ("automation.typeValue");
     CHECK_FALSE (phazite::CommandRegistry::isEnabled (typeValue)); // no point selected
 
@@ -342,7 +342,7 @@ TEST_CASE ("A press on the line adds a point on it, which a drag pulls, as one s
     phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (2.0), 0.2f });
     phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (6.0), 0.6f });
     phazite::test::dispatchPendingMessages();
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
     phazite::test::Mouse mouse (screen.lane());
 
     // At beat 3 the line is at 0.3, away from the bend handle in its middle (beat 4).
@@ -612,7 +612,7 @@ TEST_CASE ("Right-clicking a fader shows its menu instead of moving it")
     fader.onContextMenu = [&shown] { ++shown; };
 
     const auto before = fader.getValue();
-    const auto undoBefore = screen.song->getUndoManager().getNumActionsInCurrentTransaction();
+    const auto undoBefore = screen.song->getHistory().countChangesInOpenStep();
     const auto stepBefore = screen.describeUndo();
     phazite::test::Mouse mouse (fader);
     mouse.press ({ 20, 50 }, juce::ModifierKeys::rightButtonModifier);
@@ -621,7 +621,7 @@ TEST_CASE ("Right-clicking a fader shows its menu instead of moving it")
     CHECK (shown == 1);
     CHECK (fader.getValue() == doctest::Approx (before));
     CHECK (screen.describeUndo() == stepBefore); // no step
-    CHECK (screen.song->getUndoManager().getNumActionsInCurrentTransaction() == undoBefore);
+    CHECK (screen.song->getHistory().countChangesInOpenStep() == undoBefore);
 }
 
 TEST_CASE ("A lane's line moves with the song as the view scrolls by whole pixels, a jump straight up its beat's column")

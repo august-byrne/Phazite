@@ -1133,7 +1133,7 @@ namespace
         std::erase_if (result.clashes,
                        [&path] (const MergeClash& clash) { return clash.path == path && isSharedInAliasGroup (clash.property); });
 
-        giveSharedSound (keeper, clip, nullptr);
+        giveSharedSound (keeper, clip);
     }
 
     // Each alias group of the merged song holding together: its clips' notes and controllers' values are one thing, which
@@ -1219,7 +1219,7 @@ namespace
                                    return at >= 0 && at < clash.path.size() - 1;
                                });
 
-                giveClipEvents (keeper, clip, nullptr);
+                giveClipEvents (keeper, clip);
                 keepSharedSound (result, keeper, clip);
             }
         }

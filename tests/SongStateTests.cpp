@@ -277,7 +277,7 @@ TEST_CASE ("Song state: a song made of a state holds that state, area by area, a
         }
 
         CHECK (toText (phazite::copyWholeSong (*song)) == toText (phazite::writeSongTree (state)));
-        CHECK_FALSE (song->getUndoManager().canUndo());
+        CHECK_FALSE (song->getHistory().canUndo());
     }
 }
 
@@ -298,7 +298,7 @@ TEST_CASE ("Song state: a new project's first save holds what its content functi
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     REQUIRE (added.isValid());
     auto& song = project->getSong();
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
     CHECK_FALSE (project->hasUnsavedChanges());
     CHECK (project->isWholeAsSaved());
 
@@ -388,7 +388,7 @@ TEST_CASE ("Song state: a saved file writes the root's children in the order of 
     grid.snap = ! grid.snap;
     phazite::saveGridSettings (song, phazite::GridOwner::pianoRoll, grid);
     phazite::setLastKey (song, { .root = 3, .scale = phazite::Scale::minor });
-    song.getUndoManager().clearUndoHistory(); // a merge waiting is set by hand in a song with nothing to undo
+    song.getHistory().clear(); // a merge waiting is set by hand in a song with nothing to undo
     phazite::setWaitingMerge (song, phazite::writeMergingElement ({ .version = juce::String::repeatedString ("a", 64),
                                                                     .head = juce::String::repeatedString ("b", 64),
                                                                     .before = juce::String::repeatedString ("c", 64) }));

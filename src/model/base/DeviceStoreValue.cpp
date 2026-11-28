@@ -149,6 +149,13 @@ DeviceStore withChanges (DeviceStore now, const DeviceStoreChanges& changes, Cha
     return now;
 }
 
+std::size_t sizeOfChanges (const DeviceStoreChanges& changes)
+{
+    return sizeOfMapChanges (changes.pluginValues) + sizeOfMapChanges (changes.states) + sizeOfMapChanges (changes.programs)
+           + sizeOfMapChanges (changes.formatIDs) + sizeOfMapChanges (changes.versions) + sizeOfMapChanges (changes.chainMutes)
+           + sizeOfMapChanges (changes.chainSolos);
+}
+
 PluginValueEntry makeHeldPluginValue (float value)
 {
     PluginValueEntry entry;
@@ -560,12 +567,12 @@ namespace
     }
 } // namespace
 
-void takeStoreOutOf (juce::ValueTree element, juce::UndoManager* undo)
+void takeStoreOutOf (juce::ValueTree element)
 {
     if (element.hasType (schema::CHAIN))
     {
-        element.removeProperty (schema::chainMute, undo);
-        element.removeProperty (schema::chainSolo, undo);
+        element.removeProperty (schema::chainMute, nullptr);
+        element.removeProperty (schema::chainSolo, nullptr);
         return;
     }
 
@@ -573,11 +580,11 @@ void takeStoreOutOf (juce::ValueTree element, juce::UndoManager* undo)
         return;
 
     for (const auto* property : getDeviceStoreProperties())
-        element.removeProperty (*property, undo);
+        element.removeProperty (*property, nullptr);
 
     for (int i = element.getNumChildren(); --i >= 0;)
         if (element.getChild (i).hasType (schema::VALUE))
-            element.removeChild (i, undo);
+            element.removeChild (i, nullptr);
 }
 
 bool isStoreWrittenAsHeld (const juce::ValueTree& element)
@@ -661,7 +668,7 @@ bool keepStoreAsHeld (juce::ValueTree element)
     DeviceStore store;
     readHeldStoreOf (element, store);
     const auto window = element.hasType (schema::DEVICE) ? readWindowPlaceOf (element) : std::nullopt;
-    takeStoreOutOf (element, nullptr);
+    takeStoreOutOf (element);
     writeStoreInto (element, store, readDeviceElementID (element));
 
     if (window.has_value())

@@ -413,6 +413,11 @@ SongStanding withChanges (SongStanding now, const SongStandingChanges& changes, 
     return now;
 }
 
+std::size_t sizeOfChanges (const SongStandingChanges&)
+{
+    return 0; // held within them, the texts shared with the values
+}
+
 const juce::String& getDefaultGridStep()
 {
     static const juce::String step (*schema::gridStep.getDefaultValue());
@@ -585,9 +590,8 @@ namespace
     }
 
     // Each of those properties of an element as another holds it (as its text: SongText.h, isSameValue()), or none where the
-    // other has none, through this undo manager. Whether any changed.
-    bool keepAsWritten (juce::ValueTree& element, const juce::ValueTree& written, const std::vector<Described>& properties,
-                        juce::UndoManager* undo)
+    // other has none. Whether any changed.
+    bool keepAsWritten (juce::ValueTree& element, const juce::ValueTree& written, const std::vector<Described>& properties)
     {
         auto changed = false;
 
@@ -599,13 +603,13 @@ namespace
             {
                 if (there == nullptr || ! isSameValue (*there, *made))
                 {
-                    element.setProperty (property->getName(), *made, undo);
+                    element.setProperty (property->getName(), *made, nullptr);
                     changed = true;
                 }
             }
             else if (there != nullptr)
             {
-                element.removeProperty (property->getName(), undo);
+                element.removeProperty (property->getName(), nullptr);
                 changed = true;
             }
         }
@@ -642,7 +646,7 @@ bool keepSongOwnAsHeld (juce::ValueTree phazite)
 
     juce::ValueTree written (schema::PHAZITE);
     writeSongOwnInto (written, readHeldSongOwn (phazite), readHeldSongStanding (phazite), readHeldSongOutside (phazite));
-    auto changed = keepAsWritten (phazite, written, getRootProperties(), nullptr);
+    auto changed = keepAsWritten (phazite, written, getRootProperties());
 
     for (const auto* type : { &schema::LASTKEY, &schema::PIANOROLL, &schema::MERGING })
     {
@@ -653,7 +657,7 @@ bool keepSongOwnAsHeld (juce::ValueTree phazite)
 
         if (const auto made = written.getChildWithName (*type); made.isValid())
         {
-            changed = keepAsWritten (held, made, getElementProperties (*type), nullptr) || changed;
+            changed = keepAsWritten (held, made, getElementProperties (*type)) || changed;
         }
         else
         {

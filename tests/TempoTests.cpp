@@ -110,12 +110,12 @@ TEST_CASE ("The tempo changes as one undo step, within the song's limits, and cl
     const auto track = phazite::getTrackIDs (song)[0];
     const auto clip = phazite::insertMidiClip (song, track, { phazite::test::at (8.0), phazite::test::at (12.0) }, nullptr);
     REQUIRE (clip.isValid());
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     CHECK (phazite::getTempo (song) == doctest::Approx (120.0));
 
     phazite::setTempo (song, 90.004);
     CHECK (phazite::getTempo (song) == doctest::Approx (90.0));
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Change Tempo"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Change Tempo"));
     CHECK (phazite::getClipRange (song, clip).getStart().inBeats() == doctest::Approx (8.0));
     CHECK (phazite::toSeconds (song, phazite::getClipRange (song, clip).getStart()) == doctest::Approx (8.0 * 60.0 / 90.0));
 
@@ -129,21 +129,21 @@ TEST_CASE ("The tempo changes as one undo step, within the song's limits, and cl
     CHECK (phazite::getTempo (song) == doctest::Approx (90.0));
 
     // The same tempo again changes nothing.
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::setTempo (song, 90.0);
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
 }
 
 TEST_CASE ("The time signature changes as one undo step, to one Phazite takes")
 {
     const auto songPtr = phazite::createSong();
     auto& song = *songPtr;
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     CHECK (phazite::getTimeSignature (song) == phazite::TimeSignature { 4, 4 });
 
     phazite::setTimeSignature (song, { 6, 8 });
     CHECK (phazite::getTimeSignature (song) == phazite::TimeSignature { 6, 8 });
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Change Time Signature"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Change Time Signature"));
 
     // Not 0 beats, nor a beat of a third of a note.
     for (const auto invalid : { phazite::TimeSignature { 0, 4 }, phazite::TimeSignature { 4, 3 }, phazite::TimeSignature { 33, 4 } })
@@ -200,10 +200,10 @@ TEST_CASE ("A tempo change stretches the samples that follow it, which Phazite r
     CHECK (phazite::getClipTempo (song, loop) == doctest::Approx (120.0));
     CHECK_FALSE (phazite::isRendered (song, loop)); // at its own tempo it plays its file
     CHECK (phazite::getClipTempo (song, sound) == doctest::Approx (0.0));
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     phazite::setTempo (song, 100.0);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Change Tempo"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Change Tempo"));
 
     // The loop keeps its beats: eight of them, stretched from its file's four seconds, played from a render.
     CHECK (phazite::getClipRange (song, loop).getStart().inBeats() == doctest::Approx (0.0));
@@ -416,7 +416,7 @@ TEST_CASE ("Patterns follow the tempo, their notes on their beats, unless the so
     for (int i = 0; i < 4; ++i)
         notes.push_back (phazite::test::addMidiNote (song, clip, 60, phazite::test::at (i), phazite::test::lasting (0.5), 100));
 
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     // A note as the clip holds it, and its beat counted from the clip's content start, where its notes count from.
     const auto note = [&song, &notes] (int i)
@@ -494,19 +494,19 @@ TEST_CASE ("Tempo changes along the song: added, moved, ramped, bent and deleted
     const auto songPtr = phazite::createSong();
     auto& song = *songPtr;
     phazite::setTempo (song, 100.0);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     CHECK_FALSE (phazite::hasTempoChanges (song));
 
     // Added on the line where it goes, nothing changes until it moves: a step, as tempo changes start.
     CHECK (phazite::addTempoChange (song, phazite::test::at (8.0)) == 1);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Add Tempo Change"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Add Tempo Change"));
     CHECK (phazite::hasTempoChanges (song));
     CHECK (phazite::getTempoChanges (song)[1].bpm == doctest::Approx (100.0));
     CHECK (phazite::getTempoChanges (song)[1].curve == doctest::Approx (phazite::tempoJump));
 
     // Moved, it changes the tempo from there; the first stays at the song's start, its tempo changed.
     CHECK (phazite::moveTempoChange (song, 1, phazite::test::at (4.0), 140.0) == 1);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Move Tempo Change"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Move Tempo Change"));
     CHECK (phazite::getTempoAt (song, phazite::test::at (3.9)) == doctest::Approx (100.0));
     CHECK (phazite::getTempoAt (song, phazite::test::at (4.0)) == doctest::Approx (140.0));
     CHECK (phazite::moveTempoChange (song, 0, phazite::test::at (2.0), 90.0) == 0);
@@ -516,7 +516,7 @@ TEST_CASE ("Tempo changes along the song: added, moved, ramped, bent and deleted
 
     // Ramped, the tempo goes straight from one to the next, and the beats take the time it gives them.
     phazite::setTempoCurve (song, 0, phazite::tempoRamp);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Change Tempo Ramp"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Change Tempo Ramp"));
     CHECK (phazite::getTempoAt (song, phazite::test::at (2.0)) == doctest::Approx (115.0));
     CHECK (phazite::toSeconds (song, phazite::test::at (4.0)) == doctest::Approx (4.0 * 60.0 / 50.0 * std::log (140.0 / 90.0)));
     const auto values = phazite::getTempoValues (song, { phazite::BeatPosition(), phazite::test::at (8.0) }, 5);
@@ -536,7 +536,7 @@ TEST_CASE ("Tempo changes along the song: added, moved, ramped, bent and deleted
     CHECK (phazite::getTempoChanges (song).size() == 3);
     CHECK (phazite::getTempoChanges (song)[1].bpm == doctest::Approx (110.0));
     phazite::setTempoAt (song, phazite::test::at (6.0), 150.0);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Change Tempo"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Change Tempo"));
     CHECK (phazite::getTempoChanges (song)[2].bpm == doctest::Approx (150.0));
     CHECK (phazite::getTempo (song) == doctest::Approx (90.0));
 
@@ -552,10 +552,10 @@ TEST_CASE ("Tempo changes along the song: added, moved, ramped, bent and deleted
     phazite::deleteTempoChange (song, 0);
     CHECK (phazite::getTempoChanges (song).size() == 3);
     phazite::deleteTempoChange (song, 1);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Delete Tempo Change"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Delete Tempo Change"));
     CHECK (phazite::getTempoChanges (song).size() == 2);
     phazite::removeTempoChanges (song);
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Remove Tempo Changes"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Remove Tempo Changes"));
     CHECK_FALSE (phazite::hasTempoChanges (song));
     CHECK (phazite::getTempoChanges (song)[0].curve == doctest::Approx (phazite::tempoJump));
     CHECK (phazite::getTempoAt (song, phazite::test::at (100.0)) == doctest::Approx (90.0));
@@ -888,7 +888,7 @@ TEST_CASE ("Every edit of the tempo map is one exact undo step, with a loop that
     const auto volume = phazite::getVolume (context, tracks[1]).getRef();
     phazite::addPoint (song, volume, { phazite::test::at (0.0), 0.2f });
     phazite::addPoint (song, volume, { phazite::test::at (16.0), 0.8f });
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     const auto inStep = [&undo, &song] (const char* name, const std::function<void()>& edit)
@@ -954,7 +954,7 @@ TEST_CASE ("A tempo moved onto another's beat lands before those there from befo
     phazite::addTempoChange (song, phazite::test::at (8.0), 140.0);
     phazite::addTempoChange (song, phazite::test::at (16.0), 150.0);
     phazite::addTempoChange (song, phazite::test::at (24.0), 90.0);
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     const auto bpms = [&song]
@@ -992,7 +992,7 @@ TEST_CASE ("Time taken out from the song's start gives the first tempo the value
     phazite::setTempoCurve (song, 2, phazite::tempoRamp);
     phazite::addTempoChange (song, phazite::test::at (12.0), 160.0);
     phazite::setTimeSignatureChanges (song, { { phazite::BeatPosition(), { 4, 4 } }, { phazite::test::at (8.0), { 3, 4 } } });
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     undo.check ("Remove Time",

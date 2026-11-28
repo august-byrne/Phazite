@@ -2062,10 +2062,10 @@ void addTimelineCommands (CommandRegistry& registry, std::function<TimelineEdito
 
     // Nudging and quantizing act on what is selected in the editor: clips or a time range in the playlist,
     // notes in the piano roll.
-    const auto getUndoTarget = [getActiveEditor]() -> juce::UndoManager*
+    const auto getUndoTarget = [getActiveEditor]
     {
         auto* editor = getActiveEditor();
-        return editor != nullptr ? editor->getContext().getUndoManager() : nullptr;
+        return editor != nullptr ? editor->getContext().getSongHistory() : nullptr;
     };
 
     const auto canNudge = ticked ([] (const TimelineEditor& editor) { return editor.canNudgeSelection(); });

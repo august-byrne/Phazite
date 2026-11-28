@@ -18,6 +18,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SendsArea.h"
 #include "model/base/internal/SendsValue.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/base/internal/SongOwnArea.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongText.h"
@@ -670,7 +671,7 @@ namespace
         outside.playStart = 0.0;
         setSongOutside (*song, std::move (outside));
 
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
         return song;
     }
 } // namespace
@@ -698,7 +699,7 @@ std::unique_ptr<Project> Project::create (const juce::File& parentFolder, const 
     if (addContent != nullptr)
     {
         addContent (*song);
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     std::unique_ptr<Project> project (new Project (std::move (song), file));
@@ -1003,10 +1004,10 @@ juce::Result Project::save()
     // What is being tried in place (Swap) is kept first, as its own step: the file holds what is heard. Another song shown for
     // a while (a version open) goes first: the file holds the song's own, never the other (which can't go while a render has
     // it, whose step lands in it as it ends).
-    if (! Trial::putBackShowing (song->getUndoManager()))
+    if (! Trial::putBackShowing (*song))
         return juce::Result::fail (notWhileShowing);
 
-    Trial::keepOpenTrial (song->getUndoManager());
+    Trial::keepOpenTrial (*song);
 
     autosaveWriter->wait(); // an autosave being written, which this makes old
     takeNamesWritten();     // and the versions' names being written into the file, which this writes too
@@ -1043,7 +1044,7 @@ juce::Result Project::autosave()
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    if (! Trial::putBackShowing (song->getUndoManager())) // as save() does; nothing while it can't
+    if (! Trial::putBackShowing (*song)) // as save() does; nothing while it can't
         return juce::Result::ok();
 
     autosaveWriter->wait();
@@ -1081,7 +1082,7 @@ void Project::autosaveInBackground()
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    if (! Trial::putBackShowing (song->getUndoManager())) // as save() does; nothing while it can't
+    if (! Trial::putBackShowing (*song)) // as save() does; nothing while it can't
         return;
 
     compareWithSavedState();
@@ -1111,7 +1112,7 @@ void Project::saveInBackground()
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    if (! Trial::putBackShowing (song->getUndoManager())) // as save() does; nothing while it can't
+    if (! Trial::putBackShowing (*song)) // as save() does; nothing while it can't
         return;
 
     compareWithSavedState();
@@ -1198,7 +1199,7 @@ juce::File Project::saveCopyAs (const juce::File& parentFolder, const juce::Stri
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    if (! Trial::putBackShowing (song->getUndoManager())) // as save() does
+    if (! Trial::putBackShowing (*song)) // as save() does
     {
         error = notWhileShowing;
         return {};
@@ -1366,7 +1367,7 @@ std::unique_ptr<TrackRender> Project::moveTo (const juce::File& parentFolder, co
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    if (! Trial::putBackShowing (song->getUndoManager())) // as save() does
+    if (! Trial::putBackShowing (*song)) // as save() does
     {
         onFinished (juce::Result::fail (notWhileShowing));
         return {};

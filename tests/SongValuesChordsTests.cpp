@@ -164,7 +164,7 @@ TEST_CASE ("Song values' chord lane: each edit through the model tells the lane 
     phazite::test::checkSong (song);
 
     // The numeral a chord has already, and a key change at the beat where none is: no change, nothing told, no step.
-    const auto steps = song.getUndoManager().getUndoDescriptions().size();
+    const auto steps = song.getHistory().getUndoNames().size();
     const auto chord = phazite::getLaneChords (song).front();
     const auto same = w.hear (
         [&]
@@ -176,7 +176,7 @@ TEST_CASE ("Song values' chord lane: each edit through the model tells the lane 
     CHECK (same.told.chords == 0);
     CHECK (same.project == 0);
     CHECK (same.versions == 0);
-    CHECK (song.getUndoManager().getUndoDescriptions().size() == steps);
+    CHECK (song.getHistory().getUndoNames().size() == steps);
 }
 
 TEST_CASE ("Song values' chord lane: another area's change tells nothing of the chord lane, nor its Undo and its Redo")
@@ -221,7 +221,7 @@ TEST_CASE ("Song values' chord lane: a lane set equal to the one the song holds 
 
     auto& values = *song.getValues();
     const auto held = values.chordLane.get();
-    const auto steps = song.getUndoManager().getUndoDescriptions().size();
+    const auto steps = song.getHistory().getUndoNames().size();
     Told told;
     values.addListener (&told);
 
@@ -237,7 +237,7 @@ TEST_CASE ("Song values' chord lane: a lane set equal to the one the song holds 
         values.setChordLane (song, alike);
     }
 
-    CHECK (song.getUndoManager().getUndoDescriptions().size() == steps);
+    CHECK (song.getHistory().getUndoNames().size() == steps);
     CHECK (told.chords == 0);
     CHECK (values.chordLane.get().isSameAs (held));
     values.removeListener (&told);
@@ -249,7 +249,7 @@ TEST_CASE ("Song values' chord lane: the lane its first chord makes goes with it
     const auto songPtr = phazite::createSong();
     auto& song = *songPtr;
     phazite::setLastKey (song, { 7, phazite::Scale::major });
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     const auto edit = [&song, &undo] (const juce::String& name, const std::function<void()>& change)
@@ -309,7 +309,7 @@ TEST_CASE ("Song values' chord lane: a version's lane, and a version without one
     // Chords.h's makeChordLaneAs()), its CHORDLANE added or taken out with it, never leaving its entries to the keeper.
     const auto songPtr = phazite::createSong();
     auto& song = *songPtr;
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
     const auto withLane = phazite::makeSong (phazite::test::copyWholeSong (song));

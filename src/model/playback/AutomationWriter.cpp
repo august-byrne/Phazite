@@ -3,6 +3,7 @@
 #include "internal/PlaybackSession.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/transport/internal/Playback.h"
@@ -336,9 +337,9 @@ void AutomationWriter::finishPart (const Pass& pass, std::vector<AutomationPoint
     waiting.push_back ({ std::move (part), end, ownStep });
 
     // Finished by an undo or a redo (followValuesSetByHand(), which follows it once it is whole), during which nothing may
-    // write through the song's history (JUCE's UndoManager refuses it): at the next turn of the message loop, in a step of
+    // write through the song's history (SongHistory refuses it): at the next turn of the message loop, in a step of
     // its own.
-    if (song.getUndoManager().isPerformingUndoRedo() || followingMove)
+    if (song.getHistory().isMoving() || followingMove)
         triggerAsyncUpdate();
     else if (! Gesture::isInProgress (song))
         writeWaiting();

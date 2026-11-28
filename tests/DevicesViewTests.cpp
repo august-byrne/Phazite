@@ -186,7 +186,7 @@ struct Screen
                         } });
 
         context.getSongSelection().selectOnly (track (0));
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
         phazite::test::dispatchPendingMessages();
     }
 

@@ -161,7 +161,7 @@ TEST_CASE ("The first start makes an empty, untitled project, which its first sa
     // It is what the project starts with: no unsaved changes, nothing to undo.
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (session.getProject()->hasUnsavedChanges());
-    CHECK_FALSE (session.getProject()->getSong().getUndoManager().canUndo());
+    CHECK_FALSE (session.getProject()->getSong().getHistory().canUndo());
 }
 
 TEST_CASE ("An example song opens as a new untitled project, with the computer keyboard on its lead")
@@ -201,7 +201,7 @@ TEST_CASE ("An example song opens as a new untitled project, with the computer k
     // The song is what the project starts with: no unsaved changes, nothing to undo.
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (session.getProject()->hasUnsavedChanges());
-    CHECK_FALSE (findSong (context)->getUndoManager().canUndo());
+    CHECK_FALSE (findSong (context)->getHistory().canUndo());
 }
 
 TEST_CASE ("A new project starts as the new-project window chooses, with no tracks; the tracks added get its key")
@@ -234,7 +234,7 @@ TEST_CASE ("A new project starts as the new-project window chooses, with no trac
     // What it starts with is in its first save: no unsaved changes, nothing to undo.
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (session.getProject()->hasUnsavedChanges());
-    CHECK_FALSE (song->getUndoManager().canUndo());
+    CHECK_FALSE (song->getHistory().canUndo());
 
     // A track added gets the key chosen.
     const auto track = phazite::addTrackAtEnd (context, false);
@@ -540,7 +540,7 @@ TEST_CASE ("A new project is untitled until its first save asks what to call it 
     CHECK (file.existsAsFile());
     CHECK_FALSE (session.isUntitled());
     CHECK_FALSE (session.getProject()->hasUnsavedChanges());
-    CHECK (song.getUndoManager().canUndo());
+    CHECK (song.getHistory().canUndo());
     CHECK (recent.getProjects() == juce::Array<juce::File> { file });
     CHECK (session.getExportFolder() == file.getSiblingFile ("Renders"));
     CHECK (errors.isEmpty());
@@ -758,7 +758,7 @@ TEST_CASE ("An untitled song's recordings survive a crash before its first autos
     CHECK (played == juce::Array<juce::File> { take });
     CHECK (notices == juce::StringArray { "Recordings recovered" });
     CHECK (session.getProject()->hasUnsavedChanges());
-    CHECK_FALSE (song.getUndoManager().canUndo());
+    CHECK_FALSE (song.getHistory().canUndo());
 }
 
 TEST_CASE ("A project restored after a crash asks before it closes, though nothing changed since, and keeps what it restored")
@@ -1929,7 +1929,7 @@ TEST_CASE ("A first save that fails part way leaves no folder where it was going
         CHECK (session.getProject()->getFile() == untitledFile);
         CHECK (session.getProject()->hasUnsavedChanges());
         CHECK (untitledFile.existsAsFile());
-        CHECK (song.getUndoManager().canUndo());
+        CHECK (song.getHistory().canUndo());
         CHECK (recent.getProjects().isEmpty());
     }
 

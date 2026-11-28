@@ -260,7 +260,7 @@ TEST_CASE ("Grid settings are kept in the project")
 TEST_CASE ("Each editor keeps its own grid in the project")
 {
     auto song = phazite::createSong();
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
 
     // A project that has none reads the defaults, and reading adds nothing to it.
     CHECK (phazite::loadGridSettings (*song, phazite::GridOwner::pianoRoll) == phazite::GridSettings());
@@ -283,5 +283,5 @@ TEST_CASE ("Each editor keeps its own grid in the project")
     CHECK (phazite::loadGridSettings (*song, phazite::GridOwner::pianoRoll) == pianoRollGrid);
 
     // View settings: no undo steps.
-    CHECK_FALSE (song->getUndoManager().canUndo());
+    CHECK_FALSE (song->getHistory().canUndo());
 }

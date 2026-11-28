@@ -614,7 +614,7 @@ TEST_CASE ("A program change sets a VST3's program as the song's own: played fro
     song.saveWithPluginStates();
     REQUIRE_FALSE (song.getProject().hasUnsavedChanges());
     const auto storedProgram = phazite::test::copyDevice (s, synth)[phazite::schema::pluginProgram];
-    const auto stepsBefore = s.getUndoManager().getUndoDescriptions().size();
+    const auto stepsBefore = s.getHistory().getUndoNames().size();
 
     EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
     phazite::routeLiveMidiInput (s);
@@ -639,7 +639,7 @@ TEST_CASE ("A program change sets a VST3's program as the song's own: played fro
     phazite::test::dispatchPendingMessages();
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (song.getProject().hasUnsavedChanges());
-    CHECK (s.getUndoManager().getUndoDescriptions().size() == stepsBefore);
+    CHECK (s.getHistory().getUndoNames().size() == stepsBefore);
     CHECK (phazite::getLastTouchedParameter (song.context) != level);
     CHECK (phazite::test::copyDevice (s, synth)[phazite::schema::pluginProgram] == storedProgram);
 

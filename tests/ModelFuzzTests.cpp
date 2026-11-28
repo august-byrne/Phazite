@@ -124,7 +124,7 @@ struct Run
         ++segment;
     }
 
-    int getDepth() const { return getSong().getUndoManager().getUndoDescriptions().size(); }
+    int getDepth() const { return getSong().getHistory().getUndoNames().size(); }
 
     // One operation: an edit as a step of its own; a gesture of one to three edits, committed or rolled back; an undo; or a
     // redo. Then the song holds together, and the views are told as a turn of the message loop tells them.

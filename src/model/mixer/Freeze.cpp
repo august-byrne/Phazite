@@ -15,6 +15,7 @@
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/base/internal/TrackSwitchesValue.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/base/internal/WholeState.h"
@@ -361,7 +362,7 @@ juce::File getFrozenFile (const Song& song, TrackID track)
     return song.getCacheFolder().getChildFile (frozenFilePrefix + juce::String ((juce::int64) track.getRaw()) + ".wav");
 }
 
-void freezeFromFile (Song& song, TrackID track, const juce::File& rendered, juce::UndoManager* undo)
+void freezeFromFile (Song& song, TrackID track, const juce::File& rendered, bool inHistory)
 {
     if (! canRender (song, track))
         return;
@@ -373,7 +374,7 @@ void freezeFromFile (Song& song, TrackID track, const juce::File& rendered, juce
     if (rendered != file && ! rendered.moveFileTo (file) && ! rendered.copyFileTo (file))
         return;
 
-    setTrackFrozen (song, track, true, undo); // in the caller's step with its undo manager (Bounce in Place), else outside
+    setTrackFrozen (song, track, true, inHistory); // in the caller's step where it says so (Bounce in Place), else outside
 
     // What the track holds as it is frozen, taken here by what keeps the song's frozen tracks (FreezeKeeper, the song's
     // writer of what is pending), not in its listener, which reads nothing of the song (SongValues.h): so what
@@ -469,7 +470,7 @@ FreezeKeeper::~FreezeKeeper()
 
 void FreezeKeeper::writePending()
 {
-    if (! song.getUndoManager().isPerformingUndoRedo())
+    if (! song.getHistory().isMoving())
         compareMarked();
 }
 
@@ -678,7 +679,7 @@ void FreezeKeeper::markTrack (TrackID track, bool cameIn, bool mayChangeFrozen)
     if (track.isValid())
         waiting.tracks.insert (track);
 
-    if (song.getUndoManager().isPerformingUndoRedo())
+    if (song.getHistory().isMoving())
     {
         waiting.takeTracks = true;
     }
@@ -1156,10 +1157,10 @@ namespace
             // plays on underneath (its instrument and effects, for when it is heard again), so it is frozen too, in the same
             // step, where every device of its can be (none listens to another track): the bounce is what its freeze would
             // render, and it then costs a file's read at most. Undo unmutes it and plays it live again.
-            setTrackMuted (bouncedSong, track, true, &bouncedSong.getUndoManager());
+            setTrackMuted (bouncedSong, track, true, true);
 
             if (canFreezeWhole (bouncedSong, track) && copyTo.existsAsFile())
-                freezeFromFile (bouncedSong, track, copyTo, &bouncedSong.getUndoManager());
+                freezeFromFile (bouncedSong, track, copyTo, true);
 
             getSelection (context).selectOnly (bounced);
             return juce::Result::ok();

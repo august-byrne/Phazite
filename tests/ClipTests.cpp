@@ -43,7 +43,7 @@ struct ClipEdit
     ClipEdit()
     {
         tracks = phazite::ensureTracks (song, 2);
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
         selection.setSong (&song);
         phazite::addSelectionCommands (registry, selection, range);
     }
@@ -158,7 +158,7 @@ TEST_CASE ("Renaming a clip names its aliases too, as one undo step; an empty na
     const auto other = e.addClip (1, 0.0, 4.0);
     const auto nameOf = [&e] (phazite::ClipID id) { return phazite::getClipName (e.song, id); };
     const auto hasOwnName = [&e] (phazite::ClipID id) { return phazite::getClipValue (e.song, id)->name.isNotEmpty(); };
-    e.song.getUndoManager().clearUndoHistory();
+    e.song.getHistory().clear();
 
     phazite::renameClips (e.song, { clip }, "  Verse chords ");
     CHECK (phazite::describeUndo (&e.song) == juce::String ("Undo Rename Clip"));
@@ -169,7 +169,7 @@ TEST_CASE ("Renaming a clip names its aliases too, as one undo step; an empty na
     // A name they have already makes no step.
     phazite::undo (e.song);
     phazite::redo (e.song);
-    REQUIRE (e.song.getUndoManager().canUndo());
+    REQUIRE (e.song.getHistory().canUndo());
     phazite::renameClips (e.song, { aliases[0] }, "Verse chords");
     phazite::undo (e.song);
     CHECK (nameOf (clip) == juce::String ("Keys"));
@@ -342,7 +342,7 @@ TEST_CASE ("Delete and duplicate act on the selected clips")
     // Duplicates go right after the selection: here, 8 beats later.
     CHECK (phazite::getCurrentName (*e.registry.find ("edit.duplicate")) == juce::String ("Duplicate 2 Clips"));
     REQUIRE (e.registry.invoke ("edit.duplicate"));
-    CHECK (e.song.getUndoManager().getUndoDescription() == juce::String ("Duplicate 2 Clips"));
+    CHECK (e.song.getHistory().getUndoName() == juce::String ("Duplicate 2 Clips"));
 
     const auto copies = phazite::getSelectedClips (e.selection);
     REQUIRE (copies.size() == 2);
@@ -539,7 +539,7 @@ TEST_CASE ("Duplicate copies a time range right after it, and the range moves to
     CHECK (duplicate->isEnabled());
     CHECK (phazite::getCurrentName (*duplicate) == juce::String ("Duplicate Range"));
     REQUIRE (e.registry.invoke ("edit.duplicate"));
-    CHECK (e.song.getUndoManager().getUndoDescription() == juce::String ("Duplicate Range"));
+    CHECK (e.song.getHistory().getUndoName() == juce::String ("Duplicate Range"));
 
     // The part inside the range goes right after it, in place of what was there; the clip it came from stays whole.
     CHECK (describeClips (e.song, e.tracks[0]) == juce::String ("1.00-3.00 4.00-5.00 5.00-8.00"));
@@ -729,14 +729,14 @@ TEST_CASE ("A double-click's MIDI clip lasts a bar of the time signature there, 
 {
     ClipEdit e;
     phazite::setTimeSignature (e.song, { 3, 4 });
-    e.song.getUndoManager().clearUndoHistory();
+    e.song.getHistory().clear();
 
     const auto clip = phazite::addMidiClipAt (e.song, e.tracks[0], beats (6.0), &e.selection);
     REQUIRE (clip.isValid());
     CHECK (e.rangeOf (clip).getStart().inBeats() == doctest::Approx (6.0));
     CHECK (e.rangeOf (clip).getEnd().inBeats() == doctest::Approx (9.0));
     CHECK (phazite::getSelectedClips (e.selection) == std::vector { clip });
-    CHECK (e.song.getUndoManager().getUndoDescription() == juce::String ("Add MIDI Clip"));
+    CHECK (e.song.getHistory().getUndoName() == juce::String ("Add MIDI Clip"));
 
     phazite::undo (e.song);
     CHECK (phazite::getClips (e.song, e.tracks[0]).empty());
@@ -792,7 +792,7 @@ TEST_CASE ("The last clip left of a group of linked clips is linked no more, whe
     const auto other = phazite::copyClips (e.song, { original }, true);
     REQUIRE (other.size() == 1);
     phazite::moveClip (e.song, other[0], beats (16.0), e.tracks[1]);
-    e.song.getUndoManager().clearUndoHistory();
+    e.song.getHistory().clear();
     phazite::test::UndoCheck undo (e.song);
     const auto isLinked = [&e] (phazite::ClipID clip) { return phazite::hasAliases (e.song, { clip }); };
 
@@ -900,7 +900,7 @@ TEST_CASE ("A clip of an alias group split, duplicated, copied, deleted, made un
     REQUIRE (aliases.size() == 1);
     const auto y = aliases.front();
     phazite::moveClip (e.song, y, beats (8.0), e.tracks[1]);
-    e.song.getUndoManager().clearUndoHistory();
+    e.song.getHistory().clear();
     const Opened opened (e.song);
     REQUIRE (opened.groupOf (x) == sorted ({ x, y }));
     phazite::test::UndoCheck check (e.song);

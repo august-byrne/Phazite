@@ -152,7 +152,7 @@ BenchmarkSong buildBenchmarkSong (TestSong& s, int numTracks, double lengthBeats
         built.buses.push_back (bus);
     }
 
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
     dispatchPendingMessages();
     return built;
 }

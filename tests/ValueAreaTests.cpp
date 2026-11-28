@@ -2,7 +2,7 @@
 // An area of the song held as an immutable value, in the song's one undo history (model/base/internal/ValueArea.h): a step,
 // a gesture and a trial (model/commands/internal/Undo.h) hold a tree's changes and a value's alike, and Undo and Redo take
 // both back and forth, with nothing of theirs changed. However many times an area changes within a step, the step holds one
-// action for it (the value before, the value after), wherever the tree's changes fall between them.
+// change for it (the value before, the value after), wherever the tree's changes fall between them.
 // Here the song is a real one (its tracks, clips, names and volumes in its tree, changed by the model's functions), and the
 // clips' notes are a value beside it, by their clips' IDs: as the song would be once the notes had moved and the clips not.
 //   phazite_tests.exe --test-case="Value area*"
@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -111,7 +112,7 @@ struct MixedSong
     MixedSong()
     {
         tracks = phazite::ensureTracks (*song, 4);
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     Snapshot take() const { return { phazite::test::writeSong (*song, phazite::test::SongPart::undoable), notes.get() }; }
@@ -256,7 +257,7 @@ struct MixedSong
     }
 
     phazite::Song::Ptr song = phazite::createSong();
-    phazite::ValueArea<NotesByClip> notes { song->getUndoManager(), NotesByClip() };
+    phazite::ValueArea<NotesByClip> notes { song->getHistory(), NotesByClip() };
     std::vector<phazite::TrackID> tracks;
     ID made = 0; // counts what was made, for IDs, names and places of its own
 };
@@ -320,6 +321,11 @@ Keyed withChanges (const Keyed& now, const KeyedChanges& changes, phazite::Chang
 {
     return { phazite::withMapChanges (now.values, changes.values, direction),
              phazite::withMapChanges (now.lists, changes.lists, direction) };
+}
+
+std::size_t sizeOfChanges (const KeyedChanges& changes)
+{
+    return phazite::sizeOfMapChanges (changes.values) + phazite::sizeOfMapChanges (changes.lists);
 }
 
 // A value that gives the keyed functions but doesn't say it is keyed, and one that says it isn't: both plain.
@@ -414,7 +420,7 @@ juce::String describe (const Keyed& value)
 // A song's history with a keyed area in it, and the changes a test makes to the area: in the history (set()) or outside it.
 struct KeyedSong
 {
-    KeyedSong() { song->getUndoManager().clearUndoHistory(); }
+    KeyedSong() { song->getHistory().clear(); }
 
     juce::String now() const { return describe (area.get()); }
 
@@ -441,7 +447,7 @@ struct KeyedSong
     }
 
     phazite::Song::Ptr song = phazite::createSong();
-    phazite::ValueArea<Keyed> area { song->getUndoManager(), Keyed() };
+    phazite::ValueArea<Keyed> area { song->getHistory(), Keyed() };
 };
 
 // The same contents in maps of their own, which share nothing with the value's: alike, not the same.
@@ -704,7 +710,7 @@ TEST_CASE ("Value area: the steps the history lets go take their values along")
         CHECK (mixed.notes.countActions() == phazite::Song::minimumUndoSteps);
 
         // And the history cleared, all of them.
-        mixed.song->getUndoManager().clearUndoHistory();
+        mixed.song->getHistory().clear();
         CHECK (mixed.notes.countActions() == 0);
         CHECK (mixed.notes.get().clips.find (clip.getRaw())->size() == 41);
     }
@@ -889,7 +895,7 @@ TEST_CASE ("Value area: 1,500 changes, drags, trials, undos and redos drawn by l
 TEST_CASE ("Value area: a listener may remove itself, or another not told yet, while it is told")
 {
     auto song = phazite::createSong();
-    phazite::ValueArea<int> area (song->getUndoManager(), 0);
+    phazite::ValueArea<int> area (song->getHistory(), 0);
     Told<int> first, second, third;
     area.addListener (&first);
     area.addListener (&second);
@@ -924,7 +930,7 @@ TEST_CASE ("Value area: two areas of one song changed in one step are an action 
            "forth")
 {
     MixedSong mixed;
-    phazite::ValueArea<immer::vector<int>> other (mixed.song->getUndoManager(), immer::vector<int>());
+    phazite::ValueArea<immer::vector<int>> other (mixed.song->getHistory(), immer::vector<int>());
     Told<NotesByClip> notesTold;
     Told<immer::vector<int>> otherTold;
     mixed.notes.addListener (&notesTold);
@@ -978,8 +984,8 @@ TEST_CASE ("Value area: an area gone before the song's history leaves the histor
 {
     auto song = phazite::createSong();
     const auto track = phazite::ensureTracks (*song, 1).front();
-    song->getUndoManager().clearUndoHistory();
-    auto area = std::make_unique<phazite::ValueArea<immer::vector<int>>> (song->getUndoManager(), immer::vector<int>());
+    song->getHistory().clear();
+    auto area = std::make_unique<phazite::ValueArea<immer::vector<int>>> (song->getHistory(), immer::vector<int>());
     Told<immer::vector<int>> told;
     area->addListener (&told);
 
@@ -1006,7 +1012,7 @@ TEST_CASE ("Value area: an area gone before the song's history leaves the histor
     CHECK (told.count == 3);
     CHECK_FALSE (phazite::canRedo (*song));
 
-    song->getUndoManager().clearUndoHistory();
+    song->getHistory().clear();
     CHECK_FALSE (phazite::canUndo (*song));
 }
 
@@ -1042,7 +1048,7 @@ TEST_CASE ("Value area: a value set that is the same as the area's performs noth
     CHECK (phazite::getHistorySteps (*mixed.song).done == juce::StringArray { "Add Clip" });
 
     // A plain value, compared by ==.
-    phazite::ValueArea<int> plain (mixed.song->getUndoManager(), 3);
+    phazite::ValueArea<int> plain (mixed.song->getHistory(), 3);
 
     {
         const phazite::UndoStep step (*mixed.song, "Three");
@@ -1053,7 +1059,7 @@ TEST_CASE ("Value area: a value set that is the same as the area's performs noth
     CHECK (phazite::getHistorySteps (*mixed.song).done == juce::StringArray { "Add Clip" });
 
     // A value whose type says by its own isSameValue: the same version is the same value, whatever else it holds.
-    phazite::ValueArea<Versioned> versioned (mixed.song->getUndoManager(), Versioned { 1, "one" });
+    phazite::ValueArea<Versioned> versioned (mixed.song->getHistory(), Versioned { 1, "one" });
 
     {
         const phazite::UndoStep step (*mixed.song, "Same Version");
@@ -1116,8 +1122,8 @@ TEST_CASE ("Value area, keyed: a value that gives the keyed functions but isn't 
            "value back")
 {
     auto song = phazite::createSong();
-    song->getUndoManager().clearUndoHistory();
-    phazite::ValueArea<Unmarked> area { song->getUndoManager(), Unmarked() };
+    song->getHistory().clear();
+    phazite::ValueArea<Unmarked> area { song->getHistory(), Unmarked() };
 
     {
         const phazite::UndoStep step (*song, "Step");
@@ -1236,8 +1242,8 @@ TEST_CASE ("Value area, keyed: a write outside the history to an entry a step ch
 
 TEST_CASE ("Value area, keyed: two steps with a write outside the history between them, undone and done again")
 {
-    // Written after a step ended, the history's current step is still that one until another begins (JUCE's transaction): the
-    // writes are taken into its action's values. Written after an undo, they meet the next undo's and redo's moves.
+    // Written after a step ended, the history's open step is still that one until another begins (SongHistory.h): the
+    // writes are taken into its change's values. Written after an undo, they meet the next undo's and redo's moves.
     KeyedSong keyed;
     keyed.area.setOutsideHistory (KeyedSong::withValue (keyed.area.get(), 1, 1));
     keyed.inStep ("A", [&] { keyed.set (1, 10); });
@@ -1543,9 +1549,9 @@ TEST_CASE ("Value area, keyed: writes outside the history after a step work its 
 
 namespace
 {
-// An action of a test's own in a step, which writes a keyed area outside the history as it is undone and as it is redone:
+// A change of a test's own in a step, which writes a keyed area outside the history as it is undone and as it is redone:
 // as the store of a plug-in's states might as its parameters move back.
-struct WritesAsItMoves final : juce::UndoableAction
+struct WritesAsItMoves final : phazite::SongHistory::Change
 {
     WritesAsItMoves (KeyedSong& s, int undoValue, int redoValue)
         : keyed (s),
@@ -1554,31 +1560,19 @@ struct WritesAsItMoves final : juce::UndoableAction
     {
     }
 
-    bool perform() override
-    {
-        if (std::exchange (undone, false))
-            keyed.setOutside (2, onRedo);
-
-        return true;
-    }
-
-    bool undo() override
-    {
-        undone = true;
-        keyed.setOutside (2, onUndo);
-        return true;
-    }
+    void putBack() override { keyed.setOutside (2, onUndo); }
+    void putForward() override { keyed.setOutside (2, onRedo); }
+    std::size_t getSizeInBytes() const noexcept override { return sizeof (*this); }
 
     KeyedSong& keyed;
     int onUndo = 0, onRedo = 0;
-    bool undone = false;
 };
 } // namespace
 
 TEST_CASE ("Value area, keyed: a write outside the history while the history undoes or redoes is only a write, met by the "
            "step's moves")
 {
-    // The other action before the area's in the step, and after it: Undo and Redo run the step's actions in opposite orders.
+    // The other change before the area's in the step, and after it: Undo and Redo run the step's changes in opposite orders.
     for (const auto writerFirst : { true, false })
     {
         CAPTURE (writerFirst);
@@ -1589,16 +1583,16 @@ TEST_CASE ("Value area, keyed: a write outside the history while the history und
                       [&]
                       {
                           if (writerFirst)
-                              keyed.song->getUndoManager().perform (new WritesAsItMoves (keyed, 20, 21));
+                              keyed.song->getHistory().record (std::make_unique<WritesAsItMoves> (keyed, 20, 21));
 
                           keyed.set (1, 10);
 
                           if (! writerFirst)
-                              keyed.song->getUndoManager().perform (new WritesAsItMoves (keyed, 20, 21));
+                              keyed.song->getHistory().record (std::make_unique<WritesAsItMoves> (keyed, 20, 21));
                       });
 
         CHECK (keyed.now() == "1=10 |");
-        phazite::undo (*keyed.song); // the step's action still the history's current one as the Undo begins
+        phazite::undo (*keyed.song); // the step's change still in the history's open step as the Undo begins
         CHECK (keyed.now() == "1=1 2=20 |");
         phazite::redo (*keyed.song);
         CHECK (keyed.now() == "1=10 2=21 |");
@@ -1617,8 +1611,8 @@ TEST_CASE ("Benchmark: one history for a tree and a value: what the notes' chang
 {
     // A clip's 5,000 notes as a value, 500 of them moved at each of a drag's 20 steps, through the song's history: the step
     // (the notes changed, and the area given them), the area's part alone, the same with 1,500 changes of the tree's in
-    // every step before it (500 notes of another clip, held by the tree, moved by the model: the history's transaction
-    // grows to 30,000 actions, which the area looks through for its own), the drag undone, and what a drag kept holds.
+    // every step before it (500 notes of another clip, held by the tree, moved by the model: the history's open step
+    // grows to 30,000 changes, which the area looks through for its own), the drag undone, and what a drag kept holds.
     constexpr size_t count = 5000, moved = 500;
     MixedSong mixed;
     phazite::ClipID clip;
@@ -1647,7 +1641,7 @@ TEST_CASE ("Benchmark: one history for a tree and a value: what the notes' chang
 
     phazite::setClipNotes (*mixed.song, treeClip, made);
     const auto treeNotes = phazite::getClipNotes (*mixed.song, treeClip);
-    mixed.song->getUndoManager().clearUndoHistory();
+    mixed.song->getHistory().clear();
 
     const auto moveNotes = [&] (const NotesByClip& from)
     {
@@ -1721,12 +1715,10 @@ TEST_CASE ("Benchmark: one history for a tree and a value: what the notes' chang
         many.push_back ({ i + 1, 60, 0.0, 1.0 });
 
     held.push_back (many.persistent());
-    // The history cleared first. JUCE keeps the redo steps it put aside last through that (the drag undone last, here):
-    // one action, and its two values, that outlive the clear until redo steps are put aside again (JUCE workaround W56
-    // (docs/juce-workarounds.md) says where Phazite meets it).
-    mixed.song->getUndoManager().clearUndoHistory();
+    // The history cleared first: no change of the area outlives it.
+    mixed.song->getHistory().clear();
     const auto actionsBefore = mixed.notes.countActions();
-    CHECK (actionsBefore == 1);
+    CHECK (actionsBefore == 0);
     const auto heapBefore = getHeapBytesInUse();
 
     for (int drag = 0; drag < kept; ++drag)
@@ -1745,9 +1737,9 @@ TEST_CASE ("Benchmark: one history for a tree and a value: what the notes' chang
 
     MESSAGE ("\n| A clip's 5,000 notes as a value in the song's own history, 500 moved at each of a drag's 20 steps | Median |\n|---|---|\n"
              << "| A step: the notes changed, and the area given them | " << juce::String (median (step), 4) << " ms |\n"
-             << "| ... of which the area's part (its action found in the step, or performed) | "
+             << "| ... of which the area's part (its change found in the open step, or recorded) | "
              << juce::String (median (areaAlone) * 1000.0, 2) << " us |\n"
-             << "| The area's part where the tree changed 1,500 times in every step too (30,000 actions by the drag's end) | "
+             << "| The area's part where the tree changed 1,500 times in every step too (30,000 changes by the drag's end) | "
              << juce::String (median (areaAmongTree) * 1000.0, 2) << " us |\n"
              << "| The drag undone, the notes alone | " << juce::String (median (undone), 4) << " ms |\n"
              << "| The drag undone, with the tree's 30,000 changes | " << juce::String (median (undoneAmongTree), 2) << " ms |\n"

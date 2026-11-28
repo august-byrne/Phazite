@@ -63,7 +63,7 @@ struct OpenProject
         setSong (context, &song);
         clip = phazite::insertMidiClip (song, phazite::ensureTracks (song, 1).front(), { beats (0.0), beats (4.0) }, nullptr);
         REQUIRE (clip.isValid());
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
     }
 
     ~OpenProject() { setSong (context, nullptr); }

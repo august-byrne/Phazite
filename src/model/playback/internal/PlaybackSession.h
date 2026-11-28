@@ -14,6 +14,7 @@
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/base/internal/SongValues.h"
 #include "model/plugins/internal/PluginInstances.h"
 

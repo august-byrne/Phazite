@@ -88,11 +88,11 @@ struct WarpSong
         file = writeHitsAt (song.getSoundsFolder().getChildFile ("Hits.wav"), hits, 2.0);
         clip = phazite::test::addAudioClip (getSong(), song.firstTrack, "Hits", file, 0.0, 2.0);
         REQUIRE (clip.isValid());
-        getSong().getUndoManager().clearUndoHistory();
+        getSong().getHistory().clear();
     }
 
     phazite::Song& getSong() const { return *phazite::findSong (song.context); }
-    juce::String getUndoName() const { return getSong().getUndoManager().getUndoDescription(); }
+    juce::String getUndoName() const { return getSong().getHistory().getUndoName(); }
     double beatOf (double fileTime) const { return phazite::getBeatOfFileTime (getSong(), clip, fileTime).inBeats(); }
 
     // The song rendered through Phazite's engine from its start, its clips' renders made first.

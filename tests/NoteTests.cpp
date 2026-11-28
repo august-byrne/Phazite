@@ -66,7 +66,7 @@ struct Notes
         selection.setNoteClips ({ clip });
         phazite::addSelectionCommands (registry, selection, range);
         phazite::addNoteCommands (registry, selection, [] { return 0.25; });
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
     }
 
     ~Notes() { selection.deselectAll(); }
@@ -140,7 +140,7 @@ TEST_CASE ("Transposing and nudging keep the notes together, within their limits
     const auto low = n.add (2, 4.5, 1.0);
     const auto high = n.add (60, 5.0, 1.0);
     const std::vector<phazite::NoteRef> both { low, high };
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
 
     // The lowest note can only go down 2, so the chord goes down 2.
@@ -171,7 +171,7 @@ TEST_CASE ("Duplicated notes go right after the selection")
     Notes n;
     const auto a = n.add (60, 4.0, 1.0);
     const auto b = n.add (64, 5.0, 0.5);
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
     std::vector<phazite::NoteRef> copies;
     step (check, n.song, "Duplicate Notes", [&] { copies = phazite::duplicateNotes (n.song, { a, b }); });
@@ -250,12 +250,12 @@ TEST_CASE ("Duplicating notes past their clip grows it only up to the next clip,
     REQUIRE (next.isValid());
     const auto a = n.add (60, 6.0, 1.0);
     const auto b = n.add (64, 7.0, 0.5);
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     n.select ({ a, b });
     phazite::test::UndoCheck check (n.song);
 
     check.command (n.registry, "edit.duplicate");
-    CHECK (n.song.getUndoManager().getUndoDescription() == juce::String ("Duplicate 2 Notes"));
+    CHECK (n.song.getHistory().getUndoName() == juce::String ("Duplicate 2 Notes"));
 
     const auto copies = phazite::getSelectedNotes (n.selection);
     REQUIRE (copies.size() == 2);
@@ -530,7 +530,7 @@ TEST_CASE ("A track has no key until one is chosen, and new tracks get the key c
     const auto track = phazite::ensureTracks (*song, 1).front();
     CHECK_FALSE (phazite::getTrackKey (*song, track).has_value());
 
-    song->getUndoManager().beginNewTransaction();
+    song->getHistory().beginStep ({});
     phazite::setTrackKey (*song, track, phazite::Key { 9, phazite::Scale::minor });
     const auto key = phazite::getTrackKey (*song, track);
     REQUIRE (key.has_value());
@@ -545,7 +545,7 @@ TEST_CASE ("A track has no key until one is chosen, and new tracks get the key c
     CHECK (phazite::getTrackKey (*song, added)->scale == phazite::Scale::minor);
 
     // Turning it off is an undo step.
-    song->getUndoManager().beginNewTransaction();
+    song->getHistory().beginStep ({});
     phazite::setTrackKey (*song, track, std::nullopt);
     CHECK_FALSE (phazite::getTrackKey (*song, track).has_value());
     phazite::undo (*song);
@@ -576,13 +576,13 @@ TEST_CASE ("Chord stamps and drum rows")
     CHECK (phazite::getNoteNumbersPlayed (n.song, { n.clip }) == std::vector<int> { 70 });
 
     // The track keeps the rows' order and the hidden rows, as view settings.
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::setDrumRowOrder (n.song, track, { 70, 36 });
     CHECK (phazite::getDrumRowOrder (n.song, track) == std::vector<int> { 70, 36 });
     phazite::hideDrumRow (n.song, track, 37);
     phazite::hideDrumRow (n.song, track, 37);
     CHECK (phazite::getHiddenDrumRows (n.song, track) == std::vector<int> { 37 }); // once
-    CHECK_FALSE (n.song.getUndoManager().canUndo());
+    CHECK_FALSE (n.song.getHistory().canUndo());
 
     phazite::showAllDrumRows (n.song, track);
     CHECK (phazite::getHiddenDrumRows (n.song, track).empty());
@@ -593,8 +593,8 @@ TEST_CASE ("The note commands act on the selected notes, and take the arrow keys
     Notes n;
     const auto a = n.add (60, 4.0, 1.0);
     const auto b = n.add (64, 5.0, 1.0);
-    auto& undoManager = n.song.getUndoManager();
-    undoManager.clearUndoHistory();
+    auto& history = n.song.getHistory();
+    history.clear();
     phazite::test::UndoCheck check (n.song);
 
     CHECK_FALSE (n.registry.find ("note.transposeUp")->isEnabled());
@@ -603,7 +603,7 @@ TEST_CASE ("The note commands act on the selected notes, and take the arrow keys
 
     check.command (n.registry, "note.octaveUp");
     CHECK (n.get (a).pitch == 72);
-    CHECK (undoManager.getUndoDescription() == juce::String ("Octave Up"));
+    CHECK (history.getUndoName() == juce::String ("Octave Up"));
 
     check.command (n.registry, "note.lengthen");
     CHECK (n.get (b).length.inBeats() == doctest::Approx (1.25)); // a step of the grid
@@ -645,7 +645,7 @@ TEST_CASE ("Replacing the selected notes selects the new ones")
         return notes;
     };
 
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
 
     // With no notes selected, nothing changes.
@@ -727,18 +727,18 @@ TEST_CASE ("The piano roll's key menu, Alt and the wheel, and an applied transfo
     REQUIRE (clip.isValid());
     const auto note = phazite::addNote (song, clip, 60, phazite::BeatPosition(), length (1.0), 100);
     REQUIRE (note.isValid());
-    auto& undo = song.getUndoManager();
-    undo.clearUndoHistory();
+    auto& undo = song.getHistory();
+    undo.clear();
     phazite::test::UndoCheck check (song);
 
     check.check ("Set Key", [&] { phazite::chooseTrackKey (song, track, phazite::Key { 9, phazite::Scale::minor }); });
-    CHECK (undo.getUndoDescription() == juce::String ("Set Key"));
+    CHECK (undo.getUndoName() == juce::String ("Set Key"));
     check.check ("Turn Key Off", [&] { phazite::chooseTrackKey (song, track, std::nullopt); });
-    CHECK (undo.getUndoDescription() == juce::String ("Turn Key Off"));
+    CHECK (undo.getUndoName() == juce::String ("Turn Key Off"));
 
     check.check ("Change Velocity", [&] { phazite::changeNoteVelocities (song, { note }, -10); });
     CHECK (noteOf (song, note).velocity == 90);
-    CHECK (undo.getUndoDescription() == juce::String ("Change Velocity"));
+    CHECK (undo.getUndoName() == juce::String ("Change Velocity"));
 
     auto data = phazite::getNoteData (song, std::vector { note });
     data.front().pitch = 67;
@@ -746,7 +746,7 @@ TEST_CASE ("The piano roll's key menu, Alt and the wheel, and an applied transfo
     check.check ("Transpose Notes", [&] { replaced = phazite::replaceNotes (song, { note }, data, "Transpose Notes"); });
     REQUIRE (replaced.size() == 1);
     CHECK (noteOf (song, replaced.front()).pitch == 67);
-    CHECK (undo.getUndoDescription() == juce::String ("Transpose Notes"));
+    CHECK (undo.getUndoName() == juce::String ("Transpose Notes"));
 }
 
 TEST_CASE ("Slide and portamento notes are switched by their commands, each one undo step, and their copies keep them")
@@ -754,7 +754,7 @@ TEST_CASE ("Slide and portamento notes are switched by their commands, each one 
     Notes n;
     const auto c = n.add (60, 4.0, 2.0);
     const auto e = n.add (64, 5.0, 1.0);
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
     n.select ({ e });
     CHECK_FALSE (n.registry.find ("note.slide")->isTicked());
@@ -817,7 +817,7 @@ TEST_CASE ("Notes a clip doesn't play stay as they are: not selected, not pulled
     CHECK (phazite::getSelectedNotes (n.selection) == std::vector { cut, inside, last });
 
     // A nudge back moves none while one starts before the clip already; forward, all of them, and the others stay.
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
     step (check, n.song, "Nudge Notes", [&] { phazite::nudgeNotes (n.song, { cut, inside, last }, length (-0.25)); });
     CHECK (n.startOf (cut) == doctest::Approx (4.75));
@@ -868,7 +868,7 @@ TEST_CASE (
     const auto latest = 8.0 - phazite::getMinimumNoteLength().inBeats();
 
     // A nudge takes the notes as far as the last of them can go, together.
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
     step (check, n.song, "Nudge Notes", [&] { phazite::nudgeNotes (n.song, { note, other }, length (2.0)); });
     CHECK (phazite::isNotePlayed (n.song, note));
@@ -941,7 +941,7 @@ TEST_CASE ("A clip grows to hold a note and its aliases don't: they hold the not
     REQUIRE (phazite::getClipTrack (n.song, alias) == other);
     const auto after = phazite::insertMidiClip (n.song, other, { beats (20.0), beats (24.0) }, nullptr);
     REQUIRE (after.isValid());
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
     const auto inAlias = [alias] (const phazite::NoteRef& note) { return phazite::NoteRef { alias, note.note }; };
     const auto inClip = [&n] (const phazite::NoteRef& note) { return phazite::NoteRef { n.clip, note.note }; };
@@ -1087,7 +1087,7 @@ TEST_CASE ("A clip's notes come in the order it holds them: added after the othe
 TEST_CASE ("Every value of a note is kept within its limits, at both ends, by every edit")
 {
     Notes n; // the clip from beat 4 to 8
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     std::optional<phazite::test::UndoCheck> check;
     check.emplace (n.song);
     const auto edit = [&] (const juce::String& name, const std::function<void()>& change) { step (*check, n.song, name, change); };
@@ -1384,7 +1384,7 @@ TEST_CASE ("Every value of a note is kept within its limits, at both ends, by ev
         const auto next = phazite::insertMidiClip (n.song, n.track, { beats (12.0), beats (16.0) }, nullptr);
         REQUIRE (next.isValid());
         check.reset();
-        n.song.getUndoManager().clearUndoHistory();
+        n.song.getHistory().clear();
         check.emplace (n.song);
         const auto latest = 12.0 - phazite::getMinimumNoteLength().inBeats();
         const auto nextStays = [&]
@@ -1467,7 +1467,7 @@ TEST_CASE ("A nudge through an alias whose notes start further into them stops a
     phazite::moveClip (n.song, alias, beats (20.0), n.track);
     phazite::trimClipStart (n.song, alias, beats (21.0));
     REQUIRE (n.rangeOf (alias) == phazite::BeatRange (beats (21.0), beats (24.0)));
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
     const phazite::NoteRef inAlias { alias, note.note };
 
@@ -1554,7 +1554,7 @@ TEST_CASE ("Scaling clips' notes and controllers' values scales each alias group
     const auto alias = aliases.front();
     const auto loose = phazite::insertMidiClip (n.song, n.track, { beats (20), beats (24) }, nullptr);
     phazite::addNote (n.song, loose, 62, beats (22.0), length (0.5), 90);
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
 
     // The clip named twice and its alias once: each scaled once, its notes' starts and lengths and its values' beats.
@@ -1598,7 +1598,7 @@ TEST_CASE ("A clip's notes made like another song's clip's: those it hasn't come
 
     changeSince();
     REQUIRE (describeNotes (n.song, n.clip) != notesThen);
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
 
     // The clip's notes and controllers' values as elements, whole: every property of each, in the element's order.
@@ -1627,7 +1627,7 @@ TEST_CASE ("A clip's notes made like another song's clip's: those it hasn't come
 
     // Outside it, while the song is written outside it: the same, and nothing to undo.
     changeSince();
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
 
     {
         const phazite::Song::OutsideHistory outside (n.song);
@@ -1639,7 +1639,7 @@ TEST_CASE ("A clip's notes made like another song's clip's: those it hasn't come
     CHECK (describeNotes (n.song, n.clip) == notesThen);
     CHECK (describeControls (n.song, n.clip) == controlsThen);
     CHECK (holdsThenEvents());
-    CHECK_FALSE (n.song.getUndoManager().canUndo());
+    CHECK_FALSE (n.song.getHistory().canUndo());
 }
 
 TEST_CASE ("One value of a note set through its clip reaches the note in each of the clip's aliases, in one undo step")
@@ -1649,7 +1649,7 @@ TEST_CASE ("One value of a note set through its clip reaches the note in each of
     const auto aliases = phazite::copyClips (n.song, { n.clip }, true);
     REQUIRE (aliases.size() == 1);
     const phazite::NoteRef inAlias { aliases.front(), note.note };
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
 
     step (check, n.song, "Take the Other Branch's: a note's velocity",
@@ -1694,7 +1694,7 @@ TEST_CASE ("Notes taken out of one clip alone stay in its aliases, and outside t
         }
 
         REQUIRE (phazite::getAliasClips (n.song, n.clip).size() == aliases.size() + 1);
-        n.song.getUndoManager().clearUndoHistory();
+        n.song.getHistory().clear();
 
         phazite::removeClipNotesAlone (n.song, n.clip, { note.note });
         CHECK_FALSE (phazite::hasNote (n.song, note));
@@ -1711,7 +1711,7 @@ TEST_CASE ("Notes taken out of one clip alone stay in its aliases, and outside t
             CHECK ((phazite::getClipValue (n.song, alias)->link == 0) == (copies == 1));
         }
 
-        CHECK_FALSE (n.song.getUndoManager().canUndo());
+        CHECK_FALSE (n.song.getHistory().canUndo());
     }
 }
 
@@ -1719,7 +1719,7 @@ TEST_CASE ("A note given twice to placeNotes() goes where it was given last, as 
 {
     Notes n;
     const auto note = n.add (60, 5.0, 1.0);
-    n.song.getUndoManager().clearUndoHistory();
+    n.song.getHistory().clear();
     phazite::test::UndoCheck check (n.song);
 
     step (check, n.song, "Place Notes",
@@ -1758,7 +1758,7 @@ struct MoreClips
         phazite::moveClip (n.song, alias, beats (20), other);
         REQUIRE (n.rangeOf (alias) == phazite::BeatRange (beats (20), beats (24)));
         REQUIRE (n.rangeOf (n.clip) == phazite::BeatRange (beats (4), beats (8)));
-        n.song.getUndoManager().clearUndoHistory();
+        n.song.getHistory().clear();
     }
 
     Notes n;

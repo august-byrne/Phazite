@@ -222,7 +222,7 @@ TEST_CASE ("The drum sampler's editor draws the pad's sound, with its start and 
     phazite::test::TestSong song;
     auto& s = *phazite::findSong (song.context);
     const auto id = addSampler (song);
-    s.getUndoManager().clearUndoHistory();
+    s.getHistory().clear();
 
     const auto device = phazite::makeDeviceHandle (s, id);
     auto* sampler = device.getProcessor<DrumSampler>();
@@ -251,7 +251,7 @@ TEST_CASE ("The drum sampler's editor draws the pad's sound, with its start and 
     mouse.release();
     mouse.pause();
     CHECK (valueOf ("pad36Hold") == DrumSampler::wholeSound);
-    CHECK_FALSE (s.getUndoManager().canUndo());
+    CHECK_FALSE (s.getHistory().canUndo());
     mouse.press ({ juce::roundToInt (editor.getHandleX (Field::hold)) - 1, 4 });
     mouse.dragTo ({ waveform.getWidth() / 2, 4 });
     mouse.release();
@@ -305,7 +305,7 @@ TEST_CASE ("The drum sampler's editor draws the pad's sound, with its start and 
     mouse.pause();
     CHECK (valueOf ("pad36Start") == start);
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 36 Start"));
-    CHECK_FALSE (s.getUndoManager().canRedo());
+    CHECK_FALSE (s.getHistory().canRedo());
 
     // As it plays, its playhead moves along it (by a clock held still, so that the audition can't wait too long for its block).
     const phazite::test::HeldClock clock;

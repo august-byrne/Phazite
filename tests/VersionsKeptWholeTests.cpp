@@ -1207,8 +1207,8 @@ TEST_CASE ("A merge's list worked out against the song in one numbering takes no
     // history (no step begun, Redo still there where it was), the Versions folder; the list stays, to cancel.
     REQUIRE (waitForVersionHistory (s.context));
     const auto now = writeSongText (s.context);
-    const auto undoName = song().getUndoManager().getUndoDescription();
-    const auto couldRedo = song().getUndoManager().canRedo();
+    const auto undoName = song().getHistory().getUndoName();
+    const auto couldRedo = song().getHistory().canRedo();
     const auto folder = listVersionsFolder (s);
 
     CHECK_FALSE (finished (s.context, [&] { return phazite::finishMerge (s.context); }));
@@ -1218,8 +1218,8 @@ TEST_CASE ("A merge's list worked out against the song in one numbering takes no
     CHECK_FALSE (phazite::isMerging (s.context));
     CHECK_FALSE (phazite::getMergeLines (s.context).empty());
     CHECK (writeSongText (s.context) == now);
-    CHECK (song().getUndoManager().getUndoDescription() == undoName);
-    CHECK (song().getUndoManager().canRedo() == couldRedo);
+    CHECK (song().getHistory().getUndoName() == undoName);
+    CHECK (song().getHistory().canRedo() == couldRedo);
     REQUIRE (waitForVersionHistory (s.context));
     CHECK (listVersionsFolder (s) == folder);
 

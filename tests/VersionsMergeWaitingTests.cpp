@@ -569,7 +569,7 @@ TEST_CASE ("A clash of the song's own chosen in a merge waiting sets it once: th
 
     SongOwnTold told (song);
     UndoCheck undo (s.context);
-    const auto countSteps = [&song] { return song.getUndoManager().getUndoDescriptions().size(); };
+    const auto countSteps = [&song] { return song.getHistory().getUndoNames().size(); };
 
     // The other's key: the standing told once, with the key; the merge waiting's record (its choices) the song's own, once.
     std::vector<std::uint8_t> own;
@@ -1105,12 +1105,12 @@ TEST_CASE ("A commit made after a device was deleted holds none of its curve, wh
     Named n;
     phazite::removeDevice (n.s.context, n.eq);
     REQUIRE_FALSE (n.hasCurve());
-    const auto removal = n.song().getUndoManager().getUndoDescription();
+    const auto removal = n.song().getHistory().getUndoName();
     const auto without = keepVersion (n.s.context, "Without the EQ");
 
     REQUIRE (finished (n.s.context, [&] { return phazite::bringBackVersion (n.s.context, without); }));
     CHECK_FALSE (n.hasCurve());
-    CHECK (n.song().getUndoManager().getUndoDescription() == removal);
+    CHECK (n.song().getHistory().getUndoName() == removal);
     phazite::undo (n.song()); // the EQ's removal: the EQ back, with its curve
     CHECK (phazite::test::hasDevice (n.song(), n.eq));
     CHECK (n.hasCurve());

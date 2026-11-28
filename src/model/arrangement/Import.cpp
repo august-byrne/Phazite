@@ -102,7 +102,7 @@ namespace
                     note.setProperty (schema::noteStart, beat, nullptr);
                     note.setProperty (schema::noteLength, std::max (end - beat, 1.0 / 64.0), nullptr);
                     note.setProperty (schema::noteVelocity, (int) message.getVelocity(), nullptr);
-                    writeChannel (note, schema::noteChannel, message.getChannel(), nullptr);
+                    writeChannel (note, schema::noteChannel, message.getChannel());
                     clip.notes.push_back (note);
                     clip.lastBeat = std::max (clip.lastBeat, end);
                 }
@@ -137,7 +137,7 @@ namespace
                 if (control.hasProperty (schema::controlKind))
                 {
                     control.setProperty (schema::controlBeat, beat, nullptr);
-                    writeChannel (control, schema::controlChannel, message.getChannel(), nullptr);
+                    writeChannel (control, schema::controlChannel, message.getChannel());
                     clip.lastBeat = std::max (clip.lastBeat, beat);
                     clip.controls.push_back (control);
                 }

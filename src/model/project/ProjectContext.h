@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The open project, as commands, panels and dialogs find it: what is selected in it, by IDs, the time range selected across
-// tracks, its undo manager, and what changes in it. The app's ProjectSession owns the one ProjectContext and is the only
+// tracks, its undo history, and what changes in it. The app's ProjectSession owns the one ProjectContext and is the only
 // code (besides tests) that opens a song in it. Views listen to it, to show another project or none. Message thread
 // only. The model, the app and tests reach the open song, the selection and the range selection through
 // internal/ProjectContext.h; model code given the selection may read selection.getSong(), the same song.
@@ -20,6 +20,7 @@
 namespace phazite
 {
 class EngineContext;
+class SongHistory;
 
 // What holds the window's input while work runs (an audio file's work, model/arrangement/internal/AudioWork.h; a hold for
 // work to come, ProjectContext::holdForWork()): the app's one (src/app/InputHold.h), which the context hands both
@@ -110,7 +111,7 @@ public:
 
     // The open project's song's undo history, for the commands that change it (Command::undoTarget): none while no project
     // is open.
-    juce::UndoManager* getUndoManager() const noexcept;
+    SongHistory* getSongHistory() const noexcept;
 
     SongSelection& getSongSelection() noexcept;
     const SongSelection& getSongSelection() const noexcept;

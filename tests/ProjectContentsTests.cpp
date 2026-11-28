@@ -20,12 +20,12 @@ TEST_CASE ("The project's notes are the song's, each change an undo step, a gest
 {
     phazite::test::TestSong test;
     auto& song = *findSong (test.context);
-    auto& undo = song.getUndoManager();
+    auto& undo = song.getHistory();
     CHECK (phazite::getProjectNotes (test.context).isEmpty());
 
     phazite::setProjectNotes (test.context, "Verse needs a lift");
     CHECK (phazite::getProjectNotes (test.context) == juce::String ("Verse needs a lift"));
-    CHECK (undo.getUndoDescription() == juce::String ("Change Notes"));
+    CHECK (undo.getUndoName() == juce::String ("Change Notes"));
     CHECK (test.getProject().hasUnsavedChanges());
 
     // A burst of typing, as the Project view makes one: one step.
@@ -89,7 +89,7 @@ TEST_CASE ("The project's audio files: each once, with the tracks that play it; 
     const auto found = phazite::test::writeSound (sounds.getChildFile ("Found/Loop take 2.wav"), 2.0);
     CHECK (phazite::locateAudioFile (test.context, "Audio/Loop.wav", found));
     phazite::test::waitForAudioWork (test.context); // copied into the project in the background (known bug 123)
-    CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Locate Audio File"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Locate Audio File"));
     files = phazite::getProjectAudioFiles (test.context, check.getMissing());
     REQUIRE (files.size() == 2);
     CHECK (files[1].path == juce::String ("Audio/Loop take 2.wav"));
@@ -139,18 +139,18 @@ TEST_CASE ("A drum pad's missing file and a sampler's, found again: each device'
 
     const auto locate = [&] (phazite::DeviceID device, const juce::Identifier& property, const juce::String& path, const char* found)
     {
-        const auto before = song.getUndoManager().getUndoDescription();
+        const auto before = song.getHistory().getUndoName();
         CHECK (phazite::locateAudioFile (test.context, path, phazite::test::writeSound (sounds.getChildFile (found), 0.1)));
         phazite::test::waitForAudioWork (test.context); // copied into the project in the background
         const auto located = "Audio/" + juce::String (found).fromLastOccurrenceOf ("/", false, false);
         CHECK (soundOf (device, property) == located);
-        CHECK (song.getUndoManager().getUndoDescription() == juce::String ("Locate Audio File"));
+        CHECK (song.getHistory().getUndoName() == juce::String ("Locate Audio File"));
         CHECK (test.getProject().hasUnsavedChanges());
 
         // One step: its Undo puts the old path back, and the step before it is next; Redo the new.
         phazite::undo (song);
         CHECK (soundOf (device, property) == path);
-        CHECK (song.getUndoManager().getUndoDescription() == before);
+        CHECK (song.getHistory().getUndoName() == before);
         phazite::redo (song);
         CHECK (soundOf (device, property) == located);
     };

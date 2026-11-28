@@ -44,7 +44,7 @@ struct TwoTracks
             phazite::addEffect (context, a, find (effect));
 
         phazite::addEffect (context, b, find ("phaziteEq"));
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~TwoTracks() { setSong (context, nullptr); }

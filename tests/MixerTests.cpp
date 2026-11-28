@@ -464,7 +464,7 @@ TEST_CASE ("The device menus' choices are undo steps named after the device")
 {
     Mix mix;
     auto& song = *mix.song;
-    auto& undo = song.getUndoManager();
+    auto& undo = song.getHistory();
     const auto types = phazite::getDeviceTypes (phazite::getPluginHost (phazite::test::getEngineContext()));
     const auto find = [&types] (const char* type)
     {
@@ -477,18 +477,18 @@ TEST_CASE ("The device menus' choices are undo steps named after the device")
     };
 
     REQUIRE (phazite::chooseInstrument (song, mix.a, find ("phaziteSynth")).isValid());
-    CHECK (undo.getUndoDescription() == juce::String ("Add Synth"));
+    CHECK (undo.getUndoName() == juce::String ("Add Synth"));
     REQUIRE (phazite::chooseInstrument (song, mix.a, find ("phaziteDrums")).isValid());
-    CHECK (undo.getUndoDescription() == juce::String ("Replace Instrument with Drum Sampler"));
+    CHECK (undo.getUndoName() == juce::String ("Replace Instrument with Drum Sampler"));
 
     REQUIRE (phazite::addEffect (song, mix.a, find ("phaziteEq")).isValid());
-    CHECK (undo.getUndoDescription() == juce::String ("Add EQ"));
+    CHECK (undo.getUndoName() == juce::String ("Add EQ"));
     REQUIRE (phazite::addEffect (song, {}, find ("phaziteLimiter")).isValid());
     CHECK (phazite::getDeviceName (song, phazite::getEffects (song, {}).back()) == juce::String ("Limiter"));
 
     const auto reverbReturn = phazite::addReturnWith (song, mix.b, find ("phaziteReverb"));
     REQUIRE (reverbReturn.isValid());
-    CHECK (undo.getUndoDescription() == juce::String ("Add Reverb Return"));
+    CHECK (undo.getUndoName() == juce::String ("Add Reverb Return"));
     REQUIRE (phazite::getEffects (song, reverbReturn).size() == 1);
     CHECK (phazite::getMix (song, phazite::getEffects (song, reverbReturn).front()) == doctest::Approx (1.0f));
 }
@@ -497,20 +497,20 @@ TEST_CASE ("The mixer strip's edits are undo steps of their own, and a mix drag 
 {
     Mix mix;
     auto& song = *mix.song;
-    auto& undo = song.getUndoManager();
+    auto& undo = song.getHistory();
     const auto eq = mix.add (mix.a, Equalizer::typeID);
     const auto compressor = mix.add (mix.a, Compressor::typeID);
     REQUIRE (eq.isValid());
     REQUIRE (compressor.isValid());
-    undo.clearUndoHistory();
+    undo.clear();
 
     phazite::setDeviceOn (song, eq, false);
     CHECK_FALSE (phazite::isDeviceOn (song, eq));
-    CHECK (undo.getUndoDescription() == juce::String ("Turn Device Off"));
+    CHECK (undo.getUndoName() == juce::String ("Turn Device Off"));
 
     phazite::moveDevice (song, compressor, 0);
     CHECK (phazite::getEffects (song, mix.a).front() == compressor);
-    CHECK (undo.getUndoDescription() == juce::String ("Move Device"));
+    CHECK (undo.getUndoName() == juce::String ("Move Device"));
 
     // A drag of the mix knob is one step from its first move to its last; a key press is a step of its own.
     {
@@ -520,43 +520,43 @@ TEST_CASE ("The mixer strip's edits are undo steps of their own, and a mix drag 
         handle.setValue (0.5f);
         handle.endGesture();
         CHECK (handle.getValue() == doctest::Approx (0.5f));
-        CHECK (undo.getUndoDescription() == juce::String ("Change Mix"));
+        CHECK (undo.getUndoName() == juce::String ("Change Mix"));
         phazite::undo (song);
         CHECK (phazite::getMix (song, eq) == doctest::Approx (1.0f));
 
         handle.setValue (0.25f);
-        CHECK (undo.getUndoDescription() == juce::String ("Change Mix"));
+        CHECK (undo.getUndoName() == juce::String ("Change Mix"));
     }
 
     phazite::removeDevice (song, compressor);
-    CHECK (undo.getUndoDescription() == juce::String ("Remove Compressor"));
+    CHECK (undo.getUndoName() == juce::String ("Remove Compressor"));
 
     // Sends.
     const auto reverbReturn = phazite::addReturnTrack (song, "Reverb", nullptr);
     REQUIRE (reverbReturn.isValid());
     const auto send = phazite::addSendTo (song, mix.a, reverbReturn);
     REQUIRE (send.isValid());
-    CHECK (undo.getUndoDescription() == juce::String ("Add Send"));
+    CHECK (undo.getUndoName() == juce::String ("Add Send"));
     CHECK_FALSE (phazite::isPreFader (song, send));
 
     phazite::setPreFader (song, send, true);
     CHECK (phazite::isPreFader (song, send));
-    CHECK (undo.getUndoDescription() == juce::String ("Change Send"));
+    CHECK (undo.getUndoName() == juce::String ("Change Send"));
 
     phazite::removeSend (song, send);
     CHECK (phazite::getSends (song, mix.a).empty());
-    CHECK (undo.getUndoDescription() == juce::String ("Remove Send"));
+    CHECK (undo.getUndoName() == juce::String ("Remove Send"));
 
     const auto returnsBefore = phazite::getReturnTracks (song).size();
     REQUIRE (phazite::addSendToNewReturn (song, mix.b).isValid());
     CHECK (phazite::getReturnTracks (song).size() == returnsBefore + 1);
-    CHECK (undo.getUndoDescription() == juce::String ("Add Send"));
+    CHECK (undo.getUndoName() == juce::String ("Add Send"));
 
     // The bus switch, on a folder that starts as a bus.
     const auto folder = phazite::groupIntoFolder (song, { mix.b }, nullptr);
     REQUIRE (folder.isValid());
     phazite::setMixedAsBus (song, folder, false);
-    CHECK (undo.getUndoDescription() == juce::String ("Make Folder Plain"));
+    CHECK (undo.getUndoName() == juce::String ("Make Folder Plain"));
     phazite::setMixedAsBus (song, folder, true);
-    CHECK (undo.getUndoDescription() == juce::String ("Mix Folder as Bus"));
+    CHECK (undo.getUndoName() == juce::String ("Mix Folder as Bus"));
 }

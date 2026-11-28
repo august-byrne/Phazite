@@ -628,7 +628,7 @@ TEST_CASE ("A pad's kick is swapped for another and back with the keys, kept wit
 
     const auto handle = phazite::getDeviceHandle (song.context, drums);
     const auto before = handle.getPadName (36);
-    auto& undo = *song.context.getUndoManager();
+    auto& undo = *song.context.getSongHistory();
     const auto padName = [&handle] { return handle.getPadName (36); };
 
     // Swap on the kick's pad: the browser shows kicks, its strip says what it swaps, and it has the keys.
@@ -663,7 +663,7 @@ TEST_CASE ("A pad's kick is swapped for another and back with the keys, kept wit
     CHECK_FALSE (browser.getSwapStrip().isVisible());
     CHECK (browser.getFilters().isEmpty());
     CHECK (padName() == juce::String ("Kick One"));
-    CHECK (undo.getUndoDescription() == juce::String ("Put Kick One on Pad 36"));
+    CHECK (undo.getUndoName() == juce::String ("Put Kick One on Pad 36"));
 
     // Again, and Esc puts the one before back, adding no step.
     browser.startSwap (drums, 36);
@@ -678,7 +678,7 @@ TEST_CASE ("A pad's kick is swapped for another and back with the keys, kept wit
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (browser.isSwapping());
     CHECK (padName() == juce::String ("Kick One"));
-    CHECK (undo.getUndoDescription() == juce::String ("Put Kick One on Pad 36"));
+    CHECK (undo.getUndoName() == juce::String ("Put Kick One on Pad 36"));
 
     phazite::undo (*phazite::findSong (song.context));
     CHECK (padName() == before);
@@ -820,7 +820,7 @@ TEST_CASE ("A device's Swap shows its presets alone, from the top, Down trying e
     mouse.doubleClick (getRow (browser, "Warm Pad").getCentre());
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (browser.isSwapping());
-    CHECK (song.context.getUndoManager()->getUndoDescription() == juce::String ("Load Preset Warm Pad"));
+    CHECK (song.context.getSongHistory()->getUndoName() == juce::String ("Load Preset Warm Pad"));
     CHECK (getRows (browser) == rowsBefore);
 }
 

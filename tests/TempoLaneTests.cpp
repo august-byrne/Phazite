@@ -118,7 +118,7 @@ TEST_CASE ("The tempo lane: a point drags, a line ramps and bends, a click adds 
 {
     TempoScreen screen;
     phazite::addTempoChange (*screen.song, beat (8.0), 140.0);
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
     phazite::test::dispatchPendingMessages();
     REQUIRE (screen.lane->isVisible());
     phazite::test::Mouse mouse (*screen.lane);
@@ -209,7 +209,7 @@ TEST_CASE ("The tempo lane's drags, clicks and menu items are each one exact und
     // Redo, and compares what the plan kept with the song: a tempo change the plan's compiler wasn't told of shows there.
     TempoScreen screen;
     phazite::addTempoChange (*screen.song, beat (8.0), 140.0);
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
     phazite::test::dispatchPendingMessages();
     REQUIRE (screen.lane->isVisible());
     phazite::test::Mouse mouse (*screen.lane);
@@ -254,7 +254,7 @@ TEST_CASE ("A tempo change's menu types its tempo in a field over its point, as 
     // menu types its value.
     TempoScreen screen;
     phazite::addTempoChange (*screen.song, beat (8.0), 140.0);
-    screen.song->getUndoManager().clearUndoHistory();
+    screen.song->getHistory().clear();
     phazite::test::dispatchPendingMessages();
     REQUIRE (screen.lane->isVisible());
 

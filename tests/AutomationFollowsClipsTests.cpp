@@ -47,7 +47,7 @@ struct Song
 
         phazite::addAutomationPoint (context, other, { beats (0.0), 0.3f });
         phazite::addAutomationPoint (context, other, { beats (16.0), 0.3f });
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { phazite::setSong (context, nullptr); }

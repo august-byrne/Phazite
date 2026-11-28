@@ -106,7 +106,7 @@ TEST_CASE ("A dropped file is read in the background, and its clip and its one u
     const auto audioFolder = s.getProject().getAudioFolder();
     REQUIRE (audioFolder.createDirectory());
     REQUIRE (take.copyFileTo (audioFolder.getChildFile ("Take.wav")));
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     std::vector<phazite::ClipID> added;
     REQUIRE (phazite::importFilesInBackground (s.context, { take.getFullPathName() }, s.firstTrack, at (4.0),
@@ -164,7 +164,7 @@ TEST_CASE ("When the song changes so that what was read no longer fits, nothing 
     SUBCASE ("Normalize of a clip trimmed meanwhile")
     {
         const auto clip = s.addAudioClip (s.firstTrack, take, 0.0);
-        song.getUndoManager().clearUndoHistory();
+        song.getHistory().clear();
         phazite::normalizeClip (s.context, clip);
         phazite::trimClipStart (s.context, clip, at (1.0));
         phazite::test::waitForAudioWork (s.context);
@@ -286,7 +286,7 @@ TEST_CASE ("A job's change waits for a drag in progress to end, and is an undo s
     auto& song = getSong (s);
     auto& work = phazite::getAudioWork (s.context);
     const auto other = s.addTrack ("Other");
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     phazite::Gesture drag (song, "Drag");
     phazite::setTrackName (song, other, "Dragged");
@@ -365,7 +365,7 @@ TEST_CASE ("A job holds input from its start; a Swap's trial open then is kept f
 
     work.setInputHolder (&holder);
     const auto other = s.addTrack ("Other");
-    song.getUndoManager().clearUndoHistory();
+    song.getHistory().clear();
 
     // A trial open as it starts is kept first, as a step of its own, as an edit made at once would keep it.
     phazite::Trial open (song, "Try", nullptr);
@@ -725,7 +725,7 @@ TEST_CASE ("While a Swap's keep copies its sound in, no other swap opens for the
     // Meanwhile another pad's swap opens closed, and a change beginning elsewhere doesn't keep the first a second time.
     phazite::Swap second (s.context, drums, 38);
     CHECK_FALSE (second.isOpen());
-    phazite::Trial::keepOpenTrial (song.getUndoManager());
+    phazite::Trial::keepOpenTrial (song);
 
     phazite::test::waitForAudioWork (s.context);
     CHECK (kept);

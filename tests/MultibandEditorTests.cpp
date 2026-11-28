@@ -43,7 +43,7 @@ struct Song
         multiband = phazite::test::addOwnDevice (*song, phazite::getTrackIDs (*song)[0], Multiband::typeID);
         REQUIRE (multiband.isValid());
         phazite::getSession (context)->update();
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { phazite::setSong (context, nullptr); }

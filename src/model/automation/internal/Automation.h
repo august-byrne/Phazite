@@ -46,7 +46,7 @@ juce::String getParameterDeviceName (const Song&, const ParameterRef&);
 //==============================================================================
 // A parameter's curve as points in song beats, each at a position along the parameter's control's travel
 // (AutomationValues.h), and edits of it. What reads it reads its value (getCurveValue(), below); the edits change the song
-// through its undo manager without beginning a step: they join the caller's.
+// through its undo history without beginning a step: they join the caller's.
 std::vector<AutomationPoint> getPoints (const Song&, const ParameterRef&);
 bool hasPoints (const Song&, const ParameterRef&);
 std::vector<float> getPositions (const Song&, const ParameterRef&, BeatRange, int numValues); // getAutomationPositions()

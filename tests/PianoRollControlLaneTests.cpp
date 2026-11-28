@@ -165,7 +165,7 @@ phazite::ClipID addLongTake (LaneScreen& screen)
     screen.pianoRoll.showLane (bend);
     screen.pianoRoll.zoomTo ({ beatAt (0.0), beatAt (800.0) });
     phazite::test::dispatchPendingMessages();
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     return take;
 }
 } // namespace
@@ -328,7 +328,7 @@ TEST_CASE ("A right drag in a controller lane draws a straight ramp as the butto
         mouse.pause();
         CHECK (screen.values() == ramp);
         CHECK (screen.describeUndo() == "Undo Draw Sustain Pedal");
-        CHECK_FALSE (screen.getSong().getUndoManager().canRedo());
+        CHECK_FALSE (screen.getSong().getHistory().canRedo());
     }
 
     undo.walkBackAndForth();
@@ -342,7 +342,7 @@ TEST_CASE ("The Delete tool's drag deletes a controller's values it passes over,
         screen.add (beat, value);
 
     screen.add (2.5, 99, { ControlKind::controller, 64, 2 }); // another channel's
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::UndoCheck undo (screen.getSong());
     Mouse mouse (*screen.lane);
     screen.pianoRoll.setTool (phazite::ui::Tool::erase);
@@ -376,7 +376,7 @@ TEST_CASE ("A draw across two clips shown puts each value in the clip that plays
     screen.pianoRoll.showClips ({ screen.clip, second });
     screen.pianoRoll.showLane (pedal);
     screen.pianoRoll.zoomTo ({ beatAt (0.0), beatAt (14.0) });
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::UndoCheck undo (screen.getSong());
     Mouse mouse (*screen.lane);
 
@@ -408,7 +408,7 @@ TEST_CASE ("A clip deleted by another edit in the middle of a draw in its lane: 
 {
     LaneScreen screen;
     screen.add (2.0, 40);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     phazite::test::UndoCheck undo (screen.getSong());
     Mouse mouse (*screen.lane);
 
@@ -451,11 +451,11 @@ TEST_CASE ("The hint bar says what a drag in a controller lane would draw, and w
 
     // A note's pressure isn't drawn: a drag changes nothing.
     phazite::addControl (screen.getSong(), screen.clip, beatAt (3.0), ControlKind::aftertouch, 60, 70, 1);
-    screen.getSong().getUndoManager().clearUndoHistory();
+    screen.getSong().getHistory().clear();
     mouse.press (screen.at (2.5, 10));
     mouse.dragTo (screen.at (4.5, 10));
     mouse.release();
-    CHECK_FALSE (screen.getSong().getUndoManager().canUndo());
+    CHECK_FALSE (screen.getSong().getHistory().canUndo());
     CHECK (screen.valuesOf (screen.clip, { ControlKind::aftertouch, 0, 1 }) == Values { { 3.0, 70 } });
 
     // Left on the pedal, the clip opens on it again; another clip, never shown, on the velocities; an alias on its link's.
@@ -507,7 +507,7 @@ TEST_CASE ("A step of a draw in a controller lane changes only the cells it drew
 {
     LaneScreen screen;
     Mouse mouse (*screen.lane);
-    auto& history = screen.getSong().getUndoManager();
+    auto& history = screen.getSong().getHistory();
     Heard heard (screen.getSong());
 
     // Off the grid (Alt), a cell is a pixel wide, or 1/64 of a beat where a pixel is less. Out to the right in steps of 4
@@ -538,17 +538,17 @@ TEST_CASE ("A step of a draw in a controller lane changes only the cells it drew
 
     // The pointer still, where the last report left it: no change of the song, and nothing in the drag's step.
     const auto changes = heard.changes;
-    const auto actions = history.getNumActionsInCurrentTransaction();
+    const auto actions = history.countChangesInOpenStep();
     mouse.dragTo ({ start.x, screen.yFor (100) });
     CHECK (heard.changes == changes);
-    CHECK (history.getNumActionsInCurrentTransaction() == actions);
+    CHECK (history.countChangesInOpenStep() == actions);
     mouse.release();
     mouse.pause();
     CHECK (isSpacedAtLeastAGap (screen.values()));
     CHECK (screen.describeUndo() == "Undo Draw Sustain Pedal");
 
     // On the grid, a pixel along within one step of it, at the same height: the same cell and value, so nothing.
-    history.clearUndoHistory();
+    history.clear();
     mouse.press (screen.at (5.5, 90));
     const auto afterPress = heard.changes;
     mouse.dragTo (screen.at (5.5, 90).translated (1, 0));
@@ -648,7 +648,7 @@ TEST_CASE ("A click on a controller's value with that value, or a draw out and b
 {
     LaneScreen screen;
     Mouse mouse (*screen.lane);
-    auto& history = screen.getSong().getUndoManager();
+    auto& history = screen.getSong().getHistory();
 
     // The values there: what clicks at two heights give, at beats 1 and 2.
     const auto rowA = screen.yFor (100), rowB = screen.yFor (30);
@@ -656,7 +656,7 @@ TEST_CASE ("A click on a controller's value with that value, or a draw out and b
     mouse.click ({ screen.xOf (2.5), rowB });
     const auto there = screen.values();
     REQUIRE (there.size() == 2);
-    history.clearUndoHistory();
+    history.clear();
     phazite::test::UndoCheck undo (screen.getSong());
 
     undo.check ("a click on the value there", [&] { mouse.click ({ screen.xOf (1.5), rowA }); });

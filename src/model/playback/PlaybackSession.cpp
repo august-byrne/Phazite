@@ -2,6 +2,7 @@
 #include "internal/PlaybackSession.h"
 #include "internal/PlaybackHost.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/internal/AudioIO.h"
@@ -98,7 +99,7 @@ void PlaybackSession::tracksChanged (const std::vector<TrackChange>& tracks, con
     if (plan)
         triggerAsyncUpdate();
 
-    if (taken && song->getUndoManager().isPerformingUndoRedo())
+    if (taken && song->getHistory().isMoving())
         followAfterMove = true;
 }
 
@@ -115,7 +116,7 @@ void PlaybackSession::trackSwitchesChanged (const std::vector<TrackSwitchChange>
     if (plan)
         triggerAsyncUpdate();
 
-    if (taken && song->getUndoManager().isPerformingUndoRedo())
+    if (taken && song->getHistory().isMoving())
         followAfterMove = true;
 }
 
@@ -165,7 +166,7 @@ void PlaybackSession::devicesChanged (const std::vector<SongValues::DeviceChange
     if (plan)
         triggerAsyncUpdate();
 
-    if (taken && song->getUndoManager().isPerformingUndoRedo())
+    if (taken && song->getHistory().isMoving())
         followAfterMove = true;
 }
 
@@ -189,7 +190,7 @@ void PlaybackSession::deviceStoreChanged (const std::vector<SongValues::DeviceSt
     if (plan)
         triggerAsyncUpdate();
 
-    if (taken && song->getUndoManager().isPerformingUndoRedo())
+    if (taken && song->getHistory().isMoving())
         followAfterMove = true;
 }
 
@@ -223,7 +224,7 @@ void PlaybackSession::modulationChanged (const std::vector<SongValues::Modulatio
     if (plan)
         triggerAsyncUpdate();
 
-    if (taken && song->getUndoManager().isPerformingUndoRedo())
+    if (taken && song->getHistory().isMoving())
         followAfterMove = true;
 }
 
@@ -251,7 +252,7 @@ void PlaybackSession::sendsChanged (const std::vector<SongValues::SendChange>& s
     if (plan)
         triggerAsyncUpdate();
 
-    if (taken && song->getUndoManager().isPerformingUndoRedo())
+    if (taken && song->getHistory().isMoving())
         followAfterMove = true;
 }
 

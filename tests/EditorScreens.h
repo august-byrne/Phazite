@@ -63,7 +63,7 @@ struct PlaylistScreen
     PlaylistScreen()
     {
         tracks = ensureTracks (*song, 3);
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
 
         addUndoCommands (registry, getSelection (context));
         addSelectionCommands (registry, getSelection (context), getRangeSelection (context), &context);
@@ -180,7 +180,7 @@ struct PianoRollScreen
         tracks = ensureTracks (*song, 2);
         clip = insertMidiClip (*song, tracks[0], { beatAt (0.0), beatAt (8.0) }, nullptr);
         REQUIRE (clip.isValid());
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
 
         addUndoCommands (registry, getSelection (context));
         addSelectionCommands (registry, getSelection (context), getRangeSelection (context), &context);

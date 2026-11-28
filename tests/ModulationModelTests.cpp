@@ -40,7 +40,7 @@ struct Song
         setSong (context, song.get());
         phazite::chooseInstrument (context, a, find ("phaziteSynth"));
         phazite::addEffect (context, a, find ("phaziteCompressor"));
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { setSong (context, nullptr); }

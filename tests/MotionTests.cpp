@@ -142,7 +142,7 @@ struct Song
         device = phazite::test::addOwnDevice (*song, phazite::getTrackIDs (*song)[0], Motion::typeID);
         REQUIRE (device.isValid());
         phazite::getSession (context)->update();
-        song->getUndoManager().clearUndoHistory();
+        song->getHistory().clear();
     }
 
     ~Song() { phazite::setSong (context, nullptr); }

@@ -10,6 +10,7 @@
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
 #include "model/base/internal/SongOwnArea.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/TracksArea.h"
@@ -384,7 +385,7 @@ void setWaitingMerge (Song& song, const juce::ValueTree& merging)
     // songOwn), whose Undo and Redo put back the whole value their step held, so that an Undo of a step before this call (or a
     // Redo of one undone) would put back a song without the merge set here (ValueArea.h: setOutsideHistory()).
     jassert (! merging.isValid() || merging.hasType (schema::MERGING));
-    jassert (! song.getUndoManager().canUndo() && ! song.getUndoManager().canRedo());
+    jassert (! song.getHistory().canUndo() && ! song.getHistory().canRedo());
     const Song::OutsideHistory outside (song);
     auto own = getSongOwn (song);
     own.merging = merging.isValid() ? std::optional (readMergingRecord (merging)) : std::nullopt;
@@ -3437,8 +3438,9 @@ void VersionHistory::edited()
     editedSinceSnapshot = true; // Local History takes the song again in a while
     saveProblem.clear();
 
-    // An Undo's or a Redo's: inside JUCE's (every area's teller, the song's own's too, tells inside it).
-    if (song.getUndoManager().isPerformingUndoRedo() && isBehind())
+    // An Undo's or a Redo's: told while the song's history moves (every area's teller, the song's own's too, tells as its
+    // change is put back or forward: SongHistory::isMoving()).
+    if (song.getHistory().isMoving() && isBehind())
         healPending = true;
 
     // What is heard is what is shown: an edit is heard as it is made, in the song.

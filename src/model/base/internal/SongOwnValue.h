@@ -22,6 +22,7 @@
 #include <juce_core/juce_core.h>
 #include <juce_data_structures/juce_data_structures.h>
 
+#include <cstddef>
 #include <optional>
 #include <utility>
 
@@ -79,7 +80,7 @@ struct SongStanding
 };
 
 // The entries that differ between two values of the song's standing, each with its before and after; and a value with exactly
-// those moved back or forward: the keyed value's functions (ValueArea.h).
+// those moved back or forward; and what the changes hold beyond themselves: the keyed value's functions (ValueArea.h).
 struct SongStandingChanges
 {
     std::optional<std::pair<std::optional<SavedKey>, std::optional<SavedKey>>> lastKey {};
@@ -88,6 +89,7 @@ struct SongStandingChanges
 
 SongStandingChanges findChanges (const SongStanding& before, const SongStanding& after);
 SongStanding withChanges (SongStanding now, const SongStandingChanges&, ChangeDirection);
+std::size_t sizeOfChanges (const SongStandingChanges&);
 
 // The step every grid starts with ("1/4 beat"), one text made once: what a grid saved without its step reads as.
 const juce::String& getDefaultGridStep();
