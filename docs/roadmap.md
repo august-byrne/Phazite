@@ -105,12 +105,13 @@ Built, each in the [changelog](changelog.md): S5.7 (the plan rebuilt only for wh
 (MIDI channels and program changes), S5.3 (controller lanes in the piano roll) and S5.4 (MIDI learn), the last three
 on 2026-11-20, S5.19 (the song's schema as data) on 2026-11-21, and S5.20 (the song as an immutable value) on
 2026-11-24. What they left is in the [backlog](backlog.md): a track's own channel, which waits for S7.3, several
-lanes at once, and pick-up, ranges and relative encoders for a link; a history of Phazite's own, project text written
-straight from the values, and the recursive `std::function`s on an edit's path. The MIDI steps' rows of the
+lanes at once, and pick-up, ranges and relative encoders for a link; and the recursive `std::function`s on an edit's
+path. After S5.20, on 2026-11-28 (the owner: the model's logic should not lean on JUCE): the song's undo history is
+Phazite's own, and a project's file is read and written straight from the song's values. The MIDI steps' rows of the
 [hand checks](hand-checks.md) (W1 to W13) need a MIDI keyboard with knobs and a plug-in with several parts.
 
 S5.20, as built: the song is values (immer, in `external/`), an area for each part of it, each a value type in Phazite's
-own types made from S5.19's description, in the song's one undo history, which holds one action for each area a step
+own types made from S5.19's description, in the song's one undo history, which holds one change for each area a step
 changed (a keyed area, undone by entry, where something writes it outside the history too; a value outside the history
 for view state); one listener with a function for each area tells what changed; the song whole is a state any thread
 may read (`SongState`), and a file's tree is its form alone, written from a state and read into one. Its "Done when":

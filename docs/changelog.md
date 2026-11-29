@@ -10,6 +10,10 @@ The full text of every step, as it was written when it was built, is in the
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 
+- **The song's undo history is Phazite's own.** Named steps, each the changes it made, one for each area a step
+  changed, in place of JUCE's undo manager: Undo, Redo, drags, trials and the versions' held steps as they were, with
+  one workaround of JUCE gone and nothing of JUCE holding a song's history. 2026-11-28.
+
 - **The project file read and written from the song's values.** A project's text is read by Phazite's own reader of
   XML straight into the elements the loader makes consistent and the song's values are read from, and a save writes
   the text from the values as it is made, with no tree between. The format is the same byte for byte; a file that isn't

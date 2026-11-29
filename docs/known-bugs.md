@@ -324,8 +324,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   save that wait on a slow plug-in...": the progress window of a save that should wait never came in two minutes,
   which a plug-in without parameters explains; the test says why the load ended since then). And on 2026-11-24
   with a real VST3 (`72a89aaa`, `Vst3PluginTests`, "A VST3 instrument bends for a pitch bend...": 20.6 s, then
-  every tone silent; the same job run again passed). The plug-in is no
-  longer loading and has no parameters, so
+  every tone silent; the same job run again passed), and on 2026-11-28 in the same case (`cef8f77f`: every tone
+  silent; run again, it passed). The plug-in is no longer loading and has no parameters, so
   the next thing the test asks of it fails. Not the first lead (a load that meets a helper on its way out): there is
   one helper for each plug-in file, and the helpers crashed or ended by the cases before were other files'; that a
   load could go to a helper that had crashed a moment before was true, and is fixed, but none of the three failures

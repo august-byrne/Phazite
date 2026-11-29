@@ -566,8 +566,9 @@ second count of the song's IDs. Before and after, the two builds run in turns th
 $1
 On a quiet machine, the last run of 2026-11-16: Open 47.9 ms, `makeConsistent()` 179.1 ms, `joinSong()` 526.5 ms.
 
-What is left of an open is JUCE's parse and tree (about half), the checks' walks of every element (each a few
-properties looked up and read), and the song's first plan.
+What was left of an open then was JUCE's parse and tree (about half), the checks' walks of every element (each a few
+properties looked up and read), and the song's first plan. Since 2026-11-28 the text is read by Phazite's own reader
+into a Document, with no tree: Open 21.4 ms (the table of that day, under the piano roll's benchmark below).
 
 ### Benchmark: what a branch switch and a merge spend on the message thread, by part
 
@@ -1055,9 +1056,63 @@ What fell: every edit, its Undo, what views read, the unsaved check and what a s
 switch keep the message thread for. What grew is what makes a song from a file: the file's text is parsed into a
 tree, the tree is made consistent, every area is read from it into values, and the tree is let go (Open 14 ms more
 on the big project, a commit's song 7 ms more), and an autosave written on the calling thread builds the tree from
-the state first (the app's autosave builds it on the writer's thread). From 2026-11-28 the project's text is read and
-written straight from and into values, with no tree in either (not measured here yet: the benchmarks above, before and
-after, on a quiet machine).
+the state first (the app's autosave builds it on the writer's thread).
+
+**The project's file from the song's values, and the song's own undo history (2026-11-28).** A project's text is read
+by Phazite's own reader of XML into a Document, made consistent there and read into the values, and a save writes the
+text from the values, with no tree in either; the song's undo history is Phazite's own (`SongHistory`), no
+`juce::UndoManager`. Three programs built `windows-profile` and run in turn, each case three times, the median of the
+three: `main` (`f70b396f`, before the song became values), the branch before the two changes (`c21ea5cc`) and after
+them (`584a4eab`):
+
+| What | `main` | Before | After |
+|---|---|---|---|
+| Open (40 tracks, 10,240 notes, 1,353 KB) | 53.0 ms | 68.9 ms | 21.4 ms |
+| Save of it (the three runs: 50 to 109, 57 to 100, 42 to 65 ms) | 70.7 ms | 86.0 ms | 57.8 ms |
+| An autosave written on the calling thread (41 to 90, 41 to 52, 28 to 45 ms) | 56.0 ms | 43.3 ms | 37.3 ms |
+| Save, 100 tracks after the song played and was edited (2,991 KB) | 114.3 ms | 117.7 ms | 88.4 ms |
+| ... again, nothing changed | 99.7 ms | 105.7 ms | 82.0 ms |
+| Save, 16 tracks and 16,384 notes (the UI's case) | 92.2 ms | 89.6 ms | 67.6 ms |
+| 100,000 notes made consistent: the loader's passes alone | 182.3 ms | 213.2 ms | 85.9 ms |
+| ... its text read, made consistent and read into values, the whole | | | 198.1 ms |
+| ... a version's song from its pieces (`joinSong()`; now joined, then loaded once) | 517.6 ms | 562.7 ms | 267.0 ms |
+| A commit's song read, 32 tracks | 42.4 ms | 43.4 ms | 28.3 ms |
+| A branch switch of 32 tracks, the whole | 204.9 ms | 184.5 ms | 150.3 ms |
+| ... the message thread's longest stretch | 74.7 ms | 57.8 ms | 55.7 ms |
+| The start of a merge, the whole | 195.0 ms | 189.6 ms | 157.6 ms |
+| A song made of a commit's (what a DAWproject import does on the message thread) | 10.8 ms | 17.0 ms | 17.7 ms |
+| The whole song compared as trees, on the history's thread | 50.5 ms | 64.2 ms | 68.0 ms |
+| Piano roll, a clip of 5,000 notes: a step of a drag of 500 notes | 3.66 ms | 1.82 ms | 1.77 ms |
+| ... its Undo | 10.99 ms | 1.80 ms | 1.62 ms |
+| Transpose Up, every note | 25.79 ms | 9.00 ms | 9.07 ms |
+| Delete, every note | 26.34 ms | 5.72 ms | 5.73 ms |
+| 100 tracks: a note added, with its new plan | 1.70 ms | 1.53 ms | 1.58 ms |
+| The model alone: a step of a drag of 500 notes | | 0.714 ms | 0.720 ms |
+| ... an edit for each of 100 notes of a clip of 5,000 (`placeNote()`), all of them | | 3.66 ms | 4.59 ms |
+| ... a note added through a clip with seven aliases | | 0.011 ms | 0.088 ms |
+
+The 100,000 notes by part, after: the reader 38.8 ms, the loader's passes 85.9 ms, the areas' readers 65.1 ms; a
+version's song: its pieces joined 105.7 ms, the loader on them 158.1 ms. The lines that write to the disk (the first
+three) vary from run to run by more than the programs differ; the saves of the larger songs are steadier.
+
+What fell is what makes a song from text and text from a song: an Open is a third of what it was (and under half of
+`main`'s), a version's song half, a save a fifth to a quarter less. What stayed: every edit and its Undo, and what
+still goes through a tree (a song made of a commit's; the whole song compared, 4 ms more through the tree's sink).
+
+Two lines of the model alone grew, each looked into:
+- **A note added through a clip with seven aliases, 0.011 to 0.088 ms**, and two Undos by 0.003 and 0.02 ms: no new
+  work. The steps to redo that a new step drops are let go when the next step begins or the history next moves;
+  JUCE's manager kept them in its stash until the history was cleared, which the benchmark doesn't time. With a step
+  begun before the timed edit, the line reads 0.011 ms again (measured). Their memory is given back sooner.
+- **An edit for each of 100 notes of a clip of 5,000, 36 to 46 µs an edit:** it came with the file's change (the
+  history's change alone, built by itself: 36 µs). Each set of a clip's notes walks all its notes to keep their beats
+  within their range (`keepBeatsDescribed()`, `src/model/notes/Notes.cpp`), and the one range rule the loader and the
+  readers now share (`keepRanged()`: whole numbers, powers of two, no -0) is about a nanosecond a value more than the
+  plain limit it replaced: 10,000 values a set here. Read from the code, not profiled. A drag's step, which sets a
+  clip's notes once, shows nothing of it.
+
+What a drag keeps in the history showed no difference the process's memory can show (0 to 168 KB before, 0 to 96 KB
+after, from run to run).
 
 ### Benchmark: a sandboxed plug-in's round trip at 128 samples
 
