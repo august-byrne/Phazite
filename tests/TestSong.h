@@ -173,6 +173,13 @@ private:
 inline constexpr int versionHistoryTimeout = 60000;
 bool waitForVersionHistory (ProjectContext&);
 
+// Copies an open project's folder whole into another, for a test that damages or opens a copy of it: once the project's
+// history has done all its thread was given (VersionHistory::waitForThread(), as Save As waits before it copies the
+// folder), file by file. Empty if all of it was copied; else the first file that wasn't, with what is known of it (still
+// there or gone, and whether a second try a moment later copied it): known bug 251 showed no more than that such a copy
+// failed, once.
+juce::String copyProjectFolder (ProjectContext&, const juce::File& from, const juce::File& to);
+
 // Waits until the changes of the song against the version it grew from (and against a version compared with it, if one is)
 // are worked out on the history's thread for the song as it is now (model/versions/VersionsModel.h: areChangesWorkedOut()),
 // asking for them as the views do, and returns the context: for a test that reads them after an edit,

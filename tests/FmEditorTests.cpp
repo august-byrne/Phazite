@@ -91,8 +91,10 @@ TEST_CASE ("A click on the FM synth's algorithm shows all eight; a click on one 
     CHECK (screen.getValue ("algorithm") == 4.0f); // two pairs, the piano's
     CHECK (editor.getAlgorithmGrid() == nullptr);
 
+    // The grid is there with the click, and is clicked with no turn of the message loop in between: JUCE's call-out closes
+    // itself at its timer's tick (200 ms after it opens) where the program isn't the foreground one, which a test on a
+    // machine without a screen never is (the grid was gone so once under CI's linux-asan, 2026-11-29).
     phazite::test::Mouse (view).click (view.getLocalBounds().getCentre());
-    phazite::test::dispatchPendingMessages();
     auto* grid = editor.getAlgorithmGrid();
     REQUIRE (grid != nullptr);
     CHECK (grid->isShowing());

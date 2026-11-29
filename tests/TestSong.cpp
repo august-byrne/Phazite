@@ -87,6 +87,48 @@ bool waitForVersionHistory (ProjectContext& context)
         versionHistoryTimeout);
 }
 
+namespace
+{
+    juce::String copyFolderSayingWhatFailed (const juce::File& from, const juce::File& to)
+    {
+        if (! from.isDirectory() || ! to.createDirectory())
+            return "the folder " + to.getFullPathName() + " couldn't be made";
+
+        for (const auto& file : from.findChildFiles (juce::File::findFiles, false))
+        {
+            const auto target = to.getChildFile (file.getFileName());
+
+            if (file.copyFileTo (target))
+                continue;
+
+            // Only to say what kind of failure it was: a file gone since the folder was listed, one held for a moment, or one
+            // that stays uncopied.
+            const auto there = file.existsAsFile();
+            juce::Thread::sleep (200);
+            const auto thereLater = file.existsAsFile();
+            const auto copiedLater = file.copyFileTo (target);
+            return file.getFullPathName() + " wasn't copied: " + (there ? "still there" : "gone") + " at once, "
+                   + (thereLater ? "still there" : "gone") + " 200 ms later, a second try then "
+                   + (copiedLater ? "copied it" : "failed too");
+        }
+
+        for (const auto& folder : from.findChildFiles (juce::File::findDirectories, false))
+            if (const auto problem = copyFolderSayingWhatFailed (folder, to.getChildFile (folder.getFileName())); problem.isNotEmpty())
+                return problem;
+
+        return {};
+    }
+} // namespace
+
+juce::String copyProjectFolder (ProjectContext& context, const juce::File& from, const juce::File& to)
+{
+    if (const auto* history = getVersionHistory (context))
+        history->waitForThread();
+
+    waitForVersionsFinished();
+    return copyFolderSayingWhatFailed (from, to);
+}
+
 const ProjectContext& withChangesIn (const ProjectContext& context)
 {
     REQUIRE (dispatchMessagesUntil (

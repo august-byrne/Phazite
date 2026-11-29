@@ -4473,7 +4473,7 @@ TEST_CASE (
     phazite::test::waitForVersionsWrites();
     phazite::test::TemporaryFolder elsewhere;
     const auto folder = song.getFile().getParentDirectory();
-    REQUIRE (folder.copyDirectoryTo (elsewhere.folder.getChildFile (folder.getFileName())));
+    REQUIRE (phazite::test::copyProjectFolder (s.context, folder, elsewhere.folder.getChildFile (folder.getFileName())) == juce::String());
     const auto damaged = elsewhere.folder.getChildFile (folder.getFileName()).getChildFile (song.getFile().getFileName());
     REQUIRE (damaged.replaceWithText ("<PHAZITE damaged"));
 
