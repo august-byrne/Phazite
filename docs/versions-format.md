@@ -113,6 +113,11 @@ the same name):
 
 **The store's own elements** start with `_`, which no song's name does. A reader leaves out one it doesn't know.
 
+A piece is read as a project file is ([project-format.md, section 2](project-format.md#2-the-file)), but for one rule: a
+piece whose bytes aren't all UTF-8 is damaged, and is refused as one that can't be read is (a stand-in in its place where
+the song is read in part), never read with U+FFFD. Of an attribute given twice, which no writer of pieces writes, the
+first holds.
+
 | Element | Where | What |
 |---|---|---|
 | `<_piece _hash="H" _type="T" k="v".../>` | in the place of an element that is a piece of its own | the piece H holds that element, of type T; the properties its key is made of (section 5) are copied beside, so what is missing is known without reading it |

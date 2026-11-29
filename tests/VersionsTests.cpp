@@ -985,10 +985,10 @@ TEST_CASE ("A project's last commit is read from its Versions folder without the
     auto& song = *phazite::findSong (s.context);
 
     const auto [commit, name] = phazite::readLastCommitSong (song.getFile(), phazite::getThisComputer());
-    REQUIRE (commit.isValid());
+    REQUIRE (commit.has_value());
     CHECK (name == "Kept");
-    CHECK (commit.hasType (schema::PHAZITE));
-    CHECK (phazite::getTrackElements (commit).size() == phazite::getTrackElements (phazite::test::copyWholeSong (song)).size());
+    CHECK (phazite::getTrackElements (phazite::writeSongTree (*commit)).size()
+           == phazite::getTrackElements (phazite::test::copyWholeSong (song)).size());
 }
 
 TEST_CASE ("Save Version can run only while there is something to save, and says what it would be named while no name is typed")

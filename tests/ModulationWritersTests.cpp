@@ -993,7 +993,7 @@ TEST_CASE ("A channel's modulators copied onto another (a bounce's) are set as t
 TEST_CASE ("A song opened from a file whose modulators it holds otherwise than it reads them: each held as read, a version of it "
            "applied writing nothing more, an edit of one value writing that value alone")
 {
-    // The loader makes each modulator and macro as the song holds it (Project.h: makeConsistent(); ModulationValue.h:
+    // The loader makes each modulator and macro as the song holds it (SongLoader.h: makeDocumentConsistent(); ModulationValue.h:
     // keepModulatorAsHeld()): else a version's pass, which reads the version's as the song holds them and the song's as its
     // code reads them, wrote at every apply, and an edit rewrote what it didn't change.
     phazite::test::TestSong s;

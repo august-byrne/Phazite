@@ -144,9 +144,9 @@ public:
     juce::ValueTree readSongOwn (const juce::String& versionID) const;
 
     // A version's song read on the history's thread for what goes on in the background meanwhile (an old commit's bounce, a
-    // commit's export as DAWproject; known bug 126), told on the message thread: invalid for one that can't be read. Not told
-    // if the history goes first.
-    void readCommitInBackground (const juce::String& versionID, std::function<void (const juce::ValueTree&)> then);
+    // commit's export as DAWproject; known bug 126), loaded once (readCommitState()), told on the message thread: none for
+    // one that can't be read. Not told if the history goes first.
+    void readCommitInBackground (const juce::String& versionID, std::function<void (const std::optional<SongState>&)> then);
 
     // What the last Restore from This Commit couldn't take, as the commit's pieces that couldn't be read left it: none
     // while it took everything; or why it took nothing (a line whose place in the commit can't be read). Told until the
@@ -1113,6 +1113,11 @@ VersionHistory::TakeIn takeInSwitch (ProjectContext&, VersionHistory::Switch, st
 juce::ValueTree readCommitSong (const VersionStore&, const juce::String& songPiece, PluginParameterValues* parameters = nullptr,
                                 std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr);
 
+// The same as the song is made of it (a bounce's, an export's, an import's, a project's whose file can't be read): its pieces
+// joined as a Document, without MERGING and the names of where a song stands, loaded once (SongLoader.h: loadSong()), its
+// sound files against the project's folder. None where it can't be read whole. Any thread.
+std::optional<SongState> readCommitState (const VersionStore&, const juce::String& songPiece);
+
 // The versions a project's files name as the ones their songs grew from (Schema.h: versionsBase): its project file's, its
 // autosave's and each of its backups', each once, as a project put back from any of them grows from its version. Only the
 // start of each file is read. Any thread. Nothing calls it yet: the store's sweep is to take what it answers as named once
@@ -1123,7 +1128,7 @@ juce::StringArray findVersionsNamedByProject (const juce::File& projectFile);
 // project (when its file can't be read, ProjectSession offers it, read on a thread of its own: known bug 184), and the
 // commit's name; invalid for none, or one that can't be read whole. computer is this computer's (getThisComputer(), read on
 // the message thread). Any thread.
-std::pair<juce::ValueTree, juce::String> readLastCommitSong (const juce::File& projectFile, const juce::String& computer);
+std::pair<std::optional<SongState>, juce::String> readLastCommitSong (const juce::File& projectFile, const juce::String& computer);
 
 // Every computer's record of every branch (VersionStore.h) taken together, a record a branch, as this computer has them:
 // its name and color the newest record's; its last version the one that follows every other computer's, or, where the

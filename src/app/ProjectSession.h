@@ -234,8 +234,8 @@ private:
     // own while the window holds (known bug 184: on the message thread, before the question showed), then offered in its
     // place; and what is left when none is, or the read is cancelled: the error, a first project if none is open.
     void readCopiesThenOffer (const juce::File&, const juce::String& error);
-    void offerCopies (const juce::File&, const juce::String& error, const juce::File& backupFile, const juce::ValueTree& backup,
-                      const juce::ValueTree& commit, const juce::String& commitName);
+    void offerCopies (const juce::File&, const juce::String& error, const juce::File& backupFile, const std::optional<SongState>& backup,
+                      const std::optional<SongState>& commit, const juce::String& commitName);
     void couldNotOpen (const juce::File&, const juce::String& error);
     void askWhichCopyToOpen (const juce::String& error, const juce::String& backup, const juce::String& commit, std::function<void (int)>);
     void askHowToOpenAfterCrash (const juce::File&, std::function<void (AfterCrash)>);

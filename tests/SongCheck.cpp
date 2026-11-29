@@ -1296,42 +1296,8 @@ namespace
                     problems.push_back (text + " holds a sound of no property of its type's, or an empty one");
         }
 
-        // A root given its devices alone, as a whole copy writes them (DevicesArea.h: writeDevicesIn()): what the other areas
-        // write is their checks'. The root is given each track's own element (TracksValue.h: writeTrackElement()), a folder's
-        // tracks in it, and a MASTER, for the devices to be written into.
-        juce::ValueTree whole (schema::PHAZITE);
-        whole.appendChild (juce::ValueTree (schema::TRACKS), nullptr);
-        whole.appendChild (juce::ValueTree (schema::MASTER), nullptr);
-        const auto valuesKept = getSongState (song);
-        const auto& tracksKept = values.tracks.get();
-        const std::function<void (juce::ValueTree, TrackID)> writeTracks =
-            [&tracksKept, &writeTracks] (juce::ValueTree into, TrackID folder)
-        {
-            if (const auto* list = tracksKept.findList (folder))
-            {
-                for (const auto id : *list)
-                {
-                    if (const auto* track = tracksKept.tracks.find (id.getRaw()))
-                    {
-                        auto element = writeTrackElement (*track);
-                        writeTracks (element, id);
-                        into.appendChild (element, nullptr);
-                    }
-                }
-            }
-        };
-
-        writeTracks (whole.getChildWithName (schema::TRACKS), {});
-        const std::function<void (juce::ValueTree)> writeDevices = [&valuesKept, &writeDevices] (juce::ValueTree element)
-        {
-            writeDevicesIn (element, valuesKept);
-
-            for (auto child : element)
-                if (leadsToDevices (element, child) || child.hasType (schema::TRACKS) || child.hasType (schema::TRACK))
-                    writeDevices (child);
-        };
-
-        writeDevices (whole);
+        // The song whole as a whole copy writes it (SongState.h: writeSongTree()), its devices read afresh from it.
+        const auto whole = writeSongTree (getSongState (song));
         const auto read = readDevicesAfresh (whole);
         const auto* keptValue = &kept;
 
@@ -1786,10 +1752,10 @@ namespace
             problems.push_back ("values: the song's own holds a field outside its description (written and read back as held, "
                                 "it is another)");
 
-        // The root as a whole copy writes it (SongOwnArea.h: writeSongOwnIn(), its properties and its own elements), made of the
-        // values alone.
+        // The root as a whole copy writes it (SongOwnValue.h: writeSongOwnInto(), its properties and its own elements), made of
+        // the values alone.
         juce::ValueTree root (schema::PHAZITE);
-        writeSongOwnIn (root, getSongState (song));
+        writeSongOwnInto (root, values.songOwn.get(), values.songStanding.get(), values.songOutside.get());
 
         // And the root read as held and written back is the root (for what Phazite knows: each property the descriptions put on
         // PHAZITE but nextID, which no value holds, and those of its first LASTKEY, PIANOROLL and MERGING, each held where it is
@@ -1951,28 +1917,20 @@ namespace phazite::test
 {
 namespace
 {
+    // A state's text as a save writes it (SongState.h: writeProjectText(), with no tree between).
     juce::String writeText (const SongState& state)
     {
         juce::MemoryOutputStream text;
-        writeProjectText (text, writeSongTree (state));
+        writeProjectText (text, state);
         return text.toString();
     }
 
-    // A song's file's text read as a project opens it: parsed, made consistent by the loader, its state read.
+    // A song's file's text read as a project opens it (SongLoader.h: readSongText(): Phazite's reader of XML, the loader, the
+    // areas' readers).
     std::optional<SongState> readAsOpened (const juce::String& text, const juce::File& projectFolder)
     {
-        const auto xml = juce::parseXML (text);
-
-        if (xml == nullptr)
-            return std::nullopt;
-
-        auto tree = juce::ValueTree::fromXml (*xml);
-
-        if (! tree.hasType (schema::PHAZITE))
-            return std::nullopt;
-
-        makeConsistent (tree, projectFolder);
-        return readSongTree (tree);
+        juce::String whyNot;
+        return readSongText (std::make_shared<const juce::MemoryBlock> (text.toRawUTF8(), text.getNumBytesAsUTF8()), projectFolder, whyNot);
     }
 } // namespace
 

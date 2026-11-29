@@ -30,13 +30,10 @@ struct SongValues::TempoMapTeller final : ValueArea<TempoMapValue>::Listener
     JUCE_DECLARE_NON_COPYABLE (TempoMapTeller)
 };
 
-// The tempo map's part of whole state (WholeState.cpp: writeIn()): whether a child of an element in a copy of the song is the
-// song's TEMPOMAP (the child of its PHAZITE element); and a copy's TEMPOMAP given the map kept (TempoMapValue.h:
-// writeTempoMap(): tempos then time signatures, each kind by beat). Nothing for an element that isn't a TEMPOMAP.
-bool leadsToTempoMap (const juce::ValueTree& parent, const juce::ValueTree& child);
-void writeTempoMapIn (juce::ValueTree& element, const SongState&);
-
-// The tempo map's reader of a song's tree (SongState.h: readSongTree(), a line of it): its TEMPOMAP's entries into the state,
+// The tempo map's reader of a song's elements (SongState.h: readSongElements(), a line of it): its TEMPOMAP's entries into the state,
 // as the song holds them (an empty TEMPOMAP's where it has none); no tree changed. Any thread.
-void readHeldTempoMapIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldTempoMapIn (const View& song, SongState&);
+extern template void readHeldTempoMapIn (const NodeView&, SongState&);
+extern template void readHeldTempoMapIn (const TreeView&, SongState&);
 } // namespace phazite

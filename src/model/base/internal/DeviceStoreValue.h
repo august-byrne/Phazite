@@ -14,6 +14,8 @@
 
 #include "model/base/IDs.h"
 #include "model/base/internal/DevicesOutside.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 #include "model/base/internal/MapChanges.h"
 #include "model/base/internal/ValueArea.h"
@@ -209,7 +211,15 @@ void readStoreOf (const juce::ValueTree& element, DeviceStore&);
 // The same as the song holds it, which everything that enters the store will read (a file's as the song is made of its state, a
 // version's devices and a merge's choice): the same as readStoreOf() but each VALUE's value by its description (Schema.h:
 // valueSetByHand, within 0 and 1, 0 for what is no finite number).
-void readHeldStoreOf (const juce::ValueTree& element, DeviceStore&);
+template <ElementView View>
+void readHeldStoreOf (const View& element, DeviceStore&);
+extern template void readHeldStoreOf (const NodeView&, DeviceStore&);
+extern template void readHeldStoreOf (const TreeView&, DeviceStore&);
+
+inline void readHeldStoreOf (const juce::ValueTree& element, DeviceStore& store)
+{
+    readHeldStoreOf (TreeView (element), store);
+}
 
 // The store's entries of one item written into its element, which holds none of them (DevicesValue.h: writeDeviceElement()
 // writes one so), as Phazite's writers write them (model/plugins/PluginInstances.cpp: write(); model/devices/Parameters.cpp;
@@ -218,6 +228,17 @@ void readHeldStoreOf (const juce::ValueTree& element, DeviceStore&);
 // (numbers as numbers: "2" before "10"), each made with its parameter, then its value; of a CHAIN, its mute and solo, each
 // only while on. Nothing for an element of another type, nor for an item the store holds nothing of.
 void writeStoreInto (juce::ValueTree& element, const DeviceStore&, DeviceID);
+
+// The same into any sink (ElementSink.h), in two parts, as whole state writes an item: the properties, in the element begun
+// last (a CHAIN's mute and solo, or a plug-in's DEVICE's state, format ID, version and program); and a plug-in's VALUEs.
+template <ElementSink Sink>
+void writeStoreProperties (Sink&, const DeviceStore&, DeviceID, bool chain);
+template <ElementSink Sink>
+void writeStoreValues (Sink&, const DeviceStore&, DeviceID);
+extern template void writeStoreProperties (TextSink&, const DeviceStore&, DeviceID, bool);
+extern template void writeStoreProperties (TreeSink&, const DeviceStore&, DeviceID, bool);
+extern template void writeStoreValues (TextSink&, const DeviceStore&, DeviceID);
+extern template void writeStoreValues (TreeSink&, const DeviceStore&, DeviceID);
 
 // A plug-in's VALUE children's parameters in the order writeStoreInto() writes them: whether one goes before another. By
 // their text's natural order (juce::String::compareNatural(): the numbers in it as numbers, "2" before "10", "a9" before
@@ -228,8 +249,20 @@ bool isPluginParameterBefore (const juce::String& a, const juce::String& b);
 
 // A device's window's place as its element holds it (Schema.h: deviceWindowX, deviceWindowY): its left and top as whole
 // numbers, a top of 0 for none; none for an element without a left. And written into an element (both, as whole numbers).
-std::optional<WindowPlace> readWindowPlaceOf (const juce::ValueTree& device);
+template <ElementView View>
+std::optional<WindowPlace> readWindowPlaceOf (const View& device);
+extern template std::optional<WindowPlace> readWindowPlaceOf (const NodeView&);
+extern template std::optional<WindowPlace> readWindowPlaceOf (const TreeView&);
+
+inline std::optional<WindowPlace> readWindowPlaceOf (const juce::ValueTree& device)
+{
+    return readWindowPlaceOf (TreeView (device));
+}
 void writeWindowPlaceInto (juce::ValueTree& device, WindowPlace);
+template <ElementSink Sink>
+void writeWindowPlace (Sink&, WindowPlace);
+extern template void writeWindowPlace (TextSink&, WindowPlace);
+extern template void writeWindowPlace (TreeSink&, WindowPlace);
 
 // A DEVICE's or a CHAIN's store and window's place taken out of it (keepStoreAsHeld(), before it writes them back), with
 // an undo manager or none: the store's properties and the window's of a DEVICE and its VALUE children, a CHAIN's mute and
@@ -237,7 +270,7 @@ void writeWindowPlaceInto (juce::ValueTree& device, WindowPlace);
 void takeStoreOutOf (juce::ValueTree element, juce::UndoManager*);
 
 // A DEVICE or a CHAIN of a file being opened made to hold what the song holds of the store and the window's place, as Phazite
-// writes it (model/project/internal/Project.h: makeConsistent(); the one rule, readHeldStoreOf()'s): what it holds read as
+// writes it (model/project/internal/SongLoader.h: makeDocumentConsistent(); the one rule, readHeldStoreOf()'s): what it holds read as
 // the song holds it, taken out and written back (writeStoreInto(), writeWindowPlaceInto()), the store's under its own ID. So a
 // plug-in's VALUEs come sorted by their parameters after its other children, a chain's switch written off goes, a state that
 // isn't base 64 of some bytes and an empty format ID or version go, and nothing of the store stays on a device that isn't a

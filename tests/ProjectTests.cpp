@@ -8,6 +8,7 @@
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"
+#include "TestSongTrees.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
@@ -396,7 +397,7 @@ TEST_CASE ("Backups of one second are kept by their numbers, and what else is in
     REQUIRE (project->getFile().copyFileTo (other));
     REQUIRE (other.setLastModificationTime (juce::Time (now + hour)));
     const auto offered = phazite::Project::readNewestBackup (project->getFile());
-    CHECK (offered.second.isValid());
+    CHECK (offered.second.has_value());
     CHECK (offered.first.getParentDirectory() == backups);
     CHECK (offered.first.getLastModificationTime().toMilliseconds() == now - minute);
 }
@@ -582,8 +583,7 @@ TEST_CASE ("A restored autosave, or a backup opened in the project's place, is u
 
     // A song from elsewhere opened as the project's, whose file doesn't read: the same.
     REQUIRE (file.replaceWithText ("<PHAZITE damaged"));
-    juce::String error;
-    auto opened = phazite::Project::openWithSong (file, saved, error);
+    auto opened = phazite::Project::openWithSong (file, *phazite::loadSongTree (saved, file.getParentDirectory()));
     REQUIRE (opened != nullptr);
     CHECK (opened->checkUnsavedChanges());
     CHECK (opened->hasUnsavedChanges());

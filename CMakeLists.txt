@@ -348,6 +348,9 @@ target_sources(phazite_core PRIVATE
     src/model/base/DeviceStoreArea.cpp
     src/model/base/DeviceStoreValue.cpp
     src/model/base/DevicesValue.cpp
+    src/model/base/ElementSink.cpp
+    src/model/base/ElementView.cpp
+    src/model/base/Held.cpp
     src/model/base/IDs.h
     src/model/base/IDsHeld.cpp
     src/model/base/Json.cpp
@@ -383,6 +386,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/WholeFile.cpp
     src/model/base/WholeFile.h
     src/model/base/WholeState.cpp
+    src/model/base/XmlReader.cpp
     src/model/base/internal/ChordLaneArea.h
     src/model/base/internal/ChordLaneValue.h
     src/model/base/internal/ClipNotesValue.h
@@ -394,6 +398,9 @@ target_sources(phazite_core PRIVATE
     src/model/base/internal/DeviceStoreValue.h
     src/model/base/internal/DevicesOutside.h
     src/model/base/internal/DevicesValue.h
+    src/model/base/internal/ElementSink.h
+    src/model/base/internal/ElementView.h
+    src/model/base/internal/Held.h
     src/model/base/internal/CurvesArea.h
     src/model/base/internal/IDsHeld.h
     src/model/base/internal/Immer.h
@@ -402,6 +409,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/internal/MidiLinksValue.h
     src/model/base/internal/ModulationArea.h
     src/model/base/internal/ModulationValue.h
+    src/model/base/internal/NameID.h
     src/model/base/internal/NotesArea.h
     src/model/base/internal/OutsideValue.h
     src/model/base/internal/SavedValues.h
@@ -426,6 +434,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/internal/ValueArea.h
     src/model/base/internal/Visits.h
     src/model/base/internal/WholeState.h
+    src/model/base/internal/XmlReader.h
     src/model/chords/ChordModel.cpp
     src/model/chords/ChordModel.h
     src/model/chords/ChordValues.cpp
@@ -570,6 +579,7 @@ target_sources(phazite_core PRIVATE
     src/model/project/ProjectContents.h
     src/model/project/ProjectContext.cpp
     src/model/project/ProjectContext.h
+    src/model/project/SongLoader.cpp
     src/model/project/UnsavedProjects.cpp
     src/model/project/UnusedAudio.cpp
     src/model/project/UnusedAudio.h
@@ -578,6 +588,7 @@ target_sources(phazite_core PRIVATE
     src/model/project/internal/Export.h
     src/model/project/internal/NewProject.h
     src/model/project/internal/Project.h
+    src/model/project/internal/SongLoader.h
     src/model/project/internal/ProjectContext.h
     src/model/project/internal/UnsavedProjects.h
     src/model/transport/AudioRecorder.cpp
@@ -1611,6 +1622,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestSong.h
         tests/TestSongOwn.cpp
         tests/TestSongOwn.h
+        tests/TestSongTrees.cpp
+        tests/TestSongTrees.h
         tests/TestTracks.cpp
         tests/TestTracks.h
         tests/TextFieldReleaseTests.cpp
@@ -1661,6 +1674,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/WelcomeTests.cpp
         tests/WholeFileTests.cpp
         tests/WindowKeysTests.cpp
+        tests/XmlReaderTests.cpp
         tests/host/SandboxTestHelpers.h
         tests/host/TestPlugins.cpp
         tests/host/TestPlugins.h

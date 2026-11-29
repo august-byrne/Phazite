@@ -38,9 +38,11 @@ MidiLinksValue getMidiLinksValue (const Song&);
 // The parameter a link names, as the song names it elsewhere (ParameterRef.h): a macro's link holds the word
 // schema::midiLinkMacroValue as its parameter, which stays as a merge or a copy gives the macro a new ID. Of a link of the
 // song's value; and of a link's element in a file's song's tree, the macro found by its element there (the loader's,
-// makeConsistent()), by the same rule.
+// makeDocumentConsistent()), by the same rule.
 ParameterRef readMidiLinkParameter (const Song&, const MidiLinkEntry&);
-ParameterRef readMidiLinkParameterIn (const juce::ValueTree& song, const juce::ValueTree& link);
+template <ElementView View>
+ParameterRef readMidiLinkParameterIn (const View& song, const View& link);
+extern template ParameterRef readMidiLinkParameterIn (const NodeView&, const NodeView&);
 
 // The song's links, by channel, then number; a parameter's controller; a controller's parameter.
 std::vector<MidiLink> getMidiLinks (const Song&);
@@ -61,11 +63,6 @@ void unlinkMidiController (Song&, MidiController);
 // controller and one of each parameter (MidiLinksValue.h: keepOneLinkEach()), as after a merge or an applied song, which can
 // take one side's link of a parameter beside the other's.
 void forgetMidiLinksOfTheGone (Song&, const std::set<std::uint64_t>& items);
-
-// One link of each controller and one of each parameter in a file's song's MIDILINKS element (the loader's,
-// makeConsistent(); a version's song read in part): of two, the first in the element's order stays, the other goes, as
-// MidiLinksValue.h's keepOneLinkEach() keeps them. Nothing for an invalid tree.
-void keepOneMidiLinkEach (juce::ValueTree midiLinksElement);
 
 // The song's links made those of a MIDILINKS element (another song's: a version's, a merge's), read as the song holds links
 // (MidiLinksValue.h: readHeldMidiLinks()), or none for an invalid tree (an empty list is none), in the mode of the moment.

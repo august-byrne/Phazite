@@ -1926,8 +1926,8 @@ namespace
     // has them (the devices' store and a window's place; what the other's version couldn't read that stays where the song has
     // it). How many writes they made (the tempo map's one, where it wrote; the chord lane's one, where it wrote), of what the
     // undo history alone writes: not the devices' store's, which is written outside it too, and which a song made as copied takes
-    // back (makeSongAsCopied()). A channel's devices stand before its other children in a whole copy, always (DevicesArea.h:
-    // writeDevicesIn()), so that a folder's tracks have no place among its devices to be given.
+    // back (makeSongAsCopied()). A channel's devices stand before its other children in a whole copy, always (WholeState.cpp:
+    // writeTrack()), so that a folder's tracks have no place among its devices to be given.
     int makeValuesLike (Song& song, const juce::ValueTree& other, bool standInsStay, Taken taken, const StandIns& standIns)
     {
         auto writes = makeClipsLike (song, other, standInsStay);
@@ -2868,7 +2868,7 @@ int removeBrokenReferences (Song& song)
         setDeviceFields (song, device, [] (DeviceValue& value) { value.sidechain = {}; });
 
     // And what an edit takes away with what it names (model/mixer/internal/Mixer.h): a send to a return that is gone, with
-    // what modulated it, and a pad's track whose drum sampler is gone; so that the song is as makeConsistent() leaves it.
+    // what modulated it, and a pad's track whose drum sampler is gone; so that the song is as makeDocumentConsistent() leaves it.
     // Then a sidechain that would hear the device's own sound round a loop, which two lines' changes can make together (one
     // a sidechain, the other a send), as an edit that makes one lets it go (Sidechain.h: forgetSidechainLoops()).
     // The song's sends, as its area holds them (SendsValue.h: getSendsValue()).

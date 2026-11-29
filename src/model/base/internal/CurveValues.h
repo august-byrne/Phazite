@@ -12,6 +12,8 @@
 #pragma once
 
 #include "model/base/Beats.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 #include "model/devices/ParameterRef.h"
 
@@ -106,7 +108,15 @@ std::optional<ParameterRef> readCurveKeyText (const juce::String&);
 
 // The parameter a CURVE automates, as the song's code has always read it: its device's ID read as readID() reads one (text
 // or a number), its parameter's text.
-ParameterRef readCurveParameter (const juce::ValueTree& curve);
+template <ElementView View>
+ParameterRef readCurveParameter (const View& curve);
+extern template ParameterRef readCurveParameter (const NodeView&);
+extern template ParameterRef readCurveParameter (const TreeView&);
+
+inline ParameterRef readCurveParameter (const juce::ValueTree& curve)
+{
+    return readCurveParameter (TreeView (curve));
+}
 
 // A curve's value read from its CURVE element as the song holds a curve (an invalid tree reads as one without points;
 // Schema.h's descriptions: SongText.h, readDescribed()): each point's beat within 0 and the longest song (0 where it has
@@ -114,14 +124,30 @@ ParameterRef readCurveParameter (const juce::ValueTree& curve);
 // value that is a finite number left out; what Phazite doesn't know of the curve and its points (a property, a child that is
 // no point) no part of it. Each point given the next key from nextKey where it is given (SongValues.h: the song's point keys,
 // which the song made of its state gives: CurvesArea.h), else none. What enters the song's curves reads a curve so: the
-// song's own as it opens (SongState.h: readSongTree()), a version's (model/versions/ApplySong.cpp: makeCurvesLike()) and a
+// song's own as it opens (SongState.h: readSongElements()), a version's (model/versions/ApplySong.cpp: makeCurvesLike()) and a
 // merge's choice (model/automation/internal/Automation.h: chooseCurveClash()).
-CurveValue readHeldCurve (const juce::ValueTree& curve, std::uint64_t* nextKey = nullptr);
+template <ElementView View>
+CurveValue readHeldCurve (const View& curve, std::uint64_t* nextKey = nullptr);
+extern template CurveValue readHeldCurve (const NodeView&, std::uint64_t*);
+extern template CurveValue readHeldCurve (const TreeView&, std::uint64_t*);
+
+inline CurveValue readHeldCurve (const juce::ValueTree& curve, std::uint64_t* nextKey = nullptr)
+{
+    return readHeldCurve (TreeView (curve), nextKey);
+}
 
 // The song's curves read from its AUTOMATION as the song holds them (readHeldCurve()), each CURVE child in the element's
-// order, one for each parameter (the first; the loader keeps the first: makeConsistent()), each point given a key from
+// order, one for each parameter (the first; the loader keeps the first: makeDocumentConsistent()), each point given a key from
 // nextKey; a child of another type no curve; an invalid tree reads as none.
-SongCurves readHeldCurves (const juce::ValueTree& automation, std::uint64_t& nextKey);
+template <ElementView View>
+SongCurves readHeldCurves (const View& automation, std::uint64_t& nextKey);
+extern template SongCurves readHeldCurves (const NodeView&, std::uint64_t&);
+extern template SongCurves readHeldCurves (const TreeView&, std::uint64_t&);
+
+inline SongCurves readHeldCurves (const juce::ValueTree& automation, std::uint64_t& nextKey)
+{
+    return readHeldCurves (TreeView (automation), nextKey);
+}
 
 // How many points were read into curves' values (readHeldCurve()) or compared one by one with another curve's (CurveValue's
 // ==, where the two aren't shared) since Phazite started, on any thread: for the tests that an edit of several points of a
@@ -135,4 +161,10 @@ std::uint64_t countCurvePointsRead() noexcept;
 // curve only while it isn't 0 (a point's key never). And the song's curves, each so, in their order.
 void writeCurveElement (const ParameterRef&, const CurveValue&, juce::ValueTree& automationCopy);
 void writeCurves (const SongCurves&, juce::ValueTree& automationCopy);
+
+// The same into any sink (ElementSink.h), in the AUTOMATION begun last.
+template <ElementSink Sink>
+void writeCurveEntries (Sink&, const SongCurves&);
+extern template void writeCurveEntries (TextSink&, const SongCurves&);
+extern template void writeCurveEntries (TreeSink&, const SongCurves&);
 } // namespace phazite

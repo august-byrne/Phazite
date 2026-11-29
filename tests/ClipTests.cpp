@@ -2,6 +2,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestSongTrees.h"
 #include "UndoCheck.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/PlaylistModel.h"

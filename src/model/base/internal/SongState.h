@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song whole, as values, at one moment: every area of the song's values
-// (SongValues.h) as it was when it was taken, and the two converters between it and the file's form of the song, a tree of
-// elements (Schema.h): writeSongTree(), the tree a whole copy of the song is (WholeState.h: copyWholeSong()), and
-// readSongTree(), the areas read from a tree the loader made consistent (model/project/internal/Project.h: makeConsistent()),
-// which a song is made of (Song.h: Song (SongState); Project.h: makeSong()).
+// The song whole, as values, at one moment: every area of the song's values (SongValues.h) as it was when it was taken, and
+// the converters between it and the file's form of the song (Schema.h): writeProjectText(), the file's text written from it;
+// writeSongTree(), the same as a tree (a whole copy of the song: WholeState.h, copyWholeSong()); and readSongElements(), the
+// areas read from the elements the loader made consistent (model/project/internal/SongLoader.h: loadSong()), which a song is
+// made of (Song.h: Song (SongState)).
 //
 // Any thread may read a state once taken, while the message thread goes on changing the song: each member is a value that
 // shares what it holds and changes none of it (immer's containers, juce::String, the store's bytes behind a std::shared_ptr to
@@ -19,6 +19,7 @@
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesOutside.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/MidiLinksValue.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/SectionsValue.h"
@@ -38,7 +39,7 @@ namespace phazite
 class Song;
 
 // The song whole, as values, at one moment: each area's value (SongValues.h's recipe, a member for each area, which
-// getSongState() and readSongTree() take, a line each). What its root holds in a file follows from the values alone: its
+// getSongState() and readSongElements() take, a line each). What its root holds in a file follows from the values alone: its
 // TEMPOMAP, TRACKS and MASTER always; its AUTOMATION while it holds a curve; its MIDILINKS and its SECTIONS while it holds a
 // link or a section (an empty list is none); its CHORDLANE while its lane is placed (ChordLaneValue.h: placed).
 struct SongState
@@ -72,8 +73,14 @@ SongState getSongState (const Song&);
 // The song's file form, written from a state alone (no song read): a root (PHAZITE) with the song's own properties and its
 // count of IDs, and its children in one fixed order, its description's (Schema.h: PHAZITE's elements in the order they are
 // described: LASTKEY, TEMPOMAP, PIANOROLL, TRACKS, MASTER, AUTOMATION, MIDILINKS, MERGING, SECTIONS, CHORDLANE), each written
-// where the state holds it (SongState, above), each area's elements written into it by the area's own writer (WholeState.h).
-// A file whose root's children came in another order is written in this one. A tree no one else holds. Any thread.
+// where the state holds it (SongState, above), each element by one function of its kind (WholeState.h). A file whose root's
+// children came in another order is written in this one.
+//
+// As a project file's text (ElementSink.h: TextSink), written into the stream as the elements are made, with no tree between:
+// what a save writes, on its writer's thread. Any thread.
+void writeProjectText (juce::OutputStream&, const SongState&);
+// As a tree no one else holds (ElementSink.h: TreeSink), the same elements: what the versions, the comparisons and the tests
+// take. Any thread.
 juce::ValueTree writeSongTree (const SongState&);
 
 // One of the root's elements written whole from a state, as writeSongTree() writes it (its TRACKS with every track, its
@@ -84,9 +91,16 @@ juce::ValueTree writeSongTree (const SongState&);
 // compared with the song's: model/versions/ApplySong.cpp). Any thread.
 juce::ValueTree writeSongPart (const SongState&, const juce::Identifier& type);
 
-// A state read from a song's tree as the loader made it consistent (model/project/internal/Project.h: makeConsistent()), each
-// area by its reader as the song holds it (the areas' readHeld<Area>In(), a line each, in the order of the areas, the song's
-// own first: each element read once, and no tree changed), and its curves' points given keys from 1 (CurveValues.h:
-// PointValue; never saved nor compared). What a song is made of as it opens (Project.h: makeSong()). Any thread.
+// A state read from a song's elements as the loader made them consistent (model/project/internal/SongLoader.h), through any
+// view (ElementView.h: a Document's, a tree's), each area by its reader as the song holds it (the areas' readHeld<Area>In(), a
+// line each, in the order of the areas, the song's own first: each element read once, nothing changed), and its curves'
+// points given keys from 1 (CurveValues.h: PointValue; never saved nor compared). What a song is made of as it opens. Any
+// thread.
+template <ElementView View>
+SongState readSongElements (const View& consistent);
+extern template SongState readSongElements (const NodeView&);
+extern template SongState readSongElements (const TreeView&);
+
+// The same of a tree (the tests').
 SongState readSongTree (const juce::ValueTree& consistent);
 } // namespace phazite

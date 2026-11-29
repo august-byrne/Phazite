@@ -12,6 +12,7 @@
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/eq/Equalizer.h"

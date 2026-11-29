@@ -27,13 +27,16 @@ void SongValues::TempoMapTeller::valueAreaChanged (const TempoMapValue& before, 
 }
 
 //==============================================================================
-void readHeldTempoMapIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldTempoMapIn (const View& song, SongState& into)
 {
-    // The tempo map the loader made consistent (and makeSong() made whole: Tempo.h, ensureTempoMap()), each entry as the song
-    // reads one (TempoMapValue.h: readHeldTempoMap()), an empty TEMPOMAP's where the tree has none.
-    const auto map = song.getChildWithName (schema::TEMPOMAP);
-    into.tempoMap = readHeldTempoMap (map.isValid() ? map : juce::ValueTree (schema::TEMPOMAP));
+    // The tempo map the loader made consistent, each entry as the song reads one (TempoMapValue.h: readHeldTempoMap()), and a
+    // tempo and a time signature at the song's start where it has none of a kind (an empty TEMPOMAP's where it has none).
+    into.tempoMap = readHeldTempoMap (song.getChildWithName (schema::TEMPOMAP));
 }
+
+template void readHeldTempoMapIn (const NodeView&, SongState&);
+template void readHeldTempoMapIn (const TreeView&, SongState&);
 
 //==============================================================================
 void SongValues::setTempoMap (Song& song, TempoMapValue next)
@@ -52,20 +55,6 @@ void SongValues::setTempoMap (Song& song, TempoMapValue next)
 }
 
 //==============================================================================
-bool leadsToTempoMap (const juce::ValueTree& parent, const juce::ValueTree& child)
-{
-    return parent.hasType (schema::PHAZITE) && child.hasType (schema::TEMPOMAP);
-}
-
-void writeTempoMapIn (juce::ValueTree& element, const SongState& kept)
-{
-    // A state holds at least one of each kind (none of one made empty, which has no map to write).
-    if (! element.hasType (schema::TEMPOMAP) || kept.tempoMap.tempos.empty())
-        return;
-
-    writeTempoMap (kept.tempoMap, element);
-}
-
 bool holdSameTempoMap (const SongState& kept, const SongState& otherKept)
 {
     return kept.tempoMap.isSameAs (otherKept.tempoMap) || kept.tempoMap == otherKept.tempoMap;

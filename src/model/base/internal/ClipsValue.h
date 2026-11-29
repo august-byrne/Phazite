@@ -10,6 +10,7 @@
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/internal/ClipNotesValue.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
@@ -160,7 +161,15 @@ bool hasGroupsOfOne (const SongClips&);
 // the element holds them. Its track is the TRACK the element is on (none for an element on none). Its NOTE and
 // CONTROL children are its notes' value's (readClipNotes()), and a property or a child Phazite doesn't know is no part of
 // it: the song keeps none of them (Schema.h, CLIP).
-ClipValue readClipValue (const juce::ValueTree& clip);
+template <ElementView View>
+ClipValue readClipValue (const View& clip);
+extern template ClipValue readClipValue (const NodeView&);
+extern template ClipValue readClipValue (const TreeView&);
+
+inline ClipValue readClipValue (const juce::ValueTree& clip)
+{
+    return readClipValue (TreeView (clip));
+}
 
 // A clip's element as a whole copy of the song writes it (WholeState.h), new: each property of its kind only while it is set
 // (its ID, kind and start always; a name while it isn't empty; a MIDI clip's length always and its offset while more than 0;
@@ -170,8 +179,14 @@ ClipValue readClipValue (const juce::ValueTree& clip);
 // what keeps it within what a clip holds is the clips' code's (keepWithinClip()). Its track is where the element goes.
 juce::ValueTree writeClipElement (const ClipValue&, const ClipNotes* notes = nullptr);
 
+// The same into any sink (ElementSink.h).
+template <ElementSink Sink>
+void writeClip (Sink&, const ClipValue&, const ClipNotes* notes);
+extern template void writeClip (TextSink&, const ClipValue&, const ClipNotes*);
+extern template void writeClip (TreeSink&, const ClipValue&, const ClipNotes*);
+
 // A clip's value kept within what a clip holds, as the clips' code keeps what it sets, and as a song made of a file's state
-// reads a clip from its element (SongState.h: readSongTree()): nothing of the other kind of clip's properties (each
+// reads a clip from its element (SongState.h: readSongElements()): nothing of the other kind of clip's properties (each
 // at its default, as readClipValue() reads them), each number within its description's range (keepClipNumbersDescribed(),
 // below: its start from 0 to the song's last beat among them), a MIDI clip's length at least
 // shortestClipBeats, the part of its file ending at its start or later, its fades' bends within -1 to 1, and its takes

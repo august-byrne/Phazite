@@ -36,14 +36,12 @@ struct SongValues::ClipsTeller final : ValueArea<SongClips>::Listener
     JUCE_DECLARE_NON_COPYABLE (ClipsTeller)
 };
 
-// The clips' part of whole state (WholeState.cpp: writeIn()): a copy's track given its clips from the values kept, first among
-// its elements, in the track's order, each with its notes (ClipsValue.h: writeClipElement()). Nothing for an element that
-// isn't a track. Whole state writes each TRACK itself (TracksArea.h: writeTracksIn()), asking this of each.
-void writeClipsIn (juce::ValueTree& element, const SongState&);
-
-// The clips' reader of a song's tree as the loader made it consistent (SongState.h: readSongTree(), a line of it): each track's
+// The clips' reader of a song's elements as the loader made it consistent (SongState.h: readSongElements(), a line of it): each track's
 // CLIP elements into the state's clips and notes, as the song holds them; no tree changed. Any thread.
-void readHeldClipsIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldClipsIn (const View& song, SongState&);
+extern template void readHeldClipsIn (const NodeView&, SongState&);
+extern template void readHeldClipsIn (const TreeView&, SongState&);
 
 // The largest ID the clips' area holds below schema::maxID (IDsHeld.h): each clip's ID and its alias group's. 0 for none.
 std::uint64_t findLargestIDIn (const SongClips&);

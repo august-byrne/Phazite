@@ -848,7 +848,7 @@ juce::String writeOthersCommit (TestSong& s, const juce::ValueTree& song, const 
 
 TEST_CASE ("A song read from the versions' pieces holds together as a project file does as it opens, whoever wrote them")
 {
-    // Found with known bug 126's work: the loader's checks (Project.h: makeConsistent()) never ran on a song joined from the
+    // Found with known bug 126's work: the loader's checks (SongLoader.h: makeDocumentConsistent()) never ran on a song joined from the
     // versions' pieces, so a history another computer or tool wrote put what no Phazite writes into the song: numbers that
     // are none or out of range, an ID twice, a send to a return that isn't there.
     TestSong s;

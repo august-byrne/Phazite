@@ -1,29 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song whole, or a part of it whole, as the tree a file holds: what needs the song or a part of it with everything it
+// The song whole, or a part of it whole, as the elements a file holds: what needs the song or a part of it with everything it
 // holds as elements (a save, a version's pieces, a comparison, a merge, the clipboard, a duplicate, an export) asks these. The
-// song is values (model/base/internal/SongValues.h); these write its file's form from a state of it
-// (SongState.h: writeSongTree()): under each track, its clips first among its elements, in the track's order, each
-// written as ClipsValue.h's writeClipElement() writes it (each property only while it is set; an audio clip's warp markers;
-// a MIDI clip's NOTE elements, then its CONTROL elements, each kind in its order); in the song's TEMPOMAP element its tempos
-// then its time signatures, each kind by beat, each written as TempoMapValue.h's writeTempoMap() writes it (a tempo's curve
-// only while it isn't 1); in the song's CHORDLANE, where its lane is placed, its chords then its key changes, each kind in its
-// order, each written as ChordLaneValue.h's writeChordLane() writes it; and in the song's MIDILINKS, while it has a link, its
-// MIDI links in their order, each written as MidiLinksValue.h's writeMidiLinks() writes it; and in the song's AUTOMATION,
-// while it has a curve, its curves in their order, each written as CurveValues.h's writeCurves() writes it; in the song's
-// SECTIONS, while it has a section, its sections in their order; under each TRACK, the MASTER and each CONTAINER, its
-// modulators and macros in their order, after its other children, each written as ModulationValue.h's
-// writeModulatorElement() writes it; and under each TRACK, its sends in their order, after those (the last of its children),
-// each written as SendsValue.h's writeSendElement() writes it; and in each plug-in's DEVICE what the store holds of it, its
-// values set by hand as VALUEs sorted by their parameters after its other children, in each CHAIN its mute and solo, and in
-// each DEVICE its window's place (DeviceStoreValue.h: writeStoreInto(), writeWindowPlaceInto()); and on each TRACK and the
-// MASTER its switches and its view's properties, with its LANES after its clips, its devices and a folder's tracks, before its
-// modulators and its sends (TracksArea.h: writeTrackLeavesIn()). The tracks themselves are written by one function
-// (WholeState.cpp: writeTracksIn()), into the copy's TRACKS and MASTER: each TRACK in its list's order with, in this order,
-// its own properties (TracksValue.h: writeTrackElement()), its switches and its view's properties; its clips; its devices
-// and containers; a folder's TRACKs, each written the same; its LANES; its modulators and macros; its sends; the MASTER its
-// own properties, its mode and view, its devices, its LANES, its modulators. And on the song's root (PHAZITE) the song's own,
-// its properties and its count of IDs (nextID), with its LASTKEY, PIANOROLL and MERGING (SongOwnArea.h: writeSongOwnIn()),
-// the root's children in the description's order (SongState.h: writeSongTree()).
+// song is values (model/base/internal/SongValues.h); these write its file's form from a state of it, one function for each
+// kind of element, into any sink (ElementSink.h: a project file's text, a tree), in WholeState.cpp: the root (PHAZITE) with
+// the song's own properties and its count of IDs (SongOwnValue.h), then its places in the description's order, each where
+// the state holds it, each written by its area's writer (TempoMapValue.h, ChordLaneValue.h, MidiLinksValue.h, CurveValues.h,
+// SectionsValue.h, SongOwnValue.h); each TRACK with, in this order, its own properties (TracksValue.h), its switches
+// (TrackSwitchesValue.h) and its view's properties (TracksOutside.h); its clips, each with its warp markers, its NOTEs and its
+// CONTROLs (ClipsValue.h, ClipNotesValue.h); its devices and containers; a folder's TRACKs, each written the same; its LANES;
+// its modulators and macros (ModulationValue.h); its sends (SendsValue.h); the MASTER its own properties, its mode and view,
+// its devices, its LANES, its modulators; each DEVICE, CONTAINER and CHAIN its own properties (DevicesValue.h), what the store
+// holds of it (DeviceStoreValue.h: a plug-in's state, program, format ID and version, its values set by hand as VALUEs sorted
+// by their parameters; a chain's mute and solo) and a device's window's place; a container its CHAINs, each with its DEVICEs,
+// then its MACROs.
 #pragma once
 
 #include "model/base/IDs.h"
@@ -52,25 +41,32 @@ juce::ValueTree copyWholeClip (const Song&, ClipID);
 // The song whole as values at one moment (SongState.h: SongState, getSongState()), kept for what must write or compare the
 // song later than it takes it, or on another thread (a save in the background and the copy a project compares itself with:
 // model/project/internal/Project.h; a version's song, split on the history's thread; what a frozen track's file holds:
-// model/mixer/internal/Freeze.h), with writeSongTree() and readSongTree(), its converters to and from the file's form, which
-// build the tree where it is used: the message thread takes the state alone. copyWholeSong() is writeSongTree (getSongState
-// (song)).
+// model/mixer/internal/Freeze.h), with writeProjectText(), writeSongTree() and readSongElements(), its converters to and
+// from the file's form, which write it where it is used: the message thread takes the state alone. copyWholeSong() is
+// writeSongTree (getSongState (song)).
 //
 // One device, container or chain of a state, as a DEVICE, CONTAINER or CHAIN element that holds everything the state holds of
-// it, as whole state writes it (DevicesArea.h: writeDeviceWhole(), with what the store, the windows' places and modulation
-// hold of it and of what is in it written in): what a preset, a copy of a device and the versions' changes take of one
-// device. An invalid tree for an ID the state hasn't. Any thread.
+// it, as whole state writes it (with what the store, the windows' places and modulation hold of it and of what is in it):
+// what a preset, a copy of a device and the versions' changes take of one device. An invalid tree for an ID the state
+// hasn't. Any thread.
 juce::ValueTree writeDeviceTree (const SongState&, DeviceID);
 
-// How many whole songs were written as trees from a state since the program started (writeSongTree(): a save's, a version's,
-// a test's), and how many of them on the message thread: what the performance tests count (tests/PerformanceGateTests.cpp),
-// as the whole tree is built on the thread that uses it (a save's writer, the versions' thread). Any thread.
+// One track of a state, or the master, as a TRACK or the MASTER element that holds everything the state holds of it, as
+// whole state writes it, but a folder's TRACKs, which are parts of their own: what the versions' changes compare of one
+// track (model/versions/ChangesWorker.cpp). An invalid tree for an ID the state hasn't. Any thread.
+juce::ValueTree writeTrackTree (const SongState&, TrackID);
+
+// How many whole songs were written as trees from a state since the program started (writeSongTree(): a version's, a
+// comparison's, a test's), and how many as a project file's text (writeProjectText(): a save's), each with how many of them
+// on the message thread: what the performance tests count (tests/PerformanceGateTests.cpp), as the song is written on the
+// thread that uses it (a save's writer, the versions' thread). Any thread.
 struct SongTreesWritten
 {
     int all = 0, onMessageThread = 0;
 };
 
 SongTreesWritten countSongTreesWritten();
+SongTreesWritten countSongTextsWritten();
 
 // The halves of a comparison of the song with a copy of it (Project's comparisons with its saved copy, the frozen tracks'
 // FreezeKeeper), compared as values (the same value, or two alike), or none in either. Any thread. Each area's, defined in its

@@ -42,7 +42,10 @@ const ClipNotes* findGroupNotes (const SongClips& clips, const NotesByClip& note
 // A clip read from its element into the notes' next value, before the clip goes into the clips' (ClipsArea.cpp: the clips read
 // from a file's state): a MIDI clip's notes, those of the alias group it joins where another clip of it holds some
 // (findGroupNotes()), else its own, read from its element (readClipNotes()); an audio clip's none.
-void takeClipNotes (NotesByClip& notes, const SongClips& clips, const ClipValue& clip, const juce::ValueTree& element);
+template <ElementView View>
+void takeClipNotes (NotesByClip& notes, const SongClips& clips, const ClipValue& clip, const View& element);
+extern template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const NodeView&);
+extern template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const TreeView&);
 
 // The largest ID the notes' area holds below schema::maxID (IDsHeld.h): each note's ID (an alias group's clips hold one
 // value, counted under each of their IDs). 0 for none.

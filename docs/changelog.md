@@ -10,6 +10,12 @@ The full text of every step, as it was written when it was built, is in the
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 
+- **The project file read and written from the song's values.** A project's text is read by Phazite's own reader of
+  XML straight into the elements the loader makes consistent and the song's values are read from, and a save writes
+  the text from the values as it is made, with no tree between. The format is the same byte for byte; a file that isn't
+  XML (an end tag that closes another element, an entity XML hasn't, something after the song) is refused with the
+  reason. 2026-11-28.
+
 - **S5.20 The song as an immutable value.** The song is values in Phazite's own types (immer), an area for each part of
   it, made from S5.19's description, in its one undo history: an Undo puts back each area its step changed, and what is
   written outside the history (mute and solo, a plug-in's own settings, view state) lives in keyed areas or values of its

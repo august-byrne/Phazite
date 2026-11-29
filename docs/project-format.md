@@ -44,7 +44,33 @@ whole numbers in their digits without `.0`, a float's value in the fewest digits
 numbers in 15 significant digits, true and false as `1` and `0`, text without the characters XML 1.0 can't hold, and `&`
 `<` `>` `"` tab, line feed and carriage return escaped. Every other character is written as it is, in UTF-8.
 
-A reader must take any XML 1.0 (other writers may indent differently). Phazite keeps nothing it doesn't know: the song
+A reader must take any XML 1.0 (other writers may indent differently). Phazite reads the file with a reader of its own
+([`src/model/base/internal/XmlReader.h`](../src/model/base/internal/XmlReader.h)): XML 1.0's elements and attributes, the
+five named entities and character references, the declaration, comments and processing instructions skipped, text and
+CDATA between tags dropped, a document type declaration skipped with nothing in it expanded; UTF-8 (a byte-order mark
+skipped), or UTF-16 with its byte-order mark. It takes what Phazite always opened, though XML doesn't: a name of any
+letters, digits, `_`, `:`, `.`, `-` and characters past ASCII; `<` in a value; a tab or a line end in a value as it is (it
+is written back escaped); and NUL bytes after the song's element (what a power cut can leave at a file's end). A byte that
+isn't part of UTF-8, and a character reference to what is no character (`&#0;`, a surrogate, past U+10FFFF, or more
+digits than any character has), are read as U+FFFD; a reference may have any count of leading zeros; of an attribute
+given twice the first holds; a document type's comments and processing instructions are passed over whatever quotes they
+hold. Everything else that isn't well-formed XML is refused, each kind with its reason and its line:
+- a file that ends before what it began is closed, even inside its last end tag: a file cut short is damaged (Phazite
+  writes a file whole or not at all, and its backups, its autosave and its History are there for it);
+- a malformed tag: a value without its quotes, white space after `<`, a name missing, an attribute without `=`;
+- an end tag that closes another element than the one open;
+- an entity other than the five (`&AMP;` among them, and a document type's own, which nothing expands);
+- a character reference without its digits or its `;`;
+- anything after the song's element but white space, comments, processing instructions and NUL bytes;
+- no element at all;
+- an element at a 257th level, with an end tag of its own or none (`<A/>`): the loader's passes and the readers walk a
+  song level by level;
+- an element with more than 65,535 attributes as written (one given twice counted twice);
+- a file larger than 2 GB (2^31 − 1 bytes), as it is or once its bytes that aren't UTF-8 are made U+FFFD (three bytes
+  each) or its UTF-16 made UTF-8: the largest text whose every length and index the reader can hold;
+- a file the computer hasn't the memory to read now.
+
+Phazite keeps nothing it doesn't know: the song
 holds what this page names, as values in Phazite's own types, so a property or an element it doesn't know, anywhere in
 the file, goes as the song opens, with all it holds, and so does text between tags. Phazite writes a clip's properties
 only while they are set, so one another program wrote at its default (`offset="0"`, `name=""`) is gone at the next
@@ -202,9 +228,10 @@ state goes into a DAWproject as it is, since both hold its preset file.
 ## 7. A file that breaks the rules
 
 Phazite opens projects that others made, so it takes every project file as untrusted, its own included. A file that
-isn't XML, or whose element isn't `PHAZITE`, is refused with a reason. Any other is made consistent as it opens
-(`makeConsistent()`, in [`src/model/project/Project.cpp`](../src/model/project/Project.cpp)), with no undo step; a
-file Phazite wrote is consistent already and comes through unchanged:
+isn't XML (section 2), or whose element isn't `PHAZITE`, is refused with a reason. Any other is made consistent as it
+opens, by the loader's passes on what the reader read (`makeDocumentConsistent()`, in
+[`src/model/project/internal/SongLoader.h`](../src/model/project/internal/SongLoader.h)), before each part of the song
+is read into its values, with no undo step; a file Phazite wrote is consistent already and comes through unchanged:
 - **Places and kinds:** an element Phazite knows, where `Schema.h` doesn't put it, or a device or modulator of a type
   Phazite hasn't, is left out with all it holds (a clip anywhere but on a track: a folder or a return holds none); an element or a property of a type Phazite doesn't know goes as the song opens (section 2); a property that should be one of a set of words
   (a track's kind, a clip's) and isn't is left out, a track without a kind becoming a track or a folder; text between

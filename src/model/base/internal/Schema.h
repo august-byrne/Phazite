@@ -11,10 +11,12 @@
 // Each name is defined by its description (SchemaDescription.h): an element type (Element) with the elements it goes in, or
 // a property (Property<T>) with the elements it is on, the C++ type of its value, and what its comment says of it as facts
 // (its range, its words, its default, its kind, whether it counts as a change). The loader (model/project/internal/
-// Project.h: makeConsistent()), the consistency check (tests/SongCheck.h) and the rules below read the descriptions.
+// SongLoader.h: makeDocumentConsistent()), the consistency check (tests/SongCheck.h) and the rules below read the descriptions.
 #pragma once
 
 #include "model/base/Song.h"
+#include "model/base/internal/ElementView.h"
+#include "model/base/internal/Held.h"
 #include "model/base/internal/SchemaDescription.h"
 
 #include <algorithm>
@@ -81,7 +83,7 @@ inline constexpr double maxBeats = 1.0e6, maxSeconds = 1.0e7, moreThanZero = 1.0
 inline const Property<std::int64_t> nextID { "nextID", on (PHAZITE), Kind::state, uncounted };
 
 // On PHAZITE. Text, 16 lowercase hexadecimal digits (idNumberingDigits): the numbering the song's IDs are in, none until the
-// loader first gives them anew (renumberMark below; model/project/internal/Project.h: makeConsistent()), and then a stamp
+// loader first gives them anew (renumberMark below; model/project/internal/SongLoader.h: makeDocumentConsistent()), and then a stamp
 // it makes each time it does, from the song as it was given them (the first 16 digits of the SHA-256 of its project text
 // then), so that one file given its IDs anew gets one stamp at every opening, and two songs given them anew differently get
 // two. A version's song given its IDs anew as the store reads it (one saved in the session that crossed the mark) may get
@@ -641,6 +643,15 @@ bool isCounted (const juce::ValueTree&, const juce::Identifier& property);
 // events, which their parent's elements of that kind hold as a whole.
 juce::String getElementKey (const juce::ValueTree&);
 
+// A beat's key (a tempo's, a time signature's, a chord's, a key's): the beat as the song reads it, with six decimals, zero
+// positive, so that "4", "4.0" and "+4" are one key, and "0" and "-0" too. The one rule of the loader's "each once" and the
+// tempo map's and the chord lane's finds by key.
+juce::String getBeatKey (double beat);
+template <ElementView View>
+juce::String getElementKey (const View&);
+extern template juce::String getElementKey (const NodeView&);
+extern template juce::String getElementKey (const TreeView&);
+
 // Whether the order of an element among its parent's elements means something, and which order it is in: the same name
 // for the elements of one order ("chain" for a track's devices and containers, or a container's chain's devices, in the
 // order its sound goes through them; "chains" for a container's chains), and empty for those in no particular order (clips,
@@ -652,15 +663,16 @@ juce::String getOrderGroup (const juce::ValueTree&);
 // curve's and a modulation's device. What a copy gives anew and renames to match (giveNewIDs()), and so does a merge for
 // what the other branch added.
 bool holdsID (const juce::ValueTree&, const juce::Identifier& property);
+bool holdsID (const juce::Identifier& type, const juce::Identifier& property);
 
 // Where each element of a type Phazite knows goes, by its parent's type ("Child of" above), PHAZITE the song's own; and
 // whether Phazite knows a type: one it doesn't (a later build's, another tool's) is kept as it is, with everything in it
-// (model/project/internal/Project.h: makeConsistent()), and nothing reads it.
+// (model/project/internal/SongLoader.h: makeDocumentConsistent()), and nothing reads it.
 const std::map<juce::String, juce::StringArray>& getPlaces();
 bool isKnownType (const juce::Identifier&);
 
 // What every ID of the song's is below: one at or past it (a file from others can hold any number) is none the song can
-// count on from, and is given anew as the song loads (model/project/internal/Project.h: makeConsistent()).
+// count on from, and is given anew as the song loads (model/project/internal/SongLoader.h: makeDocumentConsistent()).
 inline constexpr std::uint64_t maxID = (std::uint64_t) 1 << 62;
 
 // Room to count on. A song whose largest ID (findLargestID()) or next ID reaches renumberMark, 3 * 2^60, 2^60 below
@@ -695,6 +707,7 @@ inline constexpr std::uint64_t maxID = (std::uint64_t) 1 << 62;
 inline constexpr std::uint64_t maxCountedID = maxID / 2;
 inline constexpr std::uint64_t renumberMark = maxID - ((std::uint64_t) 1 << 60);
 bool namesID (const juce::ValueTree&, const juce::Identifier& property);
+bool namesID (const juce::Identifier& type, const juce::Identifier& property);
 
 // How a version's pieces split a song (model/versions/internal/SongPieces.h), which a reader needn't know: the elements its
 // piece holds as pieces of their own (a track, the master, a clip, a device, a container, an automation curve), and those
@@ -859,7 +872,7 @@ inline const Property<juce::String> mergingCrossed { "crossed", on (MERGING), Ki
 // (versionsBase: the version's id, 64 lowercase hexadecimal digits), which its changes are worked out against; none before
 // the first version. They go wherever the song goes: its project file, its autosave and backups, the song left on a branch
 // and Local History; a version's own song holds neither (VersionHistory::saveVersion() leaves them out). Text of any other
-// form names nothing, and the loader leaves it out (model/project/internal/Project.h: makeConsistent()). No change to the
+// form names nothing, and the loader leaves it out (model/project/internal/SongLoader.h: makeDocumentConsistent()). No change to the
 // song (isUncountedProperty()): written without undo steps, but by Take the Newer Versions, which moves the song to newer
 // versions as one undo step whose Undo puts them back; a project whose song has no unsaved change has them written into its
 // file as they move (model/project/internal/Project.h). Names that point at nothing the Versions folder holds (a project
@@ -1000,7 +1013,7 @@ inline const Property<bool> clipMute { "mute", on (CLIP), byDefault (false), Kin
 // order), which an edit through one clip writes into each (model/arrangement/internal/AudioClips.h: shareTheSound()); each
 // keeps its own place (clipStart, its track), the part of the file it plays (clipFileStart, clipFileEnd), gain, fades, mute,
 // takes (clipTake) and name (Rename writes it into each, but a clip named as its track keeps none). As a song opens
-// (makeConsistent()), a group holds together: a clip of another kind than the group's first clip's (in the song's order), or
+// (makeDocumentConsistent()), a group holds together: a clip of another kind than the group's first clip's (in the song's order), or
 // whose notes and controllers' values (every property of each, in the same order), or, an audio clip, whose file, shared
 // values (each as read, its default where it has none) or warp markers differ from its, is made a clip of its own, its link
 // removed and what it holds kept; and a group left with one clip loses its link.
@@ -1285,11 +1298,15 @@ namespace phazite
 // (schema::holdsID()). Inside an element of a type Phazite doesn't know (schema::isKnownType()), which the song keeps as
 // it is, only those below schema::maxCountedID: counted, so that no ID the song gives equals one a later Phazite would
 // find in there; but one at or past it, which the loader can't give anew, never raises the song's count nor makes it give
-// its IDs anew. The one count of them: the song's (findNextID()), the loader's (makeConsistent()), and the rule below.
+// its IDs anew. The one count of them: the song's (findNextID()), the loader's (makeDocumentConsistent()), and the rule below.
 std::uint64_t findLargestID (const juce::ValueTree&, std::uint64_t below = schema::maxID);
+template <ElementView View>
+std::uint64_t findLargestID (const View&, std::uint64_t below = schema::maxID);
+extern template std::uint64_t findLargestID (const NodeView&, std::uint64_t);
+extern template std::uint64_t findLargestID (const TreeView&, std::uint64_t);
 
 // Whether a song is given its IDs at or past schema::maxCountedID anew as it loads: the largest ID it counts
-// (findLargestID()), or its next ID, at or past schema::renumberMark. The loader (makeConsistent()) and the versions,
+// (findLargestID()), or its next ID, at or past schema::renumberMark. The loader (makeDocumentConsistent()) and the versions,
 // which refuse a commit whose song's IDs are given anew (model/versions/SongPieces.cpp), ask this one rule.
 bool mustGiveIDsAnew (const juce::ValueTree& song);
 bool mustGiveIDsAnew (std::uint64_t largestID, std::uint64_t nextID);
@@ -1307,14 +1324,8 @@ bool areNumberedAlike (const Song& song, const juce::ValueTree& other);
 std::uint64_t findNextID (const juce::ValueTree& song);
 std::uint64_t findNextID (const Song&);
 
-// Brings the song's count there (findNextID()). As a project saves; and a file's song's tree's count as the song is made of it
-// (model/project/internal/Project.h: makeSong()), before it is read.
+// Brings the song's count there (findNextID()), as a project saves.
 void countIDs (Song&);
-void countIDsIn (juce::ValueTree& song);
-
-// A new ID of a song's tree's count (nextID, from 1, as Song::makeID() gives one), the count moved on past it: what the loader
-// gives an item of a file's song before the song is made of it (model/project/internal/Project.h: makeConsistent()).
-std::uint64_t makeIDIn (juce::ValueTree& song);
 
 // The song's count of IDs (nextID), as Song::makeID() goes on from it and a whole copy writes it: the ID it gives next where
 // no ID it holds is past it (findNextID() counts those too). From 1.
@@ -1344,5 +1355,6 @@ CopiedIDs giveNewIDs (Song&, juce::ValueTree& copy);
 // An ID as a property holds or names it (schema::holdsID(), namesID()), and another written as that one was: a device that
 // a lane, a curve or a modulation names is text ("1042"), the other IDs numbers.
 std::uint64_t readID (const juce::var&);
+std::uint64_t readID (const Held&);
 juce::var writeIDLike (const juce::var& old, std::uint64_t id);
 } // namespace phazite

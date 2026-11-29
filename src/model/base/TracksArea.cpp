@@ -39,9 +39,9 @@ namespace
     }
 
     // An ID as the song holds it (readHeldTrack()): none for one it can't count on from.
-    std::uint64_t readHeldIDOf (const juce::var& held)
+    std::uint64_t readHeldIDOf (const Held& held)
     {
-        const auto id = readID (held);
+        const auto id = held.id();
         return id > 0 && id < schema::maxID ? id : 0;
     }
 
@@ -49,11 +49,13 @@ namespace
     // The tracks of a list (a track list, a folder) read as the song holds them, each folder before the tracks in it, each
     // element counted (countTrackElementsWalked()): one whose ID the song can't count on, or that `take` refuses (of an ID
     // read already, its folder refused), left out with the tracks in it.
-    using Take = std::function<bool (const juce::ValueTree& element, TrackValue value)>;
+    template <ElementView View>
+    using Take = std::function<bool (const View& element, TrackValue value)>;
 
-    void readTracksIn (const juce::ValueTree& list, const Take& take)
+    template <ElementView View>
+    void readTracksIn (const View& list, const Take<View>& take)
     {
-        for (const auto& child : list)
+        for (const auto child : list)
         {
             if (! child.hasType (schema::TRACK))
                 continue;
@@ -72,24 +74,25 @@ namespace
     }
 
     // A song's tracks, read once from its tree (readHeldTracks()), as the song is made of its state.
-    SongTracks readHeldAll (const juce::ValueTree& song)
+    template <ElementView View>
+    SongTracks readHeldAll (const View& song)
     {
         SongTracks tracks;
 
-        readTracksIn (song.getChildWithName (schema::TRACKS),
-                      [&tracks] (const juce::ValueTree&, TrackValue value)
-                      {
-                          if (tracks.tracks.find (value.id.getRaw()) != nullptr)
-                              return false;
+        readTracksIn<View> (song.getChildWithName (schema::TRACKS),
+                            [&tracks] (const View&, TrackValue value)
+                            {
+                                if (tracks.tracks.find (value.id.getRaw()) != nullptr)
+                                    return false;
 
-                          auto next = withTrack (tracks, std::move (value));
+                                auto next = withTrack (tracks, std::move (value));
 
-                          if (next.isSameAs (tracks))
-                              return false; // refused: its folder isn't one
+                                if (next.isSameAs (tracks))
+                                    return false; // refused: its folder isn't one
 
-                          tracks = std::move (next);
-                          return true;
-                      });
+                                tracks = std::move (next);
+                                return true;
+                            });
 
         if (const auto master = song.getChildWithName (schema::MASTER); master.isValid())
             if (auto value = readHeldTrack (master))
@@ -100,13 +103,14 @@ namespace
 
     // Each TRACK an element is or holds (a folder's tracks, the track list's), and the MASTER, in the tree's order, a folder
     // before the tracks in it: what the switches and the view are read from.
-    void forEachChannelIn (const juce::ValueTree& element, const std::function<void (juce::ValueTree)>& each)
+    template <ElementView View>
+    void forEachChannelIn (const View& element, const std::function<void (const View&)>& each)
     {
         if (element.hasType (schema::TRACK) || element.hasType (schema::MASTER))
             each (element);
 
         if (element.hasType (schema::TRACK) || element.hasType (schema::TRACKS))
-            for (const auto& child : element)
+            for (const auto child : element)
                 if (child.hasType (schema::TRACK))
                     forEachChannelIn (child, each);
     }
@@ -114,7 +118,8 @@ namespace
     // What an element of a channel holds of the switches and the view, read as the song holds them into the values given (a
     // TRACK's under its ID, the MASTER's under 0 and the master's row): the element is what the track holds, so its entries
     // replace those the values hold of its key. Nothing for a TRACK whose ID the song can't count on.
-    void readLeavesOf (const juce::ValueTree& element, TrackSwitches& switches, TracksOutside& outside)
+    template <ElementView View>
+    void readLeavesOf (const View& element, TrackSwitches& switches, TracksOutside& outside)
     {
         readHeldSwitchesOf (element, switches);
 
@@ -545,29 +550,35 @@ void SongValues::TracksViewTeller::outsideValueChanged (const TracksOutside& bef
 }
 
 //==============================================================================
-void readHeldTrackLeavesIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldTrackLeavesIn (const View& song, SongState& into)
 {
     // Every TRACK of the song's track list (a folder's tracks too) and the MASTER, each read as the song holds it (the first
     // of an ID, as the loader leaves each once), into the switches and the view.
     auto switches = into.trackSwitches;
     auto outside = into.tracksOutside;
 
-    for (const auto& child : song)
+    for (const auto child : song)
         if (child.hasType (schema::TRACKS) || child.hasType (schema::MASTER))
-            forEachChannelIn (child, [&switches, &outside] (juce::ValueTree element) { readLeavesOf (element, switches, outside); });
+            forEachChannelIn<View> (child, [&switches, &outside] (const View& element) { readLeavesOf (element, switches, outside); });
 
     into.trackSwitches = std::move (switches);
     into.tracksOutside = std::move (outside);
 }
 
-void readHeldTracksIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldTracksIn (const View& song, SongState& into)
 {
-    // The song's tracks, each read once as the song holds it (what the loader left of each is what the song holds of it:
-    // TracksValue.h, keepTrackAsHeld()).
+    // The song's tracks, each read once as the song holds it (TracksValue.h: readHeldTrack(), the one rule).
     auto held = readHeldAll (song);
     jassert (holdsItsLists (held));
     into.tracks = std::move (held);
 }
+
+template void readHeldTrackLeavesIn (const NodeView&, SongState&);
+template void readHeldTrackLeavesIn (const TreeView&, SongState&);
+template void readHeldTracksIn (const NodeView&, SongState&);
+template void readHeldTracksIn (const TreeView&, SongState&);
 
 //==============================================================================
 bool SongValues::setSwitches (Song& song, TrackSwitches next)
@@ -611,38 +622,6 @@ bool SongValues::setTracksOutside (TracksOutside next)
 }
 
 //==============================================================================
-bool leadsToTracks (const juce::ValueTree& parent, const juce::ValueTree& child)
-{
-    return parent.hasType (schema::PHAZITE) && (child.hasType (schema::TRACKS) || child.hasType (schema::MASTER));
-}
-
-void writeTrackLeavesIn (juce::ValueTree& element, const SongState& kept)
-{
-    // Its switches (its ID's entries; the master's mode under 0), then its view: its properties, and its LANES after the
-    // children it holds now (its clips, its devices, a folder's tracks), before what the areas after it write (its modulators
-    // and macros, its sends).
-    if (element.hasType (schema::MASTER))
-    {
-        writeSwitchesInto (element, kept.trackSwitches);
-        writeViewInto (element, kept.tracksOutside.master);
-        return;
-    }
-
-    if (! element.hasType (schema::TRACK))
-        return;
-
-    // Its entries looked up by its ID as the one-field reader reads it (no text made of it): written only where it has one.
-    const auto id = readTrackElementID (element).getRaw();
-    const auto& switches = kept.trackSwitches;
-
-    if (switches.mutes.find (id) != nullptr || switches.solos.find (id) != nullptr || switches.frozen.find (id) != nullptr
-        || switches.modes.find (id) != nullptr)
-        writeSwitchesInto (element, switches);
-
-    if (const auto* view = kept.tracksOutside.tracks.find (id))
-        writeViewInto (element, *view);
-}
-
 //==============================================================================
 bool holdSameTracks (const SongState& a, const SongState& b)
 {
@@ -680,7 +659,7 @@ bool holdSameTrackList (const SongState& a, const SongState& b, TrackID folder)
 //==============================================================================
 SongTracks readHeldTracks (const juce::ValueTree& song)
 {
-    return readHeldAll (song);
+    return readHeldAll (TreeView (song));
 }
 
 std::uint64_t countTrackElementsWalked() noexcept

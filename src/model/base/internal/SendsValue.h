@@ -3,10 +3,10 @@
 // (SongSends) with the helpers that alone write it, and the conversion between a SEND element and the value (Schema.h). The
 // song holds its sends in an area of its values (SongValues.h: sends; SendsArea.h): the sends'
 // code (model/mixer/internal/Mixer.h: getSendValue(), getSendValues(), getSendTrack(), and the writers) reads and sets the
-// area. What still names SEND: this conversion, which the loader (model/project/Project.cpp: keepSendAsHeld()), the song made
-// of its state (SendsArea.h), whole state (writeSendsIn()), the versions' pass and a merge's choice read and write
-// a send's element with; the versions' difference and merge, which compare whole copies (model/versions/SongDiff.cpp,
-// SongMerge.cpp); and the readers below of a file's tree (the loader's) and the tests'.
+// area. What still names SEND: this conversion, which the song's making (SendsArea.h: readHeldSendsIn()), whole state
+// (WholeState.cpp: writeSend()), the versions' pass and a merge's choice read and write a send's element with; the
+// versions' difference and merge, which compare whole copies (model/versions/SongDiff.cpp, SongMerge.cpp); and the readers
+// below of a file's elements (the loader's: model/project/internal/SongLoader.h) and the tests'.
 //
 // Its own header, beside SongValues.h and the other areas' (one header for each area's values). The song's reader of whether
 // it holds a send is here, in the model's base, rather than with the sends' code, because the selection (Selection.h), which
@@ -15,6 +15,8 @@
 #pragma once
 
 #include "model/base/IDs.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
@@ -91,7 +93,15 @@ bool holdsItsLists (const SongSends&);
 // finite number); before its fader where its element says so. A property Phazite doesn't know is no part of it. Its track is
 // the one given (the TRACK its element is on). What the tests read
 // a send by.
-SendValue readSendValue (const juce::ValueTree& sendElement, TrackID from);
+template <ElementView View>
+SendValue readSendValue (const View& sendElement, TrackID from);
+extern template SendValue readSendValue (const NodeView&, TrackID);
+extern template SendValue readSendValue (const TreeView&, TrackID);
+
+inline SendValue readSendValue (const juce::ValueTree& sendElement, TrackID from)
+{
+    return readSendValue (TreeView (sendElement), from);
+}
 
 // How many sends were read into values (readSendValue(), which every reader below reads each send with) since Phazite
 // started, on any thread: for the test that a tick of a send's level control reads none from an element (tests/
@@ -114,15 +124,29 @@ float keepSendLevel (float decibels);
 // (what the song takes in as it is made of its state, a version's sends and a merge's choice): as readSendValue()
 // reads it, its level kept by keepSendLevel(); none for an element that is no SEND, and for one without an ID the song can
 // count on from (0, or at or past schema::maxID), which no send holds.
-std::optional<SendValue> readHeldSend (const juce::ValueTree& sendElement, TrackID from);
+template <ElementView View>
+std::optional<SendValue> readHeldSend (const View& sendElement, TrackID from);
+extern template std::optional<SendValue> readHeldSend (const NodeView&, TrackID);
+extern template std::optional<SendValue> readHeldSend (const TreeView&, TrackID);
 
-// A send as a SEND element, as the sends' code writes one (whole state: SendsArea.h, writeSendsIn()): its ID and its return
+inline std::optional<SendValue> readHeldSend (const juce::ValueTree& sendElement, TrackID from)
+{
+    return readHeldSend (TreeView (sendElement), from);
+}
+
+// A send as a SEND element, as the sends' code writes one (whole state: WholeState.cpp, writeSend()): its ID and its return
 // always, as numbers; its level while it isn't 0 dB, the float it is (written as the fewest digits that read back as it:
 // what setSendLevel() keeps, to a ten-thousandth, writes the same text again); and preFader only while it sends before the
 // fader. Nothing else: no other property, no child. Its track is where the element goes.
 juce::ValueTree writeSendElement (const SendValue&);
 
-// The one rule for a SEND as the song holds it, the loader's (model/project/internal/Project.h: makeConsistent()) and the
+// The same into any sink (ElementSink.h).
+template <ElementSink Sink>
+void writeSend (Sink&, const SendValue&);
+extern template void writeSend (TextSink&, const SendValue&);
+extern template void writeSend (TreeSink&, const SendValue&);
+
+// The one rule for a SEND as the song holds it, the loader's (model/project/internal/SongLoader.h: makeDocumentConsistent()) and the
 // held reader's: the element made what writeSendElement() writes of what readHeldSend() reads of it (each property the writer
 // writes as its text, none it leaves out: a level of 0, a preFader of false; no property Phazite doesn't know, no child), so
 // that a song made of the state of a file the loader made consistent takes in what the file holds unchanged (SendsArea.h, which
@@ -145,24 +169,47 @@ std::optional<SendValue> findTrackSend (const juce::ValueTree& trackElement, Dev
 // hides none (the loader gives every track one). What readSendsValue() reads the song's sends from, and what the song made
 // of its state takes them in by (SendsArea.h), so that the two read the same tree the same way. A walk of the tracks' children,
 // reading each SEND's ID alone.
+template <ElementView View>
 struct HeldSendElement
 {
     DeviceID id {};
-    juce::ValueTree element {};
+    View element {};
 };
 
-void forEachTrackHeldSends (
-    const juce::ValueTree& song,
-    const std::function<void (const juce::ValueTree& track, TrackID from, const std::vector<HeldSendElement>& sends)>&);
+template <ElementView View>
+void forEachTrackHeldSends (const View& song,
+                            const std::function<void (const View& track, TrackID from, const std::vector<HeldSendElement<View>>& sends)>&);
+extern template void
+    forEachTrackHeldSends (const NodeView&,
+                           const std::function<void (const NodeView&, TrackID, const std::vector<HeldSendElement<NodeView>>&)>&);
+extern template void
+    forEachTrackHeldSends (const TreeView&,
+                           const std::function<void (const TreeView&, TrackID, const std::vector<HeldSendElement<TreeView>>&)>&);
 
 // A SEND element's ID as the song's sends are read by (forEachTrackHeldSends()): none for one the song holds no send by.
-DeviceID readHeldSendID (const juce::ValueTree& sendElement);
+template <ElementView View>
+DeviceID readHeldSendID (const View& sendElement);
+extern template DeviceID readHeldSendID (const NodeView&);
+extern template DeviceID readHeldSendID (const TreeView&);
+
+inline DeviceID readHeldSendID (const juce::ValueTree& sendElement)
+{
+    return readHeldSendID (TreeView (sendElement));
+}
 
 // Every send of a song read from its tree (a PHAZITE element, or a whole copy of one): each TRACK's in the track list,
 // a folder's before those of the tracks in it, each in its element's order, as the song holds them (readHeldSend()), one of
 // each ID (of two, the first stays), none of a track without an ID (forEachTrackHeldSends()). For a pass over the song's
 // sends.
-SongSends readSendsValue (const juce::ValueTree& song);
+template <ElementView View>
+SongSends readSendsValue (const View& song);
+extern template SongSends readSendsValue (const NodeView&);
+extern template SongSends readSendsValue (const TreeView&);
+
+inline SongSends readSendsValue (const juce::ValueTree& song)
+{
+    return readSendsValue (TreeView (song));
+}
 
 // The song's sends whole, cheap to copy: the area's value (SongValues.h: sends). For a pass over every send, not for one
 // track's (Mixer.h: getSendValues()).

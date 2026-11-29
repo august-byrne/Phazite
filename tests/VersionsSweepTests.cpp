@@ -11,6 +11,7 @@
 #include "TestDeviceValues.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"
+#include "TestSongTrees.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/WholeFile.h"

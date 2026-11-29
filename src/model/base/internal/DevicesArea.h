@@ -55,19 +55,13 @@ DevicePlace makeContainerPlace (const DevicePlace& channel, DeviceID container, 
 // container's CHAINs in their order, each with its DEVICEs in theirs): without what the other areas write into it (the store's,
 // a window's place, a container's macros), which a whole copy of it writes (WholeState.h: writeDeviceTree()). An invalid
 // tree for an ID the value hasn't.
-juce::ValueTree writeDeviceWhole (const SongDevices&, DeviceID);
 
-// The devices' part of whole state (WholeState.cpp: writeIn()): whether a child of an element in a copy of the song leads to a
-// channel (the master, from the song's element down: whole state writes each TRACK itself, WholeState.cpp: writeTracksIn(),
-// asking each area of each); and a copy's TRACK or MASTER given its devices and containers from the values kept (a track's by
-// its ID, the master's under 0), in their list's order, each with what it holds (writeDeviceWhole()), right after its clips
-// (which the clips' part writes first among its children) and before its other children. Nothing for another element.
-bool leadsToDevices (const juce::ValueTree& parent, const juce::ValueTree& child);
-void writeDevicesIn (juce::ValueTree& element, const SongState&);
-
-// The devices' reader of a song's tree (SongState.h: readSongTree(), a line of it): every device, container and chain of its
+// The devices' reader of a song's elements (SongState.h: readSongElements(), a line of it): every device, container and chain of its
 // channels into the state, as the song holds them; no tree changed. Any thread.
-void readHeldDevicesIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldDevicesIn (const View& song, SongState&);
+extern template void readHeldDevicesIn (const NodeView&, SongState&);
+extern template void readHeldDevicesIn (const TreeView&, SongState&);
 
 // The devices' part of the comparison of two states (WholeState.h: holdSameChannels()): a channel's devices and containers (a
 // track's, the master's: makeChannelPlace()), the same in the same order, each the same value with what it holds (a container's

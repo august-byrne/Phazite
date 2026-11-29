@@ -15,6 +15,7 @@
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Grid.h"
@@ -461,7 +462,7 @@ TEST_CASE ("Song state: a chord lane placed with nothing on it is told to what f
 TEST_CASE ("Song state: a version read in part with a lane that names no parameter gives a song that holds together")
 {
     // A lane names a parameter, always (Schema.h: laneParameter): the loader drops one without, in a song read in part too
-    // (Project.cpp: makeConsistent()), and the song's reader of a row holds none (TracksOutside.h: readHeldLane()).
+    // (SongLoader.h: makeDocumentConsistent()), and the song's reader of a row holds none (TracksOutside.h: readHeldLane()).
     namespace schema = phazite::schema;
     TestSong s;
     auto& song = *phazite::findSong (s.context);

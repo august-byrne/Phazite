@@ -13,27 +13,30 @@ namespace phazite
 {
 namespace
 {
-    TrackID getTrackIDOf (const juce::ValueTree& track)
+    template <ElementView View>
+    TrackID getTrackIDOf (const View& track)
     {
-        return track.hasType (schema::TRACK) ? TrackID::fromRaw ((std::uint64_t) (juce::int64) track[schema::trackID]) : TrackID();
+        return track.hasType (schema::TRACK) ? TrackID::fromRaw ((std::uint64_t) track[schema::trackID].wholeLarge()) : TrackID();
     }
 
     // Whether a track's element holds clips: a track's, not a folder's or a return's (Schema.h: trackKind).
-    bool holdsClips (const juce::ValueTree& track)
+    template <ElementView View>
+    bool holdsClips (const View& track)
     {
-        const auto kind = track[schema::trackKind].toString();
-        return track.hasType (schema::TRACK) && kind != schema::trackIsFolder && kind != schema::trackIsReturn;
+        const auto kind = track[schema::trackKind];
+        return track.hasType (schema::TRACK) && ! kind.equalsText (schema::trackIsFolder) && ! kind.equalsText (schema::trackIsReturn);
     }
 
     // The tracks an element added to the song or taken out of it holds: itself, if a track; a folder's tracks; the track
     // list's. Only tracks hold clips (Schema.h).
-    void collectTracks (const juce::ValueTree& element, std::vector<juce::ValueTree>& tracks)
+    template <ElementView View>
+    void collectTracks (const View& element, std::vector<View>& tracks)
     {
         if (element.hasType (schema::TRACK))
             tracks.push_back (element);
 
         if (element.hasType (schema::TRACK) || element.hasType (schema::TRACKS))
-            for (const auto& child : element)
+            for (const auto child : element)
                 if (child.hasType (schema::TRACK))
                     collectTracks (child, tracks);
     }
@@ -62,7 +65,8 @@ namespace
     // on its track, at a place in its list; and a MIDI clip's notes, those of the alias group it joins where another clip of
     // it holds some, else its own (NotesArea.h: takeClipNotes()). An ID the area holds already is the same clip again, which
     // this one replaces: a move.
-    void takeClip (SongClips& clips, NotesByClip& notes, const juce::ValueTree& element, TrackID track, int index)
+    template <ElementView View>
+    void takeClip (SongClips& clips, NotesByClip& notes, const View& element, TrackID track, int index)
     {
         auto value = keepWithinClip (readClipValue (element));
         value.track = track;
@@ -151,24 +155,28 @@ void SongValues::ClipsTeller::valueAreaChanged (const SongClips& before, const S
 }
 
 //==============================================================================
-void readHeldClipsIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldClipsIn (const View& song, SongState& into)
 {
-    // Every CLIP of the tree the loader made consistent, into the clips and the notes: each track's in their order, the clips
-    // of an alias group sharing the first's notes and, audio clips, its sound (the loader made them hold the same:
-    // Project.cpp, makeConsistent()), each kept within what a clip holds (takeClip()). One on a folder or a return, which holds
-    // no clips, and one anywhere else, no clip of the song's.
-    std::vector<juce::ValueTree> tracks;
+    // Every CLIP of the elements the loader made consistent, into the clips and the notes: each track's in their order, the
+    // clips of an alias group sharing the first's notes and, audio clips, its sound (the loader made them hold the same:
+    // SongLoader.h: makeDocumentConsistent()), each kept within what a clip holds (takeClip()). One on a folder or a return,
+    // which holds no clips, and one anywhere else, no clip of the song's.
+    std::vector<View> tracks;
     collectTracks (song.getChildWithName (schema::TRACKS), tracks);
 
     for (const auto& track : tracks)
     {
         const auto id = getTrackIDOf (track);
 
-        for (const auto& element : track)
+        for (const auto element : track)
             if (element.hasType (schema::CLIP) && holdsClips (track))
                 takeClip (into.clips, into.notes, element, id, -1);
     }
 }
+
+template void readHeldClipsIn (const NodeView&, SongState&);
+template void readHeldClipsIn (const TreeView&, SongState&);
 
 //==============================================================================
 void SongValues::setAll (Song& song, SongClips next)
@@ -277,23 +285,6 @@ void SongValues::eraseClips (Song& song, const std::vector<ClipID>& gone)
 }
 
 //==============================================================================
-void writeClipsIn (juce::ValueTree& element, const SongState& kept)
-{
-    if (! element.hasType (schema::TRACK))
-        return;
-
-    const auto track = (std::uint64_t) (juce::int64) element[schema::trackID];
-
-    if (const auto* list = kept.clips.tracks.find (track))
-    {
-        int place = 0;
-
-        for (const auto id : *list)
-            if (const auto* clip = kept.clips.find (id))
-                element.addChild (writeClipElement (*clip, kept.notes.find (id)), place++, nullptr);
-    }
-}
-
 bool holdSameClip (const SongState& a, const SongState& b, ClipID clip)
 {
     const auto* first = a.clips.find (clip);

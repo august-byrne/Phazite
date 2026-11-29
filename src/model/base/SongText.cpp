@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongText.h"
+#include "internal/ElementSink.h"
 #include "internal/SchemaDescription.h"
 
 #include <algorithm>
@@ -17,10 +18,11 @@ namespace phazite
 {
 namespace
 {
-    // What XML 1.0 can't hold, not even as a character reference.
+    // What XML 1.0 can't hold, not even as a character reference: a control character but a tab and line ends, a surrogate
+    // (which a juce::String can hold alone, and the reader would read as U+FFFD), U+FFFE and U+FFFF.
     bool isForbiddenInXml (juce::juce_wchar c) noexcept
     {
-        return (c < 0x20 && c != 0x09 && c != 0x0a && c != 0x0d) || c == 0xfffe || c == 0xffff;
+        return (c < 0x20 && c != 0x09 && c != 0x0a && c != 0x0d) || (c >= 0xd800 && c <= 0xdfff) || c == 0xfffe || c == 0xffff;
     }
 
     juce::String withoutForbidden (const juce::String& text)
@@ -51,29 +53,30 @@ namespace
         return false;
     }
 
-    // A number's text, into a buffer of the caller's (no String made: isSameValue() compares many).
-    using NumberText = std::array<char, 48>;
+} // namespace
 
-    std::string_view writeNumber (double number, NumberText& text)
-    {
-        if (! std::isfinite (number))
-            return std::isnan (number) ? "nan" : (number > 0 ? "inf" : "-inf");
+std::string_view writeNumber (double number, NumberText& text)
+{
+    if (! std::isfinite (number))
+        return std::isnan (number) ? "nan" : (number > 0 ? "inf" : "-inf");
 
-        const auto begin = text.data(), end = text.data() + text.size();
+    const auto begin = text.data(), end = text.data() + text.size();
 
-        // A whole number in its digits (as far as a double holds whole numbers exactly).
-        if (juce::exactlyEqual (number, std::trunc (number)) && std::abs (number) < 1.0e15)
-            return { begin, (size_t) (std::to_chars (begin, end, (juce::int64) number).ptr - begin) };
+    // A whole number in its digits (as far as a double holds whole numbers exactly).
+    if (juce::exactlyEqual (number, std::trunc (number)) && std::abs (number) < 1.0e15)
+        return { begin, (size_t) (std::to_chars (begin, end, (juce::int64) number).ptr - begin) };
 
-        // A float's value in the fewest digits that read back as that float; any other in 15 significant digits, as C's
-        // "%.15g" writes it, so that what arithmetic leaves past them ("8.000000000000004") is no change.
-        const auto isFloats =
-            std::abs (number) <= (double) std::numeric_limits<float>::max() && juce::exactlyEqual ((double) (float) number, number);
-        const auto written =
-            isFloats ? std::to_chars (begin, end, (float) number) : std::to_chars (begin, end, number, std::chars_format::general, 15);
-        return { begin, (size_t) (written.ptr - begin) };
-    }
+    // A float's value in the fewest digits that read back as that float; any other in 15 significant digits, as C's
+    // "%.15g" writes it, so that what arithmetic leaves past them ("8.000000000000004") is no change.
+    const auto isFloats =
+        std::abs (number) <= (double) std::numeric_limits<float>::max() && juce::exactlyEqual ((double) (float) number, number);
+    const auto written =
+        isFloats ? std::to_chars (begin, end, (float) number) : std::to_chars (begin, end, number, std::chars_format::general, 15);
+    return { begin, (size_t) (written.ptr - begin) };
+}
 
+namespace
+{
     // The text writeValue() writes for a switch or a number, into a buffer of the caller's; nothing for any other value.
     std::optional<std::string_view> writeNumberOrSwitch (const juce::var& value, NumberText& text)
     {
@@ -90,62 +93,6 @@ namespace
         return std::nullopt;
     }
 
-    void writeSpaces (juce::OutputStream& out, int count)
-    {
-        for (int i = 0; i < count; ++i)
-            out.writeByte (' ');
-    }
-
-    void writeIndented (juce::OutputStream& out, const juce::ValueTree& element, int indent)
-    {
-        auto properties = getPropertyTexts (element);
-        sortByName (properties);
-
-        const auto type = element.getType().toString();
-        writeSpaces (out, indent);
-        out << '<' << type;
-
-        // Each property on its line: the first beside the type, the others under it.
-        for (size_t i = 0; i < properties.size(); ++i)
-        {
-            if (i == 0)
-            {
-                out << ' ';
-            }
-            else
-            {
-                out << '\n';
-                writeSpaces (out, indent + 1 + type.length() + 1);
-            }
-
-            out << properties[i].first << "=\"";
-            writeEscaped (out, properties[i].second);
-            out << '"';
-        }
-
-        if (element.getNumChildren() == 0)
-        {
-            out << "/>\n";
-            return;
-        }
-
-        out << ">\n";
-
-        for (const auto& child : element)
-            writeIndented (out, child, indent + 2);
-
-        writeSpaces (out, indent);
-        out << "</" << type << ">\n";
-    }
-
-    // The text between an element's tags taken out, at every depth (readTextElement()).
-    void removeText (juce::XmlElement& element)
-    {
-        element.deleteAllTextElements();
-
-        for (auto* child : element.getChildIterator())
-            removeText (*child);
-    }
 } // namespace
 
 juce::String writeValue (const juce::var& value)
@@ -195,8 +142,13 @@ std::optional<double> readValueNumber (const juce::var& value)
 
 double readDescribed (const juce::var& held, const schema::PropertyDescription& property)
 {
+    return readDescribed (Held::ofVar (held), property);
+}
+
+double readDescribed (const Held& held, const schema::PropertyDescription& property)
+{
     const auto& range = property.getRange();
-    const auto number = readValueNumber (held);
+    const auto number = held.number();
 
     if (! number.has_value() || ! std::isfinite (*number))
         return range.has_value() ? range->fallback.value_or (0.0) : 0.0;
@@ -209,10 +161,26 @@ double readDescribed (const juce::ValueTree& element, const schema::PropertyDesc
     return readDescribed (element[property], property);
 }
 
+double keepRanged (double number, const schema::Range& range)
+{
+    auto kept = juce::jlimit (range.low, range.high, range.whole ? std::round (number) : number);
+
+    if (range.powersOfTwo)
+        kept = std::exp2 (std::round (std::log2 (kept)));
+
+    return juce::exactlyEqual (kept, 0.0) ? 0.0 : kept; // no value read is -0
+}
+
+bool isOutsideRange (double number, const schema::Range& range)
+{
+    const auto kept = range.whole ? std::round (number) : number;
+    return kept < range.low || kept > range.high;
+}
+
 double keepDescribed (double number, const schema::PropertyDescription& property)
 {
     const auto& range = property.getRange();
-    return range.has_value() ? juce::jlimit (range->low, range->high, number) : number;
+    return range.has_value() ? keepRanged (number, *range) : number;
 }
 
 BeatPosition keepDescribed (BeatPosition beat, const schema::PropertyDescription& property)
@@ -270,6 +238,37 @@ bool isSameValue (const juce::var& a, const juce::var& b)
     }
 
     return writeValue (a) == writeValue (b);
+}
+
+bool isSameValue (const Held& a, const juce::var& b)
+{
+    // A file's text and a number, compared without a String made of the text, by isSameValue()'s rule: the text's bytes as
+    // they are against the number's, unless the text holds what writeValue() leaves out.
+    std::optional<std::string> buffer;
+    NumberText number;
+
+    if (const auto text = a.unescaped (buffer), written = writeNumberOrSwitch (b, number); text.has_value() && written.has_value())
+    {
+        const auto holdsForbiddenBytes = [] (std::string_view bytes)
+        {
+            for (size_t i = 0; i < bytes.size(); ++i)
+            {
+                const auto c = (unsigned char) bytes[i];
+
+                if ((c < 0x20 && c != 0x09 && c != 0x0a && c != 0x0d)
+                    || (c == 0xef && i + 2 < bytes.size() && (unsigned char) bytes[i + 1] == 0xbf
+                        && ((unsigned char) bytes[i + 2] & 0xfe) == 0xbe))
+                    return true;
+            }
+
+            return false;
+        };
+
+        if (! holdsForbiddenBytes (*text))
+            return *text == *written;
+    }
+
+    return isSameValue (a.toVar(), b);
 }
 
 juce::String writeBytes (const juce::MemoryBlock& bytes)
@@ -363,13 +362,7 @@ void writeStartTag (juce::OutputStream& out, const juce::String& type, const Pro
 
 void writeProjectText (juce::OutputStream& out, const juce::ValueTree& element)
 {
-    out << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\n";
-    writeIndented (out, element, 0);
+    writeProjectText (out, TreeView (element));
 }
 
-juce::ValueTree readTextElement (juce::XmlElement& xml)
-{
-    removeText (xml);
-    return juce::ValueTree::fromXml (xml);
-}
 } // namespace phazite

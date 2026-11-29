@@ -86,7 +86,8 @@ ParameterRef readMidiLinkParameter (const Song& song, const MidiLinkEntry& link)
     return { device, link.parameter };
 }
 
-ParameterRef readMidiLinkParameterIn (const juce::ValueTree& song, const juce::ValueTree& link)
+template <ElementView View>
+ParameterRef readMidiLinkParameterIn (const View& song, const View& link)
 {
     // As readMidiLinkParameter() reads one, the macro found by its element of the ID in the tree given.
     const auto entry = readMidiLinkEntry (link);
@@ -98,6 +99,8 @@ ParameterRef readMidiLinkParameterIn (const juce::ValueTree& song, const juce::V
 
     return { device, entry.parameter };
 }
+
+template ParameterRef readMidiLinkParameterIn (const NodeView&, const NodeView&);
 
 std::vector<MidiLink> getMidiLinks (const Song& song)
 {
@@ -164,33 +167,6 @@ void forgetMidiLinksOfTheGone (Song& song, const std::set<std::uint64_t>& items)
 {
     setLinks (song, keepOneLinkEach (without (getMidiLinksValue (song),
                                               [&items] (const MidiLinkEntry& link) { return ! items.contains (link.device); })));
-}
-
-void keepOneMidiLinkEach (juce::ValueTree links)
-{
-    // The rule the song's value keeps (MidiLinksValue.h: keepOneLinkEach()), on a file's MIDILINKS as the loader reads it before
-    // anything else does: those the rule keeps are those it reads, in their order, less those it lets go (a link equal to one
-    // kept before it went: so each kept is the first element alike that is left).
-    const auto kept = keepOneLinkEach (readMidiLinksValue (links));
-    size_t next = 0;
-
-    for (int i = 0; i < links.getNumChildren();)
-    {
-        if (const auto link = links.getChild (i); link.hasType (schema::MIDILINK))
-        {
-            if (next < kept.links.size() && readMidiLinkEntry (link) == kept.links[next])
-            {
-                ++next;
-            }
-            else
-            {
-                links.removeChild (i, nullptr);
-                continue;
-            }
-        }
-
-        ++i;
-    }
 }
 
 bool makeMidiLinksAs (Song& song, const juce::ValueTree& links)

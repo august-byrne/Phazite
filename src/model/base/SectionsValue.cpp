@@ -25,9 +25,9 @@ namespace
 
     // A section's energy as the song holds it: its number as the song reads one, within 0 to 1; its description's default
     // where it has none, or what it has is no finite number (the loader takes that away: model/project/internal/Project.h).
-    float readHeldEnergy (const juce::var& held)
+    float readHeldEnergy (const Held& held)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
         const auto& fallback = schema::sectionEnergy.getDefault();
 
         if (! number.has_value() || ! std::isfinite (*number))
@@ -70,41 +70,48 @@ bool holdsSection (const Song& song, SectionID id)
     return false;
 }
 
-std::optional<SectionValue> readHeldSection (const juce::ValueTree& element)
+template <ElementView View>
+std::optional<SectionValue> readHeldSection (const View& element)
 {
     if (! element.hasType (schema::SECTION))
         return std::nullopt;
 
     SectionValue section;
-    section.id = SectionID::fromRaw (readID (element[schema::sectionID]));
+    section.id = SectionID::fromRaw (element[schema::sectionID].id());
 
     if (! isHeldID (section.id))
         return std::nullopt;
 
     section.start = BeatPosition::fromBeats (readDescribed (element, schema::sectionStart));
     section.length = BeatDuration::fromBeats (readDescribed (element, schema::sectionLength));
-    section.name = element[schema::sectionName].toString();
-    section.role = element[schema::sectionRole].toString();
-    section.tip = element[schema::sectionTip].toString();
+    section.name = element[schema::sectionName].text();
+    section.role = element[schema::sectionRole].text();
+    section.tip = element[schema::sectionTip].text();
     section.energy = readHeldEnergy (element[schema::sectionEnergy]);
 
-    if (element.hasProperty (schema::sectionColour))
-        section.colour = element[schema::sectionColour].toString();
+    if (const auto colour = element[schema::sectionColour]; ! colour.isNone())
+        section.colour = colour.text();
 
     return section;
 }
 
-SectionsValue readHeldSections (const juce::ValueTree& sectionsElement)
+template <ElementView View>
+SectionsValue readHeldSections (const View& sectionsElement)
 {
     auto sections = immer::flex_vector<SectionValue>().transient();
 
-    for (const auto& child : sectionsElement)
+    for (const auto child : sectionsElement)
         if (auto section = readHeldSection (child))
             sections.push_back (std::move (*section));
 
     sectionsRead.fetch_add (sections.size(), std::memory_order_relaxed);
     return keepSectionsHeld ({ sections.persistent() });
 }
+
+template std::optional<SectionValue> readHeldSection (const NodeView&);
+template std::optional<SectionValue> readHeldSection (const TreeView&);
+template SectionsValue readHeldSections (const NodeView&);
+template SectionsValue readHeldSections (const TreeView&);
 
 SectionsValue keepSectionsHeld (const SectionsValue& value)
 {
@@ -166,26 +173,44 @@ bool setSectionProperty (SectionValue& section, const juce::Identifier& property
     return true;
 }
 
-juce::ValueTree writeSectionElement (const SectionValue& section)
+template <ElementSink Sink>
+void writeSection (Sink& out, const SectionValue& section)
 {
-    juce::ValueTree element (schema::SECTION, { { schema::sectionID, (juce::int64) section.id.getRaw() },
-                                                { schema::sectionStart, section.start.inBeats() },
-                                                { schema::sectionLength, section.length.inBeats() },
-                                                { schema::sectionName, section.name } });
+    out.begin (schema::SECTION);
+    out.set (schema::sectionID, (std::int64_t) section.id.getRaw());
+    out.set (schema::sectionStart, section.start.inBeats());
+    out.set (schema::sectionLength, section.length.inBeats());
+    out.set (schema::sectionName, section.name);
 
     if (section.role.isNotEmpty())
-        element.setProperty (schema::sectionRole, section.role, nullptr);
+        out.set (schema::sectionRole, section.role);
 
     if (section.tip.isNotEmpty())
-        element.setProperty (schema::sectionTip, section.tip, nullptr);
+        out.set (schema::sectionTip, section.tip);
 
-    element.setProperty (schema::sectionEnergy, section.energy, nullptr);
+    out.set (schema::sectionEnergy, section.energy); // a float, as the value holds it: its fewest digits
 
     if (section.colour.has_value())
-        element.setProperty (schema::sectionColour, *section.colour, nullptr);
+        out.set (schema::sectionColour, *section.colour);
 
-    return element;
+    out.end();
 }
+
+template <ElementSink Sink>
+void writeSectionEntries (Sink& out, const SectionsValue& value)
+{
+    immer::for_each (value.sections, [&out] (const SectionValue& section) { writeSection (out, section); });
+}
+
+juce::ValueTree writeSectionElement (const SectionValue& section)
+{
+    TreeSink sink;
+    writeSection (sink, section);
+    return sink.take();
+}
+
+template void writeSectionEntries (TextSink&, const SectionsValue&);
+template void writeSectionEntries (TreeSink&, const SectionsValue&);
 
 void writeSections (const SectionsValue& value, juce::ValueTree& sectionsCopy)
 {

@@ -1055,8 +1055,9 @@ What fell: every edit, its Undo, what views read, the unsaved check and what a s
 switch keep the message thread for. What grew is what makes a song from a file: the file's text is parsed into a
 tree, the tree is made consistent, every area is read from it into values, and the tree is let go (Open 14 ms more
 on the big project, a commit's song 7 ms more), and an autosave written on the calling thread builds the tree from
-the state first (the app's autosave builds it on the writer's thread). Reading and writing the project's text
-straight from and into values would take the tree out of both (`docs/backlog.md`).
+the state first (the app's autosave builds it on the writer's thread). From 2026-11-28 the project's text is read and
+written straight from and into values, with no tree in either (not measured here yet: the benchmarks above, before and
+after, on a quiet machine).
 
 ### Benchmark: a sandboxed plug-in's round trip at 128 samples
 
@@ -1236,8 +1237,9 @@ which is the same on any machine (`tests/PerformanceCounts.h`):
   nothing, only the property that notified, and only its clip after a note added and taken back: 321 elements of the
   3,713 the song of 16 tracks holds, measured 2026-11-16; before, every track, whose every value it wrote as text
   (`Project::countElementsCompared()`).
-- the loader's checks (`makeConsistent()`) of a song read from its text make fewer allocations than a tenth of its
-  notes, and leave Phazite's own text as it is: 248 for 4,000 notes, measured 2026-11-16; about seven a note before
+- the loader's checks (`makeDocumentConsistent()`) of a song read from its text by Phazite's reader make fewer
+  allocations than a tenth of its notes, and leave Phazite's own text as it is: 833 for 4,000 notes (10,419 notes,
+  controllers, points and warp markers), measured 2026-11-28 on the Document; 248 on the tree, measured 2026-11-16; about seven a note before
   (a text for each number compared, a list of each element's properties, a set's node for each note's ID and for each
   element's keys).
 

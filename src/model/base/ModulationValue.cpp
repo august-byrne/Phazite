@@ -98,9 +98,9 @@ namespace
     }
 
     // A number as the song reads one (SongText.h: readValueNumber()), or `otherwise` for none and what is no finite number.
-    double readNumber (const juce::var& held, double otherwise)
+    double readNumber (const Held& held, double otherwise)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
         return number.has_value() && std::isfinite (*number) ? *number : otherwise;
     }
 
@@ -112,12 +112,12 @@ namespace
     }
 
     // A step sequencer's steps as its element writes them, each within -1 to 1, what is no finite number 0.
-    std::vector<float> readSteps (const juce::var& written)
+    std::vector<float> readSteps (const Held& written)
     {
         std::vector<float> steps;
 
-        for (const auto& step : juce::StringArray::fromTokens (written.toString(), " ", {}))
-            steps.push_back (toFloat (juce::jlimit (-1.0, 1.0, readNumber (step, 0.0))));
+        for (const auto& step : juce::StringArray::fromTokens (written.text(), " ", {}))
+            steps.push_back (toFloat (juce::jlimit (-1.0, 1.0, readNumber (Held::ofVar (juce::var (step)), 0.0))));
 
         return steps;
     }
@@ -127,9 +127,10 @@ namespace
         return immer::flex_vector<float> (steps.begin(), steps.end());
     }
 
-    // Each parameter of a kind whose value VALUES hold, by its index, as one of the readers takes it.
-    template <typename Read>
-    immer::map<std::uint32_t, float> readValues (const juce::ValueTree& modulator, devices::ModulatorKind kind, Read&& read)
+    // Each parameter of a kind whose value VALUES hold, by its index, as one of the readers takes it: the VALUES' properties
+    // walked once, each found among the kind's parameters by its name.
+    template <ElementView View, typename Read>
+    immer::map<std::uint32_t, float> readValues (const View& modulator, devices::ModulatorKind kind, Read&& read)
     {
         immer::map<std::uint32_t, float> values;
         const auto saved = modulator.getChildWithName (schema::VALUES);
@@ -139,21 +140,21 @@ namespace
 
         const auto parameters = devices::getModulatorParameters (kind);
 
-        for (size_t i = 0; i < parameters.size(); ++i)
-            if (const juce::Identifier name (toString (parameters[i].id)); saved.hasProperty (name))
-                if (const auto value = read (parameters[i], saved[name]))
+        for (int p = 0; p < saved.getNumProperties(); ++p)
+            if (const auto i = devices::findModulatorParameter (kind, saved.getPropertyNameText (p)); i >= 0)
+                if (const auto value = read (parameters[(size_t) i], saved.getProperty (p)))
                     values = values.set ((std::uint32_t) i, *value);
 
         return values;
     }
 
     // What a modulator or a macro modulates, each MODULATES child read as one of the readers takes it.
-    template <typename Read>
-    immer::flex_vector<ModulationEntry> readModulations (const juce::ValueTree& element, Read&& read)
+    template <ElementView View, typename Read>
+    immer::flex_vector<ModulationEntry> readModulations (const View& element, Read&& read)
     {
         auto modulations = immer::flex_vector<ModulationEntry>().transient();
 
-        for (const auto& child : element)
+        for (const auto child : element)
             if (child.hasType (schema::MODULATES))
                 if (const auto entry = read (child))
                     modulations.push_back (*entry);
@@ -161,19 +162,22 @@ namespace
         return modulations.persistent();
     }
 
-    ParameterRef readModulated (const juce::ValueTree& modulates)
+    template <ElementView View>
+    ParameterRef readModulated (const View& modulates)
     {
-        return { DeviceID::fromRaw (readID (modulates[schema::modulatesDevice])), modulates[schema::modulatesParameter].toString() };
+        return { DeviceID::fromRaw (modulates[schema::modulatesDevice].id()), modulates[schema::modulatesParameter].text() };
     }
 
     // A modulation's amount as Phazite's code always read it: its number, 0 for none.
-    float readAmount (const juce::ValueTree& modulates)
+    template <ElementView View>
+    float readAmount (const View& modulates)
     {
         return toFloat (readNumber (modulates[schema::modulatesAmount], 0.0));
     }
 
     // A macro's value as Phazite's code always read it: its number, 0 for none and for what is no finite number.
-    float readMacroValue (const juce::ValueTree& macro)
+    template <ElementView View>
+    float readMacroValue (const View& macro)
     {
         return toFloat (readNumber (macro[schema::macroValue], 0.0));
     }
@@ -182,33 +186,34 @@ namespace
     // the order of the song's tracks, a folder's tracks after it: TracksValue.h, listTrackElements()), each channel's own
     // and then its CONTAINERs',
     // each in its element's order; then the master's.
-    void forEachModulatorElement (const juce::ValueTree& song, const std::function<void (const juce::ValueTree&)>& each)
+    template <ElementView View>
+    void forEachModulatorElement (const View& song, const std::function<void (const View&)>& each)
     {
-        const auto readOwner = [&each] (const juce::ValueTree& owner)
+        const auto readOwner = [&each] (const View& owner)
         {
-            for (const auto& child : owner)
+            for (const auto child : owner)
                 if (child.hasType (schema::MODULATOR) || child.hasType (schema::MACRO))
                     each (child);
         };
 
-        const auto readChannel = [&readOwner] (const juce::ValueTree& channel)
+        const auto readChannel = [&readOwner] (const View& channel)
         {
             readOwner (channel);
 
-            for (const auto& child : channel)
+            for (const auto child : channel)
                 if (child.hasType (schema::CONTAINER))
                     readOwner (child);
         };
 
-        const std::function<void (const juce::ValueTree&)> readTracks = [&readChannel, &readTracks] (const juce::ValueTree& parent)
+        const std::function<void (const View&)> readTracks = [&readChannel, &readTracks] (const View& parent)
         {
-            for (const auto& child : parent)
+            for (const auto child : parent)
             {
                 if (child.hasType (schema::TRACK))
                 {
                     readChannel (child);
 
-                    if (child[schema::trackKind].toString() == schema::trackIsFolder)
+                    if (child[schema::trackKind].equalsText (schema::trackIsFolder))
                         readTracks (child);
                 }
             }
@@ -234,7 +239,8 @@ namespace
     }
 
     // What both readers read alike: whether the element is one, its ID and its kind.
-    std::optional<ModulatorValue> readIdentity (const juce::ValueTree& element, const ModulatorPlace& place)
+    template <ElementView View>
+    std::optional<ModulatorValue> readIdentity (const View& element, const ModulatorPlace& place)
     {
         ModulatorValue value;
 
@@ -250,7 +256,7 @@ namespace
             return std::nullopt;
         }
 
-        value.id = ModulatorID::fromRaw (readID (element[schema::modulatorID]));
+        value.id = ModulatorID::fromRaw (element[schema::modulatorID].id());
         value.place = place;
         modulatorsRead.fetch_add (1, std::memory_order_relaxed);
         return value;
@@ -529,21 +535,23 @@ bool holdsTogether (const SongModulation& modulation)
 }
 
 //==============================================================================
-std::optional<devices::ModulatorKind> readModulatorKind (const juce::ValueTree& modulator)
+template <ElementView View>
+std::optional<devices::ModulatorKind> readModulatorKind (const View& modulator)
 {
-    return modulator.hasType (schema::MODULATOR) ? findKind (modulator[schema::modulatorType].toString()) : std::nullopt;
+    return modulator.hasType (schema::MODULATOR) ? findKind (modulator[schema::modulatorType].text()) : std::nullopt;
 }
 
-ModulatorPlace readModulatorPlace (const juce::ValueTree& element)
+template <ElementView View>
+ModulatorPlace readModulatorPlace (const View& element)
 {
-    const auto channelOf = [] (const juce::ValueTree& channel)
+    const auto channelOf = [] (const View& channel)
     {
         ModulatorPlace place;
 
         if (channel.hasType (schema::MASTER))
             place.onMaster = true;
         else if (channel.hasType (schema::TRACK))
-            place.track = TrackID::fromRaw (readID (channel[schema::trackID]));
+            place.track = TrackID::fromRaw (channel[schema::trackID].id());
 
         return place;
     };
@@ -554,11 +562,12 @@ ModulatorPlace readModulatorPlace (const juce::ValueTree& element)
         return channelOf (parent);
 
     auto place = channelOf (parent.getParent());
-    place.container = DeviceID::fromRaw (readID (parent[schema::deviceID]));
+    place.container = DeviceID::fromRaw (parent[schema::deviceID].id());
     return place;
 }
 
-std::optional<ModulatorValue> readModulatorValue (const juce::ValueTree& element, const ModulatorPlace& place)
+template <ElementView View>
+std::optional<ModulatorValue> readModulatorValue (const View& element, const ModulatorPlace& place)
 {
     auto value = readIdentity (element, place);
 
@@ -567,20 +576,20 @@ std::optional<ModulatorValue> readModulatorValue (const juce::ValueTree& element
 
     if (value->isMacro())
     {
-        value->name = element[schema::macroName].toString();
+        value->name = element[schema::macroName].text();
         value->value = readMacroValue (element);
     }
     else
     {
-        value->off = (bool) element[schema::deviceOff];
-        value->values = readValues (element, *value->kind, [] (const devices::ParameterInfo& info, const juce::var& saved)
-                                    { return std::optional<float> (readSavedValue (info, saved)); });
+        value->off = element[schema::deviceOff].isOn();
+        value->values = readValues (element, *value->kind, [] (const devices::ParameterInfo& info, const Held& saved)
+                                    { return std::optional<float> (readSavedValue (info, saved.toVar())); });
         value->steps = toList (readSteps (element[schema::modulatorSteps]));
     }
 
     value->modulations =
         readModulations (element,
-                         [] (const juce::ValueTree& modulates)
+                         [] (const View& modulates)
                          {
                              return std::optional<ModulationEntry> (
                                  ModulationEntry { .parameter = readModulated (modulates), .amount = readAmount (modulates) });
@@ -588,7 +597,8 @@ std::optional<ModulatorValue> readModulatorValue (const juce::ValueTree& element
     return value;
 }
 
-std::optional<ModulatorValue> readHeldModulator (const juce::ValueTree& element, const ModulatorPlace& place)
+template <ElementView View>
+std::optional<ModulatorValue> readHeldModulator (const View& element, const ModulatorPlace& place)
 {
     auto value = readIdentity (element, place);
 
@@ -597,14 +607,15 @@ std::optional<ModulatorValue> readHeldModulator (const juce::ValueTree& element,
 
     if (value->isMacro())
     {
-        value->name = element[schema::macroName].toString();
+        value->name = element[schema::macroName].text();
         value->value = (float) readDescribed (element, schema::macroValue);
     }
     else
     {
-        value->off = (bool) element[schema::deviceOff];
+        value->off = element[schema::deviceOff].isOn();
         // Each as the song holds it (SavedValues.h: readHeldSavedValue(), a device's alike): none at its default.
-        value->values = readValues (element, *value->kind, readHeldSavedValue);
+        value->values = readValues (element, *value->kind, [] (const devices::ParameterInfo& info, const Held& saved)
+                                    { return readHeldSavedValue (info, saved); });
         value->steps = toList (keepStepsHeld (readSteps (element[schema::modulatorSteps])));
     }
 
@@ -612,7 +623,7 @@ std::optional<ModulatorValue> readHeldModulator (const juce::ValueTree& element,
     std::set<std::pair<std::uint64_t, juce::String>> modulated;
     value->modulations = readModulations (
         element,
-        [&modulated] (const juce::ValueTree& modulates) -> std::optional<ModulationEntry>
+        [&modulated] (const View& modulates) -> std::optional<ModulationEntry>
         {
             const auto parameter = readModulated (modulates);
 
@@ -625,34 +636,26 @@ std::optional<ModulatorValue> readHeldModulator (const juce::ValueTree& element,
     return value;
 }
 
-juce::ValueTree writeModulatorElement (const ModulatorValue& value)
+template <ElementSink Sink>
+void writeModulator (Sink& out, const ModulatorValue& value)
 {
-    juce::ValueTree element (value.isMacro() ? schema::MACRO : schema::MODULATOR);
-    element.setProperty (schema::modulatorID, (juce::int64) value.id.getRaw(), nullptr);
+    out.begin (value.isMacro() ? schema::MACRO : schema::MODULATOR);
+    out.set (schema::modulatorID, (std::int64_t) value.id.getRaw());
 
+    // Its own properties (its steps among them) before its VALUES, which a text writes as its element's attributes.
     if (value.isMacro())
     {
-        element.setProperty (schema::macroName, value.name, nullptr);
+        out.set (schema::macroName, value.name);
 
         if (! juce::exactlyEqual (value.value, 0.0f))
-            element.setProperty (schema::macroValue, value.value, nullptr);
+            out.set (schema::macroValue, value.value);
     }
     else
     {
-        element.setProperty (schema::modulatorType, schema::preset::modulatorTypeNames[(size_t) *value.kind], nullptr);
+        out.set (schema::modulatorType, schema::preset::modulatorTypeNames[(size_t) *value.kind]);
 
         if (value.off)
-            element.setProperty (schema::deviceOff, true, nullptr);
-
-        const auto parameters = devices::getModulatorParameters (*value.kind);
-        juce::ValueTree values (schema::VALUES);
-
-        for (size_t i = 0; i < parameters.size(); ++i)
-            if (const auto* held = value.values.find ((std::uint32_t) i))
-                values.setProperty (juce::Identifier (toString (parameters[i].id)), toSavedValue (parameters[i], *held), nullptr);
-
-        if (values.getNumProperties() > 0)
-            element.appendChild (values, nullptr);
+            out.set (schema::deviceOff, true);
 
         // Without the zeros at the end, each to a ten-thousandth (as the song holds them: keepStepsHeld()).
         auto count = value.steps.size();
@@ -666,20 +669,47 @@ juce::ValueTree writeModulatorElement (const ModulatorValue& value)
             steps.add (juce::String (toTenThousandth ((double) value.steps[i])));
 
         if (! steps.isEmpty())
-            element.setProperty (schema::modulatorSteps, steps.joinIntoString (" "), nullptr);
+            out.set (schema::modulatorSteps, steps.joinIntoString (" "));
+
+        const auto parameters = devices::getModulatorParameters (*value.kind);
+        auto anyValue = false;
+
+        for (size_t i = 0; i < parameters.size() && ! anyValue; ++i)
+            anyValue = value.values.find ((std::uint32_t) i) != nullptr;
+
+        if (anyValue)
+        {
+            out.begin (schema::VALUES);
+
+            for (size_t i = 0; i < parameters.size(); ++i)
+                if (const auto* held = value.values.find ((std::uint32_t) i))
+                    out.set (parameters[i].id, toSavedValue (parameters[i], *held));
+
+            out.end();
+        }
     }
 
     for (const auto& modulation : value.modulations)
     {
-        juce::ValueTree modulates (schema::MODULATES);
-        modulates.setProperty (schema::modulatesDevice, juce::String ((juce::int64) modulation.parameter.device.getRaw()), nullptr);
-        modulates.setProperty (schema::modulatesParameter, modulation.parameter.parameter, nullptr);
-        modulates.setProperty (schema::modulatesAmount, toTenThousandth ((double) modulation.amount), nullptr);
-        element.appendChild (modulates, nullptr);
+        out.begin (schema::MODULATES);
+        out.set (schema::modulatesDevice, juce::String ((juce::int64) modulation.parameter.device.getRaw()));
+        out.set (schema::modulatesParameter, modulation.parameter.parameter);
+        out.set (schema::modulatesAmount, toTenThousandth ((double) modulation.amount));
+        out.end();
     }
 
-    return element;
+    out.end();
 }
+
+juce::ValueTree writeModulatorElement (const ModulatorValue& value)
+{
+    TreeSink sink;
+    writeModulator (sink, value);
+    return sink.take();
+}
+
+template void writeModulator (TextSink&, const ModulatorValue&);
+template void writeModulator (TreeSink&, const ModulatorValue&);
 
 bool keepModulatorAsHeld (juce::ValueTree element)
 {
@@ -703,43 +733,53 @@ bool isWrittenAsHeld (const juce::ValueTree& element, const ModulatorPlace& plac
     return held.has_value() && isWrittenAs (element, writeModulatorElement (*held));
 }
 
-std::optional<ModulatorValue> readModulatorValueIn (const juce::ValueTree& song, ModulatorID id)
+template <ElementView View>
+std::optional<ModulatorValue> readModulatorValueIn (const View& song, ModulatorID id)
 {
     // The elements' walk of readHeldModulation(), only the first of the ID read whole: the others' IDs looked at alone.
     std::optional<ModulatorValue> found;
 
-    forEachModulatorElement (song,
-                             [&found, id] (const juce::ValueTree& element)
-                             {
-                                 if (found.has_value() || readID (element[schema::modulatorID]) != id.getRaw())
-                                     return;
+    forEachModulatorElement<View> (song,
+                                   [&found, id] (const View& element)
+                                   {
+                                       if (found.has_value() || element[schema::modulatorID].id() != id.getRaw())
+                                           return;
 
-                                 if (auto value = readModulatorValue (element, readModulatorPlace (element)); value.has_value())
-                                     found = std::move (value);
-                             });
+                                       if (auto value = readModulatorValue (element, readModulatorPlace (element)); value.has_value())
+                                           found = std::move (value);
+                                   });
 
     return found;
 }
 
-SongModulation readHeldModulation (const juce::ValueTree& song, const std::function<void (const juce::ValueTree&)>& each)
+template std::optional<ModulatorValue> readModulatorValue (const NodeView&, const ModulatorPlace&);
+template std::optional<ModulatorValue> readModulatorValue (const TreeView&, const ModulatorPlace&);
+template std::optional<ModulatorValue> readModulatorValueIn (const NodeView&, ModulatorID);
+
+template <ElementView View>
+SongModulation readHeldModulation (const View& song)
 {
     SongModulation modulation;
 
-    forEachModulatorElement (song,
-                             [&modulation, &each] (const juce::ValueTree& element)
-                             {
-                                 if (auto value = readHeldModulator (element, readModulatorPlace (element));
-                                     value.has_value() && modulation.find (value->id) == nullptr)
-                                 {
-                                     if (each)
-                                         each (element);
-
-                                     modulation = withHeldModulator (modulation, std::move (*value));
-                                 }
-                             });
+    forEachModulatorElement<View> (song,
+                                   [&modulation] (const View& element)
+                                   {
+                                       if (auto value = readHeldModulator (element, readModulatorPlace (element));
+                                           value.has_value() && modulation.find (value->id) == nullptr)
+                                           modulation = withHeldModulator (modulation, std::move (*value));
+                                   });
 
     return modulation;
 }
+
+template std::optional<devices::ModulatorKind> readModulatorKind (const NodeView&);
+template std::optional<devices::ModulatorKind> readModulatorKind (const TreeView&);
+template ModulatorPlace readModulatorPlace (const NodeView&);
+template ModulatorPlace readModulatorPlace (const TreeView&);
+template std::optional<ModulatorValue> readHeldModulator (const NodeView&, const ModulatorPlace&);
+template std::optional<ModulatorValue> readHeldModulator (const TreeView&, const ModulatorPlace&);
+template SongModulation readHeldModulation (const NodeView&);
+template SongModulation readHeldModulation (const TreeView&);
 
 bool setModulatorProperty (ModulatorValue& value, const juce::Identifier& property, const juce::var& held)
 {
@@ -794,7 +834,7 @@ bool setModulatorProperty (ModulatorValue& value, const juce::Identifier& proper
     if (property == schema::deviceOff)
         value.off = (bool) held;
     else if (property == schema::modulatorSteps)
-        value.steps = toList (keepStepsHeld (readSteps (held)));
+        value.steps = toList (keepStepsHeld (readSteps (Held::ofVar (held))));
     else
         return false;
 

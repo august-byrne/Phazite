@@ -1492,7 +1492,7 @@ namespace
     void setMergingElement (Song& song, const juce::ValueTree& element)
     {
         // The song's own value, its record read as the element holds it (SongOwnValue.h: setSongOwn()), in the step; whole
-        // state writes the MERGING after the root's other children (SongOwnArea.h: writeSongOwnIn()).
+        // state writes the MERGING in the root's order (SongOwnValue.h: writeSongOwnElement()).
         jassert (! song.isWritingOutsideHistory());
         auto own = getSongOwn (song);
         own.merging = element.isValid() ? std::optional (readMergingRecord (element)) : std::nullopt;
@@ -2413,7 +2413,7 @@ namespace
 
             // Its song read on the history's thread (known bug 126), then rendered.
             history->readCommitInBackground (versionID,
-                                             [this, living = std::weak_ptr<bool> (alive)] (const juce::ValueTree& state)
+                                             [this, living = std::weak_ptr<bool> (alive)] (const std::optional<SongState>& state)
                                              {
                                                  if (! living.expired())
                                                      if (const auto result = render (state); result.failed())
@@ -2422,7 +2422,7 @@ namespace
             return juce::Result::ok();
         }
 
-        juce::Result render (const juce::ValueTree& state)
+        juce::Result render (const std::optional<SongState>& state)
         {
             auto* history = findHistory (context);
             auto* open = findSong (context);
@@ -2431,7 +2431,7 @@ namespace
             if (open == nullptr || version == nullptr)
                 return juce::Result::fail ("That version isn't there any more.");
 
-            song = state.isValid() ? makeSong (state, open->getFile(), open->getCacheFolder()) : nullptr;
+            song = state.has_value() ? makeSong (*state, open->getFile(), open->getCacheFolder()) : nullptr;
 
             if (song == nullptr)
                 return juce::Result::fail ("Phazite couldn't read \"" + getDisplayName (*version) + "\".");
@@ -3867,14 +3867,14 @@ void exportDawProject (ProjectContext& context, TrackRenderHost& host)
     auto* reading = exporting.get();
     findHistory (context)->readCommitInBackground (
         version->id,
-        [&context, reading, living = reading->getAlive(), title, comment, file, finished] (const juce::ValueTree& state)
+        [&context, reading, living = reading->getAlive(), title, comment, file, finished] (const std::optional<SongState>& state)
         {
             auto* openNow = findSong (context);
 
             if (living.expired() || openNow == nullptr)
                 return;
 
-            auto song = state.isValid() ? makeSong (state, openNow->getFile(), openNow->getCacheFolder()) : nullptr;
+            auto song = state.has_value() ? makeSong (*state, openNow->getFile(), openNow->getCacheFolder()) : nullptr;
 
             if (song == nullptr)
             {

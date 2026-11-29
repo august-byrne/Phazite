@@ -8,6 +8,9 @@
 // their order. Plain functions of trees and bytes, for any thread, of a tree no other thread uses meanwhile.
 #pragma once
 
+#include "model/base/internal/SongState.h"
+#include "model/base/internal/XmlReader.h"
+
 #include <juce_data_structures/juce_data_structures.h>
 
 #include <cstdint>
@@ -71,13 +74,34 @@ struct MissingPiece
 // one whose run of notes or whose bytes are, so that making the song like it leaves those as they are now. Invalid still if
 // the element's own piece can't be read.
 // A whole song (PHAZITE) comes out as a project file opens, whoever wrote its pieces (another computer's, another tool's):
-// made consistent by the loader's checks (model/project/internal/Project.h: makeConsistent()), its sound files' paths
+// made consistent by the loader's checks (model/project/internal/SongLoader.h: makeDocumentConsistent()), its sound files' paths
 // against the project's folder if given, which change nothing in a song Phazite wrote (but what only an Undo needs: the
 // curves of a device deleted, which a project opened leaves out too); its stand-ins are left out of them, as they are, and
 // what names an ID it hasn't is kept where it was read in part (ReadAs::inPart). Whether they gave items IDs anew (an ID
 // held twice, or none), if asked: such a song can't be merged, its IDs another's than its line's.
+// As a commit's song (JoinedAs::commit), what no version holds is taken out once the passes made it consistent, before it is
+// completed and read (loadCommitDocument()).
+enum class JoinedAs
+{
+    stored,
+    commit
+};
+
 juce::ValueTree joinSong (const juce::String& name, const ReadPiece&, PluginParameterValues* parameters = nullptr,
-                          std::vector<MissingPiece>* missing = nullptr, const juce::File& projectFolder = {}, bool* idsGivenAnew = nullptr);
+                          std::vector<MissingPiece>* missing = nullptr, const juce::File& projectFolder = {}, bool* idsGivenAnew = nullptr,
+                          JoinedAs = JoinedAs::stored);
+
+// A commit's song joined whole as a Document (joinSongDocument()) made a song, in one order, whatever asks it (VersionHistory.h:
+// readCommitState(), readCommitSong()): the loader's passes (SongLoader.h: makeDocumentConsistent()), then where a song stands
+// (versionsBranch, versionsBase) and a merge waiting in it (MERGING) taken out, which are no version's (Schema.h), then the
+// rest of the loader (SongLoader.h: readConsistentSong()). None for a Document whose root isn't a song's.
+std::optional<SongState> loadCommitDocument (xml::Document&, const juce::File& projectFolder);
+
+// A piece's element joined so as a Document (XmlReader.h), each piece read by Phazite's reader of XML, its stand-ins marked
+// (xml::Node::keptOut), before the loader has seen it: what a version's song is loaded from once (VersionHistory.h:
+// readCommitState()). None where the piece itself can't be read, or, nothing given to list what is missing, any of its pieces.
+std::optional<xml::Document> joinSongDocument (const juce::String& name, const ReadPiece&, PluginParameterValues* parameters = nullptr,
+                                               std::vector<MissingPiece>* missing = nullptr);
 
 // Whether an element joined so, or anything in it, is such a stand-in: what a merge's choice of a whole element refuses
 // (model/versions/internal/AreaClashes.h: the chord lane's and a curve's choosers).

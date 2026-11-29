@@ -24,7 +24,8 @@ found by reading while the automation's curves were made values (2026-11-22), an
 the review of the tempo map's listener (roadmap step S5.20, 2026-11-22), and is fixed for the tempo map but where the
 side before can't be read; what is left of it waits for the other keyed elements' areas. 240 was found by the review of
 the tempo map's switch (the same step, 2026-11-22), and waits for the owner's decision of what a tempo change moved
-onto another's beat does.
+onto another's beat does. 249 and 250 were found by the review of Phazite's own reader of a song's text (2026-11-28): 249
+waits for the owner's choice of what the user is told, 250 for the owner's choice of the rule.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -110,6 +111,28 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   plug-in's value is stored (both are the plug-in's own, which the next save stores), or in a step of its own named
   for the parameter, begun only when the point moves; then a test that turns a test plug-in's own parameter
   (`tests/TestPlugin.h`: `setGain()`) after an Undo and checks the Redo and the steps' names.
+
+## Projects
+
+- **249. Folders in folders can make a song's file deeper than Phazite's reader opens.** Each folder in a folder adds a
+  level to the file (`TRACK` in `TRACK`), and nothing in the model limits how many (`moveTrackIntoFolder()`,
+  `insertFolder()`, `src/model/arrangement/Tracks.cpp`, refuse only a folder moved into itself). A song's file holds
+  `PHAZITE`, `TRACKS` and a top track (3 levels), then one level for each folder it is in, then at most 4 for what a
+  track holds (`CONTAINER`, `CHAIN`, `DEVICE` and its `VALUES` or `SOUNDS`; a clip and its notes are 2; a lane, a
+  modulator and its modulations 2). Containers don't nest (`canGroupIntoContainer()` takes no container), so 2 + 2
+  levels is the most a track's devices add. With 250 folders in folders the deepest element is at level 257, which the
+  reader refuses ("nested more than 256 deep": `src/model/base/internal/XmlReader.h`, `Limits::mostDepth`), so a song
+  saved so can't be opened again. No one builds 250 folders by hand, but a script or a paste of a folder into its copy
+  can. To fix: the model refuses an edit that would put a track 250 or more folders deep (`moveTrackIntoFolder()`,
+  `insertFolder()`, a paste and a duplicate of a folder), and the user is told "Folders can't be nested more than 249 deep";
+  with a test of the deepest folder that saves and opens again, and one past it that is refused.
+- **250. Clean Up counts no audio of a backup or an autosave the reader refuses, so its audio is offered as unused.**
+  `src/model/project/UnusedAudio.cpp` reads each
+  saved file for the sound files it names; a file the reader refuses names none, and the audio only it used is listed as
+  unused, and can be deleted. It was so before for what JUCE's reader refused; Phazite's reader refuses more (a file cut
+  short, a malformed tag: `docs/project-format.md`, section 2). To fix, as for a version that can't be read whole:
+  nothing is offered while a saved file can't be read, and the file is named ("Backup 3 can't be read: keep or remove
+  it first"); or the user says that file doesn't count. The owner's choice.
 
 ## Versions
 
@@ -243,7 +266,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   the grid makes that easy), or one that is not the first moved to the song's start, leaves two at one beat; the song
   plays them as the last of them says. The file's rule is one `TEMPO` for a beat (a tempo's key is its beat: the
   merge's key, and the check's `key` rule, `tests/SongCheck.cpp`), and as a song opens the loader keeps the first of
-  each key (`makeConsistent()`; `docs/project-format.md`, "References"), so the tempo that played is the one that is
+  each key (`makeDocumentConsistent()`; `docs/project-format.md`, "References"), so the tempo that played is the one that is
   lost on the next opening. Older than the tempo map's move to a value (the tree did the same). Found by the review of
   the tempo map's switch (roadmap step S5.20, 2026-11-22). To fix: what a tempo change moved onto another's beat does
   is the owner's to decide; this entry recommends that the move takes the place of the one there when the drag ends

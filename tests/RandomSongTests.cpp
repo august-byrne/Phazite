@@ -10,6 +10,7 @@
 #include "SongCheck.h"
 #include "SongIDs.h"
 #include "TestHelpers.h"
+#include "TestSongTrees.h"
 #include "TestTracks.h"
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Tracks.h"

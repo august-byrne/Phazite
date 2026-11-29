@@ -181,22 +181,24 @@ std::optional<ParameterRef> readCurveKeyText (const juce::String& text)
 }
 
 //==============================================================================
-ParameterRef readCurveParameter (const juce::ValueTree& curve)
+template <ElementView View>
+ParameterRef readCurveParameter (const View& curve)
 {
-    return { DeviceID::fromRaw (readID (curve[schema::curveDevice])), curve[schema::curveParameter].toString() };
+    return { DeviceID::fromRaw (curve[schema::curveDevice].id()), curve[schema::curveParameter].text() };
 }
 
-CurveValue readHeldCurve (const juce::ValueTree& curve, std::uint64_t* nextKey)
+template <ElementView View>
+CurveValue readHeldCurve (const View& curve, std::uint64_t* nextKey)
 {
     auto points = immer::flex_vector<PointValue>().transient();
 
-    for (const auto& child : curve)
+    for (const auto child : curve)
     {
         if (! child.hasType (schema::POINT))
             continue;
 
         // A value that is no finite number: no point (the loader takes one out as the song opens).
-        if (const auto value = readValueNumber (child[schema::pointValue]); ! value.has_value() || ! std::isfinite (*value))
+        if (const auto value = child[schema::pointValue].number(); ! value.has_value() || ! std::isfinite (*value))
             continue;
 
         points.push_back ({ BeatPosition::fromBeats (readDescribed (child, schema::pointBeat)),
@@ -208,13 +210,14 @@ CurveValue readHeldCurve (const juce::ValueTree& curve, std::uint64_t* nextKey)
     return { points.persistent() };
 }
 
-SongCurves readHeldCurves (const juce::ValueTree& automation, std::uint64_t& nextKey)
+template <ElementView View>
+SongCurves readHeldCurves (const View& automation, std::uint64_t& nextKey)
 {
     SongCurves read;
     auto curves = read.curves.transient();
     auto order = read.order.transient();
 
-    for (const auto& child : automation)
+    for (const auto child : automation)
     {
         if (! child.hasType (schema::CURVE))
             continue;
@@ -231,36 +234,63 @@ SongCurves readHeldCurves (const juce::ValueTree& automation, std::uint64_t& nex
     return read;
 }
 
+template ParameterRef readCurveParameter (const NodeView&);
+template ParameterRef readCurveParameter (const TreeView&);
+template CurveValue readHeldCurve (const NodeView&, std::uint64_t*);
+template CurveValue readHeldCurve (const TreeView&, std::uint64_t*);
+template SongCurves readHeldCurves (const NodeView&, std::uint64_t&);
+template SongCurves readHeldCurves (const TreeView&, std::uint64_t&);
+
 std::uint64_t countCurvePointsRead() noexcept
 {
     return pointsRead.load (std::memory_order_relaxed);
 }
 
+template <ElementSink Sink>
+void writeCurve (Sink& out, const ParameterRef& parameter, const CurveValue& curve)
+{
+    out.begin (schema::CURVE);
+    out.set (schema::curveDevice, juce::String ((juce::int64) parameter.device.getRaw()));
+    out.set (schema::curveParameter, parameter.parameter);
+
+    immer::for_each (curve.points,
+                     [&out] (const PointValue& point)
+                     {
+                         out.begin (schema::POINT);
+                         out.set (schema::pointBeat, point.beat.inBeats());
+                         out.set (schema::pointValue, point.position);
+
+                         if (! juce::exactlyEqual (point.curve, straight))
+                             out.set (schema::pointCurve, point.curve);
+
+                         out.end();
+                     });
+
+    out.end();
+}
+
+template <ElementSink Sink>
+void writeCurveEntries (Sink& out, const SongCurves& curves)
+{
+    for (const auto& parameter : curves.order)
+        if (const auto* curve = curves.find (parameter))
+            writeCurve (out, parameter, *curve);
+}
+
 void writeCurveElement (const ParameterRef& parameter, const CurveValue& curve, juce::ValueTree& automation)
 {
     jassert (automation.hasType (schema::AUTOMATION));
-    juce::ValueTree element (schema::CURVE, { { schema::curveDevice, juce::String ((juce::int64) parameter.device.getRaw()) },
-                                              { schema::curveParameter, parameter.parameter } });
-
-    immer::for_each (curve.points,
-                     [&element] (const PointValue& point)
-                     {
-                         juce::ValueTree written (schema::POINT,
-                                                  { { schema::pointBeat, point.beat.inBeats() }, { schema::pointValue, point.position } });
-
-                         if (! juce::exactlyEqual (point.curve, straight))
-                             written.setProperty (schema::pointCurve, point.curve, nullptr);
-
-                         element.appendChild (written, nullptr);
-                     });
-
-    automation.appendChild (element, nullptr);
+    TreeSink into (automation);
+    writeCurve (into, parameter, curve);
 }
 
 void writeCurves (const SongCurves& curves, juce::ValueTree& automation)
 {
-    for (const auto& parameter : curves.order)
-        if (const auto* curve = curves.find (parameter))
-            writeCurveElement (parameter, *curve, automation);
+    jassert (automation.hasType (schema::AUTOMATION));
+    TreeSink into (automation);
+    writeCurveEntries (into, curves);
 }
+
+template void writeCurveEntries (TextSink&, const SongCurves&);
+template void writeCurveEntries (TreeSink&, const SongCurves&);
 } // namespace phazite

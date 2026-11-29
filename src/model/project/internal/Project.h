@@ -7,6 +7,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/WholeState.h"
+#include "model/project/internal/SongLoader.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -34,58 +35,18 @@ Song::Ptr createSong (const juce::File& file = {});
 // Where new projects go unless the user picks another folder: Documents/Phazite/Projects.
 juce::File getDefaultProjectsFolder();
 
-// A song made of a file's tree (Schema.h: PHAZITE), as a project opens: the tree made consistent in place
-// (makeConsistent()), what every song has added to it (its tempo map, its track list with the master, its next ID past every
-// ID it holds, without the curves of what is gone), then read into values (SongState.h: readSongTree()), which the song is
-// made of (Song.h: Song (SongState)), without the frozen files that are gone (on its switches) and playing from its start.
-// And a song made of a state (a new song's, makeNewSong(); another song's), the same from its making on. Its file, if given,
-// is where its audio files' paths start from, and its cache folder where its frozen tracks' files are. No undo steps, and
-// nothing told: no listener is there yet. Nothing for a tree that isn't a song. Message thread.
-Song::Ptr makeSong (const juce::ValueTree& state, const juce::File& file = {}, const juce::File& cacheFolder = {});
+// A song made of a state (a file's, as a project opens: SongLoader.h, readSongFile(); a new song's, makeNewSong(); a
+// version's: VersionHistory.h, readCommitState(); another song's), without the frozen files that are gone (on its switches)
+// and playing from its start. Its file, if given, is where its audio files' paths start from, and its cache folder where its
+// frozen tracks' files are. No undo steps, and nothing told: no listener is there yet. Message thread.
 Song::Ptr makeSong (SongState, const juce::File& file = {}, const juce::File& cacheFolder = {});
 
 // The furthest place in beats a song holds anything at, as a file from elsewhere is taken in: a million beats, days of music
 // at any tempo (Schema.h: schema::maxBeats, which the song's ranges are described with).
 inline constexpr double maxSongBeats = schema::maxBeats;
 
-// What makeSong() does first, for a song whose file anyone could have written (Phazite takes in projects from others): it
-// repairs only what no Phazite could have written, and changes nothing in a song Phazite saved, whichever build or
-// computer saved it. First, before any number of the song is read, a number whose exponent JUCE's reader would overflow
-// made one it reads (makeExponentsReadable()); and each switch and ID another tool wrote in another form ("true", "false",
-// "12.0") written as Phazite writes it, as it plays, so that the versions see no change where there is none. Each element
-// of a type Phazite knows where Schema.h puts it (one somewhere else goes), and one of a type
-// it doesn't know left as it is, with everything in it, to be written back (docs/project-format.md); a device or modulator
-// of a type Phazite has; every number Schema.h gives a range brought within it (a channel's volume, a tempo, a note's
-// pitch, places in beats up to a million), and every parameter's value set by hand and automation point within its
-// parameter's range; every item's ID its own and below 2^62, and in a song whose IDs reach 3 * 2^60, every one at 2^61 or
-// past it given anew, what named it following, the song stamped with its new numbering (Schema.h: renumberMark,
-// idNumbering); a lane, a curve or a modulation of something the song hasn't
-// left out, as a sidechain or a pad's sampler that isn't there, and a sidechain the model would refuse, a device hearing
-// its own track's sound round a loop (model/mixer/internal/Sidechain.h: forgetSidechainLoopsIn(), the model's rule on a
-// tree); no two elements of a parent with one key (Schema.h: getElementKey()); and, with a project's folder given, a sound
-// file on a network share, or one that leaves the project's folder with "..", looked for by its name in the project's Audio
-// folder (a full path of a computer's stays: Phazite writes one where a file couldn't be copied in). New IDs it gives come
-// from the tree's count (Schema.h: makeIDIn()). On the tree itself, in place: no song is made of it here.
-// A song read in part (the versions' song of a commit some of whose pieces couldn't be read, with stand-ins for them:
-// model/versions/internal/SongPieces.h, joinSong()) keeps what names an ID it hasn't, which may be in what wasn't read (a
-// send to a return, a curve or a modulation of a device in a lost piece): the song it is taken into, which knows, removes
-// what names nothing there (model/versions/internal/ApplySong.h: removeBrokenReferences()). For any thread, on a tree that
-// belongs to that thread alone: nothing here asks a plug-in's instance (a plug-in's curve is kept within 0 to 1 from its
-// element) nor anything else of the message thread's.
-enum class ReadAs
-{
-    whole,
-    inPart
-};
-
-void makeConsistent (juce::ValueTree& song, const juce::File& projectFolder = {}, ReadAs = ReadAs::whole);
-
-// The same, keeping to the ranges, words and hexadecimal ids of the description's tables given (Schema.h:
-// schema::getTables()), rather than the description's own: for a test, which changes one in a copy and sees the loader
-// follow (tests/SchemaTests.cpp).
-void makeConsistent (juce::ValueTree& song, const juce::File& projectFolder, ReadAs, const schema::Tables&);
-
-// The properties makeConsistent() takes as switches, by their element's type (Schema.h: "bool", or "true, or none"):
+// The properties the loader takes as switches (SongLoader.h: makeDocumentConsistent()), by their element's type (Schema.h:
+// "bool", or "true, or none"):
 // whether Phazite leaves one that is off out (none), as their setters do, rather than writing it false; and what one that
 // is none means, as Schema.h gives its default (a switch that is on unless it says otherwise can't be left out when off).
 // A switch written in another form ("true", "false") is written as Phazite writes it, its value the same.
@@ -98,18 +59,11 @@ struct SwitchProperty
 
 const std::vector<SwitchProperty>& getSwitchProperties();
 
-// Each number a song's element holds whose exponent JUCE's reader of numbers would overflow as it reads it (an int's worth
-// of digits or more: model/base/Json.h, hasExponentTooLongToRead(); known bug 170) made the same number in a text it reads,
-// one past every double's or 0, which the ranges then take as no finite number: of the properties Schema.h says hold
-// numbers (those it gives ranges, values set by hand, points' values, steps and slices), nothing else, so that a name
-// stays as it is. What makeConsistent() does first; and what the versions' pieces get as they are joined into a song.
-void makeExponentsReadable (juce::ValueTree song);
-
 // Whether a text is the one Phazite writes for the number it reads as (model/base/internal/SongText.h: writeValue(), the
 // number as readValueNumber() reads it, the loader's reading of a number as every reader's), told from the text alone: a
 // whole number's digits (up to 15, no leading zero, not "-0"), or a decimal from 0.001 up of up to six significant digits,
 // without an exponent or a leading or trailing zero. False for anything else, which the loader compares by writing the
-// number (isSameValue()). For the loader and its tests.
+// number (isSameValue()). For the loader (SongLoader.h) and its tests.
 bool isNumberWrittenAsPhazite (const juce::var&);
 
 // Whether an entry of a project's folders is a link that leads elsewhere, which a copy of the project leaves out with what
@@ -164,12 +118,13 @@ public:
 
     // Opens a project whose file can't be read with a song from elsewhere (its newest backup that reads, or its branch's last
     // commit: model/versions/internal/VersionHistory.h, readLastCommitSong()), as the project's, which a save then writes
-    // into its file: unsaved until then. Nothing, with error set, for a state that isn't a song.
-    static std::unique_ptr<Project> openWithSong (const juce::File& projectFile, const juce::ValueTree& song, juce::String& error);
+    // into its file: unsaved until then.
+    static std::unique_ptr<Project> openWithSong (const juce::File& projectFile, SongState song);
 
-    // The newest of the project's backups and its autosave that reads as a song, and the song; none for none. Other files
-    // in Backups/ (another name's autosave, a file put there) are not the project's (backUpProjectFile()).
-    static std::pair<juce::File, juce::ValueTree> readNewestBackup (const juce::File& projectFile);
+    // The newest of the project's backups and its autosave that reads as a song, and the song, loaded as the project's file is
+    // (SongLoader.h: readSongText(), against the project's folder); none for none. Other files in Backups/ (another name's
+    // autosave, a file put there) are not the project's (backUpProjectFile()). Any thread.
+    static std::pair<juce::File, std::optional<SongState>> readNewestBackup (const juce::File& projectFile);
 
     // True if the project has an autosave from a session that ended without saving or closing the
     // project, such as a crash: saving and closing both delete the autosave.
@@ -547,6 +502,10 @@ public:
     // whole counts, with each of its elements): what the performance tests count (tests/PerformanceGateTests.cpp). Message
     // thread.
     static juce::int64 countElementsCompared();
+
+    // How many trees (ElementSink.h: countTreesMade()) the writers' threads of a save in the background, an autosave and the
+    // names made since the program started, as they wrote a file: what the speed gates count of a save's path. Any thread.
+    static int countTreesMadeByWriters();
 
     // How many tracks the comparison of the tracks with the saved copy looked at since the program started (areTracksAsSaved(): a
     // track or a list found by its ID in the song's kept values or the saved copy's, one each), for the same tests. Message

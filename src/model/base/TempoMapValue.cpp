@@ -43,14 +43,14 @@ namespace
 
     // A kind's entries, read in the element's order and sorted stably by beat, so that two at one beat stay in the element's
     // order: straight into the value where the element holds them in order already (as Phazite writes them), else sorted.
-    template <typename Entry, typename Read>
-    immer::flex_vector<Entry> readKind (const juce::ValueTree& tempoMap, const juce::Identifier& type, Read&& read)
+    template <typename Entry, typename Element, typename Read>
+    immer::flex_vector<Entry> readKind (const Element& tempoMap, const schema::Element& type, Read&& read)
     {
         auto entries = immer::flex_vector<Entry>().transient();
         std::optional<BeatPosition> last;
         auto inOrder = true;
 
-        for (const auto& child : tempoMap)
+        for (const auto child : tempoMap)
         {
             if (child.hasType (type))
             {
@@ -111,28 +111,12 @@ namespace
     }
 
     //==============================================================================
-    // A number kept within what its description gives (Schema.h): within its range, made whole where it is a whole one, a
-    // power of two where it is one of those.
-    double keepWithin (double number, const schema::PropertyDescription& property)
-    {
-        const auto& range = property.getRange();
-
-        if (! range.has_value())
-            return number;
-
-        auto kept = juce::jlimit (range->low, range->high, range->whole ? std::round (number) : number);
-
-        if (range->powersOfTwo)
-            kept = std::exp2 (std::round (std::log2 (kept)));
-
-        return kept;
-    }
-
     // A property as the song reads it (readValueNumber()): what isn't there, or isn't a finite number, as its description's
-    // fallback (else as what the value holds where its element has none: a curve's 1), the rest kept within the description.
-    double readKept (const juce::var& held, const schema::PropertyDescription& property, double absent)
+    // fallback (else as what the value holds where its element has none: a curve's 1), the rest kept within the description
+    // (SongText.h: keepDescribed(), the one rule of ranges).
+    double readKept (const Held& held, const schema::PropertyDescription& property, double absent)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
 
         if (! number.has_value() || ! std::isfinite (*number))
         {
@@ -140,10 +124,11 @@ namespace
             return range.has_value() && range->fallback.has_value() ? *range->fallback : absent;
         }
 
-        return keepWithin (*number, property);
+        return keepDescribed (*number, property);
     }
 
-    TempoEntry readHeldTempo (const juce::ValueTree& tempo)
+    template <ElementView View>
+    TempoEntry readHeldTempo (const View& tempo)
     {
         const TempoEntry none;
         return { BeatPosition::fromBeats (readKept (tempo[schema::mapBeat], schema::mapBeat, 0.0)),
@@ -151,7 +136,8 @@ namespace
                  (float) readKept (tempo[schema::tempoCurve], schema::tempoCurve, none.curve) };
     }
 
-    SignatureEntry readHeldSignature (const juce::ValueTree& signature)
+    template <ElementView View>
+    SignatureEntry readHeldSignature (const View& signature)
     {
         const SignatureEntry none;
         return { BeatPosition::fromBeats (readKept (signature[schema::mapBeat], schema::mapBeat, 0.0)),
@@ -161,7 +147,7 @@ namespace
 
     bool isKept (double number, const schema::PropertyDescription& property)
     {
-        return std::isfinite (number) && juce::exactlyEqual (keepWithin (number, property), number);
+        return std::isfinite (number) && juce::exactlyEqual (keepDescribed (number, property), number);
     }
 
     template <typename Entry>
@@ -170,12 +156,12 @@ namespace
         return std::is_sorted (entries.begin(), entries.end(), [] (const Entry& a, const Entry& b) { return a.beat < b.beat; });
     }
 
-    // The place of the first entry whose key (Schema.cpp's for a beat: the beat with six decimals) is the one given.
+    // The place of the first entry whose key (Schema.h: getBeatKey()) is the one given.
     template <typename Entry>
     std::optional<size_t> findByKey (const immer::flex_vector<Entry>& entries, const juce::String& key)
     {
         for (size_t i = 0; i < entries.size(); ++i)
-            if (juce::String (entries[i].beat.inBeats(), 6) == key)
+            if (schema::getBeatKey (entries[i].beat.inBeats()) == key)
                 return i;
 
         return std::nullopt;
@@ -227,11 +213,16 @@ immer::flex_vector<SignatureEntry> readSignatureEntries (const juce::ValueTree& 
     return readKind<SignatureEntry> (tempoMap, schema::TIMESIGNATURE, readSignature);
 }
 
-TempoMapValue readHeldTempoMap (const juce::ValueTree& tempoMap)
+template <ElementView View>
+TempoMapValue readHeldTempoMap (const View& tempoMap)
 {
-    return { readKind<TempoEntry> (tempoMap, schema::TEMPO, readHeldTempo),
-             readKind<SignatureEntry> (tempoMap, schema::TIMESIGNATURE, readHeldSignature) };
+    return { readKind<TempoEntry> (tempoMap, schema::TEMPO, [] (const View& tempo) { return readHeldTempo (tempo); }),
+             readKind<SignatureEntry> (tempoMap, schema::TIMESIGNATURE,
+                                       [] (const View& signature) { return readHeldSignature (signature); }) };
 }
+
+template TempoMapValue readHeldTempoMap (const NodeView&);
+template TempoMapValue readHeldTempoMap (const TreeView&);
 
 bool isHeldAsTheSongHoldsIt (const TempoMapValue& value)
 {
@@ -266,30 +257,42 @@ immer::flex_vector<SignatureEntry> placeByBeat (const immer::flex_vector<Signatu
     return placeEntryByBeat (entries, index, moved, place);
 }
 
-void writeTempoMap (const TempoMapValue& value, juce::ValueTree& tempoMap)
+template <ElementSink Sink>
+void writeTempoMapEntries (Sink& out, const TempoMapValue& value)
 {
-    jassert (tempoMap.hasType (schema::TEMPOMAP));
-
     immer::for_each (value.tempos,
-                     [&tempoMap] (const TempoEntry& tempo)
+                     [&out] (const TempoEntry& tempo)
                      {
-                         juce::ValueTree element (schema::TEMPO, { { schema::mapBeat, tempo.beat.inBeats() }, { schema::bpm, tempo.bpm } });
+                         out.begin (schema::TEMPO);
+                         out.set (schema::mapBeat, tempo.beat.inBeats());
+                         out.set (schema::bpm, tempo.bpm);
 
                          if (! juce::exactlyEqual (tempo.curve, stepCurve))
-                             element.setProperty (schema::tempoCurve, tempo.curve, nullptr);
+                             out.set (schema::tempoCurve, tempo.curve);
 
-                         tempoMap.appendChild (element, nullptr);
+                         out.end();
                      });
 
     immer::for_each (value.signatures,
-                     [&tempoMap] (const SignatureEntry& signature)
+                     [&out] (const SignatureEntry& signature)
                      {
-                         tempoMap.appendChild (juce::ValueTree (schema::TIMESIGNATURE, { { schema::mapBeat, signature.beat.inBeats() },
-                                                                                         { schema::numerator, signature.numerator },
-                                                                                         { schema::denominator, signature.denominator } }),
-                                               nullptr);
+                         out.begin (schema::TIMESIGNATURE);
+                         out.set (schema::mapBeat, signature.beat.inBeats());
+                         out.set (schema::numerator, signature.numerator);
+                         out.set (schema::denominator, signature.denominator);
+                         out.end();
                      });
 }
+
+void writeTempoMap (const TempoMapValue& value, juce::ValueTree& tempoMap)
+{
+    jassert (tempoMap.hasType (schema::TEMPOMAP));
+    TreeSink into (tempoMap);
+    writeTempoMapEntries (into, value);
+}
+
+template void writeTempoMapEntries (TextSink&, const TempoMapValue&);
+template void writeTempoMapEntries (TreeSink&, const TempoMapValue&);
 
 bool setTempoMapProperty (TempoMapValue& value, const juce::String& step, const juce::Identifier& property, const juce::var& given)
 {
@@ -376,13 +379,13 @@ std::optional<TempoMapValue> withEntryAt (const TempoMapValue& value, const juce
 
     if (type == schema::TEMPO.toString() && (! element.isValid() || element.hasType (schema::TEMPO)))
     {
-        const auto put = element.isValid() ? std::optional (readHeldTempo (element)) : std::nullopt;
+        const auto put = element.isValid() ? std::optional (readHeldTempo (TreeView (element))) : std::nullopt;
         return TempoMapValue { withEntryOfKind (value.tempos, key, put), value.signatures };
     }
 
     if (type == schema::TIMESIGNATURE.toString() && (! element.isValid() || element.hasType (schema::TIMESIGNATURE)))
     {
-        const auto put = element.isValid() ? std::optional (readHeldSignature (element)) : std::nullopt;
+        const auto put = element.isValid() ? std::optional (readHeldSignature (TreeView (element))) : std::nullopt;
         return TempoMapValue { value.tempos, withEntryOfKind (value.signatures, key, put) };
     }
 

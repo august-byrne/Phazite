@@ -9,13 +9,16 @@
 #include "TestClips.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "UiTestHelpers.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/arrangement/internal/Transients.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/XmlReader.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/internal/PluginScanner.h"
@@ -39,7 +42,9 @@
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <cstring>
+#include <functional>
 #include <limits>
+#include <memory>
 #include <string>
 #include <unordered_map>
 
@@ -165,6 +170,126 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
     fuzz::run ("project files", seeds, fuzz::Shape::xml, 300, [&] (const juce::MemoryBlock& input) { return openProject (file, input); });
 }
 
+namespace
+{
+// What Phazite's reader of XML made of a text (model/base/internal/XmlReader.h): refused with a reason, or a Document every
+// element and value of which reads (each value's text unescaped, UTF-8), within the reader's bounds.
+std::string checkXmlRead (const juce::MemoryBlock& input)
+{
+    const auto read = phazite::xml::read (std::make_shared<const juce::MemoryBlock> (input), phazite::schema::getNameTable());
+
+    if (read.problem != phazite::xml::Problem::none)
+        return read.document.isEmpty() && read.describe().isNotEmpty() ? std::string() : "refused, a Document kept or no reason given";
+
+    if (read.document.isEmpty())
+        return "read, and no element";
+
+    std::string problem;
+    const std::function<void (const phazite::NodeView&, int)> visit = [&] (const phazite::NodeView& element, int depth)
+    {
+        if (depth > 256)
+            problem = "an element deeper than the reader's bound";
+
+        for (int i = 0; i < element.getNumProperties() && problem.empty(); ++i)
+        {
+            const auto text = element.getProperty (i).text();
+
+            if (! juce::CharPointer_UTF8::isValidString (text.toRawUTF8(), (int) text.getNumBytesAsUTF8()))
+                problem = "a value that isn't UTF-8";
+        }
+
+        for (const auto child : element)
+            if (problem.empty())
+                visit (child, depth + 1);
+    };
+
+    visit (phazite::NodeView::root (read.document), 1);
+    return problem;
+}
+
+std::string repeat (const std::string& text, int times)
+{
+    std::string repeated;
+
+    for (int i = 0; i < times; ++i)
+        repeated += text;
+
+    return repeated;
+}
+} // namespace
+
+TEST_CASE ("Fuzz: Phazite's reader of XML reads within its bytes or refuses")
+{
+    // The golden projects and a version's pieces, damaged as a song's text is; and texts made here of what a reader trips on.
+    const auto golden = getGoldenFolder();
+    const auto representative = readBytes (golden.getChildFile ("projects/representative.xml"));
+    std::vector<juce::MemoryBlock> seeds { representative, readBytes (golden.getChildFile ("projects/empty.xml")) };
+    {
+        TemporaryFolder temporary;
+        const auto file = temporary.folder.getChildFile ("Pieces.phazite");
+        REQUIRE (golden.getChildFile ("projects/representative.xml").copyFileTo (file));
+        juce::String error;
+        const auto project = phazite::Project::open (file, false, error);
+        REQUIRE (project != nullptr);
+
+        for (const auto& [name, bytes] : phazite::splitSong (phazite::test::copyWholeSong (project->getSong())).pieces)
+            if (seeds.size() < 12)
+                seeds.push_back (bytes);
+    }
+
+    const auto check = [] (const std::string& text, const char* what)
+    {
+        CAPTURE (what);
+        const auto problem = checkXmlRead (juce::MemoryBlock (text.data(), text.size()));
+        INFO (problem);
+        CHECK (problem.empty());
+    };
+
+    const std::string whole (static_cast<const char*> (representative.getData()), representative.getSize());
+
+    for (size_t cut = 0; cut < whole.size(); cut += 97)
+        check (whole.substr (0, cut), "cut short");
+
+    for (const auto depth : { 255, 256, 257, 100000 })
+        check (repeat ("<A>", depth) + repeat ("</A>", depth), "nested");
+
+    std::string manyAttributes = "<PHAZITE ";
+
+    for (int i = 0; i < 70000; ++i)
+        manyAttributes += "a" + std::to_string (i) + "=\"1\" ";
+
+    check (manyAttributes + "/>", "70,000 attributes");
+    check ("<PHAZITE notes=\"" + std::string ((size_t) 64 * 1024 * 1024, 'x') + "\"/>", "a value of 64 MB");
+
+    for (const auto* entity : { "&amp;", "&AMP;", "&#0;", "&#xD800;", "&#x110000;", "&#99999999999999;", "&#;", "&" })
+        check (std::string ("<PHAZITE notes=\"a") + entity + "b\"/>", entity);
+
+    check ("<!DOCTYPE lolz [<!ENTITY lol \"lol\"><!ENTITY lol2 \"&lol;&lol;&lol;&lol;\"><!ENTITY lol3 \"&lol2;&lol2;&lol2;\">]>"
+           "<PHAZITE notes=\"&lol3;\"/>",
+           "a billion laughs");
+    check ("<!DOCTYPE x [<!ENTITY a \"b\">]><PHAZITE/>", "a document type");
+
+    check (std::string ("\xff\xfe<\0P\0/\0>\0", 10), "UTF-16 little-endian");
+    check (std::string ("\xfe\xff\0<\0P\0/\0>", 10), "UTF-16 big-endian");
+    check (std::string ("<\0P\0/\0>\0", 8), "UTF-16 without its mark");
+    check (std::string ("\xff\xfe<\0P\0 \0n\0=\0\"\0\x00\xd8\"\0/\0>\0", 22), "UTF-16 with a lone surrogate");
+    check ("<PHAZITE notes=\"\xc0\xaf\"/>", "an overlong sequence");
+    check ("<PHAZITE notes=\"\x80\x80\"/>", "continuation bytes alone");
+    check ("<PHAZITE notes=\"\xf0\x9f\x98", "a sequence cut at the end");
+    check ("<PHAZITE notes=\"\xed\xa0\x80\"/>", "a surrogate in UTF-8");
+    check (std::string ("<PHAZITE notes=\"a\0b\"/>", 22), "a NUL in a value");
+    check (std::string ("<PHA\0ZITE/>", 11), "a NUL in a name");
+    check (std::string ("<PHAZITE/>\0\0\0", 13), "NUL bytes after the root");
+    check ("<PHAZITE notes=\"a\r\nb\tc\"/>", "line ends and tabs in a value");
+    check ("<PHAZITE notes=\"a<b\"/>", "'<' in a value");
+    check ("<PHAZITE notes=\"a\" notes=\"b\"/>", "an attribute twice");
+    check ("<PHAZITE><!-- never ends", "a comment that never ends");
+    check ("<PHAZITE>]]><![CDATA[ x ]]>text</PHAZITE>", "CDATA and text");
+    check ("<PHAZITE/><PHAZITE/>", "a root followed by another");
+
+    fuzz::run ("Phazite's reader of XML", seeds, fuzz::Shape::xml, 300, checkXmlRead);
+}
+
 TEST_CASE ("A number in a project file whose text ends in half a character is read by the bytes it holds, not past them")
 {
     // What the fuzzer found under AddressSanitizer (CI, 2026-11-18): the loader took a number's text as the count of bytes its
@@ -178,7 +303,7 @@ TEST_CASE ("A number in a project file whose text ends in half a character is re
     int tried = 0;
 
     for (const std::string name : { "nextID", "bpm", "numerator", "denominator", "fader", "beat" })
-        for (const std::string half : { "à", "ð", "Ã", "ðŸ" })
+        for (const std::string half : { "ï¿½", "ï¿½", "ï¿½", "ï¿½" })
         {
             const auto at = whole.find (" " + name + "=\"");
             REQUIRE (at != std::string::npos);

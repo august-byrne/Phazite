@@ -30,14 +30,10 @@ struct SongValues::MidiLinksTeller final : ValueArea<MidiLinksValue>::Listener
     JUCE_DECLARE_NON_COPYABLE (MidiLinksTeller)
 };
 
-// The MIDI links' part of whole state (WholeState.cpp: writeIn()): whether a child of an element in a copy of the song is the
-// song's MIDILINKS (the child of its PHAZITE element); and a copy's MIDILINKS given the links kept (MidiLinksValue.h:
-// writeMidiLinks(), in their order). Nothing for an element that isn't a MIDILINKS: whole state writes one while the song
-// holds a link, none for none (SongState.h).
-bool leadsToMidiLinks (const juce::ValueTree& parent, const juce::ValueTree& child);
-void writeMidiLinksIn (juce::ValueTree& element, const SongState&);
-
-// The MIDI links' reader of a song's tree (SongState.h: readSongTree(), a line of it): its MIDILINKS into the state, as the
+// The MIDI links' reader of a song's elements (SongState.h: readSongElements(), a line of it): its MIDILINKS into the state, as the
 // song holds them (none where it has none); no tree changed. Any thread.
-void readHeldMidiLinksIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldMidiLinksIn (const View& song, SongState&);
+extern template void readHeldMidiLinksIn (const NodeView&, SongState&);
+extern template void readHeldMidiLinksIn (const TreeView&, SongState&);
 } // namespace phazite

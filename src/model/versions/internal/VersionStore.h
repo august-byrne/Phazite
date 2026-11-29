@@ -23,6 +23,7 @@
 #include "PieceStore.h"
 #include "SongMerge.h"
 #include "SongPieces.h"
+#include "model/base/internal/ElementView.h"
 
 #include <juce_graphics/juce_graphics.h>
 
@@ -150,7 +151,12 @@ public:
     // what is missing, as much of it as can be read (SongPieces.h: joinSong()).
     bool writeSong (const SongPieces&);
     juce::ValueTree readSong (const juce::String& songPiece, PluginParameterValues* parameters = nullptr,
-                              std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr) const;
+                              std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr,
+                              JoinedAs = JoinedAs::stored) const;
+
+    // A song read whole as a Document (SongPieces.h: joinSongDocument()), for the loader to load once (VersionHistory.h:
+    // readCommitState()); none if one of its pieces is missing or damaged. Counted as readSong() is.
+    std::optional<xml::Document> readSongDocument (const juce::String& songPiece) const;
 
     // How many songs every store read since the program started, and how many of them on the message thread: what the
     // performance tests count (tests/PerformanceGateTests.cpp), as a song read whole is the costly part of a store.
@@ -275,4 +281,8 @@ std::optional<VersionRecord> toVersionRecord (const juce::ValueTree&, const juce
 // The paths of the audio files a song plays (its audio clips', and its devices' sound files: Schema.h, getPadSoundFile()
 // and getOscillatorWavetableFile()), each once, in order.
 juce::StringArray findAudioFilePaths (const juce::ValueTree& song);
+template <ElementView View>
+juce::StringArray findAudioFilePaths (const View& song);
+extern template juce::StringArray findAudioFilePaths (const NodeView&);
+extern template juce::StringArray findAudioFilePaths (const TreeView&);
 } // namespace phazite

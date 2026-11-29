@@ -209,7 +209,7 @@ void addAutomationPoints (Song&, const std::vector<ParameterPoint>&);
 // (model/project/internal/Project.h: makeSong()). A curve's owner is there as for the form below (model/mixer/internal/Mixer.h:
 // getItemIDsIn()): a device, a chain, a fader or a VCA, a send, a modulator or a macro. A device keeps those of parameters it
 // hasn't, as a plug-in that isn't installed. A song forgets them through the form below.
-void forgetCurvesOfGoneDevices (juce::ValueTree& song);
+void forgetCurvesOfGoneDevices (NodeRef song);
 
 // The curves of what the song no longer holds taken out, in the caller's undo step (or outside the history while the song is
 // written outside it), so that its Undo brings them back: each curve whose owner's ID (Schema.h: curveDevice, a device's, a

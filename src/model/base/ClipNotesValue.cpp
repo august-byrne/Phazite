@@ -101,14 +101,20 @@ ClipNotes withControlsAdded (const ClipNotes& clip, const std::vector<ControlVal
 namespace
 {
     // A channel as a value holds it: read as readDescribed() reads a number, whole (as the loader makes it), 1 for none.
-    int readChannelNumber (const juce::var& held)
+    int readChannelNumber (const Held& held)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
         return number.has_value() && std::isfinite (*number) ? keepChannel ((int) juce::jlimit (1.0, 16.0, std::round (*number))) : 1;
     }
 } // namespace
 
 int readChannel (const juce::ValueTree& element, const juce::Identifier& property)
+{
+    return readChannelNumber (Held::ofVar (element[property]));
+}
+
+template <ElementView View>
+int readChannel (const View& element, const schema::Name& property)
 {
     return readChannelNumber (element[property]);
 }
@@ -145,20 +151,22 @@ namespace
         return schema::controlIsController;
     }
 
-    std::optional<ControlKind> readKind (const juce::ValueTree& control)
+    template <ElementView View>
+    std::optional<ControlKind> readKind (const View& control)
     {
-        const auto kind = control[schema::controlKind].toString();
+        const auto kind = control[schema::controlKind];
 
         for (const auto each : { ControlKind::controller, ControlKind::pitchWheel, ControlKind::channelPressure, ControlKind::aftertouch,
                                  ControlKind::programChange })
-            if (kind == getSchemaKind (each))
+            if (kind.equalsText (getSchemaKind (each)))
                 return each;
 
         return std::nullopt;
     }
 
     // A controller's value, read from its CONTROL element: none for a kind Phazite doesn't know.
-    std::optional<ControlValues> readControlValues (const juce::ValueTree& control)
+    template <ElementView View>
+    std::optional<ControlValues> readControlValues (const View& control)
     {
         const auto kind = readKind (control);
 
@@ -169,62 +177,86 @@ namespace
                                (int) readDescribed (control, schema::controlValue), readChannel (control, schema::controlChannel) };
     }
 
-    // A new note's element: its ID, pitch, start, length and velocity always, its flags while they are on and its channel if it
-    // isn't the first, in that order.
-    juce::ValueTree makeNote (const NoteValues& values)
+    // A channel as an element holds it: nothing for the first (writeChannel()'s rule).
+    template <ElementSink Sink>
+    void writeChannelOf (Sink& out, const schema::Name& property, int channel)
     {
-        juce::ValueTree note (schema::NOTE);
-        note.setProperty (schema::noteID, (juce::int64) values.id.getRaw(), nullptr);
-        note.setProperty (schema::notePitch, values.pitch, nullptr);
-        note.setProperty (schema::noteStart, values.start.inBeats(), nullptr);
-        note.setProperty (schema::noteLength, values.length.inBeats(), nullptr);
-        note.setProperty (schema::noteVelocity, values.velocity, nullptr);
+        jassert (channel == keepChannel (channel)); // kept within 1 to 16 where the value was made
 
-        if (values.muted)
-            note.setProperty (schema::noteMute, true, nullptr);
-
-        if (values.slide)
-            note.setProperty (schema::noteSlide, true, nullptr);
-
-        if (values.portamento)
-            note.setProperty (schema::notePortamento, true, nullptr);
-
-        writeChannel (note, schema::noteChannel, values.channel, nullptr);
-        return note;
+        if (const auto kept = keepChannel (channel); kept != 1)
+            out.set (property, kept);
     }
 
-    // A new value's element: its kind, its number where its kind has one, its beat and value, and its channel if it isn't the
-    // first, in that order.
-    juce::ValueTree makeControl (const ControlValues& values)
+    // A note's element: its ID, pitch, start, length and velocity always, its flags while they are on and its channel if it
+    // isn't the first, in that order.
+    template <ElementSink Sink>
+    void writeNote (Sink& out, const NoteValues& values)
     {
-        juce::ValueTree control (schema::CONTROL);
-        control.setProperty (schema::controlKind, getSchemaKind (values.kind), nullptr);
+        out.begin (schema::NOTE);
+        out.set (schema::noteID, (std::int64_t) values.id.getRaw());
+        out.set (schema::notePitch, values.pitch);
+        out.set (schema::noteStart, values.start.inBeats());
+        out.set (schema::noteLength, values.length.inBeats());
+        out.set (schema::noteVelocity, values.velocity);
+
+        if (values.muted)
+            out.set (schema::noteMute, true);
+
+        if (values.slide)
+            out.set (schema::noteSlide, true);
+
+        if (values.portamento)
+            out.set (schema::notePortamento, true);
+
+        writeChannelOf (out, schema::noteChannel, values.channel);
+        out.end();
+    }
+
+    // A controller's value's element: its kind, its number where its kind has one, its beat and value, and its channel if it
+    // isn't the first, in that order.
+    template <ElementSink Sink>
+    void writeControl (Sink& out, const ControlValues& values)
+    {
+        out.begin (schema::CONTROL);
+        out.set (schema::controlKind, getSchemaKind (values.kind));
 
         if (hasNumber (values.kind))
-            control.setProperty (schema::controlNumber, values.number, nullptr);
+            out.set (schema::controlNumber, values.number);
 
-        control.setProperty (schema::controlBeat, values.beat, nullptr);
-        control.setProperty (schema::controlValue, values.value, nullptr);
-        writeChannel (control, schema::controlChannel, values.channel, nullptr);
-        return control;
+        out.set (schema::controlBeat, values.beat);
+        out.set (schema::controlValue, values.value);
+        writeChannelOf (out, schema::controlChannel, values.channel);
+        out.end();
     }
 } // namespace
 
-NoteValues readNoteValues (const juce::ValueTree& note)
+template <ElementView View>
+NoteValues readNoteValues (const View& note)
 {
-    return { NoteID::fromRaw ((std::uint64_t) std::max<juce::int64> (0, (juce::int64) note[schema::noteID])),
+    return { NoteID::fromRaw ((std::uint64_t) std::max<juce::int64> (0, note[schema::noteID].wholeLarge())),
              (int) readDescribed (note, schema::notePitch),
              BeatPosition::fromBeats (readDescribed (note, schema::noteStart)),
              BeatDuration::fromBeats (readDescribed (note, schema::noteLength)),
              (int) readDescribed (note, schema::noteVelocity),
-             (bool) note[schema::noteMute],
-             (bool) note[schema::noteSlide],
-             (bool) note[schema::notePortamento],
+             note[schema::noteMute].isOn(),
+             note[schema::noteSlide].isOn(),
+             note[schema::notePortamento].isOn(),
              readChannel (note, schema::noteChannel) };
 }
 
 namespace
 {
+    TreeView toView (const juce::ValueTree& element)
+    {
+        return TreeView (element);
+    }
+
+    template <ElementView View>
+    const View& toView (const View& element)
+    {
+        return element;
+    }
+
     // NOTE and CONTROL elements read into a clip's value, each kind in its order; anything else left out.
     template <typename Elements>
     ClipNotes readEvents (const Elements& elements)
@@ -233,8 +265,10 @@ namespace
         auto places = immer::map<std::uint64_t, std::uint32_t>().transient();
         auto controls = immer::flex_vector<ControlValues>().transient();
 
-        for (const auto& child : elements)
+        for (const auto& element : elements)
         {
+            const auto child = toView (element);
+
             if (child.hasType (schema::NOTE))
             {
                 const auto note = readNoteValues (child);
@@ -252,21 +286,37 @@ namespace
     }
 } // namespace
 
-ClipNotes readClipNotes (const juce::ValueTree& clipState)
+template <ElementView View>
+ClipNotes readClipNotes (const View& clipState)
 {
     return readEvents (clipState);
 }
+
+template NoteValues readNoteValues (const NodeView&);
+template NoteValues readNoteValues (const TreeView&);
+template ClipNotes readClipNotes (const NodeView&);
+template ClipNotes readClipNotes (const TreeView&);
 
 ClipNotes readClipNotes (const std::vector<juce::ValueTree>& events)
 {
     return readEvents (events);
 }
 
+template <ElementSink Sink>
+void writeClipEvents (Sink& out, const ClipNotes& value)
+{
+    immer::for_each (value.notes, [&out] (const NoteValues& note) { writeNote (out, note); });
+    immer::for_each (value.controls, [&out] (const ControlValues& control) { writeControl (out, control); });
+}
+
 void writeClipNotes (const ClipNotes& value, juce::ValueTree& clip)
 {
-    immer::for_each (value.notes, [&clip] (const NoteValues& note) { clip.appendChild (makeNote (note), nullptr); });
-    immer::for_each (value.controls, [&clip] (const ControlValues& control) { clip.appendChild (makeControl (control), nullptr); });
+    TreeSink into (clip);
+    writeClipEvents (into, value);
 }
+
+template void writeClipEvents (TextSink&, const ClipNotes&);
+template void writeClipEvents (TreeSink&, const ClipNotes&);
 
 bool setNoteProperty (NoteValues& note, const juce::Identifier& property, const juce::var& value)
 {
@@ -287,7 +337,7 @@ bool setNoteProperty (NoteValues& note, const juce::Identifier& property, const 
     else if (property == schema::notePortamento)
         note.portamento = (bool) value;
     else if (property == schema::noteChannel)
-        note.channel = readChannelNumber (value);
+        note.channel = readChannelNumber (Held::ofVar (value));
     else
         return false;
 

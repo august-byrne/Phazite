@@ -13,6 +13,7 @@
 #include "devices/core/DeviceInfo.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/SavedValues.h"
 #include "model/devices/ParameterRef.h"
 
@@ -125,14 +126,16 @@ struct FoundParameter
 
 std::optional<FoundParameter> locateParameter (const Song&, const ParameterRef&);
 
-// The same in a file's song's tree, by the one rule: its devices, containers and chains, its tracks and the master in the
-// song's order and its sends given, read once from the tree (a value of the devices' own properties alone will do:
+// The same in a file's song, by the one rule: its devices, containers and chains, its tracks and the master in the song's
+// order and its sends given, read once from the file's elements (a value of the devices' own properties alone will do:
 // model/base/internal/DevicesValue.h, readDevicesFields(), as no parameter's look reads a device's values set by hand or its
 // sounds; base/internal/TracksValue.h: readTracksValue(), readTrackOrder(); base/internal/SendsValue.h: readSendsValue()), a
-// modulator's element read by its ID alone, and no plug-in's parameter (no instance plays a file's song). What the loader's
-// checks of the curves and the MIDI links ask (model/project/Project.cpp: makeConsistent()). Any thread.
-std::optional<FoundParameter> locateParameterIn (const juce::ValueTree& song, const ParameterRef&, const SongDevices& devices,
-                                                 const SongTracks& tracks, const std::vector<TrackID>& order, const SongSends& sends);
+// modulator or a macro found by the function given, by its ID alone (the loader's, of a Document's elements:
+// model/project/internal/SongLoader.h), and no plug-in's parameter (no instance plays a file's song). What the loader's
+// checks of the curves and the MIDI links ask. Any thread.
+using FindModulatorIn = std::function<std::optional<ModulatorValue> (ModulatorID)>;
+std::optional<FoundParameter> locateParameterWith (const ParameterRef&, const FindModulatorIn&, const SongDevices& devices,
+                                                   const SongTracks& tracks, const std::vector<TrackID>& order, const SongSends& sends);
 
 bool isStillThere (const Song&, const FoundParameter&);
 

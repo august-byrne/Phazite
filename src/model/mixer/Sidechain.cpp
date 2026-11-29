@@ -82,8 +82,8 @@ namespace
 
     // Whether a track's sound comes from any of these tracks: a folder mixes the tracks inside it, a return takes in what
     // is sent to it, a drum pad's track plays what its sampler's track's sampler plays for it (DrumKit.h), and a device can
-    // listen to a sidechain. Of the song's values given (a song's areas, or a file's tree's read once by the loader:
-    // forgetSidechainLoopsIn()).
+    // listen to a sidechain. Of the song's values given (a song's areas, or a file's elements' read once by the loader:
+    // findSidechainLoopsIn()).
     bool isFedBy (const SongTracks& tracks, const SongDevices& devices, const SongSends& sends, const TrackValue& value,
                   const std::vector<TrackID>& feeding)
     {
@@ -471,34 +471,16 @@ void forgetSidechainsOfBus (Song& song, TrackID bus)
     forgetSidechainsListeningTo (song, { (juce::int64) bus.getRaw() });
 }
 
+std::vector<DeviceID> findSidechainLoopsIn (const SongTracks& tracks, const std::vector<TrackID>& order, SongDevices devices,
+                                            const SongSends& sends)
+{
+    return findSidechainLoops (tracks, order, std::move (devices), sends);
+}
+
 void forgetSidechainLoops (Song& song)
 {
     for (const auto id :
          findSidechainLoops (getTracksValue (song), getTrackOrder (song).order, getDevicesValue (song), getSendsValue (song)))
         setDeviceFields (song, id, [] (DeviceValue& value) { value.sidechain = {}; });
-}
-
-void forgetSidechainLoopsIn (juce::ValueTree& song)
-{
-    // By the one rule, of the tree's devices (their own fields alone) read once, and, where one listens to a sidechain, its
-    // tracks and sends read once; each found device's element, on a track's channel, without its sidechain.
-    auto devices = readDevicesFields (song);
-    auto listens = false;
-
-    for (const auto& entry : devices.devices)
-        listens = listens || entry.second.sidechain.isValid();
-
-    if (! listens)
-        return;
-
-    const auto loops = findSidechainLoops (readTracksValue (song), readTrackOrder (song).order, std::move (devices), readSendsValue (song));
-
-    if (loops.empty())
-        return;
-
-    for (auto track : listTrackElements (song))
-        for (auto device : track)
-            if (device.hasType (schema::DEVICE) && std::find (loops.begin(), loops.end(), readDeviceElementID (device)) != loops.end())
-                device.removeProperty (schema::deviceSidechain, nullptr);
 }
 } // namespace phazite

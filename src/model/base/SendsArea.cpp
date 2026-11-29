@@ -79,10 +79,6 @@ namespace
     }
 
     // A track's list in kept values, none for a track without one (an element that is no TRACK: none).
-    const SendList* findKeptList (const SongSends& sends, const juce::ValueTree& element)
-    {
-        return element.hasType (schema::TRACK) ? sends.tracks.find (readID (element[schema::trackID])) : nullptr;
-    }
 } // namespace
 
 //==============================================================================
@@ -166,28 +162,28 @@ void SongValues::SendsTeller::valueAreaChanged (const SongSends& before, const S
 }
 
 //==============================================================================
-void readHeldSendsIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldSendsIn (const View& song, SongState& into)
 {
-    // Every send the loader made consistent, as the song holds each, in the elements' order (each track's, a folder's before
-    // those of the tracks in it, the first of an ID: readSendsValue()'s walk); what the loader left of each is what the song
-    // holds of it (SendsValue.h: keepSendAsHeld()), so reading it changes nothing of what the file held.
+    // Every send the loader made consistent, each read as the song holds it (SendsValue.h: readHeldSend(), the one rule), in
+    // the elements' order (each track's, a folder's before those of the tracks in it, the first of an ID: readSendsValue()'s
+    // walk).
     auto sends = into.sends;
 
-    forEachTrackHeldSends (song,
-                           [&sends] (const juce::ValueTree&, TrackID from, const std::vector<HeldSendElement>& held)
-                           {
-                               for (const auto& each : held)
-                               {
-                                   jassert (isSendWrittenAsHeld (each.element)); // the loader keeps each as held
-
-                                   if (auto value = readHeldSend (each.element, from))
-                                       sends = withSend (sends, std::move (*value));
-                               }
-                           });
+    forEachTrackHeldSends<View> (song,
+                                 [&sends] (const View&, TrackID from, const std::vector<HeldSendElement<View>>& held)
+                                 {
+                                     for (const auto& each : held)
+                                         if (auto value = readHeldSend (each.element, from))
+                                             sends = withSend (sends, std::move (*value));
+                                 });
 
     jassert (holdsItsLists (sends));
     into.sends = std::move (sends);
 }
+
+template void readHeldSendsIn (const NodeView&, SongState&);
+template void readHeldSendsIn (const TreeView&, SongState&);
 
 //==============================================================================
 bool SongValues::setSend (Song& song, SendValue value, int index)
@@ -268,14 +264,6 @@ bool SongValues::setAllSends (Song& song, SongSends next)
 }
 
 //==============================================================================
-void writeSendsIn (juce::ValueTree& element, const SongState& kept)
-{
-    if (const auto* list = findKeptList (kept.sends, element))
-        for (const auto id : *list)
-            if (const auto* value = kept.sends.find (id))
-                element.appendChild (writeSendElement (*value), nullptr);
-}
-
 bool holdSameSends (const SongState& a, const SongState& b)
 {
     return a.sends.isSameAs (b.sends) || a.sends == b.sends;

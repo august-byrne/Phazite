@@ -27,7 +27,8 @@ void SongValues::MidiLinksTeller::valueAreaChanged (const MidiLinksValue& before
 }
 
 //==============================================================================
-void readHeldMidiLinksIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldMidiLinksIn (const View& song, SongState& into)
 {
     // The links the loader made consistent, each as the song holds one, one of each controller and of each parameter
     // (MidiLinksValue.h: readHeldMidiLinks()); none for a song without a MIDILINKS, or with an empty one (an empty list is
@@ -35,6 +36,9 @@ void readHeldMidiLinksIn (const juce::ValueTree& song, SongState& into)
     if (const auto links = song.getChildWithName (schema::MIDILINKS); links.isValid())
         into.midiLinks = readHeldMidiLinks (links);
 }
+
+template void readHeldMidiLinksIn (const NodeView&, SongState&);
+template void readHeldMidiLinksIn (const TreeView&, SongState&);
 
 //==============================================================================
 void SongValues::setMidiLinks (Song& song, MidiLinksValue next)
@@ -52,19 +56,6 @@ void SongValues::setMidiLinks (Song& song, MidiLinksValue next)
 }
 
 //==============================================================================
-bool leadsToMidiLinks (const juce::ValueTree& parent, const juce::ValueTree& child)
-{
-    return parent.hasType (schema::PHAZITE) && child.hasType (schema::MIDILINKS);
-}
-
-void writeMidiLinksIn (juce::ValueTree& element, const SongState& kept)
-{
-    if (! element.hasType (schema::MIDILINKS) || kept.midiLinks.links.empty())
-        return;
-
-    writeMidiLinks (kept.midiLinks, element);
-}
-
 bool holdSameMidiLinks (const SongState& kept, const SongState& otherKept)
 {
     // The values alone: none is none, an empty MIDILINKS being written nowhere (SongState.h).

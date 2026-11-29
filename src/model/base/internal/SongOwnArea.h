@@ -5,8 +5,8 @@
 // OutsideValue<SongOutside>), which its setters set (SongOwnValue.h: setSongOwn(), setSongStanding(),
 // storeStandingOutsideHistory(), setSongOutside(), through SongValues' setOwn(), setStanding(), setStandingOutsideHistory(),
 // setOutside(), defined here). Here: what the values' listeners are told of them (SongOwnChange: SongValues::Listener::
-// songOwnChanged(), songStandingChanged(), songOutsideChanged()), by each area's teller; and its part of whole state and its
-// reader of a song's tree. Message thread, but for whole state's part and the reader, which read only what they are given.
+// songOwnChanged(), songStandingChanged(), songOutsideChanged()), by each area's teller; its part of the comparison and its
+// reader of a song's elements. Message thread, but for the comparison and the reader, which read only what they are given.
 #pragma once
 
 #include "model/base/Song.h"
@@ -81,21 +81,19 @@ struct SongValues::SongOutsideTeller final : private OutsideValue<SongOutside>::
     JUCE_DECLARE_NON_COPYABLE (SongOutsideTeller)
 };
 
-// The song's own part of whole state (WholeState.h; the recipe's step 5): into a whole copy's root (PHAZITE), the kept
-// values' song's own (WholeState.h: SongState: songOwn, songStanding, songOutside), its properties and its LASTKEY, PIANOROLL
-// and MERGING, as SongOwnValue.h's writeSongOwnInto() writes them (writeSongTree() then puts the root's children in the
-// description's order: SongState.h), and its count of IDs (nextID) where it is kept; nothing
-// for another element. And whether two songs' roots, each with its kept values, hold the same of what counts of the song's
-// own: its own value (the outline, the notes, the numbering, patterns' speed, a merge waiting) and its key set last (LASTKEY,
-// counted; the versions' names and how the song plays and shows count nothing, nor its count of IDs). Both of Project's
+// Whether two songs' roots, each with its kept values, hold the same of what counts of the song's own: its own value (the
+// outline, the notes, the numbering, patterns' speed, a merge waiting) and its key set last (LASTKEY, counted; the versions'
+// names and how the song plays and shows count nothing, nor its count of IDs). Both of Project's
 // comparisons with the saved copy compare the song's own so (the quick one, isSongOwnAsSaved(), and the whole song's,
 // WholeState.h's holdSameSong()), so that the two agree. Any thread.
 struct SongState;
-void writeSongOwnIn (juce::ValueTree& element, const SongState&);
 
-// The song's own reader of a song's tree (SongState.h: readSongTree(), its first line): its root's properties and its LASTKEY,
+// The song's own reader of a song's elements (SongState.h: readSongElements(), its first line): its root's properties and its LASTKEY,
 // PIANOROLL and MERGING into the state's three values, and its count of IDs, as the song holds them; no tree changed. Any
 // thread.
-void readHeldSongOwnIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldSongOwnIn (const View& song, SongState&);
+extern template void readHeldSongOwnIn (const NodeView&, SongState&);
+extern template void readHeldSongOwnIn (const TreeView&, SongState&);
 bool holdSameSongOwn (const SongState&, const SongState&);
 } // namespace phazite

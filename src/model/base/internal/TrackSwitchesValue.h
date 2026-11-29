@@ -18,6 +18,8 @@
 #pragma once
 
 #include "model/base/IDs.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 #include "model/base/internal/MapChanges.h"
 #include "model/base/internal/ValueArea.h"
@@ -101,14 +103,28 @@ void readSwitchesOf (const juce::ValueTree& trackOrMaster, TrackSwitches&);
 
 // The same as the song holds it: what enters the switches (from the tracks' switch on): a track's ID one the song can count
 // on from (more than 0, below schema::maxID), else nothing read; each switch and the mode as readSwitchesOf() reads them
-// (the loader leaves a mode one of its words, and every switch a bool: Project.h, makeConsistent()).
-void readHeldSwitchesOf (const juce::ValueTree& trackOrMaster, TrackSwitches&);
+// (the loader leaves a mode one of its words, and every switch a bool: SongLoader.h, makeDocumentConsistent()).
+template <ElementView View>
+void readHeldSwitchesOf (const View& trackOrMaster, TrackSwitches&);
+extern template void readHeldSwitchesOf (const NodeView&, TrackSwitches&);
+extern template void readHeldSwitchesOf (const TreeView&, TrackSwitches&);
+
+inline void readHeldSwitchesOf (const juce::ValueTree& trackOrMaster, TrackSwitches& switches)
+{
+    readHeldSwitchesOf (TreeView (trackOrMaster), switches);
+}
 
 // The switches' entries of one track (by its ID) or of the master (by 0) written into its element, which holds none of
 // them, as Phazite's writers write them (model/arrangement/Tracks.cpp: setTrackMuted(), setTrackSoloed();
 // model/mixer/Freeze.cpp: freezeFromFile(); model/automation/Automation.cpp: setAutomationMode()): a TRACK's mute, solo and
 // frozen switch each only while on, as true, its mode as its word but for read; the MASTER's mode.
 void writeSwitchesInto (juce::ValueTree& trackOrMaster, const TrackSwitches&);
+
+// The same into any sink (ElementSink.h), in the element begun last: a track's by its ID (track), the master's under 0.
+template <ElementSink Sink>
+void writeSwitches (Sink&, const TrackSwitches&, std::uint64_t key, bool track);
+extern template void writeSwitches (TextSink&, const TrackSwitches&, std::uint64_t, bool);
+extern template void writeSwitches (TreeSink&, const TrackSwitches&, std::uint64_t, bool);
 
 // The element's switches made as writeSwitchesInto() writes what readHeldSwitchesOf() reads of it: each set where it holds
 // another text, each the writer leaves out taken away (a switch written off: mute="0"). The rest as it is. Nothing for an
@@ -122,8 +138,40 @@ bool isSwitchProperty (const juce::ValueTree& trackOrMaster, const juce::Identif
 
 // One switch of one element as readSwitchesOf() reads it, without reading the others: what the conversion reads each with. A
 // switch of an element that is no TRACK, and a mode of one that is no TRACK or MASTER, read as none.
-bool readTrackMute (const juce::ValueTree& element);
-bool readTrackSolo (const juce::ValueTree& element);
-bool readTrackFrozen (const juce::ValueTree& element);
-std::optional<SavedAutomationMode> readSavedAutomationMode (const juce::ValueTree& element);
+template <ElementView View>
+bool readTrackMute (const View& element);
+template <ElementView View>
+bool readTrackSolo (const View& element);
+template <ElementView View>
+bool readTrackFrozen (const View& element);
+template <ElementView View>
+std::optional<SavedAutomationMode> readSavedAutomationMode (const View& element);
+extern template bool readTrackMute (const NodeView&);
+extern template bool readTrackMute (const TreeView&);
+extern template bool readTrackSolo (const NodeView&);
+extern template bool readTrackSolo (const TreeView&);
+extern template bool readTrackFrozen (const NodeView&);
+extern template bool readTrackFrozen (const TreeView&);
+extern template std::optional<SavedAutomationMode> readSavedAutomationMode (const NodeView&);
+extern template std::optional<SavedAutomationMode> readSavedAutomationMode (const TreeView&);
+
+inline bool readTrackMute (const juce::ValueTree& element)
+{
+    return readTrackMute (TreeView (element));
+}
+
+inline bool readTrackSolo (const juce::ValueTree& element)
+{
+    return readTrackSolo (TreeView (element));
+}
+
+inline bool readTrackFrozen (const juce::ValueTree& element)
+{
+    return readTrackFrozen (TreeView (element));
+}
+
+inline std::optional<SavedAutomationMode> readSavedAutomationMode (const juce::ValueTree& element)
+{
+    return readSavedAutomationMode (TreeView (element));
+}
 } // namespace phazite

@@ -33,21 +33,22 @@ namespace
 
     // A text as the song holds one: as it is, but one of a description's hexadecimal digits only where it is of that form (the
     // loader's rule: a var that is text, of that form), else none.
-    juce::String readText (const juce::ValueTree& element, const schema::PropertyDescription& property)
+    template <ElementView View>
+    juce::String readText (const View& element, const schema::PropertyDescription& property)
     {
-        const auto& value = element[property.getName()];
+        const auto value = element[property];
 
-        if (property.getHexDigits() > 0 && ! (value.isString() && schema::isVersionsID (value.toString(), property.getHexDigits())))
+        if (property.getHexDigits() > 0 && ! (value.isText() && schema::isVersionsID (value.text(), property.getHexDigits())))
             return {};
 
-        return value.toString();
+        return value.text();
     }
 
     // A whole number within its description's range as the song holds one, made whole: none where it is no finite number (the
     // loader takes such a one out, these ranges giving no fallback).
-    std::optional<int> readHeldWhole (const juce::var& value, const schema::PropertyDescription& property)
+    std::optional<int> readHeldWhole (const Held& value, const schema::PropertyDescription& property)
     {
-        const auto number = readValueNumber (value);
+        const auto number = value.number();
 
         if (! number.has_value() || ! std::isfinite (*number))
             return std::nullopt;
@@ -56,9 +57,9 @@ namespace
     }
 
     // A number within its description's range as the song holds one: none where it is no finite number.
-    std::optional<double> readHeldNumber (const juce::var& value, const schema::PropertyDescription& property)
+    std::optional<double> readHeldNumber (const Held& value, const schema::PropertyDescription& property)
     {
-        const auto number = readValueNumber (value);
+        const auto number = value.number();
 
         if (! number.has_value() || ! std::isfinite (*number))
             return std::nullopt;
@@ -67,7 +68,8 @@ namespace
     }
 
     //==============================================================================
-    std::optional<SavedKey> readKey (const juce::ValueTree& phazite)
+    template <ElementView View>
+    std::optional<SavedKey> readKey (const View& phazite)
     {
         const auto element = phazite.getChildWithName (schema::LASTKEY);
 
@@ -75,7 +77,7 @@ namespace
             return std::nullopt;
 
         SavedKey key;
-        const auto& scale = element[schema::keyScale];
+        const auto scale = element[schema::keyScale];
         const auto root = readHeldWhole (element[schema::keyRoot], schema::keyRoot);
 
         if (! root.has_value())
@@ -83,7 +85,7 @@ namespace
 
         key.root = *root;
 
-        if (const auto word = scale.toString(); isOneOfWords (word, schema::keyScale))
+        if (const auto word = scale.text(); isOneOfWords (word, schema::keyScale))
             key.scale = word;
 
         return key;
@@ -101,20 +103,21 @@ namespace
 
     // Whether an element holds a grid: any of its five properties; held, only one its description keeps (an offset that is a
     // number, a step that is one of its words), as the loader leaves them (keepNumbers()) before it completes a grid.
-    bool holdsGridOn (const juce::ValueTree& element, Reading reading)
+    template <ElementView View>
+    bool holdsGridOn (const View& element, Reading reading)
     {
         for (const auto* property : getGridProperties())
         {
-            const auto* value = element.getPropertyPointer (property->getName());
+            const auto value = element[*property];
 
-            if (value == nullptr)
+            if (value.isNone())
                 continue;
 
             if (reading == Reading::lenient)
                 return true;
 
-            if (property == &schema::gridOffset ? readHeldWhole (*value, schema::gridOffset).has_value()
-                : property == &schema::gridStep ? isOneOfWords (value->toString(), schema::gridStep)
+            if (property == &schema::gridOffset ? readHeldWhole (value, schema::gridOffset).has_value()
+                : property == &schema::gridStep ? isOneOfWords (value.text(), schema::gridStep)
                                                 : true)
                 return true;
         }
@@ -122,20 +125,28 @@ namespace
         return false;
     }
 
-    SavedGrid readGrid (const juce::ValueTree& element, Reading reading)
+    // A switch as an element holds it, or what it is where it holds none.
+    template <ElementView View>
+    bool readSwitch (const View& element, const schema::Name& property, bool otherwise)
+    {
+        const auto value = element[property];
+        return value.isNone() ? otherwise : value.isOn();
+    }
+
+    template <ElementView View>
+    SavedGrid readGrid (const View& element, Reading reading)
     {
         SavedGrid grid;
-        grid.snap = element.getProperty (schema::gridSnap, grid.snap);
-        grid.adaptive = element.getProperty (schema::gridAdaptive, grid.adaptive);
-        grid.triplets = element.getProperty (schema::gridTriplets, grid.triplets);
+        grid.snap = readSwitch (element, schema::gridSnap, grid.snap);
+        grid.adaptive = readSwitch (element, schema::gridAdaptive, grid.adaptive);
+        grid.triplets = readSwitch (element, schema::gridTriplets, grid.triplets);
 
         if (element.hasProperty (schema::gridOffset))
-            grid.offset = reading == Reading::lenient ? toWhole<int> (element[schema::gridOffset])
+            grid.offset = reading == Reading::lenient ? toWhole<int> (element[schema::gridOffset].toVar())
                                                       : readHeldWhole (element[schema::gridOffset], schema::gridOffset).value_or (0);
 
         if (element.hasProperty (schema::gridStep))
-            if (const auto step = element[schema::gridStep].toString();
-                reading == Reading::lenient || isOneOfWords (step, schema::gridStep))
+            if (const auto step = element[schema::gridStep].text(); reading == Reading::lenient || isOneOfWords (step, schema::gridStep))
                 grid.step = step;
 
         return grid;
@@ -283,7 +294,8 @@ namespace
     }
 
     //==============================================================================
-    SongOwnValue readOwn (const juce::ValueTree& phazite)
+    template <ElementView View>
+    SongOwnValue readOwn (const View& phazite)
     {
         SongOwnValue own;
 
@@ -293,7 +305,7 @@ namespace
         own.outline = readText (phazite, schema::outline);
         own.notes = readText (phazite, schema::notes);
         own.idNumbering = readText (phazite, schema::idNumbering);
-        own.patternsKeepTheirSpeed = (bool) phazite.getProperty (schema::patternsKeepTheirSpeed, false);
+        own.patternsKeepTheirSpeed = readSwitch (phazite, schema::patternsKeepTheirSpeed, false);
 
         if (const auto merging = phazite.getChildWithName (schema::MERGING); merging.isValid())
             own.merging = readMergingRecord (merging);
@@ -301,7 +313,8 @@ namespace
         return own;
     }
 
-    SongStanding readStanding (const juce::ValueTree& phazite)
+    template <ElementView View>
+    SongStanding readStanding (const View& phazite)
     {
         SongStanding standing;
 
@@ -314,23 +327,23 @@ namespace
         return standing;
     }
 
-    SongOutside readOutside (const juce::ValueTree& phazite)
+    template <ElementView View>
+    SongOutside readOutside (const View& phazite)
     {
         SongOutside outside;
 
         if (! phazite.hasType (schema::PHAZITE))
             return outside;
 
-        outside.loop = phazite.getProperty (schema::loop, false);
-        outside.metronome = phazite.getProperty (schema::metronome, false);
-
-        if (const auto* follows = phazite.getPropertyPointer (schema::loopFollowsSong))
-            outside.loopFollowsSong = (bool) *follows;
+        outside.loop = readSwitch (phazite, schema::loop, false);
+        outside.metronome = readSwitch (phazite, schema::metronome, false);
+        if (const auto follows = phazite[schema::loopFollowsSong]; ! follows.isNone())
+            outside.loopFollowsSong = follows.isOn();
 
         for (const auto& [property, field] :
              { std::pair (&schema::loopStart, &outside.loopStart), std::pair (&schema::loopEnd, &outside.loopEnd) })
-            if (const auto* number = phazite.getPropertyPointer (*property))
-                *field = readHeldNumber (*number, *property);
+            if (const auto number = phazite[*property]; ! number.isNone())
+                *field = readHeldNumber (number, *property);
 
         // A range looped on purpose is both its ends, the end past the start (Playback.cpp: getLoopBeats() loops the song
         // without either, and an empty range plays nothing sensible): else none, as the loader leaves it (keepSongOwnAsHeld()).
@@ -342,13 +355,13 @@ namespace
 
         // Within its description's range (0 where it is no finite number, which the loader takes out). The project takes it
         // out as it opens.
-        if (const auto* start = phazite.getPropertyPointer (schema::playStart))
-            outside.playStart = readHeldNumber (*start, schema::playStart).value_or (0.0);
+        if (const auto start = phazite[schema::playStart]; ! start.isNone())
+            outside.playStart = readHeldNumber (start, schema::playStart).value_or (0.0);
 
-        if (const auto* punch = phazite.getPropertyPointer (schema::punch))
-            outside.punch = (bool) *punch;
+        if (const auto punch = phazite[schema::punch]; ! punch.isNone())
+            outside.punch = punch.isOn();
 
-        outside.lastInput = phazite[schema::lastInput].toString();
+        outside.lastInput = phazite[schema::lastInput].text();
 
         if (holdsGridOn (phazite, Reading::held))
             outside.playlistGrid = readGrid (phazite, Reading::held);
@@ -415,20 +428,30 @@ bool SongOutside::operator== (const SongOutside& other) const
 }
 
 //==============================================================================
-SongOwnValue readHeldSongOwn (const juce::ValueTree& phazite)
+template <ElementView View>
+SongOwnValue readHeldSongOwn (const View& phazite)
 {
     return readOwn (phazite);
 }
 
-SongStanding readHeldSongStanding (const juce::ValueTree& phazite)
+template <ElementView View>
+SongStanding readHeldSongStanding (const View& phazite)
 {
     return readStanding (phazite);
 }
 
-SongOutside readHeldSongOutside (const juce::ValueTree& phazite)
+template <ElementView View>
+SongOutside readHeldSongOutside (const View& phazite)
 {
     return readOutside (phazite);
 }
+
+template SongOwnValue readHeldSongOwn (const NodeView&);
+template SongOwnValue readHeldSongOwn (const TreeView&);
+template SongStanding readHeldSongStanding (const NodeView&);
+template SongStanding readHeldSongStanding (const TreeView&);
+template SongOutside readHeldSongOutside (const NodeView&);
+template SongOutside readHeldSongOutside (const TreeView&);
 
 namespace
 {
@@ -450,6 +473,43 @@ void writeSongOwnPropertiesInto (juce::ValueTree& phazite, const SongOwnValue& o
         writeRootProperties (part, own, standing, outside, setOn (phazite));
 }
 
+template <ElementSink Sink>
+void writeSongOwnProperties (Sink& out, const SongOwnValue& own, const SongStanding& standing, const SongOutside& outside)
+{
+    for (const auto part : { SongOwnPart::own, SongOwnPart::standing, SongOwnPart::outside })
+        writeRootProperties (part, own, standing, outside,
+                             [&out] (const juce::Identifier& name, const juce::var* value)
+                             {
+                                 if (value != nullptr)
+                                     out.set (name, *value);
+                             });
+}
+
+template <ElementSink Sink>
+void writeSongOwnElement (Sink& out, const juce::Identifier& type, const SongOwnValue& own, const SongStanding& standing,
+                          const SongOutside& outside)
+{
+    for (const auto part : { SongOwnPart::standing, SongOwnPart::outside, SongOwnPart::own })
+    {
+        if (getPartElement (part) != type || ! holdsPartElement (part, own, standing, outside))
+            continue;
+
+        out.begin (type);
+        writeElementProperties (part, own, standing, outside,
+                                [&out] (const juce::Identifier& name, const juce::var* value)
+                                {
+                                    if (value != nullptr)
+                                        out.set (name, *value);
+                                });
+        out.end();
+    }
+}
+
+template void writeSongOwnProperties (TextSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
+template void writeSongOwnProperties (TreeSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
+template void writeSongOwnElement (TextSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
+template void writeSongOwnElement (TreeSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
+
 void writeSongOwnInto (juce::ValueTree& phazite, const SongOwnValue& own, const SongStanding& standing, const SongOutside& outside)
 {
     // Each value's properties in their order, then the elements, LASTKEY, PIANOROLL and MERGING, each appended where held.
@@ -466,18 +526,22 @@ void writeSongOwnInto (juce::ValueTree& phazite, const SongOwnValue& own, const 
     }
 }
 
-MergingRecord readMergingRecord (const juce::ValueTree& merging)
+template <ElementView View>
+MergingRecord readMergingRecord (const View& merging)
 {
     MergingRecord record;
-    record.version = merging[schema::mergingVersion].toString();
-    record.head = merging[schema::mergingHead].toString();
-    record.before = merging[schema::mergingBefore].toString();
-    record.chosen = merging[schema::mergingChosen].toString();
-    record.renumbered = merging[schema::mergingRenumbered].toString();
-    record.translated = merging[schema::mergingTranslated].toString();
-    record.crossed = merging[schema::mergingCrossed].toString();
+    record.version = merging[schema::mergingVersion].text();
+    record.head = merging[schema::mergingHead].text();
+    record.before = merging[schema::mergingBefore].text();
+    record.chosen = merging[schema::mergingChosen].text();
+    record.renumbered = merging[schema::mergingRenumbered].text();
+    record.translated = merging[schema::mergingTranslated].text();
+    record.crossed = merging[schema::mergingCrossed].text();
     return record;
 }
+
+template MergingRecord readMergingRecord (const NodeView&);
+template MergingRecord readMergingRecord (const TreeView&);
 
 juce::ValueTree writeMergingElement (const MergingRecord& record)
 {
@@ -603,7 +667,7 @@ bool keepSongOwnAsHeld (juce::ValueTree phazite)
 
 SavedGrid readSavedGrid (const juce::ValueTree& gridHolder)
 {
-    return readGrid (gridHolder, Reading::lenient);
+    return readGrid (TreeView (gridHolder), Reading::lenient);
 }
 
 //==============================================================================

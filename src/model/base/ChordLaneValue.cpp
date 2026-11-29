@@ -15,12 +15,14 @@ namespace phazite
 namespace
 {
     // As the song holds them (readHeldChordLane()): each number by its description, a whole one made whole.
-    int readWhole (const juce::ValueTree& element, const schema::PropertyDescription& property)
+    template <ElementView View>
+    int readWhole (const View& element, const schema::PropertyDescription& property)
     {
         return roundToWhole<int> (readDescribed (element, property));
     }
 
-    ChordEntry readHeldChord (const juce::ValueTree& chord)
+    template <ElementView View>
+    ChordEntry readHeldChord (const View& chord)
     {
         ChordEntry entry;
         entry.start = BeatPosition::fromBeats (readDescribed (chord, schema::chordStart));
@@ -28,16 +30,17 @@ namespace
         entry.degree = readWhole (chord, schema::chordDegree);
         entry.accidental = readWhole (chord, schema::chordAccidental);
         entry.inversion = readWhole (chord, schema::chordInversion);
-        entry.type = chord[schema::chordType].toString();
+        entry.type = chord[schema::chordType].text();
         return entry;
     }
 
-    KeyEntry readHeldKey (const juce::ValueTree& key)
+    template <ElementView View>
+    KeyEntry readHeldKey (const View& key)
     {
         // A root that is no finite number the loader takes away (its description gives no fallback): none.
-        const auto root = readValueNumber (key[schema::keyRoot]);
+        const auto root = key[schema::keyRoot].number();
         return { BeatPosition::fromBeats (readDescribed (key, schema::chordStart)),
-                 root.has_value() && std::isfinite (*root) ? readWhole (key, schema::keyRoot) : -1, key[schema::keyScale].toString() };
+                 root.has_value() && std::isfinite (*root) ? readWhole (key, schema::keyRoot) : -1, key[schema::keyScale].text() };
     }
 
     // A value of these entries, placed or not (its members set by name).
@@ -50,18 +53,18 @@ namespace
         return lane;
     }
 
-    template <typename ReadChord, typename ReadKey>
-    ChordLaneValue readLane (const juce::ValueTree& lane, ReadChord&& chordOf, ReadKey&& keyOf)
+    template <ElementView View>
+    ChordLaneValue readLane (const View& lane)
     {
         auto chords = immer::flex_vector<ChordEntry>().transient();
         auto keys = immer::flex_vector<KeyEntry>().transient();
 
-        for (const auto& child : lane)
+        for (const auto child : lane)
         {
             if (child.hasType (schema::CHORD))
-                chords.push_back (chordOf (child));
+                chords.push_back (readHeldChord (child));
             else if (child.hasType (schema::CHORDKEY))
-                keys.push_back (keyOf (child));
+                keys.push_back (readHeldKey (child));
         }
 
         return makeLane (chords.persistent(), keys.persistent(), lane.isValid());
@@ -89,10 +92,14 @@ bool ChordLaneValue::operator== (const ChordLaneValue& other) const
     return placed == other.placed && chords == other.chords && keys == other.keys;
 }
 
-ChordLaneValue readHeldChordLane (const juce::ValueTree& lane)
+template <ElementView View>
+ChordLaneValue readHeldChordLane (const View& lane)
 {
-    return keepChordsApart (readLane (lane, readHeldChord, readHeldKey));
+    return keepChordsApart (readLane (lane));
 }
+
+template ChordLaneValue readHeldChordLane (const NodeView&);
+template ChordLaneValue readHeldChordLane (const TreeView&);
 
 ChordLaneValue keepChordsApart (const ChordLaneValue& lane)
 {
@@ -153,41 +160,52 @@ bool holdsChordsApart (const ChordLaneValue& lane)
     return keepChordsApart (lane) == lane;
 }
 
-void writeChordLane (const ChordLaneValue& value, juce::ValueTree& lane)
+template <ElementSink Sink>
+void writeChordLaneEntries (Sink& out, const ChordLaneValue& value)
 {
-    jassert (lane.hasType (schema::CHORDLANE));
-
     immer::for_each (value.chords,
-                     [&lane] (const ChordEntry& chord)
+                     [&out] (const ChordEntry& chord)
                      {
-                         juce::ValueTree element (schema::CHORD, { { schema::chordStart, chord.start.inBeats() },
-                                                                   { schema::chordLength, chord.length.inBeats() },
-                                                                   { schema::chordDegree, chord.degree } });
+                         out.begin (schema::CHORD);
+                         out.set (schema::chordStart, chord.start.inBeats());
+                         out.set (schema::chordLength, chord.length.inBeats());
+                         out.set (schema::chordDegree, chord.degree);
 
                          if (chord.accidental != 0)
-                             element.setProperty (schema::chordAccidental, chord.accidental, nullptr);
+                             out.set (schema::chordAccidental, chord.accidental);
 
                          if (chord.type.isNotEmpty())
-                             element.setProperty (schema::chordType, chord.type, nullptr);
+                             out.set (schema::chordType, chord.type);
 
                          if (chord.inversion != 0)
-                             element.setProperty (schema::chordInversion, chord.inversion, nullptr);
+                             out.set (schema::chordInversion, chord.inversion);
 
-                         lane.appendChild (element, nullptr);
+                         out.end();
                      });
 
     immer::for_each (value.keys,
-                     [&lane] (const KeyEntry& key)
+                     [&out] (const KeyEntry& key)
                      {
-                         juce::ValueTree element (schema::CHORDKEY, { { schema::chordStart, key.start.inBeats() } });
+                         out.begin (schema::CHORDKEY);
+                         out.set (schema::chordStart, key.start.inBeats());
 
                          if (key.root >= 0)
-                             element.setProperty (schema::keyRoot, key.root, nullptr);
+                             out.set (schema::keyRoot, key.root);
 
                          if (key.scale.isNotEmpty())
-                             element.setProperty (schema::keyScale, key.scale, nullptr);
+                             out.set (schema::keyScale, key.scale);
 
-                         lane.appendChild (element, nullptr);
+                         out.end();
                      });
 }
+
+void writeChordLane (const ChordLaneValue& value, juce::ValueTree& lane)
+{
+    jassert (lane.hasType (schema::CHORDLANE));
+    TreeSink into (lane);
+    writeChordLaneEntries (into, value);
+}
+
+template void writeChordLaneEntries (TextSink&, const ChordLaneValue&);
+template void writeChordLaneEntries (TreeSink&, const ChordLaneValue&);
 } // namespace phazite

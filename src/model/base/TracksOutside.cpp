@@ -16,13 +16,15 @@ namespace phazite
 {
 namespace
 {
-    bool isTrackOrMaster (const juce::ValueTree& element)
+    template <typename Element>
+    bool isTrackOrMaster (const Element& element)
     {
         return element.hasType (schema::TRACK) || element.hasType (schema::MASTER);
     }
 
     // Whether a view property is described on the element's type (Schema.h: a MASTER's height and collapsed alone).
-    bool isDescribedOn (const juce::ValueTree& element, const schema::PropertyDescription& property)
+    template <typename Element>
+    bool isDescribedOn (const Element& element, const schema::PropertyDescription& property)
     {
         return property.isOn (element.getType());
     }
@@ -36,26 +38,28 @@ namespace
         return properties;
     }
 
-    std::optional<bool> readSwitchOf (const juce::ValueTree& element, const juce::Identifier& property)
+    template <ElementView View>
+    std::optional<bool> readSwitchOf (const View& element, const schema::Name& property)
     {
         if (! isTrackOrMaster (element) || ! element.hasProperty (property))
             return std::nullopt;
 
-        return (bool) element[property];
+        return element[property].isOn();
     }
 
-    std::optional<juce::String> readTextOf (const juce::ValueTree& element, const juce::Identifier& property)
+    template <ElementView View>
+    std::optional<juce::String> readTextOf (const View& element, const schema::Name& property)
     {
-        if (const auto* held = isTrackOrMaster (element) ? element.getPropertyPointer (property) : nullptr)
-            return held->toString();
+        if (isTrackOrMaster (element) && element.hasProperty (property))
+            return element[property].text();
 
         return std::nullopt;
     }
 
     // A whole number as the song holds one (within its range, made whole), none for none and what is no finite number.
-    std::optional<int> readHeldWhole (const juce::var& held, const schema::PropertyDescription& property)
+    std::optional<int> readHeldWhole (const Held& held, const schema::PropertyDescription& property)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
 
         if (! number.has_value() || ! std::isfinite (*number))
             return std::nullopt;
@@ -160,7 +164,7 @@ namespace
 
             if (property == &schema::trackHeight)
             {
-                const auto height = readHeldWhole (*there, schema::trackHeight);
+                const auto height = readHeldWhole (Held::ofVar (*there), schema::trackHeight);
 
                 if (! height.has_value() || ! isSameValue (*there, juce::var (*height)))
                     return false;
@@ -189,7 +193,8 @@ namespace
     }
 
     // One view property of an element read into a view, as readView() reads it (held: none where it isn't described there).
-    void readViewProperty (const juce::ValueTree& element, const schema::PropertyDescription& property, bool held, TrackView& view)
+    template <ElementView View>
+    void readViewProperty (const View& element, const schema::PropertyDescription& property, bool held, TrackView& view)
     {
         if (held && ! isDescribedOn (element, property))
             return;
@@ -208,7 +213,8 @@ namespace
             view.drumHidden = readTextOf (element, schema::drumHidden);
     }
 
-    TrackView readView (const juce::ValueTree& element, bool held)
+    template <ElementView View>
+    TrackView readView (const View& element, bool held)
     {
         TrackView view;
 
@@ -218,7 +224,7 @@ namespace
         for (const auto* property : getViewProperties())
             readViewProperty (element, *property, held, view);
 
-        for (const auto& lane : element.getChildWithName (schema::LANES))
+        for (const auto lane : element.getChildWithName (schema::LANES))
         {
             if (! lane.hasType (schema::LANE))
                 continue;
@@ -277,51 +283,87 @@ TracksOutside withMasterView (const TracksOutside& outside, TrackView view)
 
 TrackView readViewOf (const juce::ValueTree& element)
 {
-    return readView (element, false);
+    return readView (TreeView (element), false);
 }
 
-TrackView readHeldViewOf (const juce::ValueTree& element)
+template <ElementView View>
+TrackView readHeldViewOf (const View& element)
 {
     return readView (element, true);
 }
 
-LaneValue readLaneValue (const juce::ValueTree& lane)
+template <ElementView View>
+LaneValue readLaneValue (const View& lane)
 {
     LaneValue value;
 
     if (! lane.hasType (schema::LANE))
         return value;
 
-    value.device = DeviceID::fromRaw ((std::uint64_t) toWhole<juce::int64> (lane[schema::laneDevice]));
-    value.parameter = lane[schema::laneParameter].toString();
+    value.device = DeviceID::fromRaw ((std::uint64_t) toWhole<juce::int64> (lane[schema::laneDevice].toVar()));
+    value.parameter = lane[schema::laneParameter].text();
 
     if (lane.hasProperty (schema::laneHeight))
-        value.height = toWhole<int> (lane[schema::laneHeight]);
+        value.height = toWhole<int> (lane[schema::laneHeight].toVar());
 
-    value.collapsed = (bool) lane[schema::laneCollapsed];
+    value.collapsed = lane[schema::laneCollapsed].isOn();
     return value;
 }
 
-std::optional<LaneValue> readHeldLane (const juce::ValueTree& lane)
+template <ElementView View>
+std::optional<LaneValue> readHeldLane (const View& lane)
 {
     if (! lane.hasType (schema::LANE))
         return std::nullopt;
 
-    const auto device = readID (lane[schema::laneDevice]);
+    const auto device = lane[schema::laneDevice].id();
 
     if (device == 0 || device >= schema::maxID)
         return std::nullopt;
 
     // A lane names a parameter, always (Schema.h: laneParameter): one without names nothing.
-    if (lane[schema::laneParameter].toString().isEmpty())
+    const auto parameter = lane[schema::laneParameter].text();
+
+    if (parameter.isEmpty())
         return std::nullopt;
 
     LaneValue value;
     value.device = DeviceID::fromRaw (device);
-    value.parameter = lane[schema::laneParameter].toString();
+    value.parameter = parameter;
     value.height = readHeldWhole (lane[schema::laneHeight], schema::laneHeight);
-    value.collapsed = (bool) lane[schema::laneCollapsed];
+    value.collapsed = lane[schema::laneCollapsed].isOn();
     return value;
+}
+
+template TrackView readHeldViewOf (const NodeView&);
+template TrackView readHeldViewOf (const TreeView&);
+template LaneValue readLaneValue (const NodeView&);
+template LaneValue readLaneValue (const TreeView&);
+template std::optional<LaneValue> readHeldLane (const NodeView&);
+template std::optional<LaneValue> readHeldLane (const TreeView&);
+
+template <ElementSink Sink>
+void writeViewProperties (Sink& out, const TrackView& view)
+{
+    forEachWrittenProperty (view, [&out] (const juce::Identifier& property, const juce::var& value) { out.set (property, value); });
+}
+
+template <ElementSink Sink>
+void writeLanes (Sink& out, const TrackView& view)
+{
+    if (view.lanes.empty())
+        return;
+
+    out.begin (schema::LANES);
+
+    for (const auto& lane : view.lanes)
+    {
+        out.begin (schema::LANE);
+        forEachWrittenLaneProperty (lane, [&out] (const juce::Identifier& property, const juce::var& value) { out.set (property, value); });
+        out.end();
+    }
+
+    out.end();
 }
 
 void writeViewInto (juce::ValueTree& element, const TrackView& view)
@@ -329,24 +371,15 @@ void writeViewInto (juce::ValueTree& element, const TrackView& view)
     if (! isTrackOrMaster (element))
         return;
 
-    forEachWrittenProperty (view, [&element] (const juce::Identifier& property, const juce::var& value)
-                            { element.setProperty (property, value, nullptr); });
-
-    if (view.lanes.empty())
-        return;
-
-    juce::ValueTree lanes (schema::LANES);
-
-    for (const auto& lane : view.lanes)
-    {
-        juce::ValueTree written (schema::LANE);
-        forEachWrittenLaneProperty (lane, [&written] (const juce::Identifier& property, const juce::var& value)
-                                    { written.setProperty (property, value, nullptr); });
-        lanes.appendChild (written, nullptr);
-    }
-
-    element.appendChild (lanes, nullptr);
+    TreeSink into (element);
+    writeViewProperties (into, view);
+    writeLanes (into, view);
 }
+
+template void writeViewProperties (TextSink&, const TrackView&);
+template void writeViewProperties (TreeSink&, const TrackView&);
+template void writeLanes (TextSink&, const TrackView&);
+template void writeLanes (TreeSink&, const TrackView&);
 
 bool keepViewAsHeld (juce::ValueTree element)
 {
@@ -408,26 +441,39 @@ void forEachIDNamed (const TracksOutside& outside, const std::function<void (std
     visit (outside.master);
 }
 
-std::optional<int> readSavedHeight (const juce::ValueTree& element)
+template <ElementView View>
+std::optional<int> readSavedHeight (const View& element)
 {
-    if (const auto* height = isTrackOrMaster (element) ? element.getPropertyPointer (schema::trackHeight) : nullptr)
-        return toWhole<int> (*height);
+    if (isTrackOrMaster (element) && element.hasProperty (schema::trackHeight))
+        return toWhole<int> (element[schema::trackHeight].toVar());
 
     return std::nullopt;
 }
 
-std::optional<bool> readCollapsed (const juce::ValueTree& element)
+template <ElementView View>
+std::optional<bool> readCollapsed (const View& element)
 {
     return readSwitchOf (element, schema::trackCollapsed);
 }
 
-std::optional<bool> readPinned (const juce::ValueTree& element)
+template <ElementView View>
+std::optional<bool> readPinned (const View& element)
 {
     return readSwitchOf (element, schema::trackPinned);
 }
 
-std::optional<bool> readDrumMode (const juce::ValueTree& element)
+template <ElementView View>
+std::optional<bool> readDrumMode (const View& element)
 {
     return readSwitchOf (element, schema::drumMode);
 }
+
+template std::optional<int> readSavedHeight (const NodeView&);
+template std::optional<int> readSavedHeight (const TreeView&);
+template std::optional<bool> readCollapsed (const NodeView&);
+template std::optional<bool> readCollapsed (const TreeView&);
+template std::optional<bool> readPinned (const NodeView&);
+template std::optional<bool> readPinned (const TreeView&);
+template std::optional<bool> readDrumMode (const NodeView&);
+template std::optional<bool> readDrumMode (const TreeView&);
 } // namespace phazite

@@ -23,8 +23,8 @@ class Song final : public juce::ReferenceCountedObject
 public:
     using Ptr = juce::ReferenceCountedObjectPtr<Song>;
 
-    // A song made of a state (model/base/internal/SongState.h: the song whole as values, as a file's tree read by
-    // readSongTree() once the loader made it consistent, or another song's getSongState()), each area set to it with no undo
+    // A song made of a state (model/base/internal/SongState.h: the song whole as values, as a file's elements read by
+    // readSongElements() once the loader made them consistent, or another song's getSongState()), each area set to it with no undo
     // step, its curves' points' keys counted on from the largest it holds. Message thread: a song is made and destroyed there
     // alone (model/project/internal/Project.h: makeSong()). In model/base/SongValues.cpp.
     explicit Song (SongState);

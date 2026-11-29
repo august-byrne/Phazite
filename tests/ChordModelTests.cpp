@@ -5,6 +5,7 @@
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestHelpers.h"
+#include "TestSongTrees.h"
 #include "UndoCheck.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Arrangement.h"

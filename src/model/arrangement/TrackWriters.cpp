@@ -220,9 +220,9 @@ TrackCopies makeTrackCopies (Song& song, TrackID original, CopiedIDs& copied)
     if (held == nullptr)
         return made;
 
-    // Each track's IDs as a copy of its element was given them (Schema.h: giveNewIDs(), depth first): its own, its fader's
-    // and its VCA's, then its devices' as whole state writes them into it (DevicesArea.h: writeDevicesIn(), each item in
-    // its order, a container before its chains), then the tracks in it, each the same.
+    // Each track's IDs as a copy of its element is given them (Schema.h: giveNewIDs(), depth first): its own, its fader's
+    // and its VCA's, then its devices', each item in its channel's order, a container before its chains and a chain before
+    // its devices, then the tracks in it, each the same.
     const auto kept = getSongState (song);
 
     const auto newID = [&song, &copied] (std::uint64_t old)
@@ -230,6 +230,23 @@ TrackCopies makeTrackCopies (Song& song, TrackID original, CopiedIDs& copied)
         const auto id = song.makeID();
         copied[old] = id;
         return id;
+    };
+
+    const std::function<void (DeviceID)> renumberDevice = [&] (DeviceID device)
+    {
+        const auto* value = kept.devices.find (device);
+
+        if (value == nullptr)
+            return;
+
+        newID (device.getRaw());
+        const auto* inside = value->form == DeviceValue::Form::container ? kept.devices.chains.find (device.getRaw())
+                             : value->form == DeviceValue::Form::chain   ? kept.devices.chainDevices.find (device.getRaw())
+                                                                         : nullptr;
+
+        if (inside != nullptr)
+            for (const auto each : *inside)
+                renumberDevice (each);
     };
 
     const std::function<void (const TrackValue&, TrackID)> add = [&] (const TrackValue& from, TrackID parent)
@@ -244,13 +261,9 @@ TrackCopies makeTrackCopies (Song& song, TrackID original, CopiedIDs& copied)
         copy.padDevice = {};
         copy.pad.reset();
 
-        juce::ValueTree devices (schema::TRACK);
-        devices.setProperty (schema::trackID, (juce::int64) from.id.getRaw(), nullptr);
-        writeDevicesIn (devices, kept);
-        devices.removeProperty (schema::trackID, nullptr);
-
-        for (const auto& [old, given] : giveNewIDs (song, devices))
-            copied[old] = given;
+        if (const auto* devices = kept.devices.channels.find (from.id.getRaw()))
+            for (const auto device : *devices)
+                renumberDevice (device);
 
         made.values.push_back (copy);
         made.originalsAndCopies.emplace_back (from.id, copy.id);

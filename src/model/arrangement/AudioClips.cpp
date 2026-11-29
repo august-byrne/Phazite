@@ -678,15 +678,38 @@ bool isSharedInAliasGroup (const juce::Identifier& property)
 
 bool shareTheSound (const juce::ValueTree& first, const juce::ValueTree& other)
 {
-    for (const auto& [name, none] : getSharedProperties())
-        if (first.getProperty (name, none) != other.getProperty (name, none))
+    return shareTheSound (TreeView (first), TreeView (other));
+}
+
+template <ElementView View>
+bool shareTheSound (const View& first, const View& other)
+{
+    const auto read = [] (const View& clip, const SharedProperty& property)
+    {
+        const auto held = clip[property.name];
+        return held.isNone() ? property.none : held.toVar();
+    };
+
+    for (const auto& property : getSharedProperties())
+        if (read (first, property) != read (other, property))
             return false;
 
-    const auto a = getWarpElements (first), b = getWarpElements (other);
+    std::vector<View> a, b;
+
+    for (const auto child : first)
+        if (child.hasType (schema::WARP))
+            a.push_back (child);
+
+    for (const auto child : other)
+        if (child.hasType (schema::WARP))
+            b.push_back (child);
+
     return a.size() == b.size()
-           && std::equal (a.begin(), a.end(), b.begin(),
-                          [] (const juce::ValueTree& x, const juce::ValueTree& y) { return x.isEquivalentTo (y); });
+           && std::equal (a.begin(), a.end(), b.begin(), [] (const View& x, const View& y) { return isEquivalent (x, y); });
 }
+
+template bool shareTheSound (const NodeView&, const NodeView&);
+template bool shareTheSound (const TreeView&, const TreeView&);
 
 void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to, juce::UndoManager* undo)
 {

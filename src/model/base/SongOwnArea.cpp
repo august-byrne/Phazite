@@ -174,39 +174,21 @@ void SongValues::SongOutsideTeller::outsideValueChanged (const SongOutside& befo
     listeners.call ([plays] (SongValues::Listener& listener) { listener.songOutsideChanged (plays); });
 }
 
-void readHeldSongOwnIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldSongOwnIn (const View& song, SongState& into)
 {
-    // As the loader left the root: each of its own read as held, written back, itself (SongOwnValue.h: keepSongOwnAsHeld()),
-    // asked of a root holding its properties and its own elements alone (a copy of the whole song would copy all it holds).
-   #if JUCE_DEBUG
-    juce::ValueTree own (schema::PHAZITE);
-    own.copyPropertiesFrom (song, nullptr);
-
-    for (const auto& child : song)
-        if (isSongOwnElement (child.getType()))
-            own.appendChild (child.createCopy(), nullptr);
-
-    jassert (! keepSongOwnAsHeld (own));
-   #endif
-
+    // The root's own read as the song holds it (SongOwnValue.h: readHeldSongOwn() and its two others, the one rule), and its
+    // count of IDs.
     into.songOwn = readHeldSongOwn (song);
     into.songStanding = readHeldSongStanding (song);
     into.songOutside = readHeldSongOutside (song);
-    into.nextID = readID (song[schema::nextID]);
+    into.nextID = song[schema::nextID].id();
 }
+
+template void readHeldSongOwnIn (const NodeView&, SongState&);
+template void readHeldSongOwnIn (const TreeView&, SongState&);
 
 //==============================================================================
-void writeSongOwnIn (juce::ValueTree& element, const SongState& kept)
-{
-    if (! element.hasType (schema::PHAZITE))
-        return;
-
-    writeSongOwnInto (element, kept.songOwn, kept.songStanding, kept.songOutside);
-
-    if (kept.nextID != 0)
-        element.setProperty (schema::nextID, (juce::int64) kept.nextID, nullptr);
-}
-
 bool holdSameSongOwn (const SongState& kept, const SongState& otherKept)
 {
     return kept.songOwn == otherKept.songOwn && kept.songStanding.lastKey == otherKept.songStanding.lastKey;

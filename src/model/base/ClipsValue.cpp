@@ -196,14 +196,14 @@ namespace
     // One property of a clip's element read into its value, as its description reads it (readDescribed(): a void value, as
     // if the element hadn't it, reads as the description's fallback, else as none: 0, false, empty; but the take, 1; and a
     // number outside its range is kept within it): whether it is a clip's property.
-    bool readInto (ClipValue& value, const juce::Identifier& property, const juce::var& held)
+    bool readInto (ClipValue& value, const juce::Identifier& property, const Held& held)
     {
         if (property == schema::clipID)
-            value.id = ClipID::fromRaw ((std::uint64_t) std::max<juce::int64> (0, (juce::int64) held));
+            value.id = ClipID::fromRaw ((std::uint64_t) std::max<juce::int64> (0, held.wholeLarge()));
         else if (property == schema::clipKind)
-            value.kind = held.toString() == schema::clipIsAudio ? ClipValue::Kind::audio : ClipValue::Kind::midi;
+            value.kind = held.equalsText (schema::clipIsAudio) ? ClipValue::Kind::audio : ClipValue::Kind::midi;
         else if (property == schema::clipName)
-            value.name = held.toString();
+            value.name = held.text();
         else if (property == schema::clipStart)
             value.start = BeatPosition::fromBeats (readDescribed (held, schema::clipStart));
         else if (property == schema::clipLength)
@@ -211,21 +211,21 @@ namespace
         else if (property == schema::clipOffset)
             value.offset = BeatDuration::fromBeats (readDescribed (held, schema::clipOffset));
         else if (property == schema::clipMute)
-            value.muted = (bool) held;
+            value.muted = held.isOn();
         else if (property == schema::clipLink)
-            value.link = (std::uint64_t) std::max<juce::int64> (0, (juce::int64) held);
+            value.link = (std::uint64_t) std::max<juce::int64> (0, held.wholeLarge());
         else if (property == schema::clipFile)
-            value.sound.file = held.toString();
+            value.sound.file = held.text();
         else if (property == schema::clipFileStart)
             value.fileStart = readDescribed (held, schema::clipFileStart);
         else if (property == schema::clipFileEnd)
             value.fileEnd = readDescribed (held, schema::clipFileEnd);
         else if (property == schema::clipTempo)
-            value.sound.tempo = held.isVoid() ? 0.0 : readDescribed (held, schema::clipTempo);
+            value.sound.tempo = held.isNone() ? 0.0 : readDescribed (held, schema::clipTempo);
         else if (property == schema::clipPitch)
             value.sound.pitch = (float) readDescribed (held, schema::clipPitch);
         else if (property == schema::clipReversed)
-            value.sound.reversed = (bool) held;
+            value.sound.reversed = held.isOn();
         else if (property == schema::clipGain)
             value.gain = (float) readDescribed (held, schema::clipGain);
         else if (property == schema::clipFadeIn)
@@ -233,19 +233,19 @@ namespace
         else if (property == schema::clipFadeOut)
             value.fadeOut.seconds = readDescribed (held, schema::clipFadeOut);
         else if (property == schema::clipFadeInShape)
-            value.fadeIn.sCurve = held.toString() == schema::fadeIsSCurve;
+            value.fadeIn.sCurve = held.equalsText (schema::fadeIsSCurve);
         else if (property == schema::clipFadeOutShape)
-            value.fadeOut.sCurve = held.toString() == schema::fadeIsSCurve;
+            value.fadeOut.sCurve = held.equalsText (schema::fadeIsSCurve);
         else if (property == schema::clipFadeInBend)
             value.fadeIn.bend = (float) readDescribed (held, schema::clipFadeInBend);
         else if (property == schema::clipFadeOutBend)
             value.fadeOut.bend = (float) readDescribed (held, schema::clipFadeOutBend);
         else if (property == schema::clipTakes)
-            value.takes = held.isVoid() ? 0 : (int) readDescribed (held, schema::clipTakes);
+            value.takes = held.isNone() ? 0 : (int) readDescribed (held, schema::clipTakes);
         else if (property == schema::clipTake)
-            value.take = held.isVoid() ? 1 : (int) readDescribed (held, schema::clipTake);
+            value.take = held.isNone() ? 1 : (int) readDescribed (held, schema::clipTake);
         else if (property == schema::clipTakeLength)
-            value.takeLength = held.isVoid() ? 0.0 : readDescribed (held, schema::clipTakeLength);
+            value.takeLength = held.isNone() ? 0.0 : readDescribed (held, schema::clipTakeLength);
         else
             return false;
 
@@ -277,31 +277,30 @@ namespace
     }
 } // namespace
 
-ClipValue readClipValue (const juce::ValueTree& clip)
+template <ElementView View>
+ClipValue readClipValue (const View& clip)
 {
     // Each property the element holds; those it hasn't, as their descriptions read none (a value's defaults are those: a
     // MIDI clip's length of 4 beats, a start of 0, a take of 1); and its track, where it is.
     ClipValue value;
 
     for (int i = 0; i < clip.getNumProperties(); ++i)
-    {
-        const auto name = clip.getPropertyName (i);
-        readInto (value, name, clip.getProperty (name));
-    }
+        if (clip.getPropertyNameID (i) != xml::unknownName)
+            readInto (value, clip.getPropertyName (i), clip.getProperty (i));
 
     // Nothing of the other kind of clip's: an audio clip has no length of its own (its part of its file and its tempo give its
     // range), a MIDI clip no file.
     value = ofItsKind (std::move (value));
 
     if (const auto parent = clip.getParent(); parent.hasType (schema::TRACK))
-        value.track = TrackID::fromRaw ((std::uint64_t) (juce::int64) parent[schema::trackID]);
+        value.track = TrackID::fromRaw ((std::uint64_t) parent[schema::trackID].wholeLarge());
 
     // An audio clip's markers; a clip without any shares the one empty vector.
     if (value.isAudio() && clip.getChildWithName (schema::WARP).isValid())
     {
         auto warps = immer::flex_vector<WarpValue>().transient();
 
-        for (const auto& child : clip)
+        for (const auto child : clip)
             if (child.hasType (schema::WARP))
                 warps.push_back ({ readDescribed (child, schema::warpTime), readDescribed (child, schema::warpPlaysAt) });
 
@@ -311,7 +310,8 @@ ClipValue readClipValue (const juce::ValueTree& clip)
     return value;
 }
 
-juce::ValueTree writeClipElement (const ClipValue& value, const ClipNotes* notes)
+template <ElementSink Sink>
+void writeClip (Sink& out, const ClipValue& value, const ClipNotes* notes)
 {
     // Each property of the clip's kind, only while it is set:
     //
@@ -334,36 +334,36 @@ juce::ValueTree writeClipElement (const ClipValue& value, const ClipNotes* notes
     //   clipTakes, clipTake            audio  while it has takes
     //   clipTakeLength                 audio  while it has takes, and is more than 0
     //   WARP children                  audio  each marker, in the value's order
-    juce::ValueTree clip (schema::CLIP);
+    out.begin (schema::CLIP);
     const auto audio = value.isAudio();
-    const auto set = [&clip] (bool held, const juce::Identifier& name, const juce::var& written)
+    const auto set = [&out] (bool held, const schema::Name& name, const auto& written)
     {
         if (held)
-            clip.setProperty (name, written, nullptr);
+            out.set (name, written);
     };
 
-    clip.setProperty (schema::clipID, (juce::int64) value.id.getRaw(), nullptr);
-    clip.setProperty (schema::clipKind, juce::String (audio ? schema::clipIsAudio : schema::clipIsMidi), nullptr);
+    out.set (schema::clipID, (std::int64_t) value.id.getRaw());
+    out.set (schema::clipKind, juce::String (audio ? schema::clipIsAudio : schema::clipIsMidi));
     set (value.name.isNotEmpty(), schema::clipName, value.name);
-    clip.setProperty (schema::clipStart, value.start.inBeats(), nullptr);
+    out.set (schema::clipStart, value.start.inBeats());
     set (! audio, schema::clipLength, value.length.inBeats());
     set (! audio && value.offset.inBeats() > 0.0, schema::clipOffset, value.offset.inBeats());
     set (value.muted, schema::clipMute, true);
-    set (value.link != 0, schema::clipLink, (juce::int64) value.link);
+    set (value.link != 0, schema::clipLink, (std::int64_t) value.link);
 
     if (audio)
     {
         const auto writeFade =
-            [&set] (const ClipFade& fade, const juce::Identifier& seconds, const juce::Identifier& shape, const juce::Identifier& bend)
+            [&set] (const ClipFade& fade, const schema::Name& seconds, const schema::Name& shape, const schema::Name& bend)
         {
             set (fade.seconds > 0.0, seconds, fade.seconds);
             set (fade.sCurve, shape, juce::String (schema::fadeIsSCurve));
             set (! juce::exactlyEqual (fade.bend, 0.0f), bend, fade.bend);
         };
 
-        clip.setProperty (schema::clipFile, value.sound.file, nullptr);
-        clip.setProperty (schema::clipFileStart, value.fileStart, nullptr);
-        clip.setProperty (schema::clipFileEnd, value.fileEnd, nullptr);
+        out.set (schema::clipFile, value.sound.file);
+        out.set (schema::clipFileStart, value.fileStart);
+        out.set (schema::clipFileEnd, value.fileEnd);
         set (value.sound.tempo > 0.0, schema::clipTempo, value.sound.tempo);
         set (! juce::exactlyEqual (value.sound.pitch, 0.0f), schema::clipPitch, value.sound.pitch);
         set (value.sound.reversed, schema::clipReversed, true);
@@ -376,18 +376,28 @@ juce::ValueTree writeClipElement (const ClipValue& value, const ClipNotes* notes
 
         for (const auto& warp : value.sound.warps)
         {
-            juce::ValueTree marker (schema::WARP);
-            marker.setProperty (schema::warpTime, warp.time, nullptr);
-            marker.setProperty (schema::warpPlaysAt, warp.playsAt, nullptr);
-            clip.appendChild (marker, nullptr);
+            out.begin (schema::WARP);
+            out.set (schema::warpTime, warp.time);
+            out.set (schema::warpPlaysAt, warp.playsAt);
+            out.end();
         }
     }
 
     if (notes != nullptr && ! audio)
-        writeClipNotes (*notes, clip);
+        writeClipEvents (out, *notes);
 
-    return clip;
+    out.end();
 }
+
+juce::ValueTree writeClipElement (const ClipValue& value, const ClipNotes* notes)
+{
+    TreeSink sink;
+    writeClip (sink, value, notes);
+    return sink.take();
+}
+
+template void writeClip (TextSink&, const ClipValue&, const ClipNotes*);
+template void writeClip (TreeSink&, const ClipValue&, const ClipNotes*);
 
 ClipValue keepClipNumbersDescribed (ClipValue value)
 {
@@ -464,6 +474,9 @@ ClipValue keepWithinClip (ClipValue value)
 
 bool setClipProperty (ClipValue& value, const juce::Identifier& property, const juce::var& given)
 {
-    return readInto (value, property, given);
+    return readInto (value, property, Held::ofVar (given));
 }
+
+template ClipValue readClipValue (const NodeView&);
+template ClipValue readClipValue (const TreeView&);
 } // namespace phazite

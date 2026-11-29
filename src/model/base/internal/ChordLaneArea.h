@@ -30,14 +30,10 @@ struct SongValues::ChordLaneTeller final : ValueArea<ChordLaneValue>::Listener
     JUCE_DECLARE_NON_COPYABLE (ChordLaneTeller)
 };
 
-// The chord lane's part of whole state (WholeState.cpp: writeIn()): whether a child of an element in a copy of the song is the
-// song's CHORDLANE (the child of its PHAZITE element); and a copy's CHORDLANE given the lane kept (ChordLaneValue.h:
-// writeChordLane(): chords then keys, each kind in its order). Nothing for an element that isn't a CHORDLANE. Whether the
-// song has a lane is its value's (ChordLaneValue.h: placed), which whole state writes as a CHORDLANE, empty without entries.
-bool leadsToChordLane (const juce::ValueTree& parent, const juce::ValueTree& child);
-void writeChordLaneIn (juce::ValueTree& element, const SongState&);
-
-// The chord lane's reader of a song's tree (SongState.h: readSongTree(), a line of it): its CHORDLANE into the state, as the
+// The chord lane's reader of a song's elements (SongState.h: readSongElements(), a line of it): its CHORDLANE into the state, as the
 // song holds it, placed where the tree has one (ChordLaneValue.h); no tree changed. Any thread.
-void readHeldChordLaneIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldChordLaneIn (const View& song, SongState&);
+extern template void readHeldChordLaneIn (const NodeView&, SongState&);
+extern template void readHeldChordLaneIn (const TreeView&, SongState&);
 } // namespace phazite

@@ -78,13 +78,16 @@ void SongValues::CurvesTeller::valueAreaChanged (const SongCurves& before, const
 }
 
 //==============================================================================
-void readHeldCurvesIn (const juce::ValueTree& song, SongState& into, std::uint64_t& nextPointKey)
+template <ElementView View>
+void readHeldCurvesIn (const View& song, SongState& into, std::uint64_t& nextPointKey)
 {
     // The curves the loader made consistent, each as the song holds one, one for each parameter, each point given a key from
     // the count given (CurveValues.h: readHeldCurves()); none for a song without an AUTOMATION, or with an empty one.
-    const auto automation = song.getChildWithName (schema::AUTOMATION);
-    into.curves = readHeldCurves (automation.isValid() ? automation : juce::ValueTree (schema::AUTOMATION), nextPointKey);
+    into.curves = readHeldCurves (song.getChildWithName (schema::AUTOMATION), nextPointKey);
 }
+
+template void readHeldCurvesIn (const NodeView&, SongState&, std::uint64_t&);
+template void readHeldCurvesIn (const TreeView&, SongState&, std::uint64_t&);
 
 //==============================================================================
 void SongValues::setCurves (Song& song, SongCurves next)
@@ -171,19 +174,6 @@ bool SongValues::setCurveOrder (Song& song, const std::vector<ParameterRef>& fir
 }
 
 //==============================================================================
-bool leadsToCurves (const juce::ValueTree& parent, const juce::ValueTree& child)
-{
-    return parent.hasType (schema::PHAZITE) && child.hasType (schema::AUTOMATION);
-}
-
-void writeCurvesIn (juce::ValueTree& element, const SongState& kept)
-{
-    if (! element.hasType (schema::AUTOMATION) || kept.curves.order.empty())
-        return;
-
-    writeCurves (kept.curves, element);
-}
-
 bool holdSameCurve (const SongState& kept, const SongState& otherKept, const ParameterRef& parameter)
 {
     const auto* curve = kept.curves.find (parameter);

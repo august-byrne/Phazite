@@ -12,6 +12,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"
+#include "TestSongTrees.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/synth/Synth.h"

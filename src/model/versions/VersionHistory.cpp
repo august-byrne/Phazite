@@ -288,11 +288,17 @@ namespace
 juce::ValueTree readCommitSong (const VersionStore& store, const juce::String& songPiece, PluginParameterValues* parameters,
                                 std::vector<MissingPiece>* missing, bool* idsGivenAnew)
 {
-    auto read = store.readSong (songPiece, parameters, missing, idsGivenAnew);
-    read.removeChild (read.getChildWithName (schema::MERGING), nullptr);
-    read.removeProperty (schema::versionsBranch, nullptr); // where a song stands is no version's (Schema.h)
-    read.removeProperty (schema::versionsBase, nullptr);
-    return read;
+    return store.readSong (songPiece, parameters, missing, idsGivenAnew, JoinedAs::commit);
+}
+
+std::optional<SongState> readCommitState (const VersionStore& store, const juce::String& songPiece)
+{
+    auto joined = store.readSongDocument (songPiece);
+
+    if (! joined.has_value())
+        return std::nullopt;
+
+    return loadCommitDocument (*joined, store.getFolder().getParentDirectory());
 }
 
 namespace
@@ -1571,20 +1577,20 @@ juce::ValueTree VersionHistory::readSong (const juce::String& versionID, PluginP
     return read;
 }
 
-void VersionHistory::readCommitInBackground (const juce::String& versionID, std::function<void (const juce::ValueTree&)> then)
+void VersionHistory::readCommitInBackground (const juce::String& versionID, std::function<void (const std::optional<SongState>&)> then)
 {
     const auto* version = findVersion (versionID);
 
     if (version == nullptr || store == nullptr)
     {
-        then ({});
+        then (std::nullopt);
         return;
     }
 
     run (
         [shared = store, piece = version->song, then = std::move (then), weak = juce::WeakReference<VersionHistory> (this)]
         {
-            auto read = readCommitSong (*shared, piece);
+            auto read = readCommitState (*shared, piece);
             shared->getPieces().closeFiles();
 
             juce::MessageManager::callAsync (
@@ -4987,10 +4993,92 @@ void VersionHistory::switchSaved()
         });
 }
 
+namespace
+{
+    // Where the root's start tag ends in a text read a block at a time: its declaration, comments, processing instructions and
+    // document type passed over, then the first start tag to its '>' outside quotes. Each byte looked at once.
+    struct RootTagEnd
+    {
+        enum class In
+        {
+            prolog,
+            markup,       // after a '<' in the prolog: what it starts
+            bang,         // after "<!": a comment or a document type
+            comment,      // to its "-->"
+            instruction,  // a declaration or a processing instruction, to its "?>"
+            documentType, // to its '>' outside its internal subset
+            rootTag,
+            quoted
+        };
+
+        In in = In::prolog;
+        char quote = 0, last = 0, beforeLast = 0;
+        int subset = 0;
+        bool found = false;
+
+        void lookThrough (const char* text, size_t size)
+        {
+            for (size_t i = 0; i < size && ! found; ++i)
+            {
+                const auto c = text[i];
+
+                switch (in)
+                {
+                    case In::prolog:
+                        if (c == '<')
+                            in = In::markup;
+                        break;
+                    case In::markup:
+                        in = c == '?' ? In::instruction : c == '!' ? In::bang : In::rootTag;
+                        break;
+                    case In::bang:
+                        in = c == '-' ? In::comment : In::documentType;
+                        break;
+                    case In::comment:
+                        if (c == '>' && last == '-' && beforeLast == '-')
+                            in = In::prolog;
+                        break;
+                    case In::instruction:
+                        if (c == '>' && last == '?')
+                            in = In::prolog;
+                        break;
+                    case In::documentType:
+                        if (c == '[')
+                            ++subset;
+                        else if (c == ']')
+                            subset = std::max (0, subset - 1);
+                        else if (c == '>' && subset == 0)
+                            in = In::prolog;
+                        break;
+                    case In::rootTag:
+                        if (c == '"' || c == '\'')
+                        {
+                            quote = c;
+                            in = In::quoted;
+                        }
+                        else if (c == '>')
+                        {
+                            found = true;
+                        }
+                        break;
+                    case In::quoted:
+                        if (c == quote)
+                            in = In::rootTag;
+                        break;
+                }
+
+                beforeLast = last;
+                last = c;
+            }
+        }
+    };
+} // namespace
+
 juce::StringArray findVersionsNamedByProject (const juce::File& projectFile)
 {
-    // The song's own element's start tag, which holds its properties (SongText.h writes its elements after them): the bytes
-    // from "<PHAZITE" to the next "<", which no attribute's value holds, read a block at a time, parsed as an element alone.
+    // The song's own element's start tag, which holds its properties (SongText.h writes its elements after them): the file
+    // read up to the end of that tag (findRootTagEnd()), a block at a time, each byte looked at once, then read once by
+    // Phazite's reader of XML (XmlReader.h: readRootTag()).
     const auto readBase = [] (const juce::File& file) -> juce::String
     {
         juce::FileInputStream in (file);
@@ -4999,38 +5087,24 @@ juce::StringArray findVersionsNamedByProject (const juce::File& projectFile)
             return {};
 
         juce::MemoryOutputStream bytes;
+        RootTagEnd end;
         constexpr int blockSize = 16384;
-        constexpr juce::int64 mostRead = 16 * 1024 * 1024;
-        const juce::String opening ("<" + schema::PHAZITE.toString());
+        constexpr size_t mostRead = 16 * 1024 * 1024;
 
-        while (! in.isExhausted() && bytes.getDataSize() < (size_t) mostRead)
+        while (! end.found && ! in.isExhausted() && bytes.getDataSize() < mostRead)
         {
+            const auto before = bytes.getDataSize();
+
             if (bytes.writeFromInputStream (in, blockSize) <= 0)
                 break;
 
-            const juce::String text (juce::CharPointer_UTF8 (static_cast<const char*> (bytes.getData())),
-                                     juce::CharPointer_UTF8 (static_cast<const char*> (bytes.getData()) + bytes.getDataSize()));
-            const auto start = text.indexOf (opening);
-            const auto end = start >= 0 ? text.indexOfChar (start + 1, '<') : -1;
-
-            if (start < 0 || (end < 0 && ! in.isExhausted()))
-                continue;
-
-            auto tag = text.substring (start, end >= 0 ? end : text.length()).trim();
-
-            if (tag.endsWith ("></" + schema::PHAZITE.toString() + ">"))
-                tag = tag.dropLastCharacters (schema::PHAZITE.toString().length() + 3);
-
-            if (! tag.endsWith ("/>") && tag.endsWithChar ('>'))
-                tag = tag.dropLastCharacters (1) + "/>";
-
-            if (const auto element = juce::XmlDocument::parse (tag))
-                return element->getStringAttribute (schema::versionsBase.toString());
-
-            return {};
+            end.lookThrough (static_cast<const char*> (bytes.getData()) + before, bytes.getDataSize() - before);
         }
 
-        return {};
+        const auto read =
+            xml::readRootTag (std::make_shared<const juce::MemoryBlock> (bytes.getData(), bytes.getDataSize()), schema::getNameTable());
+        const auto root = NodeView::root (read.document);
+        return read.problem == xml::Problem::none && root.hasType (schema::PHAZITE) ? root[schema::versionsBase].text() : juce::String();
     };
 
     juce::StringArray files { projectFile.getFullPathName() };
@@ -5041,14 +5115,10 @@ juce::StringArray findVersionsNamedByProject (const juce::File& projectFile)
 
     juce::StringArray named;
 
+    // As anyone may have written them: an id of its form, or none (VersionHistory::readNames()).
     for (const auto& path : files)
-    {
-        juce::ValueTree names (schema::PHAZITE);
-        names.setProperty (schema::versionsBase, readBase (juce::File (path)), nullptr);
-
-        if (const auto base = VersionHistory::readNames (names).base; base.isNotEmpty())
+        if (const auto base = readBase (juce::File (path)); schema::isVersionsID (base, schema::versionsBaseDigits))
             named.addIfNotAlreadyThere (base);
-    }
 
     return named;
 }
@@ -5284,7 +5354,7 @@ std::vector<RenumberedID> recordCrossings (const std::vector<RenumberedID>& cros
     return recorded;
 }
 
-std::pair<juce::ValueTree, juce::String> readLastCommitSong (const juce::File& projectFile, const juce::String& computer)
+std::pair<std::optional<SongState>, juce::String> readLastCommitSong (const juce::File& projectFile, const juce::String& computer)
 {
     const VersionStore store (projectFile.getSiblingFile ("Versions"), computer);
     const auto records = store.readBranches();
@@ -5325,7 +5395,7 @@ std::pair<juce::ValueTree, juce::String> readLastCommitSong (const juce::File& p
                 if (const auto edited = messages.find (version.id); edited != messages.end())
                     version.name = edited->second.name;
 
-                return { readCommitSong (store, version.song), getDisplayName (version) };
+                return { readCommitState (store, version.song), getDisplayName (version) };
             }
         }
     }

@@ -11,6 +11,7 @@
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
+#include "TestSongTrees.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/eq/Equalizer.h"

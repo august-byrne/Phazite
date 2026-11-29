@@ -43,7 +43,7 @@ struct DeviceSlot;
 // holds one, whether one is a plug-in and whether one turns notes into sound (DeviceValue::isInstrument()). Each a look in
 // the area by an ID, which allocates nothing (counted: countDeviceLooks()), never a walk of the song. Keep no pointer or
 // reference across a writer (a set makes a new value), nor across a turn of the message loop. The loader's
-// checks read a file's tree, never a song (Parameters.h: locateParameterIn(); Sidechain.h: forgetSidechainLoopsIn()).
+// checks read a file's elements, never a song (Parameters.h: locateParameterWith(); Sidechain.h: findSidechainLoopsIn()).
 const SongDevices& getDevicesValue (const Song&);
 const DeviceValue* findDevice (const Song&, DeviceID);
 bool hasDevice (const Song&, DeviceID);
@@ -265,7 +265,9 @@ void removeDevice (Song&, DeviceID);
 // the one answer to "does the song hold what this names", which forgetWhatNamesTheGone() asks at every removal and automation
 // asks of a curve's owner (Automation.cpp: isCurveOwnerThere(), and forgetCurvesOfGoneDevices() of a file's tree).
 std::set<std::uint64_t> getItemIDs (const Song&);
-std::set<std::uint64_t> getItemIDsIn (const juce::ValueTree& song);
+template <ElementView View>
+std::set<std::uint64_t> getItemIDsIn (const View& song);
+extern template std::set<std::uint64_t> getItemIDsIn (const NodeView&);
 
 // Takes what names an item the song no longer holds out of it, in the caller's undo step: the modulations, the MIDI links
 // and the automation curves of a device's, a chain's, a send's, a fader's, a modulator's or a macro's parameters
@@ -274,7 +276,7 @@ std::set<std::uint64_t> getItemIDsIn (const juce::ValueTree& song);
 // is lost). Their lanes, view state, stay, ignored while what they name is gone, and go as the project opens (Schema.h:
 // LANE); the sidechains that listened to a track are forgotten as it goes (Sidechain.h). Every change
 // that takes a device, a chain, a send, a fader or a track out of the song calls it, so that the song stays as
-// makeConsistent() (model/project/internal/Project.h) would leave it. A pad's track that stays loses its pad fields through
+// makeDocumentConsistent() (model/project/internal/SongLoader.h) would leave it. A pad's track that stays loses its pad fields through
 // the tracks' setters (model/arrangement/internal/Tracks.h: setTrackFields()), in the mode of the moment: outside the history
 // while the song is written outside it (the code before the tracks' writers always wrote them through the undo manager).
 void forgetWhatNamesTheGone (Song&);

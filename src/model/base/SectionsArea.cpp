@@ -55,13 +55,17 @@ std::vector<SectionID> findSectionsChanged (const SectionsValue& before, const S
 }
 
 //==============================================================================
-void readHeldSectionsIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldSectionsIn (const View& song, SongState& into)
 {
     // The sections the loader made consistent, each as the song holds one, one of each ID (SectionsValue.h: readHeldSections()),
     // in the element's order; none for a song without a SECTIONS, or with an empty one (an empty list is none).
     if (const auto element = song.getChildWithName (schema::SECTIONS); element.isValid())
         into.sections = readHeldSections (element);
 }
+
+template void readHeldSectionsIn (const NodeView&, SongState&);
+template void readHeldSectionsIn (const TreeView&, SongState&);
 
 //==============================================================================
 void SongValues::setSections (Song& song, SectionsValue next)
@@ -79,20 +83,6 @@ void SongValues::setSections (Song& song, SectionsValue next)
 }
 
 //==============================================================================
-bool leadsToSections (const juce::ValueTree& parent, const juce::ValueTree& child)
-{
-    return parent.hasType (schema::PHAZITE) && child.hasType (schema::SECTIONS);
-}
-
-void writeSectionsIn (juce::ValueTree& element, const SongState& kept)
-{
-    // Nothing kept of no sections, whose song has no SECTIONS (SongState.h).
-    if (! element.hasType (schema::SECTIONS) || kept.sections.sections.empty())
-        return;
-
-    writeSections (kept.sections, element);
-}
-
 bool holdSameSections (const SongState& kept, const SongState& otherKept)
 {
     // The values alone: none is none, an empty SECTIONS being written nowhere (SongState.h).

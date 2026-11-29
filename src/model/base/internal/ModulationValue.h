@@ -15,6 +15,8 @@
 
 #include "devices/modulation/Modulators.h"
 #include "model/base/IDs.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 #include "model/devices/ParameterRef.h"
 
@@ -140,11 +142,27 @@ bool holdsTogether (const SongModulation&);
 
 // A MODULATOR's kind as its type names it (Schema.h: modulatorType, one of preset::modulatorTypeNames); none for a type
 // Phazite doesn't know (which the loader takes the modulator away for), and for any other element.
-std::optional<devices::ModulatorKind> readModulatorKind (const juce::ValueTree& modulator);
+template <ElementView View>
+std::optional<devices::ModulatorKind> readModulatorKind (const View& modulator);
+extern template std::optional<devices::ModulatorKind> readModulatorKind (const NodeView&);
+extern template std::optional<devices::ModulatorKind> readModulatorKind (const TreeView&);
+
+inline std::optional<devices::ModulatorKind> readModulatorKind (const juce::ValueTree& modulator)
+{
+    return readModulatorKind (TreeView (modulator));
+}
 
 // The place of a MODULATOR's or a MACRO's element in a song's tree, as its parent and its container's parent say (a track's
 // ID as readID() reads one): what the conversion of a song's tree reads each with.
-ModulatorPlace readModulatorPlace (const juce::ValueTree& element);
+template <ElementView View>
+ModulatorPlace readModulatorPlace (const View& element);
+extern template ModulatorPlace readModulatorPlace (const NodeView&);
+extern template ModulatorPlace readModulatorPlace (const TreeView&);
+
+inline ModulatorPlace readModulatorPlace (const juce::ValueTree& element)
+{
+    return readModulatorPlace (TreeView (element));
+}
 
 // A modulator or a macro read from its element at a place, as Phazite's code always read it (model/modulation/Modulation.cpp
 // and its readers before the value): its ID as readID() reads one; a modulator's switch, every value its VALUES hold of a
@@ -154,7 +172,15 @@ ModulatorPlace readModulatorPlace (const juce::ValueTree& element);
 // (SongText.h: readValueNumber()). None for an element that is neither a MACRO nor a MODULATOR of a kind Phazite plays,
 // which every reader of the song left out. For the tests. Counted
 // (countModulatorsRead()).
-std::optional<ModulatorValue> readModulatorValue (const juce::ValueTree& element, const ModulatorPlace&);
+template <ElementView View>
+std::optional<ModulatorValue> readModulatorValue (const View& element, const ModulatorPlace&);
+extern template std::optional<ModulatorValue> readModulatorValue (const NodeView&, const ModulatorPlace&);
+extern template std::optional<ModulatorValue> readModulatorValue (const TreeView&, const ModulatorPlace&);
+
+inline std::optional<ModulatorValue> readModulatorValue (const juce::ValueTree& element, const ModulatorPlace& place)
+{
+    return readModulatorValue (TreeView (element), place);
+}
 
 // The same as the song holds it: what enters modulation's area (a file's as the song is made of its state, a version's modulators
 // and a merge's choice). Its ID one the song can count on from (more than 0 and below schema::maxID), else none; a modulator's
@@ -164,9 +190,17 @@ std::optional<ModulatorValue> readModulatorValue (const juce::ValueTree& element
 // the end; a macro's value by its description (SongText.h: readDescribed(), 0 to 1, 0 for none); its modulations each of a
 // parameter it names (a device's ID and a parameter's), its amount by its description and to a ten-thousandth, one of each
 // parameter (the first stays). A choice written as anything but one of its names' texts (its number as text: "2") is none, as
-// the loader leaves none (makeConsistent()). What else the element holds (a property or a child Phazite doesn't know) is no
+// the loader leaves none (makeDocumentConsistent()). What else the element holds (a property or a child Phazite doesn't know) is no
 // part of it. Counted (countModulatorsRead()).
-std::optional<ModulatorValue> readHeldModulator (const juce::ValueTree& element, const ModulatorPlace&);
+template <ElementView View>
+std::optional<ModulatorValue> readHeldModulator (const View& element, const ModulatorPlace&);
+extern template std::optional<ModulatorValue> readHeldModulator (const NodeView&, const ModulatorPlace&);
+extern template std::optional<ModulatorValue> readHeldModulator (const TreeView&, const ModulatorPlace&);
+
+inline std::optional<ModulatorValue> readHeldModulator (const juce::ValueTree& element, const ModulatorPlace& place)
+{
+    return readHeldModulator (TreeView (element), place);
+}
 
 // A MODULATOR's or a MACRO's element of a song's tree made to hold what the song holds of it, as Phazite writes that: where
 // it holds anything else than writeModulatorElement() writes of what readHeldModulator() reads of it (a value at its
@@ -175,7 +209,7 @@ std::optional<ModulatorValue> readHeldModulator (const juce::ValueTree& element,
 // text, a number written otherwise than Phazite writes it, a property or a child Phazite doesn't know, its MODULATES before
 // its VALUES), its properties and children are replaced by those, each property compared as text (SongText.h:
 // isSameValue()). Nothing for one that holds nothing else, or that readHeldModulator() reads none of. Whether it changed.
-// The loader's, for every modulator and macro (model/project/internal/Project.h: makeConsistent()), so that each of a song
+// The loader's, for every modulator and macro (model/project/internal/SongLoader.h: makeDocumentConsistent()), so that each of a song
 // that went through it reads the same as readModulatorValue() reads it and as readHeldModulator() does, and the song made of
 // its state takes in what the file holds unchanged (ModulationArea.h, which asserts it: isWrittenAsHeld()). Counted
 // (countModulatorsRead()).
@@ -194,18 +228,34 @@ bool isWrittenAsHeld (const juce::ValueTree& element, const ModulatorPlace&);
 // its device's ID as text, its parameter and its amount to a ten-thousandth. Its VALUES before its MODULATES.
 juce::ValueTree writeModulatorElement (const ModulatorValue&);
 
-// A modulator or a macro of a song's tree (PHAZITE) by its ID, read as readModulatorValue() reads one (the first of the ID
+// The same into any sink (ElementSink.h).
+template <ElementSink Sink>
+void writeModulator (Sink&, const ModulatorValue&);
+extern template void writeModulator (TextSink&, const ModulatorValue&);
+extern template void writeModulator (TreeSink&, const ModulatorValue&);
+
+// A modulator or a macro of a song's elements (PHAZITE) by its ID, read as readModulatorValue() reads one (the first of the ID
 // that reads as one, in the walk readHeldModulation() makes), the others not read into values: what the loader's checks find
-// one with in a file's tree for each parameter they look at (Parameters.h: locateParameterIn()). None for an ID no element
-// has.
-std::optional<ModulatorValue> readModulatorValueIn (const juce::ValueTree& song, ModulatorID);
+// one with in a file's elements for each parameter they look at (Parameters.h: locateParameterWith()). None for an ID no
+// element has.
+template <ElementView View>
+std::optional<ModulatorValue> readModulatorValueIn (const View& song, ModulatorID);
+extern template std::optional<ModulatorValue> readModulatorValueIn (const NodeView&, ModulatorID);
 
 // Every modulator and macro of a song's tree (PHAZITE) as the song holds them: each TRACK's (in the track list, folders'
 // tracks too, in the song's order of its tracks) and the MASTER's, each channel's own and then those of each of its
 // CONTAINERs, each owner's in its element's order, each read as readHeldModulator() reads it, held together as the setters
 // hold it (withHeldModulator()); of two with one ID (which the loader leaves none of), the first. What the song made of its
-// state takes in (ModulationArea.h). Each element read is given to `each` too (its assertion).
-SongModulation readHeldModulation (const juce::ValueTree& song, const std::function<void (const juce::ValueTree&)>& each = {});
+// state takes in (ModulationArea.h).
+template <ElementView View>
+SongModulation readHeldModulation (const View& song);
+extern template SongModulation readHeldModulation (const NodeView&);
+extern template SongModulation readHeldModulation (const TreeView&);
+
+inline SongModulation readHeldModulation (const juce::ValueTree& song)
+{
+    return readHeldModulation (TreeView (song));
+}
 
 // A modulator or a macro with one of its own properties (Schema.h: modulatorID, modulatorType, deviceOff and modulatorSteps
 // of a modulator; modulatorID, macroName and macroValue of a macro) given a value as readHeldModulator() reads one, or taken

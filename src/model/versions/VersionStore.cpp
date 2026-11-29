@@ -47,19 +47,20 @@ namespace
         return {};
     }
 
-    void findAudioFilePaths (const juce::ValueTree& element, juce::StringArray& paths)
+    template <ElementView View>
+    void findAudioFilePaths (const View& element, juce::StringArray& paths)
     {
         if (element.hasType (schema::CLIP))
-            if (const auto path = element[schema::clipFile].toString(); path.isNotEmpty())
+            if (const auto path = element[schema::clipFile].text(); path.isNotEmpty())
                 paths.addIfNotAlreadyThere (path);
 
         if (element.hasType (schema::SOUNDS))
             for (int i = 0; i < element.getNumProperties(); ++i)
-                if (const auto property = element.getPropertyName (i); schema::isSoundFileProperty (property))
-                    if (const auto path = element[property].toString(); path.isNotEmpty())
+                if (element.getPropertyNameID (i) != xml::unknownName && schema::isSoundFileProperty (element.getPropertyName (i)))
+                    if (const auto path = element.getProperty (i).text(); path.isNotEmpty())
                         paths.addIfNotAlreadyThere (path);
 
-        for (const auto& child : element)
+        for (const auto child : element)
             findAudioFilePaths (child, paths);
     }
 } // namespace
@@ -199,7 +200,7 @@ VersionStore::SongsRead VersionStore::countSongsRead()
 }
 
 juce::ValueTree VersionStore::readSong (const juce::String& songPiece, PluginParameterValues* parameters,
-                                        std::vector<MissingPiece>* missing, bool* idsGivenAnew) const
+                                        std::vector<MissingPiece>* missing, bool* idsGivenAnew, JoinedAs as) const
 {
     ++songsRead;
 
@@ -208,7 +209,17 @@ juce::ValueTree VersionStore::readSong (const juce::String& songPiece, PluginPar
 
     return joinSong (
         songPiece, [this] (const juce::String& name) { return pieces.read (name); }, parameters, missing, folder.getParentDirectory(),
-        idsGivenAnew);
+        idsGivenAnew, as);
+}
+
+std::optional<xml::Document> VersionStore::readSongDocument (const juce::String& songPiece) const
+{
+    ++songsRead;
+
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        ++songsReadOnMessageThread;
+
+    return joinSongDocument (songPiece, [this] (const juce::String& name) { return pieces.read (name); });
 }
 
 //==============================================================================
@@ -936,8 +947,17 @@ std::vector<VersionRecord::File> VersionStore::hashFiles (const juce::StringArra
 
 juce::StringArray findAudioFilePaths (const juce::ValueTree& song)
 {
+    return findAudioFilePaths (TreeView (song));
+}
+
+template <ElementView View>
+juce::StringArray findAudioFilePaths (const View& song)
+{
     juce::StringArray paths;
     findAudioFilePaths (song, paths);
     return paths;
 }
+
+template juce::StringArray findAudioFilePaths (const NodeView&);
+template juce::StringArray findAudioFilePaths (const TreeView&);
 } // namespace phazite

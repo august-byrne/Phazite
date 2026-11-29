@@ -13,6 +13,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"
+#include "TestSongTrees.h"
 #include "model/arrangement/GridSettings.h"
 #include "model/arrangement/internal/Grid.h"
 #include "model/arrangement/internal/Outlines.h"

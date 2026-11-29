@@ -1452,18 +1452,19 @@ void addAutomationPoints (Song& song, const std::vector<ParameterPoint>& points)
     }
 }
 
-void forgetCurvesOfGoneDevices (juce::ValueTree& song)
+void forgetCurvesOfGoneDevices (NodeRef song)
 {
     // What is there keeps its curves, those of parameters it has now and others (a plug-in that isn't installed has none
     // until it is), by the one notion of a curve's owner (isCurveOwnerThere(): a device's, a chain's, a fader's or a VCA's,
-    // a send's, a modulator's or a macro's), its items gathered once from its tree. A child that is no curve names no owner,
-    // and goes too. It runs as a file's song opens, on its tree before the song is made of it (Project.cpp: makeSong()).
-    auto automation = song.getChildWithName (schema::AUTOMATION);
-    const auto items = getItemIDsIn (song);
+    // a send's, a modulator's or a macro's), its items gathered once from its elements. A child that is no curve names no
+    // owner, and goes too. It runs as a file's song opens, on its Document before the song is read from it
+    // (model/project/internal/SongLoader.h: loadSong()).
+    const NodeView view = song;
+    const auto items = getItemIDsIn (view);
 
-    for (auto i = automation.getNumChildren(); --i >= 0;)
-        if (! isCurveOwnerThere (items, readCurveParameter (automation.getChild (i)).device))
-            automation.removeChild (i, nullptr);
+    for (auto curve : song.getChildWithName (schema::AUTOMATION))
+        if (! isCurveOwnerThere (items, readCurveParameter (static_cast<const NodeView&> (curve)).device))
+            curve.remove();
 }
 
 void forgetCurvesOfTheGone (Song& song, const std::set<std::uint64_t>& items)

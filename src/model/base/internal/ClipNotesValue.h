@@ -13,6 +13,8 @@
 #include "model/base/Beats.h"
 #include "model/base/ControlKinds.h"
 #include "model/base/IDs.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
@@ -215,6 +217,8 @@ struct NotesByClip
 // A MIDI channel as a note's or a controller's element holds it (schema::noteChannel, controlChannel), from 1 to 16: 1 where
 // none is written, and one beyond them kept within them. And written so, as nothing for the first.
 int readChannel (const juce::ValueTree& element, const juce::Identifier& property);
+template <ElementView View>
+int readChannel (const View& element, const schema::Name& property);
 void writeChannel (juce::ValueTree& element, const juce::Identifier& property, int channel, juce::UndoManager*);
 
 // A clip's notes and controllers' values, read from its NOTE and CONTROL children, each kind in its order, whatever the order
@@ -223,19 +227,41 @@ void writeChannel (juce::ValueTree& element, const juce::Identifier& property, i
 // number as its description's fallback, else 0 (the channel, 1; the flags, off). A property Phazite doesn't know on a NOTE
 // or a CONTROL is no part of the value, nor is a CONTROL of a kind Phazite doesn't know (which the loader takes out of a
 // song: model/project/Project.cpp).
-ClipNotes readClipNotes (const juce::ValueTree& clipState);
+template <ElementView View>
+ClipNotes readClipNotes (const View& clipState);
+extern template ClipNotes readClipNotes (const NodeView&);
+extern template ClipNotes readClipNotes (const TreeView&);
+
+inline ClipNotes readClipNotes (const juce::ValueTree& clipState)
+{
+    return readClipNotes (TreeView (clipState));
+}
 
 // The same of NOTE and CONTROL elements on no clip (a MIDI file's read for an import), in their order.
 ClipNotes readClipNotes (const std::vector<juce::ValueTree>& events);
 
 // One note's values, read from its NOTE element, as readClipNotes() reads it.
-NoteValues readNoteValues (const juce::ValueTree& noteState);
+template <ElementView View>
+NoteValues readNoteValues (const View& noteState);
+extern template NoteValues readNoteValues (const NodeView&);
+extern template NoteValues readNoteValues (const TreeView&);
+
+inline NoteValues readNoteValues (const juce::ValueTree& noteState)
+{
+    return readNoteValues (TreeView (noteState));
+}
 
 // Appends a clip's value to its element (a copy of the clip, outside any song: WholeState.h), its NOTE elements first, then
 // its CONTROL elements, each kind in its order, each written as the song has always written one: a note's ID, pitch, start,
 // length and velocity always, its flags only while they are on, and its channel only if it isn't the first; a value's kind,
 // its number only where its kind has one, its beat and value, and its channel only if it isn't the first.
 void writeClipNotes (const ClipNotes&, juce::ValueTree& clipCopy);
+
+// The same into any sink (ElementSink.h), in the element begun last.
+template <ElementSink Sink>
+void writeClipEvents (Sink&, const ClipNotes&);
+extern template void writeClipEvents (TextSink&, const ClipNotes&);
+extern template void writeClipEvents (TreeSink&, const ClipNotes&);
 
 // A note's values with one of its properties (by its name in the song: schema::notePitch, noteMute...) given a value as the
 // song would read it from the element, or taken away (a void value: as if the element hadn't it): a merge's clash on a note's

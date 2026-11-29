@@ -6,6 +6,7 @@
 //   phazite_tests.exe --test-case="Chord lane value*"
 #include "GoldenFiles.h"
 #include "TestHelpers.h"
+#include "TestSongTrees.h"
 #include "model/base/internal/ChordLaneValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"

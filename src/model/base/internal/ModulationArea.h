@@ -40,16 +40,10 @@ struct SongValues::ModulationTeller final : ValueArea<SongModulation>::Listener
     JUCE_DECLARE_NON_COPYABLE (ModulationTeller)
 };
 
-// Modulation's part of whole state (WholeState.cpp: writeIn()): whether a child of an element in a copy of the song leads to
-// an owner of modulators or macros (the master, a channel's container, from the song's element down: whole state writes each
-// TRACK itself, WholeState.cpp: writeTracksIn(), asking each area of each); and a copy's TRACK, MASTER or CONTAINER given its
-// modulators and macros from the values kept (a channel's own by its track's ID, the master's under 0, a container's by its
-// ID), in their list's order, after its other children (a track's sends after them: the sends' area writes them after
-// modulation, SendsArea.h). Nothing for another element.
-bool leadsToModulation (const juce::ValueTree& parent, const juce::ValueTree& child);
-void writeModulationIn (juce::ValueTree& element, const SongState&);
-
-// Modulation's reader of a song's tree (SongState.h: readSongTree(), a line of it): every modulator and macro of its tracks,
+// Modulation's reader of a song's elements (SongState.h: readSongElements(), a line of it): every modulator and macro of its tracks,
 // its master and their containers into the state, as the song holds them; no tree changed. Any thread.
-void readHeldModulationIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldModulationIn (const View& song, SongState&);
+extern template void readHeldModulationIn (const NodeView&, SongState&);
+extern template void readHeldModulationIn (const TreeView&, SongState&);
 } // namespace phazite

@@ -78,13 +78,13 @@ namespace
 
     // An ID an element holds or names, as readID() reads one, a number or text: a number's own value, with no text made of it
     // (the sends' readers look through a track's sends by their IDs, as a control's handle checks its send at each tick).
-    std::uint64_t readHeldID (const juce::var& held)
+    std::uint64_t readHeldID (const Held& held)
     {
-        return held.isInt() || held.isInt64() ? (std::uint64_t) (juce::int64) held : readID (held);
+        return held.isWhole() ? (std::uint64_t) held.wholeLarge() : held.id();
     }
 
     // A send's level as its description reads it, as a float (the song's sends' levels are floats: Schema.h, sendLevel).
-    float readLevel (const juce::var& held)
+    float readLevel (const Held& held)
     {
         return (float) readDescribed (held, schema::sendLevel);
     }
@@ -127,9 +127,10 @@ namespace
 
     // Each TRACK under an element (the track list, a folder), a folder before the tracks in it, as the song orders its tracks
     // (model/arrangement/internal/Tracks.h: getTrackOrder()).
-    void forEachTrack (const juce::ValueTree& parent, const std::function<void (const juce::ValueTree&)>& visit)
+    template <ElementView View>
+    void forEachTrack (const View& parent, const std::function<void (const View&)>& visit)
     {
-        for (const auto& child : parent)
+        for (const auto child : parent)
         {
             if (child.hasType (schema::TRACK))
             {
@@ -228,31 +229,40 @@ bool holdsItsLists (const SongSends& sends)
 }
 
 //==============================================================================
+namespace
+{
+    bool readSendProperty (SendValue& send, const juce::Identifier& property, const Held& value)
+    {
+        if (property == schema::sendID)
+            send.id = DeviceID::fromRaw (readHeldID (value));
+        else if (property == schema::sendTo)
+            send.to = TrackID::fromRaw (readHeldID (value));
+        else if (property == schema::sendLevel)
+            send.level = readLevel (value);
+        else if (property == schema::sendPreFader)
+            send.preFader = value.isOn();
+        else
+            return false;
+
+        return true;
+    }
+} // namespace
+
 bool setSendProperty (SendValue& send, const juce::Identifier& property, const juce::var& value)
 {
-    if (property == schema::sendID)
-        send.id = DeviceID::fromRaw (readHeldID (value));
-    else if (property == schema::sendTo)
-        send.to = TrackID::fromRaw (readHeldID (value));
-    else if (property == schema::sendLevel)
-        send.level = readLevel (value);
-    else if (property == schema::sendPreFader)
-        send.preFader = (bool) value;
-    else
-        return false;
-
-    return true;
+    return readSendProperty (send, property, Held::ofVar (value));
 }
 
-SendValue readSendValue (const juce::ValueTree& element, TrackID from)
+template <ElementView View>
+SendValue readSendValue (const View& element, TrackID from)
 {
     SendValue send;
     send.from = from;
 
-    for (const auto* property :
-         { &schema::sendID.getName(), &schema::sendTo.getName(), &schema::sendLevel.getName(), &schema::sendPreFader.getName() })
-        setSendProperty (send, *property, element[*property]);
-
+    readSendProperty (send, schema::sendID, element[schema::sendID]);
+    readSendProperty (send, schema::sendTo, element[schema::sendTo]);
+    readSendProperty (send, schema::sendLevel, element[schema::sendLevel]);
+    readSendProperty (send, schema::sendPreFader, element[schema::sendPreFader]);
     sendsRead.fetch_add (1, std::memory_order_relaxed);
     return send;
 }
@@ -280,7 +290,8 @@ float keepSendLevel (float decibels)
     return std::abs (rounded) < 1.0e-4 ? 0.0f : (float) rounded;
 }
 
-std::optional<SendValue> readHeldSend (const juce::ValueTree& element, TrackID from)
+template <ElementView View>
+std::optional<SendValue> readHeldSend (const View& element, TrackID from)
 {
     if (! element.hasType (schema::SEND))
         return std::nullopt;
@@ -290,13 +301,23 @@ std::optional<SendValue> readHeldSend (const juce::ValueTree& element, TrackID f
     return isHeldID (send.id) ? std::optional<SendValue> (std::move (send)) : std::nullopt;
 }
 
+template <ElementSink Sink>
+void writeSend (Sink& out, const SendValue& send)
+{
+    out.begin (schema::SEND);
+    forEachWrittenProperty (send, [&out] (const juce::Identifier& property, const juce::var& value) { out.set (property, value); });
+    out.end();
+}
+
 juce::ValueTree writeSendElement (const SendValue& send)
 {
-    juce::ValueTree element (schema::SEND);
-    forEachWrittenProperty (send, [&element] (const juce::Identifier& property, const juce::var& value)
-                            { element.setProperty (property, value, nullptr); });
-    return element;
+    TreeSink sink;
+    writeSend (sink, send);
+    return sink.take();
 }
+
+template void writeSend (TextSink&, const SendValue&);
+template void writeSend (TreeSink&, const SendValue&);
 
 bool keepSendAsHeld (juce::ValueTree element)
 {
@@ -326,7 +347,7 @@ std::vector<SendValue> readTrackSends (const juce::ValueTree& track)
     if (! track.hasType (schema::TRACK))
         return sends;
 
-    const auto from = TrackID::fromRaw (readHeldID (track[schema::trackID]));
+    const auto from = TrackID::fromRaw (readHeldID (Held::ofVar (track[schema::trackID])));
 
     for (const auto& child : track)
         if (child.hasType (schema::SEND))
@@ -341,66 +362,82 @@ std::optional<SendValue> findTrackSend (const juce::ValueTree& track, DeviceID i
         return std::nullopt;
 
     for (const auto& child : track)
-        if (child.hasType (schema::SEND) && readHeldID (child[schema::sendID]) == id.getRaw())
-            return readSendValue (child, TrackID::fromRaw (readHeldID (track[schema::trackID])));
+        if (child.hasType (schema::SEND) && readHeldID (Held::ofVar (child[schema::sendID])) == id.getRaw())
+            return readSendValue (child, TrackID::fromRaw (readHeldID (Held::ofVar (track[schema::trackID]))));
 
     return std::nullopt;
 }
 
-DeviceID readHeldSendID (const juce::ValueTree& sendElement)
+template <ElementView View>
+DeviceID readHeldSendID (const View& sendElement)
 {
     const auto id = DeviceID::fromRaw (readHeldID (sendElement[schema::sendID]));
     return sendElement.hasType (schema::SEND) && isHeldID (id) ? id : DeviceID();
 }
 
-void forEachTrackHeldSends (const juce::ValueTree& song,
-                            const std::function<void (const juce::ValueTree&, TrackID, const std::vector<HeldSendElement>&)>& visit)
+template <ElementView View>
+void forEachTrackHeldSends (const View& song,
+                            const std::function<void (const View&, TrackID, const std::vector<HeldSendElement<View>>&)>& visit)
 {
     std::unordered_set<std::uint64_t> seen;
-    std::vector<HeldSendElement> held;
+    std::vector<HeldSendElement<View>> held;
 
-    forEachTrack (song.getChildWithName (schema::TRACKS),
-                  [&seen, &held, &visit] (const juce::ValueTree& track)
-                  {
-                      const auto from = TrackID::fromRaw (readHeldID (track[schema::trackID]));
+    forEachTrack<View> (song.getChildWithName (schema::TRACKS),
+                        [&seen, &held, &visit] (const View& track)
+                        {
+                            const auto from = TrackID::fromRaw (readHeldID (track[schema::trackID]));
 
-                      if (! from.isValid())
-                          return;
+                            if (! from.isValid())
+                                return;
 
-                      held.clear();
+                            held.clear();
 
-                      for (const auto& child : track)
-                          if (const auto id = readHeldSendID (child); id.isValid() && seen.insert (id.getRaw()).second)
-                              held.push_back ({ .id = id, .element = child });
+                            for (const auto child : track)
+                                if (const auto id = readHeldSendID (child); id.isValid() && seen.insert (id.getRaw()).second)
+                                    held.push_back ({ .id = id, .element = child });
 
-                      visit (track, from, held);
-                  });
+                            visit (track, from, held);
+                        });
 }
 
-SongSends readSendsValue (const juce::ValueTree& song)
+template <ElementView View>
+SongSends readSendsValue (const View& song)
 {
     auto sends = immer::map<std::uint64_t, SendValue>().transient();
     auto tracks = immer::map<std::uint64_t, SendList>().transient();
 
-    forEachTrackHeldSends (song,
-                           [&sends, &tracks] (const juce::ValueTree&, TrackID from, const std::vector<HeldSendElement>& held)
-                           {
-                               if (held.empty())
-                                   return;
+    forEachTrackHeldSends<View> (song,
+                                 [&sends, &tracks] (const View&, TrackID from, const std::vector<HeldSendElement<View>>& held)
+                                 {
+                                     if (held.empty())
+                                         return;
 
-                               auto list = SendList().transient();
+                                     auto list = SendList().transient();
 
-                               for (const auto& each : held)
-                               {
-                                   list.push_back (each.id);
-                                   sends.set (each.id.getRaw(), readSendValue (each.element, from));
-                               }
+                                     for (const auto& each : held)
+                                     {
+                                         list.push_back (each.id);
+                                         sends.set (each.id.getRaw(), readSendValue (each.element, from));
+                                     }
 
-                               tracks.set (from.getRaw(), list.persistent());
-                           });
+                                     tracks.set (from.getRaw(), list.persistent());
+                                 });
 
     return { sends.persistent(), tracks.persistent() };
 }
+
+template SendValue readSendValue (const NodeView&, TrackID);
+template SendValue readSendValue (const TreeView&, TrackID);
+template std::optional<SendValue> readHeldSend (const NodeView&, TrackID);
+template std::optional<SendValue> readHeldSend (const TreeView&, TrackID);
+template DeviceID readHeldSendID (const NodeView&);
+template DeviceID readHeldSendID (const TreeView&);
+template void forEachTrackHeldSends (const NodeView&,
+                                     const std::function<void (const NodeView&, TrackID, const std::vector<HeldSendElement<NodeView>>&)>&);
+template void forEachTrackHeldSends (const TreeView&,
+                                     const std::function<void (const TreeView&, TrackID, const std::vector<HeldSendElement<TreeView>>&)>&);
+template SongSends readSendsValue (const NodeView&);
+template SongSends readSendsValue (const TreeView&);
 
 SongSends getSendsValue (const Song& song)
 {

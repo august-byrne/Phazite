@@ -79,7 +79,8 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 Projects, presets and DAWprojects come from other people, so every file Phazite reads is untrusted input: whatever it
 says, it can't crash Phazite or make it do anything but open a song.
 
-- **A project is made consistent as it opens** (`makeConsistent()`), whoever wrote it, and the same for its autosave,
+- **A project is made consistent as it opens** (`makeDocumentConsistent()`, on what Phazite's own reader of XML read:
+  `src/model/project/internal/SongLoader.h`), whoever wrote it, and the same for its autosave,
   a backup and a version's song. An element Phazite knows, where it doesn't belong, is left out, and one of a type it doesn't know stays untouched; every
   number is brought within its range, and one that is no number at all takes its default; IDs held twice or missing
   are given anew; what names something the song hasn't (a lane, a curve, a modulation, a sidechain, a pad's track) is
@@ -416,7 +417,8 @@ is, or the version selected in the history, into the project's `Renders` folder 
 ## In the code
 
 - `src/model/project/internal/Project.h`: the project folder, `Project::create()`, `open()`, `save()`, the autosave,
-  Auto Save (`AutosaveTimer`), backups, `openWithSong()`, `readNewestBackup()`, and `makeConsistent()`.
+  Auto Save (`AutosaveTimer`), backups, `openWithSong()`, `readNewestBackup()`; `src/model/project/internal/SongLoader.h`:
+  the loader (`readSongText()`, `makeDocumentConsistent()`, `loadSong()`).
 - `src/model/base/WholeFile.h`: `writeWholeFile()`; `src/model/base/KeptByAge.h`: what the backups and Local History
   keep as they grow old.
 - `src/model/project/internal/UnsavedProjects.h`: untitled projects' folders and what a crash left in them.

@@ -2248,11 +2248,12 @@ TEST_CASE ("A conflict on a MIDI clip's own start and name is chosen each way, e
     undo.walkBackAndForth();
 }
 
-TEST_CASE ("A conflict's choice a clip can't hold as it is, a MIDI clip shorter than the shortest, is refused and changes nothing")
+TEST_CASE ("A conflict's choice of a MIDI clip shorter than the shortest in the other branch's commit takes the shortest, as that "
+           "commit's song opens")
 {
-    // idea-2's clip made shorter than a clip can be (a commit's song may come from anyone; a length above 0 opens as it is),
-    // main's 6 beats long. The other branch's would be kept to the shortest a clip is, so it is refused: false, the song as it
-    // was and the choice this branch's. What was before is taken.
+    // idea-2's clip made shorter than a clip can be (a commit's song may come from anyone), main's 6 beats long. A merge reads
+    // each commit's song as it opens (SongPieces.h: joinSong()), so the other branch's is the shortest a clip is
+    // (ClipsValue.h: shortestClipBeats), which the clip holds as it is: taken. What was before is taken after.
     TestSong s;
     const auto bass = s.addTrack ("Bass");
     const auto clip = s.addMidiClip (bass, 0.0, 8.0);
@@ -2306,10 +2307,10 @@ TEST_CASE ("A conflict's choice a clip can't hold as it is, a MIDI clip shorter 
     const auto before = writeSong (song, SongPart::whole);
     UndoCheck undo (s.context);
 
-    undo.check ("Take the Other Branch's, refused", [&s] { CHECK_FALSE (phazite::chooseClash (s.context, 0, 2)); });
-    CHECK (writeSong (song, SongPart::whole) == before);
-    CHECK (phazite::getClashes (s.context)[0].chosen == 1);
-    CHECK (length() == doctest::Approx (6.0));
+    undo.check ("Take the Other Branch's", [&s] { CHECK (phazite::chooseClash (s.context, 0, 2)); });
+    CHECK (writeSong (song, SongPart::whole) != before);
+    CHECK (phazite::getClashes (s.context)[0].chosen == 2);
+    CHECK (juce::exactlyEqual (length(), phazite::shortestClipBeats));
 
     undo.check ("Take What Was Before", [&s] { REQUIRE (phazite::chooseClash (s.context, 0, 0)); });
     CHECK (phazite::getClashes (s.context)[0].chosen == 0);

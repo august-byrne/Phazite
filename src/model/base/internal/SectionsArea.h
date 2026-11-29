@@ -41,16 +41,12 @@ struct SongValues::SectionsTeller final : ValueArea<SectionsValue>::Listener
 // change of the value with no section named).
 std::vector<SectionID> findSectionsChanged (const SectionsValue& before, const SectionsValue& after);
 
-// The sections' part of whole state (WholeState.cpp: writeIn()): whether a child of an element in a copy of the song is the
-// song's SECTIONS (the child of its PHAZITE element); and a copy's SECTIONS given the sections kept (SectionsValue.h:
-// writeSections(), in their order). Nothing for an element that isn't a SECTIONS: whole state writes one while the song
-// holds a section, none for none (SongState.h).
-bool leadsToSections (const juce::ValueTree& parent, const juce::ValueTree& child);
-void writeSectionsIn (juce::ValueTree& element, const SongState&);
-
-// The sections' reader of a song's tree (SongState.h: readSongTree(), a line of it): its SECTIONS into the state, as the song
+// The sections' reader of a song's elements (SongState.h: readSongElements(), a line of it): its SECTIONS into the state, as the song
 // holds them (none where it has none); no tree changed. Any thread.
-void readHeldSectionsIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldSectionsIn (const View& song, SongState&);
+extern template void readHeldSectionsIn (const NodeView&, SongState&);
+extern template void readHeldSectionsIn (const TreeView&, SongState&);
 
 // The largest ID the sections' area holds below schema::maxID (IDsHeld.h): each section's. 0 for none.
 std::uint64_t findLargestIDIn (const SectionsValue&);

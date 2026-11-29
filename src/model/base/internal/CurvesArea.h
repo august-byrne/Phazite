@@ -35,14 +35,10 @@ struct SongValues::CurvesTeller final : ValueArea<SongCurves>::Listener
     JUCE_DECLARE_NON_COPYABLE (CurvesTeller)
 };
 
-// The curves' part of whole state (WholeState.cpp: writeIn()): whether a child of an element in a copy of the song is the
-// song's AUTOMATION (the child of its PHAZITE element); and a copy's AUTOMATION given the curves kept (CurveValues.h:
-// writeCurves(), in their order). Whole state writes an AUTOMATION while the song holds a curve alone (SongState.h), so that a
-// song without curves is written as one whose file never had any. Nothing for an element that isn't an AUTOMATION.
-bool leadsToCurves (const juce::ValueTree& parent, const juce::ValueTree& child);
-void writeCurvesIn (juce::ValueTree& element, const SongState&);
-
-// The curves' reader of a song's tree (SongState.h: readSongTree(), a line of it): its AUTOMATION's curves into the state, as
+// The curves' reader of a song's elements (SongState.h: readSongElements(), a line of it): its AUTOMATION's curves into the state, as
 // the song holds them, each point given a key from the count given (none where it has none); no tree changed. Any thread.
-void readHeldCurvesIn (const juce::ValueTree& song, SongState&, std::uint64_t& nextPointKey);
+template <ElementView View>
+void readHeldCurvesIn (const View& song, SongState&, std::uint64_t& nextPointKey);
+extern template void readHeldCurvesIn (const NodeView&, SongState&, std::uint64_t&);
+extern template void readHeldCurvesIn (const TreeView&, SongState&, std::uint64_t&);
 } // namespace phazite

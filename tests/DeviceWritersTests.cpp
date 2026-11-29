@@ -24,6 +24,7 @@
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "UndoCheck.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"

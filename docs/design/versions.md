@@ -586,7 +586,8 @@ The history is the `Versions` folder beside the project file. Its format is writ
   branch a cancelled command made is taken away once the copy is over. Delete Branch's question says when what was left
   on the branch can't be read.
 - **Songs from elsewhere:** a song read from the pieces (a version's, a song left on a branch, a snapshot) is made
-  consistent as a project file is as it opens (`makeConsistent()`), whoever wrote it: what no Phazite writes (a number
+  consistent as a project file is as it opens (`makeDocumentConsistent()`, on the pieces joined as one Document:
+  `joinSongDocument()`), whoever wrote it: what no Phazite writes (a number
   that is none or out of its range, an ID twice, a send to nothing, a sound file outside the project's folder) never
   reaches the song. Of a song Phazite wrote the checks change nothing: what is deleted takes its curves along in its own
   step (`forgetWhatNamesTheGone()`), whose Undo brings them back, so a song never holds the curve of something it hasn't.

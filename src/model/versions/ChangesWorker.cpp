@@ -62,39 +62,15 @@ namespace
     }
 
     // A track's own parts, or the master's, found by its ID in a state (the master's by its ID then), none for one the state
-    // hasn't: without the tracks in it (a folder's), which are parts of their own. Whole state of one track: its own
-    // properties as whole state writes them (TracksValue.h: writeTrackElement()); its clips first, in its order, each whole
-    // with its notes (ClipsValue.h: writeClipElement()); then its devices and containers, each whole (WholeState.h:
-    // writeDeviceTree(): a container with its chains and macros); then its switches and its view (its LANES), then its
-    // modulators and macros, then its sends, as whole state writes them (TracksArea.h: writeTrackLeavesIn(); ModulationArea.h:
-    // writeModulationIn(); SendsArea.h: writeSendsIn()). Any thread: made on the history's thread (work()).
+    // hasn't: without the tracks in it (a folder's), which are parts of their own. Its element as whole state writes it
+    // (WholeState.h: writeTrackTree()): its own properties, switches and view; its clips, each whole with its notes; its
+    // devices and containers, each whole; its LANES; its modulators and macros; its sends. Any thread: made on the history's
+    // thread (work()).
     // A comparison finds a clip by its key, in no order among the rest (Schema.h: CLIP is in no order group), and a modulator
     // and a send by its ID, in the order of its kind.
     juce::ValueTree copyTrack (const SongState& state, TrackID id)
     {
-        const auto* track = state.tracks.find (id);
-
-        if (track == nullptr)
-            return {};
-
-        auto copy = writeTrackElement (*track);
-        const auto onMaster = track->isMaster();
-
-        if (const auto* clips = onMaster ? nullptr : state.clips.tracks.find (id.getRaw()))
-            for (const auto clip : *clips)
-                if (const auto* value = state.clips.find (clip))
-                    copy.appendChild (writeClipElement (*value, state.notes.find (clip)), nullptr);
-
-        // Its devices and containers after its clips, each whole as whole state writes it.
-        if (const auto* list = state.devices.findList (makeChannelPlace (id, onMaster)))
-            for (const auto device : *list)
-                if (auto element = writeDeviceTree (state, device); element.isValid())
-                    copy.appendChild (element, nullptr);
-
-        writeTrackLeavesIn (copy, state); // its switches and its view, its LANES after its devices (TracksArea.h)
-        writeModulationIn (copy, state);
-        writeSendsIn (copy, state);
-        return copy;
+        return writeTrackTree (state, id);
     }
 
     // The song's own parts (its properties, tempo map, sections, chord lane and MIDI links: all that the song's own line

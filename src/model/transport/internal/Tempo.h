@@ -47,11 +47,6 @@ double toSeconds (const Song&, BeatPosition);
 BeatPosition toBeats (const Song&, double seconds);
 double getTempoAt (const Song&, BeatPosition);
 
-// What every project's tempo map holds when it has none yet: a tempo of 120 BPM and 4/4 from the song's start, as a new
-// song is, written into a file's song's TEMPOMAP before the song is made of it (model/project/internal/Project.h: makeSong()).
-// Its entries that are there stay as they are.
-void ensureTempoMap (juce::ValueTree& song);
-
 // The time edits (model/arrangement/internal/Arrangement.h): the tempos and time signatures after a beat move later by a
 // length; and those in a range go, the ones after it moving earlier by its length. The first, at the song's start, stays.
 void insertTempoMapTime (Song&, BeatPosition, BeatDuration);

@@ -20,6 +20,7 @@
 #include "TestDevices.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "app/ClipWaveforms.h"
 #include "devices/age/Age.h"
 #include "devices/core/Spectrum.h"
@@ -47,9 +48,12 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongState.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/SongValues.h"
+#include "model/base/internal/XmlReader.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/ParameterHandle.h"
 #include "model/devices/internal/Devices.h"
@@ -70,6 +74,7 @@
 #include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/project/internal/SongLoader.h"
 #include "model/transport/internal/Playback.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/SongDiff.h"
@@ -1714,12 +1719,16 @@ TEST_CASE ("Benchmark: saving and opening a big project" * doctest::test_suite (
     MESSAGE (report);
 }
 
-TEST_CASE ("Benchmark: a song of 100,000 notes made consistent as it opens, and joined from a version's pieces"
+TEST_CASE ("Benchmark: a song of 100,000 notes read from its text as it opens, and loaded from a version's pieces"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
-    // What opening a song costs before anything of it plays (model/project/internal/Project.h: makeConsistent()), and what
-    // joining a version's song costs (model/versions/internal/SongPieces.h: joinSong()): the reviewer of known bugs 170 and 179
-    // asked what their steps add. 40 tracks of 2,500 notes each, as a project file holds them (its properties text).
+    // What opening a song costs before anything of it plays (model/project/internal/SongLoader.h: readSongText()), in its
+    // parts, each on a line of its own so that each can be compared with what was measured before it: Phazite's reader of XML
+    // alone (XmlReader.h: read()); the loader's passes alone, on a Document read already (makeDocumentConsistent(): what
+    // makeConsistent() was on a tree, 226 ms on 2026-11-16); the areas' readers alone, on a Document made consistent and
+    // complete (SongState.h: readSongElements()); and the whole. And what a version's song costs (model/versions/internal/
+    // SongPieces.h): its pieces joined as a Document (joinSongDocument(): what joinSong() was, 599 ms), the loader on it
+    // (loadCommitDocument()), and the whole. 40 tracks of 2,500 notes each, as a project file holds them. The median of 5.
     auto made = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*made, 40);
 
@@ -1734,39 +1743,118 @@ TEST_CASE ("Benchmark: a song of 100,000 notes made consistent as it opens, and 
     }
 
     juce::MemoryOutputStream text;
-    phazite::writeProjectText (text, phazite::test::copyWholeSong (*made));
-    const auto xml = juce::parseXML (text.toString());
-    REQUIRE (xml != nullptr);
-    const auto asFile = juce::ValueTree::fromXml (*xml);
-
-    std::vector<double> times;
-
-    for (int i = 0; i < 5; ++i)
+    phazite::writeProjectText (text, phazite::getSongState (*made));
+    const auto bytes = std::make_shared<const juce::MemoryBlock> (text.getData(), text.getDataSize());
+    const auto readDocument = [&bytes]
     {
-        auto song = asFile.createCopy();
-        times.push_back (millisecondsOf ([&] { phazite::makeConsistent (song); }));
-    }
+        auto read = phazite::xml::read (bytes, phazite::schema::getNameTable());
+        REQUIRE (read.problem == phazite::xml::Problem::none);
+        return std::move (read.document);
+    };
 
-    std::sort (times.begin(), times.end());
+    // The median of five runs of a part, each given what it starts from, made untimed before it.
+    const auto median = [] (const std::function<std::function<void()>()>& prepare)
+    {
+        std::vector<double> times;
+
+        for (int i = 0; i < 5; ++i)
+        {
+            const auto part = prepare();
+            times.push_back (millisecondsOf (part));
+        }
+
+        std::sort (times.begin(), times.end());
+        return times[2];
+    };
+
     juce::String report ("\n");
-    report << "makeConsistent() of 100,000 notes, the median of 5: " << milliseconds (times[2], 1) << "\n";
+    report << "Phazite's reader of XML of 100,000 notes: "
+           << milliseconds (median ([&] { return std::function<void()> ([&] { juce::ignoreUnused (readDocument()); }); }), 1) << "\n";
 
-    const auto pieces = phazite::splitSong (asFile);
-    const auto read = [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
+    report << "the loader's passes on it: "
+           << milliseconds (median (
+                                [&]
+                                {
+                                    auto document = std::make_shared<phazite::xml::Document> (readDocument());
+                                    return std::function<void()> (
+                                        [document] { phazite::makeDocumentConsistent (*document, {}, phazite::ReadAs::whole); });
+                                }),
+                            1)
+           << "\n";
+
+    report << "the areas' readers on it, made consistent and complete: "
+           << milliseconds (median (
+                                [&]
+                                {
+                                    auto document = std::make_shared<phazite::xml::Document> (readDocument());
+                                    phazite::makeDocumentConsistent (*document, {}, phazite::ReadAs::whole);
+                                    REQUIRE (phazite::readConsistentSong (*document).has_value()); // completes it
+                                    return std::function<void()> (
+                                        [document]
+                                        { juce::ignoreUnused (phazite::readSongElements (phazite::NodeView::root (*document))); });
+                                }),
+                            1)
+           << "\n";
+
+    report << "readSongText(), the whole: "
+           << milliseconds (median (
+                                [&]
+                                {
+                                    return std::function<void()> (
+                                        [&]
+                                        {
+                                            juce::String whyNot;
+                                            REQUIRE (phazite::readSongText (bytes, {}, whyNot).has_value());
+                                        });
+                                }),
+                            1)
+           << "\n";
+
+    const auto pieces = phazite::splitSong (phazite::writeSongTree (phazite::getSongState (*made)));
+    const phazite::ReadPiece read = [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
     {
         const auto found = pieces.pieces.find (name);
         return found != pieces.pieces.end() ? std::optional (found->second) : std::nullopt;
     };
 
-    times.clear();
+    report << "a version's song's pieces joined (joinSongDocument()): "
+           << milliseconds (
+                  median ([&]
+                          { return std::function<void()> ([&] { REQUIRE (phazite::joinSongDocument (pieces.song, read).has_value()); }); }),
+                  1)
+           << "\n";
 
-    for (int i = 0; i < 5; ++i)
-        times.push_back (millisecondsOf ([&] { REQUIRE (phazite::joinSong (pieces.song, read).isValid()); }));
+    report << "the loader on it (loadCommitDocument()): "
+           << milliseconds (median (
+                                [&]
+                                {
+                                    auto joined = phazite::joinSongDocument (pieces.song, read);
+                                    REQUIRE (joined.has_value());
+                                    auto document = std::make_shared<phazite::xml::Document> (std::move (*joined));
+                                    return std::function<void()> ([document]
+                                                                  { REQUIRE (phazite::loadCommitDocument (*document, {}).has_value()); });
+                                }),
+                            1)
+           << "\n";
 
-    std::sort (times.begin(), times.end());
-    report << "joinSong() of it, the median of 5: " << milliseconds (times[2], 1) << "\n";
+    report << "a version's song, the whole: "
+           << milliseconds (median (
+                                [&]
+                                {
+                                    return std::function<void()> (
+                                        [&]
+                                        {
+                                            auto joined = phazite::joinSongDocument (pieces.song, read);
+                                            REQUIRE (joined.has_value());
+                                            REQUIRE (phazite::loadCommitDocument (*joined, {}).has_value());
+                                        });
+                                }),
+                            1)
+           << "\n";
+
     MESSAGE (report);
 }
+
 TEST_CASE ("Benchmark: rendering audio clips stretched and pitched" * doctest::test_suite ("benchmark") * doctest::skip())
 {
     // What a clip that follows the tempo, or is pitched, waits for before it sounds (roadmap step 2.18): Rubber Band's R3

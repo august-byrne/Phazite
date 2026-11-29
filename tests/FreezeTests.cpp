@@ -8,6 +8,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestSongTrees.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"

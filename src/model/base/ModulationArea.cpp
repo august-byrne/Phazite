@@ -124,20 +124,6 @@ namespace
     }
 
     // An owner's list in two kept values, none for an owner without one.
-    const IDList* findKeptList (const SongModulation& modulation, const juce::ValueTree& element)
-    {
-        if (element.hasType (schema::TRACK))
-            return modulation.channels.find (readID (element[schema::trackID]));
-
-        if (element.hasType (schema::MASTER))
-            return modulation.channels.find (0);
-
-        if (element.hasType (schema::CONTAINER))
-            return modulation.containers.find (readID (element[schema::deviceID]));
-
-        return nullptr;
-    }
-
     void setArea (Song& song, ValueArea<SongModulation>& area, SongModulation next)
     {
         if (song.isWritingOutsideHistory())
@@ -220,16 +206,18 @@ void SongValues::ModulationTeller::valueAreaChanged (const SongModulation& befor
 }
 
 //==============================================================================
-void readHeldModulationIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldModulationIn (const View& song, SongState& into)
 {
-    // Every modulator and macro the loader made consistent, as the song holds each, in the elements' order (each track's, the
-    // master's, each channel's own then its containers'); what the loader left of each is what the song holds of it
-    // (ModulationValue.h: keepModulatorAsHeld()), so reading it changes nothing of what the file held.
-    into.modulation =
-        readHeldModulation (song, [] ([[maybe_unused]] const juce::ValueTree& element)
-                            { jassert (isWrittenAsHeld (element, readModulatorPlace (element))); }); // the loader keeps each as held
+    // Every modulator and macro the loader made consistent, each read as the song holds it (ModulationValue.h:
+    // readHeldModulator(), the one rule), in the elements' order (each track's, the master's, each channel's own then its
+    // containers').
+    into.modulation = readHeldModulation (song);
     jassert (holdsTogether (into.modulation));
 }
+
+template void readHeldModulationIn (const NodeView&, SongState&);
+template void readHeldModulationIn (const TreeView&, SongState&);
 
 //==============================================================================
 bool SongValues::setModulator (Song& song, ModulatorValue value, int index)
@@ -320,27 +308,6 @@ bool SongValues::setAllModulation (Song& song, SongModulation next)
 }
 
 //==============================================================================
-bool leadsToModulation (const juce::ValueTree& parent, const juce::ValueTree& child)
-{
-    if (parent.hasType (schema::PHAZITE) && child.hasType (schema::MASTER))
-        return true;
-
-    return (parent.hasType (schema::TRACK) || parent.hasType (schema::MASTER)) && child.hasType (schema::CONTAINER);
-}
-
-void writeModulationIn (juce::ValueTree& element, const SongState& kept)
-{
-    const auto* list = findKeptList (kept.modulation, element);
-
-    if (list == nullptr)
-        return;
-
-    // After its other children: a track's sends come after them (SendsArea.h: writeSendsIn(), which whole state asks after).
-    for (const auto id : *list)
-        if (const auto* value = kept.modulation.find (id))
-            element.appendChild (writeModulatorElement (*value), nullptr);
-}
-
 bool holdSameModulation (const SongState& a, const SongState& b)
 {
     return a.modulation.isSameAs (b.modulation) || a.modulation == b.modulation;

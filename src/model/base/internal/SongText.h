@@ -6,10 +6,14 @@
 #pragma once
 
 #include "model/base/Beats.h"
+#include "model/base/internal/ElementView.h"
+#include "model/base/internal/Held.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
+#include <array>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -27,12 +31,18 @@ namespace schema
 // leaves past them is no change. std::to_chars writes both, the same on every computer.
 juce::String writeValue (const juce::var&);
 
+// A number's text as writeValue() writes a double's, into a buffer of the caller's (no String made: a song's text writes
+// many, and isSameValue() compares many).
+using NumberText = std::array<char, 48>;
+std::string_view writeNumber (double, NumberText&);
+
 // Whether two values write the same text: a number read from a file as text, and the same number set by the model, are the
 // same value, and so are two numbers that differ only past what is written.
 bool isSameValue (const juce::var&, const juce::var&);
+bool isSameValue (const Held&, const juce::var&);
 
 // A value's number as the song reads one, the one reading of a number an element holds, the same wherever the song reads
-// one: the loader's (model/project/internal/Project.h: makeConsistent()), and every reader of an element's numbers into the
+// one: the loader's (model/project/internal/SongLoader.h: makeDocumentConsistent()), and every reader of an element's numbers into the
 // song's values (ClipsValue.h, ClipNotesValue.h, TempoMapValue.h, CurveValues.h). A number's own value (a switch's as 1 or
 // 0); text that is a number and nothing else, trimmed, as std::from_chars reads it, which reads every double's text as that
 // double (a subnormal's too, "1e-321", which juce::String::getDoubleValue() reads as 0), "nan" and "inf" as those; infinity
@@ -47,8 +57,25 @@ std::optional<double> readValueNumber (const juce::var&);
 // length of a beat), else 0. A value always has one, so a note without a velocity in a file from others reads with its fallback
 // (tests/FuzzTests.cpp found one). What the notes' and the clips' conversions read their numbers with (ClipNotesValue.h,
 // ClipsValue.h).
+double readDescribed (const Held& held, const schema::PropertyDescription&);
 double readDescribed (const juce::var& held, const schema::PropertyDescription&);
 double readDescribed (const juce::ValueTree& element, const schema::PropertyDescription&);
+
+template <ElementView View>
+double readDescribed (const View& element, const schema::PropertyDescription& property)
+{
+    return readDescribed (element[property], property);
+}
+
+// A finite number kept as a range (Schema.h) gives: made whole where the range is whole, brought within its ends, and where it
+// is one of powers of two (a time signature's note value), the nearest of them. The one rule of ranges: the loader keeps a
+// file's numbers by it (SongLoader.h: makeDocumentConsistent()), the readers read theirs by it (readDescribed()) and the edits
+// keep theirs by it (keepDescribed()).
+double keepRanged (double, const schema::Range&);
+
+// Whether a finite number lies outside a range, made whole first where the range is whole: what goes where the description
+// says one outside it goes (Range::outsideGoes: a MIDI link's controller). The loader's rule and the readers' alike.
+bool isOutsideRange (double, const schema::Range&);
 
 // A number an edit sets, kept within what its description gives (Schema.h), as readDescribed() keeps a finite number it reads:
 // the one rule of the readers and the writers, so that an edit never leaves a value the song can't hold, and a writer writes
@@ -90,8 +117,4 @@ void writeStartTag (juce::OutputStream&, const juce::String& type, const Propert
 // under it; lines ending in a line feed.
 void writeProjectText (juce::OutputStream&, const juce::ValueTree&);
 
-// An element read from text (a project file's, a version's piece's) as a tree, the text between its tags taken out first at
-// every depth: what Phazite writes never holds any (its values are attributes) and a value tree has nothing for it, so that
-// a file from elsewhere that holds some reads as Phazite's would.
-juce::ValueTree readTextElement (juce::XmlElement&);
 } // namespace phazite

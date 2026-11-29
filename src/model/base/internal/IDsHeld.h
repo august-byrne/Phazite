@@ -38,7 +38,7 @@ std::uint64_t countHeldID (std::uint64_t largest, std::uint64_t held) noexcept;
 void forEachItemIDHeld (const Song&, const std::function<void (std::uint64_t)>& each);
 
 // An ID two items of the song hold (forEachItemIDHeld()), the smallest of them; 0 for none, as the song holds after anything
-// (Project.h: makeConsistent() leaves none, and every maker makes an ID anew). What the versions' passes assert of the song they
+// (SongLoader.h: makeDocumentConsistent() leaves none, and every maker makes an ID anew). What the versions' passes assert of the song they
 // made like another (model/versions/ApplySong.cpp), which may hold one twice meanwhile.
 std::uint64_t findIDHeldTwice (const Song&);
 } // namespace phazite

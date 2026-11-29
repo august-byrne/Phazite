@@ -10,6 +10,7 @@
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/reverb/Reverb.h"
 #include "model/arrangement/internal/Tracks.h"

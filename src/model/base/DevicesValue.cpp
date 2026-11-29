@@ -74,42 +74,42 @@ namespace
 
     // An ID an element holds or names, as readID() reads one (a number or text): a number's own value, with no text made of it
     // (the compile reads every device's ID and sidechain at each plan, the selection at each check, a control at each tick).
-    std::uint64_t readIDOf (const juce::var& held)
+    std::uint64_t readIDOf (const Held& held)
     {
-        return held.isInt() || held.isInt64() ? (std::uint64_t) (juce::int64) held : readID (held);
+        return held.isWhole() ? (std::uint64_t) held.wholeLarge() : held.id();
     }
 
     // A number as the song reads one (SongText.h: readValueNumber()), or `otherwise` for none and what is no finite number.
-    double readNumber (const juce::var& held, double otherwise)
+    double readNumber (const Held& held, double otherwise)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
         return number.has_value() && std::isfinite (*number) ? *number : otherwise;
     }
 
     // A number as the song holds it: by its description, within its range (SongText.h: readDescribed()), `otherwise` for none
-    // and for what is no finite number, which the loader takes away (Project.h: makeConsistent(), keepNumbers()).
-    double readHeldNumber (const juce::var& held, const schema::PropertyDescription& property, double otherwise)
+    // and for what is no finite number.
+    double readHeldNumber (const Held& held, const schema::PropertyDescription& property, double otherwise)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
         return number.has_value() && std::isfinite (*number) ? readDescribed (held, property) : otherwise;
     }
 
     // A whole number as Phazite's code always read one (an int truncates it), and as the song holds it (within its range,
     // made whole, as the loader makes it: keepInRange()).
-    int readWhole (const juce::var& held, int otherwise)
+    int readWhole (const Held& held, int otherwise)
     {
-        return held.isVoid() ? otherwise : toWhole<int> (readNumber (held, (double) otherwise), otherwise);
+        return held.isNone() ? otherwise : toWhole<int> (readNumber (held, (double) otherwise), otherwise);
     }
 
-    int readHeldWhole (const juce::var& held, const schema::PropertyDescription& property, int otherwise)
+    int readHeldWhole (const Held& held, const schema::PropertyDescription& property, int otherwise)
     {
         return roundToWhole<int> (readHeldNumber (held, property, (double) otherwise), otherwise);
     }
 
     // A chain's crossover as the song holds it: within its range, none for none and for what is no finite number.
-    std::optional<float> readHeldCrossover (const juce::var& held)
+    std::optional<float> readHeldCrossover (const Held& held)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
 
         if (! number.has_value() || ! std::isfinite (*number))
             return std::nullopt;
@@ -118,9 +118,9 @@ namespace
     }
 
     // A container's split, as its words name it (Schema.h: containerSplit); layers for none and any other word.
-    ContainerSplit readSplitWord (const juce::var& word)
+    ContainerSplit readSplitWord (const Held& word)
     {
-        const auto split = word.toString();
+        const auto split = word.text();
         return split == schema::splitBands       ? ContainerSplit::bands
                : split == schema::splitMidSide   ? ContainerSplit::midSide
                : split == schema::splitLeftRight ? ContainerSplit::leftRight
@@ -307,26 +307,23 @@ namespace
 
     //==============================================================================
     // Each parameter of a description whose value VALUES hold, by its index, as one of the readers takes it.
-    template <typename Read>
-    immer::map<std::uint32_t, float> readValues (const juce::ValueTree& device, const devices::DeviceInfo& info, Read&& read)
+    template <ElementView View, typename Read>
+    immer::map<std::uint32_t, float> readValues (const View& device, const devices::DeviceInfo& info, Read&& read)
     {
         const auto saved = device.getChildWithName (schema::VALUES);
         auto values = immer::map<std::uint32_t, float>().transient();
 
         for (int i = 0; i < saved.getNumProperties(); ++i)
-        {
-            const auto name = saved.getPropertyName (i);
-
-            if (const auto index = devices::findParameter (info, std::string_view (name.getCharPointer().getAddress())); index >= 0)
-                if (const auto value = read (info.parameters[(size_t) index], saved[name]))
+            if (const auto index = devices::findParameter (info, saved.getPropertyNameText (i)); index >= 0)
+                if (const auto value = read (info.parameters[(size_t) index], saved.getProperty (i)))
                     values.set ((std::uint32_t) index, *value);
-        }
 
         return values.persistent();
     }
 
     // Each sound SOUNDS hold of a property of the type's, but an empty one, by its index.
-    immer::map<std::uint16_t, juce::String> readSounds (const juce::ValueTree& device, std::string_view typeID)
+    template <ElementView View>
+    immer::map<std::uint16_t, juce::String> readSounds (const View& device, std::string_view typeID)
     {
         auto sounds = immer::map<std::uint16_t, juce::String>().transient();
         const auto* table = findSoundTable (typeID);
@@ -337,10 +334,13 @@ namespace
 
         for (int i = 0; i < saved.getNumProperties(); ++i)
         {
+            if (saved.getPropertyNameID (i) == xml::unknownName)
+                continue; // no sound of a type's
+
             const auto name = saved.getPropertyName (i);
 
             if (const auto found = table->indices.find (name.getCharPointer().getAddress()); found != table->indices.end())
-                if (const auto sound = saved[name].toString(); sound.isNotEmpty())
+                if (const auto sound = saved.getProperty (i).text(); sound.isNotEmpty())
                     sounds.set ((std::uint16_t) found->second, sound);
         }
 
@@ -350,53 +350,57 @@ namespace
     //==============================================================================
     // The conversion's readers of one field of one element, as readDeviceValue() reads it (DevicesValue.h: the public
     // ones read the others), each of an element that isn't one it is on read as one without it.
-    bool readDeviceOff (const juce::ValueTree& element)
+    template <ElementView View>
+    bool readDeviceOff (const View& element)
     {
-        return (element.hasType (schema::DEVICE) || element.hasType (schema::CONTAINER)) && (bool) element[schema::deviceOff];
+        return (element.hasType (schema::DEVICE) || element.hasType (schema::CONTAINER)) && element[schema::deviceOff].isOn();
     }
 
-    TrackID readDeviceSidechain (const juce::ValueTree& device)
+    template <ElementView View>
+    TrackID readDeviceSidechain (const View& device)
     {
         return device.hasType (schema::DEVICE) ? TrackID::fromRaw (readIDOf (device[schema::deviceSidechain])) : TrackID();
     }
 
-    float readDeviceMix (const juce::ValueTree& element)
+    float readDeviceMix (const TreeView& element)
     {
         return element.hasType (schema::DEVICE) || element.hasType (schema::CONTAINER)
                    ? toFloat (readNumber (element[schema::deviceMix], 1.0))
                    : 1.0f;
     }
 
-    ContainerSplit readContainerSplit (const juce::ValueTree& container)
+    template <ElementView View>
+    ContainerSplit readContainerSplit (const View& container)
     {
         return container.hasType (schema::CONTAINER) ? readSplitWord (container[schema::containerSplit]) : ContainerSplit::layers;
     }
 
-    bool readContainerInstrument (const juce::ValueTree& container)
+    template <ElementView View>
+    bool readContainerInstrument (const View& container)
     {
-        return container.hasType (schema::CONTAINER) && (bool) container[schema::containerInstrument];
+        return container.hasType (schema::CONTAINER) && container[schema::containerInstrument].isOn();
     }
 
-    float readChainVolume (const juce::ValueTree& chain)
+    float readChainVolume (const TreeView& chain)
     {
         return chain.hasType (schema::CHAIN) ? toFloat (readNumber (chain[schema::channelVolume], 0.0)) : 0.0f;
     }
 
-    float readChainPan (const juce::ValueTree& chain)
+    float readChainPan (const TreeView& chain)
     {
         return chain.hasType (schema::CHAIN) ? toFloat (readNumber (chain[schema::channelPan], 0.0)) : 0.0f;
     }
 
-    std::optional<float> readChainCrossover (const juce::ValueTree& chain)
+    std::optional<float> readChainCrossover (const TreeView& chain)
     {
         if (! chain.hasType (schema::CHAIN))
             return std::nullopt;
 
-        const auto hertz = readValueNumber (chain[schema::chainCrossover]);
+        const auto hertz = chain[schema::chainCrossover].number();
         return hertz.has_value() && std::isfinite (*hertz) ? std::optional<float> (toFloat (*hertz)) : std::nullopt;
     }
 
-    NoteRange readChainKeys (const juce::ValueTree& chain)
+    NoteRange readChainKeys (const TreeView& chain)
     {
         if (! chain.hasType (schema::CHAIN))
             return allKeys;
@@ -404,7 +408,7 @@ namespace
         return { readWhole (chain[schema::chainLowKey], allKeys.low), readWhole (chain[schema::chainHighKey], allKeys.high) };
     }
 
-    NoteRange readChainVelocities (const juce::ValueTree& chain)
+    NoteRange readChainVelocities (const TreeView& chain)
     {
         if (! chain.hasType (schema::CHAIN))
             return allVelocities;
@@ -414,7 +418,8 @@ namespace
     }
 
     // What both readers read alike: whether the element is one, its ID, its place, its form and an own device's type.
-    std::optional<DeviceValue> readIdentity (const juce::ValueTree& element, const DevicePlace& place)
+    template <ElementView View>
+    std::optional<DeviceValue> readIdentity (const View& element, const DevicePlace& place)
     {
         const auto form = readDeviceForm (element);
 
@@ -426,7 +431,7 @@ namespace
 
         if (*form == Form::own)
         {
-            value.type = element[schema::deviceType].toString();
+            value.type = element[schema::deviceType].text();
 
             if (findInfo (value.type) == nullptr)
                 return std::nullopt;
@@ -439,7 +444,8 @@ namespace
 
     // What both readers read alike of a form: everything but the numbers that have ranges, the values set by hand and the
     // sounds.
-    void readPlainFields (const juce::ValueTree& element, DeviceValue& value)
+    template <ElementView View>
+    void readPlainFields (const View& element, DeviceValue& value)
     {
         switch (value.form)
         {
@@ -469,7 +475,8 @@ namespace
 
     // What readHeldDevice() reads of an element but its values set by hand and its sounds: what the element's own properties
     // are as the song holds them, read without a map made (not counted: countDevicesReadAsValues()).
-    std::optional<DeviceValue> readHeldFields (const juce::ValueTree& element, const DevicePlace& place)
+    template <ElementView View>
+    std::optional<DeviceValue> readHeldFields (const View& element, const DevicePlace& place)
     {
         auto value = readIdentity (element, place);
 
@@ -783,17 +790,18 @@ namespace
     }
 
     // Each TRACK of a song's tree in the track list, a folder before the tracks in it, then the MASTER.
-    void forEachChannelElement (const juce::ValueTree& song, const std::function<void (const juce::ValueTree&)>& each)
+    template <ElementView View>
+    void forEachChannelElement (const View& song, const std::function<void (const View&)>& each)
     {
-        const std::function<void (const juce::ValueTree&)> readTracks = [&each, &readTracks] (const juce::ValueTree& parent)
+        const std::function<void (const View&)> readTracks = [&each, &readTracks] (const View& parent)
         {
-            for (const auto& child : parent)
+            for (const auto child : parent)
             {
                 if (child.hasType (schema::TRACK))
                 {
                     each (child);
 
-                    if (child[schema::trackKind].toString() == schema::trackIsFolder)
+                    if (child[schema::trackKind].equalsText (schema::trackIsFolder))
                         readTracks (child);
                 }
             }
@@ -1085,7 +1093,8 @@ bool holdsItsLists (const SongDevices& devices)
 }
 
 //==============================================================================
-DevicePlace readDevicePlace (const juce::ValueTree& element)
+template <ElementView View>
+DevicePlace readDevicePlace (const View& element)
 {
     DevicePlace place;
     auto parent = element.getParent();
@@ -1110,10 +1119,11 @@ DevicePlace readDevicePlace (const juce::ValueTree& element)
     return place;
 }
 
-std::optional<DeviceValue::Form> readDeviceForm (const juce::ValueTree& element)
+template <ElementView View>
+std::optional<DeviceValue::Form> readDeviceForm (const View& element)
 {
     if (element.hasType (schema::DEVICE))
-        return element[schema::deviceType].toString() == schema::deviceIsPlugin ? Form::plugin : Form::own;
+        return element[schema::deviceType].equalsText (schema::deviceIsPlugin) ? Form::plugin : Form::own;
 
     if (element.hasType (schema::CONTAINER))
         return Form::container;
@@ -1124,8 +1134,9 @@ std::optional<DeviceValue::Form> readDeviceForm (const juce::ValueTree& element)
     return std::nullopt;
 }
 
-std::optional<DeviceValue> readDeviceValue (const juce::ValueTree& element, const DevicePlace& place)
+std::optional<DeviceValue> readDeviceValue (const juce::ValueTree& tree, const DevicePlace& place)
 {
+    const TreeView element (tree);
     auto value = readIdentity (element, place);
 
     if (! value.has_value())
@@ -1136,8 +1147,8 @@ std::optional<DeviceValue> readDeviceValue (const juce::ValueTree& element, cons
     switch (value->form)
     {
         case Form::own:
-            value->values = readValues (element, *findInfo (value->type), [] (const devices::ParameterInfo& info, const juce::var& saved)
-                                        { return std::optional<float> (readSavedValue (info, saved)); });
+            value->values = readValues (element, *findInfo (value->type), [] (const devices::ParameterInfo& info, const Held& saved)
+                                        { return std::optional<float> (readSavedValue (info, saved.toVar())); });
             value->sounds = readSounds (element, std::string_view (value->type.toRawUTF8()));
             break;
 
@@ -1159,7 +1170,8 @@ std::optional<DeviceValue> readDeviceValue (const juce::ValueTree& element, cons
     return value;
 }
 
-std::optional<DeviceValue> readHeldDevice (const juce::ValueTree& element, const DevicePlace& place)
+template <ElementView View>
+std::optional<DeviceValue> readHeldDevice (const View& element, const DevicePlace& place)
 {
     auto value = readHeldFields (element, place);
 
@@ -1168,7 +1180,8 @@ std::optional<DeviceValue> readHeldDevice (const juce::ValueTree& element, const
 
     if (value->form == Form::own)
     {
-        value->values = readValues (element, *findInfo (value->type), readHeldSavedValue);
+        value->values = readValues (element, *findInfo (value->type), [] (const devices::ParameterInfo& info, const Held& saved)
+                                    { return readHeldSavedValue (info, saved); });
         value->sounds = readSounds (element, std::string_view (value->type.toRawUTF8()));
     }
 
@@ -1176,57 +1189,89 @@ std::optional<DeviceValue> readHeldDevice (const juce::ValueTree& element, const
     return value;
 }
 
-std::optional<DeviceValue> readHeldDeviceFields (const juce::ValueTree& element, const DevicePlace& place)
+template <ElementView View>
+std::optional<DeviceValue> readHeldDeviceFields (const View& element, const DevicePlace& place)
 {
     return readHeldFields (element, place);
 }
 
-juce::ValueTree writeDeviceElement (const DeviceValue& value)
+const schema::Element& getDeviceElementType (const DeviceValue& value) noexcept
 {
-    juce::ValueTree element (value.form == Form::container ? schema::CONTAINER
-                             : value.form == Form::chain   ? schema::CHAIN
-                                                           : schema::DEVICE);
+    return value.form == Form::container ? schema::CONTAINER : value.form == Form::chain ? schema::CHAIN : schema::DEVICE;
+}
 
-    forEachWrittenProperty (value, [&element] (const juce::Identifier& property, const juce::var& written)
-                            { element.setProperty (property, written, nullptr); });
+template <ElementSink Sink>
+void writeDeviceProperties (Sink& out, const DeviceValue& value)
+{
+    forEachWrittenProperty (value, [&out] (const juce::Identifier& property, const juce::var& written) { out.set (property, written); });
+}
 
+template <ElementSink Sink>
+void writeDeviceSounds (Sink& out, const DeviceValue& value)
+{
     if (value.form != Form::own)
-        return element;
+        return;
 
-    // Its SOUNDS, then its VALUES, as the song's files hold them.
+    // Its SOUNDS, then its VALUES, as the song's files hold them; each only where it holds one.
     if (const auto* table = findSoundTable (std::string_view (value.type.toRawUTF8())); table != nullptr && ! value.sounds.empty())
     {
-        juce::ValueTree sounds (schema::SOUNDS);
+        auto any = false;
 
-        for (size_t i = 0; i < table->properties.size(); ++i)
-            if (const auto* sound = value.sounds.find ((std::uint16_t) i))
-                sounds.setProperty (table->properties[i], *sound, nullptr);
+        for (size_t i = 0; i < table->properties.size() && ! any; ++i)
+            any = value.sounds.find ((std::uint16_t) i) != nullptr;
 
-        if (sounds.getNumProperties() > 0)
-            element.appendChild (sounds, nullptr);
+        if (any)
+        {
+            out.begin (schema::SOUNDS);
+
+            for (size_t i = 0; i < table->properties.size(); ++i)
+                if (const auto* sound = value.sounds.find ((std::uint16_t) i))
+                    out.set (table->properties[i], juce::var (*sound));
+
+            out.end();
+        }
     }
 
     if (const auto* info = findInfo (value.type); info != nullptr && ! value.values.empty())
     {
-        juce::ValueTree values (schema::VALUES);
+        auto any = false;
 
-        for (size_t i = 0; i < info->parameters.size(); ++i)
-            if (const auto* held = value.values.find ((std::uint32_t) i))
-                values.setProperty (juce::Identifier (toString (info->parameters[i].id)), toSavedValue (info->parameters[i], *held),
-                                    nullptr);
+        for (size_t i = 0; i < info->parameters.size() && ! any; ++i)
+            any = value.values.find ((std::uint32_t) i) != nullptr;
 
-        if (values.getNumProperties() > 0)
-            element.appendChild (values, nullptr);
+        if (any)
+        {
+            out.begin (schema::VALUES);
+
+            for (size_t i = 0; i < info->parameters.size(); ++i)
+                if (const auto* held = value.values.find ((std::uint32_t) i))
+                    out.set (info->parameters[i].id, toSavedValue (info->parameters[i], *held));
+
+            out.end();
+        }
     }
-
-    return element;
 }
+
+juce::ValueTree writeDeviceElement (const DeviceValue& value)
+{
+    TreeSink sink;
+    sink.begin (getDeviceElementType (value));
+    writeDeviceProperties (sink, value);
+    writeDeviceSounds (sink, value);
+    sink.end();
+    return sink.take();
+}
+
+template void writeDeviceProperties (TextSink&, const DeviceValue&);
+template void writeDeviceProperties (TreeSink&, const DeviceValue&);
+template void writeDeviceSounds (TextSink&, const DeviceValue&);
+template void writeDeviceSounds (TreeSink&, const DeviceValue&);
 
 bool keepDeviceAsHeld (juce::ValueTree element)
 {
     // Its own properties first, read without its values set by hand or its sounds (no map made), and rewritten only where
     // one isn't as the writer writes it.
-    const auto fields = readHeldFields (element, {});
+    const auto fields = readHeldFields (TreeView (element), {});
 
     if (! fields.has_value())
         return false;
@@ -1284,15 +1329,15 @@ bool keepDeviceAsHeld (juce::ValueTree element)
 namespace
 {
     // Every device, container and chain of a song's tree, each read by the reader given.
-    SongDevices readTreeDevices (const juce::ValueTree& song,
-                                 const std::function<std::optional<DeviceValue> (const juce::ValueTree&, const DevicePlace&)>& read)
+    template <ElementView View>
+    SongDevices readTreeDevices (const View& song)
     {
         SongDevices devices;
 
         // Each read and added after the others of its list; one of an ID read already, or none, with what it holds left out.
-        const auto add = [&devices, &read] (const juce::ValueTree& element)
+        const auto add = [&devices] (const View& element)
         {
-            auto value = read (element, readDevicePlace (element));
+            auto value = readHeldDeviceFields (element, readDevicePlace (element));
 
             if (! value.has_value() || devices.find (value->id) != nullptr)
                 return false;
@@ -1301,35 +1346,36 @@ namespace
             return true;
         };
 
-        forEachChannelElement (song,
-                               [&add] (const juce::ValueTree& channel)
-                               {
-                                   for (const auto& child : channel)
-                                   {
-                                       if (! (child.hasType (schema::DEVICE) || child.hasType (schema::CONTAINER)) || ! add (child)
-                                           || ! child.hasType (schema::CONTAINER))
-                                           continue;
+        forEachChannelElement<View> (song,
+                                     [&add] (const View& channel)
+                                     {
+                                         for (const auto child : channel)
+                                         {
+                                             if (! (child.hasType (schema::DEVICE) || child.hasType (schema::CONTAINER)) || ! add (child)
+                                                 || ! child.hasType (schema::CONTAINER))
+                                                 continue;
 
-                                       for (const auto& chain : child)
-                                           if (chain.hasType (schema::CHAIN) && add (chain))
-                                               for (const auto& device : chain)
-                                                   if (device.hasType (schema::DEVICE))
-                                                       add (device);
-                                   }
-                               });
+                                             for (const auto chain : child)
+                                                 if (chain.hasType (schema::CHAIN) && add (chain))
+                                                     for (const auto device : chain)
+                                                         if (device.hasType (schema::DEVICE))
+                                                             add (device);
+                                         }
+                                     });
 
         return devices;
     }
 } // namespace
 
-SongDevices readDevicesFields (const juce::ValueTree& song)
+template <ElementView View>
+SongDevices readDevicesFields (const View& song)
 {
-    return readTreeDevices (song, [] (const juce::ValueTree& element, const DevicePlace& place)
-                            { return readHeldDeviceFields (element, place); });
+    return readTreeDevices (song);
 }
 
-bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, const juce::Identifier& property, const juce::var& held)
+bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, const juce::Identifier& property, const juce::var& given)
 {
+    const auto held = Held::ofVar (given);
     const auto isDevice = value.form == Form::own || value.form == Form::plugin;
     const auto* info = value.form == Form::own ? findInfo (value.type) : nullptr;
 
@@ -1352,7 +1398,7 @@ bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, con
         if (index < 0)
             return false;
 
-        const auto sound = held.toString();
+        const auto sound = held.text();
         value.sounds = sound.isNotEmpty() ? value.sounds.set ((std::uint16_t) index, sound) : value.sounds.erase ((std::uint16_t) index);
         return true;
     }
@@ -1372,7 +1418,7 @@ bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, con
     if (value.form == Form::chain)
     {
         if (property == schema::chainName)
-            value.name = held.toString();
+            value.name = held.text();
         else if (property == schema::channelVolume)
             value.volume = (float) readHeldNumber (held, schema::channelVolume, 0.0);
         else if (property == schema::channelPan)
@@ -1396,7 +1442,7 @@ bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, con
     // A device's and a container's.
     if (property == schema::deviceOff)
     {
-        value.off = (bool) held;
+        value.off = held.isOn();
         return true;
     }
 
@@ -1409,11 +1455,11 @@ bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, con
     if (value.form == Form::container)
     {
         if (property == schema::containerName)
-            value.name = held.toString();
+            value.name = held.text();
         else if (property == schema::containerSplit)
             value.split = readSplitWord (held);
         else if (property == schema::containerInstrument)
-            value.instrument = (bool) held;
+            value.instrument = held.isOn();
         else
             return false;
 
@@ -1428,7 +1474,7 @@ bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, con
 
     if (property == schema::deviceType)
     {
-        const auto type = held.toString();
+        const auto type = held.text();
 
         if (value.isPlugin() || type == schema::deviceIsPlugin)
             return value.isPlugin() && type == schema::deviceIsPlugin;
@@ -1474,17 +1520,17 @@ bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, con
     if (value.isPlugin())
     {
         if (property == schema::pluginFormat)
-            value.plugin.format = held.toString();
+            value.plugin.format = held.text();
         else if (property == schema::pluginName)
-            value.plugin.name = held.toString();
+            value.plugin.name = held.text();
         else if (property == schema::pluginMaker)
-            value.plugin.maker = held.toString();
+            value.plugin.maker = held.text();
         else if (property == schema::pluginIdentifier)
-            value.plugin.identifier = held.toString();
+            value.plugin.identifier = held.text();
         else if (property == schema::pluginUid)
             value.plugin.uid = readWhole (held, 0);
         else if (property == schema::pluginInstrument)
-            value.plugin.instrument = (bool) held;
+            value.plugin.instrument = held.isOn();
         else
             return false;
 
@@ -1495,7 +1541,8 @@ bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, con
 }
 
 //==============================================================================
-DeviceID readDeviceElementID (const juce::ValueTree& element)
+template <ElementView View>
+DeviceID readDeviceElementID (const View& element)
 {
     if (element.hasType (schema::CHAIN))
         return DeviceID::fromRaw (readIDOf (element[schema::chainID]));
@@ -1510,17 +1557,18 @@ juce::String readDeviceType (const juce::ValueTree& device)
     return device.hasType (schema::DEVICE) ? device[schema::deviceType].toString() : juce::String();
 }
 
-PluginIdentity readPluginIdentity (const juce::ValueTree& device)
+template <ElementView View>
+PluginIdentity readPluginIdentity (const View& device)
 {
     if (! device.hasType (schema::DEVICE))
         return {};
 
-    return { .format = device[schema::pluginFormat].toString(),
-             .name = device[schema::pluginName].toString(),
-             .maker = device[schema::pluginMaker].toString(),
-             .identifier = device[schema::pluginIdentifier].toString(),
+    return { .format = device[schema::pluginFormat].text(),
+             .name = device[schema::pluginName].text(),
+             .maker = device[schema::pluginMaker].text(),
+             .identifier = device[schema::pluginIdentifier].text(),
              .uid = readWhole (device[schema::pluginUid], 0),
-             .instrument = (bool) device[schema::pluginInstrument] };
+             .instrument = device[schema::pluginInstrument].isOn() };
 }
 
 bool readIsInstrument (const juce::ValueTree& element)
@@ -1544,13 +1592,31 @@ bool readIsInstrument (const juce::ValueTree& element)
     return false;
 }
 
-juce::String readDeviceElementName (const juce::ValueTree& element)
+template <ElementView View>
+juce::String readDeviceElementName (const View& element)
 {
     if (element.hasType (schema::CONTAINER))
-        return element[schema::containerName].toString();
+        return element[schema::containerName].text();
 
-    return element.hasType (schema::CHAIN) ? element[schema::chainName].toString() : juce::String();
+    return element.hasType (schema::CHAIN) ? element[schema::chainName].text() : juce::String();
 }
+
+template DevicePlace readDevicePlace (const NodeView&);
+template DevicePlace readDevicePlace (const TreeView&);
+template std::optional<DeviceValue::Form> readDeviceForm (const NodeView&);
+template std::optional<DeviceValue::Form> readDeviceForm (const TreeView&);
+template std::optional<DeviceValue> readHeldDevice (const NodeView&, const DevicePlace&);
+template std::optional<DeviceValue> readHeldDevice (const TreeView&, const DevicePlace&);
+template std::optional<DeviceValue> readHeldDeviceFields (const NodeView&, const DevicePlace&);
+template std::optional<DeviceValue> readHeldDeviceFields (const TreeView&, const DevicePlace&);
+template SongDevices readDevicesFields (const NodeView&);
+template SongDevices readDevicesFields (const TreeView&);
+template DeviceID readDeviceElementID (const NodeView&);
+template DeviceID readDeviceElementID (const TreeView&);
+template PluginIdentity readPluginIdentity (const NodeView&);
+template PluginIdentity readPluginIdentity (const TreeView&);
+template juce::String readDeviceElementName (const NodeView&);
+template juce::String readDeviceElementName (const TreeView&);
 
 float readDeviceParameterValue (const juce::ValueTree& device, const devices::ParameterInfo& info)
 {

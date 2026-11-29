@@ -13,6 +13,7 @@
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SendsArea.h"
@@ -71,16 +72,6 @@ bool isLinkElsewhere (const juce::File& entry, bool isSymbolicLink, const juce::
 
 namespace
 {
-    // The song a project file holds (Schema.h: PHAZITE, the file's one element), or an invalid tree for a file that holds
-    // none. Text between its tags is left out (SongText.h: readTextElement()).
-    juce::ValueTree readSong (const juce::File& file)
-    {
-        if (const auto xml = juce::XmlDocument::parse (file); xml != nullptr && xml->getTagName() == schema::PHAZITE.toString())
-            return readTextElement (*xml);
-
-        return {};
-    }
-
     // What a save writes that the song doesn't hold yet: its devices' states as they are now, outside the undo history
     // (Song::storeDeviceStates()), and its next ID past every ID it holds.
     void storeForSaving (Song& song)
@@ -89,15 +80,13 @@ namespace
         countIDs (song);
     }
 
-    // Writes a song into a project file (model/base/internal/SongText.h: writeProjectText()), through a temporary file that
-    // takes its place once it is whole: each property on a line of its own, in the order of their names, each value in the
-    // one text the song's versions write it in too, so that a tool that compares text (git, say) shows a change as the lines
-    // it changed. A write that fails leaves the file as it was, and says why (model/base/WholeFile.h).
-    juce::Result writeProjectFile (const juce::ValueTree& song, const juce::File& file)
+    // Writes the song a state holds into a project file, its text written from the state as it is made, with no tree between
+    // (model/base/internal/SongState.h: writeProjectText()), through a temporary file that takes its place once it is whole:
+    // each property on a line of its own, in the order of their names, each value in the one text the song's versions write
+    // it in too, so that a tool that compares text (git, say) shows a change as the lines it changed. A write that fails
+    // leaves the file as it was, and says why (model/base/WholeFile.h).
+    juce::Result writeProjectFile (const SongState& song, const juce::File& file)
     {
-        if (! song.isValid())
-            return juce::Result::fail ("There is no song to write.");
-
         juce::MemoryOutputStream text;
         writeProjectText (text, song);
         return writeWholeFile (file, text.getData(), text.getDataSize());
@@ -572,1365 +561,6 @@ namespace
         return juce::Result::ok();
     }
 
-    //==============================================================================
-    // A song as a file holds it made one the model can work with, whoever wrote the file: Phazite takes in projects and
-    // presets from others, so whatever a file says is checked as it loads, and what doesn't hold together is left out or
-    // brought back within what Schema.h allows. Each step keeps one of the song's rules (tests/SongCheck.h states them
-    // again, on their own). A song Phazite saved itself is consistent already, and none of this changes it.
-    namespace consistent
-    {
-        using schema::getPlaces;
-
-        // Whether Phazite knows an element's type (Schema.h: schema::isKnownType()). One it doesn't (a later build's, another
-        // tool's) stays where it is, as it is, with everything in it, and is written back (docs/project-format.md): nothing
-        // reads it. What every walk of the loader asks of every element.
-        bool isKnown (const juce::ValueTree& element)
-        {
-            return schema::isKnownType (element.getType());
-        }
-
-        // Where each element goes, as getPlaces() has it, by the pooled texts of the types' names.
-        using TypeKey = const void*;
-
-        TypeKey keyOf (const juce::Identifier& type)
-        {
-            return type.getCharPointer().getAddress();
-        }
-
-        bool belongsIn (const juce::Identifier& parent, const juce::Identifier& child)
-        {
-            static const auto places = []
-            {
-                std::unordered_map<TypeKey, std::vector<TypeKey>> table;
-
-                for (const auto& [parentName, children] : getPlaces())
-                    for (const auto& childName : children)
-                        table[keyOf (juce::Identifier (parentName))].push_back (keyOf (juce::Identifier (childName)));
-
-                return table;
-            }();
-
-            const auto found = places.find (keyOf (parent));
-            return found != places.end() && std::find (found->second.begin(), found->second.end(), keyOf (child)) != found->second.end();
-        }
-
-        // The IDs a song gives stay well below where counting them on would overflow (Schema.h): every ID below maxID (2^62);
-        // and where an ID or the next ID reaches renumberMark (3 * 2^60), every ID at or past maxCountedID (2^61) given anew,
-        // what names it following, counted on from below maxCountedID. Any other song keeps its IDs and its next ID.
-        constexpr auto maxID = schema::maxID;
-        constexpr auto maxCountedID = schema::maxCountedID;
-
-        bool isHexID (const juce::var& value, int digits)
-        {
-            return value.isString() && schema::isVersionsID (value.toString(), digits);
-        }
-
-        // A value as a number, as every reader of the song's numbers reads one (SongText.h): a number's own, or text that is a
-        // number and nothing else; none for anything else, and infinity for text too large for one.
-        std::optional<double> readNumber (const juce::var& value)
-        {
-            return readValueNumber (value);
-        }
-
-        // Whether a number's text is the one Phazite writes for the number it reads as (SongText.h: writeValue()), told from
-        // the text alone, without writing the number, for the forms nearly every number of a song has: a whole number's
-        // digits (up to 15, no leading zero, not "-0"); or a decimal from 0.001 up, of up to six significant digits, no
-        // exponent, no leading or trailing zero, which Phazite writes as it is, as a float's fewest digits or in 15 (a float
-        // holds about seven, so no other text of six or fewer reads as the same float, and none shorter). Anything else is
-        // left to isSameValue().
-        bool isPlainlyAsWritten (const juce::var& value)
-        {
-            if (! value.isString())
-                return false;
-
-            const auto string = value.toString();
-            const std::string_view text (string.toRawUTF8()); // its bytes as they are (readValueNumber())
-            const auto isDigit = [] (char c) { return c >= '0' && c <= '9'; };
-            size_t i = text.starts_with ('-') ? 1 : 0;
-            const auto wholeStart = i;
-
-            while (i < text.size() && isDigit (text[i]))
-                ++i;
-
-            const auto wholeDigits = i - wholeStart;
-            const auto belowOne = wholeDigits == 1 && text[wholeStart] == '0';
-
-            if (wholeDigits == 0 || wholeDigits > 15 || (wholeDigits > 1 && text[wholeStart] == '0'))
-                return false;
-
-            if (i == text.size())
-                return ! (belowOne && wholeStart == 1); // "-0" is written "0"
-
-            if (text[i] != '.' || text.back() == '0')
-                return false;
-
-            const auto fractionStart = ++i;
-
-            while (i < text.size() && isDigit (text[i]))
-                ++i;
-
-            const auto fractionDigits = i - fractionStart;
-
-            if (i != text.size() || fractionDigits == 0)
-                return false;
-
-            if (! belowOne)
-                return wholeDigits + fractionDigits <= 6;
-
-            const auto zeros = text.find_first_not_of ('0', fractionStart) - fractionStart;
-            return zeros <= 2 && fractionDigits - zeros <= 6;
-        }
-
-        // A number within its range: brought in, made whole, or for what is no finite number, its fallback (or none); and
-        // held as Phazite writes it (SongText.h: writeValue()), so that a number another tool wrote otherwise ("120.0",
-        // "0.7943282127380371") is the same value as the song's own, which the versions' changes and the project's
-        // comparison with its saved copy compare as text.
-        void keepInRange (juce::ValueTree element, const juce::Identifier& property, const schema::Range& range)
-        {
-            const auto number = readNumber (element[property]);
-
-            if (! number.has_value() || ! std::isfinite (*number))
-            {
-                if (range.fallback.has_value())
-                    element.setProperty (property, range.whole ? juce::var ((juce::int64) *range.fallback) : juce::var (*range.fallback),
-                                         nullptr);
-                else
-                    element.removeProperty (property, nullptr);
-
-                return;
-            }
-
-            auto kept = juce::jlimit (range.low, range.high, range.whole ? std::round (*number) : *number);
-
-            // Where it is (a time signature's note value), a power of two.
-            if (range.powersOfTwo)
-                kept = std::exp2 (std::round (std::log2 (kept)));
-
-            if (const auto value = range.whole ? juce::var ((juce::int64) kept) : juce::var (kept);
-                ! juce::exactlyEqual (kept, *number)
-                || ! (isPlainlyAsWritten (element[property]) || isSameValue (element[property], value)))
-                element.setProperty (property, value, nullptr);
-        }
-
-        // Whether a number lies outside its range, made whole first where it is a whole one (a number that is none isn't).
-        bool isOutside (const juce::var& value, const schema::Range& range)
-        {
-            const auto number = readNumber (value);
-
-            if (! number.has_value() || ! std::isfinite (*number))
-                return false;
-
-            const auto kept = range.whole ? std::round (*number) : *number;
-            return kept < range.low || kept > range.high;
-        }
-
-        bool isAmong (const juce::Identifier& property, const std::vector<const schema::PropertyDescription*>& list)
-        {
-            for (const auto* each : list)
-                if (each->getName() == property)
-                    return true;
-
-            return false;
-        }
-
-        // Whether a property holds a number Schema.h writes down, which a reader takes as a double: one Schema.h gives a range,
-        // a device's or a modulator's value set by hand (VALUES), a point's position; or numbers separated by spaces
-        // (inList, Form::numbers): a step sequencer's steps, the sampler's slices.
-        bool holdsNumbers (const juce::ValueTree& element, const juce::Identifier& property, bool& inList, const schema::Tables& tables)
-        {
-            const auto& described = tables.on (element.getType());
-            inList = isAmong (property, described.lists);
-
-            if (inList || element.hasType (schema::VALUES) || (element.hasType (schema::POINT) && property == schema::pointValue))
-                return true;
-
-            return isAmong (property, described.ranged);
-        }
-
-        // The names of the properties that hold or name an ID of the song's (schema::holdsID(), namesID()), which their
-        // elements' types then tell apart.
-        bool mayHoldID (const juce::Identifier& property)
-        {
-            return schema::getTables().mayHoldID (property);
-        }
-
-        // An ID as Phazite writes one: its whole number, its digits alone, the first not 0.
-        bool isWrittenAsPhazitesID (const juce::String& text)
-        {
-            return text.isNotEmpty() && text.length() <= 19 && text[0] != '0' && text.containsOnly ("0123456789");
-        }
-
-        // A number of a list within its range (Schema.h, Form::numbers): a step sequencer's steps from -1 to 1, 0 for what is
-        // no finite number; the sampler's slices from 0 to 1, without what is none. One within it stays as it is written.
-        void keepListInRange (juce::ValueTree element, const juce::Identifier& property, double low, double high,
-                              std::optional<double> none)
-        {
-            if (! element.hasProperty (property))
-                return;
-
-            auto numbers = juce::StringArray::fromTokens (element[property].toString(), " ", {});
-            auto changed = false;
-
-            for (auto i = numbers.size(); --i >= 0;)
-            {
-                if (numbers[i].isEmpty())
-                    continue;
-
-                const auto number = readNumber (numbers[i]);
-                const auto finite = number.has_value() && std::isfinite (*number);
-
-                if (finite && *number >= low && *number <= high)
-                    continue;
-
-                changed = true;
-
-                if (! finite && ! none.has_value())
-                    numbers.remove (i);
-                else
-                    numbers.set (i, juce::String (finite ? juce::jlimit (low, high, *number) : *none));
-            }
-
-            if (changed)
-                element.setProperty (property, numbers.joinIntoString (" "), nullptr);
-        }
-
-        // One walk through the song's elements, before anything reads a number of it, with what other tools write in forms of
-        // their own: each number whose exponent JUCE's reader would overflow (Json.h: hasExponentTooLongToRead(); known bug
-        // 170) the same number in a text it reads, past every double's or 0, which the ranges then take as no finite number
-        // (a name that reads as such a number stays); and, but for a version's pieces (exponentsOnly), each switch and ID as
-        // Phazite writes it, where another tool wrote it otherwise ("true", "false", "12.0"), as the song plays it (a switch as
-        // juce::var reads it, an ID as readID() does), so that the versions, which compare text, see no change where there is
-        // none (known bug 179); and each list's numbers within their range. What Phazite wrote stays as it is.
-        void keepTexts (juce::ValueTree element, bool exponentsOnly, const schema::Tables& tables)
-        {
-            const auto type = element.getType();
-
-            for (auto i = element.getNumProperties(); --i >= 0;)
-            {
-                const auto property = element.getPropertyName (i);
-                const auto& value = element[property];
-
-                if (! value.isString())
-                    continue;
-
-                const auto text = value.toString();
-                auto inList = false;
-
-                // An exponent needs its e: the cheap test first, on its UTF-8 (no other character's bytes are an e's).
-                const auto hasE = [&text]
-                {
-                    for (auto* c = text.toRawUTF8(); *c != 0; ++c)
-                        if (*c == 'e' || *c == 'E')
-                            return true;
-
-                    return false;
-                };
-
-                if (hasE() && holdsNumbers (element, property, inList, tables))
-                {
-                    auto kept = text;
-
-                    if (inList)
-                    {
-                        auto numbers = juce::StringArray::fromTokens (text, " ", {});
-                        auto changed = false;
-
-                        for (auto& number : numbers)
-                            if (const auto readable = makeExponentReadable (number); readable != number)
-                            {
-                                number = readable;
-                                changed = true;
-                            }
-
-                        if (changed)
-                            kept = numbers.joinIntoString (" ");
-                    }
-                    else
-                    {
-                        kept = makeExponentReadable (text);
-                    }
-
-                    if (kept != text)
-                        element.setProperty (property, kept, nullptr);
-                }
-                else if (! exponentsOnly && mayHoldID (property) && ! isWrittenAsPhazitesID (text)
-                         && (schema::holdsID (element, property) || schema::namesID (element, property)
-                             || (type == schema::NOTE && property == schema::noteID)))
-                {
-                    if (const auto id = readID (value); id > 0 && id < maxID)
-                        element.setProperty (property, juce::String ((juce::int64) id), nullptr);
-                }
-            }
-
-            if (! exponentsOnly)
-            {
-                static const auto switchesByType = []
-                {
-                    std::unordered_map<TypeKey, std::vector<const SwitchProperty*>> table;
-
-                    for (const auto& each : getSwitchProperties())
-                        table[keyOf (*each.type)].push_back (&each);
-
-                    return table;
-                }();
-
-                static const std::vector<const SwitchProperty*> none;
-                const auto found = switchesByType.find (keyOf (type));
-
-                for (const auto* each : found != switchesByType.end() ? found->second : none)
-                {
-                    if (! element.hasProperty (*each->property))
-                        continue;
-
-                    const auto& value = element[*each->property];
-
-                    if (value.isBool() || (value.isString() && (value.toString() == "1" || value.toString() == "0")))
-                        continue;
-
-                    if ((bool) value)
-                        element.setProperty (*each->property, true, nullptr);
-                    else if (each->offIsNone)
-                        element.removeProperty (*each->property, nullptr);
-                    else
-                        element.setProperty (*each->property, false, nullptr);
-                }
-
-                for (const auto* list : tables.on (type).lists)
-                    keepListInRange (element, *list, list->getRange()->low, list->getRange()->high, list->getRange()->fallback);
-            }
-
-            for (auto child : element)
-                if (isKnown (child))
-                    keepTexts (child, exponentsOnly, tables);
-        }
-        // A full path on any system: this one's, one from the root ("/home/...", "\..."), or a Windows drive's ("C:..."). A
-        // ':' anywhere else is part of a file's name, which Linux allows ("Audio/Loop 1:2.wav").
-        bool isFullPath (const juce::String& path)
-        {
-            return juce::File::isAbsolutePath (path) || path.startsWithChar ('\\') || path.startsWithChar ('/')
-                   || (path.length() >= 2 && juce::CharacterFunctions::isLetter (path[0]) && path[1] == ':');
-        }
-
-        // A path on a network share ("\\server\share", "//server/share", "\\?\UNC\..."), which Windows connects to as it is
-        // looked at.
-        bool isNetworkPath (const juce::String& path)
-        {
-            return path.length() >= 2 && (path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/');
-        }
-
-        // A property's words, as Schema.h describes them.
-        juce::StringArray getWords (const schema::PropertyDescription& property)
-        {
-            juce::StringArray words;
-
-            for (const auto* word : property.getWords())
-                words.add (word);
-
-            return words;
-        }
-
-        struct Keeper
-        {
-            juce::ValueTree song;    // the file's song's tree, made consistent in place
-            juce::File folder;       // the project's, or none
-            bool readInPart = false; // makeConsistent()'s ReadAs::inPart: what names an ID the song hasn't may lead into what wasn't read
-            const schema::Tables& tables; // the description's ranges, words and hexadecimal ids, which a test may change
-
-            // The song's devices, containers and chains, each its own properties alone (DevicesValue.h: readDevicesFields(),
-            // which reads no device's values set by hand nor its sounds), read once for the checks of the curves and the MIDI
-            // links (keepCurves(), keepMidiLinks()), which find each there by its ID and read none whole.
-            SongDevices heldDevices {};
-
-            // The song's tracks and the master, and their order, and its sends, read once for the same checks at the first look
-            // that needs them (TracksValue.h: readTracksValue(), readTrackOrder(); SendsValue.h: readSendsValue()), which find a
-            // fader's channel and a send among them: a song without curves or links reads none.
-            std::optional<SongTracks> heldTracks {};
-            TrackOrder heldOrder {};
-            SongSends heldSends {};
-
-            // A parameter a curve or a link names, located among the devices and the tracks held (Parameters.h).
-            std::optional<FoundParameter> locateHeld (const ParameterRef& parameter)
-            {
-                if (! heldTracks.has_value())
-                {
-                    heldTracks = readTracksValue (song);
-                    heldOrder = readTrackOrder (song);
-                    heldSends = readSendsValue (song);
-                }
-
-                return locateParameterIn (song, parameter, heldDevices, *heldTracks, heldOrder.order, heldSends);
-            }
-
-            //==============================================================================
-            // Each element of a type Phazite knows where Schema.h puts it; one somewhere else goes, with everything in it. One
-            // of a type it doesn't know stays as it is (isKnown()).
-            void keepPlaces (juce::ValueTree parent)
-            {
-                // The words of the kinds, made once: not a list of texts for each controller.
-                static const auto trackKinds = getWords (schema::trackKind);
-                static const auto clipKinds = getWords (schema::clipKind);
-                static const auto controlKinds = getWords (schema::controlKind);
-
-                for (auto i = parent.getNumChildren(); --i >= 0;)
-                {
-                    auto child = parent.getChild (i);
-
-                    if (! isKnown (child))
-                        continue;
-
-                    if (child.hasType (schema::TRACK) && ! trackKinds.contains (child[schema::trackKind].toString()))
-                        child.setProperty (schema::trackKind,
-                                           child.getChildWithName (schema::TRACK).isValid() ? schema::trackIsFolder : schema::trackIsTrack,
-                                           nullptr);
-
-                    const auto belongs =
-                        belongsIn (parent.getType(), child.getType())
-                        && ! (child.hasType (schema::TRACK) && parent.hasType (schema::TRACK)
-                              && parent[schema::trackKind].toString() != schema::trackIsFolder)
-                        && ! (child.hasType (schema::CLIP) && parent[schema::trackKind].toString() != schema::trackIsTrack)
-                        && ! (child.hasType (schema::CLIP) && ! clipKinds.contains (child[schema::clipKind].toString()))
-                        && ! ((child.hasType (schema::NOTE) || child.hasType (schema::CONTROL))
-                              && parent[schema::clipKind].toString() != schema::clipIsMidi)
-                        && ! (child.hasType (schema::WARP) && parent[schema::clipKind].toString() != schema::clipIsAudio)
-                        && ! (child.hasType (schema::CONTROL) && ! controlKinds.contains (child[schema::controlKind].toString()));
-
-                    if (! belongs)
-                        parent.removeChild (i, nullptr);
-                    else
-                        keepPlaces (child); // in an element nothing goes in, only what Phazite doesn't know stays
-                }
-            }
-
-            //==============================================================================
-            // Every device of a type Phazite has, and its values set by hand, as every modulator's, of parameters it has,
-            // within their ranges.
-            // A parameter by its ID, as a device's or a modulator's description finds it (by an index of its own for one of
-            // many: the drum sampler's 3,201), or none.
-            using FindParameter = std::function<const devices::ParameterInfo*(std::string_view id)>;
-
-            void keepValuesSetByHand (juce::ValueTree element, const FindParameter& find)
-            {
-                auto values = element.getChildWithName (schema::VALUES);
-
-                for (auto i = values.getNumProperties(); --i >= 0;)
-                {
-                    const auto name = values.getPropertyName (i);
-                    const auto saved = values[name];
-                    const auto* parameter = find (std::string_view (name.getCharPointer().getAddress()));
-
-                    if (parameter == nullptr)
-                    {
-                        values.removeProperty (name, nullptr);
-                        continue;
-                    }
-
-                    if (parameter->unit == devices::Unit::choice && saved.isString())
-                    {
-                        if (! devices::findChoice (*parameter, saved.toString().toStdString()).has_value())
-                            values.removeProperty (name, nullptr);
-
-                        continue;
-                    }
-
-                    // Held as Phazite writes it, as keepInRange() holds a number: "1.0" or "5e-1" from another tool is the
-                    // value Phazite's own file would hold, which the versions compare as text.
-                    if (const auto number = readNumber (saved); ! number.has_value() || ! std::isfinite (*number))
-                        values.removeProperty (name, nullptr);
-                    else if (const auto kept = devices::constrain (*parameter, (float) *number);
-                             ! juce::exactlyEqual ((double) kept, *number) || ! isSameValue (saved, toSavedValue (*parameter, kept)))
-                        values.setProperty (name, toSavedValue (*parameter, kept), nullptr);
-                }
-            }
-
-            void keepDevices (juce::ValueTree parent)
-            {
-                for (auto i = parent.getNumChildren(); --i >= 0;)
-                {
-                    auto child = parent.getChild (i);
-
-                    if (child.hasType (schema::DEVICE))
-                    {
-                        const auto type = child[schema::deviceType].toString();
-
-                        if (const auto* info = findOwnDevice (type.toStdString()))
-                            keepValuesSetByHand (child,
-                                                 [info] (std::string_view id) -> const devices::ParameterInfo*
-                                                 {
-                                                     const auto index = devices::findParameter (*info, id);
-                                                     return index >= 0 ? &info->parameters[(size_t) index] : nullptr;
-                                                 });
-                        else if (type == schema::deviceIsPlugin)
-                            child.removeChild (child.getChildWithName (schema::VALUES), nullptr); // a plug-in's are its VALUEs
-                        else
-                            parent.removeChild (i, nullptr);
-
-                        continue;
-                    }
-
-                    if (child.hasType (schema::MODULATOR))
-                    {
-                        if (const auto kind = readModulatorKind (child))
-                            keepValuesSetByHand (child,
-                                                 [modulator = *kind] (std::string_view id) -> const devices::ParameterInfo*
-                                                 {
-                                                     const auto index = devices::findModulatorParameter (modulator, id);
-                                                     return index >= 0 ? &devices::getModulatorParameters (modulator)[(size_t) index]
-                                                                       : nullptr;
-                                                 });
-                        else
-                            parent.removeChild (i, nullptr);
-
-                        continue;
-                    }
-
-                    if (isKnown (child))
-                        keepDevices (child);
-                }
-            }
-
-            //==============================================================================
-            // Every number Schema.h gives a range within it, every word one of its words, and every id written as text one.
-            void keepNumbers (juce::ValueTree element)
-            {
-                // What Schema.h describes on the element's type, looked up once for each element.
-                const auto& described = tables.on (element.getType());
-
-                for (const auto* id : described.hexIDs)
-                    if (element.hasProperty (*id) && ! isHexID (element[*id], id->getHexDigits()))
-                        element.removeProperty (*id, nullptr);
-
-                for (const auto* property : described.ranged)
-                {
-                    if (! element.hasProperty (*property))
-                        continue;
-
-                    if (const auto& range = *property->getRange(); range.outsideGoes && isOutside (element[*property], range))
-                        element.removeProperty (*property, nullptr); // and what needs it with it (keepMidiLinks())
-                    else
-                        keepInRange (element, *property, range);
-                }
-
-                for (const auto* property : described.worded)
-                {
-                    if (! element.hasProperty (*property))
-                        continue;
-
-                    const auto text = element[*property].toString();
-                    const auto& words = property->getWords();
-
-                    if (std::none_of (words.begin(), words.end(), [&text] (const char* word) { return text == word; }))
-                        element.removeProperty (*property, nullptr);
-                }
-
-                for (auto child : element)
-                    if (isKnown (child))
-                        keepNumbers (child);
-            }
-
-            // Every item's ID its own, a note's in its clip; one that isn't, or none, given a new one; and a track whose ID is
-            // given anew unfrozen, as a frozen track's file is found by its track's ID (model/mixer/internal/Freeze.h), which
-            // may be another's. An alias group's past maxID goes, its clips each alone.
-            // Where the song is given its IDs anew (renumbering, Schema.h: mustGiveIDsAnew()), so is every ID at or past
-            // maxCountedID below maxID: an item's, a fader's or a VCA's, which what named it then names (renumbered,
-            // keepRenumberedNames()); an alias group's, all its clips in the new group (relinked); and a note's, the same new
-            // one in each clip of its alias group (linkedNotes), so that its clips keep following each other.
-            bool renumbering {};
-            std::map<std::uint64_t, std::uint64_t> renumbered {}, relinked {};
-            std::map<std::uint64_t, std::map<std::uint64_t, std::uint64_t>> linkedNotes {};
-
-            // The largest ID below a bound that a name names (schema::namesID()), anywhere in the song.
-            static std::uint64_t findLargestName (const juce::ValueTree& tree, std::uint64_t below)
-            {
-                std::uint64_t largest = 0;
-
-                for (int p = 0; p < tree.getNumProperties(); ++p)
-                    if (const auto property = tree.getPropertyName (p); mayHoldID (property) && schema::namesID (tree, property))
-                        if (const auto id = readID (tree[property]); id < below)
-                            largest = std::max (largest, id);
-
-                for (const auto& child : tree)
-                    largest = std::max (largest, findLargestName (child, below));
-
-                return largest;
-            }
-
-            // The song stamped with the numbering its IDs are given anew in (Schema.h: idNumbering), made from the song as it is
-            // before they are: what they are given depends on that alone, so the same song gets the same IDs and the same
-            // stamp, at every opening of its file and every reading of a version of it, and a song given them otherwise
-            // another stamp.
-            static void stampNumbering (juce::ValueTree state)
-            {
-                juce::MemoryOutputStream text;
-                writeProjectText (text, state);
-                const auto hash = juce::SHA256 (text.getData(), text.getDataSize()).toHexString();
-                state.setProperty (schema::idNumbering, hash.substring (0, schema::idNumberingDigits), nullptr);
-            }
-
-            // A note's new ID where it has none of its own after the above (none, one past maxID, or one its clip holds
-            // already): in a clip of an alias group, the same in every clip of the group for the note at the same place among
-            // its clip's notes with the same old ID (givenInGroups, by the group's link), so that clips that held the same
-            // notes still do and stay a group (keepAliasGroups()); clips whose notes differ still differ.
-            std::map<std::uint64_t, std::map<std::pair<int, std::uint64_t>, std::uint64_t>> givenInGroups {};
-
-            std::uint64_t giveNoteAnew (const juce::ValueTree& clip, int place, std::uint64_t old, std::set<std::uint64_t>& noteIDs)
-            {
-                std::map<std::pair<int, std::uint64_t>, std::uint64_t>* given = nullptr;
-
-                if (clip.hasType (schema::CLIP) && clip.hasProperty (schema::clipLink))
-                {
-                    given = &givenInGroups[readID (clip[schema::clipLink])];
-
-                    if (const auto found = given->find ({ place, old }); found != given->end() && noteIDs.insert (found->second).second)
-                        return found->second;
-                }
-
-                const auto made = makeIDIn (song);
-                noteIDs.insert (made);
-
-                if (given != nullptr)
-                    given->try_emplace ({ place, old }, made);
-
-                return made;
-            }
-
-            bool isToGiveAnew (std::uint64_t id) const { return id == 0 || id >= maxID || (renumbering && id >= maxCountedID); }
-            bool isRenumbered (std::uint64_t id) const { return renumbering && id >= maxCountedID && id < maxID; }
-
-            void keepIDs (juce::ValueTree tree, std::set<std::uint64_t>& seen)
-            {
-                std::optional<std::set<std::uint64_t>> notes; // the clip's notes' IDs, made as a note is first checked one by one
-
-                // A clip's notes' new IDs by their old, where the song is given its IDs anew: its alias group's, or its own.
-                // Made only then, and only for a clip with a note to give anew.
-                std::optional<std::map<std::uint64_t, std::uint64_t>> ownNotes;
-
-                const auto getNotesGiven = [this, &tree, &ownNotes]() -> std::map<std::uint64_t, std::uint64_t>&
-                {
-                    if (tree.hasType (schema::CLIP) && tree.hasProperty (schema::clipLink))
-                        return linkedNotes[readID (tree[schema::clipLink])];
-
-                    if (! ownNotes.has_value())
-                        ownNotes.emplace();
-
-                    return *ownNotes;
-                };
-
-                // Whether its notes' IDs are each their own already, as nearly every clip's are: found by sorting them, without
-                // a set's node for each note.
-                std::optional<bool> notesAreTheirOwn;
-
-                const auto areTheirOwn = [this, &tree]
-                {
-                    std::vector<std::uint64_t> ids;
-                    ids.reserve ((size_t) tree.getNumChildren());
-
-                    for (const auto& child : tree)
-                    {
-                        if (! child.hasType (schema::NOTE))
-                            continue;
-
-                        const auto id = readID (child[schema::noteID]);
-
-                        if (isToGiveAnew (id))
-                            return false;
-
-                        ids.push_back (id);
-                    }
-
-                    std::sort (ids.begin(), ids.end());
-                    return std::adjacent_find (ids.begin(), ids.end()) == ids.end();
-                };
-
-                auto notePlace = 0; // the next note's place among the clip's notes
-
-                for (auto child : tree)
-                {
-                    if (! isKnown (child))
-                        continue;
-
-                    if (child.hasType (schema::CLIP) && child.hasProperty (schema::clipLink))
-                    {
-                        if (const auto link = readID (child[schema::clipLink]); link == 0 || link >= maxID)
-                        {
-                            child.removeProperty (schema::clipLink, nullptr);
-                        }
-                        else if (isRenumbered (link))
-                        {
-                            auto found = relinked.find (link);
-
-                            if (found == relinked.end())
-                                found = relinked.emplace (link, makeIDIn (song)).first;
-
-                            child.setProperty (schema::clipLink, (juce::int64) found->second, nullptr);
-                        }
-                    }
-
-                    if (child.hasType (schema::NOTE))
-                    {
-                        const auto place = notePlace++;
-
-                        if (! notesAreTheirOwn.has_value())
-                            notesAreTheirOwn = areTheirOwn();
-
-                        if (*notesAreTheirOwn)
-                            continue;
-
-                        const auto old = readID (child[schema::noteID]);
-                        auto id = old;
-
-                        if (isRenumbered (old))
-                        {
-                            auto& notesGiven = getNotesGiven();
-                            auto found = notesGiven.find (old);
-
-                            if (found == notesGiven.end())
-                                found = notesGiven.emplace (old, makeIDIn (song)).first;
-
-                            id = found->second;
-                        }
-                        else if (isToGiveAnew (old))
-                        {
-                            id = 0;
-                        }
-
-                        auto& noteIDs = notes.has_value() ? *notes : notes.emplace();
-
-                        if (id == 0 || ! noteIDs.insert (id).second)
-                            id = giveNoteAnew (tree, place, old, noteIDs);
-
-                        if (id != old)
-                            child.setProperty (schema::noteID, (juce::int64) id, nullptr);
-
-                        continue;
-                    }
-
-                    for (const auto* property : { &schema::trackID, &schema::channelFader, &schema::channelVCA })
-                    {
-                        if (! schema::holdsID (child, *property) || (property != &schema::trackID && ! child.hasProperty (*property)))
-                            continue;
-
-                        if (const auto id = readID (child[*property]); isToGiveAnew (id) || ! seen.insert (id).second)
-                        {
-                            const auto made = makeIDIn (song);
-                            seen.insert (made);
-                            child.setProperty (*property, (juce::int64) made, nullptr);
-
-                            if (isRenumbered (id))
-                                renumbered.try_emplace (id, made); // the first of its ID's, as for an ID held twice
-
-                            if (property == &schema::trackID && child.hasType (schema::TRACK))
-                                child.removeProperty (schema::trackFrozen, nullptr);
-                        }
-                    }
-
-                    if (child.getNumChildren() > 0) // no walk, nor the walk's sets, for each controller, point or marker
-                        keepIDs (child, seen);
-                }
-            }
-
-            // Where the song was given its IDs anew: what named one at or past maxCountedID names its new one, or nothing if
-            // none had it (then left out as any name of nothing is: keepSends(), keepNames()). A macro's curve, which names the
-            // macro by its ID as its parameter too (model/devices/internal/Parameters.h), has its device followed alone: its
-            // parameter then names no macro's value, and the curve goes (keepCurves()), in a file no Phazite writes.
-            void keepRenumberedNames (juce::ValueTree tree)
-            {
-                for (auto child : tree)
-                {
-                    if (! isKnown (child))
-                        continue;
-
-                    for (int p = 0; p < child.getNumProperties(); ++p)
-                    {
-                        const auto property = child.getPropertyName (p);
-
-                        if (! mayHoldID (property) || ! schema::namesID (child, property))
-                            continue;
-
-                        const auto old = readID (child[property]);
-
-                        if (! isRenumbered (old))
-                            continue;
-
-                        const auto found = renumbered.find (old);
-                        const auto now = found != renumbered.end() ? found->second : (std::uint64_t) 0;
-
-                        child.setProperty (property, writeIDLike (child[property], now), nullptr);
-                    }
-
-                    keepRenumberedNames (child);
-                }
-            }
-
-            //==============================================================================
-            // A send to a return the song hasn't goes, as deleting the return takes its sends (model/mixer/internal/Mixer.h:
-            // forgetWhatNamesTheGone()), and so does its ID, so that what names the send goes too (keepNames()).
-            void keepSends (juce::ValueTree tree, std::set<std::uint64_t>& items)
-            {
-                for (auto i = tree.getNumChildren(); --i >= 0;)
-                {
-                    auto child = tree.getChild (i);
-
-                    if (! isKnown (child))
-                        continue;
-
-                    if (child.hasType (schema::SEND) && items.count (readID (child[schema::sendTo])) == 0 && ! readInPart)
-                    {
-                        items.erase (readID (child[schema::sendID]));
-                        tree.removeChild (i, nullptr);
-                        continue;
-                    }
-
-                    keepSends (child, items);
-                }
-            }
-
-            // What names an item naming one the song has: a lane, a curve and a modulation of what isn't there go, and so does
-            // a sidechain or a pad's track's sampler; and one without a text its description says it always holds (a lane's
-            // parameter).
-            void keepNames (juce::ValueTree tree, const std::set<std::uint64_t>& items)
-            {
-                for (auto i = tree.getNumChildren(); --i >= 0;)
-                {
-                    auto child = tree.getChild (i);
-
-                    if (! isKnown (child))
-                        continue;
-
-                    auto gone = false;
-
-                    // A text every element of its type holds, without words (Schema.h: always: a lane's parameter), empty or
-                    // missing: it names nothing, and goes, in a song read in part too.
-                    for (const auto* property : tables.on (child.getType()).all)
-                        if (property->isAlways() && property->getWords().empty() && child[*property].toString().isEmpty())
-                            gone = true;
-
-                    // Those that name an ID, listed first, as taking one away moves the others; no list for an element that
-                    // names none, as nearly all (a note) don't.
-                    const auto namesOne = [&child] (int p)
-                    {
-                        const auto property = child.getPropertyName (p);
-                        return mayHoldID (property) && schema::namesID (child, property);
-                    };
-
-                    auto anyNamed = false;
-
-                    for (int p = 0; p < child.getNumProperties() && ! anyNamed; ++p)
-                        anyNamed = namesOne (p);
-
-                    if (anyNamed)
-                    {
-                        std::vector<juce::Identifier> properties;
-
-                        for (int p = 0; p < child.getNumProperties(); ++p)
-                            if (namesOne (p))
-                                properties.push_back (child.getPropertyName (p));
-
-                        for (const auto& property : properties)
-                        {
-                            if (items.count (readID (child[property])) > 0 || readInPart)
-                                continue;
-
-                            if (child.hasType (schema::LANE) || child.hasType (schema::CURVE) || child.hasType (schema::MODULATES)
-                                || child.hasType (schema::MIDILINK))
-                                gone = true;
-                            else if (property == schema::trackPadDevice)
-                                child.removeProperty (schema::trackPad, nullptr);
-
-                            child.removeProperty (property, nullptr);
-                        }
-                    }
-
-                    if (gone)
-                        tree.removeChild (i, nullptr);
-                    else
-                        keepNames (child, items);
-                }
-            }
-
-            //==============================================================================
-            // The key no two of a parent's elements may share: the versions' (schema::getElementKey()), but with the device a
-            // curve, a lane or a modulation names read as a number, as readID() reads it, so that one device written two ways
-            // ("14", "0014") is one parameter. keepTexts() writes most such IDs as Phazite does before this, not one it can't read
-            // as an ID, which a song read in part keeps. The versions key their pieces by the text (their test vectors).
-            juce::String readLoadedKey (const juce::ValueTree& element)
-            {
-                const auto byDevice = [&element] (const juce::Identifier& device, const juce::Identifier& parameter)
-                { return juce::String ((juce::int64) readID (element[device])) + "/" + element[parameter].toString(); };
-
-                if (element.hasType (schema::CURVE))
-                    return byDevice (schema::curveDevice, schema::curveParameter);
-
-                if (element.hasType (schema::LANE))
-                    return byDevice (schema::laneDevice, schema::laneParameter);
-
-                if (element.hasType (schema::MODULATES))
-                    return byDevice (schema::modulatesDevice, schema::modulatesParameter);
-
-                return schema::getElementKey (element);
-            }
-
-            // No two of a parent's elements with one key (items aside, whose IDs keepIDs() made their own): the first stays.
-            void keepKeys (juce::ValueTree tree)
-            {
-                if (tree.getNumChildren() == 0)
-                    return; // no set made for each note
-
-                std::set<juce::String> keys;
-
-                for (auto i = 0; i < tree.getNumChildren();)
-                {
-                    auto child = tree.getChild (i);
-
-                    if (! isKnown (child))
-                    {
-                        ++i;
-                        continue;
-                    }
-
-                    if (! schema::holdsID (child, schema::trackID))
-                        if (const auto key = readLoadedKey (child);
-                            key.isNotEmpty() && ! keys.insert (child.getType().toString() + "/" + key).second)
-                        {
-                            tree.removeChild (i, nullptr);
-                            continue;
-                        }
-
-                    keepKeys (child);
-                    ++i;
-                }
-            }
-
-            //==============================================================================
-            // Each modulator and macro (a channel's, a container's) as the song holds it, written as Phazite writes that
-            // (ModulationValue.h: keepModulatorAsHeld(), the one rule, the held reader's), once what names what isn't there
-            // is gone and one modulation of each parameter is left (keepNames(), keepKeys()): no value at its default nor a
-            // choice written as its number's text, steps and amounts to a ten-thousandth, no zeros at the end of the steps
-            // nor steps past the most a step sequencer has, one modulation of a parameter, of a parameter it names, nothing
-            // Phazite doesn't know, its VALUES before its MODULATES. Where it is (a macro on a folder) and what it modulates
-            // (another channel's device) are its as the file has them. Only through what can hold an owner of them (the
-            // tracks, the master, containers and their chains), never through a clip's notes.
-            void keepModulators (juce::ValueTree tree)
-            {
-                for (auto child : tree)
-                {
-                    if (child.hasType (schema::MODULATOR) || child.hasType (schema::MACRO))
-                        keepModulatorAsHeld (child);
-                    else if (child.hasType (schema::TRACKS) || child.hasType (schema::TRACK) || child.hasType (schema::MASTER)
-                             || child.hasType (schema::CONTAINER) || child.hasType (schema::CHAIN))
-                        keepModulators (child);
-                }
-            }
-
-            //==============================================================================
-            // Each send as the song holds it, written as Phazite writes that (SendsValue.h: keepSendAsHeld(), the one rule, the
-            // held reader's), once each holds an ID of its own (keepIDs()) and what names a return the song hasn't is gone
-            // (keepSends()): its level to a ten-thousandth, none at 0 dB nor a preFader that is off, nothing Phazite doesn't know
-            // on it or in it. Where it is (a folder's send) and where it goes (a track that isn't a return) are its as the file
-            // has them. Only through the tracks, never through a clip's notes.
-            void keepSendsAsHeld (juce::ValueTree tree)
-            {
-                for (auto child : tree)
-                {
-                    if (child.hasType (schema::SEND))
-                        keepSendAsHeld (child);
-                    else if (child.hasType (schema::TRACKS) || child.hasType (schema::TRACK))
-                        keepSendsAsHeld (child);
-                }
-            }
-
-            //==============================================================================
-            // Each device, container and chain as the song holds it, written as Phazite writes it (DevicesValue.h:
-            // keepDeviceAsHeld(), the one rule, the held reader's), once its numbers are within their ranges (keepNumbers()),
-            // its values of parameters it has within theirs (keepDevices()) and one VALUES and one SOUNDS are left
-            // (keepKeys()): each of its own properties the value covers in the writer's text, none at its default, none the
-            // writer leaves out; no value at its default, no sound of a property its type hasn't nor an empty one, no VALUES
-            // or SOUNDS left empty, nothing Phazite doesn't know in either (the two in their order), and no SOUNDS
-            // on a plug-in. And what a DEVICE or a CHAIN holds of the devices' store and a window's place, as the song holds
-            // it, by the store's one rule (DeviceStoreValue.h: keepStoreAsHeld(), the held reader's): a plug-in's VALUEs sorted
-            // by their parameters after its other children, a chain's switch written off gone, a state that isn't base 64 of
-            // some bytes and an empty format ID or version gone, nothing of the store on a device that isn't a plug-in, a
-            // window's place as both its numbers. What neither covers stays (a property Phazite doesn't know). Only through
-            // what can hold a device (the tracks, the master, containers and their chains), never through a clip's notes.
-            void keepDevicesAsHeld (juce::ValueTree tree)
-            {
-                for (auto child : tree)
-                {
-                    if (child.hasType (schema::DEVICE) || child.hasType (schema::CONTAINER) || child.hasType (schema::CHAIN))
-                        keepDeviceAsHeld (child);
-
-                    if (child.hasType (schema::DEVICE) || child.hasType (schema::CHAIN))
-                        keepStoreAsHeld (child);
-
-                    if (child.hasType (schema::TRACKS) || child.hasType (schema::TRACK) || child.hasType (schema::MASTER)
-                        || child.hasType (schema::CONTAINER) || child.hasType (schema::CHAIN))
-                        keepDevicesAsHeld (child);
-                }
-            }
-
-            //==============================================================================
-            // Each track and the master as the song holds it, written as Phazite writes that, by the one rule of each of the
-            // tracks' three values, which their held readers share (TracksValue.h: keepTrackAsHeld(); TrackSwitchesValue.h:
-            // keepSwitchesAsHeld(); TracksOutside.h: keepViewAsHeld()), once its numbers are within their ranges and its words
-            // its descriptions' (keepNumbers()), its IDs its own (keepIDs()) and the lanes that name nothing are gone
-            // (keepNames()): of its own properties, none at its default (a volume of 0 dB, the master's of -3, a pan of 0, a bus
-            // switch off, an empty input), each number the float it is read as, a colour as Phazite writes it and none that is
-            // no colour, a key's scale where it has a root (major for none) and none without; a switch written off taken away;
-            // its view's and its lanes' properties as Phazite writes them. What Phazite doesn't know on a track stays (the
-            // tracks' switch takes it away). Only through the track list and its folders.
-            void keepTracksAsHeld (juce::ValueTree tree)
-            {
-                for (auto child : tree)
-                {
-                    if (child.hasType (schema::TRACK) || child.hasType (schema::MASTER))
-                    {
-                        keepTrackAsHeld (child);
-                        keepSwitchesAsHeld (child);
-                        keepViewAsHeld (child);
-                    }
-
-                    if (child.hasType (schema::TRACKS) || child.hasType (schema::TRACK))
-                        keepTracksAsHeld (child);
-                }
-            }
-
-            //==============================================================================
-            // Each curve's points at positions along the control's travel, 0 to 1, one without a position, or with one that is no
-            // number, left out (0 would be silence on a volume's lane), and a curve that had points and is left without gone;
-            // a curve's children of a type Phazite doesn't know left out, so that a curve's points are its children, counted
-            // alike by what reads and what edits them (one that held only those stays, without points, as one that never had
-            // any); and no curve of a parameter its device hasn't. A plug-in tells its
-            // parameters only once it plays: its curves are kept, as its element says it is one, never asked of its instance (a
-            // song that belongs to no session, one read from the versions on the history's thread, has none). A chain's crossover is
-            // kept while its container isn't split into bands, or while it is the first chain, which have none for now
-            // (describeParameter() finds none); and a device's in what wasn't read, which the song that takes it in knows.
-            void keepCurves()
-            {
-                auto automation = song.getChildWithName (schema::AUTOMATION);
-
-                for (auto i = automation.getNumChildren(); --i >= 0;)
-                {
-                    auto curve = automation.getChild (i);
-
-                    if (! curve.hasType (schema::CURVE))
-                        continue; // one of a type Phazite doesn't know
-
-                    const ParameterRef parameter { DeviceID::fromRaw (readID (curve[schema::curveDevice])),
-                                                   curve[schema::curveParameter].toString() };
-                    const auto* device = heldDevices.find (parameter.device);
-                    const auto isChain = device != nullptr && device->form == DeviceValue::Form::chain && device->place.container.isValid();
-
-                    if (! (device != nullptr && device->isPlugin()) && ! locateHeld (parameter).has_value()
-                        && ! (isChain && parameter.parameter == schema::crossoverParameter) && ! readInPart)
-                    {
-                        automation.removeChild (i, nullptr);
-                        continue;
-                    }
-
-                    auto hadPoints = false;
-                    auto numPoints = 0;
-
-                    for (auto j = curve.getNumChildren(); --j >= 0;)
-                    {
-                        auto point = curve.getChild (j);
-
-                        if (! point.hasType (schema::POINT))
-                        {
-                            curve.removeChild (j, nullptr); // one of a type Phazite doesn't know
-                            continue;
-                        }
-
-                        hadPoints = true;
-
-                        if (const auto number = readNumber (point[schema::pointValue]); ! number.has_value() || ! std::isfinite (*number))
-                        {
-                            curve.removeChild (j, nullptr);
-                            continue;
-                        }
-
-                        keepInRange (point, schema::pointValue, *schema::pointValue.getRange());
-                        ++numPoints;
-                    }
-
-                    if (hadPoints && numPoints == 0)
-                        automation.removeChild (i, nullptr);
-                }
-            }
-
-            //==============================================================================
-            // Each MIDI link with its controller (one outside what a link takes went: keepNumbers()) and its parameter, a
-            // parameter the song has (a plug-in's as its curves are, kept while its element says it is one); and one link of a
-            // controller and one of a parameter, the first staying, as after a merge (keepOneMidiLinkEach()).
-            void keepMidiLinks()
-            {
-                auto links = song.getChildWithName (schema::MIDILINKS);
-
-                for (int i = 0; i < links.getNumChildren();)
-                {
-                    const auto link = links.getChild (i);
-
-                    if (! link.hasType (schema::MIDILINK))
-                    {
-                        ++i; // one of a type Phazite doesn't know, which stays
-                        continue;
-                    }
-
-                    const auto parameter = readMidiLinkParameterIn (song, link);
-                    const auto* device = heldDevices.find (parameter.device);
-                    const auto isThere = readInPart || locateHeld (parameter).has_value() || (device != nullptr && device->isPlugin());
-
-                    if (! link.hasProperty (schema::midiLinkChannel) || ! link.hasProperty (schema::midiLinkNumber) || ! parameter.isValid()
-                        || ! isThere)
-                    {
-                        links.removeChild (i, nullptr);
-                        continue;
-                    }
-
-                    ++i;
-                }
-
-                keepOneMidiLinkEach (links);
-            }
-
-            //==============================================================================
-            // Every sound file where this computer can look for it without going elsewhere: a path within the project's
-            // folder, or a full path of this computer's or another's, as Phazite writes one where a file couldn't be copied
-            // in (Import.h: copyIntoProject()), stays as it is. One that no Phazite writes is looked for in the project's
-            // Audio folder by its name, as it is, which the Project view lists as missing until it is found: a network
-            // share's, which Windows would connect to as it looks, and one that leaves the project's folder with "..". And an
-            // audio clip without a file goes.
-            void keepPath (juce::ValueTree element, const juce::Identifier& property)
-            {
-                const auto path = element[property].toString();
-
-                if (path.isEmpty() || folder == juce::File())
-                    return;
-
-                if (isNetworkPath (path) ? false : isFullPath (path) || folder.getChildFile (path).isAChildOf (folder))
-                    return;
-
-                const auto name = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
-                element.setProperty (property, "Audio/" + (name.isNotEmpty() && name != ".." ? name : juce::String ("missing")), nullptr);
-            }
-
-            void keepPaths (juce::ValueTree tree)
-            {
-                for (auto i = tree.getNumChildren(); --i >= 0;)
-                {
-                    auto child = tree.getChild (i);
-
-                    if (! isKnown (child))
-                        continue;
-
-                    if (child.hasType (schema::CLIP))
-                    {
-                        if (child[schema::clipKind].toString() == schema::clipIsAudio && child[schema::clipFile].toString().isEmpty())
-                        {
-                            tree.removeChild (i, nullptr);
-                            continue;
-                        }
-
-                        keepPath (child, schema::clipFile);
-                    }
-
-                    if (child.hasType (schema::SOUNDS))
-                        for (auto p = child.getNumProperties(); --p >= 0;)
-                            if (const auto property = child.getPropertyName (p); schema::isSoundFileProperty (property))
-                                keepPath (child, property);
-
-                    keepPaths (child);
-                }
-            }
-
-            //==============================================================================
-            // Every alias group holding together (Schema.h: clipLink): a clip whose kind, or whose notes and controllers' values
-            // (each with every property, in the same order), or, of audio clips, whose file, tempo, pitch, direction or warp
-            // markers (AudioClips.h: shareTheSound()), differ from the group's first clip's in the song's order is made a clip of its
-            // own, its link removed and what it holds kept; then a group left with one clip loses its link. Last, once
-            // every clip that goes has gone (keepPaths()). Not in a song read in part, whose groups' other clips may be in
-            // what wasn't read. Clips are compared as values (juce::ValueTree::isEquivalentTo(): numbers that are the same within
-            // JUCE's own tolerance are the same), the group's first against each other, as the check compares them (SongCheck.cpp).
-            static bool holdTheSameEvents (const juce::ValueTree& a, const juce::ValueTree& b)
-            {
-                const auto isEvent = [] (const juce::ValueTree& child)
-                { return child.hasType (schema::NOTE) || child.hasType (schema::CONTROL); };
-
-                auto i = 0, j = 0;
-
-                for (;;)
-                {
-                    while (i < a.getNumChildren() && ! isEvent (a.getChild (i)))
-                        ++i;
-
-                    while (j < b.getNumChildren() && ! isEvent (b.getChild (j)))
-                        ++j;
-
-                    if (i == a.getNumChildren() || j == b.getNumChildren())
-                        return i == a.getNumChildren() && j == b.getNumChildren();
-
-                    if (! a.getChild (i).isEquivalentTo (b.getChild (j)))
-                        return false;
-
-                    ++i;
-                    ++j;
-                }
-            }
-
-            static void collectLinkedClips (const juce::ValueTree& tree, std::map<std::uint64_t, std::vector<juce::ValueTree>>& groups)
-            {
-                for (const auto& child : tree)
-                {
-                    if (! isKnown (child))
-                        continue;
-
-                    if (child.hasType (schema::CLIP) && child.hasProperty (schema::clipLink))
-                        groups[readID (child[schema::clipLink])].push_back (child);
-                    else if (child.hasType (schema::TRACKS) || child.hasType (schema::TRACK))
-                        collectLinkedClips (child, groups);
-                }
-            }
-
-            void keepAliasGroups()
-            {
-                if (readInPart)
-                    return;
-
-                std::map<std::uint64_t, std::vector<juce::ValueTree>> groups;
-                collectLinkedClips (song, groups);
-
-                for (auto& group : groups)
-                {
-                    const auto& clips = group.second;
-                    const auto& first = clips.front();
-                    auto kept = 1;
-
-                    for (size_t i = 1; i < clips.size(); ++i)
-                    {
-                        auto clip = clips[i]; // the same element, which loses its link
-
-                        if (clip[schema::clipKind].toString() == first[schema::clipKind].toString() && holdTheSameEvents (first, clip)
-                            && (! isAudioState (first) || shareTheSound (first, clip)))
-                            ++kept;
-                        else
-                            clip.removeProperty (schema::clipLink, nullptr);
-                    }
-
-                    if (kept == 1)
-                        juce::ValueTree (first).removeProperty (schema::clipLink, nullptr);
-                }
-            }
-
-            // Each property an element holds, once: its first, as what reads a property by its name finds it. A file whose XML
-            // gives an attribute twice opens with the property held twice (juce::ValueTree::fromXml() adds each attribute it
-            // reads, NamedValueSet::setFromXmlAttributes()), and what then takes a property out of the element takes its
-            // first and leaves the other there (the devices' store found a plug-in's state still on its DEVICE so), and a
-            // save writes the attribute twice again. Nothing is written, and nothing allocated, for an element that holds
-            // each of its properties once. JUCE workaround 63 (docs/juce-workarounds.md)
-            static void keepPropertiesOnce (juce::ValueTree element)
-            {
-                const auto count = element.getNumProperties();
-                auto isHeldTwice = false;
-
-                if (count > 1 && count <= 24)
-                {
-                    for (int i = 1; i < count && ! isHeldTwice; ++i)
-                        for (int earlier = 0; earlier < i && ! isHeldTwice; ++earlier)
-                            isHeldTwice = element.getPropertyName (i) == element.getPropertyName (earlier);
-                }
-                else if (count > 24)
-                {
-                    std::set<juce::Identifier> names;
-
-                    for (int i = 0; i < count && ! isHeldTwice; ++i)
-                        isHeldTwice = ! names.insert (element.getPropertyName (i)).second;
-                }
-
-                if (isHeldTwice)
-                {
-                    std::vector<std::pair<juce::Identifier, juce::var>> first;
-
-                    for (int i = 0; i < count; ++i)
-                    {
-                        const auto name = element.getPropertyName (i);
-
-                        if (std::none_of (first.begin(), first.end(), [&name] (const auto& kept) { return kept.first == name; }))
-                            first.emplace_back (name, element.getProperty (name));
-                    }
-
-                    element.removeAllProperties (nullptr);
-
-                    for (const auto& [name, value] : first)
-                        element.setProperty (name, value, nullptr);
-                }
-
-                for (auto child : element)
-                    keepPropertiesOnce (child);
-            }
-
-            void keep()
-            {
-                auto state = song;
-                keepPropertiesOnce (state);       // first of all: before anything reads or removes a property by its name
-                keepTexts (state, false, tables); // then: before anything reads a number
-                keepPlaces (state);
-                keepDevices (state);
-                keepNumbers (state);
-
-                // The song's next ID past what it holds (not past an ID too large to count on from), counted as the song
-                // counts them (findLargestID(), findNextID()), then each its own. A song whose IDs reach the mark (Schema.h:
-                // renumberMark) is stamped with its new numbering first (idNumbering, stampNumbering()), then counts on from
-                // below maxCountedID, its IDs past it given anew, and past every ID a name
-                // below it names (a curve of a device deleted, which goes as the song opens: no new ID may become what it
-                // names); every merge waiting in it (MERGING) goes, as its record names IDs inside its text, which nothing
-                // translates: a merge under way in a file with IDs past the mark is nobody's work.
-                const auto saved = readID (state[schema::nextID]);
-                const auto largest = findLargestID (state);
-                renumbering = mustGiveIDsAnew (largest, saved);
-
-                if (renumbering)
-                {
-                    stampNumbering (state);
-                    const auto counted = std::max (findLargestID (state, maxCountedID), findLargestName (state, maxCountedID));
-                    state.setProperty (schema::nextID, (juce::int64) std::max (counted + 1, saved < maxCountedID ? saved : 0), nullptr);
-
-                    for (auto merging = state.getChildWithName (schema::MERGING); merging.isValid();
-                         merging = state.getChildWithName (schema::MERGING))
-                        state.removeChild (merging, nullptr);
-                }
-                else
-                {
-                    state.setProperty (schema::nextID, (juce::int64) std::max (largest + 1, saved < maxID ? saved : 0), nullptr);
-                }
-
-                std::set<std::uint64_t> items;
-                keepIDs (state, items); // each new one from the song's next ID, which stays past every ID it holds
-
-                if (renumbering)
-                    keepRenumberedNames (state);
-                keepSends (state, items);
-                keepNames (state, items);
-                forgetSidechainLoopsIn (state); // what the model refuses: a device hearing its own track's sound round a loop
-                keepKeys (state);
-
-                // The song's own (its root's properties, LASTKEY, PIANOROLL, MERGING) as it holds it, once its numbers are
-                // within their ranges, its words its descriptions' (keepNumbers(): a grid's step of no word gone, playStart
-                // within 0 to the song's most beats) and each of its elements held once (keepKeys(), the first staying): read
-                // as held and written back, by the conversion's one rule (SongOwnValue.h: keepSongOwnAsHeld()), what the
-                // descriptions can't say: a switch written off and an empty text out, playStart at 0 out, a loop's range
-                // without both ends or not past its start out, a grid completed with its defaults, and a LASTKEY without a
-                // root and a PIANOROLL without a grid's property out.
-                keepSongOwnAsHeld (state);
-                keepModulators (state);
-                keepSendsAsHeld (state);
-                keepDevicesAsHeld (state);
-                keepTracksAsHeld (state);
-                heldDevices = readDevicesFields (state); // once each is as the song holds it
-                keepCurves();
-                keepMidiLinks();
-                keepPaths (state);
-                keepAliasGroups();
-            }
-        };
-    } // namespace consistent
 } // namespace
 
 bool isLeftoverCopy (const juce::File& folder)
@@ -1941,16 +571,6 @@ bool isLeftoverCopy (const juce::File& folder)
 void setLeftoverCopyRemoval (std::function<bool (const juce::File&)> removal)
 {
     leftoverCopyRemoval = std::move (removal);
-}
-
-void makeExponentsReadable (juce::ValueTree song)
-{
-    consistent::keepTexts (std::move (song), true, schema::getTables());
-}
-
-bool isNumberWrittenAsPhazite (const juce::var& value)
-{
-    return consistent::isPlainlyAsWritten (value);
 }
 
 const std::vector<SwitchProperty>& getSwitchProperties()
@@ -1998,23 +618,17 @@ const std::vector<SwitchProperty>& getSwitchProperties()
     return switches;
 }
 
-void makeConsistent (juce::ValueTree& song, const juce::File& projectFolder, ReadAs read)
-{
-    makeConsistent (song, projectFolder, read, schema::getTables());
-}
-
-void makeConsistent (juce::ValueTree& song, const juce::File& projectFolder, ReadAs read, const schema::Tables& tables)
-{
-    consistent::Keeper { song, projectFolder, read == ReadAs::inPart, tables }.keep();
-}
-
 //==============================================================================
 SongState makeNewSong()
 {
-    // A song of its own, numbering its items itself: its tempo map and its master (makeSong() makes them, the master's
-    // element first), and one empty track, which the tracks' setters put in its values (outside its history: no undo step).
-    const auto song = makeSong (juce::ValueTree (schema::PHAZITE));
-    jassert (song != nullptr);
+    // A song of its own, numbering its items itself: its tempo map and its master (the loader's completion makes them, the
+    // master's IDs first: SongLoader.h, loadSong()), and one empty track, which the tracks' setters put in its values (outside
+    // its history: no undo step).
+    xml::Document empty;
+    empty.addElement (xml::Node::none, schema::PHAZITE.getNameID(), schema::PHAZITE.getCharPointer().getAddress());
+    const auto loaded = loadSong (empty, {});
+    jassert (loaded.has_value()); // a song's root, which loadSong() takes
+    const auto song = makeSong (loaded.value_or (SongState {}));
 
     {
         const Song::OutsideHistory outside (*song);
@@ -2036,28 +650,6 @@ juce::File getDefaultProjectsFolder()
 
 namespace
 {
-    // What every song has that a file's may lack, on its tree once the loader made it consistent, before the song is made of
-    // it: its tempo map (Tempo.h: ensureTempoMap()), its MASTER, with IDs of the song's count for the master and its fader
-    // (made after every ID the loader gave), and its TRACKS; then its count of IDs past every ID it holds. Without the curves
-    // of what is gone, which no undo can bring back now (Automation.h: forgetCurvesOfGoneDevices()). No history: the tree is
-    // the file's alone.
-    void completeSongTree (juce::ValueTree& song)
-    {
-        ensureTempoMap (song);
-
-        if (! song.getChildWithName (schema::MASTER).isValid())
-        {
-            juce::ValueTree master (schema::MASTER);
-            master.setProperty (schema::trackID, (juce::int64) makeIDIn (song), nullptr);
-            master.setProperty (schema::channelFader, (juce::int64) makeIDIn (song), nullptr);
-            song.appendChild (master, nullptr);
-        }
-
-        song.getOrCreateChildWithName (schema::TRACKS, nullptr);
-        countIDsIn (song);
-        forgetCurvesOfGoneDevices (song);
-    }
-
     // A song made of a state, its file and its cache folder given; without the frozen files that are gone, on its switches,
     // outside the history, as no undo can bring them back now (Freeze.h: forgetMissingFrozenFiles()); and playing from its
     // start. None of it is the user's change, so it is neither an undo step nor an unsaved change: no listener is there yet,
@@ -2082,21 +674,6 @@ namespace
         return song;
     }
 } // namespace
-
-Song::Ptr makeSong (const juce::ValueTree& state, const juce::File& file, const juce::File& cacheFolder)
-{
-    JUCE_ASSERT_MESSAGE_THREAD
-
-    if (! state.hasType (schema::PHAZITE))
-        return {};
-
-    // The file's tree made consistent in place, what every song has added to it, then read into values (SongState.h:
-    // readSongTree()), which the song is made of.
-    auto tree = state;
-    makeConsistent (tree, file != juce::File() ? file.getParentDirectory() : juce::File());
-    completeSongTree (tree);
-    return makeSongOf (readSongTree (tree), file, cacheFolder);
-}
 
 Song::Ptr makeSong (SongState state, const juce::File& file, const juce::File& cacheFolder)
 {
@@ -2153,23 +730,27 @@ std::unique_ptr<Project> Project::open (const juce::File& projectFile, bool rest
         return {};
     }
 
-    // An autosave that doesn't read (cut short by a crash as it was written, say) gives way to the project file.
+    // An autosave that doesn't read (cut short by a crash as it was written, say) gives way to the project file. Each read by
+    // Phazite's reader and loaded into values (SongLoader.h: readSongFile()), its sound files against the project's folder.
     const auto autosaveFile = getAutosaveFile (projectFile);
-    auto state = restoreAutosave && autosaveFile.existsAsFile() ? readSong (autosaveFile) : juce::ValueTree();
-    const auto useAutosave = state.isValid();
+    juce::String whyNot;
+    auto state = restoreAutosave && autosaveFile.existsAsFile() ? readSongFile (autosaveFile, whyNot) : std::nullopt;
+    const auto useAutosave = state.has_value();
 
     if (restoreAutosave && autosaveFile.existsAsFile() && ! useAutosave && notRestored != nullptr)
         *notRestored = "The changes Phazite saved automatically couldn't be read, so \"" + projectFile.getFileNameWithoutExtension()
                        + "\" opened as it was last saved.";
 
-    auto song = makeSong (useAutosave ? state : readSong (projectFile), projectFile, getCacheFolder (projectFile));
+    if (! useAutosave)
+        state = readSongFile (projectFile, whyNot);
 
-    if (song == nullptr)
+    if (! state.has_value())
     {
-        error = "Phazite couldn't read the project file " + projectFile.getFullPathName() + ".";
+        error = "Phazite couldn't read the project file " + projectFile.getFullPathName() + " (" + whyNot + ").";
         return {};
     }
 
+    auto song = makeSong (std::move (*state), projectFile, getCacheFolder (projectFile));
     std::unique_ptr<Project> project (new Project (std::move (song), projectFile));
 
     if (useAutosave)
@@ -2178,24 +759,17 @@ std::unique_ptr<Project> Project::open (const juce::File& projectFile, bool rest
     return project;
 }
 
-std::unique_ptr<Project> Project::openWithSong (const juce::File& projectFile, const juce::ValueTree& state, juce::String& error)
+std::unique_ptr<Project> Project::openWithSong (const juce::File& projectFile, SongState state)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    auto song = makeSong (state.createCopy(), projectFile, getCacheFolder (projectFile));
-
-    if (song == nullptr)
-    {
-        error = "Phazite couldn't read that copy of the project " + projectFile.getFileNameWithoutExtension() + ".";
-        return {};
-    }
-
+    auto song = makeSong (std::move (state), projectFile, getCacheFolder (projectFile));
     std::unique_ptr<Project> project (new Project (std::move (song), projectFile));
     project->forgetSavedState(); // not in the project file until it is saved
     return project;
 }
 
-std::pair<juce::File, juce::ValueTree> Project::readNewestBackup (const juce::File& projectFile)
+std::pair<juce::File, std::optional<SongState>> Project::readNewestBackup (const juce::File& projectFile)
 {
     // Its backups, oldest first, and its autosave among them by its time (before a backup of the same time).
     auto copies = findBackups (projectFile);
@@ -2207,9 +781,16 @@ std::pair<juce::File, juce::ValueTree> Project::readNewestBackup (const juce::Fi
                        Backup { autosave, time, 0 });
     }
 
+    // Each loaded as the project's file is, against the project's folder (where the song is put back).
     for (auto copy = copies.rbegin(); copy != copies.rend(); ++copy)
-        if (auto song = readSong (copy->file); song.isValid())
-            return { copy->file, song };
+    {
+        auto bytes = std::make_shared<juce::MemoryBlock>();
+        juce::String whyNot;
+
+        if (copy->file.loadFileAsData (*bytes))
+            if (auto song = readSongText (std::move (bytes), projectFile.getParentDirectory(), whyNot))
+                return { copy->file, std::move (*song) };
+    }
 
     return {};
 }
@@ -2226,6 +807,11 @@ juce::File Project::getAutosaveFile (const juce::File& projectFile)
 }
 
 //==============================================================================
+namespace
+{
+    std::atomic<int> treesMadeByWriters { 0 }; // Project::countTreesMadeByWriters()
+} // namespace
+
 class Project::BackgroundWriter : private juce::Thread
 {
 public:
@@ -2245,7 +831,7 @@ public:
     void forgetWritten() noexcept { writtenAt = 0; }
     void wait() { waitForThreadToExit (-1); } // the write under way, which a save of the same file mustn't overlap
 
-    // Writes the song a state holds into a file: its tree (SongState.h: writeSongTree()) and its text made here, on this
+    // Writes the song a state holds into a file: its text made here (SongState.h: writeProjectText()), on this
     // thread, which takes the state for its own and lets it go once written (its values shared with the song's, their counts
     // atomic: SongState.h).
     void write (SongState song, const juce::File& target)
@@ -2279,10 +865,14 @@ private:
         if (atStart != nullptr)
             atStart();
 
-        if (writeProjectFile (writeSongTree (state), file).wasOk())
+        const auto treesBefore = countTreesMadeOnThisThread();
+
+        if (writeProjectFile (state, file).wasOk())
             writtenAt = juce::Time::currentTimeMillis();
         else
             failed = true;
+
+        treesMadeByWriters += countTreesMadeOnThisThread() - treesBefore;
 
         state = {}; // let go of here
         busy = false;
@@ -2362,8 +952,8 @@ Project::~Project()
     {
         writeNamesNow (*song, *savedState);
 
-        // At once, as the project closes (a write on this thread: its tree made here).
-        if (writeProjectFile (writeSongTree (*savedState), file).wasOk())
+        // At once, as the project closes (a write on this thread: its text made here).
+        if (writeProjectFile (*savedState, file).wasOk())
             namesPending = false;
     }
 
@@ -2424,7 +1014,7 @@ juce::Result Project::save()
     backUpProjectFile();
     backedUpAt = getBackupTime();
 
-    // The song's state taken once: written whole (its tree made here, as this save writes on the message thread), then the
+    // The song's state taken once: written whole (its text made here, as this save writes on the message thread), then the
     // saved copy (nothing changes it between the two).
     SongState copy;
 
@@ -2434,7 +1024,7 @@ juce::Result Project::save()
         compareStoredStates(); // should the write fail, which leaves them out of the file (one that works forgets this)
         copy = getSongState (*song);
 
-        if (const auto written = writeProjectFile (writeSongTree (copy), file); written.failed())
+        if (const auto written = writeProjectFile (copy, file); written.failed())
             return juce::Result::fail ("Phazite couldn't save the project to " + file.getFullPathName() + ": " + written.getErrorMessage());
     }
 
@@ -2470,7 +1060,7 @@ juce::Result Project::autosave()
         storeForSaving (*song);
         compareStoredStates(); // which the project file doesn't hold
 
-        if (const auto written = writeProjectFile (copyWholeSong (*song), target); written.failed())
+        if (const auto written = writeProjectFile (getSongState (*song), target); written.failed())
             return juce::Result::fail ("Phazite couldn't write the autosave " + target.getFullPathName() + ": "
                                        + written.getErrorMessage());
     }
@@ -2506,7 +1096,7 @@ void Project::autosaveInBackground()
         const juce::ScopedValueSetter<bool> writing (isWriting, true);
         storeForSaving (*song);
         compareStoredStates();                                // which the project file doesn't hold
-        autosaveWriter->write (getSongState (*song), target); // its tree and text made on the writer's thread
+        autosaveWriter->write (getSongState (*song), target); // its text made on the writer's thread, no tree between
     }
 
     changedSinceAutosave = false;
@@ -2541,8 +1131,8 @@ void Project::saveInBackground()
     {
         const juce::ScopedValueSetter<bool> writing (isWriting, true);
         storeForSaving (*song);
-        // The saved copy once it is written (finishBackgroundSave()), and the song written whole from it, its tree and its text
-        // made on the writer's thread.
+        // The saved copy once it is written (finishBackgroundSave()), and the song written whole from it, its text made on the
+        // writer's thread, with no tree between.
         backgroundSave = getSongState (*song);
         autosaveWriter->write (*backgroundSave, file);
     }
@@ -2625,7 +1215,7 @@ juce::File Project::saveCopyAs (const juce::File& parentFolder, const juce::Stri
     storeForSaving (*song);
     compareStoredStates(); // which this project's file doesn't hold
 
-    if (const auto written = writeProjectFile (copyWholeSong (*song), newFile); written.failed())
+    if (const auto written = writeProjectFile (getSongState (*song), newFile); written.failed())
     {
         newFile.getParentDirectory().deleteRecursively(); // so that the name can be tried again
         error = "Phazite couldn't write the project file " + newFile.getFullPathName() + ": " + written.getErrorMessage();
@@ -3014,6 +1604,11 @@ void Project::compareStoredStates()
     channelsToCompare = true;
 }
 
+int Project::countTreesMadeByWriters()
+{
+    return treesMadeByWriters.load();
+}
+
 juce::int64 Project::countElementsCompared()
 {
     return elementsComparedWithSaved.load (std::memory_order_relaxed);
@@ -3122,7 +1717,7 @@ void Project::writeVersionsNames()
     // The file as it was saved, the song's names in it as they are now: no backup, as the song in it is the one backed up.
     writeNamesNow (*song, *savedState);
 
-    namesWriter->write (*savedState, file); // its tree and text made on the writer's thread
+    namesWriter->write (*savedState, file); // its text made on the writer's thread, no tree between
     namesPending = false;
     namesWriting = true;
     startTimer (20);

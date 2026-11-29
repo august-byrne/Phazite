@@ -17,27 +17,30 @@ namespace
     using Change = SongValues::DeviceStoreChange;
     using Kind = Change::Kind;
 
-    bool isDeviceOrChain (const juce::ValueTree& element)
+    template <typename Element>
+    bool isDeviceOrChain (const Element& element)
     {
         return element.hasType (schema::DEVICE) || element.hasType (schema::CHAIN);
     }
 
     // What can hold a DEVICE or a CHAIN, itself or in what it holds: the track list, a track (a folder's tracks too), the
     // master, a container, a chain.
-    bool mayHoldDevices (const juce::ValueTree& element)
+    template <typename Element>
+    bool mayHoldDevices (const Element& element)
     {
         return element.hasType (schema::TRACKS) || element.hasType (schema::TRACK) || element.hasType (schema::MASTER)
                || element.hasType (schema::CONTAINER) || element.hasType (schema::CHAIN);
     }
 
     // Each DEVICE and CHAIN an element is or holds, through what can hold one (never a clip's notes), in the tree's order.
-    void forEachItemIn (const juce::ValueTree& element, const std::function<void (const juce::ValueTree&)>& each)
+    template <ElementView View>
+    void forEachItemIn (const View& element, const std::function<void (const View&)>& each)
     {
         if (isDeviceOrChain (element))
             each (element);
 
         if (mayHoldDevices (element))
-            for (const auto& child : element)
+            for (const auto child : element)
                 forEachItemIn (child, each);
     }
 
@@ -129,32 +132,36 @@ void SongValues::DeviceStoreTeller::valueAreaChanged (const DeviceStore& before,
 }
 
 //==============================================================================
-void readHeldDeviceStoreIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldDeviceStoreIn (const View& song, SongState& into)
 {
     // Every DEVICE and CHAIN of the song's channels, their containers' and chains', each read as the song holds it (the first
-    // of an ID, as the loader leaves each once), into the store and the windows' places.
+    // of an ID, as the loader leaves each once; DeviceStoreValue.h: readHeldStoreOf(), the one rule), into the store and the
+    // windows' places.
     auto store = into.deviceStore;
     auto outside = into.devicesOutside;
 
-    for (const auto& child : song)
+    for (const auto child : song)
     {
         if (! (child.hasType (schema::TRACKS) || child.hasType (schema::MASTER)))
             continue;
 
-        forEachItemIn (child,
-                       [&store, &outside] (const juce::ValueTree& item)
-                       {
-                           jassert (isStoreWrittenAsHeld (item)); // the loader keeps each as held
-                           readHeldStoreOf (item, store);
+        forEachItemIn<View> (child,
+                             [&store, &outside] (const View& item)
+                             {
+                                 readHeldStoreOf (item, store);
 
-                           if (const auto window = item.hasType (schema::DEVICE) ? readWindowPlaceOf (item) : std::nullopt)
-                               outside = outside.withWindow (readDeviceElementID (item), *window);
-                       });
+                                 if (const auto window = item.hasType (schema::DEVICE) ? readWindowPlaceOf (item) : std::nullopt)
+                                     outside = outside.withWindow (readDeviceElementID (item), *window);
+                             });
     }
 
     into.deviceStore = std::move (store);
     into.devicesOutside = std::move (outside);
 }
+
+template void readHeldDeviceStoreIn (const NodeView&, SongState&);
+template void readHeldDeviceStoreIn (const TreeView&, SongState&);
 
 //==============================================================================
 bool SongValues::setDeviceStore (Song& song, DeviceStore next)
@@ -202,39 +209,6 @@ void SongValues::setWindowPlace (DeviceID id, std::optional<WindowPlace> place)
 }
 
 //==============================================================================
-bool leadsToDeviceStore (const juce::ValueTree& parent, const juce::ValueTree& child)
-{
-    if (parent.hasType (schema::PHAZITE))
-        return child.hasType (schema::MASTER);
-
-    if (parent.hasType (schema::TRACK) || parent.hasType (schema::MASTER))
-        return child.hasType (schema::DEVICE) || child.hasType (schema::CONTAINER);
-
-    if (parent.hasType (schema::CONTAINER))
-        return child.hasType (schema::CHAIN);
-
-    return parent.hasType (schema::CHAIN) && child.hasType (schema::DEVICE);
-}
-
-void writeDeviceStoreIn (juce::ValueTree& element, const SongState& kept)
-{
-    if (! isDeviceOrChain (element))
-        return;
-
-    const auto id = readDeviceElementID (element);
-
-    if (! id.isValid())
-        return;
-
-    // A plug-in's and a chain's entries (none of Phazite's own devices'), and a device's window's place.
-    if (element.hasType (schema::CHAIN) || readDeviceForm (element) == DeviceValue::Form::plugin)
-        writeStoreInto (element, kept.deviceStore, id);
-
-    if (element.hasType (schema::DEVICE))
-        if (const auto window = kept.devicesOutside.findWindow (id))
-            writeWindowPlaceInto (element, *window);
-}
-
 bool holdSameDeviceStore (const SongState& a, const SongState& b, DeviceID id)
 {
     return holdSameEntriesOf (a.deviceStore, b.deviceStore, id);

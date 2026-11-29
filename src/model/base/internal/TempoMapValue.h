@@ -11,6 +11,8 @@
 #pragma once
 
 #include "model/base/Beats.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
@@ -57,8 +59,8 @@ struct TempoMapValue
     bool operator== (const TempoMapValue&) const;
 };
 
-// What a song's tempo map holds when it has nothing of its own: 120 BPM, a step, and 4/4, both from the song's start (as
-// model/transport/internal/Tempo.h's ensureTempoMap() writes them).
+// What a song's tempo map holds when it has nothing of its own: 120 BPM, a step, and 4/4, both from the song's start (as the
+// loader's completion gives a song whose file has none of a kind: model/project/internal/SongLoader.h, loadSong()).
 TempoMapValue makeDefaultTempoMap();
 
 // A tempo map's value, read from its TEMPOMAP element (an invalid tree reads as an element without children): each property
@@ -66,7 +68,7 @@ TempoMapValue makeDefaultTempoMap();
 // number for the same text wherever it is read; a beat that is absent or no finite number reads as 0, a bpm as 120, a curve
 // as 1, kept within -1 and 1, and a numerator and a denominator as 4; nothing else is kept within a range here, which the
 // loader does:
-// model/project/internal/Project.h, makeConsistent()), each kind sorted stably by beat, so that two at one beat keep the
+// model/project/internal/SongLoader.h, makeDocumentConsistent()), each kind sorted stably by beat, so that two at one beat keep the
 // element's order; a kind the element has none of holds one from the song's start, as makeDefaultTempoMap() gives it. A
 // property or a child Phazite doesn't know is no part of it.
 TempoMapValue readTempoMapValue (const juce::ValueTree& tempoMapElement);
@@ -75,14 +77,22 @@ TempoMapValue readTempoMapValue (const juce::ValueTree& tempoMapElement);
 immer::flex_vector<TempoEntry> readTempoEntries (const juce::ValueTree& tempoMapElement);
 immer::flex_vector<SignatureEntry> readSignatureEntries (const juce::ValueTree& tempoMapElement);
 
-// A tempo map's value as the song takes one in (SongState.h: readSongTree(), of a file the loader made consistent): each number
+// A tempo map's value as the song takes one in (SongState.h: readSongElements(), of a file the loader made consistent): each number
 // as its description reads it (Schema.h: an absent or unreadable bpm reads as 120, a numerator and a denominator as 4, a beat as
 // 0, a curve as 1) and kept within its range (a whole number rounded, the denominator a power of two), each kind sorted stably by
 // beat, so that two at one beat keep the element's order, and a kind the element has none of holding one from the song's start
 // (makeDefaultTempoMap()'s). Nothing else is made to hold together: a first tempo or time signature not at the song's start
 // (another tool's file) reads as the first, as readTempoMapValue() reads it. A property or a child Phazite doesn't know is no
 // part of it.
-TempoMapValue readHeldTempoMap (const juce::ValueTree& tempoMapElement);
+template <ElementView View>
+TempoMapValue readHeldTempoMap (const View& tempoMapElement);
+extern template TempoMapValue readHeldTempoMap (const NodeView&);
+extern template TempoMapValue readHeldTempoMap (const TreeView&);
+
+inline TempoMapValue readHeldTempoMap (const juce::ValueTree& tempoMapElement)
+{
+    return readHeldTempoMap (TreeView (tempoMapElement));
+}
 
 // Whether a tempo map's value holds what the song holds of one: each kind not empty and in the order of its beats, and each
 // number within its description's range, as readHeldTempoMap() keeps it (Schema.h). What a merge's choice may set into the
@@ -100,6 +110,12 @@ immer::flex_vector<SignatureEntry> placeByBeat (const immer::flex_vector<Signatu
 // elements first, then its TIMESIGNATURE elements, each kind by beat, each written as the tempo map's code writes one: a
 // tempo's beat and bpm always, its curve only where it isn't 1 (a step); a time signature's beat, numerator and denominator.
 void writeTempoMap (const TempoMapValue&, juce::ValueTree& tempoMapCopy);
+
+// The same into any sink (ElementSink.h), in the TEMPOMAP begun last.
+template <ElementSink Sink>
+void writeTempoMapEntries (Sink&, const TempoMapValue&);
+extern template void writeTempoMapEntries (TextSink&, const TempoMapValue&);
+extern template void writeTempoMapEntries (TreeSink&, const TempoMapValue&);
 
 // A tempo map's value with a property of one of its entries given a value as the value would read it from an element that
 // held it, or taken away (a void value: as if the element hadn't it): a merge's clash on a tempo's or a time signature's

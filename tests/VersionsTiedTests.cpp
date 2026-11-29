@@ -359,14 +359,13 @@ TEST_CASE ("An autosave restored after a crash, and a backup opened for a damage
     {
         // The song before Quieter, as the backup made by the save before it holds it.
         const auto backup = phazite::Project::readNewestBackup (s.getProject().getFile());
-        REQUIRE (backup.second.isValid());
+        REQUIRE (backup.second.has_value());
         phazite::setSong (s.context, nullptr);
-        juce::String error;
-        auto opened = phazite::Project::openWithSong (s.getProject().getFile(), backup.second, error);
+        auto opened = phazite::Project::openWithSong (s.getProject().getFile(), *backup.second);
         REQUIRE (opened != nullptr);
         phazite::setSong (s.context, &opened->getSong());
         REQUIRE (waitForVersionHistory (s.context));
-        const auto said = phazite::VersionHistory::readNames (backup.second);
+        const auto said = phazite::VersionHistory::readNames (backup.second->songStanding);
         CHECK (history (s.context).getBaseVersionID() == said.base);
         CHECK (said.base == first);
         CHECK (phazite::countNewerVersions (s.context) == 1); // Quieter, which it didn't grow from

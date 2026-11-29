@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Projects and presets that parse but don't hold together, as a file from someone else could be: each opens into a song
 // that passes the consistency check (SongCheck.h), with what didn't hold left out or brought within its range
-// (model/project/internal/Project.h: makeConsistent()), or is refused. And the limits on what a DAWproject unpacks.
+// (model/project/internal/SongLoader.h: makeDocumentConsistent()), or is refused. And the limits on what a DAWproject unpacks.
 #include "GoldenFiles.h"
 #include "SongCheck.h"
 #include "TestClips.h"
@@ -9,16 +9,19 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"
+#include "TestSongTrees.h"
 #include "TestTracks.h"
 #include "UndoCheck.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/dynamics/Compressor.h"
+#include "devices/eq/Equalizer.h"
 #include "devices/modulation/Modulators.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/ChordLaneValue.h"
+#include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SectionsValue.h"
@@ -26,6 +29,7 @@
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/TempoMapValue.h"
 #include "model/base/internal/WholeState.h"
+#include "model/base/internal/XmlReader.h"
 #include "model/chords/internal/Chords.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DeviceFiles.h"
@@ -95,6 +99,7 @@ struct Edited
         file.getParentDirectory().createDirectory();
         s.getProject().getAudioFolder().copyDirectoryTo (file.getSiblingFile ("Audio"));
         REQUIRE (file.replaceWithText (xml->toString()));
+
         juce::String error;
         auto project = phazite::Project::open (file, false, error);
 
@@ -405,7 +410,7 @@ TEST_CASE ("A clip on a return or a folder is left out, as only a track holds cl
 TEST_CASE ("A clip anywhere but on a track, in an element Phazite doesn't know too, is left out of the song")
 {
     // The loader takes a CLIP out of every element it knows that holds none (a device here), but leaves the insides of an
-    // element of a kind it doesn't know as they are (Project.cpp, makeConsistent()): the song reads each track's clips alone,
+    // element of a kind it doesn't know as they are (SongLoader.h, makeDocumentConsistent()): the song reads each track's clips alone,
     // and what it doesn't know goes.
     Edited edited;
     const auto project = edited.open (
@@ -1951,18 +1956,23 @@ TEST_CASE ("A number with an exponent of ten digits or more opens as one past ev
     CHECK_FALSE (lead->hasProperty (schema::channelVolume)); // past every number: none, the fader's 0 dB
 
     // A step sequencer's steps and the sampler's slices, numbers between spaces, each the same; nothing else changes.
-    juce::ValueTree modulator (schema::MODULATOR);
-    modulator.setProperty (schema::modulatorSteps, "0.5  1e12345678901 -1", nullptr);
-    modulator.setProperty (schema::modulatorType, "1e12345678901", nullptr);
-    juce::ValueTree song (schema::PHAZITE);
-    song.getOrCreateChildWithName (schema::TRACKS, nullptr).appendChild (juce::ValueTree (schema::TRACK), nullptr);
-    song.getChildWithName (schema::TRACKS).getChild (0).appendChild (modulator, nullptr);
-    phazite::makeExponentsReadable (song);
+    const auto readable = [] (const char* steps)
+    {
+        const auto text = juce::String (R"(<PHAZITE><TRACKS><TRACK><MODULATOR steps=")") + steps
+                          + R"(" type="1e12345678901"/></TRACK></TRACKS></PHAZITE>)";
+        auto read = phazite::xml::read (std::make_shared<const juce::MemoryBlock> (text.toRawUTF8(), text.getNumBytesAsUTF8()),
+                                        schema::getNameTable());
+        REQUIRE (read.problem == phazite::xml::Problem::none);
+        phazite::makeExponentsReadable (read.document);
+        phazite::TreeSink tree;
+        phazite::copyElement (phazite::NodeView::root (read.document), tree);
+        return tree.take().getChildWithName (schema::TRACKS).getChild (0).getChildWithName (schema::MODULATOR);
+    };
+
+    const auto modulator = readable ("0.5  1e12345678901 -1");
     CHECK (modulator[schema::modulatorSteps].toString() == "0.5  1e999 -1");
     CHECK (modulator[schema::modulatorType].toString() == "1e12345678901");
-    modulator.setProperty (schema::modulatorSteps, "0.5  1", nullptr);
-    phazite::makeExponentsReadable (song);
-    CHECK (modulator[schema::modulatorSteps].toString() == "0.5  1"); // as Phazite wrote it
+    CHECK (readable ("0.5  1")[schema::modulatorSteps].toString() == "0.5  1"); // as Phazite wrote it
 }
 
 TEST_CASE ("A step sequencer's steps open within -1 to 1, what is no finite number among them at 0; a Phazite file's as they are")
@@ -2006,7 +2016,8 @@ TEST_CASE ("A version's piece with a number whose exponent JUCE's reader would o
     CHECK_FALSE (track.hasProperty (schema::channelPan));           // 0, as JUCE's reader takes it, written as none: the centre
     const auto master = song.getChildWithName (schema::MASTER);
     REQUIRE (master.isValid());
-    CHECK (master[schema::channelVolume].toString() == "0"); // the 0 it is, kept: not -3 dB
+    REQUIRE (master.hasProperty (schema::channelVolume));
+    CHECK (juce::exactlyEqual ((double) master[schema::channelVolume], 0.0)); // the 0 it is, kept: not -3 dB
 
     const auto slices = track.getChildWithName (schema::DEVICE).getChildWithName (schema::SOUNDS)[schema::samplerSlices].toString();
     CHECK_FALSE (slices.contains ("12345678901"));
@@ -3470,9 +3481,8 @@ TEST_CASE ("An audio clip of an alias group that plays another file than the gro
 
 TEST_CASE ("A file that gives an attribute twice opens with the first alone, and its save writes it once")
 {
-    // XML may not give an attribute twice, yet a file can, and JUCE's reader then gives the element the property twice
-    // (Project.cpp: keepPropertiesOnce()): what took a property out of an element by its name left its other there, as the
-    // devices' store found for a plug-in's state, and a save wrote the attribute twice again.
+    // XML may not give an attribute twice, yet a file can: Phazite's reader keeps its first (XmlReader.h), so that nothing
+    // reads or takes out another, and a save writes it once.
     Edited edited;
     const auto text = edited.s.getProject().getFile().loadFileAsString();
     REQUIRE (text.contains ("name=\"Lead\""));
@@ -3512,4 +3522,199 @@ TEST_CASE ("A file that gives an attribute twice opens with the first alone, and
     CHECK_FALSE (saved.contains ("name=\"Other\""));
     CHECK_FALSE (saved.contains ("name=\"Third\""));
     CHECK_FALSE (saved.contains ("pan=\"-1\""));
+}
+
+TEST_CASE (
+    "A tempo, a time signature and a key change at a beat written two ways (0 and -0) open once, and the song opened again is the same")
+{
+    // Each kind's key is its beat as the song reads it, zero positive (Schema.h: getBeatKey()); the first of each stays.
+    Edited edited;
+    const auto project = edited.open (
+        [] (juce::XmlElement& song)
+        {
+            auto* map = song.getChildByName ("TEMPOMAP");
+            REQUIRE (map != nullptr);
+            auto* tempo = map->createNewChildElement ("TEMPO");
+            tempo->setAttribute ("beat", "-0");
+            tempo->setAttribute ("bpm", "140");
+            auto* signature = map->createNewChildElement ("TIMESIGNATURE");
+            signature->setAttribute ("beat", "-0.0");
+            signature->setAttribute ("numerator", "3");
+            signature->setAttribute ("denominator", "4");
+
+            auto* lane = song.createNewChildElement ("CHORDLANE");
+
+            for (const auto* start : { "0", "-0" })
+            {
+                auto* key = lane->createNewChildElement ("CHORDKEY");
+                key->setAttribute ("start", start);
+                key->setAttribute ("keyRoot", juce::String (start).startsWith ("-") ? "5" : "2");
+                key->setAttribute ("keyScale", "major");
+            }
+        });
+    REQUIRE (project != nullptr);
+    auto& song = project->getSong();
+
+    const auto& map = phazite::getTempoMapValue (song);
+    REQUIRE (map.tempos.size() == 1);
+    CHECK_FALSE (juce::exactlyEqual (map.tempos[0].bpm, 140.0));
+    REQUIRE (map.signatures.size() == 1);
+    CHECK (map.signatures[0].numerator == 4);
+    CHECK_FALSE (std::signbit (map.tempos[0].beat.inBeats()));
+
+    const auto lane = phazite::getChordLaneValue (song);
+    REQUIRE (lane.keys.size() == 1);
+    CHECK (lane.keys[0].root == 2);
+
+    for (const auto& problem : findReopenedProblems (song))
+        FAIL_CHECK (problem);
+}
+
+TEST_CASE ("Two of a plug-in's values set by hand for one parameter, its name written two ways, open as one, the first")
+{
+    // The golden project's plug-in with a value for parameter "0", and another for it written as a character reference.
+    auto text = getGoldenFolder().getChildFile ("projects/representative.xml").loadFileAsString();
+    const juce::String value ("<VALUE parameter=\"0\"\n               value=\"0.25\"/>");
+    REQUIRE (text.contains (value));
+    text = text.replace (value, value + "\n        <VALUE parameter=\"&#48;\" value=\"0.75\"/>");
+    const juce::MemoryBlock bytes (text.toRawUTF8(), text.getNumBytesAsUTF8());
+
+    TemporaryFolder temporary;
+    juce::String whyNot;
+    const auto state = phazite::readSongText (std::make_shared<const juce::MemoryBlock> (bytes), temporary.folder, whyNot);
+    REQUIRE (state.has_value());
+
+    auto values = 0;
+    auto held = -1.0f;
+
+    for (const auto& [key, entry] : state->deviceStore.pluginValues)
+    {
+        if (key.parameter == "0")
+        {
+            ++values;
+            held = entry.value;
+        }
+    }
+
+    CHECK (values == 1);
+    CHECK (juce::exactlyEqual (held, 0.25f));
+
+    // And the song opened again is the same.
+    juce::MemoryOutputStream written;
+    phazite::writeProjectText (written, *state);
+    const auto again =
+        phazite::readSongText (std::make_shared<const juce::MemoryBlock> (written.getMemoryBlock()), temporary.folder, whyNot);
+    REQUIRE (again.has_value());
+    juce::MemoryOutputStream rewritten;
+    phazite::writeProjectText (rewritten, *again);
+    CHECK (rewritten.toString() == written.toString());
+}
+
+TEST_CASE ("A commit's song whose IDs are given anew, with a merge waiting and the names of where it stood, loads without them, "
+           "the same whether read whole as a state or as the song the versions make like it")
+{
+    // The representative project's song as another computer's commit might hold it (an import as a branch): an ID past the
+    // mark, so that its IDs are given anew as it loads, a merge waiting (MERGING) and where it stood (versionsBranch,
+    // versionsBase), which no version's song keeps (SongPieces.h: loadCommitDocument(), one order for every reader).
+    TemporaryFolder temporary;
+    const auto file = temporary.folder.getChildFile ("Commit.phazite");
+    REQUIRE (getGoldenFolder().getChildFile ("projects/representative.xml").copyFileTo (file));
+    juce::String error;
+    const auto project = phazite::Project::open (file, false, error);
+    REQUIRE (project != nullptr);
+
+    for (const auto renumbered : { false, true })
+    {
+        CAPTURE (renumbered);
+        auto song = phazite::test::copyWholeSong (project->getSong());
+        song.setProperty (schema::versionsBranch, "0123456789abcdef", nullptr);
+        song.setProperty (schema::versionsBase, "fedcba9876543210", nullptr);
+        juce::ValueTree merging (schema::MERGING);
+        merging.setProperty (schema::mergingVersion, "0011223344556677", nullptr);
+        song.appendChild (merging, nullptr);
+        auto track = song.getChildWithName (schema::TRACKS).getChild (0);
+        REQUIRE (track.isValid());
+        const auto marked = (juce::int64) (schema::renumberMark + 5);
+
+        if (renumbered)
+            track.setProperty (schema::trackID, marked, nullptr);
+
+        const auto pieces = phazite::splitSong (song);
+        const phazite::ReadPiece read = [&pieces] (const juce::String& name) -> std::optional<juce::MemoryBlock>
+        {
+            if (const auto found = pieces.pieces.find (name); found != pieces.pieces.end())
+                return found->second;
+
+            return std::nullopt;
+        };
+
+        auto joined = phazite::joinSongDocument (pieces.song, read);
+        REQUIRE (joined.has_value());
+        const auto state = phazite::loadCommitDocument (*joined, temporary.folder);
+        REQUIRE (state.has_value());
+
+        CHECK_FALSE (state->songOwn.merging.has_value());
+        CHECK (state->songStanding.versionsBranch.isEmpty());
+        CHECK (state->songStanding.versionsBase.isEmpty());
+        const auto* first = state->tracks.findList ({}) != nullptr && ! state->tracks.findList ({})->empty()
+                                ? state->tracks.find (state->tracks.findList ({})->front())
+                                : nullptr;
+        REQUIRE (first != nullptr);
+        CHECK (first->id.getRaw() < schema::renumberMark); // given anew where it was past the mark
+
+        // The same song as the versions make one like it (VersionStore::readSong(): joinSong() as a commit's).
+        const auto asTree = phazite::joinSong (pieces.song, read, nullptr, nullptr, temporary.folder, nullptr, phazite::JoinedAs::commit);
+        REQUIRE (asTree.isValid());
+        juce::MemoryOutputStream a, b;
+        phazite::writeProjectText (a, *state);
+        phazite::writeProjectText (b, asTree);
+        CHECK (a.toString() == b.toString());
+        CHECK_FALSE (asTree.getChildWithName (schema::MERGING).isValid());
+    }
+}
+
+TEST_CASE ("Deep valid songs open as they were written: folders in folders, a container, an alias group, tempo ramps, numbers "
+           "at their ranges' ends")
+{
+    phazite::test::TestSong s;
+    auto& song = *phazite::findSong (s.context);
+
+    {
+        const phazite::UndoStep step (song, "Deep");
+        auto inside = s.addTrack ("Deepest");
+
+        for (int level = 0; level < 5; ++level)
+        {
+            const auto folder = phazite::insertFolder (song, inside, nullptr);
+            REQUIRE (folder.isValid());
+            phazite::moveTrackIntoFolder (song, inside, folder);
+            inside = folder;
+        }
+
+        const auto lead = s.addTrack ("Lead");
+        s.setInstrument (lead, phazite::devices::Synth::typeID);
+        const auto first = s.addEffect (lead, phazite::devices::Equalizer::typeID);
+        const auto second = s.addEffect (lead, phazite::devices::Compressor::typeID);
+        CHECK (phazite::groupIntoContainer (song, { first, second }).isValid());
+        const auto clip = s.addMidiClip (lead, 0.0, 4.0);
+        s.addNote (clip, 60, 0.0, 1.0);
+        phazite::copyClips (song, { clip }, true);
+        phazite::copyClips (song, { clip }, true);
+
+        const auto ramp = phazite::addTempoChange (song, phazite::BeatPosition::fromBeats (8.0), 999.0);
+        phazite::setTempoCurve (song, ramp, 0.0f);
+        phazite::addTempoChange (song, phazite::BeatPosition::fromBeats (16.0), 1.0);
+        s.setVolume (lead, 6.0f);
+        s.setPan (lead, -1.0f);
+    }
+
+    juce::MemoryOutputStream text;
+    phazite::writeProjectText (text, phazite::getSongState (song));
+    juce::String whyNot;
+    const auto opened = phazite::readSongText (std::make_shared<const juce::MemoryBlock> (text.getMemoryBlock()), {}, whyNot);
+    REQUIRE (opened.has_value());
+    CHECK (findStateDifferences (phazite::getSongState (song), *opened).empty());
+    juce::MemoryOutputStream again;
+    phazite::writeProjectText (again, *opened);
+    CHECK (again.toString() == text.toString());
 }

@@ -9,6 +9,7 @@
 #include "EditorScreens.h"
 #include "EnginePlayback.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/chords/ChordModel.h"

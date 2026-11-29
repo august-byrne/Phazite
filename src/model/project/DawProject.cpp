@@ -2258,11 +2258,13 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
     const auto fromVersion = version->id;
     const auto nothing = juce::String ("Nothing was imported.");
 
-    const auto takeInSong = [&context, in, import, fromVersion, nothing] (juce::ValueTree state) -> VersionHistory::Taken
+    const auto takeInSong = [&context, in, import, fromVersion, nothing] (std::optional<SongState> state) -> VersionHistory::Taken
     {
         auto* reading = getVersionHistory (context);
         auto* songNow = findSong (context);
-        const auto song = state.isValid() && songNow != nullptr ? makeSong (state, songNow->getFile(), songNow->getCacheFolder()) : nullptr;
+        const auto song = state.has_value() && songNow != nullptr
+                              ? makeSong (std::move (*state), songNow->getFile(), songNow->getCacheFolder())
+                              : nullptr;
 
         if (reading == nullptr || song == nullptr)
             return VersionHistory::Taken::refused ("Phazite couldn't read the version it came from. " + nothing);
@@ -2308,7 +2310,7 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
         [store = history->getStore(), piece = version->song, takeInSong, import, in, audioFolder = open->getFile().getSiblingFile ("Audio"),
          progress = progress]() -> VersionHistory::TakeIn
         {
-            auto state = readCommitSong (*store, piece);
+            auto state = readCommitState (*store, piece);
             store->getPieces().closeFiles();
             auto audio = unpackDawProjectAudio (
                 *in, audioFolder, [import] { return import->stop.load(); }, [progress] (float fraction) { *progress = fraction; });
@@ -2323,7 +2325,7 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
                         file.deleteFile();
             }
 
-            return [takeInSong, state] { return takeInSong (state); };
+            return [takeInSong, state = std::move (state)] { return takeInSong (state); };
         },
         [&context, import, done, saveProjectThen] (bool did)
         {

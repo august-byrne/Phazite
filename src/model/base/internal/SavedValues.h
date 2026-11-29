@@ -7,6 +7,7 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "model/base/internal/Held.h"
 
 #include <juce_core/juce_core.h>
 
@@ -27,10 +28,11 @@ float readSavedValue (const devices::ParameterInfo&, const juce::var& saved);
 // A value set by hand as the song holds it, from its saved form: a choice by a name it has, or by its number where it is held
 // as a number (not as text), any other by its number (SongText.h: readValueNumber()), brought within its range and to its
 // steps (devices::constrain()); none for none, for what is no finite number, for a choice written as text that is none of its
-// names (its number's text, "2"), which the loader leaves none of (model/project/internal/Project.h: makeConsistent()), and
+// names (its number's text, "2"), which the loader leaves none of (model/project/internal/SongLoader.h: makeDocumentConsistent()), and
 // for one at its default, which the song keeps none of. What the song's values read a device's and a modulator's values with
 // as the song holds them (DevicesValue.h: readHeldDevice(); ModulationValue.h: readHeldModulator()).
 std::optional<float> readHeldSavedValue (const devices::ParameterInfo&, const juce::var& saved);
+std::optional<float> readHeldSavedValue (const devices::ParameterInfo&, const Held& saved);
 
 // The same rule for a value as a writer has it: within its parameter's range and on its steps (devices::constrain()), none
 // for what is no finite number and for one at its default. The one rule for one value that readHeldSavedValue() reads by,

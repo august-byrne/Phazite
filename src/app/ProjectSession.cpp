@@ -177,7 +177,7 @@ namespace
     struct CopiesRead
     {
         juce::File backupFile;
-        juce::ValueTree backup;
+        std::optional<SongState> backup;
         std::atomic<bool> stop { false }; // the read cancelled: the commit isn't read if it hasn't started
         bool over = false;                // offered, or cancelled
         std::unique_ptr<ProjectContext::WorkHold> hold;
@@ -1237,35 +1237,28 @@ void ProjectSession::readCopiesThenOffer (const juce::File& file, const juce::St
 }
 
 void ProjectSession::offerCopies (const juce::File& file, const juce::String& error, const juce::File& backupFile,
-                                  const juce::ValueTree& backup, const juce::ValueTree& commit, const juce::String& commitName)
+                                  const std::optional<SongState>& backup, const std::optional<SongState>& commit,
+                                  const juce::String& commitName)
 {
-    if (! backup.isValid() && ! commit.isValid())
+    if (! backup.has_value() && ! commit.has_value())
     {
         couldNotOpen (file, error);
         return;
     }
 
     const auto backupText =
-        backup.isValid() ? "the backup of " + backupFile.getLastModificationTime().formatted ("%d %b %Y %H:%M") : juce::String();
-    const auto commitText = commit.isValid() ? "the last version, \"" + commitName + "\"" : juce::String();
+        backup.has_value() ? "the backup of " + backupFile.getLastModificationTime().formatted ("%d %b %Y %H:%M") : juce::String();
+    const auto commitText = commit.has_value() ? "the last version, \"" + commitName + "\"" : juce::String();
 
     const auto choose = [this, file, backupSong = backup, commitSong = commit] (int choice)
     {
-        juce::String copyError;
-
-        if (const auto& song = choice == 1 ? backupSong : commitSong; choice != 0 && song.isValid())
+        if (const auto& song = choice == 1 ? backupSong : commitSong; choice != 0 && song.has_value())
         {
-            if (auto opened = Project::openWithSong (file, song, copyError))
-            {
-                setProject (std::move (opened));
-                return;
-            }
+            setProject (Project::openWithSong (file, *song));
+            return;
         }
 
         recent.remove (file);
-
-        if (copyError.isNotEmpty())
-            showError ("Phazite couldn't open the project", copyError);
 
         if (project == nullptr)
             createFirstProject();

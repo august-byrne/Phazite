@@ -38,16 +38,10 @@ struct SongValues::DeviceStoreTeller final : ValueArea<DeviceStore>::Listener
     JUCE_DECLARE_NON_COPYABLE (DeviceStoreTeller)
 };
 
-// The store's part of whole state (WholeState.cpp: writeIn()): whether a child of an element in a copy of the song leads to a
-// DEVICE or a CHAIN (the master, a channel's devices and containers, a container's chains, a chain's devices, from the song's
-// element down: whole state writes each TRACK itself, WholeState.cpp: writeTracksIn(), whose devices this leads to from it);
-// and a copy's DEVICE given what the store holds of its plug-in
-// (DeviceStoreValue.h: writeStoreInto(), its VALUEs sorted by their parameters after its other children) and its window's
-// place, a CHAIN its mute and solo, from the values kept. Nothing for another element.
-bool leadsToDeviceStore (const juce::ValueTree& parent, const juce::ValueTree& child);
-void writeDeviceStoreIn (juce::ValueTree& element, const SongState&);
-
-// The store's reader of a song's tree (SongState.h: readSongTree(), a line of it): what every DEVICE and CHAIN of its channels
+// The store's reader of a song's elements (SongState.h: readSongElements(), a line of it): what every DEVICE and CHAIN of its channels
 // stores, and each device's window's place, into the state, as the song holds them; no tree changed. Any thread.
-void readHeldDeviceStoreIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldDeviceStoreIn (const View& song, SongState&);
+extern template void readHeldDeviceStoreIn (const NodeView&, SongState&);
+extern template void readHeldDeviceStoreIn (const TreeView&, SongState&);
 } // namespace phazite

@@ -14,6 +14,8 @@
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/internal/ElementView.h"
+#include "model/base/internal/Schema.h"
 #include "model/base/internal/SongValues.h"
 #include "model/transport/TempoValues.h"
 
@@ -107,6 +109,11 @@ engine::FadeCurve toEngineFade (FadeCurve);
 // Whether a clip's element is an audio clip's: for what reads a song's file form (a whole copy, a file the loader reads, a
 // merge: model/versions/), whose clips are elements.
 bool isAudioState (const juce::ValueTree& clipState);
+template <ElementView View>
+bool isAudioState (const View& clipState)
+{
+    return clipState[schema::clipKind].equalsText (schema::clipIsAudio);
+}
 
 //==============================================================================
 // The same by the clip's ID: of an audio clip of the song's, and for any other clip, or one that isn't there, nothing (an
@@ -203,12 +210,16 @@ void setClipTempo (Song&, ClipID, double bpm);
 // clip is its own. Each of those edits gives every clip of the group the same value of all of them (ClipsValue.h:
 // ClipSound). Whether a property is one of those; whether two audio clips' elements share them, compared as values,
 // each property as read (its default where it has none: no tempo, no pitch, forwards) and the markers in their order, each as
-// juce::ValueTree::isEquivalentTo() compares elements, the first's against the other's: as the loader (makeConsistent())
+// juce::ValueTree::isEquivalentTo() compares elements, the first's against the other's: as the loader (makeDocumentConsistent())
 // and a merge (model/versions/internal/SongMerge.h) compare them; and the first's given to the other, in place of its own
 // (a merge's keeper's, to every other clip of its group). The last two for a song's file form (a whole copy, a file the
 // loader reads), whose clips are elements.
 bool isSharedInAliasGroup (const juce::Identifier& property);
 bool shareTheSound (const juce::ValueTree& first, const juce::ValueTree& other);
+template <ElementView View>
+bool shareTheSound (const View& first, const View& other);
+extern template bool shareTheSound (const NodeView&, const NodeView&);
+extern template bool shareTheSound (const TreeView&, const TreeView&);
 void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to, juce::UndoManager*);
 
 // A clip recorded round a looped range (Schema.h: clipTakes): how many takes its file holds, 0 for a clip without any, and

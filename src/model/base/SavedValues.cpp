@@ -38,18 +38,23 @@ float readSavedValue (const devices::ParameterInfo& info, const juce::var& saved
 
 std::optional<float> readHeldSavedValue (const devices::ParameterInfo& info, const juce::var& saved)
 {
-    if (saved.isVoid())
+    return readHeldSavedValue (info, Held::ofVar (saved));
+}
+
+std::optional<float> readHeldSavedValue (const devices::ParameterInfo& info, const Held& saved)
+{
+    if (saved.isNone())
         return std::nullopt;
 
-    if (info.unit == devices::Unit::choice && saved.isString())
+    if (info.unit == devices::Unit::choice && saved.isText())
     {
-        if (const auto name = saved.toString(); const auto choice = devices::findChoice (info, std::string_view (name.toRawUTF8())))
+        if (const auto name = saved.text(); const auto choice = devices::findChoice (info, std::string_view (name.toRawUTF8())))
             return keepHeldValue (info, info.minimum + (float) *choice);
 
         return std::nullopt;
     }
 
-    if (const auto number = readValueNumber (saved); number.has_value() && std::isfinite (*number))
+    if (const auto number = saved.number(); number.has_value() && std::isfinite (*number))
         return keepHeldValue (info, toFloat (*number));
 
     return std::nullopt;

@@ -294,9 +294,9 @@ namespace
     };
 
     // A plug-in's state's bytes from base 64, none for none, for text that isn't base 64 and for no bytes.
-    std::optional<juce::MemoryBlock> readStateBytes (const juce::var& held)
+    std::optional<juce::MemoryBlock> readStateBytes (const Held& held)
     {
-        if (const auto text = held.toString(); text.isNotEmpty())
+        if (const auto text = held.text(); text.isNotEmpty())
             if (auto bytes = readBytes (text); bytes.has_value() && bytes->getSize() > 0)
                 return std::move (*bytes);
 
@@ -305,24 +305,26 @@ namespace
 
     // A program, none for none, as an int reads it, both ways (Schema.h gives it no range; one below 0, which a damaged file
     // may hold, is kept as it is, and what reads it takes it as 0: model/plugins/PluginInstances.cpp).
-    std::optional<int> readProgram (const juce::var& held)
+    std::optional<int> readProgram (const Held& held)
     {
-        if (held.isVoid())
+        if (held.isNone())
             return std::nullopt;
 
-        return toWhole<int> (held);
+        return toWhole<int> (held.toVar());
     }
 
     // A VALUE's value as a float reads it, or as the song holds it, by its description.
-    float readPluginValue (const juce::ValueTree& value, Reading reading)
+    template <ElementView View>
+    float readPluginValue (const View& value, Reading reading)
     {
         if (reading == Reading::lenient)
-            return (float) value[schema::valueSetByHand];
+            return (float) value[schema::valueSetByHand].toDouble();
 
         return (float) readDescribed (value, schema::valueSetByHand);
     }
 
-    void readStore (const juce::ValueTree& element, DeviceStore& store, Reading reading)
+    template <ElementView View>
+    void readStore (const View& element, DeviceStore& store, Reading reading)
     {
         const auto id = readDeviceElementID (element);
 
@@ -333,10 +335,10 @@ namespace
 
         if (element.hasType (schema::CHAIN))
         {
-            if ((bool) element[schema::chainMute])
+            if (element[schema::chainMute].isOn())
                 store.chainMutes = store.chainMutes.set (raw, true);
 
-            if ((bool) element[schema::chainSolo])
+            if (element[schema::chainSolo].isOn())
                 store.chainSolos = store.chainSolos.set (raw, true);
 
             return;
@@ -351,20 +353,20 @@ namespace
         if (const auto program = readProgram (element[schema::pluginProgram]))
             store.programs = store.programs.set (raw, *program);
 
-        if (const auto formatID = element[schema::pluginFormatID].toString(); formatID.isNotEmpty())
+        if (const auto formatID = element[schema::pluginFormatID].text(); formatID.isNotEmpty())
             store.formatIDs = store.formatIDs.set (raw, formatID);
 
-        if (const auto version = element[schema::pluginVersion].toString(); version.isNotEmpty())
+        if (const auto version = element[schema::pluginVersion].text(); version.isNotEmpty())
             store.versions = store.versions.set (raw, version);
 
-        for (const auto& child : element)
+        for (const auto child : element)
         {
             if (! child.hasType (schema::VALUE))
                 continue;
 
             PluginValueKey key;
             key.device = id;
-            key.parameter = child[schema::valueParameter].toString();
+            key.parameter = child[schema::valueParameter].text();
 
             if (store.pluginValues.find (key) == nullptr) // the first of one parameter, as the loader keeps it
                 store.pluginValues = store.pluginValues.set (key, makeSongsPluginValue (readPluginValue (child, reading)));
@@ -374,13 +376,17 @@ namespace
 
 void readStoreOf (const juce::ValueTree& element, DeviceStore& store)
 {
-    readStore (element, store, Reading::lenient);
+    readStore (TreeView (element), store, Reading::lenient);
 }
 
-void readHeldStoreOf (const juce::ValueTree& element, DeviceStore& store)
+template <ElementView View>
+void readHeldStoreOf (const View& element, DeviceStore& store)
 {
     readStore (element, store, Reading::asHeld);
 }
+
+template void readHeldStoreOf (const NodeView&, DeviceStore&);
+template void readHeldStoreOf (const TreeView&, DeviceStore&);
 
 bool isPluginParameterBefore (const juce::String& a, const juce::String& b)
 {
@@ -390,36 +396,38 @@ bool isPluginParameterBefore (const juce::String& a, const juce::String& b)
     return a.compare (b) < 0;
 }
 
-void writeStoreInto (juce::ValueTree& element, const DeviceStore& store, DeviceID id)
+template <ElementSink Sink>
+void writeStoreProperties (Sink& out, const DeviceStore& store, DeviceID id, bool chain)
 {
     const auto raw = id.getRaw();
 
-    if (element.hasType (schema::CHAIN))
+    if (chain)
     {
         if (const auto* muted = store.chainMutes.find (raw); muted != nullptr && *muted)
-            element.setProperty (schema::chainMute, true, nullptr);
+            out.set (schema::chainMute, true);
 
         if (const auto* soloed = store.chainSolos.find (raw); soloed != nullptr && *soloed)
-            element.setProperty (schema::chainSolo, true, nullptr);
+            out.set (schema::chainSolo, true);
 
         return;
     }
 
-    if (! element.hasType (schema::DEVICE))
-        return;
-
     if (const auto* state = store.states.find (raw); state != nullptr && state->get().getSize() > 0)
-        element.setProperty (schema::pluginState, writeBytes (state->get()), nullptr);
+        out.set (schema::pluginState, writeBytes (state->get()));
 
     if (const auto* formatID = store.formatIDs.find (raw); formatID != nullptr && formatID->isNotEmpty())
-        element.setProperty (schema::pluginFormatID, *formatID, nullptr);
+        out.set (schema::pluginFormatID, *formatID);
 
     if (const auto* version = store.versions.find (raw); version != nullptr && version->isNotEmpty())
-        element.setProperty (schema::pluginVersion, *version, nullptr);
+        out.set (schema::pluginVersion, *version);
 
     if (const auto* program = store.programs.find (raw))
-        element.setProperty (schema::pluginProgram, *program, nullptr);
+        out.set (schema::pluginProgram, *program);
+}
 
+template <ElementSink Sink>
+void writeStoreValues (Sink& out, const DeviceStore& store, DeviceID id)
+{
     // The song's values of this device, sorted by their parameters: a map has no order, and VALUE no order group.
     std::vector<std::pair<juce::String, float>> values;
 
@@ -431,25 +439,58 @@ void writeStoreInto (juce::ValueTree& element, const DeviceStore& store, DeviceI
 
     for (const auto& [parameter, value] : values)
     {
-        juce::ValueTree written (schema::VALUE, { { schema::valueParameter, parameter } });
-        written.setProperty (schema::valueSetByHand, value, nullptr);
-        element.appendChild (written, nullptr);
+        out.begin (schema::VALUE);
+        out.set (schema::valueParameter, parameter);
+        out.set (schema::valueSetByHand, value);
+        out.end();
     }
 }
 
-std::optional<WindowPlace> readWindowPlaceOf (const juce::ValueTree& device)
+void writeStoreInto (juce::ValueTree& element, const DeviceStore& store, DeviceID id)
+{
+    if (! element.hasType (schema::CHAIN) && ! element.hasType (schema::DEVICE))
+        return;
+
+    TreeSink into (element);
+    writeStoreProperties (into, store, id, element.hasType (schema::CHAIN));
+
+    if (element.hasType (schema::DEVICE))
+        writeStoreValues (into, store, id);
+}
+
+template void writeStoreProperties (TextSink&, const DeviceStore&, DeviceID, bool);
+template void writeStoreProperties (TreeSink&, const DeviceStore&, DeviceID, bool);
+template void writeStoreValues (TextSink&, const DeviceStore&, DeviceID);
+template void writeStoreValues (TreeSink&, const DeviceStore&, DeviceID);
+
+template <ElementView View>
+std::optional<WindowPlace> readWindowPlaceOf (const View& device)
 {
     if (! device.hasProperty (schema::deviceWindowX))
         return std::nullopt;
 
-    return WindowPlace { .x = toWhole<int> (device[schema::deviceWindowX]), .y = toWhole<int> (device[schema::deviceWindowY]) };
+    return WindowPlace { .x = toWhole<int> (device[schema::deviceWindowX].toVar()),
+                         .y = toWhole<int> (device[schema::deviceWindowY].toVar()) };
+}
+
+template std::optional<WindowPlace> readWindowPlaceOf (const NodeView&);
+template std::optional<WindowPlace> readWindowPlaceOf (const TreeView&);
+
+template <ElementSink Sink>
+void writeWindowPlace (Sink& out, WindowPlace place)
+{
+    out.set (schema::deviceWindowX, place.x);
+    out.set (schema::deviceWindowY, place.y);
 }
 
 void writeWindowPlaceInto (juce::ValueTree& device, WindowPlace place)
 {
-    device.setProperty (schema::deviceWindowX, place.x, nullptr);
-    device.setProperty (schema::deviceWindowY, place.y, nullptr);
+    TreeSink into (device);
+    writeWindowPlace (into, place);
 }
+
+template void writeWindowPlace (TextSink&, WindowPlace);
+template void writeWindowPlace (TreeSink&, WindowPlace);
 
 namespace
 {

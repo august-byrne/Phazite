@@ -243,25 +243,6 @@ double getTempoAt (const Song& song, BeatPosition beat)
     return readPlayed (song, 1.0, [beat] (const engine::TempoMap& map) { return map.getTempoAt (beat.inBeats()); });
 }
 
-void ensureTempoMap (juce::ValueTree& song)
-{
-    auto map = song.getChildWithName (schema::TEMPOMAP);
-
-    if (! map.isValid())
-    {
-        map = juce::ValueTree (schema::TEMPOMAP);
-        song.appendChild (map, nullptr);
-    }
-
-    if (! map.getChildWithName (schema::TEMPO).isValid())
-        map.appendChild (juce::ValueTree (schema::TEMPO, { { schema::mapBeat, 0.0 }, { schema::bpm, 120.0 } }), nullptr);
-
-    if (! map.getChildWithName (schema::TIMESIGNATURE).isValid())
-        map.appendChild (
-            juce::ValueTree (schema::TIMESIGNATURE, { { schema::mapBeat, 0.0 }, { schema::numerator, 4 }, { schema::denominator, 4 } }),
-            nullptr);
-}
-
 namespace
 {
     // One kind of the map with the entries after a beat moved later by a length (insertTempoMapTime()): those at the song's

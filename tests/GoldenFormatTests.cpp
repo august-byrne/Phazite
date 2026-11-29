@@ -8,6 +8,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Tracks.h"

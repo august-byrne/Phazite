@@ -30,16 +30,17 @@ namespace
     using IDList = immer::flex_vector<TrackID>;
     using Lists = immer::map<std::uint64_t, IDList>;
 
-    bool isTrackOrMaster (const juce::ValueTree& element)
+    template <typename Element>
+    bool isTrackOrMaster (const Element& element)
     {
         return element.hasType (schema::TRACK) || element.hasType (schema::MASTER);
     }
 
     // An ID as Phazite's code always read a track's, its fader's and its pad's device: a cast of the value (a text's leading
     // number), held within an int64's range (a double's cast past it is undefined), 0 for none.
-    std::uint64_t castID (const juce::var& held)
+    std::uint64_t castID (const Held& held)
     {
-        return (std::uint64_t) toWhole<juce::int64> (held);
+        return (std::uint64_t) toWhole<juce::int64> (held.toVar());
     }
 
     // An ID the song can count on from: more than 0 and below schema::maxID.
@@ -49,7 +50,7 @@ namespace
     }
 
     // An ID as the song holds it: as readID() reads it, none for one it can't count on from.
-    std::uint64_t readHeldIDOf (const juce::var& held)
+    std::uint64_t readHeldIDOf (const Held& held)
     {
         const auto id = readID (held);
         return isHeldID (id) ? id : 0;
@@ -57,23 +58,23 @@ namespace
 
     // A number as Phazite's code always read a volume and a pan, a cast of the value (a text's leading number), held within a
     // float's range; `otherwise` for none and for what is no finite number.
-    float readCastFloat (const juce::var& held, float otherwise)
+    float readCastFloat (const Held& held, float otherwise)
     {
-        return held.isVoid() ? otherwise : toFloat ((double) held, otherwise);
+        return held.isNone() ? otherwise : toFloat (held.toDouble(), otherwise);
     }
 
     // A number as the song holds it: by its description, within its range (SongText.h: readDescribed()), `otherwise` for none
-    // and for what is no finite number, which the loader takes away (Project.h: makeConsistent(), keepNumbers()).
-    double readHeldNumber (const juce::var& held, const schema::PropertyDescription& property, double otherwise)
+    // and for what is no finite number, which the loader takes away (SongLoader.h: makeDocumentConsistent(), keepNumbers()).
+    double readHeldNumber (const Held& held, const schema::PropertyDescription& property, double otherwise)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
         return number.has_value() && std::isfinite (*number) ? readDescribed (held, property) : otherwise;
     }
 
     // A whole number as the song holds one, none for none and for what is no finite number.
-    std::optional<int> readHeldWhole (const juce::var& held, const schema::PropertyDescription& property)
+    std::optional<int> readHeldWhole (const Held& held, const schema::PropertyDescription& property)
     {
-        const auto number = readValueNumber (held);
+        const auto number = held.number();
 
         if (! number.has_value() || ! std::isfinite (*number))
             return std::nullopt;
@@ -83,12 +84,12 @@ namespace
 
     // A colour's text as juce::Colour::fromString() reads it, none where that is transparent (getTrackColour()'s rule: a
     // text that is no colour reads so).
-    std::optional<juce::uint32> readColourOf (const juce::var& held)
+    std::optional<juce::uint32> readColourOf (const Held& held)
     {
-        if (held.isVoid())
+        if (held.isNone())
             return std::nullopt;
 
-        const auto colour = juce::Colour::fromString (held.toString());
+        const auto colour = juce::Colour::fromString (held.text());
         return colour.isTransparent() ? std::nullopt : std::optional<juce::uint32> (colour.getARGB());
     }
 
@@ -117,17 +118,18 @@ namespace
     }
 
     // A kind by its word (Schema.h: trackKind): a folder, a return, else a track.
-    Kind readKindWord (const juce::var& word)
+    Kind readKindWord (const Held& word)
     {
-        const auto text = word.toString();
+        const auto text = word.text();
         return text == schema::trackIsFolder ? Kind::folder : text == schema::trackIsReturn ? Kind::returnTrack : Kind::track;
     }
 
-    // A kind as the song holds it: one of its words, or as the loader makes another (Project.h: makeConsistent(),
+    // A kind as the song holds it: one of its words, or as the loader makes another (SongLoader.h: makeDocumentConsistent(),
     // keepPlaces()): a folder where it holds a TRACK, else a track.
-    Kind readHeldKind (const juce::ValueTree& track)
+    template <ElementView View>
+    Kind readHeldKind (const View& track)
     {
-        const auto text = track[schema::trackKind].toString();
+        const auto text = track[schema::trackKind].text();
 
         if (text == schema::trackIsFolder)
             return Kind::folder;
@@ -160,9 +162,9 @@ namespace
         return track;
     }
 
-    Monitoring readMonitoringWord (const juce::var& word)
+    Monitoring readMonitoringWord (const Held& word)
     {
-        const auto text = word.toString();
+        const auto text = word.text();
         return text == schema::monitorAlways  ? Monitoring::always
                : text == schema::monitorNever ? Monitoring::never
                                               : Monitoring::whileArmed;
@@ -209,20 +211,22 @@ namespace
 
     // A key as Phazite's code always read one (model/notes/Notes.cpp: readKey()): where it has a root, the root as an int
     // truncates it, within 0 to 11, and its scale by its saved name, else major.
-    std::optional<Key> readKeyOf (const juce::ValueTree& element)
+    template <ElementView View>
+    std::optional<Key> readKeyOf (const View& element)
     {
         if (! element.hasProperty (schema::keyRoot))
             return std::nullopt;
 
         Key key;
-        key.root = juce::jlimit (0, 11, toWhole<int> (element[schema::keyRoot]));
-        key.scale = findScale (element[schema::keyScale].toString()).value_or (Scale::major);
+        key.root = juce::jlimit (0, 11, toWhole<int> (element[schema::keyRoot].toVar()));
+        key.scale = findScale (element[schema::keyScale].text()).value_or (Scale::major);
         return key;
     }
 
     // The same as the song holds it: a root that is a finite number, within its range, made whole; its scale one of its
     // words, else major.
-    std::optional<Key> readHeldKeyOf (const juce::ValueTree& element)
+    template <ElementView View>
+    std::optional<Key> readHeldKeyOf (const View& element)
     {
         const auto root = readHeldWhole (element[schema::keyRoot], schema::keyRoot);
 
@@ -231,13 +235,14 @@ namespace
 
         Key key;
         key.root = *root;
-        key.scale = findScale (element[schema::keyScale].toString()).value_or (Scale::major);
+        key.scale = findScale (element[schema::keyScale].text()).value_or (Scale::major);
         return key;
     }
 
     //==============================================================================
     // What both readers read of an element: whether it is one, and its ID as each reads one (the held one counts on from it).
-    std::optional<TrackValue> readLenient (const juce::ValueTree& element)
+    template <ElementView View>
+    std::optional<TrackValue> readLenient (const View& element)
     {
         if (! isTrackOrMaster (element))
             return std::nullopt;
@@ -253,27 +258,28 @@ namespace
                 value.parent = TrackID::fromRaw (castID (parent[schema::trackID]));
         }
 
-        if (const auto* name = element.getPropertyPointer (schema::trackName))
-            value.name = name->toString();
+        if (element.hasProperty (schema::trackName))
+            value.name = element[schema::trackName].text();
 
         value.colour = readColourOf (element[schema::trackColour]);
-        value.bus = (bool) element[schema::folderBus];
+        value.bus = element[schema::folderBus].isOn();
         value.volume = readCastFloat (element[schema::channelVolume], TrackValue::defaultVolume (value.kind));
         value.pan = readCastFloat (element[schema::channelPan], 0.0f);
         value.fader = DeviceID::fromRaw (castID (element[schema::channelFader]));
         value.vca = DeviceID::fromRaw (castID (element[schema::channelVCA]));
         value.key = readKeyOf (element);
-        value.input = element[schema::trackInput].toString();
+        value.input = element[schema::trackInput].text();
         value.monitoring = readMonitoringWord (element[schema::trackMonitoring]);
         value.padDevice = DeviceID::fromRaw (castID (element[schema::trackPadDevice]));
 
         if (element.hasProperty (schema::trackPad))
-            value.pad = toWhole<int> (element[schema::trackPad]);
+            value.pad = toWhole<int> (element[schema::trackPad].toVar());
 
         return value;
     }
 
-    std::optional<TrackValue> readHeld (const juce::ValueTree& element)
+    template <ElementView View>
+    std::optional<TrackValue> readHeld (const View& element)
     {
         if (! isTrackOrMaster (element))
             return std::nullopt;
@@ -302,20 +308,20 @@ namespace
         if (const auto parent = element.getParent(); parent.hasType (schema::TRACK))
             value.parent = TrackID::fromRaw (readHeldIDOf (parent[schema::trackID]));
 
-        if (const auto* name = element.getPropertyPointer (schema::trackName))
-            value.name = name->toString();
+        if (element.hasProperty (schema::trackName))
+            value.name = element[schema::trackName].text();
 
         value.colour = readColourOf (element[schema::trackColour]);
-        value.bus = (bool) element[schema::folderBus];
+        value.bus = element[schema::folderBus].isOn();
         value.volume =
             (float) readHeldNumber (element[schema::channelVolume], schema::channelVolume, (double) TrackValue::defaultVolume (value.kind));
         value.pan = (float) readHeldNumber (element[schema::channelPan], schema::channelPan, 0.0);
         value.fader = DeviceID::fromRaw (readHeldIDOf (element[schema::channelFader]));
         value.vca = DeviceID::fromRaw (readHeldIDOf (element[schema::channelVCA]));
         value.key = readHeldKeyOf (element);
-        value.input = element[schema::trackInput].toString();
+        value.input = element[schema::trackInput].text();
         value.monitoring = readMonitoringWord (element[schema::trackMonitoring]);
-        value.padDevice = DeviceID::fromRaw (readID (element[schema::trackPadDevice]));
+        value.padDevice = DeviceID::fromRaw (element[schema::trackPadDevice].id());
         value.pad = readHeldWhole (element[schema::trackPad], schema::trackPad);
         return value;
     }
@@ -562,9 +568,10 @@ namespace
 
     // Each TRACK under an element (the track list, a folder) in its order, a folder before the tracks in it (only a folder's
     // TRACKs are looked through): the song's order (makeTrackOrder()).
-    void forEachTrackElement (const juce::ValueTree& parent, const std::function<bool (const juce::ValueTree&)>& visit)
+    template <ElementView View>
+    void forEachTrackElement (const View& parent, const std::function<bool (const View&)>& visit)
     {
-        for (const auto& child : parent)
+        for (const auto child : parent)
             if (child.hasType (schema::TRACK) && visit (child) && readKindWord (child[schema::trackKind]) == Kind::folder)
                 forEachTrackElement (child, visit);
     }
@@ -814,8 +821,24 @@ TrackOrder makeTrackOrder (const SongTracks& tracks)
     return order;
 }
 
+template std::optional<TrackValue> readTrackValue (const NodeView&);
+template std::optional<TrackValue> readTrackValue (const TreeView&);
+template std::optional<TrackValue> readHeldTrack (const NodeView&);
+template std::optional<TrackValue> readHeldTrack (const TreeView&);
+template SongTracks readTracksValue (const NodeView&);
+template SongTracks readTracksValue (const TreeView&);
+template TrackID readTrackElementID (const NodeView&);
+template TrackID readTrackElementID (const TreeView&);
+template std::optional<TrackValue::Kind> readTrackKind (const NodeView&);
+template std::optional<TrackValue::Kind> readTrackKind (const TreeView&);
+template std::vector<NodeView> listTrackElements (const NodeView&);
+template std::vector<TreeView> listTrackElements (const TreeView&);
+template TrackOrder readTrackOrder (const NodeView&);
+template TrackOrder readTrackOrder (const TreeView&);
+
 //==============================================================================
-std::optional<TrackValue> readTrackValue (const juce::ValueTree& element)
+template <ElementView View>
+std::optional<TrackValue> readTrackValue (const View& element)
 {
     auto value = readLenient (element);
 
@@ -825,7 +848,8 @@ std::optional<TrackValue> readTrackValue (const juce::ValueTree& element)
     return value;
 }
 
-std::optional<TrackValue> readHeldTrack (const juce::ValueTree& element)
+template <ElementView View>
+std::optional<TrackValue> readHeldTrack (const View& element)
 {
     auto value = readHeld (element);
 
@@ -835,38 +859,42 @@ std::optional<TrackValue> readHeldTrack (const juce::ValueTree& element)
     return value;
 }
 
+template <ElementSink Sink>
+void writeTrackProperties (Sink& out, const TrackValue& value)
+{
+    forEachWrittenProperty (value, [&out] (const juce::Identifier& property, const juce::var& written)
+                            { out.set (property, toWritten (property, written)); });
+}
+
 juce::ValueTree writeTrackElement (const TrackValue& value)
 {
-    juce::ValueTree element (value.isMaster() ? schema::MASTER : schema::TRACK);
-
-    forEachWrittenProperty (value, [&element] (const juce::Identifier& property, const juce::var& written)
-                            { element.setProperty (property, toWritten (property, written), nullptr); });
-
-    return element;
+    TreeSink sink;
+    sink.begin (value.isMaster() ? schema::MASTER : schema::TRACK);
+    writeTrackProperties (sink, value);
+    sink.end();
+    return sink.take();
 }
 
-void writeMasterInto (juce::ValueTree& master, const TrackValue& value)
-{
-    if (master.hasType (schema::MASTER) && value.isMaster() && ! holdsPropertiesAsWritten (master, value))
-        keepPropertiesAsWritten (master, value);
-}
+template void writeTrackProperties (TextSink&, const TrackValue&);
+template void writeTrackProperties (TreeSink&, const TrackValue&);
 
-SongTracks readTracksValue (const juce::ValueTree& song)
+template <ElementView View>
+SongTracks readTracksValue (const View& song)
 {
     SongTracks tracks;
 
-    forEachTrackElement (song.getChildWithName (schema::TRACKS),
-                         [&tracks] (const juce::ValueTree& element)
-                         {
-                             // One of an ID read already, or none, with the tracks in it left out.
-                             auto value = readTrackValue (element);
+    forEachTrackElement<View> (song.getChildWithName (schema::TRACKS),
+                               [&tracks] (const View& element)
+                               {
+                                   // One of an ID read already, or none, with the tracks in it left out.
+                                   auto value = readTrackValue (element);
 
-                             if (! value.has_value() || ! value->id.isValid() || tracks.tracks.find (value->id.getRaw()) != nullptr)
-                                 return false;
+                                   if (! value.has_value() || ! value->id.isValid() || tracks.tracks.find (value->id.getRaw()) != nullptr)
+                                       return false;
 
-                             tracks = withTrack (tracks, std::move (*value));
-                             return true;
-                         });
+                                   tracks = withTrack (tracks, std::move (*value));
+                                   return true;
+                               });
 
     if (const auto master = song.getChildWithName (schema::MASTER); master.isValid())
         if (auto value = readTrackValue (master))
@@ -875,8 +903,9 @@ SongTracks readTracksValue (const juce::ValueTree& song)
     return tracks;
 }
 
-bool setTrackProperty (TrackValue& value, const juce::Identifier& property, const juce::var& held)
+bool setTrackProperty (TrackValue& value, const juce::Identifier& property, const juce::var& given)
 {
+    const auto held = Held::ofVar (given);
     const auto master = value.isMaster();
 
     if (! isCovered (master, property))
@@ -885,13 +914,13 @@ bool setTrackProperty (TrackValue& value, const juce::Identifier& property, cons
     if (property == schema::trackID.getName())
         value.id = TrackID::fromRaw (readHeldIDOf (held));
     else if (property == schema::trackKind.getName())
-        value.kind = held.isVoid() ? Kind::track : readKindWord (held);
+        value.kind = held.isNone() ? Kind::track : readKindWord (held);
     else if (property == schema::trackName.getName())
-        value.name = held.isVoid() ? std::nullopt : std::optional (held.toString());
+        value.name = held.isNone() ? std::nullopt : std::optional (held.text());
     else if (property == schema::trackColour.getName())
         value.colour = readColourOf (held);
     else if (property == schema::folderBus.getName())
-        value.bus = (bool) held;
+        value.bus = held.isOn();
     else if (property == schema::channelVolume.getName())
         value.volume = (float) readHeldNumber (held, schema::channelVolume, (double) TrackValue::defaultVolume (value.kind));
     else if (property == schema::channelPan.getName())
@@ -919,10 +948,10 @@ bool setTrackProperty (TrackValue& value, const juce::Identifier& property, cons
     {
         // A scale alone is no key: nothing changes without a root.
         if (value.key.has_value())
-            value.key->scale = findScale (held.toString()).value_or (Scale::major);
+            value.key->scale = findScale (held.text()).value_or (Scale::major);
     }
     else if (property == schema::trackInput.getName())
-        value.input = held.toString();
+        value.input = held.text();
     else if (property == schema::trackMonitoring.getName())
         value.monitoring = readMonitoringWord (held);
     else if (property == schema::trackPadDevice.getName())
@@ -942,7 +971,7 @@ bool keepTrackAsHeld (juce::ValueTree element)
     const auto dropped = keepOnlyDescribed (element);
 
     // Read without a count or an allocation, and rewritten only where a property isn't as the writer writes it.
-    const auto held = readHeld (element);
+    const auto held = readHeld (TreeView (element));
 
     if (! held.has_value() || holdsPropertiesAsWritten (element, *held))
         return dropped;
@@ -981,12 +1010,14 @@ void forEachIDNamed (const SongTracks& tracks, const std::function<void (std::ui
 }
 
 //==============================================================================
-TrackID readTrackElementID (const juce::ValueTree& element)
+template <ElementView View>
+TrackID readTrackElementID (const View& element)
 {
     return isTrackOrMaster (element) ? TrackID::fromRaw (castID (element[schema::trackID])) : TrackID();
 }
 
-std::optional<TrackValue::Kind> readTrackKind (const juce::ValueTree& element)
+template <ElementView View>
+std::optional<TrackValue::Kind> readTrackKind (const View& element)
 {
     if (element.hasType (schema::MASTER))
         return Kind::master;
@@ -994,21 +1025,23 @@ std::optional<TrackValue::Kind> readTrackKind (const juce::ValueTree& element)
     return element.hasType (schema::TRACK) ? std::optional (readKindWord (element[schema::trackKind])) : std::nullopt;
 }
 
-std::vector<juce::ValueTree> listTrackElements (const juce::ValueTree& song)
+template <ElementView View>
+std::vector<View> listTrackElements (const View& song)
 {
-    std::vector<juce::ValueTree> found;
-    forEachTrackElement (song.getChildWithName (schema::TRACKS),
-                         [&found] (const juce::ValueTree& track)
-                         {
-                             found.push_back (track);
-                             return true;
-                         });
+    std::vector<View> found;
+    forEachTrackElement<View> (song.getChildWithName (schema::TRACKS),
+                               [&found] (const View& track)
+                               {
+                                   found.push_back (track);
+                                   return true;
+                               });
 
     countVisited (found.size());
     return found;
 }
 
-TrackOrder readTrackOrder (const juce::ValueTree& song)
+template <ElementView View>
+TrackOrder readTrackOrder (const View& song)
 {
     TrackOrder order;
     int number = 0;

@@ -3,11 +3,11 @@
 // folders, returns and master are values, in three areas: their fields written in the undo history alone (SongValues.h:
 // tracks, TracksValue.h: SongTracks, plain), their switches (trackSwitches, TrackSwitchesValue.h: mute, solo, frozen, the
 // automation mode, keyed) and their view (tracksOutside, TracksOutside.h: the view, LANES and LANE, outside the history), which
-// whole state writes into a file's TRACKS and MASTER (WholeState.cpp: writeTracksIn()). Here: what the values' listeners are
+// whole state writes into a file's TRACKS and MASTER (WholeState.cpp: writeTrack(), writeMaster()). Here: what the values' listeners are
 // told of them (TrackChange, TrackSwitchChange: SongValues::Listener::tracksChanged(), trackSwitchesChanged(),
 // tracksViewChanged()) and the three tellers; the tracks' setters (members of SongValues) and their order
-// (SongValues::getTrackOrder()); their readers of a song's tree; and their part of whole state and of the comparison. Message
-// thread, but for whole state's parts, the readers and the comparison, which read only what they are given.
+// (SongValues::getTrackOrder()); their readers of a song's elements; and their part of the comparison. Message thread, but for
+// the readers and the comparison, which read only what they are given.
 #pragma once
 
 #include "model/base/IDs.h"
@@ -140,24 +140,21 @@ struct SongValues::TracksViewTeller final : OutsideValue<TracksOutside>::Listene
     JUCE_DECLARE_NON_COPYABLE (TracksViewTeller)
 };
 
-// The tracks' part of whole state (WholeState.cpp: writeIn(), which writes each TRACK whole: writeTracksIn()): whether a child
-// of an element in a copy of the song is the tracks' place (the song's TRACKS or MASTER); and a copy's TRACK given its switches
-// (TrackSwitchesValue.h: writeSwitchesInto(), its ID's entries) and its view (TracksOutside.h: writeViewInto(): its view's
-// properties, and a LANES after the element's other children where it has a lane), the MASTER its mode and its view, from the
-// values kept. Whole state writes them after a TRACK's clips, its devices and a folder's tracks, before its modulators and its
-// sends, as every file Phazite wrote holds them. Nothing for another element.
-bool leadsToTracks (const juce::ValueTree& parent, const juce::ValueTree& child);
-void writeTrackLeavesIn (juce::ValueTree& element, const SongState&);
-
-// The tracks' readers of a song's tree (SongState.h: readSongTree(), a line each): each track's and the master's switches and
+// The tracks' readers of a song's elements (SongState.h: readSongElements(), a line each): each track's and the master's switches and
 // view into the state; and the tracks themselves, each read once as the song holds it. No tree changed. Any thread.
-void readHeldTrackLeavesIn (const juce::ValueTree& song, SongState&);
-void readHeldTracksIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldTrackLeavesIn (const View& song, SongState&);
+template <ElementView View>
+void readHeldTracksIn (const View& song, SongState&);
+extern template void readHeldTrackLeavesIn (const NodeView&, SongState&);
+extern template void readHeldTrackLeavesIn (const TreeView&, SongState&);
+extern template void readHeldTracksIn (const NodeView&, SongState&);
+extern template void readHeldTracksIn (const TreeView&, SongState&);
 
 // A song's tracks as its tree holds them (a file's, a whole copy's), read as the song holds
 // them (readHeldTrack()): each TRACK of the track list and, in a folder, the TRACKs in it (a folder's before them), each list
 // in its element's order; of two of one ID, the first, without what is in it; one whose ID the song can't count on left out
-// with what is in it; and the master (as a song without a MASTER has it, where it has none). What readSongTree() reads once,
+// with what is in it; and the master (as a song without a MASTER has it, where it has none). What readSongElements() reads once,
 // and the tests.
 SongTracks readHeldTracks (const juce::ValueTree& song);
 

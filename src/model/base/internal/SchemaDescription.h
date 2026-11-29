@@ -6,6 +6,8 @@
 // the versions' rules) reads them (getTables()) rather than tables of its own.
 #pragma once
 
+#include "model/base/internal/NameID.h"
+
 #include <juce_core/juce_core.h>
 
 #include <cstdint>
@@ -221,7 +223,20 @@ namespace detail
     {
         return (0 + ... + (std::is_same_v<Fact, Facts> ? 1 : 0));
     }
+
+    // The number of a described name's text, the same for every name of that text (two properties may share one: "id"), given
+    // as the descriptions are made (Schema.cpp). Never after: what reads a song's text reads the numbers from any thread.
+    xml::NameID numberName (std::string_view text);
 } // namespace detail
+
+// The described names by their texts, which a reader of the song's text numbers names with (XmlReader.h).
+const xml::NameTable& getNameTable();
+
+// A described name's Identifier by its number; an invalid one for a number no name has.
+const juce::Identifier& getIdentifier (xml::NameID);
+
+// A name's number by its Identifier (a family's name too), or none for one Phazite doesn't describe.
+xml::NameID findNameID (const juce::Identifier&) noexcept;
 
 // Every element and property described, in the order they were made (Schema.h's): what the descriptions registered.
 inline const std::vector<const Element*>& getElements()
@@ -242,13 +257,15 @@ class Name
 public:
     operator const juce::Identifier&() const noexcept { return name; }
     const juce::Identifier& getName() const noexcept { return name; }
+    xml::NameID getNameID() const noexcept { return nameID; }
     juce::String toString() const { return name.toString(); }
     juce::String::CharPointerType getCharPointer() const noexcept { return name.getCharPointer(); }
     operator juce::StringRef() const noexcept { return name; }
 
 protected:
     explicit Name (const char* text)
-        : name (text)
+        : name (text),
+          nameID (detail::numberName (text))
     {
     }
     Name (const Name&) = default;
@@ -257,6 +274,7 @@ protected:
 
 private:
     juce::Identifier name;
+    xml::NameID nameID = xml::unknownName;
 };
 
 inline bool operator== (const Name& a, const Name& b) noexcept
@@ -508,6 +526,10 @@ public:
         (apply (facts), ...);
         setFamilyNames (std::vector<juce::Identifier> (std::begin (names), std::end (names)));
         jassert (! getFamilyNames().empty());
+
+        for (const auto& each : getFamilyNames())
+            detail::numberName (each.toString().toRawUTF8());
+
         registerItself();
     }
 
@@ -517,7 +539,7 @@ public:
 
 //==============================================================================
 // The description as lookups by an element's type, made once from getElements() and getProperties() (getTables()), or,
-// for a test, from a changed copy of them, which the loader (model/project/internal/Project.h: makeConsistent()) and the
+// for a test, from a changed copy of them, which the loader (model/project/internal/SongLoader.h: makeDocumentConsistent()) and the
 // consistency check (tests/SongCheck.h) take in place of the description's.
 class Tables
 {

@@ -13,6 +13,8 @@
 
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
@@ -66,11 +68,19 @@ SectionsValue getSectionsValue (const Song&);
 // nothing.
 bool holdsSection (const Song&, SectionID);
 
-// The song's sections read from a SECTIONS as the song holds them (a song made of a file's state, SongState.h: readSongTree();
+// The song's sections read from a SECTIONS as the song holds them (a song made of a file's state, SongState.h: readSongElements();
 // a version's sections and a merge's choice, SectionsArea.h; an invalid tree reads as none): each SECTION child in the
 // element's order (readHeldSection()), kept as the sections' writers keep them (keepSectionsHeld()). A child of another type,
 // and a property Phazite doesn't know, are no part of it.
-SectionsValue readHeldSections (const juce::ValueTree& sectionsElement);
+template <ElementView View>
+SectionsValue readHeldSections (const View& sectionsElement);
+extern template SectionsValue readHeldSections (const NodeView&);
+extern template SectionsValue readHeldSections (const TreeView&);
+
+inline SectionsValue readHeldSections (const juce::ValueTree& sectionsElement)
+{
+    return readHeldSections (TreeView (sectionsElement));
+}
 
 // One section read so from its SECTION element: its ID as readID() reads one, text or a number; its start and its length
 // each by its description (SongText.h: readDescribed(): within its range, and its fallback where it has none or what it has
@@ -78,7 +88,15 @@ SectionsValue readHeldSections (const juce::ValueTree& sectionsElement);
 // has none or no finite number; its name, role and tip as text; its colour as written (an empty one empty, none where it has
 // none). None for an element that is no SECTION, and for one without an ID the song can count on from (0, or at or past
 // schema::maxID), which no section holds.
-std::optional<SectionValue> readHeldSection (const juce::ValueTree& sectionElement);
+template <ElementView View>
+std::optional<SectionValue> readHeldSection (const View& sectionElement);
+extern template std::optional<SectionValue> readHeldSection (const NodeView&);
+extern template std::optional<SectionValue> readHeldSection (const TreeView&);
+
+inline std::optional<SectionValue> readHeldSection (const juce::ValueTree& sectionElement)
+{
+    return readHeldSection (TreeView (sectionElement));
+}
 
 // The sections as the song holds them: one of each ID (of two, the first in the value's order stays), none without an ID the song
 // can count on from, and each one's start and length within their descriptions' ranges (SongText.h: keepDescribed(), as
@@ -102,7 +120,7 @@ std::uint64_t countSectionsRead() noexcept;
 // energy as 0.5, and any kept within 0 to 1; a colour as it is written (one written empty stays empty, so that it isn't taken
 // for none), absent as none. What a merge's clash on a section's property chosen sets (model/arrangement/Sections.cpp:
 // chooseSectionClash()). Nothing else is kept within a range here, which the loader does
-// (model/project/internal/Project.h, makeConsistent()). Whether the property is one of a section's (else nothing changes).
+// (model/project/internal/SongLoader.h, makeDocumentConsistent()). Whether the property is one of a section's (else nothing changes).
 bool setSectionProperty (SectionValue&, const juce::Identifier& property, const juce::var& value);
 
 // A section as a SECTION element, as the sections' code writes one: its ID, start, length, name and energy always, its role
@@ -111,4 +129,10 @@ bool setSectionProperty (SectionValue&, const juce::Identifier& property, const 
 // WholeState.h), each so, in their order.
 juce::ValueTree writeSectionElement (const SectionValue&);
 void writeSections (const SectionsValue&, juce::ValueTree& sectionsCopy);
+
+// The same into any sink (ElementSink.h), in the SECTIONS begun last.
+template <ElementSink Sink>
+void writeSectionEntries (Sink&, const SectionsValue&);
+extern template void writeSectionEntries (TextSink&, const SectionsValue&);
+extern template void writeSectionEntries (TreeSink&, const SectionsValue&);
 } // namespace phazite

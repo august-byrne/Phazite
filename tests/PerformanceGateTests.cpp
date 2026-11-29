@@ -23,6 +23,7 @@
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "app/ProjectSession.h"
@@ -47,6 +48,7 @@
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/SavedValues.h"
 #include "model/base/internal/Schema.h"
@@ -60,6 +62,7 @@
 #include "model/base/internal/TracksValue.h"
 #include "model/base/internal/Visits.h"
 #include "model/base/internal/WholeState.h"
+#include "model/base/internal/XmlReader.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/ParameterHandle.h"
@@ -1770,7 +1773,7 @@ TEST_CASE ("Performance gate: a step of a knob's drag on a full drum sampler, am
     const auto tracks = phazite::ensureTracks (*made, 40);
 
     // Each track's equalizer's first parameter automated and its synth's first linked to a controller, so that the loader's
-    // checks of the curves and the MIDI links (Project.cpp: makeConsistent()) find their devices as the song is made.
+    // checks of the curves and the MIDI links (SongLoader.h: makeDocumentConsistent()) find their devices as the song is made.
     {
         const phazite::UndoStep step (*made, "Automate and Link");
         auto number = 20;
@@ -4049,7 +4052,8 @@ TEST_CASE ("Performance gate: the check for unsaved changes after a clip's prope
 
 TEST_CASE ("Performance gate: the loader's checks of a song read from its text make no allocation for each note")
 {
-    // makeConsistent() goes through every element and number of a song as it opens (a project, a version's pieces joined):
+    // The loader's passes go through every element and number of a song as it opens (a project, a version's pieces joined:
+    // SongLoader.h, makeDocumentConsistent()):
     // its checks made a list of each element's properties, a set's node for each note's ID and a text for each number it
     // compared, several allocations a note (2026-11-16: a project of 40 tracks opened in 62 ms, 28 before). What is left is
     // for each track, clip and device, which a song has far fewer of than notes. With what a song holds many of besides:
@@ -4086,24 +4090,25 @@ TEST_CASE ("Performance gate: the loader's checks of a song read from its text m
     for (int marker = 1; marker < 20; ++marker)
         REQUIRE (phazite::addWarpMarker (*made, audio, marker * 0.2));
 
-    // As a project file holds it: every value text.
+    // As a project file holds it, read by Phazite's reader (XmlReader.h).
     juce::MemoryOutputStream text;
     phazite::writeProjectText (text, phazite::test::copyWholeSong (*made));
-    const auto xml = juce::parseXML (text.toString());
-    REQUIRE (xml != nullptr);
-    auto song = juce::ValueTree::fromXml (*xml);
-    const auto allocations = phazite::test::countAllocations ([&song] { phazite::makeConsistent (song); });
+    auto read = phazite::xml::read (std::make_shared<const juce::MemoryBlock> (text.getMemoryBlock()), phazite::schema::getNameTable());
+    REQUIRE (read.problem == phazite::xml::Problem::none);
+    auto& song = read.document;
+    const auto allocations =
+        phazite::test::countAllocations ([&song] { phazite::makeDocumentConsistent (song, {}, phazite::ReadAs::whole); });
 
     if (! allocations.has_value())
         return; // nothing counted on this build
 
     // Fewer than one for every ten of the elements a song holds many of: its notes, its controllers, its automation's
     // points and its warp markers, an alias's included.
-    const std::function<int (const juce::ValueTree&)> countMany = [&countMany] (const juce::ValueTree& element)
+    const std::function<int (const phazite::NodeView&)> countMany = [&countMany] (const phazite::NodeView& element)
     {
         auto count = 0;
 
-        for (const auto& child : element)
+        for (const auto child : element)
             count += (child.hasType (phazite::schema::NOTE) || child.hasType (phazite::schema::CONTROL)
                               || child.hasType (phazite::schema::POINT) || child.hasType (phazite::schema::WARP)
                           ? 1
@@ -4113,20 +4118,151 @@ TEST_CASE ("Performance gate: the loader's checks of a song read from its text m
         return count;
     };
 
-    const auto many = countMany (song);
+    const auto many = countMany (phazite::NodeView::root (song));
     INFO ("Allocations: " << *allocations << " for " << many << " notes, controllers, points and warp markers (" << notes << " notes)");
     CHECK (*allocations * 10 < many);
 
     // And Phazite's own song is left as it was written.
     juce::MemoryOutputStream after;
-    phazite::writeProjectText (after, song);
+    phazite::writeProjectText (after, phazite::NodeView::root (song));
     CHECK (after.toString() == text.toString());
+}
+
+TEST_CASE ("Performance gate: a save, a save in the background, an autosave, a copy saved and the names written as a project "
+           "closes make no tree")
+{
+    // Each writes its file's text from the song's state as it is made (SongState.h: writeProjectText(), ElementSink.h:
+    // TextSink), once each (countSongTextsWritten()), with no tree between, of the whole song or a part. Counted where the
+    // save's path runs, so that nothing else can count by chance (the history's thread, its snapshots and the changes'
+    // rounds, make trees of their own meanwhile): the trees any TreeSink began on the message thread for a save made there
+    // (ElementSink.h: countTreesMadeOnThisThread()), and on the writers' threads for one made in the background
+    // (Project::countTreesMadeByWriters()).
+    phazite::test::TestSong s;
+    const auto built = phazite::test::buildBenchmarkSong (s, 2, 4.0);
+    auto& song = getSong (s);
+    auto& project = s.getProject();
+    auto volume = -1.0f;
+    const auto edit = [&] { phazite::setChannelVolume (song, built.tracks[0], volume -= 0.5f); };
+
+    const auto written = [&] (const char* what, const std::function<void()>& step, bool onThisThread)
+    {
+        INFO (what);
+        const auto here = phazite::countTreesMadeOnThisThread();
+        const auto writers = phazite::Project::countTreesMadeByWriters();
+        const auto texts = phazite::countSongTextsWritten().all;
+        step();
+        CHECK (phazite::Project::countTreesMadeByWriters() == writers);
+        CHECK (phazite::countSongTextsWritten().all - texts == 1);
+
+        if (onThisThread)
+            CHECK (phazite::countTreesMadeOnThisThread() == here);
+    };
+
+    written ("a save", [&] { REQUIRE (project.save().wasOk()); }, true);
+
+    written (
+        "a save in the background",
+        [&]
+        {
+            edit();
+            project.saveInBackground();
+            REQUIRE (project.hasBackgroundSave());
+            REQUIRE (phazite::test::dispatchMessagesUntil ([&project] { return ! project.isAutosaving(); }));
+            CHECK (project.finishBackgroundSave());
+        },
+        false);
+
+    written (
+        "an autosave",
+        [&]
+        {
+            edit();
+            project.autosaveInBackground();
+            REQUIRE (phazite::test::dispatchMessagesUntil ([&project] { return ! project.isAutosaving(); }));
+            CHECK_FALSE (project.takeAutosaveFailure());
+        },
+        false);
+
+    written (
+        "an autosave at once",
+        [&]
+        {
+            edit();
+            REQUIRE (project.autosave().wasOk());
+        },
+        true);
+
+    phazite::test::TemporaryFolder elsewhere;
+    written (
+        "a copy saved",
+        [&]
+        {
+            juce::String error;
+            const auto copy = project.saveCopyAs (elsewhere.folder, "Copy", error);
+            INFO (error);
+            CHECK (copy != juce::File());
+        },
+        true);
+
+    // The versions' names, which a version saved moves, written as the project closes (Project's destructor), or by the
+    // names' writer in the background before it, whichever: no tree either way.
+    REQUIRE (project.save().wasOk());
+    REQUIRE (phazite::test::waitForVersionHistory (s.context));
+    std::optional<juce::Result> result;
+    REQUIRE (phazite::saveVersion (s.context, [&result] (juce::Result r) { result = r; }));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&result] { return result.has_value(); }, phazite::test::versionHistoryTimeout));
+    REQUIRE (phazite::test::waitForVersionHistory (s.context));
+    const auto here = phazite::countTreesMadeOnThisThread();
+    const auto writers = phazite::Project::countTreesMadeByWriters();
+    s.reopen (false); // closed, and opened again: no tree either
+    CHECK (phazite::countTreesMadeOnThisThread() == here);
+    CHECK (phazite::Project::countTreesMadeByWriters() == writers);
+}
+
+TEST_CASE ("Performance gate: a project opens with one reading of its text and one run of the loader, and a version's song with one run")
+{
+    // A project's file is read by Phazite's reader once and loaded once (SongLoader.h: readSongFile(), loadSong()); a version's
+    // song made into a song (a bounce's, an export's, an import's: VersionHistory.h, readCommitState()) is loaded once, as
+    // its pieces are joined, never again from a tree (2 runs before: joinSong() and makeSong()). Counted: XmlReader.h,
+    // countDocumentsRead(); SongLoader.h, countLoaderRuns().
+    phazite::test::TestSong s;
+    phazite::test::buildBenchmarkSong (s, 2, 4.0);
+    REQUIRE (s.getProject().save().wasOk());
+    const auto file = s.getProject().getFile();
+
+    {
+        const auto documents = phazite::xml::countDocumentsRead();
+        const auto runs = phazite::countLoaderRuns();
+        juce::String error;
+        const auto opened = phazite::Project::open (file, false, error);
+        REQUIRE (opened != nullptr);
+        CHECK (phazite::xml::countDocumentsRead() - documents == 1);
+        CHECK (phazite::countLoaderRuns() - runs == 1);
+    }
+
+    REQUIRE (phazite::test::waitForVersionHistory (s.context));
+    std::optional<juce::Result> result;
+    REQUIRE (phazite::saveVersion (s.context, [&result] (juce::Result r) { result = r; }));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&result] { return result.has_value(); }, phazite::test::versionHistoryTimeout));
+    REQUIRE (phazite::test::waitForVersionHistory (s.context));
+    const auto last = phazite::getLastVersion (s.context);
+    REQUIRE (last.has_value());
+    auto* history = phazite::getVersionHistory (s.context);
+    REQUIRE (history != nullptr);
+    const auto* version = history->findVersion (last->id);
+    REQUIRE (version != nullptr);
+    const auto runs = phazite::countLoaderRuns();
+    const auto state = phazite::readCommitState (*history->getStore(), version->song);
+    REQUIRE (state.has_value());
+    CHECK (phazite::countLoaderRuns() - runs == 1);
+    CHECK (phazite::makeSong (*state) != nullptr);
+    CHECK (phazite::countLoaderRuns() - runs == 1);
 }
 
 TEST_CASE ("Performance gate: a song of 40 modulators and 200 automated parameters opened reads a few of its modulators for each, "
            "not all of them for each curve")
 {
-    // The loader's checks look up each curve's parameter in the file's tree (Project.cpp, makeConsistent(): Parameters.h,
+    // The loader's checks look up each curve's parameter in the file's tree (SongLoader.h, makeDocumentConsistent(): Parameters.h,
     // locateParameterIn()), which reads a modulator's element by its ID alone (ModulationValue.h: readModulatorValueIn()),
     // never every modulator of the song. Counted as the modulators read from elements (ModulationValue.h:
     // countModulatorsRead()), through the loader and the song made of its state (makeSong()).
@@ -4898,7 +5034,7 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
     // (model/versions/). Counted: whole songs written as trees on the message thread (WholeState.h: countSongTreesWritten()),
     // and the changes' copies made there (ChangesWorker::countCopiedOnMessageThread()), around each. What is left there: a
     // save on the message thread (Project::save(), the save a switch or a new branch asks: TestSong::save), which writes
-    // its file there, its tree with it, once each, counted apart.
+    // its file's text there, with no tree, once each (countSongTextsWritten()), counted apart.
     phazite::test::TestSong s;
     const auto built = phazite::test::buildBenchmarkSong (s, 4, 8.0);
     auto& song = getSong (s);
@@ -4914,6 +5050,7 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
     };
 
     const auto onMessageThread = [] { return phazite::countSongTreesWritten().onMessageThread; };
+    const auto textsOnMessageThread = [] { return phazite::countSongTextsWritten().onMessageThread; };
     const auto copiesBefore = phazite::ChangesWorker::countCopiedOnMessageThread();
     const auto splitsBefore = phazite::countSongsSplit().onMessageThread;
     auto volume = -1.0f;
@@ -4924,9 +5061,11 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
     {
         INFO (what);
         const auto before = onMessageThread();
+        const auto textsBefore = textsOnMessageThread();
         const auto savesBefore = saves;
         step();
-        CHECK (onMessageThread() - before == saves - savesBefore);
+        CHECK (onMessageThread() == before);
+        CHECK (textsOnMessageThread() - textsBefore == saves - savesBefore);
     };
 
     written ("a save in the background (Auto Save)",

@@ -36,13 +36,10 @@ struct SongValues::SendsTeller final : ValueArea<SongSends>::Listener
     JUCE_DECLARE_NON_COPYABLE (SendsTeller)
 };
 
-// The sends' part of whole state (WholeState.cpp: writeIn()): a copy's TRACK given its sends from the values kept, by its ID,
-// in their list's order, after its other children (its modulators and macros among them, which modulation's part writes
-// before). Nothing for another element. Whole state writes each TRACK itself
-// (WholeState.cpp: writeTracksIn()), asking this of each.
-void writeSendsIn (juce::ValueTree& element, const SongState&);
-
-// The sends' reader of a song's tree (SongState.h: readSongTree(), a line of it): every send of its tracks into the state, as
+// The sends' reader of a song's elements (SongState.h: readSongElements(), a line of it): every send of its tracks into the state, as
 // the song holds them; no tree changed. Any thread.
-void readHeldSendsIn (const juce::ValueTree& song, SongState&);
+template <ElementView View>
+void readHeldSendsIn (const View& song, SongState&);
+extern template void readHeldSendsIn (const NodeView&, SongState&);
+extern template void readHeldSendsIn (const TreeView&, SongState&);
 } // namespace phazite

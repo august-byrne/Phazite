@@ -71,7 +71,8 @@ const ClipNotes* findGroupNotes (const SongClips& clips, const NotesByClip& note
     return nullptr;
 }
 
-void takeClipNotes (NotesByClip& notes, const SongClips& clips, const ClipValue& clip, const juce::ValueTree& element)
+template <ElementView View>
+void takeClipNotes (NotesByClip& notes, const SongClips& clips, const ClipValue& clip, const View& element)
 {
     const auto id = clip.id;
 
@@ -87,6 +88,9 @@ void takeClipNotes (NotesByClip& notes, const SongClips& clips, const ClipValue&
         notes.clips = notes.clips.erase (id.getRaw());
     }
 }
+
+template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const NodeView&);
+template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, const TreeView&);
 
 //==============================================================================
 void SongValues::setAll (Song& song, NotesByClip next)

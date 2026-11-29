@@ -792,21 +792,24 @@ std::set<std::uint64_t> getItemIDs (const Song& song)
     return ids;
 }
 
-std::set<std::uint64_t> getItemIDsIn (const juce::ValueTree& song)
+template <ElementView View>
+std::set<std::uint64_t> getItemIDsIn (const View& song)
 {
-    // The tree's items (Schema.h: holdsID()), as what names one names it: every element's but a clip's and what is in the song's
+    // The song's items (Schema.h: holdsID()), as what names one names it: every element's but a clip's and what is in the song's
     // AUTOMATION.
     std::set<std::uint64_t> ids;
-    const std::function<void (const juce::ValueTree&)> visit = [&ids, &visit] (const juce::ValueTree& tree)
+    const std::function<void (const View&)> visit = [&ids, &visit] (const View& tree)
     {
-        for (const auto& child : tree)
+        for (const auto child : tree)
         {
             if (child.hasType (schema::CLIP) || child.hasType (schema::AUTOMATION))
                 continue;
 
+            const auto type = child.getType();
+
             for (const auto* property : { &schema::trackID, &schema::channelFader, &schema::channelVCA })
-                if (child.hasProperty (*property) && schema::holdsID (child, *property))
-                    ids.insert (readID (child[*property]));
+                if (child.hasProperty (*property) && schema::holdsID (type, *property))
+                    ids.insert (child[*property].id());
 
             visit (child);
         }
@@ -815,6 +818,8 @@ std::set<std::uint64_t> getItemIDsIn (const juce::ValueTree& song)
     visit (song);
     return ids;
 }
+
+template std::set<std::uint64_t> getItemIDsIn (const NodeView&);
 
 void forgetWhatNamesTheGone (Song& song)
 {

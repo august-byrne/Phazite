@@ -8,6 +8,9 @@
 
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/SendsValue.h"
+#include "model/base/internal/TracksValue.h"
 #include "model/mixer/SidechainChoice.h"
 
 #include <string_view>
@@ -78,8 +81,8 @@ void forgetSidechainsOfBus (Song&, TrackID bus);
 // alike). Joins the caller's undo step.
 void forgetSidechainLoops (Song&);
 
-// The same rule on a file's song's tree, as the loader makes it consistent (model/project/internal/Project.h:
-// makeConsistent()): its tracks, devices and sends read once, each device found taken its sidechain (deviceSidechain) off its
-// element, outside any history. The same devices as forgetSidechainLoops() finds in a song that holds the same. Any thread.
-void forgetSidechainLoopsIn (juce::ValueTree& song);
+// The devices whose sidechains are loops by the same rule, of the values given (a file's song's, as the loader makes it
+// consistent: model/project/internal/SongLoader.h): its tracks and their order, its devices' own fields and its sends.
+std::vector<DeviceID> findSidechainLoopsIn (const SongTracks&, const std::vector<TrackID>& order, SongDevices, const SongSends&);
+
 } // namespace phazite

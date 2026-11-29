@@ -4,12 +4,15 @@
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "devices/modulation/Modulators.h"
+#include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongState.h"
 #include "model/base/internal/SongText.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/project/internal/Project.h"
+#include "model/project/internal/SongLoader.h"
 
 #include <cmath>
 
@@ -363,4 +366,30 @@ TEST_CASE ("Every choice of Phazite's devices and modulators is saved by a name 
             CHECK (phazite::readDeviceParameterValue (element, parameter) == doctest::Approx (value));
         }
     }
+}
+
+TEST_CASE ("A text that holds a lone surrogate is written without it, and the song opened from it again is the same")
+{
+    // XML can hold no surrogate, and Phazite's reader would read one written as U+FFFD: what is written is what opens.
+    const auto named = juce::String ("a") + juce::String::charToString (0xd800) + "b";
+    CHECK (escaped (named) == "ab");
+
+    auto song = phazite::createSong();
+    const auto track = phazite::ensureTracks (*song, 1).front();
+    {
+        const phazite::Song::OutsideHistory outside (*song);
+        phazite::setTrackName (*song, track, named);
+    }
+
+    juce::MemoryOutputStream written;
+    phazite::writeProjectText (written, phazite::getSongState (*song));
+    CHECK_FALSE (written.toString().contains (juce::String::charToString (0xfffd)));
+
+    juce::String whyNot;
+    const auto opened = phazite::readSongText (std::make_shared<const juce::MemoryBlock> (written.getMemoryBlock()), {}, whyNot);
+    REQUIRE (opened.has_value());
+    juce::MemoryOutputStream again;
+    phazite::writeProjectText (again, *opened);
+    CHECK (again.toString() == written.toString());
+    CHECK (again.toString().contains ("name=\"ab\""));
 }

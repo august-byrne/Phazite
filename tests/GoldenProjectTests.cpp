@@ -11,6 +11,7 @@
 #include "SandboxedPlugins.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
+#include "TestSongTrees.h"
 #include "UiTestHelpers.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"

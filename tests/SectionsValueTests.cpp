@@ -7,6 +7,7 @@
 #include "GoldenFiles.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SectionsValue.h"

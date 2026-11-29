@@ -11,6 +11,8 @@
 // (MidiLinks.h: readMidiLinkParameter()). immer is the model's alone (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
@@ -48,26 +50,58 @@ struct MidiLinksValue
 // order, each property as the MIDI links' code has always read it, a number's text as the song reads one (SongText.h:
 // readValueNumber()): a channel or a number that is absent, or no finite number, reads as 0, one that isn't whole truncated to
 // a whole one; a device's ID as readID() reads one, text or a number; nothing kept within a range here, which the loader does:
-// model/project/internal/Project.h, makeConsistent()). A child of another type is no link, and a property Phazite doesn't
+// model/project/internal/SongLoader.h, makeDocumentConsistent()). A child of another type is no link, and a property Phazite doesn't
 // know no part of one. What the loader's keepOneMidiLinkEach()
 // reads (MidiLinks.h), and the tests.
-MidiLinksValue readMidiLinksValue (const juce::ValueTree& midiLinksElement);
+template <ElementView View>
+MidiLinksValue readMidiLinksValue (const View& midiLinksElement);
+extern template MidiLinksValue readMidiLinksValue (const NodeView&);
+extern template MidiLinksValue readMidiLinksValue (const TreeView&);
+
+inline MidiLinksValue readMidiLinksValue (const juce::ValueTree& midiLinksElement)
+{
+    return readMidiLinksValue (TreeView (midiLinksElement));
+}
 
 // One link read so from its MIDILINK element: for what reads a link's element before the song is made of it (the loader:
-// model/project/internal/Project.h, makeConsistent()).
-MidiLinkEntry readMidiLinkEntry (const juce::ValueTree& midiLinkElement);
+// model/project/internal/SongLoader.h, makeDocumentConsistent()).
+template <ElementView View>
+MidiLinkEntry readMidiLinkEntry (const View& midiLinkElement);
+extern template MidiLinkEntry readMidiLinkEntry (const NodeView&);
+extern template MidiLinkEntry readMidiLinkEntry (const TreeView&);
+
+inline MidiLinkEntry readMidiLinkEntry (const juce::ValueTree& midiLinkElement)
+{
+    return readMidiLinkEntry (TreeView (midiLinkElement));
+}
 
 // The song's links read from a MIDILINKS as the song holds them (a song made of a file's state, SongState.h:
-// readSongTree(); a version's links and a merge's choice, MidiLinksArea.h): each MIDILINK child in the element's
+// readSongElements(); a version's links and a merge's choice, MidiLinksArea.h): each MIDILINK child in the element's
 // order, each number as its description reads it (SongText.h: readValueNumber()), made whole: a link whose channel or number
 // is absent, no finite number, or outside its range (Schema.h: goingOutside(), which brought within it would be another
 // controller) goes, as the loader takes it away; so does one that names no parameter (no device's ID, or an empty text). Of
 // two links of one controller or of one parameter, the first stays (keepOneLinkEach()). A child of another type, and a
 // property Phazite doesn't know, are no part of it.
-MidiLinksValue readHeldMidiLinks (const juce::ValueTree& midiLinksElement);
+template <ElementView View>
+MidiLinksValue readHeldMidiLinks (const View& midiLinksElement);
+extern template MidiLinksValue readHeldMidiLinks (const NodeView&);
+extern template MidiLinksValue readHeldMidiLinks (const TreeView&);
+
+inline MidiLinksValue readHeldMidiLinks (const juce::ValueTree& midiLinksElement)
+{
+    return readHeldMidiLinks (TreeView (midiLinksElement));
+}
 
 // One link read so from its MIDILINK element (readHeldMidiLinks()): none where it is no link the song can hold.
-std::optional<MidiLinkEntry> readHeldMidiLink (const juce::ValueTree& midiLinkElement);
+template <ElementView View>
+std::optional<MidiLinkEntry> readHeldMidiLink (const View& midiLinkElement);
+extern template std::optional<MidiLinkEntry> readHeldMidiLink (const NodeView&);
+extern template std::optional<MidiLinkEntry> readHeldMidiLink (const TreeView&);
+
+inline std::optional<MidiLinkEntry> readHeldMidiLink (const juce::ValueTree& midiLinkElement)
+{
+    return readHeldMidiLink (TreeView (midiLinkElement));
+}
 
 // One link of each controller (its channel and its number) and one of each parameter (its device's ID and its text, as the
 // link holds them): of two, the first in the value's order stays, the other goes. The one rule for both the song's value
@@ -85,4 +119,10 @@ bool holdsOneLinkEach (const MidiLinksValue&);
 // WholeState.h), each so, in their order.
 juce::ValueTree writeMidiLinkElement (const MidiLinkEntry&);
 void writeMidiLinks (const MidiLinksValue&, juce::ValueTree& midiLinksCopy);
+
+// The same into any sink (ElementSink.h), in the MIDILINKS begun last.
+template <ElementSink Sink>
+void writeMidiLinkEntries (Sink&, const MidiLinksValue&);
+extern template void writeMidiLinkEntries (TextSink&, const MidiLinksValue&);
+extern template void writeMidiLinkEntries (TreeSink&, const MidiLinksValue&);
 } // namespace phazite

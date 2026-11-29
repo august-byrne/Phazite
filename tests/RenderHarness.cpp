@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "RenderHarness.h"
 #include "EnginePlayback.h"
+#include "TestSongTrees.h"
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/base/internal/Schema.h"
 #include "model/playback/internal/PlaybackSession.h"

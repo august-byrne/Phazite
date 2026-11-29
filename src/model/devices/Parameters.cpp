@@ -278,8 +278,9 @@ std::optional<FoundParameter> locateParameter (const Song& song, const Parameter
         });
 }
 
-std::optional<FoundParameter> locateParameterIn (const juce::ValueTree& song, const ParameterRef& ref, const SongDevices& devices,
-                                                 const SongTracks& tracks, const std::vector<TrackID>& order, const SongSends& sends)
+std::optional<FoundParameter> locateParameterWith (const ParameterRef& ref, const FindModulatorIn& findModulator,
+                                                   const SongDevices& devices, const SongTracks& tracks, const std::vector<TrackID>& order,
+                                                   const SongSends& sends)
 {
     // A fader's among the tracks given, in their order, then the master's; its channel's VCA from the same.
     const auto onFaderOf = [&tracks, &order] (const ParameterRef& onFader)
@@ -293,8 +294,7 @@ std::optional<FoundParameter> locateParameterIn (const juce::ValueTree& song, co
     // given; and no plug-in's parameter (no instance plays a file's song; its curves and links are kept by the loader as their
     // elements say they are a plug-in's).
     return locate (
-        ref,
-        [&song] (const ParameterRef& modulator) { return readModulatorValueIn (song, ModulatorID::fromRaw (modulator.device.getRaw())); },
+        ref, [&findModulator] (const ParameterRef& modulator) { return findModulator (ModulatorID::fromRaw (modulator.device.getRaw())); },
         [&sends] (DeviceID send) { return sends.find (send) != nullptr; }, [&devices] (DeviceID id) { return devices.find (id); },
         [&devices] (DeviceID chain) { return hasCrossoverIn (devices, chain); }, onFaderOf, [] (const ParameterRef&) { return false; });
 }

@@ -6,6 +6,7 @@
 #include "internal/CurvesArea.h"
 #include "internal/DeviceStoreArea.h"
 #include "internal/DevicesArea.h"
+#include "internal/ElementSink.h"
 #include "internal/MidiLinksArea.h"
 #include "internal/ModulationArea.h"
 #include "internal/Schema.h"
@@ -26,113 +27,7 @@ namespace phazite
 {
 namespace
 {
-    // Whether a child of an element in a copy of the song leads to what an area writes in: each area asked in
-    // turn, a line each (the song's TEMPOMAP, for the tempo map; the song's CHORDLANE, for the chord lane; the song's
-    // MIDILINKS, for the MIDI links; the song's AUTOMATION, for the curves). Never a TRACK: each is written whole where it is
-    // put in its TRACKS or its folder (writeTracksIn()).
-    bool leadsToKept (const juce::ValueTree& parent, const juce::ValueTree& child)
-    {
-        if (leadsToTracks (parent, child)) // the song's TRACKS and MASTER, for the tracks
-            return true;
-
-        if (leadsToTempoMap (parent, child))
-            return true;
-
-        if (leadsToChordLane (parent, child))
-            return true;
-
-        if (leadsToMidiLinks (parent, child))
-            return true;
-
-        if (leadsToCurves (parent, child))
-            return true;
-
-        if (leadsToSections (parent, child)) // the song's SECTIONS, for the sections
-            return true;
-
-        if (leadsToModulation (parent, child)) // the master or a channel's container, for modulation
-            return true;
-
-        if (leadsToDeviceStore (parent, child)) // the master, a channel's devices, a container's chains, a chain's devices: the store
-            return true;
-
-        if (leadsToDevices (parent, child)) // the master, for the devices
-            return true;
-
-        return false;
-    }
-
-    void writeIn (juce::ValueTree element, const SongState& kept);
-
-    // A track of the kept values as a TRACK that holds everything the song holds of it: its own properties first
-    // (TracksValue.h: writeTrackElement()), a folder's tracks in it each written whole the same, in its list's order; then
-    // what the areas keep of it written in around them (writeIn(): its clips first among its children, its devices and
-    // containers after them, before a folder's tracks; its switches and view, its LANES after those; its modulators and
-    // macros; its sends, the last).
-    juce::ValueTree writeTrackWhole (const SongTracks& tracks, const TrackValue& track, const SongState& kept)
-    {
-        auto element = writeTrackElement (track);
-
-        if (const auto* list = tracks.findList (track.id))
-            for (const auto id : *list)
-                if (const auto* inside = tracks.tracks.find (id.getRaw()))
-                    element.appendChild (writeTrackWhole (tracks, *inside, kept), nullptr);
-
-        writeIn (element, kept);
-        return element;
-    }
-
-    // The tracks' part of whole state: a copy's TRACKS given every track of the top list, each written whole, in the list's
-    // order; its MASTER the master's own properties (TracksValue.h: writeMasterInto()), which the other areas' parts then
-    // write after (its mode and view, its devices, its LANES, its modulators). Nothing for another element.
-    void writeTracksIn (juce::ValueTree& element, const SongState& kept)
-    {
-        if (element.hasType (schema::MASTER))
-        {
-            writeMasterInto (element, kept.tracks.master);
-            return;
-        }
-
-        if (! element.hasType (schema::TRACKS))
-            return;
-
-        if (const auto* list = kept.tracks.findList ({}))
-            for (const auto id : *list)
-                if (const auto* track = kept.tracks.tracks.find (id.getRaw()))
-                    element.appendChild (writeTrackWhole (kept.tracks, *track, kept), nullptr);
-    }
-
-    // What the areas keep of a copy's element written in, each area in turn, a line each (the tracks' own fields, first: the
-    // TRACKs of a TRACKS, each whole, and the MASTER's own properties: writeTracksIn(); a track's clips, first among its
-    // elements, in the track's order, each with its notes: ClipsArea.h; the tempo map in the song's TEMPOMAP: TempoMapArea.h;
-    // the chord lane in the song's CHORDLANE: ChordLaneArea.h; the MIDI links in the song's MIDILINKS: MidiLinksArea.h; the
-    // curves in the song's AUTOMATION: CurvesArea.h), each of an element of its own, so that their order is no matter; then
-    // the same of each element in it that leads to what an area keeps, found where the areas' elements are (the song's
-    // element, its MASTER, its devices, its TEMPOMAP, its CHORDLANE, its MIDILINKS, its AUTOMATION).
-    void writeIn (juce::ValueTree element, const SongState& kept)
-    {
-        writeTracksIn (element, kept);
-        writeClipsIn (element, kept);
-        writeDevicesIn (element, kept); // a TRACK's or the MASTER's devices and containers, right after its clips, each with
-                                        // its chains and their devices, so that the parts below write into them: DevicesArea.h
-        writeTempoMapIn (element, kept);
-        writeChordLaneIn (element, kept);
-        writeMidiLinksIn (element, kept);
-        writeCurvesIn (element, kept);
-        writeSectionsIn (element, kept);    // the sections in the song's SECTIONS: SectionsArea.h
-        writeTrackLeavesIn (element, kept); // a TRACK's or the MASTER's switches and view, its LANES after its clips, devices
-                                            // and a folder's tracks, before what the next two add: TracksArea.h
-        writeModulationIn (element, kept);  // a TRACK's, the MASTER's or a CONTAINER's modulators and macros: ModulationArea.h
-        writeSendsIn (element, kept);       // a TRACK's sends, after its modulators and macros (the last of its
-                                            // children): SendsArea.h
-        writeDeviceStoreIn (element, kept); // a plug-in's DEVICE's store (its VALUEs after its other children), a CHAIN's
-                                            // mute and solo, a DEVICE's window's place: DeviceStoreArea.h
-        writeSongOwnIn (element, kept);     // the song's root's own properties and its count of IDs: SongOwnArea.h
-
-        for (auto child : element)
-            if (leadsToKept (element, child))
-                writeIn (child, kept);
-    }
+    using Form = DeviceValue::Form;
 
     // The root's elements in the order the description gives them (Schema.h: those that go in PHAZITE, in the order they are
     // described), made once.
@@ -154,7 +49,7 @@ namespace
 
     // Whether a state's root holds an element of the places the areas write in (SongState.h): its TEMPOMAP, TRACKS and MASTER
     // always; its AUTOMATION, MIDILINKS and SECTIONS while they hold an entry; its CHORDLANE while the lane is placed. None for
-    // the song's own elements (LASTKEY, PIANOROLL, MERGING), which its own writer writes (SongOwnArea.h: writeSongOwnIn()).
+    // the song's own elements (LASTKEY, PIANOROLL, MERGING), which its own writer writes where its values hold them.
     bool holdsPlace (const SongState& state, const juce::Identifier& type)
     {
         if (type == schema::TEMPOMAP || type == schema::TRACKS || type == schema::MASTER)
@@ -175,8 +70,203 @@ namespace
         return false;
     }
 
-    // Whole songs written as trees (writeSongTree()), and those of them on the message thread: countSongTreesWritten().
-    std::atomic<int> treesWritten { 0 }, treesWrittenOnMessageThread { 0 };
+    // Whole songs written as trees (writeSongTree()), and those of them on the message thread; and as text: the counts.
+    std::atomic<int> treesWritten { 0 }, treesWrittenOnMessageThread { 0 }, textsWritten { 0 }, textsWrittenOnMessageThread { 0 };
+
+    template <ElementSink Sink>
+    void writeDeviceItem (Sink& out, const SongState& state, DeviceID id);
+
+    // An owner's modulators and macros (a channel's, a container's), each in its list's order.
+    template <ElementSink Sink>
+    void writeModulatorsOf (Sink& out, const SongState& state, const ModulatorPlace& owner)
+    {
+        if (const auto* list = state.modulation.findList (owner))
+            for (const auto id : *list)
+                if (const auto* value = state.modulation.find (id))
+                    writeModulator (out, *value);
+    }
+
+    // The items of a list of the devices' (a channel's, a container's chains, a chain's devices), each whole.
+    template <ElementSink Sink>
+    void writeDeviceList (Sink& out, const SongState& state, const immer::flex_vector<DeviceID>* list)
+    {
+        if (list != nullptr)
+            for (const auto id : *list)
+                writeDeviceItem (out, state, id);
+    }
+
+    // A DEVICE, CONTAINER or CHAIN of the state whole: its own properties (DevicesValue.h), what the store holds of it as
+    // properties (a plug-in's state, program, format ID and version; a chain's mute and solo: DeviceStoreValue.h) and a device's
+    // window's place; then a device's SOUNDS and VALUES, a plug-in's VALUEs, a container's CHAINs with their DEVICEs and its
+    // MACROs.
+    template <ElementSink Sink>
+    void writeDeviceItem (Sink& out, const SongState& state, DeviceID id)
+    {
+        const auto* value = state.devices.find (id);
+
+        if (value == nullptr)
+            return;
+
+        out.begin (getDeviceElementType (*value));
+        writeDeviceProperties (out, *value);
+
+        if (value->form == Form::chain || value->form == Form::plugin)
+            writeStoreProperties (out, state.deviceStore, id, value->form == Form::chain);
+
+        if (value->form == Form::own || value->form == Form::plugin)
+            if (const auto window = state.devicesOutside.findWindow (id))
+                writeWindowPlace (out, *window);
+
+        writeDeviceSounds (out, *value);
+
+        if (value->form == Form::plugin)
+            writeStoreValues (out, state.deviceStore, id);
+
+        if (value->form == Form::container)
+        {
+            writeDeviceList (out, state, state.devices.chains.find (id.getRaw()));
+            writeModulatorsOf (out, state, { .track = value->place.track, .onMaster = value->place.onMaster, .container = id });
+        }
+        else if (value->form == Form::chain)
+        {
+            writeDeviceList (out, state, state.devices.chainDevices.find (id.getRaw()));
+        }
+
+        out.end();
+    }
+
+    // A TRACK of the state whole: its own properties (TracksValue.h), its switches (TrackSwitchesValue.h) and its view's
+    // (TracksOutside.h); then its clips with their notes, in the track's order (ClipsValue.h); its devices and containers; a
+    // folder's TRACKs, each written the same (where `withTracksInside`); its LANES; its modulators and macros; its sends.
+    template <ElementSink Sink>
+    void writeTrack (Sink& out, const SongState& state, const TrackValue& track, bool withTracksInside = true)
+    {
+        const auto id = track.id.getRaw();
+        const auto& switches = state.trackSwitches;
+        const auto* view = state.tracksOutside.tracks.find (id);
+
+        out.begin (schema::TRACK);
+        writeTrackProperties (out, track);
+
+        if (switches.mutes.find (id) != nullptr || switches.solos.find (id) != nullptr || switches.frozen.find (id) != nullptr
+            || switches.modes.find (id) != nullptr)
+            writeSwitches (out, switches, id, true);
+
+        if (view != nullptr)
+            writeViewProperties (out, *view);
+
+        if (const auto* clips = state.clips.tracks.find (id))
+            for (const auto clip : *clips)
+                if (const auto* value = state.clips.find (clip))
+                    writeClip (out, *value, state.notes.find (clip));
+
+        writeDeviceList (out, state, state.devices.findList (makeChannelPlace (track.id, false)));
+
+        if (const auto* list = withTracksInside ? state.tracks.findList (track.id) : nullptr)
+            for (const auto inside : *list)
+                if (const auto* value = state.tracks.tracks.find (inside.getRaw()))
+                    writeTrack (out, state, *value);
+
+        if (view != nullptr)
+            writeLanes (out, *view);
+
+        writeModulatorsOf (out, state, { .track = track.id });
+
+        if (const auto* sends = state.sends.tracks.find (id))
+            for (const auto send : *sends)
+                if (const auto* value = state.sends.find (send))
+                    writeSend (out, *value);
+
+        out.end();
+    }
+
+    // The MASTER of the state whole: its own properties, its mode and its view's; its devices, its LANES, its modulators.
+    template <ElementSink Sink>
+    void writeMaster (Sink& out, const SongState& state)
+    {
+        out.begin (schema::MASTER);
+        writeTrackProperties (out, state.tracks.master);
+        writeSwitches (out, state.trackSwitches, 0, false);
+        writeViewProperties (out, state.tracksOutside.master);
+        writeDeviceList (out, state, state.devices.findList (makeChannelPlace ({}, true)));
+        writeLanes (out, state.tracksOutside.master);
+        writeModulatorsOf (out, state, { .onMaster = true });
+        out.end();
+    }
+
+    // One of the root's places, where the state holds it: its TEMPOMAP, TRACKS, MASTER, AUTOMATION, MIDILINKS, SECTIONS and
+    // CHORDLANE, each with what its area holds; and the song's own elements (LASTKEY, PIANOROLL, MERGING), where its values
+    // hold them.
+    template <ElementSink Sink>
+    void writeRootPlace (Sink& out, const SongState& state, const juce::Identifier& type)
+    {
+        if (! holdsPlace (state, type))
+        {
+            writeSongOwnElement (out, type, state.songOwn, state.songStanding, state.songOutside);
+            return;
+        }
+
+        if (type == schema::MASTER)
+        {
+            writeMaster (out, state);
+            return;
+        }
+
+        out.begin (type);
+
+        if (type == schema::TEMPOMAP)
+        {
+            writeTempoMapEntries (out, state.tempoMap);
+        }
+        else if (type == schema::TRACKS)
+        {
+            if (const auto* list = state.tracks.findList ({}))
+                for (const auto id : *list)
+                    if (const auto* track = state.tracks.tracks.find (id.getRaw()))
+                        writeTrack (out, state, *track);
+        }
+        else if (type == schema::AUTOMATION)
+        {
+            writeCurveEntries (out, state.curves);
+        }
+        else if (type == schema::MIDILINKS)
+        {
+            writeMidiLinkEntries (out, state.midiLinks);
+        }
+        else if (type == schema::SECTIONS)
+        {
+            writeSectionEntries (out, state.sections);
+        }
+        else if (type == schema::CHORDLANE)
+        {
+            writeChordLaneEntries (out, state.chordLane);
+        }
+
+        out.end();
+    }
+
+    // The song whole, as its file holds it: its root with the song's own properties and its count of IDs (SongOwnValue.h), then
+    // its places in the description's order (getRootOrder()), each where the state holds it.
+    template <ElementSink Sink>
+    void writeSong (Sink& out, const SongState& state)
+    {
+        out.begin (schema::PHAZITE);
+        writeSongOwnProperties (out, state.songOwn, state.songStanding, state.songOutside);
+
+        if (state.nextID != 0)
+            out.set (schema::nextID, (std::int64_t) state.nextID);
+
+        for (const auto& type : getRootOrder())
+            writeRootPlace (out, state, type);
+
+        out.end();
+    }
+
+    // Whether the message thread is the one asking (what the counts tell apart).
+    bool isOnMessageThread()
+    {
+        return juce::MessageManager::existsAndIsCurrentThread();
+    }
 } // namespace
 
 //==============================================================================
@@ -217,40 +307,25 @@ SongState getSongState (const Song& song)
 
 juce::ValueTree writeSongTree (const SongState& state)
 {
-    // The root with the places the state holds, in the description's order; each area's elements written in (writeIn(): the
-    // song's own appends its LASTKEY, PIANOROLL and MERGING); then every child of the root brought to its place in the
-    // description's order, moved where it isn't (nothing allocated).
     ++treesWritten;
 
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (isOnMessageThread())
         ++treesWrittenOnMessageThread;
 
-    juce::ValueTree root (schema::PHAZITE);
-    const auto& order = getRootOrder();
+    TreeSink tree;
+    writeSong (tree, state);
+    return tree.take();
+}
 
-    for (const auto& type : order)
-        if (holdsPlace (state, type))
-            root.appendChild (juce::ValueTree (type), nullptr);
+void writeProjectText (juce::OutputStream& out, const SongState& state)
+{
+    ++textsWritten;
 
-    writeIn (root, state);
-    auto placed = 0;
+    if (isOnMessageThread())
+        ++textsWrittenOnMessageThread;
 
-    for (const auto& type : order)
-    {
-        for (auto i = placed; i < root.getNumChildren(); ++i)
-        {
-            if (root.getChild (i).hasType (type))
-            {
-                if (i != placed)
-                    root.moveChild (i, placed, nullptr);
-
-                ++placed;
-                break;
-            }
-        }
-    }
-
-    return root;
+    TextSink text (out);
+    writeSong (text, state);
 }
 
 juce::ValueTree writeSongPart (const SongState& state, const juce::Identifier& type)
@@ -258,12 +333,18 @@ juce::ValueTree writeSongPart (const SongState& state, const juce::Identifier& t
     if (! holdsPlace (state, type))
         return {};
 
-    juce::ValueTree element (type);
-    writeIn (element, state);
-    return element;
+    TreeSink tree;
+    writeRootPlace (tree, state, type);
+    return tree.take();
 }
 
 SongState readSongTree (const juce::ValueTree& consistent)
+{
+    return readSongElements (TreeView (consistent));
+}
+
+template <ElementView View>
+SongState readSongElements (const View& consistent)
 {
     // Each area's reader, a line each, in the order of the areas, the song's own (with its count of IDs) first: each reads its
     // elements as the song holds them, and changes no tree (none reads another's).
@@ -285,6 +366,9 @@ SongState readSongTree (const juce::ValueTree& consistent)
     return state;
 }
 
+template SongState readSongElements (const NodeView&);
+template SongState readSongElements (const TreeView&);
+
 juce::ValueTree copyWholeClip (const Song& song, ClipID clip)
 {
     const auto* values = song.getValues();
@@ -297,19 +381,33 @@ juce::ValueTree copyWholeClip (const Song& song, ClipID clip)
 
 juce::ValueTree writeDeviceTree (const SongState& state, DeviceID id)
 {
-    // Its element with what it holds (a container's chains, a chain's devices), then what the other areas hold of each written
-    // in (writeIn(): its store's, its window's place, a container's macros), as whole state writes it into a song.
-    auto element = writeDeviceWhole (state.devices, id);
+    // Its element with what it holds and what the other areas hold of each (its store's, its window's place, a container's
+    // macros), as whole state writes it into a song.
+    TreeSink tree;
+    writeDeviceItem (tree, state, id);
+    return tree.take();
+}
 
-    if (element.isValid())
-        writeIn (element, state);
+juce::ValueTree writeTrackTree (const SongState& state, TrackID id)
+{
+    TreeSink tree;
 
-    return element;
+    if (const auto* track = state.tracks.find (id); track != nullptr && track->isMaster())
+        writeMaster (tree, state);
+    else if (track != nullptr)
+        writeTrack (tree, state, *track, false);
+
+    return tree.take();
 }
 
 SongTreesWritten countSongTreesWritten()
 {
     return { .all = treesWritten.load(), .onMessageThread = treesWrittenOnMessageThread.load() };
+}
+
+SongTreesWritten countSongTextsWritten()
+{
+    return { .all = textsWritten.load(), .onMessageThread = textsWrittenOnMessageThread.load() };
 }
 
 namespace

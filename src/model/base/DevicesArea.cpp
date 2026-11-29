@@ -20,23 +20,26 @@ namespace
     using Form = DeviceValue::Form;
     using IDList = immer::flex_vector<DeviceID>;
 
-    bool isFolder (const juce::ValueTree& track)
+    template <ElementView View>
+    bool isFolder (const View& track)
     {
-        return track[schema::trackKind].toString() == schema::trackIsFolder;
+        return track[schema::trackKind].equalsText (schema::trackIsFolder);
     }
 
-    TrackID readTrackID (const juce::ValueTree& track)
+    template <ElementView View>
+    TrackID readTrackID (const View& track)
     {
-        return track.hasType (schema::TRACK) ? TrackID::fromRaw (readID (track[schema::trackID])) : TrackID();
+        return track.hasType (schema::TRACK) ? TrackID::fromRaw (track[schema::trackID].id()) : TrackID();
     }
 
     // Each TRACK of a song's tree in the track list, a folder before the tracks in it, then the MASTER, each with the place
     // of what is on it.
-    void forEachChannel (const juce::ValueTree& song, const std::function<void (const juce::ValueTree&, const DevicePlace&)>& each)
+    template <ElementView View>
+    void forEachChannel (const View& song, const std::function<void (const View&, const DevicePlace&)>& each)
     {
-        const std::function<void (const juce::ValueTree&)> inTracks = [&each, &inTracks] (const juce::ValueTree& parent)
+        const std::function<void (const View&)> inTracks = [&each, &inTracks] (const View& parent)
         {
-            for (const auto& child : parent)
+            for (const auto child : parent)
             {
                 if (! child.hasType (schema::TRACK))
                     continue;
@@ -57,9 +60,10 @@ namespace
     // A channel's element's devices and containers, each container's chains and each chain's devices, read as the song holds
     // them (readHeldDevice()) at their places into a value, in their order, after what it holds: one of an ID it holds
     // already, or that readHeldDevice() reads none of, left out with what it holds.
-    void readChannelInto (const juce::ValueTree& channel, const DevicePlace& place, SongDevices& devices)
+    template <ElementView View>
+    void readChannelInto (const View& channel, const DevicePlace& place, SongDevices& devices)
     {
-        const auto add = [&devices] (const juce::ValueTree& element, const DevicePlace& at)
+        const auto add = [&devices] (const View& element, const DevicePlace& at)
         {
             auto value = readHeldDevice (element, at);
 
@@ -71,7 +75,7 @@ namespace
             return id;
         };
 
-        for (const auto& child : channel)
+        for (const auto child : channel)
         {
             if (! (child.hasType (schema::DEVICE) || child.hasType (schema::CONTAINER)))
                 continue;
@@ -81,13 +85,13 @@ namespace
             if (! id.isValid() || ! child.hasType (schema::CONTAINER))
                 continue;
 
-            for (const auto& chain : child)
+            for (const auto chain : child)
             {
                 if (! chain.hasType (schema::CHAIN))
                     continue;
 
                 if (const auto chainID = add (chain, makeContainerPlace (place, id)); chainID.isValid())
-                    for (const auto& device : chain)
+                    for (const auto device : chain)
                         if (device.hasType (schema::DEVICE))
                             add (device, makeContainerPlace (place, id, chainID));
             }
@@ -217,14 +221,6 @@ namespace
     }
 
     // A channel's list in kept values, none for an element that is no channel (a TRACK by its ID, the MASTER under 0).
-    const IDList* findChannelList (const SongDevices& devices, const juce::ValueTree& element)
-    {
-        if (element.hasType (schema::TRACK))
-            return devices.channels.find (readID (element[schema::trackID]));
-
-        return element.hasType (schema::MASTER) ? devices.channels.find (0) : nullptr;
-    }
-
     // Whether two items, each with what it holds (a container's chains, a chain's devices) and what the store holds of each
     // (DeviceStoreArea.cpp: holdSameDeviceStore()), are the same in two songs' kept values.
     bool holdSameItem (const SongState& keptA, const SongState& keptB, DeviceID id)
@@ -364,20 +360,24 @@ void SongValues::DevicesTeller::valueAreaChanged (const SongDevices& before, con
 }
 
 //==============================================================================
-void readHeldDevicesIn (const juce::ValueTree& song, SongState& into)
+template <ElementView View>
+void readHeldDevicesIn (const View& song, SongState& into)
 {
-    // Every device, container and chain the loader made consistent, each read once as the song holds it, in the elements'
-    // order (each track's, a folder's before the tracks in it, then the master's; each channel's in its order, a container's
-    // chains and a chain's devices in theirs; the first of an ID); what the loader left of each is what the song holds of it
-    // (DevicesValue.h: keepDeviceAsHeld()), so reading it changes nothing of what the file held. What the store holds of each
-    // and a container's macros are no part of a device's value: their areas' (readHeldDeviceStoreIn(), readHeldModulationIn()).
+    // Every device, container and chain the loader made consistent, each read once as the song holds it (DevicesValue.h:
+    // readHeldDevice(), the one rule), in the elements' order (each track's, a folder's before the tracks in it, then the
+    // master's; each channel's in its order, a container's chains and a chain's devices in theirs; the first of an ID). What the
+    // store holds of each and a container's macros are no part of a device's value: their areas' (readHeldDeviceStoreIn(),
+    // readHeldModulationIn()).
     auto held = into.devices;
 
-    forEachChannel (song, [&held] (const juce::ValueTree& channel, const DevicePlace& place) { readChannelInto (channel, place, held); });
+    forEachChannel<View> (song, [&held] (const View& channel, const DevicePlace& place) { readChannelInto (channel, place, held); });
 
     jassert (holdsItsLists (held));
     into.devices = std::move (held);
 }
+
+template void readHeldDevicesIn (const NodeView&, SongState&);
+template void readHeldDevicesIn (const TreeView&, SongState&);
 
 //==============================================================================
 bool SongValues::setDevice (Song& song, DeviceValue value, int index)
@@ -441,49 +441,6 @@ bool SongValues::setAllDevices (Song& song, SongDevices next)
 }
 
 //==============================================================================
-juce::ValueTree writeDeviceWhole (const SongDevices& devices, DeviceID id)
-{
-    const auto* value = devices.find (id);
-
-    if (value == nullptr)
-        return {};
-
-    auto element = writeDeviceElement (*value);
-    const auto* inside = value->form == Form::container ? devices.chains.find (id.getRaw())
-                         : value->form == Form::chain   ? devices.chainDevices.find (id.getRaw())
-                                                        : nullptr;
-
-    if (inside != nullptr)
-        for (const auto each : *inside)
-            if (auto child = writeDeviceWhole (devices, each); child.isValid())
-                element.appendChild (child, nullptr);
-
-    return element;
-}
-
-bool leadsToDevices (const juce::ValueTree& parent, const juce::ValueTree& child)
-{
-    return parent.hasType (schema::PHAZITE) && child.hasType (schema::MASTER);
-}
-
-void writeDevicesIn (juce::ValueTree& element, const SongState& kept)
-{
-    const auto* list = findChannelList (kept.devices, element);
-
-    if (list == nullptr)
-        return;
-
-    // Right after its clips, which the clips' part writes first among its children (ClipsArea.h: writeClipsIn()).
-    auto place = 0;
-
-    while (place < element.getNumChildren() && element.getChild (place).hasType (schema::CLIP))
-        ++place;
-
-    for (const auto id : *list)
-        if (auto child = writeDeviceWhole (kept.devices, id); child.isValid())
-            element.addChild (child, place++, nullptr);
-}
-
 bool holdSameDevices (const SongState& a, const SongState& b)
 {
     return a.devices.isSameAs (b.devices) || a.devices == b.devices;

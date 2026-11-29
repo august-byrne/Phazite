@@ -6,12 +6,16 @@
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/base/WholeFile.h"
+#include "model/base/internal/ElementView.h"
+#include "model/base/internal/Schema.h"
+#include "model/base/internal/XmlReader.h"
 #include "model/transport/internal/Recording.h"
 #include "model/versions/internal/VersionHistory.h"
 
 #include <algorithm>
 #include <atomic>
 #include <map>
+#include <memory>
 #include <set>
 
 namespace phazite
@@ -98,8 +102,11 @@ namespace
                 if (juce::MessageManager::existsAndIsCurrentThread())
                     ++savedFilesReadOnMessageThread;
 
-                const auto xml = juce::XmlDocument::parse (file);
-                saved = { size, modified, xml != nullptr ? findAudioFilePaths (juce::ValueTree::fromXml (*xml)) : juce::StringArray() };
+                // Read by Phazite's reader of XML (XmlReader.h), the paths its elements name looked for in what it read.
+                auto bytes = std::make_shared<juce::MemoryBlock>();
+                const auto read = file.loadFileAsData (*bytes) ? xml::read (std::move (bytes), schema::getNameTable()) : xml::Read();
+                const auto readWhole = read.problem == xml::Problem::none && ! read.document.isEmpty();
+                saved = { size, modified, readWhole ? findAudioFilePaths (NodeView::root (read.document)) : juce::StringArray() };
             }
 
             paths.addArray (saved.paths);

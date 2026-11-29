@@ -5,16 +5,22 @@
 #include "internal/SongOwnValue.h"
 
 #include <algorithm>
+#include <cmath>
+#include <deque>
 #include <functional>
 #include <initializer_list>
 #include <map>
+#include <string>
+#include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace phazite
 {
 namespace
 {
-    std::uint64_t findLargestIn (const juce::ValueTree& tree, std::uint64_t below, bool inUnknown)
+    template <ElementView View>
+    std::uint64_t findLargestIn (const View& tree, std::uint64_t below, bool inUnknown)
     {
         std::uint64_t largest = 0;
 
@@ -22,14 +28,15 @@ namespace
         // from others may have "id" on an element that holds none, or "link" on a note, with any number in it. Inside an
         // element of a type Phazite doesn't know, only below maxCountedID: the loader gives nothing in there anew.
         const auto bound = inUnknown ? std::min (below, schema::maxCountedID) : below;
+        const auto type = tree.getType();
 
         for (const auto* property : { &schema::trackID, &schema::channelFader, &schema::channelVCA, &schema::clipLink })
-            if (const auto* value = tree.getPropertyPointer (*property); value != nullptr && schema::holdsID (tree, *property))
-                if (const auto id = (std::uint64_t) (juce::int64) *value; id < bound)
+            if (const auto value = tree[*property]; ! value.isNone() && schema::holdsID (type, *property))
+                if (const auto id = (std::uint64_t) value.wholeLarge(); id < bound)
                     largest = std::max (largest, id);
 
-        for (const auto& child : tree)
-            largest = std::max (largest, findLargestIn (child, below, inUnknown || ! schema::isKnownType (child.getType())));
+        for (const auto child : tree)
+            largest = std::max (largest, findLargestIn (child, below, inUnknown || ! child.isKnown()));
 
         return largest;
     }
@@ -37,8 +44,17 @@ namespace
 
 std::uint64_t findLargestID (const juce::ValueTree& tree, std::uint64_t below)
 {
-    return findLargestIn (tree, below, ! schema::isKnownType (tree.getType()));
+    return findLargestID (TreeView (tree), below);
 }
+
+template <ElementView View>
+std::uint64_t findLargestID (const View& tree, std::uint64_t below)
+{
+    return findLargestIn (tree, below, ! tree.isKnown());
+}
+
+template std::uint64_t findLargestID (const NodeView&, std::uint64_t);
+template std::uint64_t findLargestID (const TreeView&, std::uint64_t);
 
 bool mustGiveIDsAnew (std::uint64_t largestID, std::uint64_t nextID)
 {
@@ -90,25 +106,9 @@ std::uint64_t Song::makeID()
     return id;
 }
 
-std::uint64_t makeIDIn (juce::ValueTree& song)
-{
-    // From 1, as a song counts (Song::getIDCount()); the count written only where it moves.
-    const auto id = std::max ((std::uint64_t) 1, readNextID (song));
-    jassert (id < schema::maxID);
-    song.setProperty (schema::nextID, (juce::int64) (id + 1), nullptr);
-    return id;
-}
-
 std::uint64_t findNextID (const juce::ValueTree& song)
 {
     return std::max (readNextID (song), findLargestID (song) + 1);
-}
-
-void countIDsIn (juce::ValueTree& song)
-{
-    // As a song counts (countIDs()): from 1, past every ID the tree holds; written only where it moves.
-    if (const auto next = std::max ((std::uint64_t) 1, findNextID (song)); next != readNextID (song))
-        song.setProperty (schema::nextID, (juce::int64) next, nullptr);
 }
 
 std::uint64_t findNextID (const Song& song)
@@ -186,6 +186,11 @@ std::uint64_t readID (const juce::var& value)
     return (std::uint64_t) value.toString().getLargeIntValue();
 }
 
+std::uint64_t readID (const Held& value)
+{
+    return value.id();
+}
+
 juce::var writeIDLike (const juce::var& old, std::uint64_t id)
 {
     // A device named by a lane, a curve or a modulation is text ("1042"); the other IDs are numbers.
@@ -194,6 +199,80 @@ juce::var writeIDLike (const juce::var& old, std::uint64_t id)
 
 namespace schema
 {
+    //==============================================================================
+    // The described names' numbers.
+    namespace
+    {
+        // Each text once, with its Identifier, by its number; made as the descriptions are, read alone after.
+        class Names final : public xml::NameTable
+        {
+        public:
+            xml::NameID number (std::string_view text)
+            {
+                if (const auto found = byText.find (text); found != byText.end())
+                    return found->second;
+
+                jassert (identifiers.size() < xml::unknownName);
+                const auto& kept = texts.emplace_back (text);
+                const auto id = (xml::NameID) identifiers.size();
+                identifiers.emplace_back (juce::String::fromUTF8 (kept.data(), (int) kept.size()));
+                byText.emplace (std::string_view (kept), id);
+                byPointer.emplace (identifiers.back().getCharPointer().getAddress(), id);
+                return id;
+            }
+
+            xml::NameID find (std::string_view text) const noexcept override
+            {
+                const auto found = byText.find (text);
+                return found != byText.end() ? found->second : xml::unknownName;
+            }
+
+            xml::NameID find (const juce::Identifier& name) const noexcept
+            {
+                const auto found = byPointer.find (name.getCharPointer().getAddress());
+                return found != byPointer.end() ? found->second : xml::unknownName;
+            }
+
+            const juce::Identifier& get (xml::NameID id) const noexcept
+            {
+                static const juce::Identifier none;
+                return id < identifiers.size() ? identifiers[id] : none;
+            }
+
+        private:
+            std::deque<std::string> texts; // where the keys point
+            std::deque<juce::Identifier> identifiers;
+            std::unordered_map<std::string_view, xml::NameID> byText;
+            std::unordered_map<const void*, xml::NameID> byPointer;
+        };
+
+        Names& getNames()
+        {
+            static Names names;
+            return names;
+        }
+    } // namespace
+
+    xml::NameID detail::numberName (std::string_view text)
+    {
+        return getNames().number (text);
+    }
+
+    const xml::NameTable& getNameTable()
+    {
+        return getNames();
+    }
+
+    const juce::Identifier& getIdentifier (xml::NameID id)
+    {
+        return getNames().get (id);
+    }
+
+    xml::NameID findNameID (const juce::Identifier& name) noexcept
+    {
+        return name.isValid() ? getNames().find (name) : xml::unknownName;
+    }
+
     //==============================================================================
     // The description as lookups.
     namespace
@@ -328,7 +407,8 @@ namespace schema
             return types;
         }
 
-        bool isItem (const juce::ValueTree& element)
+        template <typename Element>
+        bool isItem (const Element& element)
         {
             return isAmong (element.getType(), getItemTypes());
         }
@@ -450,9 +530,11 @@ namespace schema
             return rows;
         }
 
-        juce::String beatKey (const juce::var& beat)
+        // A beat element's key, of its beat as the readers read it (Held.h: number()), 0 for what is no finite number.
+        juce::String beatKey (const Held& beat)
         {
-            return juce::String ((double) beat, 6);
+            const auto number = beat.number();
+            return getBeatKey (number.has_value() && std::isfinite (*number) ? *number : 0.0);
         }
 
         juce::var toNames (const NameList& list)
@@ -527,12 +609,18 @@ namespace schema
 
     juce::String getElementKey (const juce::ValueTree& element)
     {
+        return getElementKey (TreeView (element));
+    }
+
+    template <ElementView View>
+    juce::String getElementKey (const View& element)
+    {
         if (isItem (element))
-            return element[trackID].toString(); // each kind's ID is named "id"
+            return element[trackID].text(); // each kind's ID is named "id"
 
         for (const auto& key : getKeys())
         {
-            if (! element.hasType (*key.type))
+            if (! element.hasType (key.type->getName()))
                 continue;
 
             if (key.isBeat)
@@ -541,7 +629,7 @@ namespace schema
             juce::StringArray parts;
 
             for (const auto* property : key.properties)
-                parts.add (element[*property].toString());
+                parts.add (element[*property].text());
 
             return parts.joinIntoString ("/");
         }
@@ -550,6 +638,14 @@ namespace schema
             return {};
 
         return element.getType().toString(); // one of its kind in its parent: MASTER, TEMPOMAP, TRACKS, VALUES...
+    }
+
+    template juce::String getElementKey (const NodeView&);
+    template juce::String getElementKey (const TreeView&);
+
+    juce::String getBeatKey (double beat)
+    {
+        return juce::String (juce::exactlyEqual (beat, 0.0) ? 0.0 : beat, 6);
     }
 
     juce::StringArray getKeyProperties (const juce::Identifier& type)
@@ -584,12 +680,22 @@ namespace schema
 
     bool holdsID (const juce::ValueTree& element, const juce::Identifier& property)
     {
-        return isAmong (property, getTables().on (element.getType()).holdingIDs);
+        return holdsID (element.getType(), property);
+    }
+
+    bool holdsID (const juce::Identifier& type, const juce::Identifier& property)
+    {
+        return isAmong (property, getTables().on (type).holdingIDs);
     }
 
     bool namesID (const juce::ValueTree& element, const juce::Identifier& property)
     {
-        return isAmong (property, getTables().on (element.getType()).namingIDs);
+        return namesID (element.getType(), property);
+    }
+
+    bool namesID (const juce::Identifier& type, const juce::Identifier& property)
+    {
+        return isAmong (property, getTables().on (type).namingIDs);
     }
 
     bool isPieceOfItsOwn (const juce::ValueTree& element)

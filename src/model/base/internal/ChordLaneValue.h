@@ -17,6 +17,8 @@
 #pragma once
 
 #include "model/base/Beats.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
 
 #include <juce_core/juce_core.h>
@@ -62,7 +64,7 @@ struct ChordLaneValue
     bool operator== (const ChordLaneValue&) const;
 };
 
-// The song's chord lane read from a CHORDLANE as the song holds one (a song made of a file's state, SongState.h: readSongTree();
+// The song's chord lane read from a CHORDLANE as the song holds one (a song made of a file's state, SongState.h: readSongElements();
 // a version's lane and a merge's choice, ChordLaneArea.h; an invalid tree reads as an empty lane, not placed, a valid one is
 // placed): each kind's children in the element's order, each property as its description reads it (SongText.h: readDescribed()):
 // a start that is absent or no finite number as 0, a length as 4, a degree as 1, an accidental and an inversion as 0, each
@@ -70,7 +72,15 @@ struct ChordLaneValue
 // (as the loader leaves it); a chord's type and a key's scale as their words are written. A child of another type, and a
 // property Phazite doesn't know, are no part of it. Its chords kept apart (keepChordsApart(), below): a file from others may
 // hold chords that overlap, or one without a length (4 beats long, its description's fallback) before another.
-ChordLaneValue readHeldChordLane (const juce::ValueTree& chordLaneElement);
+template <ElementView View>
+ChordLaneValue readHeldChordLane (const View& chordLaneElement);
+extern template ChordLaneValue readHeldChordLane (const NodeView&);
+extern template ChordLaneValue readHeldChordLane (const TreeView&);
+
+inline ChordLaneValue readHeldChordLane (const juce::ValueTree& chordLaneElement)
+{
+    return readHeldChordLane (TreeView (chordLaneElement));
+}
 
 // How near two beats of the lane are that count as one (a millionth of a beat): a chord that reaches past the next one's
 // start by no more than this doesn't overlap it, and one no longer than this has no length. The chord lane's code makes
@@ -96,4 +106,10 @@ bool holdsChordsApart (const ChordLaneValue&);
 // aren't 0; a key change's start, its root where it has one and its scale where it has one (the chord lane's code writes
 // both, always: only a file from others holds a key without them).
 void writeChordLane (const ChordLaneValue&, juce::ValueTree& chordLaneCopy);
+
+// The same into any sink (ElementSink.h), in the CHORDLANE begun last.
+template <ElementSink Sink>
+void writeChordLaneEntries (Sink&, const ChordLaneValue&);
+extern template void writeChordLaneEntries (TextSink&, const ChordLaneValue&);
+extern template void writeChordLaneEntries (TreeSink&, const ChordLaneValue&);
 } // namespace phazite

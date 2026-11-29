@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongPieces.h"
 #include "model/base/Json.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
+#include "model/base/internal/WholeState.h"
+#include "model/base/internal/XmlReader.h"
 #include "model/project/internal/Project.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <algorithm>
 #include <atomic>
+#include <functional>
+#include <memory>
 #include <set>
+#include <string_view>
 #include <utility>
 
 namespace phazite
@@ -236,22 +243,87 @@ namespace
     };
 
     //==============================================================================
+    // Whether a text is a name XML takes, as juce::XmlElement::isValidXmlName() tells it: a letter, "_" or ":" first, then those,
+    // digits, "-", "." and the characters past ASCII XML 1.0 allows in names.
+    bool isNameStart (juce::juce_wchar c) noexcept
+    {
+        return c == ':' || c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= 0xc0 && c <= 0xd6)
+               || (c >= 0xd8 && c <= 0xf6) || (c >= 0xf8 && c <= 0x2ff) || (c >= 0x370 && c <= 0x37d) || (c >= 0x37f && c <= 0x1fff)
+               || (c >= 0x200c && c <= 0x200d) || (c >= 0x2070 && c <= 0x218f) || (c >= 0x2c00 && c <= 0x2fef)
+               || (c >= 0x3001 && c <= 0xd7ff) || (c >= 0xf900 && c <= 0xfdcf) || (c >= 0xfdf0 && c <= 0xfffd)
+               || (c >= 0x10000 && c <= 0xeffff);
+    }
+
+    bool isNameBody (juce::juce_wchar c) noexcept
+    {
+        return isNameStart (c) || c == '-' || c == '.' || (c >= '0' && c <= '9') || c == 0xb7 || (c >= 0x300 && c <= 0x36f)
+               || (c >= 0x203f && c <= 0x2040);
+    }
+
+    bool isValidXmlName (const juce::String& text)
+    {
+        auto p = text.getCharPointer();
+
+        if (p.isEmpty() || ! isNameStart (p.getAndAdvance()))
+            return false;
+
+        while (! p.isEmpty())
+            if (! isNameBody (p.getAndAdvance()))
+                return false;
+
+        return true;
+    }
+
+    // What a reference names, made of what the reference says of it: a stand-in, its type and key alone (for the pieces a piece
+    // names: findReferences()).
+    juce::ValueTree makeStandIn (const juce::XmlElement& reference)
+    {
+        if (! isValidXmlName (reference.getStringAttribute (versions::pieceType)))
+            return {}; // a damaged reference names no type an element can have
+
+        juce::ValueTree standIn (reference.getStringAttribute (versions::pieceType));
+
+        for (const auto& attribute : reference.getAttributeIterator())
+            if (! attribute.name.toString().startsWithChar ('_'))
+                standIn.setProperty (attribute.name, attribute.value, nullptr);
+
+        standIn.setProperty (versions::missing, true, nullptr);
+        return standIn;
+    }
+
+    // A text of the store's own names, as a Document's element or attribute is named by it.
+    std::string_view textOf (const juce::Identifier& name) noexcept
+    {
+        return name.getCharPointer().getAddress();
+    }
+
+    // A piece's elements joined into one Document, each piece read by Phazite's reader of XML (XmlReader.h), its bytes kept by
+    // the Document; a piece's reference in its place made the piece's element (or a run's elements), a _bytes' piece the
+    // property it names, in base 64 (SongText.h: writeBytes()); what can't be read a stand-in (xml::Node::keptOut), listed, or
+    // the whole join fails.
     struct Joiner
     {
         const ReadPiece& read;
         PluginParameterValues* parameters;
         std::vector<MissingPiece>* missing; // given: as much as can be read, with stand-ins for the rest
         bool failed = false;
+        xml::Document joined {};
 
-        std::unique_ptr<juce::XmlElement> parse (const juce::String& name) const
+        std::optional<xml::Read> parse (const juce::String& name) const
         {
-            const auto bytes = read (name);
+            auto bytes = read (name);
+
             // A piece whose bytes are no UTF-8 text is damaged, as one whose text is no XML.
             if (! bytes.has_value()
                 || ! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (bytes->getData()), (int) bytes->getSize()))
-                return nullptr;
+                return std::nullopt;
 
-            return juce::parseXML (bytes->toString());
+            auto piece = xml::read (std::make_shared<const juce::MemoryBlock> (std::move (*bytes)), schema::getNameTable());
+
+            if (piece.problem != xml::Problem::none)
+                return std::nullopt;
+
+            return piece;
         }
 
         // A piece that couldn't be read: listed, or the whole join fails.
@@ -267,156 +339,195 @@ namespace
             missing->push_back ({ path, piece });
         }
 
-        // What a reference names, made of what the reference says of it: a stand-in, its type and key alone.
-        static juce::ValueTree makeStandIn (const juce::XmlElement& reference)
+        // An element joined so far, as a merge's clash names it ("TRACK:12").
+        juce::String describe (std::uint32_t element) const
         {
-            if (! juce::XmlElement::isValidXmlName (reference.getStringAttribute (versions::pieceType)))
-                return {}; // a damaged reference names no type an element can have
-
-            juce::ValueTree standIn (reference.getStringAttribute (versions::pieceType));
-
-            for (const auto& attribute : reference.getAttributeIterator())
-                if (! attribute.name.toString().startsWithChar ('_'))
-                    standIn.setProperty (attribute.name, attribute.value, nullptr);
-
-            standIn.setProperty (versions::missing, true, nullptr);
-            return standIn;
+            const NodeView view (joined, element);
+            return juce::String::fromUTF8 (view.getTypeName().data(), (int) view.getTypeName().size()) + ":" + schema::getElementKey (view);
         }
 
-        void readParameters (const juce::ValueTree& device, const juce::String& name)
+        void markMissing (std::uint32_t element)
         {
-            const auto xml = parse (name);
+            joined.setAttribute (element, xml::unknownName, textOf (versions::missing), Held (true));
+            joined.setFlags (element, xml::Node::keptOut);
+        }
 
-            if (xml == nullptr || parameters == nullptr)
+        // What a reference names, made of what the reference says of it: a stand-in in its place, its type and key alone; its
+        // description (describe()), or that of no element where the reference names no type an element can have.
+        juce::String addStandIn (const NodeView& reference, std::uint32_t parent)
+        {
+            const auto type = reference.find (textOf (versions::pieceType)).text();
+
+            if (! isValidXmlName (type))
+                return ":"; // a damaged reference names no type an element can have
+
+            if (missing == nullptr)
+                return {};
+
+            const auto typeText = joined.keep (type.toStdString());
+            const auto standIn = joined.addElement (parent, schema::getNameTable().find (typeText), typeText);
+
+            for (int i = 0; i < reference.getNumProperties(); ++i)
+                if (const auto name = reference.getPropertyNameText (i); ! name.starts_with ('_'))
+                    joined.addAttribute (standIn, reference.getPropertyNameID (i), name, reference.getProperty (i));
+
+            markMissing (standIn);
+            return describe (standIn);
+        }
+
+        void readParameters (std::uint32_t device, const juce::String& name)
+        {
+            const auto piece = parse (name);
+
+            if (! piece.has_value() || parameters == nullptr)
                 return;
 
-            auto& values = (*parameters)[(std::uint64_t) device[schema::deviceID].toString().getLargeIntValue()];
+            auto& values = (*parameters)[(std::uint64_t) NodeView (joined, device)[schema::deviceID].text().getLargeIntValue()];
 
-            for (const auto* parameter : xml->getChildWithTagNameIterator (versions::PARAMETER.toString()))
-                values.push_back ({ parameter->getStringAttribute (versions::parameterID),
-                                    parameter->getStringAttribute (versions::parameterName),
-                                    readFloat (parameter->getStringAttribute (versions::parameterValue)) });
+            for (const auto parameter : NodeView::root (piece->document))
+                if (parameter.getTypeName() == textOf (versions::PARAMETER))
+                    values.push_back ({ parameter.find (textOf (versions::parameterID)).text(),
+                                        parameter.find (textOf (versions::parameterName)).text(),
+                                        readFloat (parameter.find (textOf (versions::parameterValue)).text()) });
         }
 
-        juce::ValueTree convert (const juce::XmlElement& xml, juce::StringArray path)
+        // A piece's elements from one of them (a run's each), added under an element of the joined one (none: the root): its
+        // bytes kept by the joined Document once, what its reader noted noted there.
+        void convert (const xml::Document& piece, std::uint32_t index, std::uint32_t parent, const juce::StringArray& path)
         {
-            juce::ValueTree tree (xml.getTagName());
+            takeIn (piece);
+            convertElement (piece, index, parent, path);
+        }
 
-            for (const auto& attribute : xml.getAttributeIterator())
-                tree.setProperty (attribute.name, attribute.value, nullptr);
+        void takeIn (const xml::Document& piece)
+        {
+            joined.keepBytesOf (piece);
+            joined.notes.replacedBytes = joined.notes.replacedBytes || piece.notes.replacedBytes;
+            joined.notes.attributeTwice = joined.notes.attributeTwice || piece.notes.attributeTwice;
+            joined.notes.documentType = joined.notes.documentType || piece.notes.documentType;
+        }
 
-            path.add (describe (tree));
+        // An element of a piece's Document, and everything in it, added under an element of the joined one.
+        void convertElement (const xml::Document& piece, std::uint32_t index, std::uint32_t parent, juce::StringArray path)
+        {
+            const NodeView element (piece, index);
+            const auto made = joined.addElement (parent, element.getTypeID(), element.getTypeName());
 
-            for (const auto* child : xml.getChildIterator())
+            for (int i = 0; i < element.getNumProperties(); ++i)
+                joined.addAttribute (made, element.getPropertyNameID (i), element.getPropertyNameText (i), element.getProperty (i));
+
+            path.add (describe (made));
+
+            for (const auto child : element)
             {
-                if (child->isTextElement())
-                    continue; // text between tags, which a piece never holds
+                const auto type = child.getTypeName();
 
-                if (child->getTagName() == versions::BYTES.toString())
+                if (type == textOf (versions::BYTES))
                 {
-                    const auto piece = child->getStringAttribute (versions::bytesHash);
-                    const auto name = child->getStringAttribute (versions::bytesName);
+                    const auto hash = child.find (textOf (versions::bytesHash)).text();
+                    const auto name = child.find (textOf (versions::bytesName)).text();
 
                     // A damaged piece may name no property an element can have (none, or no name XML can write): left out.
-                    if (! juce::XmlElement::isValidXmlName (name))
+                    if (! isValidXmlName (name))
                         continue;
 
-                    if (const auto bytes = read (piece))
+                    if (const auto bytes = read (hash))
                     {
-                        tree.setProperty (name, writeBytes (*bytes), nullptr);
+                        const auto nameText = joined.keep (name.toStdString());
+                        joined.setAttribute (made, schema::getNameTable().find (nameText), nameText,
+                                             Held::ofText (joined.keep (writeBytes (*bytes).toStdString()), false));
                     }
                     else
                     {
-                        lose (path, versions::BYTES.toString() + ":" + child->getStringAttribute (versions::bytesName), piece);
-                        tree.setProperty (versions::missing, true, nullptr);
+                        lose (path, versions::BYTES.toString() + ":" + name, hash);
+                        markMissing (made);
                     }
                 }
-                else if (child->getTagName() == versions::PARAMETERS.toString())
+                else if (type == textOf (versions::PARAMETERS))
                 {
-                    readParameters (tree, child->getStringAttribute (versions::parametersHash));
+                    readParameters (made, child.find (textOf (versions::parametersHash)).text());
                 }
-                else if (child->getTagName() == versions::PIECE.toString())
+                else if (type == textOf (versions::PIECE))
                 {
-                    const auto piece = child->getStringAttribute (versions::pieceHash);
-                    const auto type = child->getStringAttribute (versions::pieceType);
-                    const auto held = parse (piece);
+                    const auto hash = child.find (textOf (versions::pieceHash)).text();
+                    const auto pieceType = child.find (textOf (versions::pieceType)).text();
+                    const auto held = parse (hash);
+                    const auto heldType = held.has_value() ? NodeView::root (held->document).getTypeName() : std::string_view();
 
-                    if (held == nullptr || held->getTagName() != type)
+                    if (! held.has_value() || heldType != std::string_view (pieceType.toRawUTF8()))
                     {
                         // A run lost: the element it is in stands in for itself. Another piece: a stand-in in its place.
-                        if (type == versions::RUN.toString())
+                        if (pieceType == versions::RUN.toString())
                         {
-                            lose (path, type, piece);
-                            tree.setProperty (versions::missing, true, nullptr);
+                            lose (path, pieceType, hash);
+                            markMissing (made);
                         }
                         else
                         {
-                            const auto standIn = makeStandIn (*child);
-                            lose (path, describe (standIn), piece);
-
-                            if (missing != nullptr && standIn.isValid())
-                                tree.appendChild (standIn, nullptr);
+                            lose (path, addStandIn (child, made), hash);
                         }
 
                         continue;
                     }
 
-                    if (type == versions::RUN.toString())
-                        for (const auto* inRun : held->getChildIterator())
-                            tree.appendChild (convert (*inRun, path), nullptr);
+                    if (pieceType == versions::RUN.toString())
+                    {
+                        takeIn (held->document);
+
+                        for (const auto inRun : NodeView::root (held->document))
+                            convertElement (held->document, inRun.getIndex(), made, path);
+                    }
                     else
-                        tree.appendChild (convert (*held, path), nullptr);
+                    {
+                        convert (held->document, held->document.getRoot(), made, path);
+                    }
                 }
-                else if (! child->getTagName().startsWithChar ('_')) // the store's own, which this build doesn't know: left out
+                else if (! type.starts_with ('_')) // the store's own, which this build doesn't know: left out
                 {
-                    tree.appendChild (convert (*child, path), nullptr);
+                    convertElement (piece, child.getIndex(), made, path);
                 }
             }
-
-            return tree;
         }
     };
 
     //==============================================================================
-    // A whole song joined made consistent as a project file is as it opens (Project.h: makeConsistent()), whoever wrote its
-    // pieces, its sound files' paths against the project's folder. A stand-in for what a damaged piece held (Schema.h:
-    // schema::versions::missing), which never reaches the song (ApplySong.h), is kept out of the checks meanwhile, inside an
-    // element of a type they don't know, which they leave as it is, and put back in its place after.
     // Whether a song holds each item's ID once, and each clip each note's, every one of them one the checks keep (above 0,
-    // below 2^62), where the checks look (elements of the types Phazite knows: Schema.h, isKnownType()), and isn't one the
-    // checks give its IDs anew (Schema.h: mustGiveIDsAnew(), the loader's one rule): else they give some anew
-    // (Project.cpp: keepIDs()). What it keeps out of them aside.
-    bool holdsEachIDOnce (const juce::ValueTree& song, const juce::Identifier& keptOut)
+    // below 2^62), where the checks look (elements of the types Phazite knows: Schema.h, isKnownType(); a stand-in left out),
+    // and isn't one the checks give its IDs anew (Schema.h: mustGiveIDsAnew(), the loader's one rule): else they give some
+    // anew (SongLoader.cpp: keepIDs()).
+    bool holdsEachIDOnce (const NodeView& song)
     {
         std::set<std::uint64_t> items;
         auto once = true;
-        const auto take = [&once] (std::set<std::uint64_t>& seen, const juce::var& value)
+        const auto take = [&once] (std::set<std::uint64_t>& seen, const Held& value)
         {
-            const auto id = readID (value);
+            const auto id = value.id();
             once = once && id > 0 && id < schema::maxID && seen.insert (id).second;
         };
 
-        const std::function<void (const juce::ValueTree&)> visit = [&] (const juce::ValueTree& element)
+        const std::function<void (const NodeView&)> visit = [&] (const NodeView& element)
         {
-            for (const auto& child : element)
+            for (const auto child : element)
             {
-                // As the loader walks a song: what it keeps out, and an element of a type Phazite doesn't know, which it keeps
-                // as it is, with everything in it.
-                if (child.hasType (keptOut) || ! schema::isKnownType (child.getType()))
+                // As the loader walks a song: a stand-in, and an element of a type Phazite doesn't know, which it keeps as it
+                // is, with everything in it.
+                if (! child.isKnown())
                     continue;
 
                 if (child.hasType (schema::CLIP))
                 {
                     std::set<std::uint64_t> notes;
 
-                    for (const auto& note : child)
+                    for (const auto note : child)
                         if (note.hasType (schema::NOTE))
                             take (notes, note[schema::noteID]);
                 }
 
+                const auto type = child.getType();
+
                 if (! child.hasType (schema::NOTE))
                     for (const auto* property : { &schema::trackID, &schema::channelFader, &schema::channelVCA })
-                        if (schema::holdsID (child, *property) && (property == &schema::trackID || child.hasProperty (*property)))
+                        if (schema::holdsID (type, *property) && (property == &schema::trackID || child.hasProperty (*property)))
                             take (items, child[*property]);
 
                 visit (child);
@@ -424,61 +535,20 @@ namespace
         };
 
         visit (song);
-        return once && ! mustGiveIDsAnew (song);
+        return once && ! mustGiveIDsAnew (findLargestID (song), song[schema::nextID].id());
     }
 
-    void makeJoinedSongConsistent (juce::ValueTree& song, const juce::File& projectFolder, bool* idsGivenAnew)
+    // Whether a joined song holds a stand-in for what couldn't be read: then it is read in part.
+    bool holdsStandIn (const NodeView& element)
     {
-        if (idsGivenAnew != nullptr)
-            *idsGivenAnew = false;
+        if (element.isKeptOut())
+            return true;
 
-        if (! song.hasType (schema::PHAZITE))
-            return;
+        for (const auto child : element)
+            if (holdsStandIn (child))
+                return true;
 
-        static const juce::Identifier keptOut ("_KEPTOUT");
-        std::vector<juce::ValueTree> wrappers;
-        const std::function<void (juce::ValueTree)> wrap = [&] (juce::ValueTree element)
-        {
-            for (int i = 0; i < element.getNumChildren(); ++i)
-            {
-                auto child = element.getChild (i);
-
-                if (! child.hasProperty (versions::missing))
-                {
-                    wrap (child);
-                    continue;
-                }
-
-                juce::ValueTree wrapper (keptOut);
-                element.removeChild (i, nullptr);
-                wrapper.appendChild (child, nullptr);
-                element.addChild (wrapper, i, nullptr);
-                wrappers.push_back (wrapper);
-            }
-        };
-
-        wrap (song);
-
-        if (idsGivenAnew != nullptr)
-            *idsGivenAnew = ! holdsEachIDOnce (song, keptOut);
-
-        // Read in part, what names an ID it hasn't may name what wasn't read: kept, for the song it is taken into to judge. The
-        // project's file isn't read: the checks take the folder it is in.
-        makeConsistent (song, projectFolder, wrappers.empty() ? ReadAs::whole : ReadAs::inPart);
-
-        for (auto& wrapper : wrappers)
-        {
-            auto parent = wrapper.getParent();
-
-            if (! parent.isValid())
-                continue; // what held it went, it with it
-
-            const auto index = parent.indexOf (wrapper);
-            auto standIn = wrapper.getChild (0);
-            wrapper.removeChild (standIn, nullptr);
-            parent.removeChild (index, nullptr);
-            parent.addChild (standIn, index, nullptr);
-        }
+        return false;
     }
 } // namespace
 
@@ -513,28 +583,95 @@ SongPieces splitSong (const juce::ValueTree& song, const PluginParameterValues& 
     return result;
 }
 
-juce::ValueTree joinSong (const juce::String& name, const ReadPiece& read, PluginParameterValues* parameters,
-                          std::vector<MissingPiece>* missing, const juce::File& projectFolder, bool* idsGivenAnew)
+std::optional<xml::Document> joinSongDocument (const juce::String& name, const ReadPiece& read, PluginParameterValues* parameters,
+                                               std::vector<MissingPiece>* missing)
 {
     Joiner joiner { read, parameters, missing };
-    const auto xml = joiner.parse (name);
+    const auto piece = joiner.parse (name);
 
-    if (xml == nullptr)
+    if (! piece.has_value())
     {
         if (missing != nullptr)
             missing->push_back ({ {}, name });
 
-        return {};
+        return std::nullopt;
     }
 
-    auto tree = joiner.convert (*xml, {});
+    joiner.convert (piece->document, piece->document.getRoot(), xml::Node::none, {});
 
     if (joiner.failed)
+        return std::nullopt;
+
+    return std::move (joiner.joined);
+}
+
+namespace
+{
+    // What no version holds, taken out of a commit's song once the passes made it consistent (loadCommitDocument()).
+    void takeOutWhatIsNoVersions (xml::Document& joined)
+    {
+        auto song = NodeRef::root (joined);
+
+        for (auto child : song)
+            if (child.hasType (schema::MERGING))
+                child.remove();
+
+        song.removeProperty (schema::versionsBranch);
+        song.removeProperty (schema::versionsBase);
+    }
+} // namespace
+
+std::optional<SongState> loadCommitDocument (xml::Document& joined, const juce::File& projectFolder)
+{
+    if (! NodeView::root (joined).hasType (schema::PHAZITE))
+        return std::nullopt;
+
+    makeDocumentConsistent (joined, projectFolder, ReadAs::whole);
+    takeOutWhatIsNoVersions (joined);
+    return readConsistentSong (joined);
+}
+
+juce::ValueTree joinSong (const juce::String& name, const ReadPiece& read, PluginParameterValues* parameters,
+                          std::vector<MissingPiece>* missing, const juce::File& projectFolder, bool* idsGivenAnew, JoinedAs as)
+{
+    if (idsGivenAnew != nullptr)
+        *idsGivenAnew = false;
+
+    auto joined = joinSongDocument (name, read, parameters, missing);
+
+    if (! joined.has_value())
         return {};
 
-    makeExponentsReadable (tree); // before anything reads a number of it, as a project file's (known bug 170)
-    makeJoinedSongConsistent (tree, projectFolder, idsGivenAnew);
-    return tree;
+    const auto root = NodeView::root (*joined);
+
+    // A piece that is no song (a track's, joined alone): its numbers made readable alone, as it is.
+    if (! root.hasType (schema::PHAZITE))
+    {
+        makeExponentsReadable (*joined);
+        TreeSink sink;
+        copyElement (root, sink);
+        return sink.take();
+    }
+
+    if (idsGivenAnew != nullptr)
+        *idsGivenAnew = ! holdsEachIDOnce (root);
+
+    // Read whole, the song as it opens, as the song holds it (SongState.h: writeSongTree()). Read in part, what names an ID it
+    // hasn't may name what wasn't read: kept, for the song it is taken into to judge, its stand-ins in their places, each
+    // element as the passes left it. The project's file isn't read: the checks take the folder it is in.
+    if (! holdsStandIn (root))
+    {
+        const auto state = as == JoinedAs::commit ? loadCommitDocument (*joined, projectFolder) : loadSong (*joined, projectFolder);
+        return state.has_value() ? writeSongTree (*state) : juce::ValueTree();
+    }
+
+    makeDocumentConsistent (*joined, projectFolder, ReadAs::inPart);
+
+    if (as == JoinedAs::commit)
+        takeOutWhatIsNoVersions (*joined);
+    TreeSink sink;
+    copyElement (NodeView::root (*joined), sink);
+    return sink.take();
 }
 
 bool holdsStandIn (const juce::ValueTree& element)
@@ -570,7 +707,7 @@ std::vector<PieceReference> findReferences (const juce::MemoryBlock& piece)
             {
                 const auto type = child->getStringAttribute (versions::pieceType);
                 found.push_back ({ child->getStringAttribute (versions::pieceHash),
-                                   type == versions::RUN.toString() ? type : describe (Joiner::makeStandIn (*child)) });
+                                   type == versions::RUN.toString() ? type : describe (makeStandIn (*child)) });
             }
             else if (child->getTagName() == versions::BYTES.toString())
             {
@@ -604,9 +741,14 @@ juce::ValueTree readElement (const juce::MemoryBlock& block)
     if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (block.getData()), (int) block.getSize()))
         return {};
 
-    if (const auto xml = juce::parseXML (block.toString()))
-        return readTextElement (*xml); // text between its tags left out (SongText.h)
+    // Read by Phazite's reader of XML (XmlReader.h), which leaves out the text between tags.
+    const auto read = xml::read (std::make_shared<const juce::MemoryBlock> (block), schema::getNameTable());
 
-    return {};
+    if (read.problem != xml::Problem::none)
+        return {};
+
+    TreeSink sink;
+    copyElement (NodeView::root (read.document), sink);
+    return sink.take();
 }
 } // namespace phazite

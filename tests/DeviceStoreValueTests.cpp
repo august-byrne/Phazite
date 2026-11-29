@@ -13,6 +13,7 @@
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "devices/eq/Equalizer.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/DeviceStoreValue.h"

@@ -28,12 +28,14 @@
 // and what the song holds of its own (SongOwnValue.h: in three values: SongOwnValue, plain; SongStanding, keyed; SongOutside,
 // outside the history alone), which its getters and setters read and write. All as plain values in Phazite's own types.
 //
-// The values are the song: it holds no juce::ValueTree. The form of a file's song is a tree of elements (Schema.h), which a
-// song is made of once the loader made it consistent (SongState.h: readSongTree(); model/project/internal/Project.h:
-// makeSong()), and which whole state writes from the values where a file's form is needed (SongState.h: writeSongTree();
-// WholeState.h: copyWholeSong()). Each area's value header holds the conversion between its elements and its value, the one
-// place that reads and writes those elements by their names: what a file's song, or any part of one that comes into the song
-// as elements (a version's track, a track pasted), is read into, and what a whole copy of the song is written from.
+// The values are the song: it holds no juce::ValueTree. The form of a file's song is its elements (Schema.h). A song is made
+// of a file's text read by Phazite's reader of XML (XmlReader.h), made consistent by the loader and read by each area's
+// reader (model/project/internal/SongLoader.h: readSongText(), loadSong(); SongState.h: readSongElements()); whole state
+// writes the elements from the values where a file's form is needed, one function for each kind of element, into any sink
+// (SongState.h: writeProjectText(), the file's text, and writeSongTree(), a tree; WholeState.h). Each area's value header
+// holds the conversion between its elements and its value, the one place that reads and writes those elements by their
+// names: what a file's song, or any part of one that comes into the song as elements (a version's track, a track pasted), is
+// read into, and what a whole copy of the song is written from.
 //
 // How to add an area to the song. Each area has its own files, and each list that asks every area asks it in a line of its
 // own; nothing generic joins them (no table, no registration): plain functions, called in a list in a fixed order, which
@@ -42,11 +44,14 @@
 //   1. The value and its conversion: internal/<Area>Value.h, with its .cpp in model/base/ (as TempoMapValue.h). The value's
 //      types, each with isSameAs() (ValueArea.h) and ==; the helpers that alone write it; its invariants as a function the
 //      check calls (TempoMapValue.h: isHeldAsTheSongHoldsIt(); ClipsValue.h: holdsItsLists()); and the conversion of its
-//      elements by name: write<Area>(), and readHeld<Area>(), which reads the elements as the song holds the area (each
-//      number by its description, within its range: SongText.h, readDescribed(); what must hold together kept so, as
-//      ChordLaneValue.h's keepChordsApart()) and is what everything that enters the area reads: the song's making
-//      (readSongTree()), the versions' pass and a merge's choice (step 7). The loader (model/project/internal/Project.h:
-//      makeConsistent()) keeps a file's elements by the same rule, so that a file reads the same read whole or in part. A
+//      elements by name: its writers, a function for each kind of element it writes (TempoMapValue.h:
+//      writeTempoMapEntries()), templated on the sink (ElementSink.h: TextSink, TreeSink) and instantiated for both; and
+//      readHeld<Area>(), templated on the view (ElementView.h: NodeView, TreeView) and instantiated for both, which reads the
+//      elements as the song holds the area (each number by its description, within its range: SongText.h, readDescribed(),
+//      keepRanged(); what must hold together kept so, as ChordLaneValue.h's keepChordsApart()) and is what everything that
+//      enters the area reads: the song's making (readSongElements()), the versions' pass and a merge's choice (step 7). The
+//      loader (model/project/internal/SongLoader.h: makeDocumentConsistent()) keeps a file's elements by the same rule
+//      (keepRanged()), so that a file reads the same read whole or in part. A
 //      reader of elements as they are written, no range kept, only where the loader's checks need one before the tree is
 //      consistent (ModulationValue.h: readModulatorValueIn()). Entries the selection names that have no identity in the file
 //      (an automation point: CurveValues.h, PointValue) get a key in the value, never saved nor compared as content, from a
@@ -122,10 +127,11 @@
 //        the channel it remembers).
 //      - AudioRecorder (model/transport/internal/AudioRecorder.h): the tracks' alone, its inputs brought in line from the
 //        tracks it is handed.
-//   6. The song whole: a member of SongState (SongState.h) and a line of getSongState() and of readSongTree() (its
-//      readHeld<Area>In(), in its area's file); in WholeState.cpp a line of writeIn() (its write<Area>In()) and of
-//      leadsToKept() (its leadsTo<Area>()), its element, where it has one at the song's root, in the root's order, which is
-//      its description's (Schema.h: PHAZITE's elements in the order they are described, which writeSongTree() follows); a
+//   6. The song whole: a member of SongState (SongState.h) and a line of getSongState() and of readSongElements() (its
+//      readHeld<Area>In(), in its area's file); in WholeState.cpp its writers called by the function of the element its
+//      entries go in (writeRootPlace() for its element at the song's root, in the root's order, which is its description's:
+//      Schema.h, PHAZITE's elements in the order they are described; writeTrack(), writeMaster(), writeDeviceItem() for
+//      what a track, the master or a device holds), so that the text and the tree are written by the same code; a
 //      line of holdSameSong() (or of holdSameChannels(), for what a track or a device holds), its holdSame<Area>() declared
 //      with the others in WholeState.h, comparing two states by identity first. An area whose element's presence means
 //      something (the chord lane's CHORDLANE: a song without one takes its keys from the key set last) says it in its value
@@ -133,9 +139,9 @@
 //      and whole state writes as an empty element. An area whose element only holds its entries (the MIDI links' MIDILINKS,
 //      the sections' SECTIONS) has none while it holds none: whole state writes no empty element, and a file's empty one
 //      reads as none. An element that is a place every song has (the tempo map's TEMPOMAP), or one written while the area
-//      holds entries (the curves' AUTOMATION: CurvesArea.h, writeCurvesIn()), is written so by whole state alone. An owner's
-//      entries are written in its element (writeModulationIn(): after its other children but those another area writes
-//      after it, a track's sends). If it holds IDs: findLargestIDIn (const <Area>Value&) (IDsHeld.h) and a line of
+//      holds entries (the curves' AUTOMATION), is written so by whole state alone (WholeState.cpp: holdsPlace()). An owner's
+//      entries are written in its element's function, in the element's order (writeTrack(): its modulators after its other
+//      children but its sends). If it holds IDs: findLargestIDIn (const <Area>Value&) (IDsHeld.h) and a line of
 //      IDsHeld.cpp's findLargestIDHeld() (and of forEachNameableIDHeld() where something can name its entries).
 //   7. The versions: choose<Area>Clash(), declared in model/versions/internal/AreaClashes.h and defined with the area's
 //      model code (as chooseTempoMapClash() in model/transport/Tempo.cpp), a line of chooseInAreas() in
@@ -147,9 +153,10 @@
 //      place (the MIDI links', by a link's controller: ApplySong.cpp, makeMidiLinksLike()).
 //   8. What takes the song or a part of it for another thread or for later takes a state (getSongState()) and writes the
 //      area's elements from it where they are used: the changes' worker (model/versions/ChangesWorker.cpp: take(),
-//      makeSkeleton(), copyTrack(), on the history's thread); the saved copy (model/project/Project.cpp: savedState, written
-//      on the writer's thread with writeSongTree()); the clipboard (model/arrangement/Clipboard.cpp; a part's own whole copy,
-//      as copyWholeClip()); an export (model/project/Export.cpp, DawProject.cpp).
+//      makeSkeleton(), copyTrack(), on the history's thread); a save (model/project/Project.cpp: its text written from the
+//      state with writeProjectText(), on the writer's thread in the background), and the saved copy it keeps (savedState);
+//      the clipboard (model/arrangement/Clipboard.cpp; a part's own whole copy, as copyWholeClip()); an export
+//      (model/project/Export.cpp, DawProject.cpp).
 //   9. What an area must not do: a listener told of an area's change only marks, and reads the song at a later moment
 //      (during an undo the step's areas move back one after another: a listener told by the first may find the second not
 //      back yet); a set equal to what is held makes no undo step; a number an element holds as text is read through
@@ -161,10 +168,11 @@
 //      its whole state, with a branch of its own for a property whole state writes with its default where the element had
 //      none (as the sections' energy).
 //  11. Its tests: its value and conversion, the round trip of every golden project's entries and of damaged ones
-//      (tests/InconsistentProjectTests.cpp), a song with its elements opened through makeSong(), and its state read back from
-//      its own file's form (SongCheck.cpp: findReopenedProblems()); its listener's case (as tests/SongValuesTempoTests.cpp's:
-//      each edit tells once, its Undo and its Redo too; where it counts the version history's song changes for an edit that
-//      makes an ID, it counts the count of IDs moving on, Song::makeID(), in the step alone, never in its Undo or its Redo);
+//      (tests/InconsistentProjectTests.cpp), a song with its elements opened as a project opens (SongLoader.h:
+//      readSongText()), and its state read back from its own file's text (SongCheck.cpp: findReopenedProblems()); its
+//      listener's case (as tests/SongValuesTempoTests.cpp's: each edit tells once, its Undo and its Redo too; where it counts
+//      the version history's song changes for an edit that makes an ID, it counts the count of IDs moving on, Song::makeID(),
+//      in the step alone, never in its Undo or its Redo);
 //      its writers, through the setter, and the versions' pass and clash (step 7); Undo and Redo (UndoCheck), the unsaved
 //      check agreeing with the whole comparison (tests/SavedCopyTests.cpp), and a speed gate (tests/PerformanceGateTests.cpp)
 //      where a reader is on a per-frame path.
