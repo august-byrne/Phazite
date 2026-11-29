@@ -27,11 +27,6 @@ namespace
     // A modulator's kind, in ModulatorType's order (model/modulation/ModulationValues.h), the type names' order too.
     static_assert (std::size (schema::preset::modulatorTypeNames) == 6, "a modulator's kinds are the six type names'");
 
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
-    }
-
     std::optional<devices::ModulatorKind> findKind (const juce::String& name)
     {
         for (size_t i = 0; i < std::size (schema::preset::modulatorTypeNames); ++i)
