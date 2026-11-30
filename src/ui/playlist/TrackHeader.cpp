@@ -237,8 +237,7 @@ void TrackHeader::paint (juce::Graphics& g)
             kindIconColour = ink;
         }
 
-        kindIcon->drawWithin (g, kindIconArea.toFloat().withSizeKeepingCentre (kindIconSize, kindIconSize),
-                              juce::RectanglePlacement::centred, 1.0f);
+        drawIconWithin (g, *kindIcon, kindIconArea.toFloat().withSizeKeepingCentre (kindIconSize, kindIconSize));
     }
 
     // Right of the strips, so that the folders' rails and the track's own color run on into the rows below.

@@ -14,7 +14,7 @@ File names ending in `.*` stand for a header and its `.cpp`.
 |---|---|
 | `LookAndFeel.*` | `ui::LookAndFeel`, and `ui::setThemeColour()` and `ui::refreshTheme()`, which set the palette's colours again on a theme switch. |
 | `DesignTokens.h` | The design tokens: colours, text sizes, spacing. Read with `ui::getPalette (component)`. |
-| `Icons.*` | The icons (`ui::Icon`, shown with `ui::IconButton`) and Phazite's logo, its own drawing in its own colours (`createLogo()`). The icons are Lucide's (ISC; `resources/icons/lucide/LICENSE`). |
+| `Icons.*` | The icons (`ui::Icon`, shown with `ui::IconButton` or drawn with `ui::drawIconWithin()`: by their design frames, their lines one weight at every size) and Phazite's logo, its own drawing in its own colours (`createLogo()`). The icons are Lucide's (ISC; `resources/icons/lucide/LICENSE`). |
 | `Popups.*` | What pops up over the window: menus, tooltips and the pickers. Inside the main window they show on frosted glass, blurred by Phazite itself; elsewhere they are solid. `getContextMenuOptions()` places a right-click's menu at the pointer (a button's menu hangs from its button). |
 
 The dark and light themes are VS Code's 2026 Dark and Light, and the sizes those of its Modern UI, under its MIT notice;

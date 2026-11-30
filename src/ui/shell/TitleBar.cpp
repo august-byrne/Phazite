@@ -65,7 +65,7 @@ struct TitleBar::SearchBox : public juce::Button
                 iconColour = colour;
             }
 
-            icon->drawWithin (g, content.removeFromLeft (Shell::searchIconSize).toFloat(), juce::RectanglePlacement::centred, 1.0f);
+            drawIconWithin (g, *icon, content.removeFromLeft (Shell::searchIconSize).toFloat());
         }
 
         if (showsText)
@@ -123,8 +123,9 @@ struct TitleBar::WindowButton : public juce::Button
                 iconColour = colour;
             }
 
-            icon->drawWithin (g, getLocalBounds().toFloat().withSizeKeepingCentre (Shell::windowGlyphSize, Shell::windowGlyphSize),
-                              juce::RectanglePlacement::centred, 1.0f);
+            // Each glyph as big as Windows draws its own, whatever its drawing's size beside the others.
+            drawIconWithin (g, *icon, getLocalBounds().toFloat().withSizeKeepingCentre (Shell::windowGlyphSize, Shell::windowGlyphSize),
+                            IconFit::drawing);
         }
     }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Phazite's icons: line drawings from Lucide (ISC licence; a few, from Feather, MIT; see
-// resources/icons/lucide/LICENSE), compiled into the app. They take any color, so they follow the theme.
+// resources/icons/lucide/LICENSE), compiled into the app. They take any color, so they follow the theme, and are drawn
+// by their design frames with lines of one weight at every size (drawIconWithin()).
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -84,8 +85,22 @@ enum class Icon
 };
 
 // The icon, drawn in black (IconButton recolors it), or nullptr if it couldn't be read. A filled icon has its shape
-// filled as well as outlined, such as a favorite's star.
+// filled as well as outlined, such as a favorite's star. Draw it with drawIconWithin(), not with JUCE's drawWithin(),
+// which stretches what an icon draws to its area: a chevron as big as a folder, its lines thicker with it.
 std::unique_ptr<juce::Drawable> createIcon (Icon, bool filled = false);
+
+// How an icon fits the area it is drawn in.
+enum class IconFit
+{
+    frame,  // by the frame its designer drew it in, so that a small shape, a chevron, stays small beside a full one
+    drawing // what it draws fills the area: for a glyph a place sizes itself, as the window's buttons do theirs
+};
+
+// Draws an icon (createIcon()'s) in the middle of an area, its lines iconLineWeight thick at whatever size that makes
+// it. By its frame, an icon fills the area as far as Lucide's drawings fill their frames: a full one reaches the area's
+// edges at 16 pixels, and comes within a part of a pixel of them at other sizes, where its lines aren't Lucide's 2 units
+// thick. Message thread; it sets the lines' thickness on the icon, which keeps it until it is drawn at another size.
+void drawIconWithin (juce::Graphics&, juce::Drawable& icon, juce::Rectangle<float> area, IconFit = IconFit::frame, float opacity = 1.0f);
 
 // Phazite's logo (resources/logo/phazite.svg), its own drawing in its own colours, which the theme doesn't tint: the title
 // bar's, and the window's icon where the system takes it from the window (Linux). Nullptr if it couldn't be read.
@@ -99,7 +114,7 @@ class TintedIcon
 {
 public:
     explicit TintedIcon (Icon);
-    void draw (juce::Graphics&, juce::Rectangle<float> area, juce::Colour);
+    void draw (juce::Graphics&, juce::Rectangle<float> area, juce::Colour, IconFit = IconFit::frame);
 
 private:
     std::unique_ptr<juce::Drawable> drawable;

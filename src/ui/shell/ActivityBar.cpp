@@ -52,7 +52,7 @@ namespace
                 drawnIn = colour;
             }
 
-            drawable->drawWithin (g, area, juce::RectanglePlacement::centred, 1.0f);
+            drawIconWithin (g, *drawable, area);
         }
 
         return area;

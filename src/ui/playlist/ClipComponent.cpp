@@ -344,7 +344,7 @@ void ClipComponent::paintTags (juce::Graphics& g, juce::Rectangle<int> shape)
         for (auto* mark : marks)
         {
             const auto slot = box.removeFromLeft (iconSize);
-            mark->drawWithin (g, slot.withSizeKeepingCentre (iconSize, iconSize), juce::RectanglePlacement::centred, 1.0f);
+            drawIconWithin (g, *mark, slot.withSizeKeepingCentre (iconSize, iconSize));
             box.removeFromLeft (iconGap);
         }
 

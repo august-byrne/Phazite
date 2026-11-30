@@ -378,6 +378,16 @@ the [changelog](changelog.md).
 | T13 | With the inspector closed, drag a rubber band over notes, then open the inspector; with the Devices view's tab behind another, hold Down in the playlist, then click its tab | It shows "N notes" for the last selection; the last track's instrument, scrolled to it | |
 | T14 | Edit with the browser in the left panel, then open Versions | The changes are listed, and the bar's badge counted all along | |
 
+## The icons' sizes and lines (2026-11-30)
+
+Each icon is drawn by its design frame, its lines one weight at every size ([design/window.md](design/window.md)).
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| IC1 | Look over the window at 100 % and at 150 %: the activity bar, the tools' rows, the browser's chevrons, the lower panel's corner buttons | Every icon's lines look as heavy as the next one's; the chevrons, the plus and the crosses are smaller than the folders and tools beside them, and none is too small to see | |
+| IC2 | The arrow on the grid's button in an editor's tools; a clip's tags (the link on an alias, the metronome on a clip that follows the tempo) | The arrow is easy to see, and the tags' marks read, their lines not run together | |
+| IC3 | The window's own buttons (Minimise, Maximise or Restore, Close) and the cross on a set filter chip in the browser | Each glyph is as big as it was, and as heavy as the others | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

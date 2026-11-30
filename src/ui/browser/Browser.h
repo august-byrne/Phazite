@@ -213,8 +213,9 @@ private:
     bool trackDropping = false;         // a track dragged over it, to save as a preset
     const void* justSelected = nullptr; // the row the click being handled selected, if it did
 
-    // Icons are drawn often, so each is read once for each color it is drawn in.
-    std::map<std::tuple<Icon, bool, juce::uint32>, std::unique_ptr<juce::Drawable>> icons;
+    // Icons are drawn often, so each is read once for each color and size (in whole pixels) it is drawn in: one drawn at
+    // two sizes in turn would have its lines made again at each (ui::drawIconWithin()).
+    std::map<std::tuple<Icon, bool, juce::uint32, int>, std::unique_ptr<juce::Drawable>> icons;
     void drawIcon (juce::Graphics&, Icon, juce::Rectangle<float>, juce::Colour, bool filled = false);
 
     // The places at the top of the tree, as the filters leave them: with none set, at once; with some, listed in the

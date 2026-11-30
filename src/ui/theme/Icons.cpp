@@ -4,8 +4,10 @@
 
 #include <PhaziteData.h>
 
+#include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace phazite::ui
@@ -63,7 +65,7 @@ namespace
             case Icon::erase:
                 return "eraser.svg";
             case Icon::select:
-                return "square-dashed-mouse-pointer.svg";
+                return "square-dashed.svg";
             case Icon::zoom:
                 return "zoom-in.svg";
             case Icon::follow:
@@ -234,12 +236,115 @@ juce::Image createLogoImage (int size)
 }
 
 //==============================================================================
+namespace
+{
+    // Lucide draws every icon in a frame of 24 units and keeps it a unit inside the frame's edges, so the frame less
+    // that padding is what a full-size icon fills.
+    constexpr float framePadding = 1.0f;
+
+    // Each path of an icon, as JUCE reads an SVG: paths, in groups. The functions below take the paths and their groups
+    // as Lucide's are, in the frame's own units: none scaled by a transform of its own.
+    template <typename Function>
+    void forEachPath (juce::Drawable& drawable, Function&& function)
+    {
+        if (auto* group = dynamic_cast<juce::DrawableComposite*> (&drawable))
+        {
+            for (int i = 0; i < group->getNumChildren(); ++i)
+                forEachPath (group->getChild (i), function);
+        }
+        else if (auto* path = dynamic_cast<juce::DrawablePath*> (&drawable))
+        {
+            function (*path);
+        }
+    }
+
+    // The icon's lines made so thick, in its drawing's units; those that are so already stay as they are, so an icon
+    // drawn again at the size it was drawn at last costs nothing here.
+    void setLineThickness (juce::Drawable& icon, float thickness)
+    {
+        forEachPath (icon,
+                     [thickness] (juce::DrawablePath& path)
+                     {
+                         const auto now = path.getStrokeType().getStrokeThickness();
+
+                         if (now > 0.0f && ! juce::approximatelyEqual (now, thickness, juce::absoluteTolerance (0.001f)))
+                             path.setStrokeThickness (thickness);
+                     });
+    }
+
+    // The box around the middles of an icon's lines and around what it fills, or nothing if it draws nothing. A line
+    // straight across or down has a box with no height or width, which a union of rectangles would leave out.
+    std::optional<juce::Rectangle<float>> getLinesBox (juce::Drawable& icon)
+    {
+        std::optional<juce::Rectangle<float>> all;
+
+        forEachPath (icon,
+                     [&all] (juce::DrawablePath& path)
+                     {
+                         if (path.getPath().isEmpty())
+                             return;
+
+                         const auto box = path.getPath().getBoundsTransformed (path.getDrawableTransform());
+                         all = all.has_value() ? juce::Rectangle<float>::leftTopRightBottom (juce::jmin (all->getX(), box.getX()),
+                                                                                             juce::jmin (all->getY(), box.getY()),
+                                                                                             juce::jmax (all->getRight(), box.getRight()),
+                                                                                             juce::jmax (all->getBottom(), box.getBottom()))
+                                               : box;
+                     });
+
+        return all;
+    }
+} // namespace
+
+void drawIconWithin (juce::Graphics& g, juce::Drawable& icon, juce::Rectangle<float> area, IconFit fit, float opacity)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    if (area.isEmpty())
+        return;
+
+    if (fit == IconFit::frame)
+    {
+        // The frame is the SVG's own (JUCE gives a parsed SVG's as its content bounds).
+        const auto frame = icon.getContentBounds().reduced (framePadding);
+
+        if (frame.isEmpty())
+            return;
+
+        const auto scale = juce::jmin (area.getWidth() / frame.getWidth(), area.getHeight() / frame.getHeight());
+        setLineThickness (icon, iconLineWeight / scale);
+        icon.draw (g, opacity, juce::RectanglePlacement (juce::RectanglePlacement::centred).getTransformToFit (frame, area));
+        return;
+    }
+
+    // What it draws fills the area: its lines' outer edges, which are half a line outside their middles, reach the
+    // area's, in the direction that fills first.
+    const auto lines = getLinesBox (icon);
+
+    if (! lines.has_value())
+        return;
+
+    const auto scaleAlong = [] (float room, float length) { return length > 0.0f ? room / length : std::numeric_limits<float>::max(); };
+    const auto scale = juce::jmin (scaleAlong (area.getWidth() - iconLineWeight, lines->getWidth()),
+                                   scaleAlong (area.getHeight() - iconLineWeight, lines->getHeight()));
+
+    if (scale <= 0.0f || scale >= std::numeric_limits<float>::max())
+        return;
+
+    setLineThickness (icon, iconLineWeight / scale);
+    icon.draw (g, opacity,
+               juce::AffineTransform::translation (-lines->getCentreX(), -lines->getCentreY())
+                   .scaled (scale)
+                   .translated (area.getCentreX(), area.getCentreY()));
+}
+
+//==============================================================================
 TintedIcon::TintedIcon (Icon icon)
     : drawable (createIcon (icon))
 {
 }
 
-void TintedIcon::draw (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour newColour)
+void TintedIcon::draw (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour newColour, IconFit fit)
 {
     if (drawable == nullptr)
         return;
@@ -250,7 +355,7 @@ void TintedIcon::draw (juce::Graphics& g, juce::Rectangle<float> area, juce::Col
         colour = newColour;
     }
 
-    drawable->drawWithin (g, area, juce::RectanglePlacement::centred, 1.0f);
+    drawIconWithin (g, *drawable, area, fit);
 }
 
 //==============================================================================
@@ -366,8 +471,7 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
             drawableColour = colour;
         }
 
-        drawable->drawWithin (g, content.removeFromLeft (iconSize).withSizeKeepingCentre (iconSize, iconSize),
-                              juce::RectanglePlacement::centred, 1.0f);
+        drawIconWithin (g, *drawable, content.removeFromLeft (iconSize).withSizeKeepingCentre (iconSize, iconSize));
     }
 
     if (label.isNotEmpty())

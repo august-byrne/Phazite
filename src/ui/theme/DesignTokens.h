@@ -210,6 +210,11 @@ namespace Space
 
 inline constexpr int controlHeight = 28;
 
+// How thick an icon's lines are, in pixels, at whatever size it is drawn (ui::drawIconWithin()): 1.45, what a full-size
+// icon's lines have in a 16-pixel box as Lucide draws them (2 of the 22 units its drawings take), so that the activity
+// bar's big icons, a tool's and a clip tag's small ones weigh the same.
+inline constexpr float iconLineWeight = 2.0f * 16.0f / 22.0f;
+
 // What an empty view says in its middle, as the playlist does while the song has no tracks: no wider than a paragraph
 // reads easily.
 inline constexpr int emptyHintWidth = 400;
@@ -322,8 +327,8 @@ namespace ToolRowTint
     inline constexpr int divider = 1, dividerInset = Space::s;
 } // namespace ToolRowTint
 
-// The grid's button in an editor's row (ui/timeline/TimelineEditor.h: GridButton): its menu's arrow, so big, so far from its
-// text.
+// The grid's button in an editor's row (ui/timeline/TimelineEditor.h: GridButton): its menu's arrow, in a frame so big
+// (ui::drawIconWithin()), so far from its text.
 namespace GridButtonTint
 {
     inline constexpr float arrowSize = 12.0f;

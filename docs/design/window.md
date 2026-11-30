@@ -385,7 +385,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   out 1.5 seconds after the pointer leaves. An editor that scrolls itself does not show it. Faded out, it still takes
   clicks. Time lines scroll by their overviews ([playlist.md](playlist.md#grid-zoom-and-scrolling)).
 - **Icons:** Lucide's line icons (ISC licence), drawn in the theme's colours, with Phazite's own drawn to match. Only
-  the icons in use are copied in.
+  the icons in use are copied in. Each is drawn by the frame its designer drew it in, so that a small shape, a chevron,
+  stays small beside a full one, and its lines are 1.45 px thick at whatever size it is drawn
+  (`ui::drawIconWithin()`). The window's own buttons and a filter chip's cross, which size a glyph themselves, fill
+  their boxes instead.
 - **Logo:** Phazite's own drawing, a hexagonal frame shaded as three faces of a cube around a smaller cube. It keeps
   its colours in every theme. It is the app's icon, the helper program's icon, and sits at the title bar's left end.
 - **Startup sound:** a short synthesized blip with echoes, about a second and a half, made as it plays (no sound files

@@ -2704,7 +2704,7 @@ std::optional<LibraryItem> Browser::getSelectedItem() const
 
 void Browser::drawIcon (juce::Graphics& g, Icon icon, juce::Rectangle<float> area, juce::Colour colour, bool filled)
 {
-    auto& drawable = icons[{ icon, filled, colour.getARGB() }];
+    auto& drawable = icons[{ icon, filled, colour.getARGB(), juce::roundToInt (juce::jmin (area.getWidth(), area.getHeight())) }];
 
     if (drawable == nullptr)
     {
@@ -2716,7 +2716,7 @@ void Browser::drawIcon (juce::Graphics& g, Icon icon, juce::Rectangle<float> are
         drawable->replaceColour (juce::Colours::black, colour);
     }
 
-    drawable->drawWithin (g, area, juce::RectanglePlacement::centred, 1.0f);
+    drawIconWithin (g, *drawable, area);
 }
 
 void Browser::paint (juce::Graphics& g)

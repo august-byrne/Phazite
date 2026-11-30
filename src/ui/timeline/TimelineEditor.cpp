@@ -251,7 +251,7 @@ void GridButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
             arrowColour = colour;
         }
 
-        arrow->drawWithin (g, arrowArea, juce::RectanglePlacement::centred, 1.0f);
+        drawIconWithin (g, *arrow, arrowArea);
     }
 }
 

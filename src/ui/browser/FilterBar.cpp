@@ -158,7 +158,9 @@ public:
         {
             const auto iconArea = inside.removeFromRight (FilterChipTint::iconSize).toFloat();
             inside.removeFromRight (FilterChipTint::gap);
-            cross.draw (g, iconArea.withSizeKeepingCentre ((float) FilterChipTint::iconSize, (float) FilterChipTint::iconSize), ink);
+            // The cross as big as its slot, which the chip is laid out around.
+            cross.draw (g, iconArea.withSizeKeepingCentre ((float) FilterChipTint::iconSize, (float) FilterChipTint::iconSize), ink,
+                        IconFit::drawing);
         }
 
         g.setColour (ink);
