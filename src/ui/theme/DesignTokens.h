@@ -243,7 +243,7 @@ namespace ScrollTint
 } // namespace ScrollTint
 
 // The overview of the whole time line along the playlist's and the piano roll's time bars (ui/timeline/TimelineOverview.cpp:
-// TimelineEditor::Overview): its marks, the clips or the notes, this opaque, muted ones this, under the see-through thumb of
+// TimelineOverview): its marks, the clips or the notes, this opaque, muted ones this, under the see-through thumb of
 // the part in view, in the text colour this opaque, brighter under the pointer, and its edge (stronger since 2026-11-07, the
 // owner: it "could also do to be a bit more visible").
 namespace OverviewTint

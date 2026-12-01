@@ -548,10 +548,10 @@ TEST_CASE ("The audio clip editor asks for its content again as its clip stops s
     EditorScreen screen;
     screen.editor.showClip (screen.vocal);
     phazite::test::dispatchPendingMessages();
-    const auto asks = screen.editor.getContentAsks();
+    const auto asks = screen.editor.getKeptSong().getContentAsks();
     screen.editor.showClip ({});
     phazite::test::dispatchPendingMessages();
-    CHECK (screen.editor.getContentAsks() > asks);
+    CHECK (screen.editor.getKeptSong().getContentAsks() > asks);
 }
 
 TEST_CASE ("A field dragged in the audio clip editor reads the clip once for each step, not again as the step's change is told")

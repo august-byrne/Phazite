@@ -5,6 +5,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 namespace phazite::ui
@@ -105,7 +106,7 @@ void MixerView::rebuild()
 
     // The strips of channels that are still there are kept, where their channels are now (layOutStrips()); those of deleted
     // ones go.
-    std::erase_if (strips, [this] (const std::unique_ptr<ChannelStrip>& strip) { return ! channelIndex.contains (strip->getTrack()); });
+    strips.dropIf ([this] (TrackID track, const ChannelStrip&) { return ! channelIndex.contains (track); });
     updateSelection();
     resized();
 
@@ -143,8 +144,8 @@ void MixerView::updateSelection()
         }
     }
 
-    for (const auto& strip : strips)
-        showSelectionOn (*strip);
+    for (auto [track, strip] : strips)
+        showSelectionOn (strip);
 }
 
 void MixerView::showSelectionOn (ChannelStrip& strip) const
@@ -184,47 +185,31 @@ void MixerView::layOutStrips()
     // A jump (a scroll bar's thumb dragged far) makes and deletes at most what part of a frame can bear, the rest a turn of the
     // message loop later, and so on, so that it never stalls a frame; two strips at least each time, as a step of a scroll
     // brings into view and takes out of it.
-    const auto until = juce::Time::getMillisecondCounterHiRes() + makingBudgetMs;
-    auto done = 0;
-    auto left = false;
-    const auto mayDoMore = [&]
-    {
-        if (done++ < 2 || juce::Time::getMillisecondCounterHiRes() < until)
-            return true;
-
-        left = true;
-        return false;
-    };
+    // Deleting a strip takes about as long as making one, so both count against the budget, the drops first.
+    MakingBudget budget (makingBudgetMs, 2);
 
     // The strips of channels that left go, but not while they are in use: one with the keyboard focus (a value being typed),
     // or the mouse pressed on it (a fader dragged while the mixer scrolls). Out of view, one left for later shows nothing.
     const auto inRange = [first, last] (int index) { return index >= first && index <= last; };
-    std::erase_if (strips,
-                   [&] (const std::unique_ptr<ChannelStrip>& strip)
-                   {
-                       return ! inRange (channelIndex.at (strip->getTrack())) && ! strip->hasKeyboardFocus (true)
-                              && ! strip->isMouseButtonDown (true) && mayDoMore();
-                   });
+    strips.dropUnwanted ([&] (TrackID track) { return inRange (channelIndex.at (track)); }, [&] (TrackID, const ChannelStrip& strip)
+                         { return strip.hasKeyboardFocus (true) || strip.isMouseButtonDown (true) || ! budget.allowsOneMore(); });
 
     // A strip made as its channel comes into view shows it as it is, and nothing of another.
-
     for (auto i = first; i >= 0 && i <= last; ++i)
     {
         const auto id = channels[(size_t) i];
-
-        if (std::none_of (strips.begin(), strips.end(), [id] (const std::unique_ptr<ChannelStrip>& s) { return s->getTrack() == id; }))
-        {
-            if (! mayDoMore())
-                continue;
-
-            auto& strip = *strips.emplace_back (std::make_unique<ChannelStrip> (commands, context, id));
-            strip.onFocusedByKeys = [this, id] { showWhole (id); };
-            showSelectionOn (strip);
-            stripHolder.addAndMakeVisible (strip);
-        }
+        strips.keepOrMake (id, budget,
+                           [&]
+                           {
+                               auto strip = std::make_unique<ChannelStrip> (commands, context, id);
+                               strip->onFocusedByKeys = [this, id] { showWhole (id); };
+                               showSelectionOn (*strip);
+                               stripHolder.addAndMakeVisible (*strip);
+                               return strip;
+                           });
     }
 
-    if (left && ! std::exchange (restPosted, true))
+    if (budget.leftSome() && ! std::exchange (restPosted, true))
     {
         juce::MessageManager::callAsync (
             [safe = juce::Component::SafePointer<MixerView> (this)]
@@ -239,8 +224,8 @@ void MixerView::layOutStrips()
 
     const auto height = stripHolder.getHeight();
 
-    for (const auto& strip : strips)
-        strip->setBounds (getChannelX (channelIndex.at (strip->getTrack())), 0, ChannelStrip::width, height);
+    for (auto [track, strip] : strips)
+        strip.setBounds (getChannelX (channelIndex.at (track)), 0, ChannelStrip::width, height);
 
     // What a screen reader hears of the channels' view: how many there are, and which have strips.
     const auto shown = channels.empty()

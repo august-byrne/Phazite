@@ -1016,8 +1016,8 @@ TEST_CASE ("With FL Studio's keymap, Ctrl+B repeats a selected time range, and t
 TEST_CASE (
     "The playlist's vertical scroll bar shows only while its tracks don't fit, thin, over the lanes' edge, and the time line has no other")
 {
-    PlaylistScreen screen;                         // three tracks, which fit
-    CHECK (screen.playlist.isFollowingPlayback()); // unlike the piano roll
+    PlaylistScreen screen;                      // three tracks, which fit
+    CHECK (screen.playlist.getFollow().isOn()); // unlike the piano roll
     juce::ScrollBar* vertical = nullptr;
 
     for (auto* bar : phazite::test::findAll<juce::ScrollBar> (screen.playlist))
@@ -1494,7 +1494,7 @@ TEST_CASE ("While the song plays, the playlist turns the page at the playhead, u
     mouse.wheel ({ 10, 10 }, 1.0f, juce::ModifierKeys::shiftModifier);
     const auto scrolledTo = viewStart();
     REQUIRE (scrolledTo < 19.0);
-    CHECK (screen.playlist.isFollowingPaused());
+    CHECK (screen.playlist.getFollow().isPaused());
     playTo (40.0);
     screen.playlist.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0); // a frame of the display, as the window shows one
     CHECK (viewStart() == doctest::Approx (scrolledTo));
@@ -1504,7 +1504,7 @@ TEST_CASE ("While the song plays, the playlist turns the page at the playhead, u
     screen.playlist.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0); // a frame of the display, as the window shows one
     phazite::playOrStop (screen.getSong());
     CHECK (phazite::test::dispatchMessagesUntil ([&] { return viewStart() > 30.0; }));
-    CHECK_FALSE (screen.playlist.isFollowingPaused());
+    CHECK_FALSE (screen.playlist.getFollow().isPaused());
     phazite::playOrStop (screen.getSong());
 }
 
@@ -1705,7 +1705,7 @@ TEST_CASE ("Scrolling continuously, the song glides under the playhead by parts 
         session->locate (beats ((pixel + part) / pixelsPerBeat)); // the tests' engine plays no blocks: the song waits there
         frame();
         const auto past = part - std::floor (part);
-        CHECK (screen.playlist.getSubPixel() == doctest::Approx (past));
+        CHECK (screen.playlist.getTimelineParts().getShift() == doctest::Approx (past));
         CHECK (screen.lanes->getTransform().getTranslationX() == doctest::Approx (-past));
         CHECK (ruler->getTransform().getTranslationX() == doctest::Approx (-past));
         lines.insert (screen.playlist.getPlayheadX());
@@ -1714,7 +1714,7 @@ TEST_CASE ("Scrolling continuously, the song glides under the playhead by parts 
     CHECK (lines.size() == 1);
 
     // The mouse, moved with them, still finds the clip where it shows.
-    REQUIRE_FALSE (juce::exactlyEqual (screen.playlist.getSubPixel(), 0.0f));
+    REQUIRE_FALSE (juce::exactlyEqual (screen.playlist.getTimelineParts().getShift(), 0.0f));
     phazite::test::Mouse mouse (*screen.lanes);
     mouse.click (screen.at (44.0, 0));
     mouse.pause();
@@ -1723,7 +1723,7 @@ TEST_CASE ("Scrolling continuously, the song glides under the playhead by parts 
     // Stopped, on whole pixels again.
     phazite::playOrStop (screen.getSong());
     frame();
-    CHECK (screen.playlist.getSubPixel() == 0.0f);
+    CHECK (screen.playlist.getTimelineParts().getShift() == 0.0f);
     CHECK (screen.lanes->getTransform().isIdentity());
     CHECK (ruler->getTransform().isIdentity());
 }
@@ -3584,7 +3584,7 @@ namespace
 // Where the view is in the song's pixels, the part of a step its parts are shifted by counted in.
 double placeOf (const phazite::ui::Playlist& playlist)
 {
-    return playlist.getView().start.inBeats() * playlist.getView().pixelsPerBeat + (double) playlist.getSubPixel();
+    return playlist.getView().start.inBeats() * playlist.getView().pixelsPerBeat + (double) playlist.getTimelineParts().getShift();
 }
 
 juce::ScrollBar* getTimelineScrollBar (phazite::ui::Playlist& playlist)
@@ -3608,7 +3608,7 @@ TEST_CASE ("While the display's frames come, the overview's drag moves the view 
     REQUIRE (overview != nullptr);
     REQUIRE (timeline != nullptr);
     auto& playlist = screen.playlist;
-    CHECK_FALSE (playlist.isScrollingAtFrames()); // a window on no screen: scrolls go at once, as every other test has them
+    CHECK_FALSE (playlist.getScrolls().isAtFrames()); // a window on no screen: scrolls go at once, as every other test has them
     playlist.setScrollingAtFrames (true);
 
     // Sixteen of the mouse's reports, a pixel of the overview each, as a frame's are at a thousand a second: none moves the
@@ -3636,7 +3636,7 @@ TEST_CASE ("While the display's frames come, the overview's drag moves the view 
     auto seconds = 100.0, last = placeOf (playlist);
     auto frames = 0, between = 0;
 
-    while (playlist.getScrollTarget() != playlist.getView().start || playlist.getSubPixel() > 0.0f)
+    while (playlist.getScrollTarget() != playlist.getView().start || playlist.getTimelineParts().getShift() > 0.0f)
     {
         REQUIRE (++frames < 60);
         seconds += 1.0 / 60.0;
@@ -3644,11 +3644,11 @@ TEST_CASE ("While the display's frames come, the overview's drag moves the view 
         const auto now = placeOf (playlist);
         CHECK (now > last);
         CHECK (now <= targetPlace);
-        CHECK (playlist.getSubPixel() >= 0.0f);
-        CHECK (playlist.getSubPixel() < (float) playlist.getViewStep());
+        CHECK (playlist.getTimelineParts().getShift() >= 0.0f);
+        CHECK (playlist.getTimelineParts().getShift() < (float) playlist.getEditorView().getStep());
         CHECK (playlist.getView().start.inBeats() * playlist.getView().pixelsPerBeat
                == doctest::Approx (std::round (playlist.getView().start.inBeats() * playlist.getView().pixelsPerBeat)));
-        between += playlist.getSubPixel() > 0.0f ? 1 : 0;
+        between += playlist.getTimelineParts().getShift() > 0.0f ? 1 : 0;
         last = now;
     }
 
@@ -3661,7 +3661,7 @@ TEST_CASE ("While the display's frames come, the overview's drag moves the view 
     playlist.showFrame (seconds + 1.0 / 60.0);
     mouse.release();
     CHECK (playlist.getView().start == target);
-    CHECK (playlist.getSubPixel() == 0.0f);
+    CHECK (playlist.getTimelineParts().getShift() == 0.0f);
 
     // The wheel, two notches before a frame: both counted, from where the view was going.
     const auto centre = screen.lanesArea().getCentre();
@@ -3674,7 +3674,7 @@ TEST_CASE ("While the display's frames come, the overview's drag moves the view 
 
     // As far again, to a step of the view: each lands on a whole one, and a notch isn't a whole count of them everywhere
     // (Linux's is another than Windows').
-    const auto stepInBeats = playlist.getViewStep() / playlist.getView().pixelsPerBeat;
+    const auto stepInBeats = playlist.getEditorView().getStep() / playlist.getView().pixelsPerBeat;
     CHECK (std::abs ((playlist.getScrollTarget() - afterOne).inBeats() - (afterOne - target).inBeats()) <= stepInBeats + 1.0e-9);
 
     // The view put somewhere meanwhile (a zoom, a command) drops what was on its way.
@@ -3699,7 +3699,7 @@ TEST_CASE ("While the display's frames come, the overview's drag moves the view 
     CHECK (playlist.getView().start == scrolled);
     playlist.showFrame (seconds + 3.0 / 60.0);
     CHECK ((playlist.getView().start - scrolled).inBeats() * playlist.getView().pixelsPerBeat == doctest::Approx (30.0));
-    CHECK (playlist.getSubPixel() == 0.0f);
+    CHECK (playlist.getTimelineParts().getShift() == 0.0f);
     pan.release();
 }
 
@@ -3771,7 +3771,7 @@ TEST_CASE ("Scrolls by hand stop waiting for the display's frames once they stop
 
     // A frame of the display, as its vertical blank gives one: scrolls wait for the next from then on.
     playlist.showDisplayFrame (100.0);
-    CHECK (playlist.isScrollingAtFrames());
+    CHECK (playlist.getScrolls().isAtFrames());
     const auto before = playlist.getView().start;
     phazite::test::Mouse mouse (playlist);
     mouse.wheel (screen.lanesArea().getCentre(), -0.1f, juce::ModifierKeys::shiftModifier);
@@ -3779,7 +3779,7 @@ TEST_CASE ("Scrolls by hand stop waiting for the display's frames once they stop
     REQUIRE (target > before);
 
     // No more come (a display asleep): by the editor's second tick the view is where the wheel took it, and scrolls go at once.
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&playlist] { return ! playlist.isScrollingAtFrames(); }));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&playlist] { return ! playlist.getScrolls().isAtFrames(); }));
     CHECK (playlist.getView().start == target);
     mouse.wheel (screen.lanesArea().getCentre(), -0.1f, juce::ModifierKeys::shiftModifier);
     CHECK (playlist.getView().start > target);
@@ -3793,12 +3793,12 @@ TEST_CASE ("The playlist asks for the song's whole extent only once the song has
     auto& playlist = screen.playlist;
     REQUIRE (playlist.isShowing());
     playlist.tickNow(); // what changed as it was made
-    const auto asks = playlist.getContentAsks();
+    const auto asks = playlist.getKeptSong().getContentAsks();
 
     for (int i = 0; i < 20; ++i)
         playlist.tickNow();
 
-    CHECK (playlist.getContentAsks() == asks);
+    CHECK (playlist.getKeptSong().getContentAsks() == asks);
 
     // A clip far past the song's end: the next tick once the playlist is told of it asks once, and the scroll bar reaches past
     // it; a tick before it is told asks nothing (it would ask what the telling might find unchanged, by the timer's timing).
@@ -3816,16 +3816,16 @@ TEST_CASE ("The playlist asks for the song's whole extent only once the song has
     REQUIRE (scrollsTo() < 1000.0);
     screen.addClip (0, 1000.0, 4.0);
     playlist.tickNow();
-    CHECK (playlist.getContentAsks() == asks);
+    CHECK (playlist.getKeptSong().getContentAsks() == asks);
     phazite::test::dispatchPendingMessages();
     playlist.tickNow();
-    CHECK (playlist.getContentAsks() == asks + 1);
+    CHECK (playlist.getKeptSong().getContentAsks() == asks + 1);
     CHECK (scrollsTo() > 1004.0);
 
     for (int i = 0; i < 20; ++i)
         playlist.tickNow();
 
-    CHECK (playlist.getContentAsks() == asks + 1);
+    CHECK (playlist.getKeptSong().getContentAsks() == asks + 1);
 }
 
 TEST_CASE ("A section moved by its strip shows where it went in the frame its drag ends, before the playlist hears of the move")

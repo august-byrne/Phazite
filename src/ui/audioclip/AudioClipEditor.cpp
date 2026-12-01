@@ -864,7 +864,7 @@ bool AudioClipEditor::cancelDrag()
 void AudioClipEditor::songChanged (const SongChanges& changes)
 {
     // The clip and its fades, where it is (a tempo change moves it), and its track's color. (The tempo map its view and grid
-    // are worked out of is taken already: TimeWatch, in TimelineEditor.cpp, is told first.) Read at the version the changes end
+    // are worked out of is taken already: KeptSong (ui/timeline/KeptSong.h) is told first.) Read at the version the changes end
     // at, or since, by its own edit (a field or a handle dragged reads the clip as it changes it, to show it in that frame), it
     // shows them already: read once for each step of a drag, not twice.
     if ((changes.clips || changes.tempo || changes.tracks) && readAt < changes.version)

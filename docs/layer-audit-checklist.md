@@ -320,7 +320,7 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
     Where: `PianoRoll::songChanged()` (`PianoRoll.cpp` line 178) throws its cache away on any clip, tempo, track, view, device or chord change; `SongChanges::changedClips` already names the clips. Done when: a note added in another clip repaints nothing in the piano roll, counted in `tests/PerformanceGateTests.cpp`.
 
-- [ ] **M.** One helper for "keep, make or drop components by ID".
+- [x] **M.** One helper for "keep, make or drop components by ID".
 
     Where: the same loop three times: `Playlist::layOutHeaders()` (`PlaylistRows.cpp` line 185), `layOutClips()` (line 586) and `layOutLanes()` (`PlaylistAutomation.cpp` line 1540); the mixer has a fourth (`MixerView.cpp` near 147). Why: each keeps components by ID, drops those out of view unless in use, and makes new ones within a time budget. Done when: one template does it for all four, and `tests/ScrollingFrameTests.cpp` passes.
 
@@ -336,7 +336,7 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
     Where: `getSongSections()` in the paint of the lanes (`Playlist.cpp` near 32), the sections strip (`SectionsStrip.cpp` near 111) and the chord lane (`ChordLane.cpp` near 142); `getShownClips()` and `getLaneChords()` in the piano roll's (`PianoRollNotes.cpp` near 267 and 359). Why: views read the song three ways (in paint, from a cache stamped with the song's version, from copies kept by `songChanged()`), so a view can be stale for a reason that depends on which way it used. Done when: every view keeps copies updated by `songChanged()` and paints from them alone. Done (2026-12-01) for the song: the editors keep the sections, the chords and keys, the lanes' points, the tempo map as a value (`SongTempoMap`), the loop (told now: `SongChanges::loop`) and what is selected, and read a copy again at once after an edit of their own. Still read where they are used, each for a reason: the piano roll's notes, ghost notes and controller values, kept by the song's version (its tools find their own edits among them before the change is told); a recording's live levels; the waveforms' cache of file identities; and whether a project is open.
 
-- [ ] **M.** `TimelineEditor` split by job.
+- [x] **M.** `TimelineEditor` split by job.
 
     Where: `src/ui/timeline/TimelineEditor.h` lines 138 to 560, one class with about 100 members: the view, scrolling, following the playhead, the grid, the tools, the zoom history, the overview and the frame log. Done when: each is a part the editor holds, and the three editors' tests pass.
 

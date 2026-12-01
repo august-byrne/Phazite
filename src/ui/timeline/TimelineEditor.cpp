@@ -13,61 +13,13 @@ namespace phazite::ui
 namespace
 {
     constexpr double zoomPerNotch = 1.25;
-    constexpr double scrollPerNotch = 48.0;        // pixels
     constexpr double zoomStep = 1.5;               // for the zoom commands
     constexpr double zoomToSelectionMargin = 0.05; // the room either side of what Zoom to Selection shows, a part of its length
-    constexpr double minLineSpacing = 6.0;         // grid lines closer than this many pixels aren't drawn
-    constexpr double minGridSpacing = 20.0;        // adaptive grid lines at least this far apart, in pixels
-
-    // A scroll by hand that glides (TimelineEditor::scrollViewTo()): what is left of the way falls to 1/e in this long, so that
-    // it is nearly there (95 %) in three times it, about seven frames at 60 Hz; a frame that came late counts as this long at
-    // most; and it is there once this little is left, in pixels.
-    constexpr double glideSeconds = 0.04;
-    constexpr double longestGlideFrame = 0.05;
-    constexpr double glideEnd = 0.5;
-
-    constexpr int autoScrollMargin = 16;             // pixels inside an edge where a drag starts to scroll
-    constexpr double autoScrollSpeedPerPixel = 15.0; // pixels per second for each pixel nearer the edge, or past it
-    constexpr double maxAutoScrollSpeed = 3000.0;    // pixels per second
-
-    // How fast a drag at some position along an area scrolls it: toward the edge it is near or past, in pixels
-    // per second (negative toward the start), or 0.
-    double getAutoScrollSpeed (int position, int size)
-    {
-        const auto margin = std::min (autoScrollMargin, size / 4); // a small area keeps most of its room for dragging
-
-        if (const auto pastStart = margin - position; pastStart > 0)
-            return -std::min (maxAutoScrollSpeed, pastStart * autoScrollSpeedPerPixel);
-
-        if (const auto pastEnd = position - (size - margin); pastEnd > 0)
-            return std::min (maxAutoScrollSpeed, pastEnd * autoScrollSpeedPerPixel);
-
-        return 0.0;
-    }
 
     // How far a place is from the song's start, as a length: the time origin's, which the grid and the ruler count from.
     BeatDuration fromSongStart (BeatPosition position)
     {
         return position - BeatPosition();
-    }
-
-    // The fewest of an editor's pixels that make a whole number of the screen's at a scale (TimelineEditor::getViewStep()):
-    // 1 at 100 % and 200 %, 2 at 150 %, 4 at 125 % and 175 %; 1 at a scale that no few pixels fit.
-    int getWholeStep (double scale)
-    {
-        for (int step = 1; step <= 8; ++step)
-            if (const auto screenPixels = scale * step; std::abs (screenPixels - std::round (screenPixels)) < 1.0e-3)
-                return step;
-
-        return 1;
-    }
-
-    bool isNear (std::optional<BeatRange> a, std::optional<BeatRange> b)
-    {
-        if (! a.has_value() || ! b.has_value())
-            return a.has_value() == b.has_value();
-
-        return std::abs ((a->getStart() - b->getStart()).inBeats()) < 1.0e-6 && std::abs ((a->getEnd() - b->getEnd()).inBeats()) < 1.0e-6;
     }
 
     juce::StringArray getToolSynonyms (Tool tool)
@@ -256,57 +208,6 @@ void GridButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
 }
 
 //==============================================================================
-TimelinePartWindow::TimelinePartWindow (juce::Component& shown)
-    : part (&shown)
-{
-    // The part takes the clicks, through its own transform; the window only clips it.
-    setInterceptsMouseClicks (false, true);
-    addAndMakeVisible (shown);
-    shown.addComponentListener (this);
-    componentVisibilityChanged (shown);
-}
-
-TimelinePartWindow::~TimelinePartWindow()
-{
-    if (part != nullptr)
-        part->removeComponentListener (this);
-}
-
-void TimelinePartWindow::setOverhang (int pixels)
-{
-    if (pixels != overhang)
-    {
-        overhang = pixels;
-        resized();
-    }
-}
-
-void TimelinePartWindow::resized()
-{
-    if (part != nullptr)
-        part->setBounds (0, 0, getWidth() + overhang, getHeight());
-}
-
-void TimelinePartWindow::componentVisibilityChanged (juce::Component& shown)
-{
-    setOpaque (shown.isVisible() && shown.isOpaque());
-}
-
-void TimelinePartWindow::componentBeingDeleted (juce::Component&)
-{
-    setOpaque (false);
-}
-
-juce::Rectangle<float> getShownTimeline (const juce::Component& component)
-{
-    for (auto* parent = component.getParentComponent(); parent != nullptr; parent = parent->getParentComponent())
-        if (auto* window = dynamic_cast<TimelinePartWindow*> (parent))
-            return component.getLocalArea (window, window->getLocalBounds().toFloat());
-
-    return component.getLocalBounds().toFloat();
-}
-
-//==============================================================================
 TimelineRuler::TimelineRuler (TimelineEditor& e)
     : editor (e)
 {
@@ -328,8 +229,9 @@ void TimelineRuler::paint (juce::Graphics& g)
     if (! editor.hasProject())
         return;
 
-    // What it shows of the song as the editor keeps it: its bars (getTempoMap()) and the loop (getLoopShown()).
-    const auto& map = editor.getTempoMap();
+    // What it shows of the song as the editor keeps it (KeptSong.h): its bars and the loop.
+    const auto& kept = editor.getKeptSong();
+    const auto& map = kept.getTempoMap();
     const auto& view = editor.getView();
     const auto clip = g.getClipBounds();
 
@@ -346,13 +248,13 @@ void TimelineRuler::paint (juce::Graphics& g)
         g.fillRect (getLoopLane());
     }
 
-    if (const auto& loop = editor.getLoopShown(); loop.has_value() && ! loop->isEmpty())
+    if (const auto& loop = kept.getLoopShown(); loop.has_value() && ! loop->isEmpty())
     {
         // Its edges in the columns where the grid draws their beats (TimelineView::beatToColumn()).
         const auto loopStart = (float) view.beatToColumn (loop->getStart()), loopEnd = (float) view.beatToColumn (loop->getEnd());
         const juce::Rectangle<float> area (loopStart, 0.0f, loopEnd - loopStart, (float) getHeight() - 1.0f);
         // Red while Record punches into it, as Logic Pro's autopunch range is.
-        const auto colour = editor.isPunchShown() ? p.danger : p.loop;
+        const auto colour = kept.isPunchShown() ? p.danger : p.loop;
         g.setColour (colour.withAlpha (LoopTint::wash));
         g.fillRect (area);
         g.setColour (colour.withAlpha (LoopTint::bar));
@@ -575,7 +477,7 @@ void TimelineRuler::dragLoop (const juce::MouseEvent& e)
             break;
     }
 
-    editor.readLoop();
+    editor.getKeptSong().readLoop();
     repaint();
 }
 
@@ -590,7 +492,7 @@ void TimelineRuler::mouseUp (const juce::MouseEvent& e)
         toggleLoop (editor.getContext());
 
     loopDrag = LoopDrag::none;
-    editor.readLoop();
+    editor.getKeptSong().readLoop();
     repaint();
 }
 
@@ -626,7 +528,7 @@ bool TimelineRuler::cancelDrag()
 
     loopDrag = LoopDrag::none;
     loopDragged = false;
-    editor.readLoop();
+    editor.getKeptSong().readLoop();
     repaint();
     return true;
 }
@@ -637,7 +539,7 @@ void TimelineRuler::mouseDoubleClick (const juce::MouseEvent& e)
     if (getLoopLane().contains (e.getPosition()))
         loopSong (editor.getContext());
 
-    editor.readLoop();
+    editor.getKeptSong().readLoop();
     repaint();
 }
 
@@ -729,9 +631,8 @@ struct TimelineEditor::UseListener : public juce::MouseListener
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        editor.mouseIsDown = true;
-        editor.holdsTimeline = editor.isInTimelinePart (e.eventComponent);
-        editor.usedWhileKeyDown = editor.toolBeforeKey.has_value();
+        editor.toolChoice.mouseWentDown();
+        editor.holdsTimeline = editor.timelineParts.holds (e.eventComponent);
 
         if (editor.onUsed != nullptr)
             editor.onUsed();
@@ -739,52 +640,10 @@ struct TimelineEditor::UseListener : public juce::MouseListener
 
     void mouseUp (const juce::MouseEvent&) override
     {
-        editor.mouseIsDown = false;
         editor.holdsTimeline = false;
 
-        if (const auto back = editor.toolAfterDrag)
-        {
-            editor.toolAfterDrag.reset();
+        if (const auto back = editor.toolChoice.mouseWentUp())
             editor.setTool (*back);
-        }
-    }
-
-    TimelineEditor& editor;
-};
-
-//==============================================================================
-// Takes the tempo map and the loop as another project opens and as the song's changes tell of them, before the window paints:
-// what the editor repaints for the change paints what was taken. It is told before the derived editor, which works out what it
-// shows of the tempo map as it is told of the change, from the map taken here: the context tells its listeners in the order
-// they were added (juce::ListenerList::call()), and this one is added in TimelineEditor's member initialisers, before the
-// derived editor's constructor adds the editor itself.
-struct TimelineEditor::TimeWatch final : private ProjectContext::Listener
-{
-    explicit TimeWatch (TimelineEditor& e)
-        : editor (e)
-    {
-        editor.timelineContext.addListener (this);
-        editor.readTempoMap();
-    }
-
-    ~TimeWatch() override { editor.timelineContext.removeListener (this); }
-
-    void projectChanged() override
-    {
-        editor.songVersionTold = editor.timelineContext.getSongVersion();
-        editor.readTempoMap();
-        editor.readLoop();
-    }
-
-    void songChanged (const SongChanges& changes) override
-    {
-        editor.songVersionTold = changes.version;
-
-        if (changes.tempo)
-            editor.readTempoMap();
-
-        if (changes.loop)
-            editor.readLoop();
     }
 
     TimelineEditor& editor;
@@ -795,12 +654,9 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
     : commands (bridge),
       gridOwner (owner),
       timelineContext (context),
-      timeWatch (std::make_unique<TimeWatch> (*this)),
       playhead (std::make_unique<Playhead>()),
       useListener (std::make_unique<UseListener> (*this))
 {
-    songVersionTold = context.getSongVersion(); // the song as it is, the timer's to ask of (TimeWatch tells it of changes after)
-
     // The editor itself takes the keys it is given (a view's key, or a panel hiding with the keys in it).
     setWantsKeyboardFocus (true);
 
@@ -813,7 +669,7 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
     followPlaybackButton.onClick = [this]
     {
         // Paused by a scroll while the song plays: following again, from the playhead. Otherwise on or off.
-        if (followPlayback && followPaused && isPlaying (timelineContext))
+        if (playheadFollow.isOn() && playheadFollow.isPaused() && isPlaying (timelineContext))
             centreOnPlayhead();
         else
             commands.invoke ("view.followPlayback");
@@ -839,7 +695,7 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
             new IconButton (getToolName (toolToShow) + (toolToShow == Tool::smart ? "" : " tool"), getToolIcon (toolToShow)));
         button->setRadioGroupId (1);
         button->setClickingTogglesState (true);
-        button->setToggleState (toolToShow == tool, juce::dontSendNotification);
+        button->setToggleState (toolToShow == toolChoice.get(), juce::dontSendNotification);
         button->onClick = [this, toolToShow] { commands.invoke (getToolCommandID (toolToShow)); };
         button->setComponentID (getToolCommandID (toolToShow)); // what lessons point at (Lessons::Step::target)
         toolRow.add (
@@ -908,30 +764,12 @@ TimelineEditor::~TimelineEditor()
 
 void TimelineEditor::addTimelinePart (juce::Component& part)
 {
-    jassert (findPartWindow (part) == nullptr);
-    auto& window = *partWindows.emplace_back (std::make_unique<TimelinePartWindow> (part));
-    addAndMakeVisible (window);
+    addAndMakeVisible (timelineParts.add (part));
 }
 
 void TimelineEditor::placeTimelinePart (juce::Component& part, juce::Rectangle<int> area)
 {
-    if (auto* window = findPartWindow (part))
-        window->setBounds (area);
-}
-
-juce::Rectangle<int> TimelineEditor::getTimelinePartArea (const juce::Component& part) const
-{
-    const auto* window = findPartWindow (part);
-    return window != nullptr ? window->getBounds() : juce::Rectangle<int>();
-}
-
-TimelinePartWindow* TimelineEditor::findPartWindow (const juce::Component& part) const
-{
-    for (const auto& window : partWindows)
-        if (window->getPart() == &part)
-            return window.get();
-
-    return nullptr;
+    timelineParts.place (part, area);
 }
 
 void TimelineEditor::updateViewStep()
@@ -943,22 +781,8 @@ void TimelineEditor::updateViewStep()
                        * (double) juce::Component::getApproximateScaleFactorForComponent (this)
                        * (double) juce::Desktop::getInstance().getGlobalScaleFactor();
 
-    if (const auto step = getWholeStep (scale); step != viewStep)
-    {
-        viewStep = step;
-
-        for (const auto& window : partWindows)
-            window->setOverhang (step);
-    }
-}
-
-bool TimelineEditor::isInTimelinePart (const juce::Component* component) const
-{
-    for (const auto& window : partWindows)
-        if (component != nullptr && (component == window.get() || window->isParentOf (component)))
-            return true;
-
-    return false;
+    if (const auto step = EditorView::getWholeStep (scale); editorView.setStep (step))
+        timelineParts.setOverhang (step);
 }
 
 void TimelineEditor::componentVisibilityChanged (juce::Component& component)
@@ -989,21 +813,20 @@ void TimelineEditor::componentVisibilityChanged (juce::Component& component)
 
 void TimelineEditor::showProject()
 {
-    readTempoMap(); // before what works out the grid, whichever is told of the project first
+    keptSong.readTempoMap(); // before what works out the grid, whichever is told of the project first
     const auto open = timelineContext.hasProject();
-    view = {};
-    timeOrigin = {};
-    grid = loadGridSettings (timelineContext, gridOwner);
+    editorView.reset();
+    timelineGrid.setSettings (loadGridSettings (timelineContext, gridOwner));
     snapButton.setEnabled (open);
     gridButton.setEnabled (open);
     followPlaybackButton.setEnabled (open);
 
-    frameBeat.reset();
-    holdsPlayhead = false;
+    playheadFollow.setFrameBeat (std::nullopt);
+    playheadFollow.setHoldsPlayhead (false);
     frameLog = FrameLog();
     zoomHistory.clear();
-    rowsTarget.reset(); // scrolls by hand on their way were the last project's
-    zoomTarget.reset();
+    handScrolls.dropRowsAim(); // scrolls by hand on their way were the last project's
+    handScrolls.dropZoomAim();
     updateGridControls();
     updateFollowButton();
     setViewStart ({});
@@ -1019,25 +842,15 @@ void TimelineEditor::showProject()
     else
         stopTimer();
 
-    readLoop();
+    keptSong.readLoop();
 }
 
 //==============================================================================
 void TimelineEditor::setViewStart (BeatPosition start)
 {
     // Put there: a scroll by hand on its way there or elsewhere is dropped.
-    scrollTarget.reset();
+    handScrolls.dropViewAim();
     placeView (start, true);
-}
-
-BeatPosition TimelineEditor::getWholeStart (BeatPosition start) const
-{
-    // From the time origin, and no later than a view goes, however it is scrolled; on a whole step of the song's pixels
-    // (getViewStep()).
-    const auto earliest = getEarliestStart();
-    const auto latest = std::max (earliest, BeatPosition::fromBeats (TimelineView::latestStart));
-    const auto steps = std::round (std::clamp (start, earliest, latest).inBeats() * view.pixelsPerBeat / viewStep);
-    return std::clamp (BeatPosition::fromBeats (steps * viewStep / view.pixelsPerBeat), earliest, latest);
 }
 
 void TimelineEditor::placeView (BeatPosition start, bool readContent)
@@ -1046,7 +859,7 @@ void TimelineEditor::placeView (BeatPosition start, bool readContent)
     // (advanceScrolls()) move the time line's parts by a part of, after this.
     updateViewStep();
     setSubPixel (0.0f);
-    view.start = getWholeStart (start);
+    editorView.setStart (start);
     ruler.repaint();
     timelineChanged();
     updatePlayhead();
@@ -1064,7 +877,7 @@ void TimelineEditor::placeView (BeatPosition start, bool readContent)
 //==============================================================================
 void TimelineEditor::setScrollingAtFrames (bool atFrames)
 {
-    framesComing = framesSaid = atFrames;
+    handScrolls.setAtFrames (atFrames);
 
     if (! atFrames)
         finishScrolls();
@@ -1073,93 +886,87 @@ void TimelineEditor::setScrollingAtFrames (bool atFrames)
 void TimelineEditor::showDisplayFrame (double seconds)
 {
     // The display's own frames say that they come, which scrolls by hand wait for from now on (scrollViewTo()).
-    framesComing = true;
+    handScrolls.displayFrameCame();
     showFrame (seconds);
 }
 
 void TimelineEditor::scrollViewTo (BeatPosition start, bool gliding)
 {
     updateViewStep();
-    const auto target = getWholeStart (start);
+    const auto target = editorView.getWholeStart (start);
 
     // Without frames to wait for, or where nothing shows, now.
-    if (! framesComing || ! isShowing())
+    if (! handScrolls.isAtFrames() || ! isShowing())
     {
         setViewStart (target);
         return;
     }
 
     // There already, on a whole step: nothing is on its way.
-    if (target == view.start && juce::exactlyEqual (subPixel, 0.0f))
-    {
-        scrollTarget.reset();
-    }
+    if (target == getView().start && juce::exactlyEqual (timelineParts.getShift(), 0.0f))
+        handScrolls.dropViewAim();
     else
-    {
-        scrollTarget = target;
-        scrollGlides = gliding;
-    }
+        handScrolls.aimView (target, gliding);
 
     showViewInScrollBar(); // its thumb where the view is going, under the pointer that drags it
 }
 
 void TimelineEditor::scrollRowsTo (int y)
 {
-    if (framesComing && isShowing())
-        rowsTarget = y;
+    if (handScrolls.isAtFrames() && isShowing())
+        handScrolls.aimRows (y);
     else
         verticalScrollBarMoved (y);
 }
 
 void TimelineEditor::zoomViewTo (BeatRange range)
 {
-    if (framesComing && isShowing())
-        zoomTarget = range;
+    if (handScrolls.isAtFrames() && isShowing())
+        handScrolls.aimZoom (range);
     else
         zoomTo (range);
 }
 
 void TimelineEditor::finishScrolls()
 {
-    if (const auto zoomed = std::exchange (zoomTarget, {}))
+    if (const auto zoomed = handScrolls.takeZoomTarget())
         zoomTo (*zoomed); // which drops the scroll
 
-    if (const auto rows = std::exchange (rowsTarget, {}))
+    if (const auto rows = handScrolls.takeRowsTarget())
         verticalScrollBarMoved (*rows);
 
-    if (const auto there = std::exchange (scrollTarget, {}))
+    if (const auto there = handScrolls.takeViewTarget())
         placeView (*there, false);
 }
 
 void TimelineEditor::advanceScrolls (double seconds)
 {
-    const auto elapsed = juce::jlimit (0.0, longestGlideFrame, seconds - lastFrameSeconds);
-    lastFrameSeconds = seconds;
+    const auto elapsed = handScrolls.takeFrameTime (seconds);
 
     // The zoom and the rows as the mouse's last report left them, and the view too unless it glides; all of it where nothing
     // shows.
-    if (! isShowing() || ! scrollTarget.has_value() || ! scrollGlides)
+    if (! isShowing() || ! handScrolls.getViewTarget().has_value() || ! handScrolls.glides())
     {
         finishScrolls();
         return;
     }
 
-    if (const auto zoomed = std::exchange (zoomTarget, {}))
+    if (const auto zoomed = handScrolls.takeZoomTarget())
         zoomTo (*zoomed); // which drops the scroll
 
-    if (const auto rows = std::exchange (rowsTarget, {}))
+    if (const auto rows = handScrolls.takeRowsTarget())
         verticalScrollBarMoved (*rows);
 
-    if (! scrollTarget.has_value())
+    if (! handScrolls.getViewTarget().has_value())
         return;
 
-    // The view's place in the song's pixels, the part of a step it is shifted by counted in, a share of the way nearer: by
-    // the time since the frame before, so that it takes as long at any rate of frames.
-    const auto target = scrollTarget->inBeats() * view.pixelsPerBeat;
-    const auto from = view.start.inBeats() * view.pixelsPerBeat + (double) subPixel;
-    const auto next = from + (target - from) * (1.0 - std::exp (-elapsed / glideSeconds));
+    // The view's place in the song's pixels, the part of a step it is shifted by counted in, a share of the way nearer.
+    const auto& view = getView();
+    const auto target = handScrolls.getViewTarget()->inBeats() * view.pixelsPerBeat;
+    const auto from = view.start.inBeats() * view.pixelsPerBeat + (double) timelineParts.getShift();
+    const auto next = TimelineScrolls::glide (from, target, elapsed);
 
-    if (std::abs (target - next) < glideEnd)
+    if (! next.has_value())
     {
         finishScrolls(); // there, on its whole step
         return;
@@ -1167,26 +974,19 @@ void TimelineEditor::advanceScrolls (double seconds)
 
     // The view by whole steps, which what it draws lines up with, and the rest as a shift of what draws the song, as
     // following the playhead continuously (followPlayhead()): the last step passed, the shift always left of it.
-    const auto whole = std::floor (next / viewStep) * viewStep;
+    const auto step = editorView.getStep();
+    const auto whole = std::floor (*next / step) * step;
 
-    if (const auto start = getWholeStart (BeatPosition::fromBeats (whole / view.pixelsPerBeat)); start != view.start)
+    if (const auto start = editorView.getWholeStart (BeatPosition::fromBeats (whole / view.pixelsPerBeat)); start != view.start)
         placeView (start, false);
 
-    setSubPixel ((float) juce::jlimit (0.0, (double) viewStep, next - view.start.inBeats() * view.pixelsPerBeat));
+    setSubPixel ((float) juce::jlimit (0.0, (double) step, *next - view.start.inBeats() * view.pixelsPerBeat));
     updatePlayhead();
-}
-
-BeatPosition TimelineEditor::getEarliestStart() const
-{
-    // The whole step nearest the origin, which puts the origin's line in the view's first column (TimelineView::beatToColumn())
-    // at 100 %, or within half a step of it.
-    const auto steps = std::round (timeOrigin.inBeats() * view.pixelsPerBeat / viewStep);
-    return BeatPosition::fromBeats (steps * viewStep / view.pixelsPerBeat);
 }
 
 void TimelineEditor::setTimeOrigin (BeatPosition newOrigin)
 {
-    timeOrigin = std::max (BeatPosition(), newOrigin);
+    editorView.setOrigin (newOrigin);
     updateGridControls(); // the grid's size can depend on where bars start
     setViewStart (getScrollTarget());
 }
@@ -1196,8 +996,8 @@ void TimelineEditor::zoomAround (double x, double factor)
     if (isViewFixed())
         return;
 
-    view.zoomAround (x, factor);
-    setViewStart (view.start);
+    editorView.zoomAround (x, factor);
+    setViewStart (getView().start);
     updateGridControls(); // an adaptive grid's size changes with the zoom
 }
 
@@ -1206,7 +1006,7 @@ void TimelineEditor::zoom (double factor)
     const auto width = getTimelineArea().getWidth();
     auto x = width / 2.0;
 
-    if (const auto shownX = view.beatToX (getShownPlayheadBeat()); shownX >= 0.0 && shownX <= width)
+    if (const auto shownX = getView().beatToX (getShownPlayheadBeat()); shownX >= 0.0 && shownX <= width)
         x = shownX;
 
     zoomAround (x, factor);
@@ -1217,20 +1017,15 @@ void TimelineEditor::zoomTo (BeatRange range)
     if (range.getLength() <= BeatDuration())
         return;
 
-    zoomTarget.reset(); // one on its way (zoomViewTo()) gives way to this
-    view.pixelsPerBeat = juce::jlimit (TimelineView::minPixelsPerBeat, TimelineView::maxPixelsPerBeat,
-                                       std::max (1, getTimelineArea().getWidth()) / range.getLength().inBeats());
+    handScrolls.dropZoomAim(); // one on its way (zoomViewTo()) gives way to this
+    editorView.fitRange (range.getLength(), getTimelineArea().getWidth());
     setViewStart (range.getStart());
     updateGridControls();
 }
 
 void TimelineEditor::rememberZoom()
 {
-    constexpr size_t mostRemembered = 16;
-    zoomHistory.push_back ({ view.pixelsPerBeat, view.start });
-
-    if (zoomHistory.size() > mostRemembered)
-        zoomHistory.erase (zoomHistory.begin());
+    zoomHistory.remember ({ getView().pixelsPerBeat, getView().start });
 }
 
 void TimelineEditor::zoomToSelection()
@@ -1247,14 +1042,15 @@ void TimelineEditor::zoomToSelection()
 
 void TimelineEditor::zoomBack()
 {
-    if (isViewFixed() || zoomHistory.empty())
+    if (isViewFixed())
         return;
 
-    const auto previous = zoomHistory.back();
-    zoomHistory.pop_back();
-    view.pixelsPerBeat = previous.pixelsPerBeat;
-    setViewStart (previous.start);
-    updateGridControls();
+    if (const auto previous = zoomHistory.takeLatest())
+    {
+        editorView.setPixelsPerBeat (previous->pixelsPerBeat);
+        setViewStart (previous->start);
+        updateGridControls();
+    }
 }
 
 void TimelineEditor::zoomToFit()
@@ -1266,32 +1062,28 @@ void TimelineEditor::zoomToFit()
         return;
 
     rememberZoom(); // for Zoom Back
-
-    const auto width = std::max (1, getTimelineArea().getWidth() - Space::l);
-    view.pixelsPerBeat =
-        juce::jlimit (TimelineView::minPixelsPerBeat, TimelineView::maxPixelsPerBeat, width / content.getLength().inBeats());
+    editorView.fitRange (content.getLength(), std::max (1, getTimelineArea().getWidth() - Space::l));
     setViewStart (content.getStart());
     updateGridControls();
 }
 
 void TimelineEditor::setScrollingContinuously (bool shouldScroll)
 {
-    scrollContinuously = shouldScroll;
+    playheadFollow.setContinuous (shouldScroll);
     shownFollow = -1; // Follow's tooltip says how the view follows
     updateFollowButton();
 }
 
 void TimelineEditor::setFollowingPlayback (bool shouldFollow)
 {
-    followPlayback = shouldFollow;
-    followPaused = false;
+    playheadFollow.setOn (shouldFollow);
     updateFollowButton();
 }
 
 void TimelineEditor::pauseFollowing()
 {
     if (isPlaying (timelineContext))
-        followPaused = true;
+        playheadFollow.pause();
 
     updateFollowButton();
 }
@@ -1301,9 +1093,9 @@ void TimelineEditor::centreOnPlayhead()
     if (isViewFixed())
         return;
 
-    followPaused = false;
+    playheadFollow.resume();
     updateFollowButton();
-    setViewStart (getShownPlayheadBeat() - BeatDuration::fromBeats (getTimelineArea().getWidth() / 2.0 / view.pixelsPerBeat));
+    setViewStart (getShownPlayheadBeat() - BeatDuration::fromBeats (getTimelineArea().getWidth() / 2.0 / getView().pixelsPerBeat));
 }
 
 void TimelineEditor::movePlayheadTo (BeatPosition beat)
@@ -1311,17 +1103,16 @@ void TimelineEditor::movePlayheadTo (BeatPosition beat)
     // Playback starts there from now on, and Space comes back there when it stops; the view follows it again. It shows
     // there at once, not where the last frame heard it.
     phazite::movePlayhead (timelineContext, beat);
-    followPaused = false;
+    playheadFollow.resume();
     updateFollowButton();
-    frameBeat.reset();
+    playheadFollow.setFrameBeat (std::nullopt);
     updatePlayhead();
 }
 
 void TimelineEditor::updateFollowButton()
 {
-    // 0 off, 1 following, 2 paused by a scroll while the song plays.
-    const auto paused = followPlayback && followPaused && timelineContext.hasProject() && isPlaying (timelineContext);
-    const auto state = ! followPlayback ? 0 : paused ? 2 : 1;
+    // Paused only while the song plays: a scroll paused it.
+    const auto state = playheadFollow.getButtonState (timelineContext.hasProject() && isPlaying (timelineContext));
 
     if (std::exchange (shownFollow, state) == state)
         return;
@@ -1329,8 +1120,8 @@ void TimelineEditor::updateFollowButton()
     followPlaybackButton.setToggleState (state == 1, juce::dontSendNotification);
     followPlaybackButton.setAttention (state == 2);
 
-    const auto continuous = scrollContinuously ? "keeps the playhead in the middle, the song moving under it"
-                                               : "turns the page as the playhead reaches its edge";
+    const auto continuous = playheadFollow.isContinuous() ? "keeps the playhead in the middle, the song moving under it"
+                                                          : "turns the page as the playhead reaches its edge";
     const auto text = state == 0 ? juce::String ("Follow playback is off: the view stays where it is while the song plays. Click to "
                                                  "follow the playhead")
                       : state == 1
@@ -1347,7 +1138,7 @@ BeatPosition TimelineEditor::getPlayheadBeat() const
 
 BeatPosition TimelineEditor::getShownPlayheadBeat() const
 {
-    return frameBeat.value_or (getPlayheadBeat());
+    return playheadFollow.getFrameBeat().value_or (getPlayheadBeat());
 }
 
 bool TimelineEditor::isPlayheadShowingLinkedClip() const
@@ -1367,11 +1158,12 @@ void TimelineEditor::updatePlayhead()
     // this editor's notes, where the time line's parts draw it: the part of a pixel they are moved left by, left of the view's
     // place for it. Between pixels, so that it glides at any zoom, but on the whole pixel the view scrolls under it, while it
     // does, which takes the song there.
+    const auto& view = getView();
     const auto area = getTimelineArea();
     const auto songBeat = getShownPlayheadBeat().inBeats();
     const auto linkedBeat = getLinkedPlayheadBeat (songBeat);
-    const auto x = (linkedBeat.value_or (songBeat) - view.start.inBeats()) * view.pixelsPerBeat - subPixel;
-    playheadX = holdsPlayhead ? std::round (x) : x;
+    const auto x = (linkedBeat.value_or (songBeat) - view.start.inBeats()) * view.pixelsPerBeat - timelineParts.getShift();
+    playheadX = playheadFollow.holdsPlayhead() ? std::round (x) : x;
     const auto isInView = playheadX >= -1.0 && playheadX <= area.getWidth() + 1.0;
     playhead->setLinked (linkedBeat.has_value());
     playhead->setVisible (isInView);
@@ -1380,7 +1172,7 @@ void TimelineEditor::updatePlayhead()
     if (isInView)
     {
         const auto left = std::floor (playheadX);
-        const auto top = getTimelinePartArea (ruler).getBottom() - PlayheadTint::markerHeight;
+        const auto top = timelineParts.getArea (ruler).getBottom() - PlayheadTint::markerHeight;
         playhead->setBounds (area.getX() + (int) left - PlayheadTint::markerWidth / 2, top, PlayheadTint::markerWidth + 1,
                              area.getBottom() - top);
         playhead->setOffset ((float) (playheadX - left));
@@ -1391,27 +1183,26 @@ void TimelineEditor::updatePlayhead()
 
 void TimelineEditor::updateScrollBar()
 {
-    contentEnd = getContentRange().getEnd().inBeats();
-    contentSongVersion = timelineContext.getSongVersion();
-    ++contentAsks;
+    keptSong.contentAsked (getContentRange().getEnd().inBeats());
     showViewInScrollBar();
 }
 
 void TimelineEditor::showViewInScrollBar()
 {
-    // From the time origin, the content plus some room after it, and as far as the view goes, rounded up to 16 bars of 4/4: a
-    // view followed past the content's end grows the time line now and then, not at every frame, which redrew the overview's
+    // From the time origin, the content plus some room after it, and as far as the view goes (TimelineScrolls::getTimelineEnd()):
+    // a view followed past the content's end grows the time line now and then, not at every frame, which redrew the overview's
     // picture at every frame, its marks shrinking and creeping as they went.
     // Where the view is going, while a scroll by hand is on its way (scrollViewTo()): the thumb stays under the pointer that
     // drags it, and the view comes after.
-    constexpr double growth = 64.0;
-    const auto visibleBeats = std::max (1, getTimelineArea().getWidth()) / view.pixelsPerBeat;
+    const auto pixelsPerBeat = getView().pixelsPerBeat;
+    const auto visibleBeats = std::max (1, getTimelineArea().getWidth()) / pixelsPerBeat;
     const auto start = getScrollTarget().inBeats();
-    const auto total = std::max ({ contentEnd + 64.0, std::ceil ((start + visibleBeats) / growth) * growth, timeOrigin.inBeats() + 256.0 });
+    const auto origin = getTimeOrigin().inBeats();
+    const auto total = TimelineScrolls::getTimelineEnd (keptSong.getContentEnd(), start + visibleBeats, origin);
     const auto limitsBefore = horizontalScrollBar.getRangeLimit(), shownBefore = horizontalScrollBar.getCurrentRange();
-    horizontalScrollBar.setRangeLimits (timeOrigin.inBeats(), total, juce::dontSendNotification);
+    horizontalScrollBar.setRangeLimits (origin, total, juce::dontSendNotification);
     horizontalScrollBar.setCurrentRange (start, visibleBeats, juce::dontSendNotification);
-    horizontalScrollBar.setSingleStepSize (scrollPerNotch / view.pixelsPerBeat);
+    horizontalScrollBar.setSingleStepSize (TimelineScrolls::pixelsPerNotch / pixelsPerBeat);
 
     // Its thumb, where the part in view is now: only as it moves, the view's steps on its way to a place leaving it there.
     if (overview != nullptr
@@ -1434,7 +1225,7 @@ int TimelineEditor::takeWheelSteps (float wheelDelta, double stepsPerNotch, doub
 
 bool TimelineEditor::keyPressed (const juce::KeyPress& key)
 {
-    return key == juce::KeyPress::escapeKey && mouseIsDown && (ruler.cancelDrag() || cancelDrag());
+    return key == juce::KeyPress::escapeKey && toolChoice.isMouseDown() && (ruler.cancelDrag() || cancelDrag());
 }
 
 void TimelineEditor::mouseMagnify (const juce::MouseEvent& e, float scaleFactor)
@@ -1453,58 +1244,31 @@ void TimelineEditor::scrollByWheel (float wheelDelta)
     if (isViewFixed())
         return;
 
-    // By whole steps, as the view starts on one (setViewStart(): a pixel at 100 %), the rest kept for the next move of the
-    // wheel: a trackpad's moves can be parts of a pixel.
-    // From where the view is going, should the turn before's scroll be on its way still (scrollViewTo()).
+    // By whole steps, from where the view is going, should the turn before's scroll be on its way still (scrollViewTo()).
     pauseFollowing();
-    const auto pixels = -getWheelNotches (wheelDelta) * scrollPerNotch + wheelRest;
-    const auto whole = std::trunc (pixels / viewStep) * viewStep;
-    wheelRest = pixels - whole;
-    scrollViewTo (getScrollTarget() + BeatDuration::fromBeats (whole / view.pixelsPerBeat));
+    const auto whole = handScrolls.takeWheelPixels (getWheelNotches (wheelDelta), editorView.getStep());
+    scrollViewTo (getScrollTarget() + BeatDuration::fromBeats (whole / getView().pixelsPerBeat));
 }
 
 bool TimelineEditor::autoScroll (const juce::MouseEvent& e, juce::Rectangle<int> area, ScrollDirections directions)
 {
-    // By the time since the drag before, by the events' own times, so that the speed doesn't depend on how often the mouse
-    // reports: the drags' auto-repeat comes 60 times a second while the mouse is still, a moving mouse up to a thousand.
-    // Counted as at least a frame each, as before, they scrolled two to sixteen times as fast while the hand moved. The first
-    // drag after a pause counts as a frame.
-    constexpr double frame = 1.0 / 60.0, longest = 1.0 / 20.0;
-    const auto elapsed = (e.eventTime - lastAutoScrollTime).inSeconds();
-    const auto seconds = elapsed >= 0.0 && elapsed <= longest ? elapsed : frame;
-    lastAutoScrollTime = e.eventTime;
-    const auto position = e.getPosition();
-
-    // By whole steps, as the view starts on one (setViewStart(): a pixel at 100 %), and the rows by whole pixels, the rest kept
-    // for the next drag: a pointer just past the margin scrolls a quarter of a pixel a frame.
-    const auto takeWholeSteps = [seconds] (double speed, int step, double& rest)
-    {
-        const auto pixels = speed * seconds + rest;
-        const auto whole = std::trunc (pixels / step) * step;
-        rest = juce::exactlyEqual (speed, 0.0) ? 0.0 : pixels - whole;
-        return juce::exactlyEqual (speed, 0.0) ? 0.0 : whole;
-    };
-
+    const auto alongTime = directions != ScrollDirections::upAndDown && ! isViewFixed();
+    const auto acrossRows = directions != ScrollDirections::sideways;
+    const auto pixels = handScrolls.takeDragScroll (e, area, editorView.getStep(), alongTime, acrossRows);
     auto scrolled = false;
 
-    if (directions != ScrollDirections::upAndDown && ! isViewFixed())
+    if (! juce::exactlyEqual (pixels.x, 0.0))
     {
-        if (const auto pixels = takeWholeSteps (getAutoScrollSpeed (position.x - area.getX(), area.getWidth()), viewStep, autoScrollRest);
-            ! juce::exactlyEqual (pixels, 0.0))
-        {
-            const auto before = view.start.inBeats();
-            setViewStart (view.xToBeat (pixels));
-            scrolled = ! juce::exactlyEqual (view.start.inBeats(), before);
+        const auto before = getView().start.inBeats();
+        setViewStart (getView().xToBeat (pixels.x));
+        scrolled = ! juce::exactlyEqual (getView().start.inBeats(), before);
 
-            if (scrolled)
-                pauseFollowing();
-        }
+        if (scrolled)
+            pauseFollowing();
     }
 
-    if (directions != ScrollDirections::sideways)
-        if (const auto pixels = takeWholeSteps (getAutoScrollSpeed (position.y - area.getY(), area.getHeight()), 1, autoScrollRestY);
-            ! juce::exactlyEqual (pixels, 0.0))
-            scrolled = scrollVerticallyBy ((int) pixels) || scrolled;
+    if (! juce::exactlyEqual (pixels.y, 0.0))
+        scrolled = scrollVerticallyBy ((int) pixels.y) || scrolled;
 
     return scrolled;
 }
@@ -1513,50 +1277,24 @@ bool TimelineEditor::autoScroll (const juce::MouseEvent& e, juce::Rectangle<int>
 GridStep TimelineEditor::getGridStep() const
 {
     if (! timelineContext.hasProject())
-        return { GridSettings::beatLevel, grid.triplets };
+        return { GridSettings::beatLevel, getGrid().triplets };
 
-    return tempoMap.getGridStep (grid, view.start, view.pixelsPerBeat, minGridSpacing);
-}
-
-void TimelineEditor::readTempoMap()
-{
-    tempoMap = getSongTempoMap (timelineContext);
-}
-
-void TimelineEditor::readLoop()
-{
-    const auto loop = getLoop (timelineContext);
-    const auto punch = timelineContext.hasProject() && isPunchOn (timelineContext) && canPunch (timelineContext);
-    const auto changed = ! isNear (loop, shownLoop) || punch != shownPunch;
-    shownLoop = loop;
-    shownPunch = punch;
-
-    if (changed)
-        ruler.repaint();
+    return timelineGrid.getStep();
 }
 
 double TimelineEditor::getGridStepInBeats() const
 {
-    return timelineContext.hasProject() ? tempoMap.getStepInBeats (getGridStep(), view.start) : 1.0;
+    return timelineContext.hasProject() ? timelineGrid.getStepInBeats() : 1.0;
 }
 
 BeatPosition TimelineEditor::snap (BeatPosition beat, juce::ModifierKeys mods) const
 {
-    if (! timelineContext.hasProject() || ! grid.snap || mods.isAltDown())
-        return beat;
-
-    // The grid counts from the time origin, as the ruler does.
-    const auto origin = fromSongStart (timeOrigin);
-    return tempoMap.snapToGrid (std::max (BeatPosition(), beat - origin), getGridStep()) + origin;
+    return timelineContext.hasProject() ? timelineGrid.snap (beat, mods) : beat;
 }
 
 BeatPosition TimelineEditor::snapDown (BeatPosition beat, juce::ModifierKeys mods) const
 {
-    if (! timelineContext.hasProject() || ! grid.snap || mods.isAltDown())
-        return beat;
-
-    const auto origin = fromSongStart (timeOrigin);
-    return tempoMap.snapDownToGrid (std::max (BeatPosition(), beat - origin), getGridStep()) + origin;
+    return timelineContext.hasProject() ? timelineGrid.snapDown (beat, mods) : beat;
 }
 
 BeatDuration TimelineEditor::snapMove (BeatPosition from, BeatDuration distance, juce::ModifierKeys mods) const
@@ -1569,17 +1307,17 @@ BeatDuration TimelineEditor::snapMove (BeatPosition from, BeatDuration distance,
 
 void TimelineEditor::setGrid (const GridSettings& newGrid)
 {
-    grid = newGrid;
-    saveGridSettings (timelineContext, gridOwner, grid);
+    timelineGrid.setSettings (newGrid);
+    saveGridSettings (timelineContext, gridOwner, newGrid);
     updateGridControls();
     gridChanged();
 }
 
 void TimelineEditor::updateGridControls()
 {
-    snapButton.setToggleState (grid.snap, juce::dontSendNotification);
+    snapButton.setToggleState (getGrid().snap, juce::dontSendNotification);
     const auto before = gridButton.getIdealWidth();
-    gridButton.setGrid (timelineContext.hasProject() ? describeGridStep (getGridStep()) : juce::String ("Grid"), grid.adaptive);
+    gridButton.setGrid (timelineContext.hasProject() ? describeGridStep (getGridStep()) : juce::String ("Grid"), getGrid().adaptive);
 
     // The row lays out again when the button's text needs another width ("Beat" to "1/4 beat").
     if (gridButton.getIdealWidth() != before)
@@ -1593,16 +1331,17 @@ juce::PopupMenu TimelineEditor::makeGridMenu()
     menu.addSeparator();
     addCommandItems (menu, commands, { "grid.adaptive", "grid.finer", "grid.coarser", "grid.triplets" });
     menu.addSectionHeader ("Fixed size");
+    const auto& settings = getGrid();
 
     for (auto level = GridSettings::minFixedLevel; level <= GridSettings::maxFixedLevel; ++level)
     {
-        menu.addItem (describeGridStep ({ level, grid.triplets }), true, ! grid.adaptive && grid.fixedLevel == level,
+        menu.addItem (describeGridStep ({ level, settings.triplets }), true, ! settings.adaptive && settings.fixedLevel == level,
                       [safeThis = juce::Component::SafePointer<TimelineEditor> (this), level]
                       {
                           if (safeThis == nullptr)
                               return;
 
-                          auto newGrid = safeThis->grid;
+                          auto newGrid = safeThis->getGrid();
                           newGrid.adaptive = false;
                           newGrid.fixedLevel = level;
                           safeThis->setGrid (newGrid);
@@ -1624,46 +1363,27 @@ void TimelineEditor::setTool (Tool newTool)
     if (! canUseTool (newTool) || usesSmartToolFor (newTool))
         newTool = Tool::smart;
 
-    // While the mouse is down, what it is doing goes on with the tool it began with, and the tool chosen takes over as it goes
-    // up: changed in the middle of a drag, the tool ended the drag where it was, keeping copies a Ctrl+drag had just made on
-    // their originals (known bug 21 until 2026-11-14).
-    if (mouseIsDown)
-    {
-        toolAfterDrag = newTool != tool ? std::optional (newTool) : std::nullopt;
-        return;
-    }
+    if (const auto chosen = toolChoice.choose (newTool))
+        applyTool (*chosen);
+}
 
-    // A held key repeats its command: choosing the tool in use again must not end what the mouse is doing.
-    if (newTool == tool)
-        return;
-
-    tool = newTool;
-
+void TimelineEditor::applyTool (Tool chosen)
+{
     for (size_t i = 0; i < std::size (allTools); ++i)
-        toolButtons[(int) i]->setToggleState (allTools[i] == tool, juce::dontSendNotification);
+        toolButtons[(int) i]->setToggleState (allTools[i] == chosen, juce::dontSendNotification);
 
     toolChanged();
 }
 
 void TimelineEditor::pressTool (Tool newTool)
 {
-    toolBeforeKey = tool;
-    usedWhileKeyDown = false;
-    toolAfterDrag.reset();
+    toolChoice.keyPressed();
     setTool (newTool);
 }
 
 void TimelineEditor::releaseTool()
 {
-    const auto back = std::exchange (toolBeforeKey, std::nullopt);
-
-    // A tap keeps the tool; a hold while the mouse was used springs back.
-    if (! back.has_value() || ! usedWhileKeyDown)
-        return;
-
-    if (mouseIsDown)
-        toolAfterDrag = back;
-    else
+    if (const auto back = toolChoice.keyReleased())
         setTool (*back);
 }
 
@@ -1701,12 +1421,12 @@ void TimelineEditor::showRulerMenu (BeatPosition)
 juce::String TimelineEditor::describePlace (BeatPosition place) const
 {
     // Counted as the ruler counts bars: from the time origin (the piano roll's clip's start).
-    return formatBarPosition (timelineContext, BeatPosition() + (place - timeOrigin));
+    return formatBarPosition (timelineContext, BeatPosition() + (place - getTimeOrigin()));
 }
 
 juce::String TimelineEditor::describeLength (BeatPosition start, BeatPosition end) const
 {
-    return formatSongLength (timelineContext, BeatPosition() + (start - timeOrigin), end - start) + " long";
+    return formatSongLength (timelineContext, BeatPosition() + (start - getTimeOrigin()), end - start) + " long";
 }
 
 juce::String TimelineEditor::describeSpan (BeatPosition start, BeatPosition end) const
@@ -1736,11 +1456,8 @@ void TimelineEditor::timerCallback()
 
     // No frame of the display since the last tick (a display asleep, a window that shows nowhere): scrolls by hand stop
     // waiting for one, and what waits goes now.
-    if (! std::exchange (frameSinceTick, false) && framesComing && ! framesSaid)
-    {
-        framesComing = false;
+    if (handScrolls.tickFoundNoFrame())
         finishScrolls();
-    }
 
     // While playing where it shows, the playhead moves at each frame of the display (showFrame()); this notices moves made
     // elsewhere a few times a second. An editor that doesn't show draws nothing (docs/archive/performance-audit.md, U5 and section 8).
@@ -1748,18 +1465,10 @@ void TimelineEditor::timerCallback()
         return;
 
     // Where the content ends, which is asked of the whole song (0.39 ms for House Groove, 2026-11-16), only once the editor was
-    // told of a change of the song since it was asked: what else it depends on (the clips an editor shows, where its bars count
-    // from) asks it again as that changes (updateScrollBar()). Not before it is told: a tick between a change and its telling
-    // would ask what the telling may then find unchanged (keepContentAsAsked()), as it found or not by the timer's timing.
-    if (contentSongVersion < songVersionTold)
-    {
-        const auto end = getContentRange().getEnd().inBeats();
-        contentSongVersion = timelineContext.getSongVersion();
-        ++contentAsks;
-
-        if (std::abs (end - std::exchange (contentEnd, end)) > 1.0e-6)
-            showViewInScrollBar();
-    }
+    // told of a change of the song since it was asked (KeptSong::isContentDue()): what else it depends on (the clips an editor
+    // shows, where its bars count from) asks it again as that changes (updateScrollBar()).
+    if (keptSong.isContentDue() && keptSong.contentAsked (getContentRange().getEnd().inBeats()))
+        showViewInScrollBar();
 
     followPlayhead();
     updateFollowButton(); // playback that started follows again, and stopped ends a pause
@@ -1769,12 +1478,8 @@ void TimelineEditor::followPlayhead()
 {
     // Playback started: the view follows again, if a scroll paused it.
     const auto playing = isPlaying (timelineContext);
-
-    if (playing && ! playedWhenFollowed)
-        followPaused = false;
-
-    playedWhenFollowed = playing;
-    holdsPlayhead = false;
+    playheadFollow.notePlaying (playing);
+    playheadFollow.setHoldsPlayhead (false);
     updateViewStep();  // the window may have gone to a display of another scale
     auto shift = 0.0f; // the part of a step what draws the song moves by, scrolling continuously
 
@@ -1783,15 +1488,15 @@ void TimelineEditor::followPlayhead()
     // in view; a press anywhere else in the editor, a track's mute, a piano key, doesn't), the view stays where it is, the
     // part of a pixel too, rather than stepping to a whole pixel and back as the press comes and goes. The playhead followed
     // is the one shown: the piano roll's, where a clip linked to its notes plays.
-    const auto follows = followPlayback && ! followPaused && ! isViewFixed() && playing;
+    const auto follows = playheadFollow.wouldFollow (playing) && ! isViewFixed();
 
-    if (scrollTarget.has_value())
+    if (handScrolls.getViewTarget().has_value())
     {
-        shift = subPixel; // a scroll by hand is on its way (advanceScrolls()): the view is its own until it is there
+        shift = timelineParts.getShift(); // a scroll by hand is on its way (advanceScrolls()): the view is its own until it is there
     }
     else if (follows && (horizontalScrollBar.isMouseButtonDown() || holdsTimeline))
     {
-        shift = subPixel;
+        shift = timelineParts.getShift();
     }
     else if (follows)
     {
@@ -1800,39 +1505,27 @@ void TimelineEditor::followPlayhead()
         const auto beat = linkedBeat.has_value() ? BeatPosition::fromBeats (*linkedBeat) : songBeat;
         const auto width = getTimelineArea().getWidth();
 
-        if (scrollContinuously)
+        if (playheadFollow.isContinuous())
         {
-            // The view by whole steps (getViewStep(), a pixel at 100 %), which what it draws lines up with, and the rest as a
-            // shift of what draws the song (setSubPixel()), so that the song glides under the playhead: by whole pixels alone, it
-            // stood still one frame in four at the owner's zoom (docs/archive/performance-audit.md, section 16). The view starts at the
-            // last step the song has passed with the playhead in the middle, and the shift, less than a step, is always left,
-            // which the time line's parts are a step wider than their windows for (addTimelinePart()). The playhead stays on one
-            // column, the middle's, a whole pixel: a middle half a pixel in (a time line an odd number of pixels wide) put the
-            // playhead, rounded, on one side of it or the other as the song moved on by parts of a pixel, so that it jittered
-            // (the owner, 2026-11-07). Near the song's start the playhead crosses to the middle first.
-            const auto middle = width / 2;
-            const auto exact = beat.inBeats() * view.pixelsPerBeat;
-            const auto startPixels = std::floor ((exact - middle) / viewStep) * viewStep;
-            const auto earliest = getEarliestStart();
-            const auto start = std::max (earliest, BeatPosition::fromBeats (startPixels / view.pixelsPerBeat));
-            holdsPlayhead = start > earliest; // the view moves under it, rather than waiting at the song's start
+            // The view moves under the playhead, which stays put in the middle, the song shifted by the rest of a step
+            // (PlayheadFollow::placeContinuously(): the parts are a step wider than their windows for it, addTimelinePart()).
+            const auto place = PlayheadFollow::placeContinuously (beat, editorView, width);
+            playheadFollow.setHoldsPlayhead (place.holdsPlayhead);
+            shift = place.shift;
 
-            if (holdsPlayhead)
-                shift = (float) (exact - middle - startPixels);
-
-            if (start != view.start)
-                placeView (start, false); // at each frame that takes the song a step on
+            if (place.start != getView().start)
+                placeView (place.start, false); // at each frame that takes the song a step on
         }
-        else if (const auto x = view.beatToX (beat); x < 0.0 || x > width - 4.0)
+        else if (const auto page = PlayheadFollow::turnPage (beat, getView(), width))
         {
-            setViewStart (beat - BeatDuration::fromBeats (width * 0.05 / view.pixelsPerBeat));
+            setViewStart (*page);
         }
     }
-    else if (subPixel >= 0.5f * (float) viewStep)
+    else if (timelineParts.getShift() >= 0.5f * (float) editorView.getStep())
     {
         // Stopped, or no longer following: on whole steps again, the nearer of the two, so that what shows moves by half a step
         // at most.
-        setViewStart (view.xToBeat ((double) viewStep));
+        setViewStart (getView().xToBeat ((double) editorView.getStep()));
     }
 
     setSubPixel (shift);
@@ -1841,22 +1534,12 @@ void TimelineEditor::followPlayhead()
 
 void TimelineEditor::setSubPixel (float shift)
 {
-    if (juce::exactlyEqual (shift, subPixel))
-        return;
-
-    // A translation JUCE draws, the parts' mouse positions and hit-testing included, and their children's pictures moved
-    // with them without being drawn again; their windows keep them to whole pixels.
-    subPixel = shift;
-    const auto transform = juce::exactlyEqual (shift, 0.0f) ? juce::AffineTransform() : juce::AffineTransform::translation (-shift, 0.0f);
-
-    for (const auto& window : partWindows)
-        if (auto* part = window->getPart())
-            part->setTransform (transform);
+    timelineParts.setShift (shift);
 }
 
 void TimelineEditor::showFrame (double seconds)
 {
-    frameSinceTick = true;
+    handScrolls.frameShown();
 
     if (timelineContext.hasProject() && isShowing())
         frameComing();
@@ -1870,9 +1553,9 @@ void TimelineEditor::showFrame (double seconds)
     // Stopped, or hidden: the playhead where playback went back to, and the frames since it started into the log.
     if (! playing)
     {
-        if (frameBeat.has_value())
+        if (playheadFollow.getFrameBeat().has_value())
         {
-            frameBeat.reset();
+            playheadFollow.setFrameBeat (std::nullopt);
             followPlayhead();
             writeFrameLog();
         }
@@ -1884,27 +1567,30 @@ void TimelineEditor::showFrame (double seconds)
     // it does (docs/archive/performance-audit.md, section 16).
     const auto taken = juce::Time::getMillisecondCounterHiRes();
     const auto milliseconds = seconds * 1000.0;
+    const auto& view = getView();
     const auto startBefore = view.start;
     const auto xBefore = playheadX;
-    const auto shiftBefore = subPixel;
-    frameBeat = getHeardPlayheadBeat (timelineContext, milliseconds);
+    const auto shiftBefore = timelineParts.getShift();
+    playheadFollow.setFrameBeat (getHeardPlayheadBeat (timelineContext, milliseconds));
     followPlayhead();
 
     // Where the song shows under the playhead's line: the view's start and the line's place, and the part of a pixel the song
     // is shifted by while it scrolls continuously.
+    const auto shift = timelineParts.getShift();
     const auto moved =
         playhead->isVisible()
-        && (view.start != startBefore || ! juce::exactlyEqual (playheadX, xBefore) || ! juce::exactlyEqual (subPixel, shiftBefore));
-    frameLog.frame (milliseconds, taken, frameBeat->inBeats(), view.start.inBeats() * view.pixelsPerBeat + playheadX + subPixel, moved);
+        && (view.start != startBefore || ! juce::exactlyEqual (playheadX, xBefore) || ! juce::exactlyEqual (shift, shiftBefore));
+    frameLog.frame (milliseconds, taken, playheadFollow.getFrameBeat()->inBeats(),
+                    view.start.inBeats() * view.pixelsPerBeat + playheadX + shift, moved);
 }
 
 void TimelineEditor::writeFrameLog()
 {
     // A second of frames or more; less tells nothing.
     if (frameLog.getFrames() >= 60)
-        juce::Logger::writeToLog (frameLog.takeSummary (getTitle(), ! followPlayback     ? "not following the playhead"
-                                                                    : scrollContinuously ? "scrolling continuously"
-                                                                                         : "turning pages"));
+        juce::Logger::writeToLog (frameLog.takeSummary (getTitle(), ! playheadFollow.isOn()         ? "not following the playhead"
+                                                                    : playheadFollow.isContinuous() ? "scrolling continuously"
+                                                                                                    : "turning pages"));
 
     frameLog = FrameLog();
 }
@@ -1915,21 +1601,15 @@ void paintGridLines (juce::Graphics& g, const TimelineEditor& editor, juce::Rect
     if (! editor.hasProject())
         return;
 
-    // The bars and the grid as the editor keeps them (TimelineEditor::getTempoMap()).
+    // The bars as the editor keeps them (KeptSong.h), and the lines of its grid (TimelineGrid::getLineStep()).
     const auto& p = getPalette (editor);
-    const auto& map = editor.getTempoMap();
+    const auto& map = editor.getKeptSong().getTempoMap();
     const auto& view = editor.getView();
 
-    // The grid counts from the time origin: the beats here are from there. Its step is the view's, chosen where the view
-    // starts, whatever part of it is being painted: chosen where the painting starts, a part repainted alone (under the
-    // playhead, at each frame) could take another step than the rest where the time signature changes.
+    // The grid counts from the time origin: the beats here are from there.
     const auto origin = fromSongStart (editor.getTimeOrigin());
     const BeatRange visible (view.xToBeat (area.getX() - 1) - origin, view.xToBeat (area.getRight() + 1) - origin);
-    const auto viewStart = view.start - origin;
-    auto step = editor.getGridStep();
-
-    if (map.getStepInBeats (step, viewStart) * view.pixelsPerBeat < minLineSpacing)
-        step = map.getAdaptiveGridStep (viewStart, view.pixelsPerBeat, step.triplets, minLineSpacing);
+    const auto step = editor.getTimelineGrid().getLineStep();
 
     const auto barColour = p.border.interpolatedWith (p.textMuted, 0.3f);
     const auto subdivisionColour = p.border.withMultipliedAlpha (0.5f);
@@ -2024,7 +1704,7 @@ void addTimelineCommands (CommandRegistry& registry, std::function<TimelineEdito
                     .description = "Goes back to how the editor was zoomed before Zoom to Selection or Zoom to Fit.",
                     .synonyms = { "previous zoom", "undo zoom", "zoom previous" },
                     .perform = withEditor ([] (TimelineEditor& editor) { editor.zoomBack(); }),
-                    .isEnabled = ticked ([] (const TimelineEditor& editor) { return editor.canZoomBack(); }) });
+                    .isEnabled = ticked ([] (const TimelineEditor& editor) { return editor.getZoomHistory().canGoBack(); }) });
 
     registry.add ({ .id = "view.centreOnPlayhead",
                     .name = "Center on Playhead",
@@ -2039,8 +1719,8 @@ void addTimelineCommands (CommandRegistry& registry, std::function<TimelineEdito
                     .category = "View",
                     .description = "While playing, turns the page when the playhead reaches the right edge.",
                     .synonyms = { "auto scroll", "scroll", "page" },
-                    .perform = withEditor ([] (TimelineEditor& editor) { editor.setFollowingPlayback (! editor.isFollowingPlayback()); }),
-                    .isTicked = ticked ([] (const TimelineEditor& editor) { return editor.isFollowingPlayback(); }) });
+                    .perform = withEditor ([] (TimelineEditor& editor) { editor.setFollowingPlayback (! editor.getFollow().isOn()); }),
+                    .isTicked = ticked ([] (const TimelineEditor& editor) { return editor.getFollow().isOn(); }) });
 
     registry.add ({ .id = "grid.snap",
                     .name = "Snap to Grid",

@@ -226,7 +226,7 @@ void checkBesideTheTimelineStaysStill (PlayingSong& song, phazite::ui::TimelineE
         CAPTURE (part);
         song.showFrameAt (editor, pixel + part);
         REQUIRE (editor.getView().start.inBeats() > 0.0); // the song scrolls under the playhead
-        REQUIRE_FALSE (juce::exactlyEqual (editor.getSubPixel(), 0.0f));
+        REQUIRE_FALSE (juce::exactlyEqual (editor.getTimelineParts().getShift(), 0.0f));
         const auto frame = window.paintEverything (renderer);
 
         if (! first.has_value())
@@ -282,7 +282,7 @@ void checkTimelineMovesWithTheSong (PlayingSong& song, phazite::ui::TimelineEdit
             at += step;
             song.showFrameAt (editor, at + part);
             phazite::test::dispatchPendingMessages(); // as the app's message loop runs between frames: what a jump left for later
-            REQUIRE (editor.getSubPixel() == doctest::Approx (part).epsilon (1.0e-4));
+            REQUIRE (editor.getTimelineParts().getShift() == doctest::Approx (part).epsilon (1.0e-4));
             const auto frame = window.paintEverything (renderer);
 
             if (before.has_value())
@@ -433,7 +433,7 @@ TEST_CASE ("Scrolling continuously, the tags of clips the view's edges cut stay 
     {
         CAPTURE (part);
         song.showFrameAt (shown.playlist, pixel + part);
-        REQUIRE_FALSE (juce::exactlyEqual (shown.playlist.getSubPixel(), 0.0f));
+        REQUIRE_FALSE (juce::exactlyEqual (shown.playlist.getTimelineParts().getShift(), 0.0f));
 
         // Inside each tag, clear of its rounded corners: the name's at the left of what shows of its clip, the mark's at the
         // right of what shows of the alias, both on the clips' row.
@@ -498,7 +498,7 @@ TEST_CASE ("At a display scale of 150 %, the view starts on the screen's whole p
     };
 
     // Put anywhere, or zoomed, the view is two of the editor's pixels apart from the song's start, three of the screen's.
-    CHECK (roll.getViewStep() == 2);
+    CHECK (roll.getEditorView().getStep() == 2);
 
     for (const auto beat : { 3.1, 7.77, 12.345, 31.0 })
     {
@@ -520,8 +520,8 @@ TEST_CASE ("At a display scale of 150 %, the view starts on the screen's whole p
         song.showFrameAt (roll, std::floor (40.0 * view.pixelsPerBeat) + part);
         REQUIRE (view.start.inBeats() > 0.0);
         CHECK (onScreenPixels (view.start.inBeats() * view.pixelsPerBeat));
-        CHECK (roll.getSubPixel() >= 0.0f);
-        CHECK (roll.getSubPixel() < 2.0f);
+        CHECK (roll.getTimelineParts().getShift() >= 0.0f);
+        CHECK (roll.getTimelineParts().getShift() < 2.0f);
     }
 }
 

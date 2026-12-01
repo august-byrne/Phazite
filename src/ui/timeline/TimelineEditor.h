@@ -1,15 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the playlist and the piano roll share (docs/design.md, sections 6 and 7): a time line in beats with a
 // ruler, zoom, scrolling and the playhead; a grid that positions snap to; and the tools. The commands for
-// these act on the editor used last (addTimelineCommands()), so the same keys work in both.
+// these act on the editor used last (addTimelineCommands()), so the same keys work in both. The editor holds a part for each
+// of its jobs, and runs them together: what it keeps of the song (KeptSong.h), the view (EditorView.h), the parts that draw
+// the time line through their windows (TimelineParts.h), the scrolls by hand (TimelineScrolls.h), following the playhead
+// (PlayheadFollow.h), the grid (TimelineGrid.h), the tools (ToolChoice.h), the zoom history (ZoomHistory.h), the overview
+// (TimelineOverview.h) and the frames' log (FrameLog.h).
 #pragma once
 
+#include "EditorView.h"
 #include "FrameLog.h"
+#include "KeptSong.h"
+#include "PlayheadFollow.h"
 #include "SmartTool.h"
+#include "TimelineGrid.h"
+#include "TimelineOverview.h"
+#include "TimelineParts.h"
+#include "TimelineScrolls.h"
 #include "TimelineView.h"
+#include "ToolChoice.h"
+#include "ZoomHistory.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/project/ProjectContext.h"
-#include "model/transport/SongTempoMap.h"
 #include "ui/components/ScrollBarFade.h"
 #include "ui/components/ToolRow.h"
 #include "ui/input/CommandBridge.h"
@@ -102,41 +114,6 @@ private:
 };
 
 //==============================================================================
-// The window a part of an editor that draws the time line shows through (TimelineEditor::addTimelinePart()): on whole pixels,
-// untransformed, where the part shows, and clipping it there. The part fills it from its left and is wider by as much as
-// scrolling continuously moves it left (TimelineEditor::getSubPixel(), less than the view's step, a pixel at 100 %), so that
-// it still covers all of it. JUCE workaround W11 (docs/juce-workarounds.md).
-class TimelinePartWindow : public juce::Component,
-                           private juce::ComponentListener
-{
-public:
-    explicit TimelinePartWindow (juce::Component& part);
-    ~TimelinePartWindow() override;
-
-    juce::Component* getPart() const noexcept { return part.getComponent(); }
-    void setOverhang (int pixels); // how much wider than the window the part is (TimelineEditor::getViewStep())
-    void resized() override;
-
-    // Opaque while its part shows and is (the part covers it whole, at any part of a pixel), so that what is behind needn't
-    // paint at each frame the part moves by one; the part paints it all.
-    void paint (juce::Graphics&) override {}
-
-private:
-    juce::Component::SafePointer<juce::Component> part; // which goes before its window, as the editor's derived class's
-    int overhang = 1;
-
-    void componentVisibilityChanged (juce::Component&) override;
-    void componentBeingDeleted (juce::Component&) override;
-};
-
-// What of the time line shows around a component inside one of an editor's time line parts (a clip in the playlist's lanes),
-// in that component's own coordinates: its part's window, which scrolling continuously moves the part a part of a pixel
-// under. What stays in view as the song scrolls past the view's edges (a clip's name) goes in it, so that it stays put on the
-// screen's pixels; in the part's own bounds it would move with the part, back and forth at every frame by up to a pixel. Its
-// own bounds, if it is in none.
-juce::Rectangle<float> getShownTimeline (const juce::Component&);
-
-//==============================================================================
 class TimelineEditor : public juce::Component,
                        private juce::ScrollBar::Listener,
                        private juce::ComponentListener,
@@ -153,19 +130,19 @@ public:
     bool hasProject() const noexcept { return timelineContext.hasProject(); }
     CommandBridge& getCommands() const noexcept { return commands; }
 
-    // The song's tempo map and time signatures as the editor keeps them (model/transport/SongTempoMap.h), which its ruler,
-    // its grid's lines and the parts that draw its time line paint from: taken as another project opens and as the song's
-    // tempo map changes (ProjectContext.h: SongChanges::tempo), and again by what changes it and shows it at once (the tempo
-    // lane's own edits: readTempoMap()).
-    const SongTempoMap& getTempoMap() const noexcept { return tempoMap; }
-    void readTempoMap();
+    // What the editor keeps of the song (KeptSong.h): the tempo map and time signatures its ruler, its grid's lines and the
+    // parts that draw its time line paint from, the loop as its ruler shows it, and the song's versions it was told of and
+    // asked at, by which it and its derived editor keep or read again what they read lazily.
+    KeptSong& getKeptSong() noexcept { return keptSong; }
+    const KeptSong& getKeptSong() const noexcept { return keptSong; }
 
-    // The loop as the ruler shows it (none while playback doesn't loop), and whether Record punches into it: taken as another
-    // project opens and as the song's changes tell of them (SongChanges::loop), and at once by what changes them here (the
-    // ruler's own drags and clicks, a selected range that loops: readLoop(), which repaints the ruler where they changed).
-    const std::optional<BeatRange>& getLoopShown() const noexcept { return shownLoop; }
-    bool isPunchShown() const noexcept { return shownPunch; }
-    void readLoop();
+    // Its parts' state, for what reads it: the view with its origin and step, the parts that draw the time line (the part of a
+    // pixel they are moved by), the scrolls by hand, following the playhead, and the zoom history.
+    const EditorView& getEditorView() const noexcept { return editorView; }
+    const TimelineParts& getTimelineParts() const noexcept { return timelineParts; }
+    const TimelineScrolls& getScrolls() const noexcept { return handScrolls; }
+    const PlayheadFollow& getFollow() const noexcept { return playheadFollow; }
+    const ZoomHistory& getZoomHistory() const noexcept { return zoomHistory; }
 
     // The editor's controls, which the area that shows it puts in its tab row, right of its tabs (ui/shell/Panels.h), as
     // Bitwig 6 puts each panel's tools along its top: Snap, the grid, the tools and Follow, and what a derived editor adds;
@@ -181,27 +158,29 @@ public:
     // so that everything it shows moves together by whole pixels as it scrolls: started between pixels, each line and edge
     // took the column its own place rounded to, and they stepped at different moments as the view moved by parts of a pixel
     // (dragging past an edge, a trackpad, turning pages), lines' spacing and clips' widths changing by a pixel as they went.
-    const TimelineView& getView() const noexcept { return view; }
-    BeatPosition getTimeOrigin() const noexcept { return timeOrigin; }
+    const TimelineView& getView() const noexcept { return editorView.get(); }
+    BeatPosition getTimeOrigin() const noexcept { return editorView.getOrigin(); }
     void setViewStart (BeatPosition);
 
     // A scroll by hand: the overview's part in view dragged, the wheel, a pan. While the display's frames come
-    // (isScrollingAtFrames()), the view goes there at the next frame rather than now: a mouse reports up to a thousand times a
-    // second, each report moved the view, and a frame, which shows the last of them alone, waits until Windows has no
-    // report left (docs/performance.md, "the time bar's overview dragged": 7.5 ms of a frame's 16.7 at a thousand reports a
-    // second, the owner's mouse, 2026-11-16, most of it the scroll bar asking the song where it ends at each, which a move
-    // of the view at a frame no longer does). Gliding, it goes there over a few frames by parts of a
-    // pixel, as it follows the playhead continuously (getSubPixel()), and rests on a whole step: a pixel of the overview is
-    // several of the song, so that a slow drag moved the song in jumps. A pan goes straight there, what it holds staying
+    // (TimelineScrolls::isAtFrames()), the view goes there at the next frame rather than now: a mouse reports up to a
+    // thousand times a second, each report moved the view, and a frame, which shows the last of them alone, waits until
+    // Windows has no report left (docs/performance.md, "the time bar's overview dragged": 7.5 ms of a frame's 16.7 at a
+    // thousand reports a second, the owner's mouse, 2026-11-16, most of it the scroll bar asking the song where it ends at
+    // each, which a move of the view at a frame no longer does). Gliding, it goes there over a few frames by parts of a
+    // pixel, as it follows the playhead continuously (TimelineParts::getShift()), and rests on a whole step: a pixel of the
+    // overview is several of the song, so that a slow drag moved the song in jumps. A pan goes straight there, what it holds staying
     // under the pointer. Without frames (a window on no screen, the tests' unless they ask), the view goes there at once.
     // setViewStart(), and so a zoom, drops a scroll on its way.
     void scrollViewTo (BeatPosition, bool gliding = true);
-    BeatPosition getScrollTarget() const noexcept { return scrollTarget.value_or (view.start); } // where it is going, or is
 
-    // Whether scrolls by hand wait for the display's frames: from the first frame the display gives (showDisplayFrame(),
-    // which its frames call), until none came between two of the editor's ticks (a display asleep; what waits goes at once
-    // then). A test that gives the frames itself (showFrame()) says so with setScrollingAtFrames(), which no tick takes back.
-    bool isScrollingAtFrames() const noexcept { return framesComing; }
+    // Where the view is going, or is.
+    BeatPosition getScrollTarget() const noexcept { return handScrolls.getViewTarget().value_or (getView().start); }
+
+    // Whether scrolls by hand wait for the display's frames (TimelineScrolls::isAtFrames()): from the first frame the display
+    // gives (showDisplayFrame(), which its frames call), until none came between two of the editor's ticks (a display asleep;
+    // what waits goes at once then). A test that gives the frames itself (showFrame()) says so with setScrollingAtFrames(),
+    // which no tick takes back.
     void setScrollingAtFrames (bool);
     void showDisplayFrame (double seconds);
 
@@ -212,11 +191,10 @@ public:
     void centreOnPlayhead();
 
     // Zoom to Selection shows what is selected (getSelectedRange()), filling the editor but for a little room either side, and
-    // Zoom Back goes back to how the editor was zoomed before that or Zoom to Fit, as Ableton Live's Z and X do (the owner's
-    // UX audit, 2026-11-12). Neither moves a view the editor keeps fixed (isViewFixed()).
+    // Zoom Back goes back to how the editor was zoomed before that or Zoom to Fit (getZoomHistory()), as Ableton Live's Z and
+    // X do (the owner's UX audit, 2026-11-12). Neither moves a view the editor keeps fixed (isViewFixed()).
     void zoomToSelection();
     void zoomBack();
-    bool canZoomBack() const noexcept { return ! zoomHistory.empty(); }
     virtual std::optional<BeatRange> getSelectedRange() const { return {}; }
 
     // Whether the view stays where the editor puts it (zoomTo()): zooming, scrolling and centring by the user, and turning
@@ -238,33 +216,13 @@ public:
     // a whole pixel while the view scrolls under it (for tests).
     double getPlayheadX() const noexcept { return playheadX; }
 
-    // How many times it asked for the content's range to show it in its scroll bar (getContentRange()), and a tick of its
-    // timer, which notices what changed elsewhere (for tests).
-    int getContentAsks() const noexcept { return contentAsks; }
+    // A tick of its timer, which notices what changed elsewhere (for tests).
     void tickNow() { timerCallback(); }
 
-    // Scrolling continuously, how far the song has moved past the view's whole step (getViewStep(), a pixel at 100 %), from 0
-    // up to the step, by which the editor's parts that draw the time line (addTimelinePart()) are moved left inside their
-    // windows, so that the song glides under the playhead rather than stepping a pixel at a time (docs/archive/performance-audit.md,
-    // section 16, option 15); 0 otherwise (for tests).
-    float getSubPixel() const noexcept { return subPixel; }
-
-    // The whole pixels the view's start goes by (setViewStart()): one where the display's scale makes each of the editor's
-    // pixels a whole number of the screen's (100 %, 200 %), and otherwise the fewest that do (two at 150 %, four at 125 % and
-    // 175 %), so that what is drawn on the screen's own pixels (TimelineView::beatToEdge()) is sharp in every view, as what is
-    // drawn on the editor's columns is. Started on one of the editor's pixels, notes' edges came out half a screen pixel off in
-    // every other view at 150 % (known bug 17 until 2026-11-11). Scrolling continuously moves the parts by less than this.
-    int getViewStep() const noexcept { return viewStep; }
-
-    // While playing, turn the page when the playhead reaches the right edge; or, scrolling continuously (View > Scroll
-    // Continuously, which the app keeps in its settings), keep the playhead in the middle and scroll the song under it, as
-    // Logic Pro's Scroll in Play and Cubase's Stationary Cursor do. Scrolling the view sideways while the song plays pauses
-    // either, as in Ableton Live, until playback starts again, the playhead is moved or the view is centred on it
-    // (centreOnPlayhead()).
-    bool isFollowingPlayback() const noexcept { return followPlayback; }
+    // Whether the view follows the playhead while playing, and whether by scrolling continuously (PlayheadFollow.h): Follow
+    // and View > Scroll Continuously, which the app keeps in its settings. centreOnPlayhead() follows again after a scroll
+    // paused it.
     void setFollowingPlayback (bool shouldFollow);
-    bool isFollowingPaused() const noexcept { return followPaused; }
-    bool isScrollingContinuously() const noexcept { return scrollContinuously; }
     void setScrollingContinuously (bool shouldScroll);
 
     // Scrolling while something is dragged past an edge. Call autoScroll() on each mouse drag, with the drag
@@ -284,13 +242,14 @@ public:
     static constexpr int autoRepeatInterval = 16; // milliseconds, for beginDragAutoRepeat()
 
     //==============================================================================
-    // The grid.
-    const GridSettings& getGrid() const noexcept { return grid; }
+    // The grid (TimelineGrid.h), over the bars of the tempo map the editor keeps; without a project, nothing snaps.
+    const GridSettings& getGrid() const noexcept { return timelineGrid.getSettings(); }
     void setGrid (const GridSettings&); // and keeps it in the project
-    GridStep getGridStep() const;       // the grid's size at the current zoom, over the bars of the tempo map it keeps (getTempoMap())
+    GridStep getGridStep() const;       // the grid's size at the current zoom
     double getGridStepInBeats() const;
-    BeatPosition snap (BeatPosition, juce::ModifierKeys) const;     // to the nearest line; Alt places freely
-    BeatPosition snapDown (BeatPosition, juce::ModifierKeys) const; // to the line at or before it
+    BeatPosition snap (BeatPosition, juce::ModifierKeys) const;                   // to the nearest line; Alt places freely
+    BeatPosition snapDown (BeatPosition, juce::ModifierKeys) const;               // to the line at or before it
+    const TimelineGrid& getTimelineGrid() const noexcept { return timelineGrid; } // what paintGridLines() draws, and what tests ask
 
     // How far a move takes what started at a place, as the pointer has gone a distance: by the grid's steps, so that what is
     // moved stays as far from the grid's lines as it was (Ableton Live's snapping of a move: an item off the grid keeps its
@@ -300,8 +259,8 @@ public:
     juce::PopupMenu makeGridMenu(); // what the grid's button shows: snapping, adapting, triplets and the fixed sizes
 
     //==============================================================================
-    // The tools.
-    Tool getTool() const noexcept { return tool; }
+    // The tools (ToolChoice.h).
+    Tool getTool() const noexcept { return toolChoice.get(); }
     virtual bool canUseTool (Tool) const { return true; }
     void setTool (Tool);
 
@@ -309,10 +268,7 @@ public:
     // Tool would do just what the Smart Tool does (one way to do one thing).
     virtual bool usesSmartToolFor (Tool) const { return false; }
 
-    // The tool commands. Tool keys spring back, as in Bitwig and Live: tapping a tool's key switches to the
-    // tool, but holding the key while using the mouse keeps the tool only until the key is let go (or, if a
-    // drag is still going on then, until it ends). Buttons and the palette switch for good. A tool chosen while the mouse is
-    // down in the editor takes over once it goes up: what the mouse is doing goes on with the tool it began with.
+    // The tool commands: a tool's key, which springs back, and buttons and the palette, which switch for good (ToolChoice.h).
     void pressTool (Tool);
     void releaseTool(); // the key that pressed it was let go
 
@@ -381,44 +337,23 @@ protected:
     // the project keeps.
     void showProject();
 
-    // The one rule for what an editor keeps of the song by the song's version it read it at (ProjectContext::getSongVersion()),
-    // read again where it is used next once the version differs: told of changes that alter nothing of what it read, what was
-    // read at or after the version the changes told before these ended at (heardBefore) holds at the version these end at
-    // (now: SongChanges::version), as every change between is one of these; what was read before that is left as it is, to be
-    // read again where it is used next, whether or not a change told since concerned it. So what isn't kept by this rule is
-    // read again, never kept stale.
-    static void keepIfReadSince (int& readAt, int heardBefore, int now) noexcept
-    {
-        if (readAt >= heardBefore)
-            readAt = now;
-    }
-
-    // The content's range asked last (the timer asks it again once told of a change of the song since), by that rule: call when the
-    // derived class is told of a change of the song that alters nothing getContentRange() depends on.
-    void keepContentAsAsked (int heardBefore, int now) noexcept { keepIfReadSince (contentSongVersion, heardBefore, now); }
-
     // Moves the time origin; the view stays where it is in the song, unless that is before the new origin.
     void setTimeOrigin (BeatPosition);
-
-    // Where the view starts when it starts at the time origin: the whole pixel of the song nearest it (setViewStart()). A view
-    // kept so many pixels from the origin counts them from here.
-    BeatPosition getEarliestStart() const;
 
     // Where beats are drawn, in this component's coordinates: x starts from beat view.start at the left.
     virtual juce::Rectangle<int> getTimelineArea() const = 0;
 
-    // The parts that draw the time line by the view: the ruler, and those the derived class adds, each once, from its
-    // constructor, in the order the editor's children are to be drawn in. Each shows through a window of its own
+    // The parts that draw the time line by the view (TimelineParts.h): the ruler, and those the derived class adds, each once,
+    // from its constructor, in the order the editor's children are to be drawn in. Each shows through a window of its own
     // (TimelinePartWindow), which the derived class places where the part is to show (placeTimelinePart()), and the part, a
-    // step of the view wider (getViewStep(), a pixel at 100 %), fills it. Scrolling continuously moves the parts left by less
-    // than a step (getSubPixel()) inside their windows, so that their edges stay on whole pixels: moved by themselves, a part's
-    // edges fell between pixels, and the
-    // renderer, rounding them out to whole ones, let the part paint over the column beside it at every frame that moved it one
-    // way and not the other (the owner, 2026-11-11: the track headers' edge flickered while the playlist followed the playhead).
-    // A part is shown or hidden as any child is.
+    // step of the view wider (EditorView::getStep(), a pixel at 100 %), fills it. Scrolling continuously moves the parts left
+    // by less than a step (TimelineParts::getShift()) inside their windows, so that their edges stay on whole pixels: moved by
+    // themselves, a part's edges fell between pixels, and the renderer, rounding them out to whole ones, let the part paint over
+    // the column beside it at every frame that moved it one way and not the other (the owner, 2026-11-11: the track headers'
+    // edge flickered while the playlist followed the playhead). A part is shown or hidden as any child is; where it shows is
+    // TimelineParts::getArea().
     void addTimelinePart (juce::Component&);
-    void placeTimelinePart (juce::Component&, juce::Rectangle<int> area);    // where it shows, in this component
-    juce::Rectangle<int> getTimelinePartArea (const juce::Component&) const; // where it shows
+    void placeTimelinePart (juce::Component&, juce::Rectangle<int> area); // where it shows, in this component
     // What zoom to fit shows; the scroll bar covers it and some room after it.
     virtual BeatRange getContentRange() const = 0;
     // The view moved or zoomed: lay out and repaint what depends on it.
@@ -430,11 +365,11 @@ protected:
 
     // A scroll of the rows by hand (their scroll bar, the wheel, a pan): at the next frame while the display's frames come,
     // as scrollViewTo() and for its reason, else at once, through verticalScrollBarMoved(). The rows are by whole pixels, so
-    // they go straight there. getRowsTarget() is where they are going, for a scroll counted from where they are (the
-    // wheel's); the derived class's setter calls rowsPlaced() when it puts them elsewhere, which drops a scroll on its way.
+    // they go straight there. TimelineScrolls::getRowsTarget() is where they are going, for a scroll counted from where they
+    // are (the wheel's); the derived class's setter calls rowsPlaced() when it puts them elsewhere, which drops a scroll on its
+    // way.
     void scrollRowsTo (int y);
-    int getRowsTarget (int current) const noexcept { return rowsTarget.value_or (current); }
-    void rowsPlaced() noexcept { rowsTarget.reset(); }
+    void rowsPlaced() noexcept { handScrolls.dropRowsAim(); }
 
     // A zoom by hand that comes at each of the mouse's reports (an end of the overview's part in view dragged): at the next
     // frame, likewise.
@@ -482,20 +417,9 @@ protected:
     // overview of the song does it too).
     void pauseFollowing();
 
-    // What the editor shows, the whole of it, in miniature along its time bar's top, as FL Studio's playlist and piano roll show it
-    // under their scroll bar there, and code editors' minimaps a file (the owner, 2026-11-06): each mark a clip or a note, from
-    // beat to beat, across a share of its height, in its colour; the part in view a see-through thumb over them, which drags to
-    // scroll the editor, either of its ends to zoom it; a press elsewhere brings that part into view, centred, and drags on from
-    // there; the wheel scrolls. It takes the place of a scroll bar under the editor: the derived class shows it (getOverview()),
-    // hides horizontalScrollBar, and calls overviewContentChanged() when what it gives changes.
-    struct OverviewMark
-    {
-        double start = 0.0, end = 0.0;   // in beats, from the song's start
-        float top = 0.0f, bottom = 1.0f; // its share of the overview's height, from the top
-        juce::Colour colour;
-        bool faint = false; // muted
-    };
-
+    // What the editor shows, the whole of it, in miniature along its time bar's top (TimelineOverview.h), in place of a scroll
+    // bar under the editor: the derived class shows it (getOverview()), hides horizontalScrollBar, and calls
+    // overviewContentChanged() when the marks it gives change.
     virtual std::vector<OverviewMark> getOverviewMarks() const { return {}; }
     void overviewContentChanged();
     juce::Component& getOverview() noexcept;
@@ -505,69 +429,44 @@ protected:
     static void makeSeeThrough (juce::ScrollBar&);
 
 private:
+    friend class TimelineOverview; // which scrolls and zooms the editor as its thumb is dragged
+
     struct Playhead;
     struct UseListener;
-    struct Overview;
-    struct TimeWatch; // takes the tempo map and the loop as another project opens and as the song's changes tell of them
 
     CommandBridge& commands;
     const GridOwner gridOwner;
     ProjectContext& timelineContext;
-    SongTempoMap tempoMap; // getTempoMap()
-    std::unique_ptr<TimeWatch> timeWatch;
-    juce::String dragReadout;
-    TimelineView view;
-    BeatPosition timeOrigin;
-    GridSettings grid;
-    Tool tool = Tool::smart;
-    std::optional<Tool> toolBeforeKey; // while a tool's key is down: the tool to spring back to
-    bool usedWhileKeyDown = false;     // and whether the mouse was pressed meanwhile
-    std::optional<Tool> toolAfterDrag; // the key was let go during a drag: the tool to go back to when it ends
-    bool mouseIsDown = false;
-    bool holdsTimeline = false; // the mouse went down on a part that draws the time line, and is down still: the view stays put
-    bool followPlayback = true, active = false, scrollContinuously = false;
-    bool followPaused = false, playedWhenFollowed = false; // by a scroll while playing; and whether it played last time
-    bool layingOutForScrollBar = false, scrollBarChangedMeanwhile = false;
-    double contentEnd = 0.0;            // in beats, as the scroll bar knows it
-    int contentSongVersion = -1;        // the song's version when it was asked (ProjectContext::getSongVersion())
-    int contentAsks = 0;                // getContentAsks()
-    int songVersionTold = -1;           // the song's version the editor was told of last (TimeWatch), or another project's
-    std::optional<BeatRange> shownLoop; // the loop the ruler shows (none while playback doesn't loop), to repaint it on changes
-    bool shownPunch = false;            // whether it shows the loop red, Record punching into it (RecordingModel.h)
-    juce::Time lastAutoScrollTime;      // the drag's before (juce::MouseEvent::eventTime)
-    double autoScrollRest = 0.0;        // the part of a pixel a drag past an edge has scrolled, which the view keeps till it is one
-    double autoScrollRestY = 0.0;       // the same up and down, the rows' scrolling being by whole pixels too
-    double wheelRest = 0.0;             // the same for the wheel (a trackpad's moves are parts of a notch)
-    std::unique_ptr<Playhead> playhead;
-    std::unique_ptr<juce::Component> overview; // an Overview (TimelineOverview.cpp), made as the derived class first asks for it
-    std::vector<std::unique_ptr<TimelinePartWindow>> partWindows; // addTimelinePart()
-    juce::VBlankAttachment playheadFrames;                        // showFrame() at each frame of the display, while a project shows
-    std::unique_ptr<UseListener> useListener;
-    std::optional<BeatPosition> frameBeat; // while playing, the beat heard at the frame shown last (showFrame())
-    bool holdsPlayhead = false;            // scrolling continuously, the view moves under the playhead, which stays put
-    double playheadX = 0.0;                // getPlayheadX()
-    float subPixel = 0.0f;                 // getSubPixel()
 
-    // Scrolls by hand on their way (scrollViewTo(), scrollRowsTo(), zoomViewTo()), which the next frame takes.
-    std::optional<BeatPosition> scrollTarget; // a start the view can have: a whole step, within its limits
-    bool scrollGlides = false;                // whether it goes there over a few frames
-    std::optional<int> rowsTarget;
-    std::optional<BeatRange> zoomTarget;
-    bool framesComing = false;                       // isScrollingAtFrames()
-    bool framesSaid = false;                         // by setScrollingAtFrames(), whatever the ticks find
-    bool frameSinceTick = false;                     // a frame came since the editor's last tick
-    double lastFrameSeconds = 0.0;                   // the frame before's time
+    // Its parts. What it keeps of the song listens to the context from the editor's member initialisers, so that it is told
+    // of each change before the derived editor, which adds itself in its constructor (KeptSong.h).
+    KeptSong keptSong { timelineContext, ruler };
+    EditorView editorView;
+    TimelineGrid timelineGrid { keptSong.getTempoMap(), editorView };
+    ToolChoice toolChoice;
+    PlayheadFollow playheadFollow;
+    TimelineScrolls handScrolls;
+    ZoomHistory zoomHistory;
+    FrameLog frameLog;
+
+    juce::String dragReadout;
+    bool holdsTimeline = false; // the mouse went down on a part that draws the time line, and is down still: the view stays put
+    bool active = false;
+    bool layingOutForScrollBar = false, scrollBarChangedMeanwhile = false;
+    std::unique_ptr<Playhead> playhead;
+    std::unique_ptr<TimelineOverview> overview; // made as the derived class first asks for it
+    TimelineParts timelineParts;                // addTimelinePart()
+    juce::VBlankAttachment playheadFrames;      // showFrame() at each frame of the display, while a project shows
+    std::unique_ptr<UseListener> useListener;
+    double playheadX = 0.0; // getPlayheadX()
+
     void placeView (BeatPosition, bool readContent); // setViewStart(), a scroll on its way kept; the content's end read again or not
-    BeatPosition getWholeStart (BeatPosition) const; // the start a view has that is given this one: a whole step, within its limits
-    void advanceScrolls (double seconds);            // a frame's share of them
+    void advanceScrolls (double seconds);            // a frame's share of the scrolls by hand on their way
     void finishScrolls();                            // all of them, at once
     void showViewInScrollBar();                      // the view, for the content's end as the scroll bar knows it
-    FrameLog frameLog;
-    void setSubPixel (float);                                          // moves the time line's parts left by it, in their windows
-    TimelinePartWindow* findPartWindow (const juce::Component&) const; // the window a part added shows through
-    bool isInTimelinePart (const juce::Component*) const;              // a part added, or inside one
-    int viewStep = 1;                                                  // getViewStep()
-    void updateViewStep();                                             // for the display's scale now
+    void setSubPixel (float);                        // moves the time line's parts left by it, in their windows
+    void updateViewStep();                           // for the display's scale now
+    void applyTool (Tool);                           // the tool chosen: its button lit, and the derived editor told
 
     // Follow's look and tooltip: lit while the view follows the playhead; in the attention colour while a scroll has paused it as
     // the song plays, a click following again, as Ableton Live's Follow turns orange while paused; plain while it is off. Only
@@ -575,16 +474,7 @@ private:
     void updateFollowButton();
     int shownFollow = -1;
 
-    // How the editor was zoomed before each Zoom to Selection and Zoom to Fit, the latest last, for Zoom Back; forgotten when
-    // another project opens.
-    struct ZoomState
-    {
-        double pixelsPerBeat = 0.0;
-        BeatPosition start;
-    };
-
-    std::vector<ZoomState> zoomHistory;
-    void rememberZoom();
+    void rememberZoom(); // for Zoom Back
 
     void scrollBarMoved (juce::ScrollBar*, double newRangeStart) override;
     void componentVisibilityChanged (juce::Component&) override; // the vertical scroll bar showed or hid itself

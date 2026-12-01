@@ -395,7 +395,26 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   a second try copied it (`phazite::test::copyProjectFolder()`, `tests/TestSong.cpp`). To fix: at the next sighting,
   read that line. A file gone names its writer by its folder; a file held and copied at the second try with nothing
   of Phazite's writing it points outside Phazite, and the test then copies with a retry.
+- **257. `PerformanceGateTests`: the piano roll's gate failed once after other test files in the same process**
+  (2026-12-01, "a note added in a clip the piano roll doesn't show repaints nothing there": a strip of 1166 by 48 pixels
+  at (10, 444) was repainted, with no notes read and nothing asked of the song). It ran in one process after the time
+  line's, the playlist's, the mixer's and the scrolling tests (many `-sf` patterns at once), beside two other builds;
+  six more runs of the same list passed, as does the file alone, and ctest, which runs each file in a process of its
+  own, never showed it. The editor's own timer was ruled out by reading. Probably something an earlier case leaves
+  in the process (the mouse source's last place over a strip that washes under the pointer, a fade still running, a
+  message posted from another thread). To fix, if it shows again: capture in that case the mouse source's place, the
+  desktop's scale and the count of `songChanged()` calls inside each count, and make the case set what it needs at
+  its start (the pointer away, no fade running).
 
+- **258. `PerformanceGateTests`: a save's gate counted two texts written where it expects one, once, in CI's Windows
+  release build** (2026-12-01, `1143e569`, "a save, a save in the background, an autosave, a copy saved and the names
+  written as a project closes make no tree": `countSongTextsWritten().all - texts` was 2). Which of its steps it was
+  the log didn't say (the step's name was logged as an address; it is logged as text since). It passes here in 25
+  runs of 25 in a debug build, and passed in every earlier run on CI. The count is of every thread's writes, so a
+  second write from another thread during a step counts: probably a background save or an autosave still on its way
+  from the step before, or `finishBackgroundSave()` writing again where it found the song changed meanwhile. To fix,
+  once a failure names its step: let the step wait for the writer to rest before it counts, or count the writes of
+  the save's own path as the trees are counted.
 ## The build
 
 - **214. The compiler of CI's Windows jobs (MSVC 19.52) gets some sums of beats wrong in optimized builds**

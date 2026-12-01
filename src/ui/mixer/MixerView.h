@@ -16,9 +16,9 @@
 #include "ChannelStrip.h"
 #include "MasterStrip.h"
 #include "model/project/ProjectContext.h"
+#include "ui/components/KeptComponents.h"
 #include "ui/theme/Icons.h"
 
-#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -62,7 +62,7 @@ private:
     juce::Component stripHolder;                                   // in viewport: the tracks' strips, as wide as every channel's would be
     std::vector<TrackID> channels;                                 // the tracks', then the returns'
     std::unordered_map<TrackID, int> channelIndex;                 // channels[i] by its ID
-    std::vector<std::unique_ptr<ChannelStrip>> strips;             // of the channels in view (layOutStrips()), in no order
+    KeptComponents<TrackID, ChannelStrip> strips;                  // of the channels in view (layOutStrips()), by their tracks
     int firstReturn = 0;                                           // the index of the first return's channel
     std::unordered_set<TrackID> selectedChannels, relatedChannels; // as updateSelection() found them, for strips made later
     MasterStrip master;

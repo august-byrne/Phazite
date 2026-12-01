@@ -183,8 +183,8 @@ void PianoRoll::songChanged (const SongChanges& changes)
     // Notes and clips, where they are in time, a track's key or drum rows, the chords whose notes its rows show, and its
     // instrument (its settings show it, and a drum sampler names the rows). A change of clips alone that names none of those
     // shown changes none of that: the ghost notes, the other tracks', are read again where it was on one of those, and the
-    // rest of what was read of the song holds. (The tempo map the grid's step is worked out of is taken already: TimeWatch,
-    // in TimelineEditor.cpp, is told first.)
+    // rest of what was read of the song holds. (The tempo map the grid's step is worked out of is taken already: KeptSong,
+    // in ui/timeline/KeptSong.h, is told first.)
     const auto shownChanged =
         changes.tempo || changes.tracks || changes.view || changes.devices || changes.chords || (changes.clips && showsAnyOf (changes));
 
@@ -247,21 +247,21 @@ bool PianoRoll::ghostsShowAnyOf (const SongChanges& changes) const
 void PianoRoll::keepWhatWasRead (int version)
 {
     // Told of a change that alters nothing it shows, each of what it keeps of the song by the version is kept by the editors'
-    // one rule for it (TimelineEditor::keepIfReadSince()): what was read since the change told before holds at the version
+    // one rule for it (KeptSong::keepIfReadSince()): what was read since the change told before holds at the version
     // the changes end at, and the rest is read again where it is used next. One it doesn't name here is read again too.
     const auto heardBefore = songVersionHeard;
 
     if (drawnNotes.has_value())
-        keepIfReadSince (drawnSongVersion, heardBefore, version);
+        KeptSong::keepIfReadSince (drawnSongVersion, heardBefore, version);
 
     if (grid->drawnGhosts.has_value())
-        keepIfReadSince (grid->drawnGhosts->songVersion, heardBefore, version);
+        KeptSong::keepIfReadSince (grid->drawnGhosts->songVersion, heardBefore, version);
 
     if (lanesHeld.has_value())
-        keepIfReadSince (lanesHeld->songVersion, heardBefore, version);
+        KeptSong::keepIfReadSince (lanesHeld->songVersion, heardBefore, version);
 
     controlLane->keepDrawn (heardBefore, version);
-    keepContentAsAsked (heardBefore, version);
+    getKeptSong().keepContentAsAsked (heardBefore, version);
 }
 
 void PianoRoll::readShown()
@@ -448,9 +448,10 @@ void PianoRoll::updateTimeOrigin (bool scrollToStart)
     // whole pixels from bar 1 as it was, as the view starts on whole pixels (TimelineEditor::setViewStart()); counted from the
     // origin itself, each move added the rounding of the origin's place to the view's.
     const auto& timeline = getView();
-    const auto pixelsFromOrigin = std::round ((timeline.start - getEarliestStart()).inBeats() * timeline.pixelsPerBeat);
+    const auto pixelsFromOrigin = std::round ((timeline.start - getEditorView().getEarliestStart()).inBeats() * timeline.pixelsPerBeat);
     setTimeOrigin (origin);
-    setViewStart (scrollToStart ? origin : getEarliestStart() + BeatDuration::fromBeats (pixelsFromOrigin / timeline.pixelsPerBeat));
+    setViewStart (scrollToStart ? origin
+                                : getEditorView().getEarliestStart() + BeatDuration::fromBeats (pixelsFromOrigin / timeline.pixelsPerBeat));
 }
 
 ClipID PianoRoll::makeClipForNewNotes()
@@ -498,7 +499,7 @@ std::vector<NoteData> PianoRoll::getAllNotes() const
     return getNotesPlayed (context, clips);
 }
 
-std::vector<TimelineEditor::OverviewMark> PianoRoll::getOverviewMarks() const
+std::vector<OverviewMark> PianoRoll::getOverviewMarks() const
 {
     // The clips' notes, each at its pitch between the lowest and the highest of them, in its clip's colour, faint while muted.
     std::vector<OverviewMark> marks;
@@ -726,7 +727,7 @@ juce::String PianoRoll::getQuantizeName() const
 
 juce::Rectangle<int> PianoRoll::getTimelineArea() const
 {
-    return getTimelinePartArea (*grid).getUnion (getTimelinePartArea (*velocityLane));
+    return getTimelineParts().getArea (*grid).getUnion (getTimelineParts().getArea (*velocityLane));
 }
 
 std::optional<double> PianoRoll::getLinkedPlayheadBeat (double songBeat) const
@@ -845,7 +846,7 @@ void PianoRoll::resized()
     verticalScrollBar.setBounds (area.removeFromRight (ScrollTint::overlayWidth));
     verticalScrollBar.toFront (false);
 
-    setScrollY (getRowsTarget (scrollY)); // where they are, or were going, and the view likewise
+    setScrollY (getScrolls().getRowsTarget().value_or (scrollY)); // where they are, or were going, and the view likewise
     setViewStart (getScrollTarget());
 }
 
@@ -939,7 +940,7 @@ void PianoRoll::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 
     // From where the rows are going, should the turn before's scroll be on its way still (TimelineEditor::scrollRowsTo()).
     if (const auto pixels = takeWheelSteps (upDown, scrollPerNotch, scrollWheelRest); pixels != 0)
-        scrollRowsTo (getRowsTarget (scrollY) - pixels);
+        scrollRowsTo (getScrolls().getRowsTarget().value_or (scrollY) - pixels);
 }
 
 bool PianoRoll::cancelDrag()

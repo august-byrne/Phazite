@@ -229,11 +229,7 @@ struct Playlist::MakingPass
           outer (! std::exchange (p.budgeted, true))
     {
         if (outer)
-        {
-            playlist.makeUntil = juce::Time::getMillisecondCounterHiRes() + makingBudgetMs;
-            playlist.makingLeft = false;
-            playlist.madeThisPass = 0;
-        }
+            playlist.making = MakingBudget (makingBudgetMs, alwaysMade);
     }
 
     ~MakingPass()
@@ -243,7 +239,7 @@ struct Playlist::MakingPass
 
         playlist.budgeted = false;
 
-        if (playlist.makingLeft)
+        if (std::exchange (playlist.making, MakingBudget()).leftSome())
             playlist.makeRestLater();
     }
 

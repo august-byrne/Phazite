@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "EditorView.h"
+
+#include <juce_core/juce_core.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace phazite::ui
+{
+bool EditorView::setStep (int pixels) noexcept
+{
+    if (pixels == step)
+        return false;
+
+    step = pixels;
+    return true;
+}
+
+int EditorView::getWholeStep (double scale)
+{
+    for (int pixels = 1; pixels <= 8; ++pixels)
+        if (const auto screenPixels = scale * pixels; std::abs (screenPixels - std::round (screenPixels)) < 1.0e-3)
+            return pixels;
+
+    return 1;
+}
+
+BeatPosition EditorView::getWholeStart (BeatPosition start) const
+{
+    const auto earliest = getEarliestStart();
+    const auto latest = std::max (earliest, BeatPosition::fromBeats (TimelineView::latestStart));
+    const auto steps = std::round (std::clamp (start, earliest, latest).inBeats() * view.pixelsPerBeat / step);
+    return std::clamp (BeatPosition::fromBeats (steps * step / view.pixelsPerBeat), earliest, latest);
+}
+
+BeatPosition EditorView::getEarliestStart() const
+{
+    const auto steps = std::round (origin.inBeats() * view.pixelsPerBeat / step);
+    return BeatPosition::fromBeats (steps * step / view.pixelsPerBeat);
+}
+
+void EditorView::setPixelsPerBeat (double pixelsPerBeat)
+{
+    view.pixelsPerBeat = juce::jlimit (TimelineView::minPixelsPerBeat, TimelineView::maxPixelsPerBeat, pixelsPerBeat);
+}
+
+void EditorView::reset() noexcept
+{
+    view = {};
+    origin = {};
+}
+} // namespace phazite::ui

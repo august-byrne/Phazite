@@ -960,6 +960,7 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/Controls.h
     src/ui/components/DisplayTicker.cpp
     src/ui/components/DisplayTicker.h
+    src/ui/components/KeptComponents.h
     src/ui/components/ListRowHover.h
     src/ui/components/ModalCard.cpp
     src/ui/components/ModalCard.h
@@ -1190,8 +1191,14 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/LookAndFeel.h
     src/ui/theme/Popups.cpp
     src/ui/theme/Popups.h
+    src/ui/timeline/EditorView.cpp
+    src/ui/timeline/EditorView.h
     src/ui/timeline/FrameLog.cpp
     src/ui/timeline/FrameLog.h
+    src/ui/timeline/KeptSong.cpp
+    src/ui/timeline/KeptSong.h
+    src/ui/timeline/PlayheadFollow.cpp
+    src/ui/timeline/PlayheadFollow.h
     src/ui/timeline/SmartTool.cpp
     src/ui/timeline/SmartTool.h
     src/ui/timeline/SongPlaceText.cpp
@@ -1200,9 +1207,19 @@ target_sources(phazite_ui PRIVATE
     src/ui/timeline/TimelineEditor.h
     src/ui/timeline/TimelineGesture.cpp
     src/ui/timeline/TimelineGesture.h
+    src/ui/timeline/TimelineGrid.cpp
+    src/ui/timeline/TimelineGrid.h
     src/ui/timeline/TimelineOverview.cpp
+    src/ui/timeline/TimelineOverview.h
+    src/ui/timeline/TimelineParts.cpp
+    src/ui/timeline/TimelineParts.h
+    src/ui/timeline/TimelineScrolls.cpp
+    src/ui/timeline/TimelineScrolls.h
     src/ui/timeline/TimelineView.cpp
     src/ui/timeline/TimelineView.h
+    src/ui/timeline/ToolChoice.cpp
+    src/ui/timeline/ToolChoice.h
+    src/ui/timeline/ZoomHistory.h
     src/ui/versions/BranchPicker.cpp
     src/ui/versions/BranchPicker.h
     src/ui/versions/VersionsView.cpp
@@ -1516,6 +1533,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/InconsistentProjectTests.cpp
         tests/InspectorTests.cpp
         tests/JsonTests.cpp
+        tests/KeptComponentsTests.cpp
         tests/LibraryTests.cpp
         tests/LimiterEditorTests.cpp
         tests/LimiterTests.cpp
@@ -1678,6 +1696,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestTracks.cpp
         tests/TestTracks.h
         tests/TextFieldReleaseTests.cpp
+        tests/TimelineEditorPartsTests.cpp
         tests/TimelineGestureTests.cpp
         tests/TimelineModelTests.cpp
         tests/TimelineTests.cpp

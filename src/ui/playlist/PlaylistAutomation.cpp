@@ -1416,20 +1416,23 @@ juce::PopupMenu Playlist::makeLaneMenu (TrackID track, const ParameterRef& param
 
 Playlist::AutomationLaneView* Playlist::findLaneView (const ParameterRef& parameter) const
 {
-    for (auto* laneView : laneViews)
-        if (laneView->parameter == parameter)
-            return laneView;
+    for (auto [key, lane] : shownLanes)
+        if (key.parameter == parameter)
+            return lane.view.get();
 
     return nullptr;
 }
 
 Playlist::AutomationLaneView* Playlist::findLaneView (TrackID track, const ParameterRef& parameter) const
 {
-    for (auto* laneView : laneViews)
-        if (laneView->track == track && laneView->parameter == parameter)
-            return laneView;
+    const auto* lane = shownLanes.find ({ track, parameter });
+    return lane != nullptr ? lane->view.get() : nullptr;
+}
 
-    return nullptr;
+std::size_t Playlist::LaneKeyHash::operator() (const LaneKey& key) const noexcept
+{
+    return std::hash<TrackID>() (key.track) ^ (std::hash<DeviceID>() (key.parameter.device) * 31u)
+           ^ (std::size_t) key.parameter.parameter.hash();
 }
 
 std::optional<std::pair<TrackID, ParameterRef>> Playlist::findShownLaneOf (const ParameterRef& parameter) const
@@ -1476,9 +1479,9 @@ void Playlist::typeAutomationValue()
 
 juce::TextEditor* Playlist::getAutomationValueField() const
 {
-    for (auto* laneView : laneViews)
-        if (laneView->valueField != nullptr && ! laneView->valueField->isFinished())
-            return laneView->valueField.get();
+    for (auto [key, lane] : shownLanes)
+        if (lane.view->valueField != nullptr && ! lane.view->valueField->isFinished())
+            return lane.view->valueField.get();
 
     return nullptr;
 }
@@ -1553,8 +1556,8 @@ void Playlist::curvesChanged (const ChangedItems<ParameterRef>& curves)
 
 void Playlist::readLanesPoints()
 {
-    for (auto* laneView : laneViews)
-        laneView->refreshPoints();
+    for (auto [key, lane] : shownLanes)
+        lane.view->refreshPoints();
 
     readSelectedPointsIfMoved();
 }
@@ -1588,14 +1591,7 @@ void Playlist::rebuildLanes()
 {
     // The components of lanes that still show are kept, and those of lanes that went go, in use or not; layOutLanes() makes
     // those of the lanes that come into view.
-    for (auto i = laneHeaders.size(); --i >= 0;)
-    {
-        if (findLaneRow (laneHeaders[i]->track, laneHeaders[i]->parameter) == nullptr)
-        {
-            laneHeaders.remove (i);
-            laneViews.remove (i);
-        }
-    }
+    shownLanes.dropIf ([this] (const LaneKey& key, const ShownLane&) { return findLaneRow (key.track, key.parameter) == nullptr; });
 }
 
 const Playlist::LaneRow* Playlist::findLaneRow (TrackID track, const ParameterRef& parameter) const
@@ -1612,9 +1608,9 @@ void Playlist::layOutLanes (const ItemsInView& inView)
 {
     // Only the lanes in view have components, as the track headers (layOutHeaders()), and one more at either end; those of lanes
     // that left go, but not while they are in use: a value being typed over a point, a point dragged while the view scrolls.
-    const auto isInView = [this, &inView] (TrackID track, const ParameterRef& parameter)
+    const auto isInView = [this, &inView] (const LaneKey& key)
     {
-        const auto row = getRowOf (track);
+        const auto row = getRowOf (key.track);
 
         if (row < 0)
             return false;
@@ -1622,25 +1618,18 @@ void Playlist::layOutLanes (const ItemsInView& inView)
         const auto& laneRows = rows[(size_t) row].lanes;
 
         for (size_t j = 0; j < laneRows.size(); ++j)
-            if (laneRows[j].lane.parameter == parameter)
+            if (laneRows[j].lane.parameter == key.parameter)
                 return (bool) inView.lanes[(size_t) row][j];
 
         return false;
     };
 
-    for (auto i = laneHeaders.size(); --i >= 0;)
-    {
-        auto* header = laneHeaders[i];
-        auto* laneView = laneViews[i];
-        const auto inUse = header->hasKeyboardFocus (true) || header->isMouseButtonDown (true) || laneView->hasKeyboardFocus (true)
-                           || laneView->isMouseButtonDown (true);
-
-        if (! inUse && ! isInView (header->track, header->parameter))
-        {
-            laneHeaders.remove (i);
-            laneViews.remove (i);
-        }
-    }
+    shownLanes.dropUnwanted (isInView,
+                             [] (const LaneKey&, const ShownLane& lane)
+                             {
+                                 return lane.header->hasKeyboardFocus (true) || lane.header->isMouseButtonDown (true)
+                                        || lane.view->hasKeyboardFocus (true) || lane.view->isMouseButtonDown (true);
+                             });
 
     // A lane's made as it comes into view shows it as it is, and nothing of another.
     for (size_t r = 0; r < rows.size(); ++r)
@@ -1651,55 +1640,61 @@ void Playlist::layOutLanes (const ItemsInView& inView)
         {
             const auto& lane = row.lanes[j];
 
-            if (! inView.lanes[r][j] || findLaneView (row.track.id, lane.lane.parameter) != nullptr || ! mayMakeComponent())
+            if (! inView.lanes[r][j])
                 continue;
 
-            auto* header = laneHeaders.add (new AutomationLaneHeader (*this, row.track.id, lane.lane.parameter));
-            auto* laneView = laneViews.add (new AutomationLaneView (*this, row.track.id, lane.lane.parameter));
-            header->update (row.track, lane);
-            laneView->update (row.track.colour, lane.collapsed);
+            shownLanes.keepOrMake ({ row.track.id, lane.lane.parameter }, making,
+                                   [&]
+                                   {
+                                       auto made = std::make_unique<ShownLane>();
+                                       made->header = std::make_unique<AutomationLaneHeader> (*this, row.track.id, lane.lane.parameter);
+                                       made->view = std::make_unique<AutomationLaneView> (*this, row.track.id, lane.lane.parameter);
+                                       made->header->update (row.track, lane);
+                                       made->view->update (row.track.colour, lane.collapsed);
+                                       return made;
+                                   });
         }
     }
 
     readSelectedPointsIfMoved();
 
-    for (int i = 0; i < laneHeaders.size(); ++i)
+    for (auto [key, shownLane] : shownLanes)
     {
-        auto* header = laneHeaders[i];
-        auto* laneView = laneViews[i];
-        const auto* lane = findLaneRow (header->track, header->parameter);
+        auto& header = *shownLane.header;
+        auto& laneView = *shownLane.view;
+        const auto* lane = findLaneRow (key.track, key.parameter);
         const auto shown = lane != nullptr && lane->height > 0;
-        header->setVisible (shown);
-        laneView->setVisible (shown);
+        header.setVisible (shown);
+        laneView.setVisible (shown);
 
         if (! shown)
             continue;
 
         // In the pinned band with a pinned track, or among the scrolling rows.
-        const auto& row = rows[(size_t) getRowOf (header->track)];
+        const auto& row = rows[(size_t) getRowOf (key.track)];
         auto& headerParent = row.track.pinned ? pinnedHeaders : headerContent;
         auto& layer = row.track.pinned ? pinnedClips : scrollingClips;
 
-        if (header->getParentComponent() != &headerParent)
+        if (header.getParentComponent() != &headerParent)
             headerParent.addAndMakeVisible (header);
 
-        if (laneView->getParentComponent() != &layer)
+        if (laneView.getParentComponent() != &layer)
             layer.addAndMakeVisible (laneView);
 
-        header->setBounds (0, row.top + lane->top, headerWidth, lane->height);
-        laneView->setBounds (juce::Rectangle<int> (0, getRowTop (row) + lane->top, lanes->getWidth(), lane->height) - layer.getPosition());
+        header.setBounds (0, row.top + lane->top, headerWidth, lane->height);
+        laneView.setBounds (juce::Rectangle<int> (0, getRowTop (row) + lane->top, lanes->getWidth(), lane->height) - layer.getPosition());
     }
 }
 
 void Playlist::updateLanes()
 {
-    for (int i = 0; i < laneHeaders.size(); ++i)
+    for (auto [key, shown] : shownLanes)
     {
-        if (const auto* lane = findLaneRow (laneHeaders[i]->track, laneHeaders[i]->parameter))
+        if (const auto* lane = findLaneRow (key.track, key.parameter))
         {
-            const auto& row = rows[(size_t) getRowOf (laneHeaders[i]->track)];
-            laneHeaders[i]->update (row.track, *lane);
-            laneViews[i]->update (row.track.colour, lane->collapsed);
+            const auto& row = rows[(size_t) getRowOf (key.track)];
+            shown.header->update (row.track, *lane);
+            shown.view->update (row.track.colour, lane->collapsed);
         }
     }
 

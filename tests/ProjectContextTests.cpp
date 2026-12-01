@@ -879,7 +879,7 @@ TEST_CASE ("Views hear a note edit, its Undo and its Redo as a change of its cli
 
 TEST_CASE ("Changes told carry the song's version they ended at, whatever a view told before them changed meanwhile")
 {
-    // A view keeps what it read by the song's version (ui/timeline/TimelineEditor.h: keepIfReadSince()): told of changes, it
+    // A view keeps what it read by the song's version (ui/timeline/KeptSong.h: keepIfReadSince()): told of changes, it
     // takes their own version, not the song's as its turn comes, which a view told before it may have moved on.
     struct View : phazite::ProjectContext::Listener
     {

@@ -141,8 +141,9 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   reads those copies. What it reads lazily instead, kept by the song's version (the piano roll's
   notes, its ghost notes, its controller lane's values and the lanes its clips hold, which its tools find their own edits
   among before it hears of them), is read again where it is used next once the version differs, and held over changes
-  that alter nothing it shows by one rule (`TimelineEditor::keepIfReadSince()`, with the version the changes ended at,
-  `SongChanges::version`). A change of the loop alone moves no version: nothing kept by it depends on the loop.
+  that alter nothing it shows by one rule (`KeptSong::keepIfReadSince()`, `src/ui/timeline/KeptSong.h`, with the
+  version the changes ended at, `SongChanges::version`). A change of the loop alone moves no version: nothing kept by it
+  depends on the loop.
 
 `tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, window modules
 and classes below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the

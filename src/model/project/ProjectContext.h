@@ -68,7 +68,7 @@ struct SongChanges
     bool loop = false;       // the loop as it plays: whether it is on, where it is, and whether Record punches into it
 
     // The song's version (ProjectContext::getSongVersion()) once these changes were made, as they were taken to be told: what
-    // a view keeps by the version, told of changes that alter none of it, holds at this one (ui/timeline/TimelineEditor.h:
+    // a view keeps by the version, told of changes that alter none of it, holds at this one (ui/timeline/KeptSong.h:
     // keepIfReadSince()), whatever a listener told before it changed meanwhile, which the next changes tell.
     int version = 0;
 

@@ -96,8 +96,8 @@ bool TempoLane::cancelDrag()
 
 void TempoLane::refresh()
 {
-    // Its points, and the editor's map (TimelineEditor::getTempoMap()), which its line is drawn from, as the song has them now.
-    editor.readTempoMap();
+    // Its points, and the editor's map (KeptSong::getTempoMap()), which its line is drawn from, as the song has them now.
+    editor.getKeptSong().readTempoMap();
     tempos = getTempoChanges (context);
 
     if (tempos.empty())
@@ -191,7 +191,7 @@ std::optional<juce::Point<float>> TempoLane::getHandle (int line) const
         return {};
 
     const auto x = (left + right) / 2.0f;
-    return juce::Point<float> (x, tempoToY (editor.getTempoMap().getTempoAt (xToBeat (x))));
+    return juce::Point<float> (x, tempoToY (editor.getKeptSong().getTempoMap().getTempoAt (xToBeat (x))));
 }
 
 std::optional<int> TempoLane::getHandleAt (juce::Point<float> position) const
@@ -207,7 +207,8 @@ std::optional<int> TempoLane::getHandleAt (juce::Point<float> position) const
 bool TempoLane::isOnLine (juce::Point<float> position) const
 {
     return context.hasProject()
-           && std::abs (tempoToY (editor.getTempoMap().getTempoAt (xToBeat (position.x))) - position.y) <= LaneTint::grabDistance;
+           && std::abs (tempoToY (editor.getKeptSong().getTempoMap().getTempoAt (xToBeat (position.x))) - position.y)
+                  <= LaneTint::grabDistance;
 }
 
 juce::String TempoLane::describeHere (juce::Point<float> position) const
@@ -261,7 +262,7 @@ void TempoLane::paint (juce::Graphics& g)
     for (const auto& sample : samples)
         beats.push_back (sample.beat);
 
-    const auto values = editor.getTempoMap().getTempoValues (beats);
+    const auto values = editor.getKeptSong().getTempoMap().getTempoValues (beats);
     juce::Path line;
 
     for (size_t i = 0; i < values.size() && i < samples.size(); ++i)

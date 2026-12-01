@@ -592,7 +592,7 @@ void PianoRoll::NoteGrid::mouseDrag (const juce::MouseEvent& e)
     // Past an edge of what shows of the grid (its window, a pixel narrower), it scrolls along, and the drag goes on from what is
     // under the pointer then.
     if (const auto directions = gesture->getAutoScrollDirections())
-        roll.autoScroll (e, roll.getTimelinePartArea (*this).withZeroOrigin(), *directions);
+        roll.autoScroll (e, roll.getTimelineParts().getArea (*this).withZeroOrigin(), *directions);
 
     switch (gesture->kind)
     {

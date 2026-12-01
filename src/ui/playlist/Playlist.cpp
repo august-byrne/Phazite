@@ -397,8 +397,7 @@ Playlist::~Playlist()
     range.removeChangeListener (this);
     selection.removeChangeListener (this);
     headers.clear(); // before headerContent, which holds them
-    laneHeaders.clear();
-    laneViews.clear();
+    shownLanes.clear();
     clipComponents.clear(); // and the lanes
     waveforms.clear();      // after the components that draw them, and before the lanes they repaint
 }
@@ -425,8 +424,7 @@ void Playlist::showProject()
     rubberBand = {};
     fileDropBeat.reset();
     headers.clear();
-    laneHeaders.clear();
-    laneViews.clear();
+    shownLanes.clear();
     knownLanes.reset(); // the new project's lanes show where they are
     clipComponents.clear();
     shownRecordings.clear();
@@ -476,11 +474,11 @@ void Playlist::tick()
 
     showsRendering = ! rendering.empty() || ! failed.empty();
 
-    for (auto& [id, component] : clipComponents)
+    for (auto [id, component] : clipComponents)
     {
         const auto found = rendering.find (id);
-        component->showRendering (found != rendering.end() ? std::optional (found->second) : std::nullopt);
-        component->showRenderFailed (std::find (failed.begin(), failed.end(), id) != failed.end());
+        component.showRendering (found != rendering.end() ? std::optional (found->second) : std::nullopt);
+        component.showRenderFailed (std::find (failed.begin(), failed.end(), id) != failed.end());
     }
 }
 
@@ -570,10 +568,10 @@ void Playlist::songChanged (const SongChanges& changes)
 //==============================================================================
 juce::Rectangle<int> Playlist::getTimelineArea() const
 {
-    return getTimelinePartArea (*lanes);
+    return getTimelineParts().getArea (*lanes);
 }
 
-std::vector<TimelineEditor::OverviewMark> Playlist::getOverviewMarks() const
+std::vector<OverviewMark> Playlist::getOverviewMarks() const
 {
     // Each track that holds clips a row, in the playlist's order, its clips in its colour: as read last (readOverview()).
     std::vector<OverviewMark> marks;
@@ -626,7 +624,7 @@ void Playlist::readOverview()
             overviewMarks.emplace (track, readOverviewMarks (track));
 }
 
-std::vector<TimelineEditor::OverviewMark> Playlist::readOverviewMarks (TrackID track) const
+std::vector<OverviewMark> Playlist::readOverviewMarks (TrackID track) const
 {
     // In its colour, its row's place in the overview set as the marks are given (getOverviewMarks()).
     std::vector<OverviewMark> marks;
@@ -841,7 +839,7 @@ void Playlist::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheel
 
     // From where the rows are going, should the turn before's scroll be on its way still (TimelineEditor::scrollRowsTo()).
     if (const auto pixels = takeWheelSteps (upDown, scrollPerNotch, scrollWheelRest); pixels != 0)
-        scrollRowsTo (getRowsTarget (scrollY) - pixels);
+        scrollRowsTo (getScrolls().getRowsTarget().value_or (scrollY) - pixels);
 }
 
 //==============================================================================
@@ -861,7 +859,7 @@ void Playlist::changeListenerCallback (juce::ChangeBroadcaster* source)
                 loopSong (context);
 
             loopsSelection = ! range.isEmpty();
-            readLoop();
+            getKeptSong().readLoop();
         }
 
         return;

@@ -233,12 +233,12 @@ void Playlist::fadeMovingHeaders (bool fade)
     // are faded as they are made (showOnHeader()).
     const auto selected = selection.getTracks();
 
-    for (const auto& [id, header] : headers)
+    for (auto [id, header] : headers)
     {
         const auto moves = fade
                            && std::any_of (selected.begin(), selected.end(),
                                            [this, id = id] (TrackID track) { return track == id || isInside (context, id, track); });
-        header->setAlpha (moves ? TrackDropTint::moving : 1.0f);
+        header.setAlpha (moves ? TrackDropTint::moving : 1.0f);
     }
 }
 

@@ -14,6 +14,7 @@
 #include "model/automation/AutomationModel.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/KeptComponents.h"
 #include "ui/timeline/TimelineEditor.h"
 
 #include <cstdint>
@@ -213,10 +214,10 @@ private:
     // song can have hundreds of tracks: a header is made as its row comes into view, and goes as it leaves, but not while it
     // is in use (it has the keyboard focus, as while its name is typed, or the mouse is pressed on it, as while it is dragged).
     // A screen reader hears the headers in view, and from the headers' column how many tracks there are and which show.
-    std::unordered_map<TrackID, std::unique_ptr<TrackHeader>> headers;
+    KeptComponents<TrackID, TrackHeader> headers;
     void showOnHeader (TrackHeader&, const Row&) const; // the row's track, selected or not, faded while it moves
 
-    // Which of the rows' headers and lanes have components (headers, laneHeaders and laneViews): those the view shows, top to
+    // Which of the rows' headers and lanes have components (headers and shownLanes): those the view shows, top to
     // bottom, and one more at either end; every pinned one.
     struct ItemsInView
     {
@@ -228,14 +229,12 @@ private:
 
     // The headers, lanes and clips made in one go as the view jumps (a scroll bar's thumb dragged far): at most what part of a
     // frame can bear, the rest a turn of the message loop later, and so on (makeRestLater()), so that a jump never stalls a frame.
-    // A MakingPass counts them while it lives; without one (a rebuild), everything in view is made at once.
+    // A MakingPass sets their budget while it lives; without one (a rebuild), everything in view is made at once.
     struct MakingPass;
     static constexpr double makingBudgetMs = 6.0;
     static constexpr int alwaysMade = 4;
-    bool budgeted = false, makingLeft = false, restPosted = false;
-    double makeUntil = 0.0;
-    int madeThisPass = 0;
-    bool mayMakeComponent();
+    MakingBudget making; // the pass's, or one without limits
+    bool budgeted = false, restPosted = false;
     void makeRestLater();
     void layOutHeaders (const ItemsInView&); // after the rows were laid out or scrolled
 
@@ -243,9 +242,28 @@ private:
     void focusedByKeys (TrackID, std::optional<ParameterRef> lane);
     void scrollToShowSpan (const Row&, int top, int height); // a part of a scrolling row, from its top, all of it in view
 
-    // The lanes in view, as the headers are: laneViews[i] goes with laneHeaders[i], in no order.
-    juce::OwnedArray<AutomationLaneHeader> laneHeaders;
-    juce::OwnedArray<AutomationLaneView> laneViews;
+    // The lanes in view, as the headers are: each lane's header and view, by its track and parameter.
+    struct LaneKey
+    {
+        TrackID track;
+        ParameterRef parameter;
+
+        bool operator== (const LaneKey&) const = default;
+    };
+
+    struct LaneKeyHash
+    {
+        std::size_t operator() (const LaneKey&) const noexcept;
+    };
+
+    // The view is declared first, so that the header goes before it.
+    struct ShownLane
+    {
+        std::unique_ptr<AutomationLaneView> view;     // under its track's clips
+        std::unique_ptr<AutomationLaneHeader> header; // under its track's header
+    };
+
+    KeptComponents<LaneKey, ShownLane, LaneKeyHash> shownLanes;
     const LaneRow* findLaneRow (TrackID, const ParameterRef&) const;
     AutomationLaneView* findLaneView (TrackID, const ParameterRef&) const;
     std::optional<std::pair<TrackID, ParameterRef>> findShownLaneOf (const ParameterRef&) const; // in view or not
@@ -260,7 +278,7 @@ private:
     std::vector<ClipInfo> shownClips;
     std::vector<ClipSubRow> shownSubRows; // shownSubRows[i] is shownClips[i]'s
     std::unordered_map<ClipID, size_t> clipIndex;
-    std::unordered_map<ClipID, std::unique_ptr<ClipComponent>> clipComponents;
+    KeptComponents<ClipID, ClipComponent> clipComponents;
     std::unordered_map<ClipID, juce::Rectangle<int>> shownParts; // what showed of each, in its own coordinates (layOutClips())
     std::unordered_map<ClipID, std::unique_ptr<ClipWaveform>> waveforms;
     std::unordered_map<TrackID, FolderSummary> folderSummaries; // what each folder's row shows of its tracks' clips

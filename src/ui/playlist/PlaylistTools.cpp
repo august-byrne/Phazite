@@ -976,8 +976,8 @@ bool Playlist::cancelDrag()
     if (tempoLane.cancelDrag() || sectionsStrip.cancelDrag() || chordLane.cancelDrag()) // theirs too
         return true;
 
-    for (auto* laneView : laneViews)
-        if (laneView->cancelDrag())
+    for (auto [key, lane] : shownLanes)
+        if (lane.view->cancelDrag())
             return true;
 
     if (gesture == nullptr)

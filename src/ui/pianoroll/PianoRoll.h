@@ -236,7 +236,7 @@ private:
     // among them too, rather than reading every note from the song at each move of the mouse (known bug 122), and the tools
     // find the notes their own edit made before the piano roll hears of it, a message later. Told of a change that alters
     // nothing it shows, what was read since the change told before holds at the song's version then (keepWhatWasRead(),
-    // TimelineEditor::keepIfReadSince(): the one rule for each of what is kept by the song's version).
+    // KeptSong::keepIfReadSince(): the one rule for each of what is kept by the song's version).
     struct DrawnNotes
     {
         std::vector<NoteData> notes;

@@ -100,11 +100,11 @@ struct PianoRollScreen
 TEST_CASE ("The piano roll keeps the notes being edited in view while the song plays, unless asked to follow it")
 {
     PianoRollScreen screen;
-    CHECK_FALSE (screen.pianoRoll.isFollowingPlayback());
+    CHECK_FALSE (screen.pianoRoll.getFollow().isOn());
 
     // View > Follow Playback turns it on for the editor used last, as the playlist has it from the start.
     REQUIRE (screen.registry.invoke ("view.followPlayback"));
-    CHECK (screen.pianoRoll.isFollowingPlayback());
+    CHECK (screen.pianoRoll.getFollow().isOn());
 }
 
 TEST_CASE ("The piano roll's overview of its notes runs along its time bar's top, and its rows' scroll bar lies thin over the notes")
@@ -1669,5 +1669,5 @@ TEST_CASE ("While the display's frames come, the piano roll's wheel scrolls its 
         roll.showFrame (100.0 + frame / 60.0);
 
     CHECK (roll.getView().start == target);
-    CHECK (roll.getSubPixel() == 0.0f);
+    CHECK (roll.getTimelineParts().getShift() == 0.0f);
 }

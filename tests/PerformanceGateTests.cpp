@@ -3824,7 +3824,7 @@ TEST_CASE ("Performance gate: a note added in a clip the piano roll doesn't show
         screen.pianoRoll.tickNow();
         screen.window.takeRepaintedArea();
         const auto notesBefore = phazite::countNotesRead();
-        const auto asksBefore = screen.pianoRoll.getContentAsks();
+        const auto asksBefore = screen.pianoRoll.getKeptSong().getContentAsks();
         phazite::addNote (screen.context, clip, 60, at (beat), lasting (0.5), 100);
         phazite::test::deliverChanges();
         Counts counts;
@@ -3832,7 +3832,7 @@ TEST_CASE ("Performance gate: a note added in a clip the piano roll doesn't show
         screen.window.paintEverything (juce::SoftwareImageType());
         screen.pianoRoll.tickNow();
         counts.notesRead = phazite::countNotesRead() - notesBefore;
-        counts.contentAsks = screen.pianoRoll.getContentAsks() - asksBefore;
+        counts.contentAsks = screen.pianoRoll.getKeptSong().getContentAsks() - asksBefore;
         return counts;
     };
 
@@ -3877,7 +3877,7 @@ TEST_CASE ("Performance gate: the loop moved reads nothing the piano roll keeps 
 
     const auto version = screen.context.getSongVersion();
     const auto notesBefore = phazite::countNotesRead();
-    const auto asksBefore = screen.pianoRoll.getContentAsks();
+    const auto asksBefore = screen.pianoRoll.getKeptSong().getContentAsks();
     phazite::loopBeats (screen.getSong(), { at (4.0), at (8.0) });
     phazite::test::deliverChanges();
     screen.window.paintEverything (juce::SoftwareImageType());
@@ -3886,7 +3886,7 @@ TEST_CASE ("Performance gate: the loop moved reads nothing the piano roll keeps 
     REQUIRE (phazite::getLoop (screen.getSong()).has_value());
     CHECK (screen.context.getSongVersion() == version);
     CHECK (phazite::countNotesRead() == notesBefore);
-    CHECK (screen.pianoRoll.getContentAsks() == asksBefore);
+    CHECK (screen.pianoRoll.getKeptSong().getContentAsks() == asksBefore);
 }
 
 TEST_CASE ("Performance gate: a point moved on one automation lane among several reads that lane's points alone, and its Undo too")
@@ -4652,7 +4652,7 @@ TEST_CASE ("Performance gate: a save, a save in the background, an autosave, a c
 
     const auto written = [&] (const char* what, const std::function<void()>& step, bool onThisThread)
     {
-        INFO (what);
+        INFO (std::string (what)); // as text: a plain pointer is logged as its address
         const auto here = phazite::countTreesMadeOnThisThread();
         const auto writers = phazite::Project::countTreesMadeByWriters();
         const auto texts = phazite::countSongTextsWritten().all;
@@ -5565,7 +5565,7 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
     // Each step, and the trees it wrote on the message thread besides those of the saves it asked.
     const auto written = [&] (const char* what, const std::function<void()>& step)
     {
-        INFO (what);
+        INFO (std::string (what)); // as text: a plain pointer is logged as its address
         const auto before = onMessageThread();
         const auto textsBefore = textsOnMessageThread();
         const auto savesBefore = saves;

@@ -44,7 +44,7 @@ void Playlist::rebuild()
 
     // The headers of tracks that are still shown are kept; the hidden or deleted tracks' go. Those of the rows that come into
     // view are made as the rows are laid out (layOutHeaders()).
-    std::erase_if (headers, [this] (const auto& entry) { return ! rowOf.contains (entry.first); });
+    headers.dropIf ([this] (TrackID track, const TrackHeader&) { return ! rowOf.contains (track); });
 
     rebuildLanes();
     rebuildClips();
@@ -112,7 +112,7 @@ void Playlist::layOutRows()
 
     // Keeps it in range, and moves the headers and clips with it, making those that come into view: where the rows are, or
     // were going (TimelineEditor::scrollRowsTo()).
-    setScrollY (getRowsTarget (scrollY));
+    setScrollY (getScrolls().getRowsTarget().value_or (scrollY));
 }
 
 Playlist::ItemsInView Playlist::findItemsInView() const
@@ -184,45 +184,42 @@ Playlist::ItemsInView Playlist::findItemsInView() const
 
 void Playlist::layOutHeaders (const ItemsInView& inView)
 {
-    const auto isInView = [&inView] (int i) { return (bool) inView.headers[(size_t) i]; };
     // Those of rows that left go, but not while they are in use: a name being typed, a header dragged while the tracks
     // scroll.
-    std::erase_if (headers,
-                   [&] (const auto& entry)
-                   {
-                       return ! isInView (rowOf.at (entry.first)) && ! entry.second->hasKeyboardFocus (true)
-                              && ! entry.second->isMouseButtonDown (true);
-                   });
+    headers.dropUnwanted ([&] (TrackID track) { return (bool) inView.headers[(size_t) rowOf.at (track)]; },
+                          [] (TrackID, const TrackHeader& header)
+                          { return header.hasKeyboardFocus (true) || header.isMouseButtonDown (true); });
 
     auto shownCount = 0;
 
-    for (int i = 0; i < (int) rows.size(); ++i)
+    for (size_t i = 0; i < rows.size(); ++i)
     {
-        const auto& row = rows[(size_t) i];
+        const auto& row = rows[i];
 
-        if (! isInView (i))
+        if (! inView.headers[i])
             continue;
 
         ++shownCount;
 
         // A header made as its row comes into view shows its track as it is, and nothing of another.
-        if (! headers.contains (row.track.id) && mayMakeComponent())
-        {
-            auto header = std::make_unique<TrackHeader> (static_cast<TrackHeader::Owner&> (*this), context, row.track);
-            showOnHeader (*header, row);
-            headers.emplace (row.track.id, std::move (header));
-        }
+        headers.keepOrMake (row.track.id, making,
+                            [&]
+                            {
+                                auto header = std::make_unique<TrackHeader> (static_cast<TrackHeader::Owner&> (*this), context, row.track);
+                                showOnHeader (*header, row);
+                                return header;
+                            });
     }
 
-    for (const auto& [track, header] : headers)
+    for (auto [track, header] : headers)
     {
         const auto& row = rows[(size_t) rowOf.at (track)];
         auto& parent = row.track.pinned ? pinnedHeaders : headerContent;
 
-        if (header->getParentComponent() != &parent)
-            parent.addAndMakeVisible (*header);
+        if (header.getParentComponent() != &parent)
+            parent.addAndMakeVisible (header);
 
-        header->setBounds (0, row.top, headerWidth, row.height);
+        header.setBounds (0, row.top, headerWidth, row.height);
     }
 
     // What a screen reader hears of the headers' column: how many tracks there are, and how many have headers here.
@@ -322,8 +319,8 @@ void Playlist::trackHeightChanged()
 
 void Playlist::updateHeaders()
 {
-    for (const auto& [track, header] : headers)
-        header->update (rows[(size_t) rowOf.at (track)].track, selection.isSelected (track));
+    for (auto [track, header] : headers)
+        header.update (rows[(size_t) rowOf.at (track)].track, selection.isSelected (track));
 }
 
 int Playlist::getRowTop (const Row& row) const
@@ -376,21 +373,7 @@ int Playlist::getRowOf (TrackID track) const
 
 TrackHeader* Playlist::getHeaderFor (TrackID track) const
 {
-    const auto found = headers.find (track);
-    return found != headers.end() ? found->second.get() : nullptr;
-}
-
-bool Playlist::mayMakeComponent()
-{
-    // A few at least in each pass, so that the rest comes, and a step of a scroll, which brings a few into view, never waits.
-    if (! budgeted || madeThisPass < alwaysMade || juce::Time::getMillisecondCounterHiRes() < makeUntil)
-    {
-        ++madeThisPass;
-        return true;
-    }
-
-    makingLeft = true;
-    return false;
+    return headers.find (track);
 }
 
 void Playlist::makeRestLater()
@@ -492,11 +475,11 @@ void Playlist::rebuildClips (bool whatClipsHoldChanged)
         }
     }
 
-    std::erase_if (clipComponents, [this] (const auto& entry) { return ! clipIndex.contains (entry.first); });
+    clipComponents.dropIf ([this] (ClipID id, const ClipComponent&) { return ! clipIndex.contains (id); });
     std::erase_if (waveforms, [this] (const auto& entry) { return ! clipIndex.contains (entry.first); });
 
-    for (const auto& [id, component] : clipComponents)
-        component->showClip (shownClips[clipIndex.at (id)], whatClipsHoldChanged);
+    for (auto [id, component] : clipComponents)
+        component.showClip (shownClips[clipIndex.at (id)], whatClipsHoldChanged);
 }
 
 void Playlist::showChangedClips (const SongChanges& changes)
@@ -561,11 +544,11 @@ void Playlist::showChangedClips (const SongChanges& changes)
             clipComponents.erase (clip);
             waveforms.erase (clip);
         }
-        else if (const auto component = clipComponents.find (clip); component != clipComponents.end())
+        else if (auto* component = clipComponents.find (clip))
         {
             // In its track's look, which is another's if it moved to another track (its colour, frozen or not, heard or not).
-            component->second->showClip (shownClips[found->second]);
-            showLookOf (*component->second);
+            component->showClip (shownClips[found->second]);
+            showLookOf (*component);
         }
     }
 
@@ -588,13 +571,13 @@ void Playlist::layOutClips()
 {
     // A pinned track's clips are in the pinned layer, the others in the scrolling one, which keeps them out of the pinned
     // band; each layer's bounds are what of it shows. Components of clips that left the view go.
-    std::unordered_map<ClipID, std::unique_ptr<ClipComponent>> inView;
     std::unordered_map<ClipID, juce::Rectangle<int>> partsInView;
 
     // A layer's columns that show whole however far the lanes are moved while they scroll continuously (less than a step of
     // the view, a pixel at 100 %): all but a step's at either end, which their window (a step narrower than the lanes) shows
     // parts of (TimelineEditor::addTimelinePart()).
-    const auto shownWhole = [step = getViewStep()] (const juce::Component& layer) { return layer.getBounds().reduced (step, 0); };
+    const auto shownWhole = [step = getEditorView().getStep()] (const juce::Component& layer)
+    { return layer.getBounds().reduced (step, 0); };
 
     for (size_t i = 0; i < shownClips.size(); ++i)
     {
@@ -610,12 +593,12 @@ void Playlist::layOutClips()
         if (! bounds.intersects (layer.getBounds()))
             continue;
 
-        auto kept = clipComponents.extract (clip.id);
+        auto* made = clipComponents.keepOrMake (clip.id, making, [&] { return makeClipComponent (clip); });
 
-        if (kept.empty() && ! mayMakeComponent())
+        if (made == nullptr)
             continue;
-        auto& component = kept.empty() ? *inView.emplace (clip.id, makeClipComponent (clip)).first->second
-                                       : *inView.insert (std::move (kept)).position->second;
+
+        auto& component = *made;
 
         if (component.getParentComponent() != &layer)
             layer.addAndMakeVisible (component, getZOrderFor (layer, i));
@@ -645,21 +628,23 @@ void Playlist::layOutClips()
         partsInView[clip.id] = part;
     }
 
-    // What is left are the clips that left the view: their waveforms, which stay, let go of what they drew, as large as the
-    // part of the clip that was in view, so that a long song's don't add up.
-    for (const auto& gone : clipComponents)
-        if (const auto found = waveforms.find (gone.first); found != waveforms.end() && found->second != nullptr)
-            found->second->forgetDrawing();
+    // The clips that left the view go, none spared: their waveforms, which stay, let go of what they drew, as large as the part
+    // of the clip that was in view, so that a long song's don't add up.
+    clipComponents.dropUnasked ([] (ClipID, const ClipComponent&) { return false; },
+                                [this] (ClipID gone)
+                                {
+                                    if (const auto found = waveforms.find (gone); found != waveforms.end() && found->second != nullptr)
+                                        found->second->forgetDrawing();
+                                });
 
-    clipComponents = std::move (inView);
     shownParts = std::move (partsInView);
 }
 
 void Playlist::waveformLoaded (ClipID clip)
 {
     // Its clip's component, if in view, paints it again, dropping its picture.
-    if (const auto found = clipComponents.find (clip); found != clipComponents.end())
-        found->second->repaint();
+    if (auto* component = clipComponents.find (clip))
+        component->repaint();
 }
 
 std::unique_ptr<ClipComponent> Playlist::makeClipComponent (const ClipInfo& clip)
@@ -695,8 +680,8 @@ int Playlist::getZOrderFor (const juce::Component& layer, size_t index) const
 
 void Playlist::updateClips()
 {
-    for (const auto& [id, component] : clipComponents)
-        showLookOf (*component);
+    for (auto [id, component] : clipComponents)
+        showLookOf (component);
 }
 
 void Playlist::showLookOf (ClipComponent& component) const
