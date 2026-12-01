@@ -2,8 +2,17 @@
 // What Phazite tells without asking anything (src/ui/shell/Notices.h; the owner's UX audit, 2026-11-12): news and problems in
 // cards over the window's corner, where VS Code shows its notifications, rather than dialogs that stop everything.
 #include "AppScreen.h"
+#include "TestSong.h"
+#include "devices/synth/Synth.h"
+#include "model/commands/CommandRegistry.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/engine/internal/AudioIO.h"
+#include "model/midi/MidiLinkModel.h"
+#include "ui/input/CommandBridge.h"
 #include "ui/shell/Notices.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <optional>
 
 TEST_CASE ("A notice tells news or a problem with a button for what to do next; news goes by itself, a problem stays")
 {
@@ -97,4 +106,107 @@ TEST_CASE ("The window's notices show over its bottom right corner, above the st
     CHECK (notices.getRight() <= screen.shell.getWidth());
     CHECK (notices.getBottom() <= screen.shell.getStatusBar().getY());
     CHECK (notices.getHeight() == notices.getHeightFor (notices.getWidth()));
+}
+
+namespace
+{
+// What the open project tells in a column of notices, without the window: a test song's, with the commands its notices run.
+struct ProjectNoticesScreen
+{
+    phazite::test::TestSong song;
+    phazite::CommandRegistry registry;
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::Notices notices;
+    phazite::test::TestWindow window { notices, 500, 600 };
+    phazite::ui::ProjectNotices told { notices, song.context, commands };
+
+    void click (juce::Button& button)
+    {
+        phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+    }
+};
+
+// A controller moved on a MIDI input, as its thread hands it over, and the message loop's turn that takes it.
+void moveController (int channel, int number, int value)
+{
+    phazite::getAudioIO (phazite::test::getEngineContext()).takeMidi (juce::MidiMessage::controllerEvent (channel, number, value));
+    phazite::test::dispatchPendingMessages();
+}
+} // namespace
+
+TEST_CASE ("MIDI learn says so in a notice with Cancel while a parameter learns, then what it linked, as news")
+{
+    ProjectNoticesScreen screen;
+    const auto synth = screen.song.setInstrument (screen.song.firstTrack, phazite::devices::Synth::typeID);
+    auto cutoff = phazite::getDeviceHandle (screen.song.context, synth).getParameter ("cutoff");
+    auto& notices = screen.notices;
+
+    // Learning: the notice, with Cancel, which ends it, and the notice with it.
+    phazite::startMidiLearn (cutoff);
+    const auto learning = phazite::getMidiLearnName (screen.song.context);
+    REQUIRE (learning.has_value());
+    REQUIRE (notices.getNumNotices() == 1);
+    CHECK (notices.getTitle (0) == "MIDI Learn");
+    CHECK (notices.getText (0) == "Move a knob or fader on your MIDI controller to link it to " + *learning + ".");
+    CHECK_FALSE (notices.isProblem (0));
+    auto* cancel = notices.getActionButton (0);
+    REQUIRE (cancel != nullptr);
+    CHECK (cancel->getButtonText() == "Cancel");
+    screen.click (*cancel);
+    CHECK_FALSE (phazite::isLearningMidi (cutoff));
+    CHECK (notices.getNumNotices() == 0);
+
+    // Its X cancels too.
+    phazite::startMidiLearn (cutoff);
+    REQUIRE (notices.getNumNotices() == 1);
+    screen.click (notices.getCloseButton (0));
+    CHECK_FALSE (phazite::isLearningMidi (cutoff));
+    CHECK (notices.getNumNotices() == 0);
+
+    // A knob moved: the learning notice goes, and what was linked is news, with nothing to do.
+    phazite::startMidiLearn (cutoff);
+    moveController (1, 21, 0);
+    REQUIRE (phazite::getMidiLink (cutoff).has_value());
+    REQUIRE (notices.getNumNotices() == 1);
+    CHECK (notices.getTitle (0) == "MIDI Link");
+    CHECK (notices.getText (0) == "CC 21 on channel 1 now turns " + cutoff.getName() + ".");
+    CHECK (notices.getActionButton (0) == nullptr);
+}
+
+TEST_CASE ("An edit while a version is open says that it started a branch, with the way back to the branch it left")
+{
+    ProjectNoticesScreen screen;
+    auto& s = screen.song;
+    juce::String switchedTo;
+    screen.registry.add ({ .id = "version.switchBranch",
+                           .name = "Switch to Branch",
+                           .category = "Versions",
+                           .description = "Switches to the branch picked.",
+                           .perform = [&switchedTo] { switchedTo = "switched"; } });
+
+    const auto bass = s.addTrack ("Bass");
+    REQUIRE (phazite::test::waitForVersionHistory (s.context));
+    phazite::setVersionDraft (s.context, "Verse 2", {});
+    std::optional<juce::Result> saved;
+    REQUIRE (phazite::saveVersion (s.context, [&saved] (juce::Result r) { saved = r; }));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&saved] { return saved.has_value(); }, phazite::test::versionHistoryTimeout));
+    REQUIRE (phazite::test::waitForVersionHistory (s.context));
+    const auto verse = phazite::getLastVersion (s.context)->id;
+    s.setVolume (bass, -6.0f); // Now's change: the song is no longer the version, which opens then
+
+    REQUIRE (phazite::test::finished (s.context, [&s, &verse] { return phazite::openVersion (s.context, verse, s.save); }));
+    REQUIRE (phazite::test::waitForVersionHistory (s.context));
+    CHECK (screen.notices.getNumNotices() == 0);
+
+    s.setVolume (bass, -3.0f);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return screen.notices.getNumNotices() == 1; }));
+    CHECK (screen.notices.getTitle (0).isNotEmpty());
+    CHECK (screen.notices.getText (0)
+           == "You changed \"Verse 2\", so this is now the branch idea-2. 'main' keeps the song as you left it.");
+    auto* back = screen.notices.getActionButton (0);
+    REQUIRE (back != nullptr);
+    CHECK (back->getButtonText() == "Back to main");
+    screen.click (*back);
+    CHECK (switchedTo == "switched");
 }

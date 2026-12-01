@@ -2,6 +2,7 @@
 // The activity bar down the window's left edge and the left panel's two views, the browser and the versions
 // (docs/design/versions.md: What the user sees), in the whole window as the app builds it.
 #include "AppScreen.h"
+#include "PaintCheck.h"
 #include "TestClips.h"
 #include "TestSong.h"
 #include "model/arrangement/PlaylistModel.h"
@@ -14,8 +15,13 @@
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "ui/shell/ActivityBar.h"
+#include "ui/theme/LookAndFeel.h"
 #include "ui/versions/BranchPicker.h"
 #include "ui/versions/VersionsView.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <map>
 
 namespace
 {
@@ -1375,4 +1381,125 @@ TEST_CASE ("Show Automatic Saves switched off while the Versions view is hidden 
     CHECK (phazite::getSelectedSnapshot (context) == 0);
     CHECK_FALSE (phazite::CommandRegistry::isEnabled (*restore));
     REQUIRE (screen.registry.invoke ("version.showAutomatic")); // on again, as the settings had it
+}
+
+TEST_CASE ("The Versions view lays out and paints nothing when what it would show is what it shows")
+{
+    Screen screen;
+    REQUIRE (screen.registry.invoke ("track.add"));
+    REQUIRE (screen.registry.invoke ("view.versions"));
+    auto& view = screen.getVersionsView();
+    screen.saveVersion ("First");
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&view] { return view.getNumChanges() == 0 && view.getNumHistoryRows() == 3; }));
+    screen.waitForVersions();
+    phazite::test::dispatchPendingMessages();
+
+    // Asked again with nothing changed (the setting it follows told it as it was): the same description, nothing laid out or
+    // repainted in it.
+    const auto inWindow = [&screen, &view] { return screen.window.getLocalArea (&view, view.getLocalBounds()); };
+    const auto shown = view.getShownDescription();
+    const auto layouts = view.getNumLayouts();
+    juce::ignoreUnused (screen.window.takeRepaintedArea());
+    view.showAutomaticSavesChanged();
+    CHECK (view.getShownDescription() == shown);
+    CHECK (view.getNumLayouts() == layouts);
+    CHECK_FALSE (screen.window.takeRepaintedArea().intersectsRectangle (inWindow()));
+
+    // A change to show: laid out and repainted.
+    screen.setFirstTrackVolume (0.4f);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&view] { return view.getNumChanges() == 1; }));
+    CHECK (view.getNumLayouts() > layouts);
+    CHECK (screen.window.takeRepaintedArea().intersectsRectangle (inWindow()));
+}
+
+TEST_CASE ("The history's times are drawn again as they come to read otherwise, looked at once a minute, and not otherwise")
+{
+    // They read the computer's time of day (juce::Time::getCurrentTime()), which no test clock holds: the look the displays'
+    // ticker makes is asked here with other times.
+    Screen screen;
+    REQUIRE (screen.registry.invoke ("view.versions"));
+    auto& view = screen.getVersionsView();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&view] { return view.getNumHistoryRows() == 2; })); // the changes, the first version
+    phazite::test::dispatchPendingMessages();
+    auto& history = view.getHistoryList();
+    const auto historyRepainted = [&screen, &history]
+    { return screen.window.takeRepaintedArea().intersectsRectangle (screen.window.getLocalArea (&history, history.getLocalBounds())); };
+    const auto now = juce::Time::getCurrentTime();
+    juce::ignoreUnused (screen.window.takeRepaintedArea());
+
+    // Two minutes on, the first version's "now" reads "2 min": drawn again, once.
+    CHECK (view.showTimesAt (now + juce::RelativeTime::minutes (2)));
+    CHECK (historyRepainted());
+    CHECK_FALSE (view.showTimesAt (now + juce::RelativeTime::minutes (2)));
+    CHECK_FALSE (historyRepainted());
+
+    // Two hours on, "2 h"; a minute later still "2 h": looked at, nothing drawn.
+    CHECK (view.showTimesAt (now + juce::RelativeTime::hours (2)));
+    CHECK (historyRepainted());
+    CHECK_FALSE (view.showTimesAt (now + juce::RelativeTime::hours (2) + juce::RelativeTime::minutes (1)));
+    CHECK_FALSE (historyRepainted());
+}
+
+TEST_CASE ("The colours the Versions view works out follow a theme switch while what it shows stays the same")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    Screen screen;
+    REQUIRE (screen.registry.invoke ("view.versions"));
+    auto& view = screen.getVersionsView();
+    auto& field = view.getMessageField();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&field] { return field.getTextToShowWhenEmpty().isNotEmpty(); }));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (field.isShowing());
+    REQUIRE (field.isEmpty());
+    const auto shown = view.getShownDescription();
+    const auto layouts = view.getNumLayouts();
+
+    // The prompt's colour as the field paints it: its pixel that stands out most from its background (the colour most of it is).
+    const auto paintedPrompt = [&field]
+    {
+        const auto image = phazite::test::paintComponent (field);
+        const auto inside = image.getBounds().reduced (3);
+        std::map<juce::uint32, int> counts;
+
+        for (int y = inside.getY(); y < inside.getBottom(); ++y)
+            for (int x = inside.getX(); x < inside.getRight(); ++x)
+                ++counts[image.getPixelAt (x, y).getARGB()];
+
+        const auto background = juce::Colour (
+            std::max_element (counts.begin(), counts.end(), [] (const auto& a, const auto& b) { return a.second < b.second; })->first);
+        auto text = background;
+
+        for (const auto& [argb, count] : counts)
+            if (phazite::ui::getContrastRatio (juce::Colour (argb), background) > phazite::ui::getContrastRatio (text, background))
+                text = juce::Colour (argb);
+
+        return text;
+    };
+
+    const auto distance = [] (juce::Colour a, juce::Colour b)
+    {
+        return std::abs ((int) a.getRed() - (int) b.getRed()) + std::abs ((int) a.getGreen() - (int) b.getGreen())
+               + std::abs ((int) a.getBlue() - (int) b.getBlue());
+    };
+
+    // Each theme in turn, the view told of it alone (as a look and feel set on it tells it): the prompt in the theme's muted
+    // text, nearer it than the last theme's, nothing laid out, the description as it was.
+    auto previous = lookAndFeel.getPalette().textMuted;
+
+    for (const auto theme : { phazite::ui::ThemeName::light, phazite::ui::ThemeName::dark })
+    {
+        CAPTURE (static_cast<int> (theme));
+        lookAndFeel.setTheme (theme);
+        view.sendLookAndFeelChange();
+        const auto muted = lookAndFeel.getPalette().textMuted;
+        REQUIRE (muted != previous);
+        const auto prompt = paintedPrompt();
+        CAPTURE (prompt.toDisplayString (false).toStdString());
+        CHECK (distance (prompt, muted) < distance (prompt, previous));
+        CHECK (view.getShownDescription() == shown);
+        CHECK (view.getNumLayouts() == layouts);
+        previous = muted;
+    }
 }

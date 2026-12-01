@@ -4,7 +4,7 @@
 // and at its foot, as VS Code's Accounts and Manage, the account (none yet: its menu says so) and the settings, whose menu
 // holds the settings' commands, and whose badge says an update waits. It is always there: while the left panel is hidden, while another panel fills the window and
 // in full screen. A click on the icon of the view the left panel shows hides the panel; on another, or while the panel is
-// hidden, it shows that view there (the view.browser, view.project and view.versions commands, AppShell's). The view that
+// hidden, it shows that view there (the view.browser, view.project and view.versions commands, ShellLayout's). The view that
 // shows is marked, and while the song has changes since its branch's last version, a badge on the Versions icon counts them.
 #pragma once
 

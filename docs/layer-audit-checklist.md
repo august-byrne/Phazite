@@ -302,11 +302,11 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
     Where: solved three ways: `SightWatcher` in the Versions view, `visibilityChanged()` with a timer in the Project view and the browser, and a re-read of everything each second in the Settings. Done when: all four use `SightWatcher`. Done (2026-12-01): the Project view and the browser use it now, as the Versions view, the Devices view and the inspector did. The Settings need none (their panel exists only while it shows): their re-read of everything each second is gone; they are told of what can tell, and look four times a second at the three things that can't (the keyboard's layout, the track that plays live, Low Latency), and once a second at the devices' delays.
 
-- [ ] **M.** The Versions view draws a description a window-free function makes.
+- [x] **M.** The Versions view draws a description a window-free function makes.
 
     Where: `VersionsView::refresh()` (`VersionsView.cpp` near 1580 to 1729) makes about 25 model queries and decides in the component what the empty list says, the save button's text and the history's rows and branch lines. Why: those decisions can only be tested through the component; `BrowserModel` shows the pattern. Done when: `describeVersionsView (context)` returns a plain struct, tested by value, and the view skips its work when the struct is equal.
 
-- [ ] **M.** `AppShell` hands the layout and the notices to classes of their own.
+- [x] **M.** `AppShell` hands the layout and the notices to classes of their own.
 
     Where: `AppShell.cpp`, 1,648 lines: it owns every view, wires about two dozen callbacks, registers about two dozen commands and turns version and MIDI-learn events into notices (near 356 to 393). Why: it gains code with every feature. Done when: a layout controller owns `PanelLayout` and `ViewPlaces`, the event-to-notice code is beside `Notices`, and `AppShell` is the wiring alone.
 

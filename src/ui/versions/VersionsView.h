@@ -25,13 +25,17 @@
 //   (version.showAutomatic, in the view's menu) hides them all;
 // - Undo History, the song's undo steps, a click going back or forth to one, folded at first;
 // - and the room the history takes.
-// The sections fold under their headings. By the model's functions (model/versions/VersionsModel.h) and the commands.
+// The sections fold under their headings. What it shows is the model's description of it (model/versions/VersionsViewModel.h),
+// which it asks for as the versions change, laying out and painting from it alone; what it does, the model's functions
+// (model/versions/VersionsModel.h) and the commands.
 #pragma once
 
 #include "model/commands/UndoHistory.h"
 #include "model/project/ProjectContext.h"
 #include "model/versions/VersionsModel.h"
+#include "model/versions/VersionsViewModel.h"
 #include "services/Settings.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/components/ListRowHover.h"
 #include "ui/components/SectionHeader.h"
 #include "ui/components/SightWatcher.h"
@@ -42,14 +46,14 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <optional>
-#include <set>
 #include <vector>
 
 namespace phazite::ui
 {
 class VersionsView : public juce::Component,
                      private ProjectContext::Listener,
-                     private juce::TextEditor::Listener
+                     private juce::TextEditor::Listener,
+                     private DisplayTicker::Display
 {
 public:
     VersionsView (CommandBridge&, ProjectContext&, Settings&);
@@ -59,27 +63,27 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void lookAndFeelChanged() override; // the colours worked out from the palette, the theme's again, nothing laid out
 
     // What the list of changes shows: the changes (or what differs from a version compared with), a merge's lines, or a
     // merge's conflicts.
-    enum class Lines
-    {
-        changes,
-        merge,
-        clashes
-    };
+    using Lines = VersionsViewDescription::Lines;
 
     // For tests: what the lists show, a row at a time, as screen readers say it; a row's letter (A, M, D or C); and the parts.
-    Lines getLines() const noexcept { return lines; }
-    int getNumChanges() const noexcept;
+    Lines getLines() const noexcept { return shown.lines; }
+    int getNumChanges() const noexcept { return shown.getNumChanges(); }
     juce::String describeChange (int row) const;
     juce::String getChangeLetter (int row) const;
-    int getNumHistoryRows() const noexcept { return (int) historyRows.size(); } // the changes' row first
+    int getNumHistoryRows() const noexcept { return (int) shown.historyRows.size(); } // the changes' row first
     juce::String describeHistoryRow (int row) const;
+
+    // For tests: the description it shows, and how many times it laid itself out (an equal description lays out nothing).
+    const VersionsViewDescription& getShownDescription() const noexcept { return shown; }
+    int getNumLayouts() const noexcept { return layouts; }
 
     // The history's version unfolded, whose changes show under it (none for none), unfolded or folded as a click on it does; and
     // the row of a version, or of the changes (none).
-    const juce::String& getUnfoldedVersion() const noexcept { return openedVersion; }
+    const juce::String& getUnfoldedVersion() const noexcept { return shown.unfoldedVersion; }
     void unfoldVersion (const juce::String& versionID);
     int getHistoryRow (const juce::String& versionID) const;
     juce::TextEditor& getMessageField() noexcept;
@@ -103,7 +107,7 @@ public:
     // Show Automatic Saves is off), the row of the group it is folded into (none for one that stands alone between two
     // versions), a group's row unfolded or folded as a click on it does, and where a row's Restore is, under the pointer or
     // selected.
-    int getNumSnapshots() const noexcept { return (int) snapshots.size(); }
+    int getNumSnapshots() const noexcept { return (int) shown.snapshots.size(); }
     juce::String describeSnapshot (int snapshot) const;
     int getSnapshotRow (int snapshot) const;
     int getSnapshotGroupRow (int snapshot) const;
@@ -154,6 +158,11 @@ public:
     // When a version was saved, as the history shows it: "now", "5 min", "2 h", the day this week ("Mon"), or the date.
     static juce::String describeWhen (juce::Time saved, juce::Time now);
 
+    // The history repainted where a time a row shows ("now", "5 min") reads otherwise at that time of day than as it was last
+    // drawn, looked at once a minute: what the displays' ticker asks with the computer's time while the view shows (the times
+    // read the time of day, which no test clock holds), and a test with another. Whether it repainted.
+    bool showTimesAt (juce::Time now);
+
 private:
     class ChangesModel;
     class HistoryModel;
@@ -180,69 +189,40 @@ private:
     juce::Label newerText;
     juce::TextButton newerButton;
 
-    // The version open in the song's place (none while none is), and the bar that says so (getOpenBarText()).
-    juce::String shownVersion;
+    // The bar that says a version is open in the song's place (getOpenBarText()).
     juce::Label openText;
     juce::TextButton backButton, branchHereButton, openBounceButton;
-    void refreshOpenBar();
+    void refreshOpenBar();                                          // the model's again, as a plug-in the version has is found missing
+    void showOpenBar (const VersionsViewDescription::OpenBar& was); // the description's, laid out again where it differs from was
     std::unique_ptr<ChangesModel> changesModel;
     std::unique_ptr<HistoryModel> historyModel;
     std::unique_ptr<UndoHistoryModel> undoModel;
     juce::ListBox changesList, historyList, undoList;
     std::unique_ptr<ListRowHover> changesHover, historyHover, undoHover;
-    std::vector<SnapshotInfo> snapshots;
 
     // The song's undo history as the list last showed it, read again as the song changes; and going to a row's step.
     UndoHistoryInfo undoHistory;
     void refreshUndoHistory();
+    void showUndoHistory (UndoHistoryInfo, bool hasProject);
     void goToUndoRow (int row);
 
-    Lines lines = Lines::changes;
-    std::vector<VersionChange> changes;
-    std::vector<MergeLine> mergeLines;
-    std::vector<ClashInfo> clashes;
-    std::vector<VersionInfo> versions;
-    std::vector<BranchInfo> branches;
-    juce::String currentBranch;
-    juce::String heardVersion;    // none while the song itself is heard
-    bool anyBounce = false;       // the history shows play marks
-    juce::String bouncingVersion; // an old version's, rendering in the background, and how far it has come
-    float bounceProgress = 0.0f;
+    // What it shows (the model's description of it, as it was last laid out), whether it has shown one yet, and what it keeps
+    // of its own, which the description follows: the version unfolded and the groups of automatic saves unfolded.
+    VersionsViewDescription shown;
+    bool hasShown = false;
+    juce::String getVersionOpen() const { return shown.openBar.version; } // in the song's place, as shown; none while none is
+    VersionsViewState state;
+    int layouts = 0;
     bool hasPlayMark (int row) const;
 
-    // The history's rows: the changes, then each version, and under the one opened, a row for each line it changed; and
-    // before each version, the automatic saves taken since it: one alone as its own row, more as a group's row, with a row
-    // for each under it while the group is unfolded.
-    struct HistoryRow
-    {
-        int version = -1;  // its version's place in versions; none for the changes' row and the automatic saves'
-        int change = -1;   // its line's place in openedChanges; none for the version itself
-        int snapshot = -1; // an automatic save's place in snapshots
-        int group = -1;    // a group's place in snapshotGroups: its own row (no snapshot), or the row of one in it
-    };
+    // The times the history's rows show, as last drawn, and the minute they were looked at (showTimesAt()).
+    std::vector<juce::String> drawnTimes;
+    juce::int64 timesMinute = -1;
+    std::vector<juce::String> describeTimes (juce::Time now) const;
+    void tick() override { showTimesAt (juce::Time::getCurrentTime()); }
 
-    // The automatic saves between two versions, folded into one row: its first, how many, and the version they were taken
-    // since (none for those older than every version), which names the group while it is unfolded or selected.
-    struct SnapshotGroup
-    {
-        int first = 0, count = 0;
-        juce::String since;
-    };
-
-    std::vector<HistoryRow> historyRows;
-    std::vector<SnapshotGroup> snapshotGroups;
-    std::set<juce::String> unfoldedGroups;              // by SnapshotGroup::since
-    std::optional<juce::String> selectedGroup;          // the group whose row is selected, by the same
-    juce::String changesFollow;                         // the version the changes' row's line goes to
-    const SnapshotInfo* getRowSnapshot (int row) const; // an automatic save's row's
-    const SnapshotGroup* getRowGroup (int row) const;   // a group's own row's
-    juce::String openedVersion;
-    std::vector<VersionChange> openedChanges;
-    const VersionInfo* getRowVersion (int row) const;  // a version's row's version (not a line's under it)
-    const VersionChange* getRowChange (int row) const; // a line's under its version
-    const VersionInfo* getLineVersion (int row) const; // the version a line under it is of
-    void refreshHistoryRows();
-    void selectHistoryRow(); // the row of what the model selects, after the rows moved
+    std::optional<juce::String> selectedGroup; // the group whose row is selected, by SnapshotGroup::since
+    void selectHistoryRow();                   // the row of what the model selects, after the rows moved
 
     // The changes' icons (a track's, the master's, the song's) and their action's, drawn in each row's colors; and the
     // history's chevron on each version, open or folded.
@@ -252,21 +232,8 @@ private:
     TintedIcon clockIcon { Icon::recent }; // an automatic save's
     TintedIcon redoIcon { Icon::redo };    // an undone step of Undo History's, which Redo would do again
 
-    // The history's lines, from a row to the row of a version it follows: down the column of the newer row's branch, turning
-    // into the older's at its end (a version's first parent: its own branch's line, or where its branch started), or turning
-    // at the newer end and down the older's column (a merge's other parent).
-    struct HistoryLine
-    {
-        int top = 0, bottom = 0;         // the rows, the newer first
-        int topLane = 0, bottomLane = 0; // their branches' columns
-        bool turnsAtBottom = true;
-        juce::Colour colour;
-    };
-
-    std::vector<HistoryLine> historyLines;
-
-    void refresh(); // what the model holds now
-    void refreshHistoryLines();
+    void refresh();          // what the model holds now: laid out and painted where it differs from what shows
+    void showThemeColours(); // those it works out from the palette and the description, as refresh() and a theme switch set them
 
     // While it can't be seen (another view in the left panel, the panel hidden), it reads and makes nothing: it is always
     // there, usually hidden, and the versions change a few times a second while the song is edited, each change read whole
@@ -281,22 +248,19 @@ private:
     // Bounce Each Version, as the settings keep it, for the song open now: kept while the view is hidden, as it is the model's.
     void followBounceSetting();
 
-    // The field as typed, the model's draft: its first line the name, the rest the note. And the draft as one text, and as it
-    // was when the view last took or showed it, so that the view shows the draft again only when it changed in the model.
+    // The field as typed, the model's draft: its first line the name, the rest the note. And the draft as it was when the view
+    // last took or showed it, so that the view shows the draft again only when it changed in the model.
     void takeMessage();
-    juce::String getDraftMessage() const;
     juce::String takenMessage;
 
     void showMenu (std::initializer_list<const char*> commandIDs); // for the row under the pointer, which is selected
     void showClashMenu (int clash);
-    bool showsActions (int row) const;                // a change's, under the pointer, or selected
-    int getLane (const juce::String& branchID) const; // the branch's line's column in the history
+    bool showsActions (int row) const; // a change's, under the pointer, or selected
     juce::Colour getBranchColour (const juce::String& branchID) const;
-    juce::String getBranchName (const juce::String& branchID) const;
 
     void projectChanged() override
     {
-        unfoldedGroups.clear(); // another project's
+        state.unfoldedGroups.clear(); // another project's
         selectedGroup.reset();
         followBounceSetting();
         refreshInSight();
@@ -319,7 +283,7 @@ private:
 
         refreshUndoHistory(); // each change is a step, or a step's part
 
-        if (changed.devices && shownVersion.isNotEmpty())
+        if (changed.devices && getVersionOpen().isNotEmpty())
             refreshOpenBar(); // a plug-in the version has, found missing as it joins
     }
     void textEditorTextChanged (juce::TextEditor&) override;

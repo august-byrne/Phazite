@@ -687,7 +687,8 @@ comes back as a branch from that version, showing only what the other DAW change
 
 ## In the code
 
-- `src/model/versions/VersionsModel.h`: everything the UI reaches, by plain values and ids, and the commands.
+- `src/model/versions/VersionsModel.h`: everything the UI reaches, by plain values and ids, and the commands;
+  `VersionsViewModel.h`: what the Versions view shows, every list, line and word of it, as one plain value it draws.
 - `src/model/versions/internal/VersionHistory.h`: the open song's history, its branches, the merge under way, Local
   History.
 - `src/model/versions/internal/VersionStore.h`, `PieceStore.h`, `SongPieces.h`: the folder, the packs and the pieces;

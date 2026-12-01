@@ -31,6 +31,8 @@ struct VersionInfo
     juce::String branch;       // its branch's id
     juce::StringArray parents; // the versions it follows: none for the first, two for a merge
     bool hasBounce = false;    // the song as it was then, rendered to be heard
+
+    bool operator== (const VersionInfo&) const = default;
 };
 
 struct BranchInfo
@@ -38,6 +40,8 @@ struct BranchInfo
     juce::String id, name;
     juce::Colour colour;
     juce::String head; // its last version's id; none before its first
+
+    bool operator== (const BranchInfo&) const = default;
 };
 
 // A line of the changes: a track (a folder or a return too), the master, or the song's own.
@@ -55,6 +59,8 @@ struct VersionChange
     bool isMaster = false, isSong = false;
     juce::String name; // "Bass", "Master", "Song"
     juce::String what; // "volume, 12 notes"; empty for a track added or taken away
+
+    bool operator== (const VersionChange&) const = default;
 };
 
 // Whether the open project keeps versions (it has a project file), and whether they are still being read as it opens.
@@ -323,6 +329,8 @@ struct MergeLine
 {
     VersionChange change;
     bool clashes = false; // with what this side changed
+
+    bool operator== (const MergeLine&) const = default;
 };
 
 bool canMerge (const ProjectContext&);                  // the version selected can be: not the current branch's last, nor in its past
@@ -354,6 +362,8 @@ struct ClashInfo
     juce::String values[3]; // before both changed it, this branch's, the other's: as text
     juce::String otherBranch;
     int chosen = 1;
+
+    bool operator== (const ClashInfo&) const = default;
 };
 
 std::vector<ClashInfo> getClashes (const ProjectContext&);
@@ -402,6 +412,8 @@ struct SnapshotInfo
     juce::String branch;   // the name of the branch the song was on, none for one deleted since
     juce::String reason;   // why it was taken, as the view says it: "Auto-saved", "Before Restore"
     juce::String branchID; // that branch, whose line the history shows it on: none for one deleted since
+
+    bool operator== (const SnapshotInfo&) const = default;
 };
 
 std::vector<SnapshotInfo> getSnapshots (const ProjectContext&);

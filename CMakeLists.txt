@@ -647,6 +647,8 @@ target_sources(phazite_core PRIVATE
     src/model/versions/VersionStore.cpp
     src/model/versions/VersionsModel.cpp
     src/model/versions/VersionsModel.h
+    src/model/versions/VersionsViewModel.cpp
+    src/model/versions/VersionsViewModel.h
     src/model/versions/internal/ApplySong.h
     src/model/versions/internal/AreaClashes.h
     src/model/versions/internal/ChangesWorker.h
@@ -1172,6 +1174,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/RenderPanel.h
     src/ui/shell/SettingsPanel.cpp
     src/ui/shell/SettingsPanel.h
+    src/ui/shell/ShellLayout.cpp
+    src/ui/shell/ShellLayout.h
     src/ui/shell/ShortcutsEditor.cpp
     src/ui/shell/ShortcutsEditor.h
     src/ui/shell/StatusBar.cpp
@@ -1635,6 +1639,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SettingsModalTests.cpp
         tests/SettingsPanelTests.cpp
         tests/SettingsTests.cpp
+        tests/ShellLayoutTests.cpp
         tests/ShippedProgramsTests.cpp
         tests/ShortcutTests.cpp
         tests/ShortcutsEditorTests.cpp
@@ -1739,6 +1744,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/VersionsTests.cpp
         tests/VersionsTiedTests.cpp
         tests/VersionsTwoComputersTests.cpp
+        tests/VersionsViewModelTests.cpp
         tests/VocoderTests.cpp
         tests/VoicePoolTests.cpp
         tests/VoiceStealTests.cpp

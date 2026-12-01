@@ -2,39 +2,17 @@
 #include "AppShell.h"
 #include "CommandPalette.h"
 #include "model/base/Numbers.h"
-#include "model/midi/MidiLinkModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
 #include "model/versions/VersionsModel.h"
 #include "ui/browser/PluginPicker.h"
-#include "ui/components/WindowServices.h"
 #include "ui/input/CommandUI.h"
-#include "ui/input/WindowKeys.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace phazite::ui
 {
 namespace
 {
-    constexpr std::array<Panel, 4> allPanels { Panel::left, Panel::song, Panel::editor, Panel::inspector };
-
-    // Where a panel's own window goes: on another monitor if there is one, otherwise over the main window.
-    juce::Rectangle<int> choosePanelWindowBounds (const juce::Component& mainWindowContent, juce::Point<int> size)
-    {
-        const auto& displays = juce::Desktop::getInstance().getDisplays();
-        const auto mainCentre = mainWindowContent.getScreenBounds().getCentre();
-        const auto bounds = juce::Rectangle<int> (size.x, size.y);
-
-        for (const auto& display : displays.displays)
-            if (! display.userBounds.contains (mainCentre.toFloat()))
-                return bounds.withCentre (display.userBounds.getCentre().roundToInt());
-
-        if (const auto* display = displays.getDisplayForPoint (mainCentre.toFloat()))
-            return bounds.withCentre (mainCentre).constrainedWithin (display->userBounds.getSmallestIntegerContainer());
-
-        return bounds.withCentre (mainCentre);
-    }
-
     // A component with that ID that shows, depth first, inside within.
     juce::Component* findShowingChild (juce::Component& within, const juce::String& id)
     {
@@ -62,62 +40,6 @@ namespace
         return found;
     }
 } // namespace
-
-//==============================================================================
-// A panel in a window of its own. Its keys are the main window's (ui/input/WindowKeys.h): the computer keyboard plays notes
-// there first, then the shortcuts run, and while it plays them Shift and a letter run that letter's shortcut; and the notes
-// held end as the window loses the keyboard. Its controls have the main window's services (WindowServices.h), as they have in it.
-// Closing the window puts the panel back into the main window.
-struct AppShell::PanelWindow : public juce::DocumentWindow,
-                               public WindowServicesOwner
-{
-    PanelWindow (juce::Component& panel, const juce::Component& mainWindowContent, juce::Rectangle<int> bounds, KeyDispatcher& shortcuts,
-                 ComputerKeyboard& keyboard, std::function<void()> onClose)
-        : juce::DocumentWindow (panel.getTitle() + " - Phazite", getPalette (panel).background, juce::DocumentWindow::allButtons),
-          mainContent (mainWindowContent),
-          close (std::move (onClose))
-    {
-        setUsingNativeTitleBar (true);
-        setContentNonOwned (&panel, false);
-        setResizable (true, false);
-        setResizeLimits (240, 240, 16384, 16384);
-        setBounds (bounds);
-        keys = std::make_unique<WindowKeys> (*this, shortcuts, keyboard);
-        setVisible (true);
-    }
-
-    ~PanelWindow() override
-    {
-        // Closed, or its panel docked again, before it heard that it lost the keyboard: the notes held here end now.
-        if (keys != nullptr)
-            keys->releaseKeys();
-
-        keys = nullptr;
-        clearContentComponent(); // the panel belongs to the main window
-    }
-
-    void closeButtonPressed() override { close(); }
-
-    bool keyPressed (const juce::KeyPress& key) override
-    {
-        return (keys != nullptr && keys->keyPressedAfterListeners (key)) || juce::DocumentWindow::keyPressed (key);
-    }
-
-    void activeWindowStatusChanged() override
-    {
-        juce::DocumentWindow::activeWindowStatusChanged();
-
-        // Keys let go in another window would never reach this one.
-        if (! isActiveWindow() && keys != nullptr)
-            keys->releaseKeys();
-    }
-
-    const WindowServices& getWindowServices() const override { return findWindowServices (mainContent); }
-
-    const juce::Component& mainContent; // the shell, in the main window
-    std::unique_ptr<WindowKeys> keys;
-    std::function<void()> close;
-};
 
 //==============================================================================
 AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher& keys, ComputerKeyboard& keyboard, InputGate& gate,
@@ -178,7 +100,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
         if (findLessonTarget (target) != nullptr)
             return true;
 
-        for (auto* window : { leftWindow.get(), inspectorWindow.get(), editorWindow.get() })
+        for (auto* window : layout.getPanelWindows())
             if (window != nullptr && findShowingWithID (*window, target) != nullptr)
                 return true;
 
@@ -190,33 +112,15 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
     playlist.onOpenClip = [this] (ClipID clip)
     {
         clipEditor.openClip (clip);
-        revealView (ViewTab::clipEditor);
+        layout.revealView (ViewTab::clipEditor);
         auto& editor = clipEditor.getEditor();
         editor.grabKeyboardFocus();
         setActiveEditor (&editor);
     };
 
-    // The views move between the areas by their tabs (Panels.h), and two areas side by side keep their shares of their row.
-    for (auto* area : getAreas())
-    {
-        area->onMove = [this] (View view, ViewPlace to, int index) { moveView (view, to, index); };
-        area->onPlaceBeside = [this] (View view, Panel row, bool left) { placeViewBeside (view, row, left); };
-        area->onReset = [this] { commands.invoke ("view.resetViewPlaces"); };
-    }
-
-    for (auto* row : { &upperRow, &lowerRow })
-    {
-        row->onShareChanged = [this, row]
-        {
-            panels.rowShares[row == &upperRow ? 0 : 1] = row->share;
-            settings.set (Settings::panelLayout, panels.toText());
-        };
-        row->onLayout = [this] { updateCards(); };
-    }
-
     clipEditor.onEditorChanged = [this]
     {
-        for (auto* area : getAreas())
+        for (auto* area : layout.getAreas())
             area->refreshTabs();
     };
 
@@ -230,7 +134,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
     // Swap: a drum pad's Swap, or a device's in its Presets menu, tries the browser's sounds or presets in place; the browser
     // shows, with the keys.
     devices.onSwap = [this] (DeviceID device, int pad) { browser.startSwap (device, pad); };
-    browser.onSwapStarted = [this] { revealBrowser(); };
+    browser.onSwapStarted = [this] { layout.revealBrowser(); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &titleBar, &topBar, &activityBar, &leftPanel, &leftDivider, &centre,
                                                              &inspectorDivider, &inspector, &inspectorButtons, &statusBar })
@@ -238,18 +142,6 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
 
     for (auto* c : std::initializer_list<juce::Component*> { &upperRow, &editorDivider, &lowerRow, &editorButtons })
         centre.addAndMakeVisible (c);
-
-    centre.onResize = [this] { layOutCentre(); };
-
-    // Dragged, the dividers size the panels beside them, or close them; double-clicked, they put them back at their sizes.
-    for (const auto& [divider, panel] : { std::pair { &leftDivider, Panel::left }, std::pair { &inspectorDivider, Panel::inspector },
-                                          std::pair { &editorDivider, Panel::editor } })
-    {
-        divider->onDragStart = [this, which = panel] { startDividerDrag (which); };
-        divider->onDrag = [this, which = panel] (int distance) { dragDivider (which, distance); };
-        divider->onDragEnd = [this] { endDividerDrag(); };
-        divider->onDoubleClick = [this, which = panel] { resetPanelSize (which); };
-    }
 
     // Clicking in an editor makes it the one the time line's commands act on; so does the keyboard focus
     // moving into it.
@@ -305,15 +197,10 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
         settings.set (Settings::pianoRollVelocityHeight, (double) height);
         settings.set (Settings::pianoRollVelocityFolded, folded);
     };
-    panels.setFromText (settings.get (Settings::panelLayout));
-    upperRow.share = panels.rowShares[0];
-    lowerRow.share = panels.rowShares[1];
-    viewPlaces = ViewPlaces::fromString (settings.get (Settings::viewPlaces));
-    placeViews();
-    updateLayout();
+    layout.restoreSaved();
 }
 
-AppShell::~AppShell() // here, where PanelWindow is complete
+AppShell::~AppShell()
 {
     beingDeleted = true;
 
@@ -329,9 +216,7 @@ AppShell::~AppShell() // here, where PanelWindow is complete
 void AppShell::globalFocusChanged (juce::Component* focused)
 {
     // The panel in use, which "Maximize the Panel in Use" fills the window with.
-    for (const auto panel : allPanels)
-        if (focused != nullptr && getPanel (panel).isParentOf (focused))
-            panelInUse = panel;
+    layout.focusMoved (focused);
 
     // Focus that moves elsewhere (to the mixer, say) leaves the last editor active.
     for (auto* c = focused; c != nullptr; c = c->getParentComponent())
@@ -352,7 +237,7 @@ void AppShell::setActiveEditor (TimelineEditor* editor)
         each->setActive (each == editor);
 
     // Its tab shows it (a line in the accent colour along its foot).
-    for (auto* area : getAreas())
+    for (auto* area : layout.getAreas())
         area->markEditorInUse();
 }
 
@@ -365,325 +250,9 @@ void AppShell::projectChanged()
     juce::PopupMenu::dismissAllActiveMenus();
 }
 
-void AppShell::versionsChanged()
-{
-    // An edit made while a version was open started a branch: said, with the way back to the branch left.
-    if (const auto notice = takeVersionsNotice (projectContext))
-    {
-        std::function<void()> back;
-
-        if (notice->branch.isNotEmpty())
-            back = [this, branch = notice->branch]
-            {
-                selectBranch (projectContext, branch);
-                commands.invoke ("version.switchBranch");
-            };
-
-        notices.show ({ .title = notice->title, .text = notice->text, .actionName = notice->actionName, .action = std::move (back) });
-    }
-}
-
-void AppShell::midiLearnChanged()
-{
-    // While a parameter learns, a notice says so until it ends (with Cancel; closing it cancels too); then what was linked,
-    // as news.
-    notices.closeThoseEnded();
-
-    if (const auto name = getMidiLearnName (projectContext))
-    {
-        const auto cancel = [this] { cancelMidiLearn (projectContext); };
-        notices.show ({ .title = "MIDI Learn",
-                        .text = "Move a knob or fader on your MIDI controller to link it to " + *name + ".",
-                        .actionName = "Cancel",
-                        .action = cancel,
-                        .lasts = [this, learning = *name] { return getMidiLearnName (projectContext) == learning; },
-                        .closed = cancel });
-    }
-
-    if (const auto made = takeMidiLinkMade (projectContext))
-        notices.show ({ .title = "MIDI Link", .text = *made });
-}
-
-void AppShell::setLayout (Layout layout)
-{
-    panels.restore();
-
-    for (const auto panel : allPanels)
-        panels.show (panel);
-
-    if (layout == Layout::mix)
-        panels.hide (Panel::left);
-    else if (layout == Layout::beat)
-        panels.hide (Panel::inspector);
-
-    panels.editorShare = layout == Layout::mix ? Shell::mixEditorShare : Shell::editorShare; // tall enough for most devices' editors
-    // The layout's views, wherever they are: its main one last, so that it shows where both are in one area.
-    const auto tabs =
-        layout == Layout::mix ? std::array { ViewTab::effects, ViewTab::mixer } : std::array { ViewTab::clipEditor, ViewTab::playlist };
-
-    for (const auto tab : tabs)
-        getAreaOf (tab).showTab (tab);
-
-    updateLayout();
-}
-
-ViewArea& AppShell::getAreaOf (ViewTab tab)
-{
-    return upperRow.holds (tab) ? upperRow.getAreaOf (tab) : lowerRow.getAreaOf (tab);
-}
-
-std::array<ViewArea*, 4> AppShell::getAreas()
-{
-    return { &upperRow.getArea (0), &upperRow.getArea (1), &lowerRow.getArea (0), &lowerRow.getArea (1) };
-}
-
-bool AppShell::takesRoom (Panel panel) const
-{
-    // A row without views takes none, as if it were hidden.
-    if ((panel == Panel::song && upperRow.isEmpty()) || (panel == Panel::editor && lowerRow.isEmpty()))
-        return false;
-
-    return panels.takesRoom (panel);
-}
-
-void AppShell::showView (ViewTab tab)
-{
-    auto& area = getAreaOf (tab);
-    const auto lower = area.getArea() == Panel::editor;
-
-    // In its own window, the lower panel just shows that tab.
-    if (lower && editorWindow != nullptr)
-    {
-        area.showTab (tab);
-        editorWindow->toFront (true);
-        return;
-    }
-
-    // In the lower panel, like FL Studio's F7: shows that view, or hides the panel if it shows it already.
-    if (lower && takesRoom (Panel::editor) && area.getShownTab() == tab)
-    {
-        panels.hide (Panel::editor);
-    }
-    else
-    {
-        panels.show (area.getArea());
-        area.showTab (tab);
-    }
-
-    updateLayout();
-    focusView (tab);
-}
-
-void AppShell::showPlaylist()
-{
-    revealView (ViewTab::playlist);
-    focusView (ViewTab::playlist);
-}
-
-void AppShell::focusView (ViewTab tab)
-{
-    // The keys go where the command took the eyes, and a screen reader says the view's name; Tab goes on into its controls.
-    // A time line's view is also the editor the time line's commands act on.
-    juce::Component* view = nullptr;
-    TimelineEditor* editor = nullptr;
-
-    switch (tab)
-    {
-        case ViewTab::playlist:
-            view = editor = &playlist;
-            break;
-        case ViewTab::mixer:
-            view = &mixer;
-            break;
-        case ViewTab::clipEditor:
-            view = editor = &clipEditor.getEditor();
-            break;
-        case ViewTab::instrument:
-        case ViewTab::effects:
-            view = &devices;
-            break;
-    }
-
-    if (view == nullptr || ! view->isShowing())
-        return;
-
-    view->grabKeyboardFocus();
-
-    if (editor != nullptr)
-        setActiveEditor (editor);
-}
-
-void AppShell::revealView (ViewTab tab)
-{
-    auto& area = getAreaOf (tab);
-    area.showTab (tab);
-
-    if (area.getArea() == Panel::editor && editorWindow != nullptr)
-    {
-        editorWindow->toFront (true);
-        return;
-    }
-
-    panels.show (area.getArea());
-    updateLayout();
-}
-
-void AppShell::placeViews()
-{
-    upperRow.setViews (viewPlaces.upper);
-    lowerRow.setViews (viewPlaces.lower);
-
-    // Where a view dragged over an area can go besides its tabs: beside it while its row has room, and into a row without
-    // views (so that a row emptied can be filled again).
-    for (auto* area : getAreas())
-    {
-        const auto row = area->getArea();
-        area->setDropSides (viewPlaces.hasRoomBeside (row), viewPlaces.isEmpty (row == Panel::song ? Panel::editor : Panel::song));
-    }
-}
-
-void AppShell::moveView (View view, ViewPlace place, int index)
-{
-    viewPlaces.move (view, place, index);
-    settings.set (Settings::viewPlaces, viewPlaces.toString());
-    placeViews();
-    revealMoved (view);
-}
-
-void AppShell::placeViewBeside (View view, Panel row, bool left)
-{
-    viewPlaces.placeBeside (view, row, left);
-    settings.set (Settings::viewPlaces, viewPlaces.toString());
-    placeViews();
-    revealMoved (view);
-}
-
-void AppShell::bringViewsBack (Panel row)
-{
-    // Its own views, as they start (the upper row's the playlist and the mixer, the lower one's the clip editor and the
-    // devices), into its area, from wherever they went.
-    if (! viewPlaces.isEmpty (row))
-        return;
-
-    const ViewPlaces start;
-
-    for (const auto view : start.getViews ({ row, 0 }))
-        viewPlaces.move (view, { row, 0 });
-
-    settings.set (Settings::viewPlaces, viewPlaces.toString());
-    placeViews();
-}
-
-void AppShell::revealMoved (View view)
-{
-    // It shows where it went: the devices on the page they showed.
-    switch (view)
-    {
-        case View::playlist:
-            revealView (ViewTab::playlist);
-            break;
-        case View::mixer:
-            revealView (ViewTab::mixer);
-            break;
-        case View::clipEditor:
-            revealView (ViewTab::clipEditor);
-            break;
-        case View::devices:
-        default:
-            revealView (devices.getPage() == DevicesView::Page::instrument ? ViewTab::instrument : ViewTab::effects);
-            break;
-    }
-}
-
-void AppShell::resetViewPlaces()
-{
-    viewPlaces = {};
-    settings.set (Settings::viewPlaces, viewPlaces.toString());
-    placeViews();
-    updateLayout();
-}
-
-void AppShell::showSelectedDevice()
-{
-    if (const auto selected = projectContext.getSongSelection().getDevices(); ! selected.empty())
-        devices.showDevice (selected.front());
-
-    // The tab of the page the device is on: its track's instrument, or the effects.
-    revealView (devices.getPage() == DevicesView::Page::instrument ? ViewTab::instrument : ViewTab::effects);
-}
-
-void AppShell::showLeftView (LeftView view)
-{
-    // As VS Code's activity bar: the view that shows hides the panel; another one, or any while the panel is hidden, shows
-    // there. In its own window, the panel just shows it.
-    if (leftWindow != nullptr)
-    {
-        panels.leftView = view;
-        leftWindow->toFront (true);
-    }
-    else if (panels.takesRoom (Panel::left) && panels.leftView == view)
-    {
-        panels.hide (Panel::left);
-    }
-    else
-    {
-        panels.leftView = view;
-        panels.show (Panel::left);
-    }
-
-    updateLayout();
-
-    // Showing a view gives it the keys, as the views in the centre get them: the view itself, never a text field in it, so that
-    // the shortcuts work on (Space plays) until a field is clicked, or Search the Browser puts the cursor in the browser's
-    // search (the owner, 2026-11-07).
-    if (leftPanel.isShowing())
-    {
-        auto& shown = view == LeftView::versions  ? static_cast<juce::Component&> (versionsView)
-                      : view == LeftView::project ? static_cast<juce::Component&> (projectView)
-                                                  : static_cast<juce::Component&> (browser);
-        shown.grabKeyboardFocus();
-    }
-}
-
 void AppShell::startSwap (DeviceID device, int pad)
 {
     browser.startSwap (device, pad);
-}
-
-void AppShell::revealBrowser()
-{
-    panels.leftView = LeftView::browser;
-
-    if (leftWindow != nullptr)
-        leftWindow->toFront (true);
-    else if (! panels.takesRoom (Panel::left))
-        panels.show (Panel::left);
-
-    updateLayout();
-}
-
-AppShell::LeftPanel::LeftPanel (juce::Component& browserToShow, juce::Component& projectToShow, juce::Component& versionsToShow)
-    : browserView (browserToShow),
-      projectView (projectToShow),
-      versionsView (versionsToShow)
-{
-    setTitle ("Left panel");
-    addChildComponent (browserView);
-    addChildComponent (projectView);
-    addChildComponent (versionsView);
-}
-
-void AppShell::LeftPanel::show (LeftView view)
-{
-    browserView.setVisible (view == LeftView::browser);
-    projectView.setVisible (view == LeftView::project);
-    versionsView.setVisible (view == LeftView::versions);
-}
-
-void AppShell::LeftPanel::resized()
-{
-    for (auto* view : { &browserView, &projectView, &versionsView })
-        view->setBounds (getLocalBounds());
 }
 
 void AppShell::showCommandPalette()
@@ -691,18 +260,11 @@ void AppShell::showCommandPalette()
     CommandPalette::show (commands, titleBar.getSearchBox());
 }
 
-void AppShell::revealLeftView (LeftView view)
-{
-    // Shown, never hidden, as what a command shows its result in.
-    if (leftWindow != nullptr || ! panels.takesRoom (Panel::left) || panels.leftView != view)
-        showLeftView (view);
-}
-
 void AppShell::showBranchPicker (BranchPicker::Mode mode)
 {
     // A merge's lines show in the Versions view.
     if (mode == BranchPicker::Mode::merge)
-        revealLeftView (LeftView::versions);
+        layout.revealLeftView (LeftView::versions);
 
     BranchPicker::show (commands, projectContext, titleBar.getSearchBox(), mode);
 }
@@ -749,150 +311,6 @@ bool AppShell::placeItem (const LibraryItem& item)
     return playlist.placeFile (item.file);
 }
 
-//==============================================================================
-void AppShell::setDetached (Panel which, bool detached)
-{
-    if (which == Panel::song)
-        return; // the song's views stay in the main window
-
-    auto& window = getWindow (which);
-
-    if (detached == (window != nullptr))
-    {
-        if (window != nullptr)
-            window->toFront (true);
-
-        return;
-    }
-
-    auto& panel = getPanel (which);
-
-    if (detached)
-    {
-        // As large as it shows here, or as it would beside the others while it fills the window.
-        const auto width = ! panels.isMaximized (which) ? panel.getWidth()
-                           : which == Panel::left       ? panels.leftWidth
-                           : which == Panel::inspector  ? panels.inspectorWidth
-                                                        : centre.getWidth();
-        const auto height =
-            panels.isMaximized (which) && which == Panel::editor ? panels.getEditorHeight (centre.getHeight()) : panel.getHeight();
-        const juce::Point<int> size (juce::jmax (width, 360), juce::jmax (height, 400));
-
-        window = std::make_unique<PanelWindow> (panel, *this, choosePanelWindowBounds (*this, size), shortcutKeys, computerKeyboard,
-                                                [safeThis = juce::Component::SafePointer<AppShell> (this), which]
-                                                {
-                                                    // Closing deletes the window, so dock the panel once the click is over.
-                                                    juce::MessageManager::callAsync (
-                                                        [safeThis, which]
-                                                        {
-                                                            if (safeThis != nullptr)
-                                                                safeThis->setDetached (which, false);
-                                                        });
-                                                });
-        panel.setVisible (true);
-    }
-    else
-    {
-        window = nullptr; // gives the panel back
-        auto& parent = which == Panel::editor ? static_cast<juce::Component&> (centre) : static_cast<juce::Component&> (*this);
-        parent.addChildComponent (panel);
-        editorButtons.toFront (false);
-        inspectorButtons.toFront (false);
-        keepOverlaysInFront();
-    }
-
-    panels.setDetached (which, detached);
-    updateLayout();
-}
-
-bool AppShell::isDetached (Panel which) const
-{
-    return panels.isDetached (which);
-}
-
-juce::Component& AppShell::getPanel (Panel which)
-{
-    switch (which)
-    {
-        case Panel::left:
-            return leftPanel;
-        case Panel::song:
-            return upperRow;
-        case Panel::inspector:
-            return inspector;
-        case Panel::editor:
-        default:
-            return lowerRow;
-    }
-}
-
-std::unique_ptr<AppShell::PanelWindow>& AppShell::getWindow (Panel which)
-{
-    jassert (which != Panel::song);
-
-    switch (which)
-    {
-        case Panel::left:
-            return leftWindow;
-        case Panel::inspector:
-            return inspectorWindow;
-        case Panel::song:
-        case Panel::editor:
-        default:
-            return editorWindow;
-    }
-}
-
-void AppShell::togglePanel (Panel panel)
-{
-    // A row left without views shows with its own views brought back to it, rather than its switch doing nothing.
-    if ((panel == Panel::song || panel == Panel::editor) && viewPlaces.isEmpty (panel))
-    {
-        bringViewsBack (panel);
-        panels.show (panel);
-    }
-    else
-    {
-        panels.toggle (panel);
-    }
-
-    updateLayout();
-}
-
-void AppShell::toggleMaximized (Panel panel)
-{
-    panels.toggleMaximized (panel);
-    updateLayout();
-}
-
-void AppShell::maximizePanelInUse()
-{
-    // The one the keyboard focus was in last, if it still shows here; or the song's views.
-    if (panels.getMaximized().has_value())
-        panels.restore();
-    else
-        panels.maximize (takesRoom (panelInUse) ? panelInUse : Panel::song);
-
-    updateLayout();
-}
-
-void AppShell::toggleMixer()
-{
-    // F9, as in FL Studio: the mixer, or the playlist again while the mixer shows in the area that holds both; in the lower
-    // panel, as F7 there, the mixer or the panel hidden.
-    auto& area = getAreaOf (ViewTab::mixer);
-
-    if (area.holds (ViewTab::playlist) && takesRoom (area.getArea()) && area.getShownTab() == ViewTab::mixer)
-        revealView (ViewTab::playlist);
-    else if (area.getArea() == Panel::editor)
-        showView (ViewTab::mixer);
-    else
-        revealView (ViewTab::mixer);
-
-    if (const auto shown = area.getShownTab())
-        focusView (*shown);
-}
-
 void AppShell::setScrollingContinuously (bool on)
 {
     settings.set (Settings::scrollContinuously, on);
@@ -913,121 +331,10 @@ TimelineEditor* AppShell::getTimelineEditorInUse()
 }
 
 //==============================================================================
-void AppShell::updateLayout()
-{
-    // A panel in its own window, or behind a maximized one, takes no room here; panels in their own windows stay visible
-    // there.
-    const auto leftDocked = panels.takesRoom (Panel::left), songDocked = takesRoom (Panel::song);
-    const auto editorDocked = takesRoom (Panel::editor), inspectorDocked = panels.takesRoom (Panel::inspector);
-    const auto centreDocked = songDocked || editorDocked;
-
-    if (leftWindow == nullptr)
-        leftPanel.setVisible (leftDocked);
-
-    // The left panel's view, and its icon marked while it shows, here or in its own window.
-    leftPanel.show (panels.leftView);
-    activityBar.showLeftPanel (leftDocked || leftWindow != nullptr, panels.leftView);
-
-    if (inspectorWindow == nullptr)
-        inspector.setVisible (inspectorDocked);
-
-    if (editorWindow == nullptr)
-        lowerRow.setVisible (editorDocked);
-
-    upperRow.setVisible (songDocked);
-    centre.setVisible (centreDocked);
-
-    // A divider whose drag closed its panel stays until the drag ends, to open it again.
-    leftDivider.setVisible ((leftDocked || dividerDragged == Panel::left) && centreDocked);
-    inspectorDivider.setVisible ((inspectorDocked || dividerDragged == Panel::inspector) && centreDocked);
-    editorDivider.setVisible ((songDocked && editorDocked) || (centreDocked && dividerDragged == Panel::editor));
-    editorButtons.setVisible (editorDocked);
-    editorButtons.update (panels);
-    inspectorButtons.setVisible (inspectorDocked);
-    inspectorButtons.update (panels);
-    titleBar.showPanels (panels);
-
-    // (A sound the browser previews stops as the browser goes out of sight: Browser::sightChanged().)
-    resized();
-    layOutCentre();
-    settings.set (Settings::panelLayout, panels.toText());
-}
-
-void AppShell::startDividerDrag (Panel panel)
-{
-    dividerDragged = panel;
-    dividerDrag = { panel, panels,
-                    panel == Panel::left        ? leftPanel.getWidth()
-                    : panel == Panel::inspector ? inspector.getWidth()
-                                                : lowerRow.getHeight() };
-}
-
-void AppShell::dragDivider (Panel panel, int distance)
-{
-    // The rules are the layout's (PanelLayout::withDividerDragged()); the window gives the room as it is now.
-    const auto other = panel == Panel::left ? Panel::inspector : Panel::left;
-    const auto next = panels.withDividerDragged (dividerDrag, distance, { getWidth(), getPanel (other).getWidth(), centre.getHeight() });
-    const auto closedOrOpened = ! next.showsSamePanels (panels);
-    panels = next;
-
-    if (closedOrOpened)
-    {
-        updateLayout();
-        return;
-    }
-
-    resized();
-    layOutCentre();
-    settings.set (Settings::panelLayout, panels.toText());
-}
-
-void AppShell::endDividerDrag()
-{
-    // The divider of a panel the drag closed goes with it.
-    dividerDragged.reset();
-    updateLayout();
-}
-
-void AppShell::resetPanelSize (Panel panel)
-{
-    if (panel == Panel::left)
-        panels.leftWidth = Shell::leftPanelWidth;
-    else if (panel == Panel::inspector)
-        panels.inspectorWidth = Shell::inspectorWidth;
-    else
-        panels.editorShare = Shell::editorShare;
-
-    updateLayout();
-}
-
 void AppShell::paint (juce::Graphics& g)
 {
     // The window's frame, as VS Code's Modern UI's shell: behind the bars, and between the panels' cards (PanelCards).
     g.fillAll (getPalette (*this).surface);
-}
-
-void AppShell::updateCards()
-{
-    // The activity bar and the left panel beside it as one card, as VS Code joins its activity bar to its side bar; the
-    // inspector; and each area of views that shows here.
-    juce::Array<juce::Rectangle<int>> shown;
-    auto rail = activityBar.getBounds();
-
-    if (leftPanel.isVisible() && leftPanel.getParentComponent() == this)
-        rail = rail.getUnion (leftPanel.getBounds());
-
-    shown.add (rail);
-
-    if (inspector.isVisible() && inspector.getParentComponent() == this)
-        shown.add (inspector.getBounds());
-
-    if (centre.isVisible())
-        for (auto* area : getAreas())
-            if (area->isVisible() && area->getParentComponent() != nullptr && area->getParentComponent()->isVisible() && isParentOf (area))
-                shown.add (getLocalArea (area, area->getLocalBounds()));
-
-    cards.setBounds (getLocalBounds());
-    cards.setCards (shown);
 }
 
 void AppShell::keepOverlaysInFront()
@@ -1142,7 +449,7 @@ void AppShell::setEdgeInset (int inset)
 
     edgeInset = inset;
     resized();
-    layOutCentre();
+    layout.layOutCentre();
 }
 
 juce::Component::WindowControlKind AppShell::getWindowControlAt (juce::Point<int> point) const
@@ -1166,48 +473,11 @@ void AppShell::resized()
     const auto sideMargin = juce::jmax (edgeInset, Shell::cardGap);
     area = area.withTrimmedTop (Shell::cardGap).withTrimmedBottom (Shell::cardGap).reduced (sideMargin, 0);
 
-    // The activity bar down the left edge, whatever shows beside it; the left panel right beside it, in the same card.
+    // The activity bar down the left edge, whatever shows beside it; the left panel right beside it, in the same card; then
+    // the panels as the layout has them.
     activityBar.setBounds (area.removeFromLeft (Shell::activityBarWidth));
     openingLabel.setBounds (area);
-
-    // The side panels at the widths they keep, as far as the window has room, and the centre between them. A panel in its
-    // own window is that window's to lay out.
-    const auto sides = panels.getSideWidths (area.getWidth());
-    const auto centreDocked = takesRoom (Panel::song) || takesRoom (Panel::editor);
-
-    if (panels.takesRoom (Panel::left))
-    {
-        leftPanel.setBounds (area.removeFromLeft (sides.left));
-
-        if (centreDocked)
-            leftDivider.place (area.removeFromLeft (Shell::dividerSize), &cards);
-    }
-    else if (centreDocked)
-    {
-        // The activity bar's card apart from the centre's: the divider there while its drag has closed the panel.
-        const auto gap = area.removeFromLeft (Shell::cardGap);
-
-        if (dividerDragged == Panel::left)
-            leftDivider.place (gap.withWidth (Shell::dividerSize), &cards);
-    }
-
-    if (panels.takesRoom (Panel::inspector))
-    {
-        inspector.setBounds (area.removeFromRight (sides.inspector));
-
-        if (centreDocked)
-            inspectorDivider.place (area.removeFromRight (Shell::dividerSize), &cards);
-    }
-    else if (centreDocked && dividerDragged == Panel::inspector)
-    {
-        inspectorDivider.place (area.removeFromRight (Shell::dividerSize), &cards);
-    }
-
-    if (centreDocked)
-        centre.setBounds (area);
-
-    placePanelButtons();
-    updateCards();
+    layout.layOut (area);
     placeNotices();
 }
 
@@ -1243,62 +513,6 @@ juce::Component* AppShell::findLessonTarget (const juce::String& target)
     return findShowingWithID (*this, target);
 }
 
-void AppShell::layOutCentre()
-{
-    // The lower area under the upper one, at its share of the height, or either alone.
-    auto area = centre.getLocalBounds();
-    const auto songDocked = takesRoom (Panel::song), editorDocked = takesRoom (Panel::editor);
-
-    // The divider between them stays, at the edge, while its drag has closed either.
-    const auto keepsDivider = dividerDragged == Panel::editor;
-
-    if (songDocked && editorDocked)
-    {
-        lowerRow.setBounds (area.removeFromBottom (panels.getEditorHeight (area.getHeight())));
-        editorDivider.place (area.removeFromBottom (Shell::dividerSize));
-    }
-    else if (editorDocked)
-    {
-        if (keepsDivider)
-            editorDivider.place (area.removeFromTop (Shell::dividerSize));
-
-        lowerRow.setBounds (area);
-    }
-    else if (songDocked && keepsDivider)
-    {
-        editorDivider.place (area.removeFromBottom (Shell::dividerSize));
-    }
-
-    if (songDocked)
-        upperRow.setBounds (area);
-
-    placePanelButtons();
-    updateCards();
-}
-
-void AppShell::placePanelButtons()
-{
-    // In the lower panel's top right corner while it is docked, in the centre's coordinates.
-    if (editorWindow == nullptr)
-    {
-        const auto bounds = lowerRow.getBounds();
-        const auto width = editorButtons.getPreferredWidth();
-        editorButtons.setBounds (bounds.getRight() - width - Space::xs, bounds.getY() + Space::xs / 2, width, Shell::panelButtonSize);
-    }
-
-    // At the right end of the inspector's title while it is docked, where a side panel's view's title has its actions
-    // (ViewTitle), the title short of it.
-    if (inspectorWindow == nullptr)
-    {
-        const auto row = inspector.getTitleRow() + inspector.getPosition();
-        const auto width = inspectorButtons.getPreferredWidth();
-        const auto size = inspectorButtons.getButtonSize();
-        inspectorButtons.setBounds (row.getRight() - width - SideBar::titlePadding, row.getCentreY() - size / 2, width, size);
-    }
-
-    inspector.setTitleRoom (inspectorWindow == nullptr ? inspectorButtons.getPreferredWidth() + SideBar::titlePadding + Space::xs : 0);
-}
-
 //==============================================================================
 void AppShell::addCommands (CommandRegistry& registry)
 {
@@ -1325,27 +539,11 @@ void AppShell::addCommands (CommandRegistry& registry)
          { "find", "sounds", "samples", "plugins" },
          [this]
          {
-             revealBrowser();
+             layout.revealBrowser();
              browser.focusSearch();
          });
 
-    // The left panel's views, as the activity bar's icons show them (ActivityBar.h): each shows or hides it, as a view's
-    // tab does in the lower panel.
-    add ("view.browser", "Browser",
-         "Shows the browser in the left panel: sounds, instruments, effects and presets; or hides the panel if it shows it.",
-         { "library", "sounds", "samples", "plugins", "presets", "sidebar" }, [this] { showLeftView (LeftView::browser); });
-
-    add ("view.project", "Project",
-         "Shows what the project holds in the left panel: its notes, the audio files the song plays and its plug-ins, with any "
-         "that are missing or crashed; or hides the panel if it shows them.",
-         { "notes", "files", "audio files", "missing", "plug-ins used", "pool", "contents", "sidebar" },
-         [this] { showLeftView (LeftView::project); });
-
-    add ("view.versions", "Versions",
-         "Shows the project's versions in the left panel: the changes since the last version, saving one, and the history of its "
-         "branches; or hides the panel if it shows them.",
-         { "source control", "history", "branches", "git", "commits", "snapshots", "sidebar" },
-         [this] { showLeftView (LeftView::versions); });
+    layout.addLeftViewCommands (registry);
 
     // The versions' quick inputs, as the Versions view's branch button, its menus and the status bar's branch open them, and
     // Bounce Each Version, as Save Version's menu shows it.
@@ -1431,96 +629,7 @@ void AppShell::addCommands (CommandRegistry& registry)
                     .isEnabled = [this] { return projectContext.hasProject(); } });
 
     browser.addCommands (registry); // saving presets, which the browser shows
-
-    // Each panel shows and hides, and fills the window until the others are restored (PanelLayout.h). Showing and hiding
-    // apply to the main window; a panel in its own window is closed there.
-    struct PanelCommands
-    {
-        Panel panel;
-        const char* description; // of showing or hiding it
-        juce::StringArray synonyms;
-    };
-
-    for (const auto& command :
-         { PanelCommands { Panel::left,
-                           "Shows or hides the left panel, with the browser, the project or the versions; the icons beside it stay.",
-                           { "browser", "versions", "sidebar", "files", "samples", "plugins", "sounds" } },
-           PanelCommands { Panel::song,
-                           "Shows or hides the upper panel, by default the playlist and the mixer; the lower panel takes its place.",
-                           { "song", "arrangement", "centre", "tracks", "top" } },
-           PanelCommands { Panel::editor,
-                           "Shows or hides the lower panel, by default the clip editor and the selected track's devices.",
-                           { "dock", "editor", "piano roll", "devices", "bottom" } },
-           PanelCommands { Panel::inspector, "Shows or hides the inspector on the right.", { "properties", "info" } } })
-    {
-        const auto which = command.panel;
-        registry.add ({ .id = getPanelCommandID ("toggle", which),
-                        .name = "Show or Hide the " + getPanelName (which),
-                        .category = "View",
-                        .description = command.description,
-                        .synonyms = command.synonyms,
-                        .perform = [this, which] { togglePanel (which); },
-                        .isEnabled = [this, which] { return panels.canToggle (which); },
-                        .currentName = [this, which] { return panels.getToggleName (which); } });
-
-        registry.add ({ .id = getPanelCommandID ("maximize", which),
-                        .name = "Maximize the " + getPanelName (which),
-                        .category = "View",
-                        .description = "Fills the window with " + describePanel (which)
-                                       + ", the other panels hidden until you restore them, or brings them back.",
-                        .synonyms = { "full", "zoom panel", "only", "restore", "focus" },
-                        .perform = [this, which] { toggleMaximized (which); },
-                        .isEnabled = [this, which] { return panels.canMaximize (which); },
-                        .currentName = [this, which] { return panels.getMaximizeName (which); } });
-    }
-
-    registry.add ({ .id = "view.maximizePanel",
-                    .name = "Maximize the Panel in Use",
-                    .category = "View",
-                    .description = "Fills the window with the panel you are using (the one with the keyboard focus), the others hidden "
-                                   "until you restore them, or brings them back.",
-                    .synonyms = { "full", "zoom panel", "only", "restore", "focus" },
-                    .perform = [this] { maximizePanelInUse(); },
-                    .currentName = [this] { return panels.getMaximizeInUseName(); } });
-
-    // The clip editor's tab, which edits the selected clip: named for the editor it shows. In the lower panel, these show a
-    // view or hide the panel if it shows it, as FL Studio's F7 does; in the upper panel, they show it.
-    registry.add ({ .id = "view.pianoRoll",
-                    .name = "Piano Roll",
-                    .category = "View",
-                    .description = "Shows the selected clip's editor, or hides it if it is showing: the piano roll for MIDI clips, and "
-                                   "the audio clip editor for audio clips.",
-                    .synonyms = { "notes", "midi", "audio clip", "audio editor", "sample editor", "clip editor" },
-                    .perform = [this] { showView (ViewTab::clipEditor); },
-                    .currentName = [this] { return clipEditor.showsAudioClip() ? juce::String ("Audio Clip Editor") : juce::String(); } });
-
-    add ("view.instrument", "Instrument", "Shows the selected track's instrument, or hides it if it is showing.",
-         { "synth", "sampler", "device view", "channel rack" }, [this] { showView (ViewTab::instrument); });
-
-    add ("view.effects", "Effects", "Shows the selected track's effects, or hides them if they are showing.",
-         { "devices", "device view", "chain", "plug-ins", "fx" }, [this] { showView (ViewTab::effects); });
-
-    registry.add ({ .id = "device.show",
-                    .name = "Show Device",
-                    .category = "Device",
-                    .description = "Shows the selected device: an instrument in the Instrument tab, an effect in the Effects tab.",
-                    .synonyms = { "edit", "open", "effect", "instrument", "plug-in" },
-                    .perform = [this] { showSelectedDevice(); },
-                    .isEnabled = [this] { return ! projectContext.getSongSelection().getDevices().empty(); } });
-
-    add ("view.playlist", "Playlist", "Shows the playlist, in place of the view beside it.", { "arrange", "tracks", "clips", "timeline" },
-         [this] { showPlaylist(); });
-
-    add ("view.mixer", "Mixer", "Shows the mixer, or the playlist again if the mixer is showing in its place.", { "channels", "faders" },
-         [this] { toggleMixer(); });
-
-    add ("view.layoutBeat", "Beat Layout", "Arranges the panels for making beats: playlist, piano roll and browser.", { "layout" },
-         [this] { setLayout (Layout::beat); });
-
-    add ("view.layoutMix", "Mix Layout", "Arranges the panels for mixing: the mixer, the selected track's devices and the inspector.",
-         { "layout" }, [this] { setLayout (Layout::mix); });
-
-    add ("view.layoutFull", "Full Layout", "Shows every panel.", { "layout", "all" }, [this] { setLayout (Layout::full); });
+    layout.addPanelCommands (registry, projectContext);
 
     registry.add ({ .id = "view.scrollContinuously",
                     .name = "Scroll Continuously",
@@ -1531,37 +640,7 @@ void AppShell::addCommands (CommandRegistry& registry)
                     .perform = [this] { setScrollingContinuously (! settings.get (Settings::scrollContinuously)); },
                     .isTicked = [this] { return settings.get (Settings::scrollContinuously); } });
 
-    // A view's tab drags to the other panel, or moves there from its menu (Panels.h); this puts them back.
-    registry.add ({ .id = "view.resetViewPlaces",
-                    .name = "Reset View Places",
-                    .category = "View",
-                    .description = "Puts the playlist and the mixer back in the upper panel, and the clip editor and the devices in the "
-                                   "lower one, as they start.",
-                    .synonyms = { "layout", "views", "tabs", "panels", "move back", "restore" },
-                    .perform = [this] { resetViewPlaces(); },
-                    .isEnabled = [this] { return ! (viewPlaces == ViewPlaces()); } });
-
-    struct DetachCommand
-    {
-        Panel panel;
-        const char* id;
-        const char* name;
-    };
-
-    for (const auto& command : { DetachCommand { Panel::left, "view.detachLeftPanel", "Left Panel in Its Own Window" },
-                                 DetachCommand { Panel::inspector, "view.detachInspector", "Inspector in Its Own Window" },
-                                 DetachCommand { Panel::editor, "view.detachEditor", "Lower Panel in Its Own Window" } })
-    {
-        const auto which = command.panel;
-        registry.add ({ .id = command.id,
-                        .name = command.name,
-                        .category = "View",
-                        .description = "Moves the panel to a window of its own, for example on a second monitor, or back again.",
-                        .synonyms = { "detach", "undock", "float", "second monitor", "window" },
-                        .perform = [this, which] { setDetached (which, ! isDetached (which)); },
-                        .isTicked = [this, which] { return isDetached (which); } });
-    }
-
+    layout.addPlaceCommands (registry);
     addTimelineCommands (registry, [this] { return getTimelineEditorInUse(); });
     playlist.addCommands (registry);
 
@@ -1582,7 +661,7 @@ void AppShell::refreshShortcutTexts()
     activityBar.refreshTooltips();
     projectView.refreshTooltips();
     versionsView.refreshTooltips();
-    for (auto* area : getAreas())
+    for (auto* area : layout.getAreas())
         area->refreshTooltips (commands);
 
     editorButtons.refreshTooltips();

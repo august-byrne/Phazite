@@ -12,6 +12,7 @@
 #include "Notices.h"
 #include "PanelLayout.h"
 #include "Panels.h"
+#include "ShellLayout.h"
 #include "StatusBar.h"
 #include "TitleBar.h"
 #include "TopBar.h"
@@ -52,12 +53,12 @@ public:
 
     // A panel (not the upper area of views) can move to a window of its own, for example on a second monitor. Closing that
     // window puts the panel back.
-    void setDetached (Panel, bool);
-    bool isDetached (Panel) const;
-    juce::Component& getPanel (Panel); // docked here, or in its own window
+    void setDetached (Panel panel, bool detached) { layout.setDetached (panel, detached); }
+    bool isDetached (Panel panel) const { return layout.isDetached (panel); }
+    juce::Component& getPanel (Panel panel) { return layout.getPanel (panel); } // docked here, or in its own window
 
-    // Which panels show, which fills the window, and their sizes (PanelLayout.h); the settings keep them.
-    const PanelLayout& getPanelLayout() const noexcept { return panels; }
+    // Which panels show, which fills the window, and their sizes (PanelLayout.h); the settings keep them (ShellLayout.h).
+    const PanelLayout& getPanelLayout() const noexcept { return layout.getPanelLayout(); }
 
     // The bars along the top and the bottom. The window gives the title bar its menus and its own buttons (Windows), and
     // asks it what its frame does where.
@@ -91,15 +92,6 @@ public:
     // tries its sounds on the pad (Browser::startSwap()), and shows.
     void startSwap (DeviceID, int pad);
 
-    // Layouts arrange the panels; they don't hide features.
-    enum class Layout
-    {
-        beat, // playlist and piano roll, browser open
-        mix,  // a large mixer, inspector open
-        full  // everything
-    };
-
-    void setLayout (Layout);
     void showCommandPalette();
     void showPluginPicker(); // F8
 
@@ -109,8 +101,8 @@ public:
     void toggleBounceEachVersion();
     void toggleShowAutomaticSaves(); // the history's automatic saves shown or not, as the settings keep it
 
-    // Adds the commands for panels, layouts and the palette (the "view." commands), the plug-in picker, the branch picker,
-    // and saving presets, which the browser shows.
+    // Adds the commands for panels, layouts and the palette (the "view." commands, the layout's from ShellLayout), the plug-in
+    // picker, the branch picker, and saving presets, which the browser shows, then the views' own.
     void addCommands (CommandRegistry&);
 
     // Updates tooltips and hints that mention shortcuts, e.g. after the keymap changed.
@@ -156,17 +148,7 @@ private:
     ProjectView projectView;
     VersionsView versionsView;
 
-    // The left panel: the browser, the project's view or the versions, as the activity bar picks (PanelLayout::leftView). What
-    // moves to a window of its own when the panel is detached, with whichever view it shows.
-    struct LeftPanel : public juce::Component
-    {
-        LeftPanel (juce::Component& browserToShow, juce::Component& projectToShow, juce::Component& versionsToShow);
-        void show (LeftView);
-        void resized() override;
-
-        juce::Component &browserView, &projectView, &versionsView;
-    };
-
+    // The left panel: the browser, the project's view or the versions, as the activity bar picks.
     LeftPanel leftPanel { browser, projectView, versionsView };
     Playlist playlist;
     Inspector inspector;
@@ -175,7 +157,6 @@ private:
     MixerView mixer;
     DevicesView devices;                                                      // the selected track's
     ClipEditorView clipEditor { projectContext, pianoRoll, audioClipEditor }; // the selected clip's
-    ViewPlaces viewPlaces;                                                    // which views each area holds; the settings keep it
     ViewRow upperRow { Panel::song, { playlist, mixer, clipEditor, devices } };
     ViewRow lowerRow { Panel::editor, { playlist, mixer, clipEditor, devices } };
     StatusBar statusBar;
@@ -185,33 +166,19 @@ private:
     LessonCard lessonCard { lessons, [this] (const juce::String& target) { return findLessonTarget (target); } };
     DeviceNotices deviceNotices { engineContext.getAudioDeviceManager() }; // audio devices plugged in, over the lesson card
     Notices notices;                                                       // news and problems, over the devices' notices
+    ProjectNotices projectNotices { notices, projectContext, commands };   // what the open project tells in them
     juce::Label openingLabel; // over the centre until a project is open: what the window shows as Phazite starts
 
     // The editor used last, which the time line's commands (zoom, grid, tools, nudge) act on.
     TimelineEditor* activeEditor = nullptr;
 
-    PanelLayout panels;
-    Panel panelInUse = Panel::song; // the one the keyboard focus was in last, which "Maximize the Panel in Use" maximizes
-    int edgeInset = 0;              // setEdgeInset()
-
-    // Holds the two areas of views, one over the other, and the divider between them, and lays them out when resized.
-    struct Centre : public juce::Component
-    {
-        std::function<void()> onResize;
-        void resized() override
-        {
-            if (onResize != nullptr)
-                onResize();
-        }
-    };
+    int edgeInset = 0; // setEdgeInset()
 
     // Dragged, they size the panels beside them, which keep those sizes (PanelLayout), or close them, dragged far enough;
     // double-clicked, the panel is back at the size it starts at.
     PanelDivider leftDivider { "Left panel's edge", true }, inspectorDivider { "Inspector's edge", true },
         editorDivider { "Editor's edge", false };
-    Centre centre;
-    std::optional<Panel> dividerDragged; // the panel beside the divider being dragged, which stays while its panel is closed
-    DividerDrag dividerDrag;             // where it began (PanelLayout::withDividerDragged())
+    CentrePanel centre; // the two rows of views, one over the other
 
     // In the lower panel's top right corner, as in VS Code's panel's: Maximize, a window of its own, and Hide; and the X at
     // the right end of the inspector's title, which hides it.
@@ -223,20 +190,32 @@ private:
     // Over the panels, under the lesson's card: their corners and edges, each a card as VS Code's Modern UI's.
     PanelCards cards;
 
-    struct PanelWindow;
-    std::unique_ptr<PanelWindow> leftWindow, inspectorWindow, editorWindow; // null while docked
+    // Which panels show and where each view is, laid out; the panels' own windows.
+    ShellLayout layout { { .shell = *this,
+                           .titleBar = titleBar,
+                           .activityBar = activityBar,
+                           .leftPanel = leftPanel,
+                           .inspector = inspector,
+                           .centre = centre,
+                           .upperRow = upperRow,
+                           .lowerRow = lowerRow,
+                           .leftDivider = leftDivider,
+                           .inspectorDivider = inspectorDivider,
+                           .editorDivider = editorDivider,
+                           .editorButtons = editorButtons,
+                           .inspectorButtons = inspectorButtons,
+                           .cards = cards,
+                           .playlist = playlist,
+                           .mixer = mixer,
+                           .clipEditor = clipEditor,
+                           .devices = devices,
+                           .onEditorFocused = [this] (TimelineEditor* editor) { setActiveEditor (editor); },
+                           .keepOverlaysInFront = [this] { keepOverlaysInFront(); } },
+                         commands,
+                         settings,
+                         shortcutKeys,
+                         computerKeyboard };
 
-    void updateLayout(); // after the panels changed: lays them out, and keeps the layout in the settings
-    void layOutCentre(); // the song's views over the editor dock
-    void startDividerDrag (Panel);
-    void dragDivider (Panel, int distance);
-    void endDividerDrag();
-    void resetPanelSize (Panel); // to the size it starts at: a double-click on its divider
-    void togglePanel (Panel);
-    void toggleMaximized (Panel);
-    void maximizePanelInUse();            // or restores the panels
-    void toggleMixer();                   // the mixer, or the playlist again if it shows beside it ("view.mixer")
-    void showPlaylist();                  // the playlist, in place of the view beside it ("view.playlist")
     void setScrollingContinuously (bool); // in every editor that follows playback, kept in the settings
 
     // The editor the time line's commands act on: the one used last, while it shows; or one that shows, the playlist first.
@@ -248,24 +227,6 @@ private:
     void updateAudioAlert();
     void changeListenerCallback (juce::ChangeBroadcaster*) override { updateAudioAlert(); } // the audio devices changed
 
-    ViewArea& getAreaOf (ViewTab);              // the area that holds it
-    bool takesRoom (Panel) const;               // PanelLayout::takesRoom(), and for the two areas, holding a view
-    void showView (ViewTab);                    // in its area; in the lower panel, or the panel hidden if it shows it, as FL Studio's F7
-    void revealView (ViewTab);                  // in its area, even if it shows already
-    void focusView (ViewTab);                   // the keyboard to it, where it shows: what a command that shows a view does
-    void moveView (View, ViewPlace, int index); // into that area (ViewPlaces::move()), where it shows
-    void placeViewBeside (View, Panel row, bool left); // in an area of its own beside a row's (ViewPlaces::placeBeside())
-    void revealMoved (View);                           // where it went
-    void bringViewsBack (Panel row);                   // to a row without views, as it is shown: its own, as they start
-    std::array<ViewArea*, 4> getAreas();               // the upper row's two, then the lower one's
-    void resetViewPlaces();                            // every view back where it starts
-    void placeViews();                                 // in the areas, as viewPlaces says
-    void showSelectedDevice();                         // in the Devices view (the "device.show" command)
-    void showLeftView (LeftView);                      // or hides the left panel if it shows it: an activity bar icon's click
-    void revealLeftView (LeftView);                    // shows it, never hiding it: where a command's result shows
-    void revealBrowser(); // the browser, in the left panel or its window, shown whatever showed there: never hidden
-    void placePanelButtons();
-    void updateCards();         // where the panels' cards are, after they moved
     void keepOverlaysInFront(); // the cards over the panels, the lesson's ring and card over them, the notices over all
     void placeNotices();        // the lesson card in the bottom right corner, the notices of devices plugged in over it
     void setActiveEditor (TimelineEditor*);
@@ -273,10 +234,6 @@ private:
     juce::String getDefaultHint() const;                 // the guide's next step, or how to search for commands
     void globalFocusChanged (juce::Component*) override; // makes the editor that has the focus the active one
     void projectChanged() override;                      // stops a preview, which may be in time with the project
-    void versionsChanged() override;                     // what the versions tell (an edit that started a branch), as a notice
-    void midiLearnChanged() override;                    // a parameter learning, as a notice with its Cancel, and what was linked
-
-    std::unique_ptr<PanelWindow>& getWindow (Panel); // a detachable panel's (not the song's views)
 
     std::unique_ptr<ModalCard> modal; // showModal(): last, so that it goes first
 };

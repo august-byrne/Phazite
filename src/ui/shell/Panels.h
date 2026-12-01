@@ -82,6 +82,10 @@ struct ViewPlaces
     void move (View, ViewPlace, int index = -1);
     void placeBeside (View, Panel row, bool left);
 
+    // A row without views given its own back, as they start (the upper row's the playlist and the mixer, the lower one's the
+    // clip editor and the devices), from wherever they went, so that showing it shows something; whether it was without.
+    bool bringViewsBack (Panel row);
+
     // As the settings keep them: the rows split by ";" and each row's areas by "|", "playlist|mixer;clipEditor,devices".
     // Anything but every view once reads as where they start.
     juce::String toString() const;

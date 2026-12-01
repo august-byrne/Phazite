@@ -424,13 +424,14 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 
 ## In the code
 
-- `src/ui/shell/AppShell.h`: the window's content and its panels.
+- `src/ui/shell/AppShell.h`: the window's content, its views and its bars; `ShellLayout.h`: its panels laid out, which
+  show and where each view is, kept in the settings, and the commands that change them.
 - `src/ui/shell/TitleBar.h`, `TopBar.h`, `StatusBar.h`, `HintBar.h`, `ActivityBar.h`.
 - `src/ui/shell/Panels.h`: the two rows of areas and the views that move between them.
 - `src/ui/shell/PanelLayout.h`: which panels show, their sizes, the dividers and the lower panel's buttons.
 - `src/ui/shell/TempoStretchPanel.h`, `src/ui/playlist/TempoLane.h`, `src/model/transport/TempoModel.h`,
   `src/engine/core/TempoMap.h`: the tempo.
-- `src/ui/shell/Notices.h`, `NoticeCard.h`, `DeviceNotices.h`.
+- `src/ui/shell/Notices.h` (with `ProjectNotices`, what the open project tells in them), `NoticeCard.h`, `DeviceNotices.h`.
 - `src/ui/project/ProjectView.h`, `src/ui/versions/VersionsView.h`, `src/ui/browser/Browser.h`: the left panel's views.
 - `src/ui/mixer/Inspector.h`.
 - `src/ui/components/ToolRow.h`, `PowerSwitch.h`, `ScrollBarFade.h`.

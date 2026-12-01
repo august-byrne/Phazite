@@ -123,6 +123,19 @@ bool ViewPlaces::hasRoomBeside (Panel row) const
     return getRow (row)[0].empty() || getRow (row)[1].empty();
 }
 
+bool ViewPlaces::bringViewsBack (Panel row)
+{
+    if (! isEmpty (row))
+        return false;
+
+    const ViewPlaces start;
+
+    for (const auto view : start.getViews ({ row, 0 }))
+        move (view, { row, 0 });
+
+    return true;
+}
+
 void ViewPlaces::tidy()
 {
     for (auto* row : { &upper, &lower })

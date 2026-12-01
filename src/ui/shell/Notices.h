@@ -11,6 +11,8 @@
 #pragma once
 
 #include "NoticeCard.h"
+#include "model/project/ProjectContext.h"
+#include "ui/input/CommandBridge.h"
 
 #include <functional>
 #include <memory>
@@ -70,5 +72,28 @@ private:
     void close (const Card&);
     void cardsChanged(); // shown or hidden, laid out, the parent told
     void timerCallback() override;
+};
+
+//==============================================================================
+// What the open project tells without asking, as notices, as it happens: an edit that started a branch while a version was
+// open (model/versions/VersionsModel.h: takeVersionsNotice()), with the way back to the branch left (version.switchBranch); a
+// parameter learning a MIDI controller (model/midi/MidiLinkModel.h), with Cancel, for as long as it learns (closing it cancels
+// too); and then what it linked, as news.
+class ProjectNotices : private ProjectContext::Listener
+{
+public:
+    ProjectNotices (Notices&, ProjectContext&, CommandBridge&);
+    ~ProjectNotices() override;
+
+private:
+    Notices& notices;
+    ProjectContext& context;
+    CommandBridge& commands;
+
+    void projectChanged() override {}
+    void versionsChanged() override;
+    void midiLearnChanged() override;
+
+    JUCE_DECLARE_NON_COPYABLE (ProjectNotices)
 };
 } // namespace phazite::ui

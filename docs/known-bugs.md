@@ -338,8 +338,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **256. A side panel dragged to its widest is stored wider than it can show.** Drag the left panel's divider (or the
   inspector's) as far as it goes with both side panels showing: the other side panel narrows a little, and the width
   saved for the dragged one is more than it shows. The drag's room is measured against the whole window's width, the
-  activity bar and the margins included (`DividerRoom::windowWidth`, filled from `AppShell::getWidth()` in
-  `AppShell::dragDivider()`), so `PanelLayout::getSideWidths()` then trims both side panels to keep the centre at its
+  activity bar and the margins included (`DividerRoom::windowWidth`, filled from the shell's width in
+  `ShellLayout::dragDivider()`), so `PanelLayout::getSideWidths()` then trims both side panels to keep the centre at its
   least. To fix: give `PanelLayout::withDividerDragged()` the width `AppShell::resized()` leaves for the side panels
   and the centre (after the activity bar, the margins and the cards' gaps), with a test that a panel dragged to its
   limit leaves the other side panel's width as it was.

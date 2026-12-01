@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Notices.h"
+#include "model/midi/MidiLinkModel.h"
+#include "model/versions/VersionsModel.h"
 #include "ui/components/Controls.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
@@ -347,5 +349,58 @@ void Notices::timerCallback()
     lastTick = now;
 
     countShown (juce::Process::isForegroundProcess() ? seconds : 0.0); // a lasting one goes as its state ends, in front or not
+}
+
+//==============================================================================
+ProjectNotices::ProjectNotices (Notices& n, ProjectContext& c, CommandBridge& bridge)
+    : notices (n),
+      context (c),
+      commands (bridge)
+{
+    context.addListener (this);
+}
+
+ProjectNotices::~ProjectNotices()
+{
+    context.removeListener (this);
+}
+
+void ProjectNotices::versionsChanged()
+{
+    // An edit made while a version was open started a branch: said, with the way back to the branch left.
+    if (const auto notice = takeVersionsNotice (context))
+    {
+        std::function<void()> back;
+
+        if (notice->branch.isNotEmpty())
+            back = [this, branch = notice->branch]
+            {
+                selectBranch (context, branch);
+                commands.invoke ("version.switchBranch");
+            };
+
+        notices.show ({ .title = notice->title, .text = notice->text, .actionName = notice->actionName, .action = std::move (back) });
+    }
+}
+
+void ProjectNotices::midiLearnChanged()
+{
+    // While a parameter learns, a notice says so until it ends (with Cancel; closing it cancels too); then what was linked,
+    // as news.
+    notices.closeThoseEnded();
+
+    if (const auto name = getMidiLearnName (context))
+    {
+        const auto cancel = [this] { cancelMidiLearn (context); };
+        notices.show ({ .title = "MIDI Learn",
+                        .text = "Move a knob or fader on your MIDI controller to link it to " + *name + ".",
+                        .actionName = "Cancel",
+                        .action = cancel,
+                        .lasts = [this, learning = *name] { return getMidiLearnName (context) == learning; },
+                        .closed = cancel });
+    }
+
+    if (const auto made = takeMidiLinkMade (context))
+        notices.show ({ .title = "MIDI Link", .text = *made });
 }
 } // namespace phazite::ui

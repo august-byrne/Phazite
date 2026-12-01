@@ -190,6 +190,48 @@ bool PanelLayout::takesRoom (Panel panel) const noexcept
     return isShown (panel) && ! isDetached (panel) && (! maximized.has_value() || *maximized == panel);
 }
 
+void PanelLayout::arrange (Arrangement arrangement)
+{
+    restore();
+
+    for (const auto panel : allPanels)
+        show (panel);
+
+    if (arrangement == Arrangement::mix)
+        hide (Panel::left);
+    else if (arrangement == Arrangement::beat)
+        hide (Panel::inspector);
+
+    editorShare = arrangement == Arrangement::mix ? Shell::mixEditorShare : Shell::editorShare; // tall enough for most devices' editors
+}
+
+void PanelLayout::resetSize (Panel panel)
+{
+    if (panel == Panel::left)
+        leftWidth = Shell::leftPanelWidth;
+    else if (panel == Panel::inspector)
+        inspectorWidth = Shell::inspectorWidth;
+    else
+        editorShare = Shell::editorShare;
+}
+
+void PanelLayout::pickLeftView (LeftView view, bool inOwnWindow)
+{
+    if (inOwnWindow)
+    {
+        leftView = view;
+    }
+    else if (takesRoom (Panel::left) && leftView == view)
+    {
+        hide (Panel::left);
+    }
+    else
+    {
+        leftView = view;
+        show (Panel::left);
+    }
+}
+
 PanelLayout::SideWidths PanelLayout::getSideWidths (int width) const
 {
     SideWidths widths;

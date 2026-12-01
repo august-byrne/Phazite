@@ -6,7 +6,7 @@
 // were, at their sizes. Asking to see another panel restores the window first. The centre always shows the song's views,
 // the editor dock or both, so hiding the one of them that shows shows the other. A panel in a window of its own
 // (detached) takes no room in the main window and can't be maximized; the song's views always stay in it. Plain values,
-// which AppShell lays out and the settings keep, so the window opens as it was left (detached panels come back docked).
+// which ShellLayout lays out and the settings keep, so the window opens as it was left (detached panels come back docked).
 // And the buttons in the lower panel's top right corner that change how it shows, and the dividers between panels.
 #pragma once
 
@@ -70,6 +70,24 @@ public:
 
     // Whether the panel takes room in the main window now: shown, not in a window of its own, and no other maximized.
     bool takesRoom (Panel) const noexcept;
+
+    // The layouts arrange the panels; they don't hide features: every panel shown, none maximized, but the left panel for
+    // mixing and the inspector for making beats, the editor dock at its share (the mix's a little less, for a larger mixer).
+    enum class Arrangement
+    {
+        beat, // playlist and piano roll, browser open
+        mix,  // a large mixer, inspector open
+        full  // everything
+    };
+
+    void arrange (Arrangement);
+
+    // A panel back at the size it starts at: a double-click on its divider.
+    void resetSize (Panel);
+
+    // What an activity bar icon does to the left panel (as VS Code's): the view that shows hides the panel; another one, or any
+    // while the panel is hidden, shows there. In a window of its own, the panel just shows it.
+    void pickLeftView (LeftView, bool inOwnWindow);
 
     // The sizes the dividers were dragged to, kept while panels hide and show: the side panels' widths, in pixels (the left
     // panel's the same for both its views), and the share of the centre the editor dock takes under the song's views.

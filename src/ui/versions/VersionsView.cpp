@@ -4,8 +4,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
-#include <limits>
-#include <map>
+#include <utility>
 
 namespace phazite::ui
 {
@@ -215,10 +214,10 @@ public:
         drawListRow (g, view, juce::Rectangle<int> (width, height).toFloat(), selected, row == view.changesHover->row);
         auto area = getRowContent (width, height);
 
-        if (view.lines == Lines::merge)
+        if (view.shown.lines == Lines::merge)
         {
             // Its icon, its letter, and a word where it conflicts with this branch's change.
-            const auto& line = view.mergeLines[(size_t) row];
+            const auto& line = view.shown.mergeLines[(size_t) row];
             const auto colour = getChangeColour (getKind (line.change), theme);
             auto& icon = line.change.isSong ? view.songIcon : line.change.isMaster ? view.masterIcon : view.trackIcon;
             icon.draw (g, takeIconColumn (area, History::rowIconSize), p.textMuted);
@@ -237,10 +236,10 @@ public:
             return;
         }
 
-        if (view.lines == Lines::clashes)
+        if (view.shown.lines == Lines::clashes)
         {
             // A conflict, its letter C.
-            const auto& clash = view.clashes[(size_t) row];
+            const auto& clash = view.shown.clashes[(size_t) row];
             takeIconColumn (area, History::rowIconSize);
             drawLetter (g, area, "C", p.warning);
             drawLine (g, area, p.text, p.textMuted, clash.line + ": " + clash.what, describeValue (clash, clash.chosen));
@@ -248,7 +247,7 @@ public:
         }
 
         // Its icon, its name and what changed, its Discard Changes under the pointer, and its letter, in its status's color.
-        const auto& change = view.changes[(size_t) row];
+        const auto& change = view.shown.changes[(size_t) row];
         const auto colour = getChangeColour (getKind (change), theme);
         auto& icon = change.isSong ? view.songIcon : change.isMaster ? view.masterIcon : view.trackIcon;
         icon.draw (g, takeIconColumn (area, History::rowIconSize), p.textMuted);
@@ -264,10 +263,10 @@ public:
 
     void listBoxItemClicked (int row, const juce::MouseEvent& e) override
     {
-        if (! juce::isPositiveAndBelow (row, getNumRows()) || view.lines == Lines::merge)
+        if (! juce::isPositiveAndBelow (row, getNumRows()) || view.shown.lines == Lines::merge)
             return;
 
-        if (view.lines == Lines::clashes)
+        if (view.shown.lines == Lines::clashes)
         {
             view.showClashMenu (row);
             return;
@@ -275,7 +274,7 @@ public:
 
         // A click selects what changed: its track, or the master; on its arrow, discards it; the right button shows what can
         // be done with it.
-        const auto change = view.changes[(size_t) row];
+        const auto change = view.shown.changes[(size_t) row];
         const auto at = e.getEventRelativeTo (&view.changesList).getPosition();
         selectChange (view.context, change);
 
@@ -295,15 +294,18 @@ public:
 
     void selectedRowsChanged (int row) override
     {
-        if (juce::isPositiveAndBelow (row, getNumRows()) && view.lines == Lines::changes)
-            selectChange (view.context, view.changes[(size_t) row]);
+        if (juce::isPositiveAndBelow (row, getNumRows()) && view.shown.lines == Lines::changes)
+        {
+            const auto change = view.shown.changes[(size_t) row]; // a copy, taken before the model is told
+            selectChange (view.context, change);
+        }
 
         view.changesList.repaint(); // the actions on the row selected now
     }
 
     void returnKeyPressed (int row) override
     {
-        if (view.lines == Lines::clashes)
+        if (view.shown.lines == Lines::clashes)
             view.showClashMenu (row);
     }
 
@@ -314,10 +316,10 @@ public:
         if (! juce::isPositiveAndBelow (row, getNumRows()))
             return {};
 
-        if (view.lines == Lines::merge)
+        if (view.shown.lines == Lines::merge)
             return view.describeChange (row) + ". Merge takes it into the song, with every other line listed.";
 
-        if (view.lines == Lines::clashes)
+        if (view.shown.lines == Lines::clashes)
             return view.describeChange (row) + ". Both branches changed it: click to choose whose value the song has.";
 
         return view.describeChange (row) + ". Click to select it in the song; its arrow discards it.";
@@ -351,21 +353,21 @@ public:
 
         // From where a first level's chevron is, to inside the row's inset (VS Code's graph, SideBar).
         area = area.withTrimmedLeft (SideBar::rowChevron).withTrimmedRight (Space::s);
-        const auto lanes = juce::jmax (1, (int) view.branches.size());
+        const auto lanes = juce::jmax (1, (int) view.shown.branches.size());
         const auto laneArea = area.removeFromLeft (lanes * History::laneWidth + Space::xs);
         const auto laneCentre = [&laneArea] (int lane)
         { return (float) laneArea.getX() + ((float) lane + 0.5f) * (float) History::laneWidth; };
         const auto middle = (float) height / 2.0f;
 
         // The lines through this row, under its dot.
-        for (const auto& line : view.historyLines)
+        for (const auto& line : view.shown.historyLines)
         {
             if (row < line.top || row > line.bottom || line.top == line.bottom)
                 continue;
 
             const auto top = laneCentre (line.topLane), bottom = laneCentre (line.bottomLane);
             const auto down = line.turnsAtBottom ? top : bottom; // the column it goes down
-            g.setColour (line.colour);
+            g.setColour (view.getBranchColour (line.branch));
 
             if (row == line.top)
                 g.drawLine (top, middle, down, (float) height, History::lineWidth);
@@ -376,13 +378,16 @@ public:
         }
 
         const auto dotAt = [&] (const juce::String& branch)
-        { return juce::Rectangle<float> (History::dotSize, History::dotSize).withCentre ({ laneCentre (view.getLane (branch)), middle }); };
+        {
+            return juce::Rectangle<float> (History::dotSize, History::dotSize)
+                .withCentre ({ laneCentre (view.shown.getLane (branch)), middle });
+        };
 
         // The automatic saves, in grey: when each was taken at its row's end, where the versions' times are (before the play
         // marks' column, while any version has a bounce).
         const auto drawWhen = [&g, &p, &area, this] (juce::int64 time)
         {
-            if (view.anyBounce)
+            if (view.shown.anyBounce)
                 area.removeFromRight (History::playWidth);
 
             g.setColour (p.textMuted);
@@ -394,14 +399,14 @@ public:
         };
 
         // Those between two versions, folded into one row: its chevron, how many they are, and when the newest was taken.
-        if (const auto* group = view.getRowGroup (row))
+        if (const auto* group = view.shown.getRowGroup (row))
         {
-            (view.unfoldedGroups.count (group->since) > 0 ? view.openIcon : view.foldedIcon)
+            (view.state.unfoldedGroups.count (group->since) > 0 ? view.openIcon : view.foldedIcon)
                 .draw (
                     g,
                     area.removeFromLeft (SideBar::chevronSize).toFloat().withSizeKeepingCentre (History::rowIconSize, History::rowIconSize),
                     p.textMuted);
-            drawWhen (view.snapshots[(size_t) group->first].time);
+            drawWhen (view.shown.snapshots[(size_t) group->first].time);
             g.setColour (p.textMuted);
             g.setFont (juce::FontOptions (TextSize::body));
             g.drawText (describeAutomaticSaves (group->count), area, juce::Justification::centredLeft, true);
@@ -410,15 +415,15 @@ public:
 
         // One of them: a ring on its branch's line, its clock, why it was taken (and its branch, where that isn't the song's),
         // and its Restore under the pointer; one level in under its group's row.
-        if (const auto* snapshot = view.getRowSnapshot (row))
+        if (const auto* snapshot = view.shown.getRowSnapshot (row))
         {
-            if (view.getBranchName (snapshot->branchID).isNotEmpty())
+            if (view.shown.getBranchName (snapshot->branchID).isNotEmpty())
             {
                 g.setColour (view.getBranchColour (snapshot->branchID));
                 g.drawEllipse (dotAt (snapshot->branchID).reduced (History::lineWidth), History::lineWidth / 2.0f);
             }
 
-            if (view.historyRows[(size_t) row].group >= 0)
+            if (view.shown.historyRows[(size_t) row].group >= 0)
                 area.removeFromLeft (SideBar::chevronSize + SideBar::indent);
 
             view.clockIcon.draw (g, takeIconColumn (area, History::rowIconSize), p.textMuted);
@@ -432,14 +437,14 @@ public:
                                        p.text);
 
             drawLine (g, area, p.textMuted, p.textMuted, snapshot->reason,
-                      snapshot->branchID != view.currentBranch && snapshot->branch.isNotEmpty() ? "on " + snapshot->branch
-                                                                                                : juce::String());
+                      snapshot->branchID != view.shown.getBranchID() && snapshot->branch.isNotEmpty() ? "on " + snapshot->branch
+                                                                                                      : juce::String());
             return;
         }
 
         // A line under its version, one level in from the version's name: its icon, its name and what changed, its Restore under
         // the pointer, and its letter.
-        if (const auto* change = view.getRowChange (row))
+        if (const auto* change = view.shown.getRowChange (row))
         {
             const auto theme = getThemeOf (view);
             const auto colour = getChangeColour (getKind (*change), theme);
@@ -460,15 +465,15 @@ public:
         }
 
         // Its play mark, while any version has a bounce: what is heard in the accent's color.
-        if (view.anyBounce)
+        if (view.shown.anyBounce)
         {
             const auto mark =
                 area.removeFromRight (History::playWidth).toFloat().withSizeKeepingCentre (History::playSize, History::playSize);
 
             if (view.hasPlayMark (row))
             {
-                const auto* version = view.getRowVersion (row);
-                const auto heard = version == nullptr ? view.heardVersion.isEmpty() : version->id == view.heardVersion;
+                const auto* version = view.shown.getRowVersion (row);
+                const auto heard = version == nullptr ? view.shown.heardVersion.isEmpty() : version->id == view.shown.heardVersion;
                 juce::Path triangle;
                 triangle.addTriangle (mark.getTopLeft(), mark.getBottomLeft(), { mark.getRight(), mark.getCentreY() });
                 g.setColour (heard ? p.accent : p.textMuted);
@@ -479,15 +484,15 @@ public:
         if (row == 0)
         {
             g.setColour (p.textMuted);
-            g.fillEllipse (dotAt (view.currentBranch).reduced (1.0f));
+            g.fillEllipse (dotAt (view.shown.getBranchID()).reduced (1.0f));
             g.setColour (p.text);
-            g.drawEllipse (dotAt (view.currentBranch).reduced (0.5f), History::lineWidth / 2.0f);
+            g.drawEllipse (dotAt (view.shown.getBranchID()).reduced (0.5f), History::lineWidth / 2.0f);
             g.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
             g.drawText ("Changes Since the Last Version", area, juce::Justification::centredLeft, true);
             return;
         }
 
-        const auto* found = view.getRowVersion (row);
+        const auto* found = view.shown.getRowVersion (row);
 
         if (found == nullptr)
             return;
@@ -497,30 +502,29 @@ public:
         g.fillEllipse (dotAt (version.branch));
 
         // Its chevron, as a tree's row has one: open while what it changed shows under it.
-        (version.id == view.openedVersion ? view.openIcon : view.foldedIcon)
+        (version.id == view.shown.unfoldedVersion ? view.openIcon : view.foldedIcon)
             .draw (g,
                    area.removeFromLeft (SideBar::chevronSize).toFloat().withSizeKeepingCentre (History::rowIconSize, History::rowIconSize),
                    p.textMuted);
 
         g.setColour (p.textMuted);
         g.setFont (juce::FontOptions (TextSize::small));
-        const auto when = version.id == view.bouncingVersion
-                              ? "bouncing " + juce::String (juce::roundToInt (view.bounceProgress * 100.0f)) + "%"
-                              : describeWhen (version.saved, juce::Time::getCurrentTime());
+        const auto when = version.id == view.shown.bouncingVersion ? "bouncing " + juce::String (view.shown.bouncePercent) + "%"
+                                                                   : describeWhen (version.saved, juce::Time::getCurrentTime());
         g.drawText (when, area.removeFromRight (juce::roundToInt (juce::TextLayout::getStringWidth (g.getCurrentFont(), when)) + Space::xs),
                     juce::Justification::centredRight, false);
 
         // The version open in the song's place, in plain words, in the accent's colour.
-        if (version.id == view.shownVersion)
+        if (version.id == view.shown.openBar.version)
             area.removeFromRight (drawBadge (g, area, "Open", p.accent, p.background) + Space::xs);
 
         // The names of the branches whose last version it is: the current one's filled.
-        for (const auto& branch : view.branches)
+        for (const auto& branch : view.shown.branches)
         {
             if (branch.head != version.id)
                 continue;
 
-            const auto isCurrent = branch.id == view.currentBranch;
+            const auto isCurrent = branch.id == view.shown.getBranchID();
             area.removeFromRight (drawBadge (g, area, branch.name,
                                              isCurrent ? branch.colour : branch.colour.withAlpha (History::branchBadgeAlpha),
                                              isCurrent ? p.background : branch.colour)
@@ -551,14 +555,14 @@ public:
         if (row == 0)
             return "Changes Since the Last Version: the song as it is. Right-click to create a branch from it." + juce::String (play);
 
-        if (const auto* version = view.getLineVersion (row))
+        if (const auto* version = view.shown.getLineVersion (row))
             return view.describeHistoryRow (row) + ". Its arrow restores it from \"" + version->name + "\"; right-click for more.";
 
-        if (view.getRowGroup (row) != nullptr)
+        if (view.shown.getRowGroup (row) != nullptr)
             return view.describeHistoryRow (row)
                    + ": the song as it was at times between these versions, kept without asking. Click to show or fold them.";
 
-        if (view.getRowSnapshot (row) != nullptr)
+        if (view.shown.getRowSnapshot (row) != nullptr)
             return view.describeHistoryRow (row)
                    + ": the song as it was then, kept without asking. Its arrow restores the song to it, as one undo step; "
                      "right-click for more.";
@@ -583,13 +587,13 @@ public:
         }
 
         // A group of automatic saves unfolds, or folds; one of them: its arrow restores the song to it, as one undo step.
-        if (view.getRowGroup (row) != nullptr)
+        if (view.shown.getRowGroup (row) != nullptr)
         {
             view.unfoldAutomaticSaves (row);
             return;
         }
 
-        if (view.getRowSnapshot (row) != nullptr)
+        if (view.shown.getRowSnapshot (row) != nullptr)
         {
             if (view.getSnapshotRestorePosition (row).contains (at))
                 view.commands.invoke ("version.restoreSnapshot");
@@ -597,32 +601,39 @@ public:
             return;
         }
 
-        // On its play mark: it is heard (the changes' row: the song again).
+        // On its play mark: it is heard (the changes' row: the song again). (Copies of what the description holds, here and
+        // below: a call that tells the view of a change replaces the description.)
         if (view.hasPlayMark (row) && view.getPlayMarkPosition (row).contains (at))
         {
-            const auto* version = view.getRowVersion (row);
-            hearVersion (view.context, version != nullptr ? version->id : juce::String());
+            const auto* version = view.shown.getRowVersion (row);
+            const auto id = version != nullptr ? version->id : juce::String();
+            hearVersion (view.context, id);
             return;
         }
 
         // A line under a version: its arrow restores it from that version, as one undo step; a click selects its track.
-        if (const auto* change = view.getRowChange (row))
+        if (const auto* line = view.shown.getRowChange (row))
         {
+            const auto change = *line;
+
             if (view.getRestorePosition (row).contains (at))
             {
                 view.commands.invoke ("version.restoreChange");
                 return;
             }
 
-            if (change->track.isValid() && change->kind != VersionChange::Kind::removed)
-                view.context.getSongSelection().selectOnly (change->track);
+            if (change.track.isValid() && change.kind != VersionChange::Kind::removed)
+                view.context.getSongSelection().selectOnly (change.track);
 
             return;
         }
 
         // A version unfolds, or folds.
-        if (const auto* version = view.getRowVersion (row))
-            view.unfoldVersion (version->id);
+        if (const auto* version = view.shown.getRowVersion (row))
+        {
+            const auto id = version->id;
+            view.unfoldVersion (id);
+        }
     }
 
     // A double-click on a version opens it in the song's place, live (Open Version): what a producer asks of an old version.
@@ -632,7 +643,7 @@ public:
         if (e.mods.isPopupMenu())
             return;
 
-        if (view.getRowVersion (row) != nullptr)
+        if (view.shown.getRowVersion (row) != nullptr)
             view.commands.invoke ("version.open");
         else if (row == 0)
             view.commands.invoke ("version.backToNow");
@@ -640,28 +651,38 @@ public:
 
     void returnKeyPressed (int row) override
     {
-        if (const auto* version = view.getRowVersion (row))
-            view.unfoldVersion (version->id);
-        else if (view.getRowGroup (row) != nullptr)
+        if (const auto* version = view.shown.getRowVersion (row))
+        {
+            const auto id = version->id; // a copy: the refresh replaces the description
+            view.unfoldVersion (id);
+        }
+        else if (view.shown.getRowGroup (row) != nullptr)
+        {
             view.unfoldAutomaticSaves (row);
+        }
     }
 
     void selectedRowsChanged (int row) override
     {
-        // The changes' row, a version, or a line under one, which the commands act on.
-        if (const auto* change = view.getRowChange (row))
-            selectVersionChange (view.context, view.getLineVersion (row)->id, *change);
-        else if (const auto* version = view.getRowVersion (row))
-            selectVersion (view.context, version->id);
-        else
-            selectVersion (view.context, {});
-
-        // Or an automatic save, which version.restoreSnapshot restores (selected after the version, which selects none); or
-        // a group of them, which the view keeps selected as its rows move.
-        const auto* snapshot = view.getRowSnapshot (row);
-        const auto* group = view.getRowGroup (row);
-        selectSnapshot (view.context, snapshot != nullptr ? snapshot->time : 0);
+        // The changes' row, a version, or a line under one, which the commands act on; or an automatic save, which
+        // version.restoreSnapshot restores (selected after the version, which selects none); or a group of them, which the view
+        // keeps selected as its rows move. Copies of what the description holds, taken before the model is told.
+        const auto* line = view.shown.getRowChange (row);
+        const auto* lineVersion = view.shown.getLineVersion (row);
+        const auto* version = view.shown.getRowVersion (row);
+        const auto* snapshot = view.shown.getRowSnapshot (row);
+        const auto* group = view.shown.getRowGroup (row);
+        const auto change = line != nullptr ? std::optional (*line) : std::nullopt;
+        const auto versionID = lineVersion != nullptr ? lineVersion->id : version != nullptr ? version->id : juce::String();
+        const auto snapshotTime = snapshot != nullptr ? snapshot->time : 0;
         view.selectedGroup = group != nullptr ? std::optional (group->since) : std::nullopt;
+
+        if (change.has_value())
+            selectVersionChange (view.context, versionID, change);
+        else
+            selectVersion (view.context, versionID);
+
+        selectSnapshot (view.context, snapshotTime);
 
         view.historyList.repaint(); // the actions on the row selected now
     }
@@ -753,7 +774,8 @@ private:
 
 //==============================================================================
 VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContext, Settings& s)
-    : commands (bridge),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
+      commands (bridge),
       context (projectContext),
       settings (s),
       branchButton (std::make_unique<BranchButton>()),
@@ -847,13 +869,13 @@ VersionsView::VersionsView (CommandBridge& bridge, ProjectContext& projectContex
     branchHereButton.setButtonText ("Create Branch Here");
     branchHereButton.onClick = [this]
     {
-        selectVersion (context, shownVersion);
+        selectVersion (context, getVersionOpen());
         commands.invoke ("version.newBranch");
     };
     openBounceButton.setButtonText ("Hear Its Bounce");
     openBounceButton.onClick = [this]
     {
-        selectVersion (context, shownVersion);
+        selectVersion (context, getVersionOpen());
         commands.invoke ("version.hear");
     };
 
@@ -937,15 +959,21 @@ void VersionsView::goToUndoRow (int row)
 
 void VersionsView::refreshUndoHistory()
 {
-    auto history = getUndoHistory (context);
-    const auto shown = context.hasProject();
+    showUndoHistory (getUndoHistory (context), context.hasProject());
+}
 
-    if (history == undoHistory && undoSection->isVisible() == shown)
+void VersionsView::showUndoHistory (UndoHistoryInfo history, bool hasProject)
+{
+    // What the description holds of it too, so that the next one isn't told from this one by it alone.
+    shown.undoHistory = history;
+    shown.hasProject = hasProject;
+
+    if (history == undoHistory && undoSection->isVisible() == hasProject)
         return;
 
     undoHistory = std::move (history);
     undoSection->set ("Undo History", {}, (int) undoHistory.steps.size());
-    undoSection->setVisible (shown);
+    undoSection->setVisible (hasProject);
     undoList.updateContent();
     resized();
 
@@ -960,56 +988,29 @@ void VersionsView::refreshUndoHistory()
 
 juce::String VersionsView::describeSnapshot (int index) const
 {
-    if (! juce::isPositiveAndBelow (index, (int) snapshots.size()))
+    if (! juce::isPositiveAndBelow (index, (int) shown.snapshots.size()))
         return {};
 
     // "Automatic save, 5 min, on main"; with why it was taken where that says more: "Automatic save, Before Restore, now".
-    const auto& snapshot = snapshots[(size_t) index];
+    const auto& snapshot = shown.snapshots[(size_t) index];
     return "Automatic save, " + (snapshot.reason != "Auto-saved" ? snapshot.reason + ", " : juce::String())
            + describeWhen (juce::Time (snapshot.time), juce::Time::getCurrentTime())
            + (snapshot.branch.isNotEmpty() ? ", on " + snapshot.branch : juce::String());
 }
 
-const SnapshotInfo* VersionsView::getRowSnapshot (int row) const
-{
-    if (! juce::isPositiveAndBelow (row, (int) historyRows.size()))
-        return nullptr;
-
-    const auto index = historyRows[(size_t) row].snapshot;
-    return juce::isPositiveAndBelow (index, (int) snapshots.size()) ? &snapshots[(size_t) index] : nullptr;
-}
-
-const VersionsView::SnapshotGroup* VersionsView::getRowGroup (int row) const
-{
-    if (! juce::isPositiveAndBelow (row, (int) historyRows.size()))
-        return nullptr;
-
-    const auto& place = historyRows[(size_t) row];
-    return place.snapshot < 0 && juce::isPositiveAndBelow (place.group, (int) snapshotGroups.size()) ? &snapshotGroups[(size_t) place.group]
-                                                                                                     : nullptr;
-}
-
 int VersionsView::getSnapshotRow (int index) const
 {
-    for (int row = 0; row < (int) historyRows.size(); ++row)
-        if (index >= 0 && historyRows[(size_t) row].snapshot == index)
-            return row;
-
-    return -1;
+    return shown.getSnapshotRow (index);
 }
 
 int VersionsView::getSnapshotGroupRow (int index) const
 {
-    for (int row = 0; row < (int) historyRows.size(); ++row)
-        if (const auto* group = getRowGroup (row); group != nullptr && index >= group->first && index < group->first + group->count)
-            return row;
-
-    return -1;
+    return shown.getSnapshotGroupRow (index);
 }
 
 void VersionsView::unfoldAutomaticSaves (int row)
 {
-    const auto* group = getRowGroup (row);
+    const auto* group = shown.getRowGroup (row);
 
     if (group == nullptr)
         return;
@@ -1017,14 +1018,12 @@ void VersionsView::unfoldAutomaticSaves (int row)
     // Another click folds it. Its row stays where it is, and selected.
     const auto since = group->since;
 
-    if (unfoldedGroups.erase (since) == 0)
-        unfoldedGroups.insert (since);
+    if (state.unfoldedGroups.erase (since) == 0)
+        state.unfoldedGroups.insert (since);
 
     selectSnapshot (context, 0); // one of its rows, selected, goes out of sight as it folds
     selectedGroup = since;
-    refreshHistoryRows();
-    refreshHistoryLines();
-    historyList.updateContent();
+    refresh();
     historyList.selectRow (row, true, true);
     historyList.repaint();
 }
@@ -1032,7 +1031,7 @@ void VersionsView::unfoldAutomaticSaves (int row)
 juce::Rectangle<int> VersionsView::getSnapshotRestorePosition (int row) const
 {
     // Before the time at its end (HistoryModel::paintListBoxItem()), under the pointer or on the row selected.
-    const auto* snapshot = getRowSnapshot (row);
+    const auto* snapshot = shown.getRowSnapshot (row);
 
     if (snapshot == nullptr || historyHover == nullptr || (row != historyHover->row && ! historyList.isRowSelected (row)))
         return {};
@@ -1041,7 +1040,7 @@ juce::Rectangle<int> VersionsView::getSnapshotRestorePosition (int row) const
     const auto whenWidth =
         juce::roundToInt (juce::TextLayout::getStringWidth (juce::Font (juce::FontOptions (TextSize::small)), when)) + Space::xs;
     return historyList.getRowPosition (row, true)
-        .withTrimmedRight (Space::s + (anyBounce ? History::playWidth : 0) + whenWidth)
+        .withTrimmedRight (Space::s + (shown.anyBounce ? History::playWidth : 0) + whenWidth)
         .removeFromRight (History::actionWidth);
 }
 
@@ -1135,130 +1134,35 @@ juce::PopupMenu VersionsView::makeMoreMenu()
 
 bool VersionsView::hasPlayMark (int row) const
 {
-    if (! anyBounce)
+    if (! shown.anyBounce)
         return false;
 
-    const auto* version = getRowVersion (row);
+    const auto* version = shown.getRowVersion (row);
     return row == 0 || (version != nullptr && version->hasBounce);
-}
-
-const VersionInfo* VersionsView::getRowVersion (int row) const
-{
-    if (! juce::isPositiveAndBelow (row, (int) historyRows.size()))
-        return nullptr;
-
-    const auto& place = historyRows[(size_t) row];
-    return place.change < 0 && juce::isPositiveAndBelow (place.version, (int) versions.size()) ? &versions[(size_t) place.version]
-                                                                                               : nullptr;
-}
-
-const VersionChange* VersionsView::getRowChange (int row) const
-{
-    if (! juce::isPositiveAndBelow (row, (int) historyRows.size()))
-        return nullptr;
-
-    const auto& place = historyRows[(size_t) row];
-    return juce::isPositiveAndBelow (place.change, (int) openedChanges.size()) ? &openedChanges[(size_t) place.change] : nullptr;
-}
-
-const VersionInfo* VersionsView::getLineVersion (int row) const
-{
-    if (getRowChange (row) == nullptr)
-        return nullptr;
-
-    const auto& place = historyRows[(size_t) row];
-    return juce::isPositiveAndBelow (place.version, (int) versions.size()) ? &versions[(size_t) place.version] : nullptr;
 }
 
 int VersionsView::getHistoryRow (const juce::String& versionID) const
 {
-    if (versionID.isEmpty())
-        return 0;
-
-    for (int row = 0; row < (int) historyRows.size(); ++row)
-        if (const auto* version = getRowVersion (row); version != nullptr && version->id == versionID)
-            return row;
-
-    return -1;
-}
-
-void VersionsView::refreshHistoryRows()
-{
-    // The version opened, as long as it is there: what it changed under it.
-    const auto opened = std::find_if (versions.begin(), versions.end(), [this] (const VersionInfo& v) { return v.id == openedVersion; });
-
-    if (opened == versions.end())
-    {
-        openedVersion.clear();
-        openedChanges.clear();
-    }
-    else
-    {
-        openedChanges = getVersionChanges (context, openedVersion);
-    }
-
-    historyRows.clear();
-    snapshotGroups.clear();
-    historyRows.push_back ({});
-
-    // The automatic saves taken after a version was saved (on whichever branch), before its row, newest first as they are
-    // listed, so that the rows go back in time from the top: one alone as a row of its own; more as their group's row, and a row each under it while it is unfolded. None while they are switched off.
-    const auto shown = settings.get (Settings::versionShowAutomatic);
-    int next = 0;
-    const auto addSnapshotsSince = [this, shown, &next] (juce::int64 time, const juce::String& versionID)
-    {
-        const auto first = next;
-
-        while (next < (int) snapshots.size() && snapshots[(size_t) next].time > time)
-            ++next;
-
-        if (! shown || next == first)
-            return;
-
-        if (next == first + 1)
-        {
-            historyRows.push_back ({ .snapshot = first });
-            return;
-        }
-
-        const auto group = (int) snapshotGroups.size();
-        snapshotGroups.push_back ({ first, next - first, versionID });
-        historyRows.push_back ({ .group = group });
-
-        if (unfoldedGroups.count (versionID) > 0)
-            for (int i = first; i < next; ++i)
-                historyRows.push_back ({ .snapshot = i, .group = group });
-    };
-
-    for (int i = 0; i < (int) versions.size(); ++i)
-    {
-        addSnapshotsSince (versions[(size_t) i].saved.toMilliseconds(), versions[(size_t) i].id);
-        historyRows.push_back ({ .version = i });
-
-        if (versions[(size_t) i].id == openedVersion)
-            for (int c = 0; c < (int) openedChanges.size(); ++c)
-                historyRows.push_back ({ .version = i, .change = c });
-    }
-
-    addSnapshotsSince (std::numeric_limits<juce::int64>::min(), {}); // those older than every version
+    return shown.getHistoryRow (versionID);
 }
 
 void VersionsView::selectHistoryRow()
 {
     // A version selected from elsewhere (the bar of the version open, a picker) takes the selection from a group of automatic
     // saves, as the model takes it from an automatic save (selectVersion()).
-    if (getSelectedVersion (context).isNotEmpty())
+    if (shown.selectedVersion.isNotEmpty())
         selectedGroup.reset();
 
     // An automatic save selected, wherever its row went. Folded into a group since (another was taken beside it), its
     // group's row is selected in its place; gone (thinned away, or Show Automatic Saves switched off), nothing of it stays
     // selected, so that its command is never there for a row nobody sees.
-    if (const auto time = getSelectedSnapshot (context); time != 0)
+    if (const auto time = shown.selectedSnapshot; time != 0)
     {
+        const auto& snapshots = shown.snapshots;
         const auto found = std::find_if (snapshots.begin(), snapshots.end(), [time] (const SnapshotInfo& s) { return s.time == time; });
         const auto index = found != snapshots.end() ? (int) (found - snapshots.begin()) : -1;
 
-        if (const auto row = getSnapshotRow (index); row >= 0)
+        if (const auto row = shown.getSnapshotRow (index); row >= 0)
         {
             if (historyList.getSelectedRow() != row && historyList.getNumSelectedRows() > 0)
                 historyList.selectRow (row, true, true);
@@ -1267,17 +1171,18 @@ void VersionsView::selectHistoryRow()
         }
 
         selectSnapshot (context, 0);
+        shown.selectedSnapshot = 0; // as the model has it now
 
-        if (const auto* group = getRowGroup (getSnapshotGroupRow (index)))
+        if (const auto* group = shown.getRowGroup (shown.getSnapshotGroupRow (index)))
             selectedGroup = group->since;
     }
 
     // A group of them selected, wherever its row went.
     if (selectedGroup.has_value())
     {
-        for (int row = 0; row < (int) historyRows.size(); ++row)
+        for (int row = 0; row < (int) shown.historyRows.size(); ++row)
         {
-            if (const auto* group = getRowGroup (row); group != nullptr && group->since == *selectedGroup)
+            if (const auto* group = shown.getRowGroup (row); group != nullptr && group->since == *selectedGroup)
             {
                 if (historyList.getSelectedRow() != row && historyList.getNumSelectedRows() > 0)
                     historyList.selectRow (row, true, true);
@@ -1290,15 +1195,14 @@ void VersionsView::selectHistoryRow()
     }
 
     // What the model selects, wherever its row went: a line under a version, the version, or the changes' row.
-    const auto selected = getSelectedVersion (context);
-    const auto line = getSelectedVersionChange (context);
-    auto row = getHistoryRow (selected);
+    const auto& line = shown.selectedVersionChange;
+    auto row = shown.getHistoryRow (shown.selectedVersion);
 
     if (line.has_value() && row >= 0)
     {
-        for (int r = row + 1; r < (int) historyRows.size() && getRowChange (r) != nullptr; ++r)
+        for (int r = row + 1; r < (int) shown.historyRows.size() && shown.getRowChange (r) != nullptr; ++r)
         {
-            const auto* change = getRowChange (r);
+            const auto* change = shown.getRowChange (r);
 
             if (change->track == line->track && change->isSong == line->isSong && change->isMaster == line->isMaster)
                 row = r;
@@ -1311,13 +1215,13 @@ void VersionsView::selectHistoryRow()
 
 void VersionsView::unfoldVersion (const juce::String& versionID)
 {
-    // Another click folds it; one version unfolds at a time.
-    openedVersion = openedVersion == versionID ? juce::String() : versionID;
-    refreshHistoryRows();
-    refreshHistoryLines();
-    historyList.updateContent();
+    // Another click folds it; one version unfolds at a time. (A copy of its id: the one given may be the description's, which
+    // the refresh replaces.)
+    const auto id = versionID;
+    state.unfoldedVersion = shown.unfoldedVersion == id ? juce::String() : id;
+    refresh();
 
-    if (const auto row = getHistoryRow (versionID); row >= 0)
+    if (const auto row = shown.getHistoryRow (id); row >= 0)
         historyList.selectRow (row, true, true);
 
     historyList.repaint();
@@ -1326,7 +1230,7 @@ void VersionsView::unfoldVersion (const juce::String& versionID)
 juce::Rectangle<int> VersionsView::getRestorePosition (int row) const
 {
     // Before the letter of a line under its version, inside the row's margin (HistoryModel::paintListBoxItem()).
-    if (getRowChange (row) == nullptr || historyHover == nullptr || (row != historyHover->row && ! historyList.isRowSelected (row)))
+    if (shown.getRowChange (row) == nullptr || historyHover == nullptr || (row != historyHover->row && ! historyList.isRowSelected (row)))
         return {};
 
     return historyList.getRowPosition (row, true).withTrimmedRight (Space::s + History::letterWidth).removeFromRight (History::actionWidth);
@@ -1345,30 +1249,29 @@ juce::PopupMenu VersionsView::makeHistoryMenu (int row)
         addCommandItems (menu, commands, ids);
     };
 
-    if (getRowChange (row) != nullptr)
+    if (shown.getRowChange (row) != nullptr)
     {
         group ({ "version.restoreChange" });
         return menu;
     }
 
     // An automatic save: restoring the song to it. A group of them: nothing, as a click unfolds it.
-    if (getRowSnapshot (row) != nullptr)
+    if (shown.getRowSnapshot (row) != nullptr)
     {
         group ({ "version.restoreSnapshot" });
         return menu;
     }
 
-    if (getRowGroup (row) != nullptr)
+    if (shown.getRowGroup (row) != nullptr)
         return menu;
 
-    if (const auto* version = getRowVersion (row))
+    if (const auto* version = shown.getRowVersion (row))
     {
-        const auto last = getLastVersion (context);
-        group ({ version->id == getOpenVersion (context) ? "version.backToNow" : "version.open" });
+        group ({ version->id == shown.openBar.version ? "version.backToNow" : "version.open" });
         group ({ "version.bringBack", "version.takeFrom" });
         group ({ "version.newBranch", "version.merge" });
 
-        if (last.has_value() && last->id == version->id)
+        if (shown.lastVersion == version->id)
             group ({ "version.editMessage", "version.undoLast" });
         else
             group ({ "version.editMessage" });
@@ -1393,7 +1296,7 @@ juce::Rectangle<int> VersionsView::getPlayMarkPosition (int row) const
 
 bool VersionsView::showsActions (int row) const
 {
-    return juce::isPositiveAndBelow (row, (int) changes.size()) && lines == Lines::changes
+    return juce::isPositiveAndBelow (row, (int) shown.changes.size()) && shown.lines == Lines::changes
            && (row == changesHover->row || changesList.isRowSelected (row));
 }
 
@@ -1406,36 +1309,13 @@ juce::Rectangle<int> VersionsView::getPutBackPosition (int row) const
     return changesList.getRowPosition (row, true).withTrimmedRight (Space::s + History::letterWidth).removeFromRight (History::actionWidth);
 }
 
-int VersionsView::getLane (const juce::String& branchID) const
-{
-    for (size_t i = 0; i < branches.size(); ++i)
-        if (branches[i].id == branchID)
-            return (int) i;
-
-    return 0;
-}
-
 juce::Colour VersionsView::getBranchColour (const juce::String& id) const
 {
-    for (const auto& branch : branches)
+    for (const auto& branch : shown.branches)
         if (branch.id == id)
             return branch.colour;
 
     return getPalette (*this).textMuted;
-}
-
-juce::String VersionsView::getBranchName (const juce::String& id) const
-{
-    for (const auto& branch : branches)
-        if (branch.id == id)
-            return branch.name;
-
-    return {};
-}
-
-int VersionsView::getNumChanges() const noexcept
-{
-    return lines == Lines::merge ? (int) mergeLines.size() : lines == Lines::clashes ? (int) clashes.size() : (int) changes.size();
 }
 
 juce::String VersionsView::describeChange (int row) const
@@ -1443,39 +1323,40 @@ juce::String VersionsView::describeChange (int row) const
     if (! juce::isPositiveAndBelow (row, getNumChanges()))
         return {};
 
-    if (lines == Lines::merge)
+    if (shown.lines == Lines::merge)
     {
-        const auto& line = mergeLines[(size_t) row];
+        const auto& line = shown.mergeLines[(size_t) row];
         return describeChangeLine (line.change) + (line.clashes ? ", conflict" : "");
     }
 
-    if (lines == Lines::clashes)
+    if (shown.lines == Lines::clashes)
     {
-        const auto& clash = clashes[(size_t) row];
+        const auto& clash = shown.clashes[(size_t) row];
         return clash.line + ": " + clash.what + ", Conflict, " + describeValue (clash, clash.chosen);
     }
 
-    return describeChangeLine (changes[(size_t) row]);
+    return describeChangeLine (shown.changes[(size_t) row]);
 }
 
 juce::String VersionsView::getChangeLetter (int row) const
 {
-    if (lines == Lines::merge && juce::isPositiveAndBelow (row, (int) mergeLines.size()))
-        return getLetter (mergeLines[(size_t) row].change);
+    if (shown.lines == Lines::merge && juce::isPositiveAndBelow (row, (int) shown.mergeLines.size()))
+        return getLetter (shown.mergeLines[(size_t) row].change);
 
-    if (lines == Lines::changes && juce::isPositiveAndBelow (row, (int) changes.size()))
-        return getLetter (changes[(size_t) row]);
+    if (shown.lines == Lines::changes && juce::isPositiveAndBelow (row, (int) shown.changes.size()))
+        return getLetter (shown.changes[(size_t) row]);
 
-    return lines == Lines::clashes && juce::isPositiveAndBelow (row, (int) clashes.size()) ? juce::String ("C") : juce::String();
+    return shown.lines == Lines::clashes && juce::isPositiveAndBelow (row, (int) shown.clashes.size()) ? juce::String ("C")
+                                                                                                       : juce::String();
 }
 
 juce::String VersionsView::describeHistoryRow (int row) const
 {
     if (row == 0)
-        return heardVersion.isEmpty() && anyBounce ? "Changes Since the Last Version, heard" : "Changes Since the Last Version";
+        return shown.heardVersion.isEmpty() && shown.anyBounce ? "Changes Since the Last Version, heard" : "Changes Since the Last Version";
 
     // A line under its version: "Bass, Modified: volume".
-    if (const auto* change = getRowChange (row))
+    if (const auto* change = shown.getRowChange (row))
     {
         const juce::String status = change->kind == VersionChange::Kind::added     ? "Added"
                                     : change->kind == VersionChange::Kind::removed ? "Deleted"
@@ -1484,15 +1365,15 @@ juce::String VersionsView::describeHistoryRow (int row) const
     }
 
     // The automatic saves: "6 automatic saves, 5 min, open", "Automatic save, 5 min, on main".
-    if (const auto* group = getRowGroup (row))
+    if (const auto* group = shown.getRowGroup (row))
         return describeAutomaticSaves (group->count) + ", "
-               + describeWhen (juce::Time (snapshots[(size_t) group->first].time), juce::Time::getCurrentTime())
-               + (unfoldedGroups.count (group->since) > 0 ? ", open" : "");
+               + describeWhen (juce::Time (shown.snapshots[(size_t) group->first].time), juce::Time::getCurrentTime())
+               + (state.unfoldedGroups.count (group->since) > 0 ? ", open" : "");
 
-    if (getRowSnapshot (row) != nullptr)
-        return describeSnapshot (historyRows[(size_t) row].snapshot);
+    if (shown.getRowSnapshot (row) != nullptr)
+        return describeSnapshot (shown.historyRows[(size_t) row].snapshot);
 
-    const auto* found = getRowVersion (row);
+    const auto* found = shown.getRowVersion (row);
 
     if (found == nullptr)
         return {};
@@ -1500,12 +1381,12 @@ juce::String VersionsView::describeHistoryRow (int row) const
     const auto& version = *found;
     juce::String text = version.name + ", " + describeWhen (version.saved, juce::Time::getCurrentTime());
 
-    if (const auto branch = getBranchName (version.branch); branch.isNotEmpty())
+    if (const auto branch = shown.getBranchName (version.branch); branch.isNotEmpty())
         text << ", on " << branch;
 
     if (version.hasBounce)
-        text << (version.id == heardVersion ? ", heard" : ", with a bounce");
-    else if (version.id == bouncingVersion)
+        text << (version.id == shown.heardVersion ? ", heard" : ", with a bounce");
+    else if (version.id == shown.bouncingVersion)
         text << ", bouncing";
 
     if (version.note.isNotEmpty())
@@ -1515,7 +1396,7 @@ juce::String VersionsView::describeHistoryRow (int row) const
     if (version.hasOwnName && version.summary.isNotEmpty() && version.summary != version.name)
         text << ". " << version.summary;
 
-    if (version.id == openedVersion)
+    if (version.id == shown.unfoldedVersion)
         text << ", open";
 
     return text;
@@ -1530,12 +1411,12 @@ void VersionsView::showMenu (std::initializer_list<const char*> commandIDs)
 
 void VersionsView::showClashMenu (int index)
 {
-    if (! juce::isPositiveAndBelow (index, (int) clashes.size()))
+    if (! juce::isPositiveAndBelow (index, (int) shown.clashes.size()))
         return;
 
     // Its three values, the one the song has ticked: a choice is heard at once.
     juce::PopupMenu menu;
-    const auto& clash = clashes[(size_t) index];
+    const auto& clash = shown.clashes[(size_t) index];
 
     for (int value : { 1, 2, 0 })
         menu.addItem (getClashChoiceName (value) + " (" + clash.values[value] + ")", true, clash.chosen == value,
@@ -1579,188 +1460,143 @@ void VersionsView::followBounceSetting()
 
 void VersionsView::refresh()
 {
+    // The model's description of what shows, for what this keeps of its own; nothing to do while it is the one that shows.
     stale = false;
-    const auto keeps = keepsVersions (context);
-    const auto reading = isReadingVersions (context);
-    changes = getListedChanges (context);
-    mergeLines = getMergeLines (context);
-    clashes = getClashes (context);
-    versions = getVersions (context);
-    branches = getBranches (context);
-    snapshots = getSnapshots (context);
-    heardVersion = getHeardVersion (context);
-    anyBounce = std::any_of (versions.begin(), versions.end(), [] (const VersionInfo& version) { return version.hasBounce; });
-    bouncingVersion.clear();
-    refreshOpenBar();
+    state.showsAutomaticSaves = settings.get (Settings::versionShowAutomatic);
+    state.saveKey = formatKey (juce::KeyPress (juce::KeyPress::returnKey, juce::ModifierKeys::commandModifier, 0).getTextDescription())
+                        .replace ("Return", "Enter");
+    auto next = describeVersionsView (context, state);
+    state.unfoldedVersion = next.unfoldedVersion; // a version unfolded that went is folded
 
-    for (const auto& version : versions)
-    {
-        if (const auto progress = getBounceProgress (context, version.id))
-        {
-            bouncingVersion = version.id;
-            bounceProgress = *progress;
-        }
-    }
+    if (hasShown && next == shown)
+        return;
 
-    // What needs saying first: a first save copying the versions (why saving a version, merging and switching are greyed), a
-    // branch whose last version can't be read, a bounce or a restore that failed in part, a merge that waits otherwise than
-    // it was taken, what Verify History found, a line that went its own way on another computer; else the room the history
-    // takes.
-    const auto room = getVersionsRoom (context);
-    const auto savingProject = isSavingProjectFolder (context);
-    juce::String notice;
+    const auto wasBar = hasShown ? shown.openBar : VersionsViewDescription::OpenBar();
+    shown = std::move (next);
+    hasShown = true;
+    showOpenBar (wasBar);
 
-    for (const auto& text : { savingProject ? juce::String ("Saving the project: saving a version, merging and switching wait until it "
-                                                            "is saved.")
-                                            : juce::String(),
-                              getSaveProblem (context), getReadingProblem (context), getHeadProblem (context), getBaseProblem (context),
-                              getBounceProblem (context), getRestoreProblem (context), getMergeProblem (context),
-                              describeHistoryCheck (context), describeDivergence (context) })
-        if (notice.isEmpty())
-            notice = text;
+    // What needs saying first, else the room the history takes, at the foot; the branch's versions the song didn't grow from,
+    // under Save Version, with the button that takes them in.
+    roomText.setText (shown.roomText, juce::dontSendNotification);
+    roomText.setVisible (shown.roomText.isNotEmpty());
+    newerText.setText (shown.newerText, juce::dontSendNotification);
+    newerText.setVisible (shown.newerText.isNotEmpty());
+    newerButton.setButtonText (shown.takeNewerName);
+    newerButton.setVisible (shown.offersTakeNewer);
 
-    roomText.setText (notice.isNotEmpty() ? notice
-                      : versions.empty()  ? juce::String()
-                                          : "Versions take " + juce::File::descriptionOfSizeInBytes (room.songs) + ", bounces "
-                                                + juce::File::descriptionOfSizeInBytes (room.bounces),
-                      juce::dontSendNotification);
-    roomText.setVisible (roomText.getText().isNotEmpty());
+    showThemeColours();
+    branchButton->setVisible (shown.branch.has_value());
 
-    // The branch's versions the song didn't grow from, said under Save Version, with the button that takes them in.
-    const auto newer = describeNewerVersions (context);
-    newerText.setText (newer, juce::dontSendNotification);
-    newerText.setVisible (newer.isNotEmpty());
-    newerButton.setButtonText (describeTakeNewer (context));
-    newerButton.setVisible (newer.isNotEmpty() && canTakeNewerVersions (context));
-
-    // The changes' row follows the version the song grew from.
-    const auto branch = getCurrentBranch (context);
-    const auto base = getBaseVersion (context);
-    currentBranch = branch.has_value() ? branch->id : juce::String();
-    changesFollow = base.has_value() ? base->id : branch.has_value() ? branch->head : juce::String();
-    refreshHistoryRows();
-    refreshHistoryLines();
-    branchButton->setBranch (branch.has_value() ? branch->name : juce::String(),
-                             branch.has_value() ? branch->colour : getPalette (*this).textMuted);
-    branchButton->setVisible (branch.has_value());
-
-    // A merge's list while it shows; its conflicts while it waits for its version; otherwise the changes.
-    lines = ! mergeLines.empty() ? Lines::merge : ! clashes.empty() ? Lines::clashes : Lines::changes;
-    const auto last = getLastVersion (context);
-    const auto compared = getComparedVersion (context);
-    const auto merged = describeMerge (context);
-    const auto branchName = branch.has_value() ? branch->name : juce::String();
-    juce::String comparedName;
-
-    for (const auto& version : versions)
-        if (version.id == compared)
-            comparedName = version.name;
-
-    if (lines == Lines::merge)
-        changesSection->set ("Merge", "\"" + merged + "\" into " + branchName, getNumChanges());
-    else if (lines == Lines::clashes)
-        changesSection->set ("Merge Changes", {}, getNumChanges());
-    else if (compared.isNotEmpty())
-        changesSection->set ("Compare with", "\"" + comparedName + "\"", getNumChanges());
-    else
-        changesSection->set ("Changes", {}, getNumChanges());
-
+    const auto& heading = shown.changesHeading;
+    changesSection->set (heading.title, heading.detail, heading.count);
     historySection->set ("History", {}, 0);
-    changesSection->setActionsAllowed (lines == Lines::changes && compared.isEmpty());
-    doneButton.setVisible (lines == Lines::changes && compared.isNotEmpty());
-    mergeButton.setVisible (lines == Lines::merge);
-    cancelButton.setVisible (lines == Lines::merge || isMerging (context)); // a merge waiting for its version can be cancelled too
+    changesSection->setActionsAllowed (shown.changesActions);
+    doneButton.setVisible (shown.showsDone);
+    mergeButton.setVisible (shown.showsMerge);
+    cancelButton.setVisible (shown.showsCancel);
+    emptyText.setText (shown.emptyText, juce::dontSendNotification);
+    emptyText.setVisible (shown.emptyText.isNotEmpty());
 
-    // What there is to say while there is nothing to list, and while a merge waits for its version.
-    juce::String said = ! keeps                                         ? juce::String ("Versions start once the project has a file.")
-                        : reading                                       ? juce::String ("Reading the versions...")
-                        : ! last                                        ? juce::String ("No versions yet.")
-                        : getNumChanges() == 0 && compared.isNotEmpty() ? juce::String ("The song is as that version was.")
-                        : getNumChanges() == 0                          ? juce::String ("No changes since the last version.")
-                                                                        : juce::String();
-
-    if (isMerging (context))
+    // The draft the model holds, when it changed there (empty again once a version was saved with it, or another project's):
+    // what is being typed stays as it is.
+    if (shown.draft != takenMessage)
     {
-        said = "Merging \"" + merged + "\": save a version to finish." + (said.isNotEmpty() ? " " + said : juce::String());
-
-        for (const auto& note : getMergeNotes (context))
-            said << "\n" << note;
+        takenMessage = shown.draft;
+        messageField->setText (shown.draft, false);
     }
 
-    emptyText.setText (said, juce::dontSendNotification);
-    emptyText.setVisible (said.isNotEmpty());
-
-    // The draft the model holds, as one text, when it changed there (empty again once a version was saved with it, or
-    // another project's): what is being typed stays as it is.
-    if (const auto draft = getDraftMessage(); draft != takenMessage)
-    {
-        takenMessage = draft;
-        messageField->setText (draft, false);
-    }
-
-    // While nothing is typed, the name the version would get, as GitHub Desktop shows it ("Update Bass"), with the key that
-    // saves it, as VS Code's field says it.
-    const auto onBranch = branch.has_value() ? " on '" + branch->name + "'" : juce::String();
-    const auto saveKey = formatKey (juce::KeyPress (juce::KeyPress::returnKey, juce::ModifierKeys::commandModifier, 0).getTextDescription())
-                             .replace ("Return", "Enter");
-    const auto next = describeNextCommit (context);
-    messageField->setTextToShowWhenEmpty (
-        canResetToReadable (context) ? juce::String ("Reset Branch to Last Readable Version to save a version")
-        : keeps && ! canSaveOnBranch (context)
-            ? (newerButton.isVisible() ? newerButton.getButtonText() : juce::String ("Create Branch")) + " to save a version"
-            : (next.isNotEmpty() ? next : juce::String ("Name this version")) + " (" + saveKey + " to save it" + onBranch + ")",
-        getPalette (*this).textMuted);
-    messageField->setEnabled (keeps);
-
-    saveButton.setEnabled (canSaveVersion (context));
-    saveMenuButton.setEnabled (keeps);
-    saveButton.setButtonText (savingProject                    ? "Saving the project..."
-                              : isSavingVersion (context)      ? "Saving the version..."
-                              : getBounceWithVersion (context) ? "Save Version and Bounce"
-                                                               : "Save Version");
+    messageField->setEnabled (shown.keepsVersions);
+    saveButton.setEnabled (shown.canSave);
+    saveMenuButton.setEnabled (shown.keepsVersions);
+    saveButton.setButtonText (shown.saveText);
 
     changesList.updateContent();
     historyList.updateContent();
     selectHistoryRow();
     changesList.repaint();
     historyList.repaint();
-    refreshUndoHistory();
+    const auto now = juce::Time::getCurrentTime(); // the times the history is drawn with now
+    drawnTimes = describeTimes (now);
+    timesMinute = now.toMilliseconds() / 60000;
+    showUndoHistory (shown.undoHistory, shown.hasProject);
     resized();
+}
+
+void VersionsView::showThemeColours()
+{
+    // The branch button's name in its branch's colour (the theme's muted text while the song is on none), and the name field's
+    // prompt in the theme's muted text.
+    const auto& p = getPalette (*this);
+    branchButton->setBranch (shown.branch.has_value() ? shown.branch->name : juce::String(),
+                             shown.branch.has_value() ? shown.branch->colour : p.textMuted);
+    messageField->setTextToShowWhenEmpty (shown.fieldPrompt, p.textMuted);
+}
+
+void VersionsView::lookAndFeelChanged()
+{
+    showThemeColours();
+}
+
+std::vector<juce::String> VersionsView::describeTimes (juce::Time now) const
+{
+    // Each row's that shows one: a version's, an automatic save's, a group's (its newest).
+    std::vector<juce::String> times;
+
+    for (int row = 0; row < (int) shown.historyRows.size(); ++row)
+    {
+        if (const auto* version = shown.getRowVersion (row))
+            times.push_back (describeWhen (version->saved, now));
+        else if (const auto* snapshot = shown.getRowSnapshot (row))
+            times.push_back (describeWhen (juce::Time (snapshot->time), now));
+        else if (const auto* group = shown.getRowGroup (row))
+            times.push_back (describeWhen (juce::Time (shown.snapshots[(size_t) group->first].time), now));
+    }
+
+    return times;
+}
+
+bool VersionsView::showTimesAt (juce::Time now)
+{
+    // A look once a minute, as no time the history shows reads otherwise within one.
+    const auto minute = now.toMilliseconds() / 60000;
+
+    if (minute == timesMinute)
+        return false;
+
+    timesMinute = minute;
+    auto times = describeTimes (now);
+
+    if (times == drawnTimes)
+        return false;
+
+    drawnTimes = std::move (times);
+    historyList.repaint();
+    return true;
 }
 
 void VersionsView::refreshOpenBar()
 {
-    // "Looking at "Verse 2" (3 days ago)", and what of it can't play here (a plug-in not installed), with its bounce where it has
-    // one; the Changes under it stay Now's.
-    const auto was = std::pair (shownVersion, openText.getText());
-    shownVersion = getOpenVersion (context);
-    auto text = describeOpenVersion (context);
-    const auto missing = getOpenVersionMissingPlugins (context);
-    const auto found = std::find_if (versions.begin(), versions.end(), [this] (const VersionInfo& v) { return v.id == shownVersion; });
-    const auto hasBounce = found != versions.end() && found->hasBounce;
+    const auto was = shown.openBar;
+    shown.openBar = describeOpenVersionBar (context, shown.versions);
+    showOpenBar (was);
+}
 
-    if (text.isNotEmpty())
-    {
-        if (! missing.isEmpty())
-            text << ". " << missing.joinIntoString (", ") << (missing.size() == 1 ? " isn't" : " aren't")
-                 << " installed here, so it plays nothing" << (hasBounce ? "; its bounce has the whole song." : ".");
-
-        text << "\nThe changes below are the song's own (Now).";
-    }
-
-    openText.setText (text, juce::dontSendNotification);
+void VersionsView::showOpenBar (const VersionsViewDescription::OpenBar& was)
+{
+    // "Looking at "Verse 2" (3 days ago)", with Back to Now (greyed while the version can't go yet, saying why), Create Branch
+    // Here and, where it offers it, Hear Its Bounce; laid out again where what it says changed.
+    const auto& bar = shown.openBar;
+    openText.setText (bar.text, juce::dontSendNotification);
 
     for (auto* c : std::initializer_list<juce::Component*> { &openText, &backButton, &branchHereButton })
-        c->setVisible (shownVersion.isNotEmpty());
+        c->setVisible (bar.version.isNotEmpty());
 
-    // Greyed while the version can't go yet (a render has it), saying why.
-    const auto whyNotBack = shownVersion.isNotEmpty() ? whyNotBackToNow (context) : juce::String();
-    backButton.setEnabled (whyNotBack.isEmpty());
-    backButton.setTooltip (whyNotBack);
+    backButton.setEnabled (bar.whyNotBack.isEmpty());
+    backButton.setTooltip (bar.whyNotBack);
+    openBounceButton.setVisible (bar.offersBounce);
 
-    openBounceButton.setVisible (shownVersion.isNotEmpty() && ! missing.isEmpty() && hasBounce);
-
-    if (was != std::pair (shownVersion, openText.getText()))
+    if (was.version != bar.version || was.text != bar.text)
     {
         historyList.repaint(); // its row's mark
         resized();
@@ -1770,43 +1606,10 @@ void VersionsView::refreshOpenBar()
 bool VersionsView::keyPressed (const juce::KeyPress& key)
 {
     // Escape, while a version is open: back to Now, as the bar's button.
-    if (key == juce::KeyPress::escapeKey && shownVersion.isNotEmpty())
+    if (key == juce::KeyPress::escapeKey && getVersionOpen().isNotEmpty())
         return commands.invoke ("version.backToNow");
 
     return false;
-}
-
-void VersionsView::refreshHistoryLines()
-{
-    // Each version's lines to the versions it follows, and the changes' row's to the current branch's last version (or, on a
-    // branch without versions yet, the one it was made from).
-    // By their rows, which the lines under the version opened push down.
-    std::map<juce::String, std::pair<int, juce::String>> rows; // a version's row and branch
-
-    for (int row = 0; row < (int) historyRows.size(); ++row)
-        if (const auto* version = getRowVersion (row))
-            rows[version->id] = { row, version->branch };
-
-    historyLines.clear();
-
-    const auto addLine = [this, &rows] (int row, const juce::String& branch, const juce::String& parent, bool first)
-    {
-        const auto found = rows.find (parent);
-
-        if (found == rows.end())
-            return;
-
-        const auto& [parentRow, parentBranch] = found->second;
-        historyLines.push_back (
-            { row, parentRow, getLane (branch), getLane (parentBranch), first, getBranchColour (first ? branch : parentBranch) });
-    };
-
-    addLine (0, currentBranch, changesFollow, true);
-
-    for (const auto& [id, place] : rows)
-        if (const auto* version = getRowVersion (place.first))
-            for (int p = 0; p < version->parents.size(); ++p)
-                addLine (place.first, version->branch, version->parents[p], p == 0);
 }
 
 void VersionsView::takeMessage()
@@ -1814,13 +1617,8 @@ void VersionsView::takeMessage()
     const auto text = messageField->getText();
     setVersionDraft (context, text.upToFirstOccurrenceOf ("\n", false, false).trim(),
                      text.fromFirstOccurrenceOf ("\n", false, false).trim());
-    takenMessage = getDraftMessage();
-}
-
-juce::String VersionsView::getDraftMessage() const
-{
-    const auto note = getVersionDraftNote (context);
-    return getVersionDraftName (context) + (note.isNotEmpty() ? "\n" + note : juce::String());
+    takenMessage = getVersionDraft (context);
+    shown.draft = takenMessage; // what the field shows now: the next description is told from this one by more than the typing
 }
 
 void VersionsView::textEditorTextChanged (juce::TextEditor&)
@@ -1838,6 +1636,7 @@ void VersionsView::resized()
 {
     // As VS Code's side bar lays out its Source Control (SideBar): the lists as wide as the panel, their rows inset; the fields
     // and buttons in rows of their own, from the panel's sides.
+    ++layouts;
     auto area = getLocalBounds();
     const auto inField = [] (juce::Rectangle<int> row, int height)
     {
@@ -1932,7 +1731,7 @@ void VersionsView::resized()
 
     // A note in the group, where its rows' names would be.
     if (emptyText.isVisible() && changesOpen)
-        emptyText.setBounds (area.removeFromTop (History::noteHeight + (isMerging (context) ? History::noteHeight : 0))
+        emptyText.setBounds (area.removeFromTop (History::noteHeight + (shown.merging ? History::noteHeight : 0))
                                  .withTrimmedLeft (History::rowText - emptyText.getBorderSize().getLeft())
                                  .withTrimmedRight (SideBar::fieldRight));
     else

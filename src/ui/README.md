@@ -38,7 +38,7 @@ The base controls and what the left panel's views share.
 | `PowerSwitch.*` | The one on/off switch, a track's look, for whatever switches on and off. |
 | `ScrollBarFade.*` | Shows an overlay scroll bar while the pointer is over what it scrolls, and fades it out after. |
 | `DisplayTicker.*` | The one timer that brings the displays up to date (meters, device editors), with what tells them whether to repaint (`ui::DrawnNumbers`), and what starts a display afresh when it shows again (`Display::shownAgain()`). |
-| `KeptComponents.h` | The components of what a view shows of a long list, kept by key: only those in view have one (the playlist's track headers, clips and lanes, the mixer's strips). A pass asks for those wanted, in order; one kept is the same object, a missing one is made while the pass's budget (`MakingBudget`, a part of a frame) lasts and the rest are owed to a later pass. Those no longer wanted go, before the pass asks or after it, but those in use stay (with the keyboard focus or the mouse pressed on them). |
+| `KeptComponents.h` | The components of what a view shows of a long list, kept by key: only those in view have one (the playlist's track headers, clips and lanes, the mixer's strips; and a channel's devices in its lists, all of them, `ui/mixer/DeviceLists.h`). A pass asks for those wanted, in order; one kept is the same object, a missing one is made while the pass's budget (`MakingBudget`, a part of a frame) lasts and the rest are owed to a later pass. Those no longer wanted go, before the pass asks or after it, but those in use stay (with the keyboard focus or the mouse pressed on them). |
 | `ToolRow.*` | A row of a view's controls laid out from the left, which puts the least needed into its More menu where it is too narrow; each editor's tools show in its area's tab row this way. |
 | `ViewTitle.*` | The title along a side panel view's top, with its actions (as VS Code's side bar): the left panel's views', and the inspector's, which names what it shows. |
 | `SectionHeader.*` | A section's header that folds it: a group's row or a pane's, with its count's badge. |
@@ -175,7 +175,8 @@ The mixer, the Devices view and the inspector.
 | `MixerView.*` | The mixer. |
 | `ChannelStrip.*` | A channel's strip. |
 | `DeviceSlots.*` | A strip's device slots. |
-| `StripParts.*` | What strips share. |
+| `DeviceLists.*` | What the lists of a channel's devices share (a strip's slots, the Devices view's column, a container's chains): each device's component kept by its ID (`DeviceItems`, on `KeptComponents`), an effect's name dragged to move it, and where a drop of it lands and the line that shows where. |
+| `StripParts.*` | What strips share, and with the inspector and the Devices view: a channel's kind in words, its send to a return (`SendControl`, a strip's slot or the inspector's row) and the menu that adds one. |
 | `MasterStrip.*` | The master's strip. |
 | `DevicesView.*` | The Devices view, which the Instrument and Effects tabs show as two pages. Down its left, a column of the selected track's instrument (its name, Presets and window button) or of its effects one under another, as FL Studio's mixer stacks its slots, a container one line among them; beside it, the device clicked, as wide as the rest of the dock. |
 | `ModulatorSlots.*` | A track's modulators and macros as chips in the Devices view, whose editors pop out over the window. |
@@ -203,7 +204,7 @@ The project's versions ([docs/design/versions.md](../../docs/design/versions.md)
 
 | File | What it holds |
 |---|---|
-| `VersionsView.*` | The Versions view in the left panel. The branch, with its menu; a version saved with its name and note; the changes since the last one, by track (or a merge's lines, what it will take whole, then its conflicts, each switched between its three values); the history of every branch's versions, each on its branch's line, a version opened by a click to show what it changed, each line restorable from it, and opened in the song's place by a double-click; between the versions, the automatic saves (the song as it was while it differed from its last version), folded into a row where there are several. Then Undo History, the song's undo steps, a click going back or forth to one. |
+| `VersionsView.*` | The Versions view in the left panel. The branch, with its menu; a version saved with its name and note; the changes since the last one, by track (or a merge's lines, what it will take whole, then its conflicts, each switched between its three values); the history of every branch's versions, each on its branch's line, a version opened by a click to show what it changed, each line restorable from it, and opened in the song's place by a double-click; between the versions, the automatic saves (the song as it was while it differed from its last version), folded into a row where there are several. Then Undo History, the song's undo steps, a click going back or forth to one. It lays out and paints from the model's description of it (`src/model/versions/VersionsViewModel.h`), and does nothing while the description is the one it shows. |
 | `BranchPicker.*` | The versions' quick inputs: Switch Branch..., Rename Branch..., Merge Branch..., Delete Branch... and Rename Version.... |
 
 ## shell/
@@ -212,7 +213,8 @@ The window's content and everything around the views.
 
 | File | What it holds |
 |---|---|
-| `AppShell.*` | The window's content. |
+| `AppShell.*` | The window's content: it owns the views and the bars, wires their callbacks, lays out the bars, places the cards over the corner, and registers the commands that belong to no part. |
+| `ShellLayout.*` | The window's layout, which AppShell hands its panels to: which panels show, how large, which fills the window and which is in a window of its own (`PanelLayout`), what the left panel shows (`LeftPanel`), which views each area holds and which shows (`ViewPlaces`), the dividers' drags, the panels' corner buttons and cards, kept in the settings as they change and read back as the window opens, and the commands that change them. |
 | `ActivityBar.*` | The activity bar down the window's left edge, whose icons show the left panel's views: the browser, the project and the versions. |
 | `TitleBar.*` | The title bar: Phazite's logo, the menus, Undo and Redo beside the command search, the panels' switches and, on Windows, where it is the window's own, the window's buttons and what its frame does where. |
 | `TopBar.*` | The transport bar, its controls in groups, with the playhead's place and time as fields that move it, and A/B, which opens the last version in place of the song, live, and goes back to Now, while there is one to compare with, with what is open or heard beside it. |
@@ -224,10 +226,10 @@ The window's content and everything around the views.
 | `LessonCard.*` | The card that shows a lesson's step, with a ring around the control it is about. |
 | `DeviceNotices.*` | The notices of audio devices plugged in, each offering to switch to its device. |
 | `NoticeCard.*` | The card the lessons and the device notices show in, in the bottom right corner, where VS Code shows its notifications. |
-| `Notices.*` | What Phazite tells without asking anything (a song exported, a problem saving), in cards over the others, each with a button for what to do next, in place of dialogs. |
+| `Notices.*` | What Phazite tells without asking anything (a song exported, a problem saving), in cards over the others, each with a button for what to do next, in place of dialogs; and what the open project tells in them as it happens (`ProjectNotices`: an edit that started a branch while a version was open, MIDI learn and what it linked). |
 | `CommandPalette.*` | The command palette. |
 | `Panels.*` | The two areas of views, one over the other, their tabs drawn as VS Code's editor tabs and the shown editor's tools after a line beside them: by default the Playlist and Mixer tabs over the clip editor's tab (which shows the piano roll or the audio clip editor as the selection asks) and the Instrument and Effects tabs (the Devices view's two pages). Each view moves between the areas by its tab, and the settings keep where. |
-| `PanelLayout.*` | Which panels show, which one fills the window and their sizes, and where a divider's drag takes them (`withDividerDragged()`: each panel's limits, the window's room, where it snaps shut and opens again), with the buttons in each panel's corner. |
+| `PanelLayout.*` | Which panels show, which one fills the window and their sizes, and where a divider's drag takes them (`withDividerDragged()`: each panel's limits, the window's room, where it snaps shut and opens again), what a layout shows (`arrange()`), a divider's double-click (`resetSize()`) and an activity bar icon's click (`pickLeftView()`), with the buttons in each panel's corner. |
 | `SettingsPanel.*` | The Settings, as VS Code's Settings editor, in the window's modal card: a search with its count, Clear and Filter (@modified), the table of contents beside a sash and one list of every setting under its group's title, each a row with its control in the settings' colours, its modified line and Reset Setting; a switch's row its command's name and description; the Audio rows set the device through the engine context; Shortcuts is a page of its own. It reads a row again as what it shows tells of a change, and polls at the displays' ticks only what tells no one. |
 | `ShortcutsEditor.*` | The Shortcuts page's list, as VS Code's Keyboard Shortcuts editor: search by name or key, the keys of every command, changed in a card that says what else a key does. |
 | `Welcome.*` | The welcome window. |
