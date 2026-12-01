@@ -20,16 +20,21 @@ inline void textCantBeMade()
 // number below 0, doesn't compile.
 struct FixedText
 {
-    std::array<char, 32> chars {};
+    // A plain array: these loops run at compile time for thousands of texts, and a subscript of std::array is a call each,
+    // which counts toward the compiler's limit on the steps of one constant (Clang's: about a million).
+    static constexpr std::size_t capacity = 32;
+    char chars[capacity] {};
     std::size_t size = 0;
 
     consteval void append (std::string_view text)
     {
-        if (text.size() > chars.size() - size)
+        if (text.size() > capacity - size)
             textCantBeMade();
 
-        for (const auto c : text)
-            chars[size++] = c;
+        const auto* from = text.data();
+
+        for (std::size_t i = 0; i < text.size(); ++i)
+            chars[size++] = from[i];
     }
 
     // A number of 0 or more, without a 0 before it.
@@ -38,7 +43,7 @@ struct FixedText
         if (number < 0)
             textCantBeMade();
 
-        std::array<char, 10> digits {};
+        char digits[10] {};
         std::size_t count = 0;
 
         do
@@ -47,14 +52,14 @@ struct FixedText
             number /= 10;
         } while (number > 0);
 
-        if (count > chars.size() - size)
+        if (count > capacity - size)
             textCantBeMade();
 
         while (count > 0)
             chars[size++] = digits[--count];
     }
 
-    constexpr std::string_view view() const { return { chars.data(), size }; }
+    constexpr std::string_view view() const { return { chars, size }; }
 };
 
 // The texts of numParts parts, numbered from firstNumber, each with every field in order: part p's field f at
