@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Whether a view can be seen, and what tells it as that may have changed, for a view that builds nothing while it can't
-// (the inspector, the Devices view, the versions): as it, or anything it is in, is shown or hidden (its panel, its tab, the
+// Whether a view can be seen, and what tells it as that may have changed, for a view that builds and reads nothing while it
+// can't, and catches up as it is seen again (the inspector, the Devices view, the versions, the Project view), or stops what
+// it does as it goes (the browser's preview): as it, or anything it is in, is shown or hidden (its panel, its tab, the
 // area that holds its tab), or it goes into something else (a panel into a window of its own). JUCE tells a component of its
 // own visibility alone (visibilityChanged()): this listens to it and to everything it is in.
 #pragma once
@@ -25,8 +26,12 @@ inline bool isInSight (const juce::Component& component)
 }
 
 // Calls changed() as a component, or anything it is in, is shown or hidden, or goes into something else: for it to see
-// whether it is in sight now (isInSight()). Message thread.
-class SightWatcher final : private juce::ComponentListener
+// whether it is in sight now (isInSight()). A move into something else that leaves it out of sight is told a message
+// later, and only if it is out of sight still: a panel moved into a window of its own, or back, is between two parents for
+// a moment (JUCE takes it out of the one before it puts it into the other, and shows a new window after), which no view
+// takes for going out of sight. Message thread.
+class SightWatcher final : private juce::ComponentListener,
+                           private juce::AsyncUpdater
 {
 public:
     SightWatcher (juce::Component& toWatch, std::function<void()> onChange)
@@ -72,12 +77,23 @@ private:
 
     void componentVisibilityChanged (juce::Component&) override { tell(); }
 
-    // It, or something it is in, went into something else: what it is in now heard instead.
+    // It, or something it is in, went into something else: what it is in now heard instead. In sight, told at once; out of
+    // sight, once the move is over.
     void componentParentHierarchyChanged (juce::Component&) override
     {
         stopListening();
         listen();
-        tell();
+
+        if (isInSight (watched))
+            tell();
+        else
+            triggerAsyncUpdate();
+    }
+
+    void handleAsyncUpdate() override
+    {
+        if (! isInSight (watched))
+            tell();
     }
 };
 } // namespace phazite::ui

@@ -160,11 +160,17 @@ TEST_CASE ("A loop playing stops when what holds the browser hides it, though th
     }
 
     REQUIRE (screen.previewer.isPlaying());
+    CHECK (screen.browser.isTicking());
 
-    // Its window hidden, as the left panel is: the browser's own flag doesn't change.
+    // Its window hidden, as the left panel is: the browser's own flag doesn't change. It stops at once, and its timer rests
+    // until it is seen again.
     screen.window.setVisible (false);
     CHECK (screen.browser.isVisible());
-    CHECK (phazite::test::runTimersUntil ([&screen] { return ! screen.previewer.isPlaying(); }));
+    CHECK_FALSE (screen.previewer.isPlaying());
+    CHECK_FALSE (screen.browser.isTicking());
+
+    screen.window.setVisible (true);
+    CHECK (screen.browser.isTicking());
 }
 
 TEST_CASE ("The sound selected shows under the tree: its waveform, whether it is a loop, how long it lasts and its format")
@@ -707,6 +713,27 @@ TEST_CASE ("Open folders looked at again keep their selection and their open fol
     waitForFolders (screen);
     CHECK (phazite::ui::Browser::countRowsMade() - made == 2);
     CHECK (countOf (screen.getRows(), "Kick") == 2);
+}
+
+TEST_CASE ("Open folders changed outside while the browser couldn't be seen show what came as it is seen again")
+{
+    // Its timer, which hears Phazite come to the front, rests while it can't be seen: the left panel closed, files added in
+    // Explorer, the panel opened again.
+    BrowserScreen screen;
+    phazite::test::HeldClock clock; // which doesn't move: the look as it is seen is the one that finds the new sound
+    phazite::test::Mouse mouse (screen.browser.getTree());
+    mouse.click (screen.getRow ("Drums").getCentre());
+    waitForFolders (screen);
+    REQUIRE_FALSE (screen.getRows().contains ("Clap"));
+
+    screen.window.setVisible (false);
+    phazite::test::writeSound (screen.soundPack.getFolder().getChildFile ("Drums/Clap.wav"), 0.2);
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (screen.library.isReadingFolders());
+
+    screen.window.setVisible (true);
+    waitForFolders (screen);
+    CHECK (screen.getRows().contains ("Clap"));
 }
 
 TEST_CASE ("Performance gate: the open folders looked at again make no row and read no folder on the message thread")

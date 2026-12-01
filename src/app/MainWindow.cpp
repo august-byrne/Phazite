@@ -710,7 +710,8 @@ void MainWindow::addCommands()
     registry.add ({ .id = "view.hoverHelp",
                     .name = "Hover Help",
                     .category = "View",
-                    .description = "Shows what a control does when the pointer rests on it. The hint bar always shows it.",
+                    .description = "Shows what a control does when the pointer rests on it. The hint bar at the window's foot shows it "
+                                   "either way.",
                     .synonyms = { "tooltips", "help" },
                     .perform = [this] { setHoverHelp (tipsInside == nullptr); },
                     .isTicked = [this] { return tipsInside != nullptr; } });

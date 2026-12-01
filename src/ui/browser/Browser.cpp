@@ -1836,7 +1836,6 @@ void Browser::preview (const LibraryItem& item)
     else if (BrowserModel::canPreview (item) && isPreviewOn())
     {
         previewer.play (item.file, projectContext, BrowserModel::previewsInTime (item));
-        wasInView = isInView(); // so that it stops as the browser goes out of view, even before the timer's next look
     }
     else
     {
@@ -2798,14 +2797,26 @@ void Browser::selectionMoved()
         resized();
 }
 
-void Browser::visibilityChanged()
+void Browser::sightChanged()
 {
-    // A hidden browser plays nothing, and swaps nothing: what a swap tried stays, as anything else leaves it.
-    if (isVisible())
+    // Out of sight (hidden, or what holds it: the left panel closed, dragged shut, another panel maximized), the browser plays
+    // nothing and swaps nothing, once, as it goes (what plays after, the startup sound, isn't the browser's to stop): what a
+    // swap tried stays, as anything else leaves it. Its timer rests until it is seen again.
+    const auto seen = isInSight (*this);
+
+    if (seen == inSight)
+        return;
+
+    inSight = seen;
+
+    if (seen)
     {
-        // Its open folders were read as they opened: looked at again only once the keys or the front are taken again.
+        // Its open folders looked at again, those in view whatever their last look, as when Phazite comes to the front: while
+        // it couldn't be seen its timer didn't watch the front, and they may have changed outside meanwhile. Then again only
+        // once the keys or the front are taken again.
         wasFocused = hasKeyboardFocus (true);
         wasInFront = juce::Process::isForegroundProcess();
+        lookAgainAtOpenFolders (true);
         startTimerHz (10);
     }
     else
@@ -2823,16 +2834,6 @@ void Browser::stopWhileHidden()
         keepSwap();
 }
 
-bool Browser::isInView() const
-{
-    // Visible, and so is everything it is in; a window minimized still counts, as its previews go on.
-    for (const auto* c = static_cast<const juce::Component*> (this); c != nullptr; c = c->getParentComponent())
-        if (! c->isVisible())
-            return false;
-
-    return true;
-}
-
 void Browser::lookAndFeelChanged()
 {
     searchField.setTextToShowWhenEmpty ("Search sounds and devices", getPalette (*this).textMuted);
@@ -2844,16 +2845,6 @@ void Browser::timerCallback()
     // was before it.
     if (swap != nullptr && ! swap->isOpen())
         endSwap();
-
-    // Hidden with what holds it (the left panel closed, dragged shut, another panel maximized), which visibilityChanged()
-    // doesn't hear: as hidden, once, as it goes (what plays after, the startup sound, isn't the browser's to stop).
-    if (const auto inView = isInView(); inView != wasInView)
-    {
-        wasInView = inView;
-
-        if (! inView)
-            stopWhileHidden();
-    }
 
     previewer.keepInTime (projectContext);
 

@@ -42,6 +42,9 @@ enum class LeftView
 juce::String getLeftViewKey (LeftView);
 std::optional<LeftView> findLeftViewByKey (const juce::String&);
 
+struct DividerDrag;
+struct DividerRoom;
+
 class PanelLayout
 {
 public:
@@ -91,6 +94,18 @@ public:
     SideWidths getSideWidths (int width) const;
     int getEditorHeight (int centreHeight) const;
 
+    // Where a divider's drag takes the layout, from this one (as its last step left it), moved by the distance from where the
+    // drag began (right or down), as far as the room allows. A side panel's width follows the drag between its least and its
+    // most, and no wider than leaves the other side panel and the centre at its least; the editor dock's share, the same
+    // between the shares it may have and each of the centre's panels at its least. As VS Code's sashes: dragged until the
+    // panel would be under half its least (Shell::dividerSnap), it closes, keeping the size it had as the drag began, for
+    // when it opens; dragged back, it opens again. The editor dock's divider closes the song's views the same at the top,
+    // the one shown again before the other closes, so that the centre always shows one.
+    PanelLayout withDividerDragged (const DividerDrag&, int distance, const DividerRoom&) const;
+
+    // Whether another layout shows, hides, maximizes and detaches the same panels (their sizes aside).
+    bool showsSamePanels (const PanelLayout&) const noexcept;
+
     // What its commands are called as menus show them now: "Hide the Left Panel" while it shows here, otherwise "Show the
     // Left Panel"; and "Restore the Panels" while it fills the window (or, for the panel in use, any does), otherwise nothing
     // (the command's own name).
@@ -109,6 +124,22 @@ private:
     std::optional<Panel> maximized;
 
     static size_t indexOf (Panel panel) noexcept { return (size_t) panel; }
+};
+
+// A drag of the divider beside a panel: the left panel's edge, the inspector's, or the one over the editor dock
+// (Panel::editor). The layout as the drag began, and the panel's width (the editor dock's height) as it showed then.
+struct DividerDrag
+{
+    Panel panel = Panel::left;
+    PanelLayout atStart;
+    int sizeAtStart = 0;
+};
+
+// The room a divider's drag has, in pixels: the window's width and the other side panel's as it shows (0 where it takes no
+// room), for a side panel's; the centre's height, for the editor dock's (none: the drag changes nothing).
+struct DividerRoom
+{
+    int windowWidth = 0, otherSideWidth = 0, centreHeight = 0;
 };
 
 // The name a panel goes by in the settings ("leftPanel", "song", "editor", "inspector"); its commands' IDs ("view." and

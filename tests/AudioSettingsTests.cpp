@@ -7,7 +7,10 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/project/ProjectContext.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/shell/SettingsPanel.h"
+
+#include <tuple>
 
 namespace
 {
@@ -226,6 +229,51 @@ TEST_CASE ("The settings' Audio rows show the device and set it through the engi
 
     // The rows and the groups' titles one under another, the delay's apart from the device's.
     phazite::test::checkChildrenApart (*s.panel.getList().getViewedComponent());
+}
+
+TEST_CASE ("The settings read again what tells them it changed, and at the displays' ticks look only at what tells no one")
+{
+    const OpenDevice open;
+    SettingsScreen s;
+    s.screen.session.openAtStartup(); // told: everything read again
+    phazite::test::dispatchPendingMessages();
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    const auto aSecond = [&ticker]
+    {
+        for (int i = 0; i < phazite::ui::DisplayTicker::ticksPerSecond; ++i)
+            ticker.tickNow();
+    };
+
+    aSecond();
+    const auto reads = s.panel.countReads();
+    const auto looks = s.panel.getLooks();
+
+    // At rest, a second of ticks reads no row again, and looks at what tells no one a few times only: the track live MIDI
+    // plays and the engine's delay, and the devices' delays once. (No computer keyboard's row here, whose command is the main
+    // window's: no layout read; MainWindowTests.cpp looks at its row.)
+    aSecond();
+    CHECK (s.panel.countReads() == reads);
+    const auto now = s.panel.getLooks();
+    CHECK (now.layouts == looks.layouts);
+
+    for (const auto& [what, before, after, most] :
+         { std::tuple { "live tracks", looks.liveTracks, now.liveTracks, 5 }, std::tuple { "delays", looks.delays, now.delays, 5 },
+           std::tuple { "devices' delays", looks.deviceDelays, now.deviceDelays, 2 } })
+    {
+        INFO (what);
+        CHECK (after > before);
+        CHECK (after - before <= most);
+    }
+
+    // Low Latency tells no one where the buffer is as small as it goes: the delay says so within a second, and again as it
+    // goes off.
+    REQUIRE_FALSE (s.panel.getDelayText().contains ("Low Latency is on"));
+    REQUIRE (s.screen.registry.invoke ("transport.lowLatency"));
+    aSecond();
+    CHECK (s.panel.getDelayText().contains ("Delay compensation: off, as Low Latency is on"));
+    REQUIRE (s.screen.registry.invoke ("transport.lowLatency"));
+    aSecond();
+    CHECK_FALSE (s.panel.getDelayText().contains ("Low Latency is on"));
 }
 
 TEST_CASE ("A device that doesn't open, chosen while none is open, leaves the device chosen last as the one kept")

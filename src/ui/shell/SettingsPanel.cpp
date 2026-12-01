@@ -908,8 +908,22 @@ struct SettingsPanel::SearchButtonKeys : public juce::KeyListener
     SettingsPanel& panel;
 };
 
+// Looks at what tells no one as the displays tick, while the settings show.
+struct SettingsPanel::Watch : public DisplayTicker::Display
+{
+    explicit Watch (SettingsPanel& p)
+        : Display (p),
+          panel (p)
+    {
+    }
+
+    void tick() override { panel.pollWhatTellsNoOne(); }
+
+    SettingsPanel& panel;
+};
+
 //==============================================================================
-SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboard& keyboard, const ProjectContext& context, Settings& s,
+SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboard& keyboard, ProjectContext& context, Settings& s,
                               Actions a)
     : engine (e),
       commands (c),
@@ -1040,8 +1054,9 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
 
     settings.addListener (this);
     engine.addChangeListener (this);
+    projectContext.addListener (this);
     refreshAll();
-    startTimer (1000);
+    watch = std::make_unique<Watch> (*this);
 }
 
 SettingsPanel::~SettingsPanel()
@@ -1049,6 +1064,8 @@ SettingsPanel::~SettingsPanel()
     for (auto* button : { &clearButton, &filterButton })
         button->removeKeyListener (searchButtonKeys.get());
 
+    watch = nullptr;
+    projectContext.removeListener (this);
     engine.removeChangeListener (this);
     settings.removeListener (this);
 }
@@ -1069,14 +1086,16 @@ SettingRow& SettingsPanel::addRow (const char* group, const juce::String& title,
     return *rows.back();
 }
 
-void SettingsPanel::addSwitch (const char* group, const juce::String& title, const juce::String& description, const juce::String& commandID,
-                               bool defaultValue)
+void SettingsPanel::addSwitch (const char* group, const juce::String& commandID, const BoolSetting& setting)
 {
-    // A preference that a command switches (and the menus tick): the command runs, so that both show the same.
-    if (commands.getRegistry().find (commandID) == nullptr)
+    // The command runs, so that the row and the menus show the same.
+    const auto* command = commands.getRegistry().find (commandID);
+
+    if (command == nullptr)
         return;
 
-    auto& row = addRow (group, title, description);
+    const auto defaultValue = setting.defaultValue;
+    auto& row = addRow (group, command->name, command->description);
     auto& button = row.makeSwitch();
     const auto isOn = [this, commandID]
     {
@@ -1244,12 +1263,24 @@ void SettingsPanel::updateAudio()
     a.bufferSize->setAvailable (choices.isOpen);
     a.testSound->setAvailable (choices.isOpen);
     a.controlPanel->setAvailable (choices.isOpen && choices.hasControlPanel);
+    updateDelay();
+}
 
-    const auto description =
-        describeDelay (engine.getAudioOutput(), getDelayCompensation (projectContext), engine.isLowLatency(), engine.hasAsioDrivers());
-    a.delay->setDescriptionText (description.lines.joinIntoString ("\n"));
+bool SettingsPanel::updateDelay()
+{
+    ++reads;
+    polledDelay = projectContext.hasProject() ? getEngineDelaySeconds (projectContext) : 0.0;
+    polledLowLatency = engine.isLowLatency();
+    shownCompensation = getDelayCompensation (projectContext);
+
+    auto& a = *audioRows;
+    const auto description = describeDelay (engine.getAudioOutput(), shownCompensation, polledLowLatency, engine.hasAsioDrivers());
+    const auto lines = description.lines.joinIntoString ("\n");
+    const auto changed = lines != a.delay->getDescriptionText() || description.warning != a.bluetooth->getDescriptionText();
+    a.delay->setDescriptionText (lines);
     a.bluetooth->setDescriptionText (description.warning);
     a.bluetooth->setAvailable (description.warning.isNotEmpty());
+    return changed;
 }
 
 juce::String SettingsPanel::getDelayText() const
@@ -1269,40 +1300,67 @@ void SettingsPanel::addMidiRows()
     auto& none = addRow (midi, "MIDI Inputs", "No MIDI devices found. Connect a MIDI keyboard: it shows up here within a few seconds.");
     none.setAvailable (false);
 
-    auto& keyboardRow = addRow (midi, "Computer Keyboard", {});
-    auto& button = keyboardRow.makeSwitch();
-    button.onClick = [this, &button]
-    {
-        computerKeyboard.setEnabled (button.getToggleState());
-        refreshAll();
-    };
-    keyboardRow.refresh = [this, &button, &keyboardRow]
-    {
-        button.setToggleState (computerKeyboard.isEnabled(), juce::dontSendNotification);
-
-        // The keys as the layout in use types them: it may have changed since.
-        keyboardRow.setDescriptionText ("Plays the selected track's instrument from the typing keyboard: "
-                                        + computerKeyboard.getWhiteKeysText() + " play the white keys from middle C, and "
-                                        + computerKeyboard.getBlackKeysText() + " the black keys. " + computerKeyboard.getOctaveKeysText()
-                                        + " change the octave, " + computerKeyboard.getVelocityKeysText()
-                                        + " the velocity. Hold Shift for single-key shortcuts.");
-    };
-    keyboardRow.isModified = [this] { return computerKeyboard.isEnabled() != Settings::computerKeyboard.defaultValue; };
-    keyboardRow.reset = [this]
-    {
-        computerKeyboard.setEnabled (Settings::computerKeyboard.defaultValue);
-        refreshAll();
-    };
+    addKeyboardSwitch();
 
     auto& routing = addRow (midi, "Live MIDI", {});
+    liveMidiRow = &routing;
     routing.refresh = [this, &routing]
     {
-        if (const auto track = getChannel (projectContext, getLiveMidiTrack (projectContext)))
-            routing.setDescriptionText ("What the MIDI inputs and the computer keyboard play goes to the track \"" + track->name
-                                        + "\", the one selected last with an instrument.");
-        else
-            routing.setDescriptionText ("Live MIDI plays no track yet: it goes to the first track with an instrument.");
+        ++reads;
+        shownLiveTrack = getLiveMidiTrack (projectContext);
+        routing.setDescriptionText (describeLiveMidi (shownLiveTrack));
     };
+}
+
+void SettingsPanel::addKeyboardSwitch()
+{
+    const auto commandID = juce::String ("input.computerKeyboard");
+
+    if (commands.getRegistry().find (commandID) == nullptr)
+        return;
+
+    auto& row = addRow (midi, "Computer Keyboard", {});
+    auto& button = row.makeSwitch();
+    keysRow = &row;
+
+    // As addSwitch()'s: the command runs, and the row shows what it ticks.
+    const auto isOn = [this, commandID]
+    {
+        const auto* command = commands.getRegistry().find (commandID);
+        return command != nullptr && command->isTicked != nullptr && command->isTicked();
+    };
+    const auto setOn = [this, commandID, isOn] (bool on)
+    {
+        if (isOn() != on)
+            commands.invoke (commandID);
+
+        refreshAll();
+    };
+
+    button.onClick = [&button, setOn] { setOn (button.getToggleState()); };
+    row.refresh = [this, &button, &row, isOn]
+    {
+        ++reads;
+        button.setToggleState (isOn(), juce::dontSendNotification);
+
+        // The keys as the layout in use types them: a switch of layouts tells no one (pollWhatTellsNoOne()).
+        polledLayout = computerKeyboard.getLayout().getFingerprint();
+        row.setDescriptionText ("Plays the selected track's instrument from the typing keyboard: " + computerKeyboard.getWhiteKeysText()
+                                + " play the white keys from middle C, and " + computerKeyboard.getBlackKeysText() + " the black keys. "
+                                + computerKeyboard.getOctaveKeysText() + " change the octave, " + computerKeyboard.getVelocityKeysText()
+                                + " the velocity. Hold Shift for single-key shortcuts.");
+    };
+    row.isModified = [isOn] { return isOn() != Settings::computerKeyboard.defaultValue; };
+    row.reset = [setOn] { setOn (Settings::computerKeyboard.defaultValue); };
+}
+
+juce::String SettingsPanel::describeLiveMidi (TrackID live) const
+{
+    if (const auto track = getChannel (projectContext, live))
+        return "What the MIDI inputs and the computer keyboard play goes to the track \"" + track->name
+               + "\", the one selected last with an instrument.";
+
+    return "Live MIDI plays no track yet: it goes to the first track with an instrument.";
 }
 
 void SettingsPanel::updateMidi()
@@ -1359,12 +1417,9 @@ void SettingsPanel::updateMidi()
 void SettingsPanel::addPreferenceRows()
 {
     // Recording: the options the transport's record menu switches, and the inputs' correction.
-    addSwitch (recording, "Overdub", "Recording adds what you play to the clips already there; off, it takes their place.",
-               "transport.overdub", Settings::recordOverdub.defaultValue);
-    addSwitch (recording, "Quantize Recordings", "Moves the notes you record to the nearest sixteenth as they go in.",
-               "transport.quantizeRecordings", Settings::recordQuantize.defaultValue);
-    addSwitch (recording, "Count-In", "Plays a bar of clicks before recording starts from a stop, even with the metronome off.",
-               "transport.countIn", Settings::recordCountIn.defaultValue);
+    addSwitch (recording, "transport.overdub", Settings::recordOverdub);
+    addSwitch (recording, "transport.quantizeRecordings", Settings::recordQuantize);
+    addSwitch (recording, "transport.countIn", Settings::recordCountIn);
 
     {
         auto& row = addRow (recording, "Recording Correction",
@@ -1459,17 +1514,9 @@ void SettingsPanel::addPreferenceRows()
     }
 
     // Help, editing, files and versions: what the View, File and Help menus switch.
-    addSwitch (help, "Hover Help",
-               "Shows what a control does when the pointer rests on it. The hint bar at the window's foot shows it either way.",
-               "view.hoverHelp", Settings::hoverHelp.defaultValue);
-    addSwitch (help, "Getting Started Tips",
-               "Shows what to try next in the hint bar, such as playing the song or recording what you play, until you have done each.",
-               "help.guide", Settings::guide.defaultValue);
-
-    addSwitch (editing, "Scroll Continuously",
-               "While the song plays, keeps the playhead in the middle and scrolls the song under it, rather than turning the page at "
-               "the edge.",
-               "view.scrollContinuously", Settings::scrollContinuously.defaultValue);
+    addSwitch (help, "view.hoverHelp", Settings::hoverHelp);
+    addSwitch (help, "help.guide", Settings::guide);
+    addSwitch (editing, "view.scrollContinuously", Settings::scrollContinuously);
 
     {
         constexpr auto range = Settings::undoSteps.range;
@@ -1495,29 +1542,17 @@ void SettingsPanel::addPreferenceRows()
         row.setControl (std::move (field), SettingsTint::numberWidth);
     }
 
-    addSwitch (files, "Auto Save",
-               "Saves the project a moment after each change, so that its changes show in the Versions view as they are made; a new "
-               "project once its first save puts it somewhere.",
-               "project.autoSave", Settings::autoSave.defaultValue);
-    addSwitch (versions, "Bounce Each Version",
-               "Bounces the song to audio as each version is saved, so that it can be played later against the song.", "version.bounceEach",
-               Settings::versionBounce.defaultValue);
-    addSwitch (versions, "Show Automatic Saves",
-               "Lists the automatic saves in the history, between the versions: the song as it was at times while it had changes.",
-               "version.showAutomatic", Settings::versionShowAutomatic.defaultValue);
-
-    addSwitch (startup, "Startup Sound",
-               "Plays Phazite's sound once it has opened: a quick blip with echoes, at the browser's preview volume.",
-               "options.startupSound", Settings::startupSound.defaultValue);
-    addSwitch (updates, "Check for Updates When Phazite Opens",
-               "Off until you turn it on. Each time Phazite opens, it then asks its releases on GitHub for one small file, to see "
-               "whether a newer version is out.",
-               "options.updateCheck", Settings::updateCheck.defaultValue);
+    addSwitch (files, "project.autoSave", Settings::autoSave);
+    addSwitch (versions, "version.bounceEach", Settings::versionBounce);
+    addSwitch (versions, "version.showAutomatic", Settings::versionShowAutomatic);
+    addSwitch (startup, "options.startupSound", Settings::startupSound);
+    addSwitch (updates, "options.updateCheck", Settings::updateCheck);
 }
 
 //==============================================================================
 void SettingsPanel::refreshAll()
 {
+    ++reads;
     updateAudio();
     updateMidi();
 
@@ -1539,27 +1574,91 @@ void SettingsPanel::changeListenerCallback (juce::ChangeBroadcaster*)
     refreshAll();
 }
 
-void SettingsPanel::timerCallback()
+void SettingsPanel::projectChanged()
 {
-    // The delay depends on the song's devices, and live MIDI on its selection; and what a menu switched without telling the
-    // settings (an option the engine keeps) shows here within a second. The list is laid out again where a description changed.
-    const auto describe = [this]
+    refreshAll();
+}
+
+void SettingsPanel::songChanged (const SongChanges& changes)
+{
+    // The delay names the devices that look ahead, on their tracks; live MIDI, its track.
+    if (! (changes.devices || changes.tracks))
+        return;
+
+    const auto before = liveMidiRow->getDescriptionText();
+    liveMidiRow->update();
+
+    if (updateDelay() || liveMidiRow->getDescriptionText() != before)
+        layOutList();
+}
+
+namespace
+{
+    // Whether two lists of delays say the same: the whole, and each device's name and delay.
+    bool isSameDelay (const DelayCompensation& a, const DelayCompensation& b)
     {
-        juce::String all;
+        if (! juce::exactlyEqual (a.seconds, b.seconds) || a.devices.size() != b.devices.size())
+            return false;
 
-        for (auto& row : rows)
-            all << row->getDescriptionText() << '\n';
+        for (size_t i = 0; i < a.devices.size(); ++i)
+            if (a.devices[i].first != b.devices[i].first || ! juce::exactlyEqual (a.devices[i].second, b.devices[i].second))
+                return false;
 
-        return all;
-    };
+        return true;
+    }
+} // namespace
 
-    const auto before = describe();
-    updateAudio();
+void SettingsPanel::pollWhatTellsNoOne()
+{
+    // A few times a second, what tells no one:
+    // - the delay the engine waits for, which changes without the song (a plug-in that reports its latency late), and Low
+    //   Latency's switch, told by the device's change only where it changes the buffer (none smaller, or none open);
+    // - each device's delay, which a plug-in changes as it plays, telling only the song's playback session (a new plan),
+    //   once a second: the whole list worked out;
+    // - the layout in use, which the system tells no window JUCE makes as it is switched (WM_INPUTLANGCHANGE on Windows,
+    //   which neither JUCE nor the computer keyboard hears);
+    // - the track live MIDI plays, which the song's playback session moves to as the selection changes, telling no one (its
+    //   name, a change of the song's, is told: songChanged()).
+    // Each row read again, and the list laid out, only once what it shows changed.
+    if (++ticks % ticksBetweenLooks != 0)
+        return;
 
-    for (auto& row : rows)
-        row->update();
+    auto changed = false;
+    ++looks.delays;
 
-    if (describe() != before)
+    if (engine.isLowLatency() != polledLowLatency
+        || ! juce::exactlyEqual (polledDelay, projectContext.hasProject() ? getEngineDelaySeconds (projectContext) : 0.0))
+    {
+        changed = updateDelay();
+    }
+    else if ((ticks / ticksBetweenLooks) % looksBetweenDeviceDelays == 0)
+    {
+        ++looks.deviceDelays;
+
+        if (! isSameDelay (getDelayCompensation (projectContext), shownCompensation))
+            changed = updateDelay();
+    }
+
+    if (keysRow != nullptr)
+    {
+        ++looks.layouts;
+
+        if (computerKeyboard.getLayout().getFingerprint() != polledLayout)
+        {
+            keysRow->update();
+            changed = true;
+        }
+    }
+
+    ++looks.liveTracks;
+
+    if (getLiveMidiTrack (projectContext) != shownLiveTrack)
+    {
+        liveMidiRow->update();
+        changed = true;
+    }
+
+    if (changed)
         layOutList();
 }
 

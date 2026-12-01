@@ -441,7 +441,14 @@ ProjectView::ProjectView (CommandBridge& bridge, ProjectContext& projectContext)
 
     refreshTooltips();
     unusedFinder.onFound = [this] { showUnused(); };
-    missingCheck.onChecked = [this] { read (false); };
+    missingCheck.onChecked = [this]
+    {
+        // An answer that comes once it can't be seen is read as it is seen again.
+        if (inSight)
+            read (false);
+        else
+            needsReading = true;
+    };
     context.addListener (this);
     read (true);
 }
@@ -486,6 +493,7 @@ void ProjectView::read (bool look)
 {
     needsReading = false;
     ticksSinceRead = 0;
+    ++reads;
 
     // What shows changes only when what the model holds did: at rest, nothing repaints. No disk: which files are missing is
     // what the last check found.
@@ -570,6 +578,8 @@ void ProjectView::readNotes()
     // then told of was those.
     if (notesTyping != nullptr || notesField->getText() != notesSynced)
         return;
+
+    ++reads;
 
     if (const auto notes = getProjectNotes (context); notesSynced != notes)
     {
@@ -759,13 +769,19 @@ void ProjectView::projectChanged()
     links.clear();
     unusedFiles = 0; // none shown until the new project's are found
     unusedProblem.clear();
-    read (true);
+
+    if (inSight)
+        read (true);
+    else
+        needsReading = true;
+
     resized(); // the count of the project before hidden, even where the lists are the same (read() lays out what changed)
 }
 
 void ProjectView::songChanged (const SongChanges& changes)
 {
-    if (changes.notes)
+    // Out of sight, the notes too wait to be read as it shows (sightChanged()).
+    if (changes.notes && inSight)
         readNotes();
 
     // What a link turns is named by its track, its device and its parameter (a macro's or a modulator's by theirs).
@@ -773,10 +789,18 @@ void ProjectView::songChanged (const SongChanges& changes)
         needsReading = true;
 }
 
-void ProjectView::visibilityChanged()
+void ProjectView::sightChanged()
 {
-    // Read now as it shows, the disk looked at again, and the model read again while it does; nothing while it doesn't.
-    if (isVisible())
+    // Read now as it comes into sight, the disk looked at again, and the model read again while it stays; nothing while it
+    // can't be seen.
+    const auto seen = isInSight (*this);
+
+    if (seen == inSight)
+        return;
+
+    inSight = seen;
+
+    if (seen)
     {
         wasInFront = askInFront();
         deletionsSeen = UnusedAudioFinder::countDeletions();

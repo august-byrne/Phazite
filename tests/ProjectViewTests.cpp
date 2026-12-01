@@ -110,6 +110,42 @@ TEST_CASE ("The Project view's icon sits between the browser's and source contro
     CHECK_FALSE (bar.isMarked (LeftView::project));
 }
 
+TEST_CASE ("The Project view reads nothing while it can't be seen, its timer resting, and what changed meanwhile as it is seen again")
+{
+    Screen screen;
+    auto& view = screen.showView();
+    auto& context = screen.session.getContext();
+    CHECK (view.isTicking());
+
+    // Out of sight two ways: its panel hidden, the view itself still visible in it; another view in the panel's place. The
+    // disk's answers to a look started while it showed, coming after it went, are read as it is seen again too.
+    for (const auto* hide : { "view.toggleLeftPanel", "view.browser" })
+    {
+        INFO (hide);
+        REQUIRE (screen.registry.invoke (hide));
+        REQUIRE_FALSE (view.isShowing());
+        CHECK_FALSE (view.isTicking());
+        const auto reads = view.countReads();
+
+        // The song changes meanwhile: nothing read, even at a tick.
+        const auto notes = juce::String ("Notes while hidden by ") + hide;
+        phazite::setProjectNotes (context, notes);
+        REQUIRE (screen.registry.invoke ("track.add"));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&view] { return ! view.isLooking(); }));
+        view.tickNow();
+        CHECK (view.countReads() == reads);
+        CHECK (view.getNotesField().getText() != notes);
+
+        // Seen again: read at once, the notes as they are now.
+        REQUIRE (screen.registry.invoke ("view.project"));
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (view.isShowing());
+        CHECK (view.isTicking());
+        CHECK (view.countReads() > reads);
+        CHECK (view.getNotesField().getText() == notes);
+    }
+}
+
 TEST_CASE ("Notes typed in the Project view go into the song, a burst of typing one undo step, and show what an undo leaves")
 {
     Screen screen;

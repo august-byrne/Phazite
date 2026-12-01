@@ -4,6 +4,8 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <cmath>
+
 namespace phazite::ui
 {
 namespace
@@ -224,6 +226,78 @@ int PanelLayout::getEditorHeight (int centreHeight) const
 {
     const auto most = juce::jmax (Shell::minimumCentreHeight, centreHeight - Shell::dividerSize - Shell::minimumCentreHeight);
     return juce::jlimit (Shell::minimumCentreHeight, most, juce::roundToInt (centreHeight * editorShare));
+}
+
+PanelLayout PanelLayout::withDividerDragged (const DividerDrag& drag, int distance, const DividerRoom& room) const
+{
+    auto next = *this;
+    const auto snapsShut = [] (int wanted, int least) { return wanted < juce::roundToInt (least * Shell::dividerSnap); };
+
+    // Closes a panel the drag took past its least, or opens it again.
+    const auto close = [&next] (Panel which, bool shut)
+    {
+        if (shut == ! next.takesRoom (which))
+            return;
+
+        if (shut)
+            next.hide (which);
+        else
+            next.show (which);
+    };
+
+    if (drag.panel == Panel::left || drag.panel == Panel::inspector)
+    {
+        const auto isLeft = drag.panel == Panel::left;
+        const auto least = isLeft ? Shell::minimumLeftPanelWidth : Shell::minimumInspectorWidth;
+        const auto wanted = drag.sizeAtStart + (isLeft ? distance : -distance);
+        auto& width = isLeft ? next.leftWidth : next.inspectorWidth;
+        const auto shut = snapsShut (wanted, least);
+
+        if (shut)
+        {
+            width = isLeft ? drag.atStart.leftWidth : drag.atStart.inspectorWidth;
+        }
+        else
+        {
+            // As far as the window has room beside the other side panel and the centre at its least.
+            const auto other = isLeft ? Panel::inspector : Panel::left;
+            const auto otherWidth = takesRoom (other) ? room.otherSideWidth + Shell::dividerSize : 0;
+            const auto spare = room.windowWidth - otherWidth - Shell::dividerSize - Shell::minimumCentreWidth;
+            const auto most = juce::jlimit (least, isLeft ? Shell::maximumLeftPanelWidth : Shell::maximumInspectorWidth, spare);
+            width = juce::jlimit (least, most, wanted);
+        }
+
+        close (drag.panel, shut);
+    }
+    else if (room.centreHeight > 0)
+    {
+        // The lower panel's height, each panel keeping its least; past either least, that panel closes.
+        const auto height = room.centreHeight;
+        const auto wanted = drag.sizeAtStart - distance;
+        const auto lowest = juce::jmax (Shell::minimumCentreHeight, juce::roundToInt (std::ceil (height * Shell::minimumEditorShare)));
+        const auto highest = juce::jmax (lowest, juce::jmin (height - Shell::dividerSize - Shell::minimumCentreHeight,
+                                                             juce::roundToInt (std::floor (height * Shell::maximumEditorShare))));
+        const auto lowerShut = snapsShut (wanted, lowest);
+        const auto upperShut = snapsShut (height - Shell::dividerSize - wanted, height - Shell::dividerSize - highest);
+
+        next.editorShare = lowerShut || upperShut ? drag.atStart.editorShare
+                                                  : juce::jlimit (Shell::minimumEditorShare, Shell::maximumEditorShare,
+                                                                  juce::jlimit (lowest, highest, wanted) / (double) height);
+
+        close (lowerShut ? Panel::song : Panel::editor, false);
+
+        if (lowerShut)
+            close (Panel::editor, true);
+        else
+            close (Panel::song, upperShut);
+    }
+
+    return next;
+}
+
+bool PanelLayout::showsSamePanels (const PanelLayout& other) const noexcept
+{
+    return shown == other.shown && detached == other.detached && maximized == other.maximized;
 }
 
 juce::String PanelLayout::getToggleName (Panel panel) const

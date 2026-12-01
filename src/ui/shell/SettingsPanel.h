@@ -16,8 +16,10 @@
 #include "ShortcutsEditor.h"
 #include "model/engine/EngineContext.h"
 #include "model/mixer/MixerModel.h"
+#include "model/project/ProjectContext.h"
 #include "services/Settings.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/ComputerKeyboard.h"
 
@@ -27,11 +29,6 @@
 #include <functional>
 #include <memory>
 #include <vector>
-
-namespace phazite
-{
-class ProjectContext;
-} // namespace phazite
 
 namespace phazite::ui
 {
@@ -161,10 +158,16 @@ private:
 };
 
 //==============================================================================
+// The Settings (above). It reads everything as it is made, which is as its card opens (MainWindow::showSettings(); it goes as
+// the card closes), and a row again as what it shows tells of a change: a setting (Settings' listeners), the engine's devices
+// and options, which its AudioIO tells of (overdub, the MIDI inputs, the recording correction, a buffer Low Latency changed...),
+// and the song (another project; its tracks and devices, for the delay and the track live MIDI plays). A few times a second,
+// at the displays' ticks, it looks only at what tells no one (pollWhatTellsNoOne()), and reads a row again only once that
+// changed.
 class SettingsPanel : public juce::Component,
                       private Settings::Listener,
                       private juce::ChangeListener,
-                      private juce::Timer
+                      private ProjectContext::Listener
 {
 public:
     // The groups, in the order the table of contents lists them; Shortcuts is a page of its own, last.
@@ -190,7 +193,7 @@ public:
         std::function<void (float scale)> setInterfaceScale;
     };
 
-    SettingsPanel (EngineContext&, CommandBridge&, ComputerKeyboard&, const ProjectContext&, Settings&, Actions);
+    SettingsPanel (EngineContext&, CommandBridge&, ComputerKeyboard&, ProjectContext&, Settings&, Actions);
     ~SettingsPanel() override;
 
     // The list scrolled to a group's title, or the Shortcuts page.
@@ -246,6 +249,18 @@ public:
     juce::String getDelayText() const;
     juce::String getWarning() const;
 
+    // For tests: how many times it has read the engine and the song for its rows (all of them, or one); and what its looks at
+    // what tells no one have read: the keyboard layout from the system, the track live MIDI plays, the delay the engine
+    // waits for with Low Latency's switch, and the devices' delays.
+    int countReads() const noexcept { return reads; }
+
+    struct Looks
+    {
+        int layouts = 0, liveTracks = 0, delays = 0, deviceDelays = 0;
+    };
+
+    const Looks& getLooks() const noexcept { return looks; }
+
     void paint (juce::Graphics&) override;
     void resized() override;
     std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override; // the search first, as it opens
@@ -259,7 +274,7 @@ private:
     EngineContext& engine;
     CommandBridge& commands;
     ComputerKeyboard& computerKeyboard;
-    const ProjectContext& projectContext;
+    ProjectContext& projectContext;
     Settings& settings;
     Actions actions;
 
@@ -302,14 +317,41 @@ private:
     bool onShortcuts = false;
 
     SettingRow& addRow (const char* group, const juce::String& title, const juce::String& description);
-    void addSwitch (const char* group, const juce::String& title, const juce::String& description, const juce::String& commandID,
-                    bool defaultValue);
+
+    // A preference that a command switches (and the menus tick): its row takes the command's name and description, as the
+    // command palette and the shortcuts show them, runs the command, and puts the setting's default back. None where the
+    // command isn't registered.
+    void addSwitch (const char* group, const juce::String& commandID, const BoolSetting&);
+
+    // The computer keyboard's switch, which runs its command ("input.computerKeyboard") as the others do, but with words of
+    // its own: they name the keys the layout in use types, which the command's fixed sentence can't. None where the command
+    // isn't registered.
+    void addKeyboardSwitch();
     void addAudioRows();
     void addMidiRows();
     void addPreferenceRows();
     void updateAudio();
+    bool updateDelay(); // the delay's sentences and the Bluetooth warning: whether they changed
     void updateMidi();
     void refreshAll();
+
+    // What tells no one, looked at every few of the displays' ticks (DisplayTicker.h), and each row read again only once what
+    // it shows changed: as shown last, the delay the engine waits for and Low Latency's switch, the devices' delays, the
+    // layout's fingerprint and the track live MIDI plays.
+    struct Watch;
+    std::unique_ptr<Watch> watch;
+    static constexpr int ticksBetweenLooks = DisplayTicker::ticksPerSecond / 4, looksBetweenDeviceDelays = 4;
+    int ticks = 0;
+    SettingRow *keysRow = nullptr, *liveMidiRow = nullptr; // the computer keyboard's, and live MIDI's
+    double polledDelay = 0.0;
+    bool polledLowLatency = false;
+    DelayCompensation shownCompensation;
+    juce::uint32 polledLayout = 0;
+    TrackID shownLiveTrack;
+    int reads = 0;
+    Looks looks;
+    void pollWhatTellsNoOne();
+    juce::String describeLiveMidi (TrackID) const;
     void layOutList();
     void placeSearchEnd();   // the count and the buttons inside the field's right end, its text stopping before them
     void resetSearchStop();  // Clear the Tab stop of the search's buttons while it is on, else Filter
@@ -322,8 +364,9 @@ private:
     void setContentsWidth (int); // as the sash sets it
 
     void settingChanged (const juce::String& key) override;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override; // the devices changed
-    void timerCallback() override;                                   // so might the song's devices' delays
+    void changeListenerCallback (juce::ChangeBroadcaster*) override; // the devices or the engine's options changed
+    void projectChanged() override;
+    void songChanged (const SongChanges&) override; // the delay's devices, and live MIDI's track
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SettingsPanel)
 };

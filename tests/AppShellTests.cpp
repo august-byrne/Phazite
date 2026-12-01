@@ -13,6 +13,7 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/project/internal/ProjectContext.h"
+#include "services/Library.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
 #include "ui/components/ViewTitle.h"
@@ -429,6 +430,60 @@ TEST_CASE ("The lower panel's corner maximizes and hides it, as VS Code's panel'
     REQUIRE (screen.registry.invoke ("view.maximizePanel"));
     CHECK (screen.shell.getPanelLayout().isMaximized (Panel::song));
     CHECK_FALSE (browser.isShowing());
+}
+
+TEST_CASE ("A sound the browser previews, and a swap open in it, go on as the left panel moves into a window of its own and back")
+{
+    // Between the main window and its own, the panel is out of either for a moment (SightWatcher.h): no going out of sight.
+    using phazite::ui::Panel;
+    Screen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    const auto browsers = phazite::test::findAll<phazite::ui::Browser> (screen.shell);
+    REQUIRE (browsers.size() == 1);
+    auto& browser = *browsers[0];
+    REQUIRE (browser.isShowing());
+    auto& previewer = *screen.services.previewer;
+    const auto moveBothWays = [&screen, &browser] (const std::function<bool()>& goesOn)
+    {
+        for (const auto detached : { true, false })
+        {
+            INFO (detached);
+            screen.shell.setDetached (Panel::left, detached);
+            phazite::test::dispatchPendingMessages();
+            REQUIRE (screen.shell.isDetached (Panel::left) == detached);
+            CHECK (browser.isShowing());
+            CHECK (browser.isTicking());
+            CHECK (goesOn());
+        }
+    };
+
+    // A loop of four seconds, previewing.
+    phazite::LibraryItem loop;
+    loop.name = "Groove 120 BPM";
+    loop.file = phazite::test::writeSound (screen.temp.folder.getChildFile ("Groove 120 BPM.wav"), 4.0);
+    browser.preview (loop);
+    REQUIRE (previewer.isPlaying());
+    moveBothWays ([&previewer] { return previewer.isPlaying(); });
+    previewer.stop();
+
+    // A swap open on a reverb's presets.
+    REQUIRE (screen.registry.invoke ("track.add"));
+    auto& context = screen.session.getContext();
+    auto& song = *findSong (context);
+    const auto track = phazite::getTrackIDs (song).back();
+    const auto types = phazite::getDeviceTypes (context);
+    const auto reverb = std::find_if (types.begin(), types.end(), [] (const phazite::DeviceType& type)
+                                      { return type.description.fileOrIdentifier == juce::String ("phaziteReverb"); });
+    REQUIRE (reverb != types.end());
+    phazite::addEffect (context, track, *reverb);
+    const auto devices = phazite::getDevices (song, track);
+    REQUIRE_FALSE (devices.empty());
+    browser.startSwap (devices.back());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (browser.isSwapping());
+    moveBothWays ([&browser] { return browser.isSwapping(); });
+    browser.putBackSwap();
 }
 
 TEST_CASE ("A divider dragged far enough closes its panel, as VS Code's sashes do, and a double-click puts its size back")

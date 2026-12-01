@@ -21,6 +21,7 @@
 #include "model/project/ProjectContext.h"
 #include "services/BrowserModel.h"
 #include "ui/components/Controls.h"
+#include "ui/components/SightWatcher.h"
 #include "ui/components/ViewTitle.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
@@ -119,11 +120,11 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void visibilityChanged() override;
     void lookAndFeelChanged() override;
 
     // For tests.
     juce::TreeView& getTree() noexcept;
+    bool isTicking() const noexcept { return isTimerRunning(); } // only while it can be seen
     juce::TextEditor& getSearchField() noexcept { return searchField; }
     FilterBar& getFilterBar() noexcept { return filterBar; }
     std::optional<LibraryItem> getSelectedItem() const;
@@ -209,7 +210,6 @@ private:
     SoundView soundView;             // under the tree: the sound selected
     juce::Rectangle<int> statusArea; // under it: what plays
     bool wasPlaying = false;
-    bool wasInView = false;             // at the timer's last look (isInView())
     bool trackDropping = false;         // a track dragged over it, to save as a preset
     const void* justSelected = nullptr; // the row the click being handled selected, if it did
 
@@ -287,7 +287,6 @@ private:
     void showFilters();     // the filter bar as the filters and the search are now
     void endSwap();         // once it is kept, put back, or closed by something else: the browser as it was before it
     void stopWhileHidden(); // no preview plays, and a swap keeps what it tried, as anything else leaves it
-    bool isInView() const;  // it, and everything it is in, visible (the left panel shown, its window open)
     bool canTryInSwap (const LibraryItem&) const;
     std::unique_ptr<RootNode> makeSwapRoot (DeviceID); // a device's presets, its folders open, or a line that it has none
 
@@ -314,7 +313,16 @@ private:
     void textEditorReturnKeyPressed (juce::TextEditor&) override;    // to the newest text's results, once they are in
     void textEditorEscapeKeyPressed (juce::TextEditor&) override;    // puts back what a swap tried, else empties the search
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the sound pack's download went on
+
+    // While it can be seen, ten times a second, what tells it nothing: a swap something else ended, a loop kept in time with
+    // the song, a folder whose drive hasn't answered for a while, the browser taking the keys or Phazite the front again,
+    // and a one-shot that ended by itself.
     void timerCallback() override;
+
+    // Whether it could be seen when last told; told again as it, or what holds it, shows or hides (SightWatcher.h).
+    bool inSight = false;
+    void sightChanged();
+    SightWatcher sight { *this, [this] { sightChanged(); } };
 };
 
 // A menu of the presets for a device, by its folder's name among the presets (PresetModel.h: getPresetFolderName()) and

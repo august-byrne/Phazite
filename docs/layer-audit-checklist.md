@@ -290,17 +290,17 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
 ### 8c. ui/shell, browser, project, versions (23,600 lines)
 
-- [ ] **S.** A settings row takes its name and description from its command.
+- [x] **S.** A settings row takes its name and description from its command.
 
     Where: Scroll Continuously's description is written out at `AppShell.cpp` (near line 1572) and again at `SettingsPanel.cpp` (near 1453); `addSwitch()` takes the title, description and default by hand. Done when: `addSwitch()` takes the command's ID and the setting, and reads the rest.
 
-- [ ] **S.** The divider-drag rules move into `PanelLayout`.
+- [x] **S.** The divider-drag rules move into `PanelLayout`.
 
     Where: about 90 lines of arithmetic in `AppShell.cpp` (near 951 to 1029). Why: `PanelLayout` is already a plain value with tests; these rules are the part of it that can't be tested without a window. Done when: they are functions on `PanelLayout` with tests.
 
-- [ ] **M.** One helper for "out of date: read again when seen".
+- [x] **M.** One helper for "out of date: read again when seen".
 
-    Where: solved three ways: `SightWatcher` in the Versions view, `visibilityChanged()` with a timer in the Project view and the browser, and a re-read of everything each second in the Settings. Done when: all four use `SightWatcher`.
+    Where: solved three ways: `SightWatcher` in the Versions view, `visibilityChanged()` with a timer in the Project view and the browser, and a re-read of everything each second in the Settings. Done when: all four use `SightWatcher`. Done (2026-12-01): the Project view and the browser use it now, as the Versions view, the Devices view and the inspector did. The Settings need none (their panel exists only while it shows): their re-read of everything each second is gone; they are told of what can tell, and look four times a second at the three things that can't (the keyboard's layout, the track that plays live, Low Latency), and once a second at the devices' delays.
 
 - [ ] **M.** The Versions view draws a description a window-free function makes.
 

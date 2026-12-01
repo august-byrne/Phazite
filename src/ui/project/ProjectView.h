@@ -10,7 +10,9 @@
 // - MIDI Links: each MIDI controller linked to a parameter (MIDI learn), "CC 21, Channel 1", and what it turns; a click selects
 //   its device, or else its track, and shows it; its Remove under the pointer, or selected, removes the link.
 // By the model's functions (model/project/ProjectContents.h) and the commands. It reads them again at its next tick after the
-// song changes, and every few seconds while it shows (the plug-ins' states). It asks nothing of the disk itself: which audio
+// song changes, and every few seconds while it shows (the plug-ins' states, which tell no one as they change). While it can't
+// be seen (another view in the left panel, the panel hidden or behind a maximized one) it reads nothing and its timer rests;
+// it reads everything as it comes into sight (isInSight(), SightWatcher.h). It asks nothing of the disk itself: which audio
 // files are missing (MissingAudioCheck) and how many in the project's folder are unused (model/project/UnusedAudio.h:
 // UnusedAudioFinder) are found in the background, showing what it knew meanwhile, and looked for again only once something
 // could have changed them: it was shown, the song or its versions changed, Phazite came to the front again (files gone or
@@ -25,6 +27,7 @@
 #include "model/project/UnusedAudio.h"
 #include "ui/components/ListRowHover.h"
 #include "ui/components/SectionHeader.h"
+#include "ui/components/SightWatcher.h"
 #include "ui/components/ViewTitle.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/Icons.h"
@@ -90,9 +93,12 @@ public:
     juce::Button& getCleanUpButton() noexcept { return cleanUpButton; }
     juce::String getUnusedText() const { return unusedText.getText(); }
 
+    // For tests: how many times it has read the model (the lists, or the notes), and whether its timer runs.
+    int countReads() const noexcept { return reads; }
+    bool isTicking() const noexcept { return isTimerRunning(); }
+
     void paint (juce::Graphics&) override;
     void resized() override;
-    void visibilityChanged() override;
 
 private:
     class AudioModel;
@@ -127,7 +133,7 @@ private:
     UnusedAudioFinder unusedFinder;
     MissingAudioCheck missingCheck;
     bool needsReading = true; // the song changed since the lists were read
-    int ticksSinceRead = 0;
+    int ticksSinceRead = 0, reads = 0;
     bool wasInFront = false; // Phazite was the program in front at the last tick
     int deletionsSeen = 0;   // Clean Up's deletions, as many as there were at the last tick
 
@@ -158,5 +164,10 @@ private:
     void songChanged (const SongChanges&) override;
     void versionsChanged() override { needsReading = true; } // what the versions play is in use too (UnusedAudio.h)
     void timerCallback() override;
+
+    // Whether it could be seen when last told; told again as it, or what holds it, shows or hides.
+    bool inSight = false;
+    void sightChanged();
+    SightWatcher sight { *this, [this] { sightChanged(); } };
 };
 } // namespace phazite::ui

@@ -1663,8 +1663,8 @@ void ProjectSession::addCommands (CommandRegistry& registry, TrackRenderHost& ho
     registry.add ({ .id = "project.autoSave",
                     .name = "Auto Save",
                     .category = "Project",
-                    .description = "Saves the project a moment after each change, as VS Code's Auto Save does, so that its changes "
-                                   "show in the Versions view as they are made; a new project once its first save puts it somewhere.",
+                    .description = "Saves the project a moment after each change, so that its changes show in the Versions view as "
+                                   "they are made; a new project once its first save puts it somewhere.",
                     .synonyms = { "autosave", "save automatically", "keep saved" },
                     .perform = [this] { toggleAutoSave(); },
                     .isTicked = [this] { return isAutoSaving(); } });

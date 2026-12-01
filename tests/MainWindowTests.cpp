@@ -39,6 +39,7 @@
 #include "model/transport/internal/Playback.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/components/WindowServices.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/input/Keymap.h"
@@ -1481,6 +1482,62 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
         INFO (title);
         CHECK (panel->findRow (title) != nullptr);
     }
+
+    // Each switch's row is its command's: its name and description, as the command palette shows them, by which the search
+    // finds it.
+    for (const auto* id : { "transport.overdub", "transport.quantizeRecordings", "transport.countIn", "view.hoverHelp", "help.guide",
+                            "view.scrollContinuously", "project.autoSave", "version.bounceEach", "version.showAutomatic",
+                            "options.startupSound", "options.updateCheck" })
+    {
+        INFO (id);
+        const auto* command = screen.registry.find (id);
+        REQUIRE (command != nullptr);
+        auto* row = panel->findRow (command->name);
+        REQUIRE (row != nullptr);
+        CHECK (row->isSwitch());
+        CHECK (row->getDescriptionText() == command->description);
+
+        for (const auto& words : { command->name, command->description })
+        {
+            panel->search (words);
+            CHECK (panel->getShownRows().contains (row));
+        }
+    }
+
+    panel->search ({});
+
+    // The computer keyboard's switch runs its command, and shows what the command ticks, with words of its own: the keys of
+    // the layout in use.
+    auto& keys = *panel->findRow ("Computer Keyboard");
+    auto* keysSwitch = dynamic_cast<juce::Button*> (keys.getControl());
+    REQUIRE (keysSwitch != nullptr);
+    CHECK (keys.getDescriptionText().startsWith ("Plays the selected track's instrument from the typing keyboard: "));
+    const auto keyboardOn = ticked ("input.computerKeyboard");
+    CHECK (keysSwitch->getToggleState() == keyboardOn);
+    keysSwitch->setToggleState (! keyboardOn, juce::sendNotificationSync);
+    dispatchPendingMessages();
+    CHECK (ticked ("input.computerKeyboard") == ! keyboardOn);
+    CHECK (keys.isModified() == (! keyboardOn != phazite::Settings::computerKeyboard.defaultValue));
+    REQUIRE (screen.registry.invoke ("input.computerKeyboard"));
+    dispatchPendingMessages();
+    CHECK (keysSwitch->getToggleState() == keyboardOn);
+    keysSwitch->setToggleState (! keyboardOn, juce::sendNotificationSync);
+    CHECK (phazite::test::runMenuItem (keys.getMenu(), { "Reset Setting" }));
+    dispatchPendingMessages();
+    CHECK (ticked ("input.computerKeyboard") == phazite::Settings::computerKeyboard.defaultValue);
+    CHECK (keysSwitch->getToggleState() == phazite::Settings::computerKeyboard.defaultValue);
+
+    // The layout in use, which tells no one as it is switched, is read from the system a few times a second while the
+    // settings show, not at every tick.
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    const auto layoutsBefore = panel->getLooks().layouts;
+
+    for (int i = 0; i < phazite::ui::DisplayTicker::ticksPerSecond; ++i)
+        ticker.tickNow();
+
+    const auto layoutLooks = panel->getLooks().layouts - layoutsBefore;
+    CHECK (layoutLooks >= 1);
+    CHECK (layoutLooks <= 5);
 
     // The theme: picked here, the command runs; run from its menu, the row shows it.
     auto* theme = dynamic_cast<juce::ComboBox*> (panel->findRow ("Theme")->getControl());

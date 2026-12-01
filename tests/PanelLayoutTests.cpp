@@ -183,3 +183,121 @@ TEST_CASE ("The side panels keep their widths while the window has room, and giv
     dock.editorShare = phazite::ui::Shell::maximumEditorShare;
     CHECK (dock.getEditorHeight (200) == phazite::ui::Shell::minimumCentreHeight);
 }
+
+TEST_CASE ("A side panel's divider sizes it within its least, its most and the window's room, and closes it past half its least")
+{
+    using phazite::ui::DividerDrag, phazite::ui::DividerRoom;
+    using phazite::ui::Shell::dividerSize, phazite::ui::Shell::dividerSnap, phazite::ui::Shell::minimumCentreWidth;
+    using phazite::ui::Shell::inspectorWidth, phazite::ui::Shell::minimumInspectorWidth, phazite::ui::Shell::maximumInspectorWidth;
+    using phazite::ui::Shell::leftPanelWidth, phazite::ui::Shell::minimumLeftPanelWidth, phazite::ui::Shell::maximumLeftPanelWidth;
+    const PanelLayout layout;
+    const DividerDrag left { Panel::left, layout, leftPanelWidth };
+    const DividerRoom room { 1600, inspectorWidth, 0 };
+
+    // It follows the drag.
+    auto next = layout.withDividerDragged (left, 40, room);
+    CHECK (next.leftWidth == leftPanelWidth + 40);
+    CHECK (next.showsSamePanels (layout));
+
+    // Narrower than its least, it stays at its least down to half of it; under that it closes, keeping the width it had as
+    // the drag began.
+    const auto halfLeast = juce::roundToInt (minimumLeftPanelWidth * dividerSnap);
+    next = layout.withDividerDragged (left, minimumLeftPanelWidth - 10 - leftPanelWidth, room);
+    CHECK (next.leftWidth == minimumLeftPanelWidth);
+    next = layout.withDividerDragged (left, halfLeast - leftPanelWidth, room);
+    CHECK (next.takesRoom (Panel::left));
+    CHECK (next.leftWidth == minimumLeftPanelWidth);
+    next = layout.withDividerDragged (left, halfLeast - 1 - leftPanelWidth, room);
+    CHECK_FALSE (next.isShown (Panel::left));
+    CHECK (next.leftWidth == leftPanelWidth);
+    CHECK_FALSE (next.showsSamePanels (layout));
+
+    // Dragged back in the same drag, it opens again at the width the drag gives it.
+    next = next.withDividerDragged (left, -20, room);
+    CHECK (next.isShown (Panel::left));
+    CHECK (next.leftWidth == leftPanelWidth - 20);
+    CHECK (next.showsSamePanels (layout));
+
+    // No wider than its most.
+    CHECK (layout.withDividerDragged (left, 1000, room).leftWidth == maximumLeftPanelWidth);
+
+    // No wider than leaves the inspector as it shows and the centre at its least, each beyond a divider; the room is the
+    // window's alone without the inspector.
+    const DividerRoom narrow { 800, inspectorWidth, 0 };
+    CHECK (layout.withDividerDragged (left, 1000, narrow).leftWidth
+           == 800 - (inspectorWidth + dividerSize) - dividerSize - minimumCentreWidth);
+    auto alone = layout;
+    alone.hide (Panel::inspector);
+    CHECK (alone.withDividerDragged ({ Panel::left, alone, leftPanelWidth }, 1000, narrow).leftWidth
+           == juce::jmin (maximumLeftPanelWidth, 800 - dividerSize - minimumCentreWidth));
+
+    // A window too small for both side panels and the centre at its least: the panel keeps its least.
+    CHECK (layout.withDividerDragged (left, 1000, { 600, inspectorWidth, 0 }).leftWidth == minimumLeftPanelWidth);
+
+    // The inspector's divider is at its left: dragged left, it widens the inspector, up to its most; dragged right past half
+    // its least, it closes it, which keeps its width.
+    const DividerDrag right { Panel::inspector, layout, inspectorWidth };
+    const DividerRoom besideLeft { 1600, leftPanelWidth, 0 };
+    CHECK (layout.withDividerDragged (right, -40, besideLeft).inspectorWidth == inspectorWidth + 40);
+    CHECK (layout.withDividerDragged (right, -1000, besideLeft).inspectorWidth == maximumInspectorWidth);
+    CHECK (layout.withDividerDragged (right, inspectorWidth - minimumInspectorWidth + 10, besideLeft).inspectorWidth
+           == minimumInspectorWidth);
+    next = layout.withDividerDragged (right, inspectorWidth, besideLeft);
+    CHECK_FALSE (next.isShown (Panel::inspector));
+    CHECK (next.inspectorWidth == inspectorWidth);
+    CHECK (next.isShown (Panel::left));
+    CHECK (next.editorShare == doctest::Approx (layout.editorShare));
+}
+
+TEST_CASE ("The divider over the editor dock shares the centre between the panels, each at least its least, and closes either "
+           "past half its least")
+{
+    using phazite::ui::DividerDrag, phazite::ui::DividerRoom;
+    using phazite::ui::Shell::dividerSize, phazite::ui::Shell::dividerSnap, phazite::ui::Shell::minimumCentreHeight;
+    const PanelLayout layout;
+    constexpr int height = 600;
+    const auto startHeight = layout.getEditorHeight (height);
+    const DividerDrag drag { Panel::editor, layout, startHeight };
+    const DividerRoom room { 1280, 0, height };
+
+    // Dragged up, the editor dock is taller by as much.
+    auto next = layout.withDividerDragged (drag, -30, room);
+    CHECK (next.editorShare == doctest::Approx ((startHeight + 30) / (double) height));
+    CHECK (next.showsSamePanels (layout));
+
+    // Its least (here the centre's least height, more than its least share of this centre), down to half of it; under that
+    // the editor dock closes, keeping the share it had as the drag began.
+    const auto lowest = minimumCentreHeight;
+    const auto highest = height - dividerSize - minimumCentreHeight;
+    next = layout.withDividerDragged (drag, startHeight - (lowest - 10), room);
+    CHECK (next.editorShare == doctest::Approx (lowest / (double) height));
+    CHECK (next.takesRoom (Panel::editor));
+    const auto halfLowest = juce::roundToInt (lowest * dividerSnap);
+    next = layout.withDividerDragged (drag, startHeight - (halfLowest - 1), room);
+    CHECK_FALSE (next.isShown (Panel::editor));
+    CHECK (next.isShown (Panel::song));
+    CHECK (next.editorShare == doctest::Approx (layout.editorShare));
+
+    // Dragged on up, the song's views keep their least down to half of it, under which the editor dock opens again before
+    // they close.
+    next = next.withDividerDragged (drag, startHeight - (highest + 10), room);
+    CHECK (next.isShown (Panel::editor));
+    CHECK (next.isShown (Panel::song));
+    CHECK (next.editorShare == doctest::Approx (highest / (double) height));
+    const auto halfSongLeast = juce::roundToInt ((height - dividerSize - highest) * dividerSnap);
+    next = next.withDividerDragged (drag, startHeight - (height - dividerSize - (halfSongLeast - 1)), room);
+    CHECK (next.isShown (Panel::editor));
+    CHECK_FALSE (next.isShown (Panel::song));
+    CHECK (next.editorShare == doctest::Approx (layout.editorShare));
+
+    // A centre too short for both panels at their least shares: the editor dock has its least whatever the drag.
+    const DividerRoom shortRoom { 1280, 0, 200 };
+    const DividerDrag shortDrag { Panel::editor, layout, layout.getEditorHeight (200) };
+    CHECK (layout.withDividerDragged (shortDrag, -20, shortRoom).editorShare == doctest::Approx (minimumCentreHeight / 200.0));
+    CHECK (layout.withDividerDragged (shortDrag, 20, shortRoom).editorShare == doctest::Approx (minimumCentreHeight / 200.0));
+
+    // Without a centre to share, nothing changes.
+    next = layout.withDividerDragged (drag, 100, { 1280, 0, 0 });
+    CHECK (next.editorShare == doctest::Approx (layout.editorShare));
+    CHECK (next.showsSamePanels (layout));
+}

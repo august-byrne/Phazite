@@ -211,8 +211,7 @@ private:
         editorDivider { "Editor's edge", false };
     Centre centre;
     std::optional<Panel> dividerDragged; // the panel beside the divider being dragged, which stays while its panel is closed
-    int sizeAtDragStart = 0;             // of that panel
-    PanelLayout panelsAtDragStart;       // their sizes then, which a panel closed by the drag keeps for when it opens
+    DividerDrag dividerDrag;             // where it began (PanelLayout::withDividerDragged())
 
     // In the lower panel's top right corner, as in VS Code's panel's: Maximize, a window of its own, and Hide; and the X at
     // the right end of the inspector's title, which hides it.

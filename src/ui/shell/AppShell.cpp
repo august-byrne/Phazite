@@ -947,7 +947,7 @@ void AppShell::updateLayout()
     inspectorButtons.update (panels);
     titleBar.showPanels (panels);
 
-    // (A sound the browser previews stops as the browser goes out of sight: Browser::visibilityChanged().)
+    // (A sound the browser previews stops as the browser goes out of sight: Browser::sightChanged().)
     resized();
     layOutCentre();
     settings.set (Settings::panelLayout, panels.toText());
@@ -956,83 +956,24 @@ void AppShell::updateLayout()
 void AppShell::startDividerDrag (Panel panel)
 {
     dividerDragged = panel;
-    panelsAtDragStart = panels;
-    sizeAtDragStart = panel == Panel::left ? leftPanel.getWidth() : panel == Panel::inspector ? inspector.getWidth() : lowerRow.getHeight();
+    dividerDrag = { panel, panels,
+                    panel == Panel::left        ? leftPanel.getWidth()
+                    : panel == Panel::inspector ? inspector.getWidth()
+                                                : lowerRow.getHeight() };
 }
 
 void AppShell::dragDivider (Panel panel, int distance)
 {
-    // Where the drag began, moved by the distance, as far as the window has room: the centre keeps its least, and the
-    // panels keep what is shown. As VS Code's sashes: dragged until the panel would be under half its least, the panel
-    // closes, keeping the size it had for when it opens again (Shell::dividerSnap); dragged back, it opens again.
-    const auto snapsShut = [] (int wanted, int least) { return wanted < juce::roundToInt (least * Shell::dividerSnap); };
+    // The rules are the layout's (PanelLayout::withDividerDragged()); the window gives the room as it is now.
+    const auto other = panel == Panel::left ? Panel::inspector : Panel::left;
+    const auto next = panels.withDividerDragged (dividerDrag, distance, { getWidth(), getPanel (other).getWidth(), centre.getHeight() });
+    const auto closedOrOpened = ! next.showsSamePanels (panels);
+    panels = next;
 
-    // Closes a panel the drag took past its least (it is shown at the size it had), or opens it again: whether it changed.
-    const auto close = [this] (Panel which, bool shut)
+    if (closedOrOpened)
     {
-        if (shut == ! takesRoom (which))
-            return false;
-
-        if (shut)
-            panels.hide (which);
-        else
-            panels.show (which);
-
-        return true;
-    };
-
-    if (panel == Panel::left || panel == Panel::inspector)
-    {
-        const auto isLeft = panel == Panel::left;
-        const auto least = isLeft ? Shell::minimumLeftPanelWidth : Shell::minimumInspectorWidth;
-        const auto wanted = sizeAtDragStart + (isLeft ? distance : -distance);
-        auto& width = isLeft ? panels.leftWidth : panels.inspectorWidth;
-        const auto shut = snapsShut (wanted, least);
-
-        if (shut)
-        {
-            width = isLeft ? panelsAtDragStart.leftWidth : panelsAtDragStart.inspectorWidth;
-        }
-        else
-        {
-            // As far as the window has room beside the other side panel and the centre at its least.
-            const auto other = isLeft ? Panel::inspector : Panel::left;
-            const auto otherWidth = panels.takesRoom (other) ? getPanel (other).getWidth() + Shell::dividerSize : 0;
-            const auto room = getWidth() - otherWidth - Shell::dividerSize - Shell::minimumCentreWidth;
-            const auto most = juce::jlimit (least, isLeft ? Shell::maximumLeftPanelWidth : Shell::maximumInspectorWidth, room);
-            width = juce::jlimit (least, most, wanted);
-        }
-
-        if (close (panel, shut))
-        {
-            updateLayout();
-            return;
-        }
-    }
-    else if (centre.getHeight() > 0)
-    {
-        // The lower panel's height, each panel keeping its least; past either least, that panel closes.
-        const auto height = centre.getHeight();
-        const auto wanted = sizeAtDragStart - distance;
-        const auto lowest = juce::jmax (Shell::minimumCentreHeight, juce::roundToInt (std::ceil (height * Shell::minimumEditorShare)));
-        const auto highest = juce::jmax (lowest, juce::jmin (height - Shell::dividerSize - Shell::minimumCentreHeight,
-                                                             juce::roundToInt (std::floor (height * Shell::maximumEditorShare))));
-        const auto lowerShut = snapsShut (wanted, lowest);
-        const auto upperShut = snapsShut (height - Shell::dividerSize - wanted, height - Shell::dividerSize - highest);
-
-        panels.editorShare = lowerShut || upperShut ? panelsAtDragStart.editorShare
-                                                    : juce::jlimit (Shell::minimumEditorShare, Shell::maximumEditorShare,
-                                                                    juce::jlimit (lowest, highest, wanted) / (double) height);
-
-        // Shown again before the other closes, so that the centre always shows one.
-        auto changed = close (lowerShut ? Panel::song : Panel::editor, false);
-        changed = (lowerShut ? close (Panel::editor, true) : close (Panel::song, upperShut)) || changed;
-
-        if (changed)
-        {
-            updateLayout();
-            return;
-        }
+        updateLayout();
+        return;
     }
 
     resized();
@@ -1465,8 +1406,8 @@ void AppShell::addCommands (CommandRegistry& registry)
     registry.add ({ .id = "version.bounceEach",
                     .name = "Bounce Each Version",
                     .category = "Versions",
-                    .description = "Renders the song into each version as Save Version saves it, as Export Song renders it, to hear "
-                                   "that version later against the song.",
+                    .description = "Bounces the song to audio as each version is saved, so that it can be played later against the "
+                                   "song.",
                     .synonyms = { "bounce", "render", "audio", "with a bounce", "mixdown" },
                     .perform = [this] { toggleBounceEachVersion(); },
                     .isTicked = [this] { return settings.get (Settings::versionBounce); } });
