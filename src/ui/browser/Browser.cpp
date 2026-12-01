@@ -2535,7 +2535,7 @@ void Browser::presetSaved (const juce::File& file)
     // Search finds it, and its place shows it, selected, once the index has it: under its device, the containers' row or
     // Track Presets (BrowserModel::findHome()).
     revealWhenIndexed = file;
-    library.notePresetSaved();
+    library.notePresetSaved (file);
 }
 
 void Browser::reveal (const juce::File& file)

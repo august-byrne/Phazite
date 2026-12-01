@@ -22,6 +22,7 @@
 #include "model/base/internal/XmlReader.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
+#include "model/engine/EngineContext.h"
 #include "model/engine/internal/PluginScanner.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/presets/PresetModel.h"
@@ -1367,6 +1368,101 @@ TEST_CASE ("Fuzz: a download follows a redirect's Location only to HTTPS, or ref
 
                    return {};
                });
+}
+
+TEST_CASE ("Fuzz: the library's kept index is read into an index of files within the library's roots, or none")
+{
+    TemporaryFolder temporary;
+    const auto sounds = temporary.folder.getChildFile ("Sounds"), presets = temporary.folder.getChildFile ("Presets");
+    const auto facts = temporary.folder.getChildFile ("Library facts.txt"), kept = facts.getSiblingFile ("Library index.bin");
+    writeSound (sounds.getChildFile ("Drums/Kicks/Deep Kick.wav"), 0.1);
+    writeSound (sounds.getChildFile ("Loops/Break 120 BPM.wav"), 0.5);
+    REQUIRE (sounds.getChildFile ("Melodies/Lead.mid").create());
+    REQUIRE (presets.getChildFile ("EQ").createDirectory());
+    REQUIRE (
+        presets.getChildFile ("EQ/Bright.phazitepreset")
+            .replaceWithText ("{ \"kind\": \"device\", \"device\": { \"type\": \"phaziteEq\", \"name\": \"EQ\", \"instrument\": false, "
+                              "\"parameters\": { } } }"));
+
+    phazite::Settings settings;
+    settings.set (phazite::Settings::browserFolders, juce::StringArray { sounds.getFullPathName() });
+
+    {
+        phazite::Library library (getEngineContext(), settings, {}, presets, {}, facts);
+        REQUIRE (runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    }
+
+    const juce::Array<juce::File> roots { juce::File(), sounds, presets, juce::File() };
+    const auto extensions = getEngineContext().getAudioFileExtensions();
+    const auto seed = readBytes (kept);
+    const auto readFrom = [&] (const juce::MemoryBlock& bytes)
+    { return phazite::Library::readKeptIndex (bytes.getData(), bytes.getSize(), roots, extensions); };
+
+    REQUIRE (readFrom (seed) != nullptr);
+    REQUIRE (readFrom (seed)->files.size() == 4);
+
+    fuzz::runRounds ("library kept index", 400,
+                     [&] (fuzz::Mutator& mutator, juce::MemoryBlock& fed) -> std::string
+                     {
+                         fed = mutator.mutate (seed, fuzz::Shape::bytes);
+
+                         // In half the rounds its checksum made right again (64-bit FNV-1a of what comes before it), so that
+                         // the damage reaches what the checksum guards.
+                         if (mutator.random.nextBool() && fed.getSize() >= 8)
+                         {
+                             auto* bytes = static_cast<std::uint8_t*> (fed.getData());
+                             auto hash = (std::uint64_t) 14695981039346656037ull;
+
+                             for (size_t i = 0; i + 8 < fed.getSize(); ++i)
+                                 hash = (hash ^ bytes[i]) * (std::uint64_t) 1099511628211ull;
+
+                             for (size_t i = 0; i < 8; ++i)
+                                 bytes[fed.getSize() - 8 + i] = (std::uint8_t) (hash >> (8 * i));
+                         }
+
+                         const auto read = readFrom (fed);
+
+                         if (read == nullptr)
+                             return {};
+
+                         if (read->fileKeys.size() != read->files.size() || read->folderKeys.size() != read->folders.size())
+                             return "a search key for each item";
+
+                         for (const auto& root : read->walkedRoots)
+                             if (root == juce::File() || ! roots.contains (root))
+                                 return "a root walked that the library hasn't: " + root.getFullPathName().toStdString();
+
+                         const auto isWithin = [&read] (const juce::File& file)
+                         {
+                             return std::any_of (read->walkedRoots.begin(), read->walkedRoots.end(),
+                                                 [&file] (const juce::File& root) { return file.isAChildOf (root); });
+                         };
+
+                         std::vector<const phazite::LibraryItem*> indexed;
+
+                         for (const auto& file : read->files)
+                             indexed.push_back (&file);
+
+                         for (const auto& folder : read->folders)
+                             indexed.push_back (&folder);
+
+                         // Within the roots by its path's text, and with no step out of a folder ("Sounds/../x" would pass
+                         // the first).
+                         for (const auto* each : indexed)
+                         {
+                             const auto path = each->file.getFullPathName();
+
+                             if (! isWithin (each->file) || each->name.isEmpty()
+                                 || juce::StringArray::fromTokens (path, "/\\", "").contains (".."))
+                                 return "an item outside the roots, or without a name: " + path.toStdString();
+                         }
+
+                         for (const auto& file : read->files)
+                             if (file.kind == phazite::LibraryItem::Kind::preset ? ! file.preset.has_value() : file.preset.has_value())
+                                 return "a preset without what its header says, or a sound with it";
+
+                         return {};
+                     });
 }
 
 TEST_CASE ("Fuzz: a keymap is read or refused")

@@ -1805,7 +1805,7 @@ TEST_CASE ("An open device's row lists its presets again as one is saved for it 
 
     // Saved from a plug-in's window, as it saves one (app/PluginWindow.cpp): written, and the library told.
     writeDevicePreset (screen.own.getChildFile ("Synth/Second.phazitepreset"), "phaziteSynth", "Synth", true);
-    screen.library.notePresetSaved();
+    screen.library.notePresetSaved (screen.own.getChildFile ("Synth/Second.phazitepreset"));
     REQUIRE (
         phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.library.isIndexing() && ! screen.library.isReadingFolders(); }));
     phazite::test::dispatchPendingMessages(); // the index's change told

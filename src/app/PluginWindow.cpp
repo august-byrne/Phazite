@@ -155,7 +155,7 @@ namespace
                                               [context = &services->context, library = &services->library, device = id, file] (bool go)
                                               {
                                                   if (go && saveDevicePreset (*context, device, file))
-                                                      library->notePresetSaved(); // the browser shows it
+                                                      library->notePresetSaved (file); // the browser shows it
                                               });
                                       });
         }

@@ -123,6 +123,13 @@ what they hold.
 - A background thread indexes the sounds, first by their names, then again with what their loop data say. It indexes
   up to 50,000 sounds; a larger library is searched as far as that, and the results say so. It follows a folder that
   links elsewhere, but not one that links back into a folder it is already in.
+- The index is kept from one start to the next (`Library index.bin`, beside the settings), each sound in its finished
+  form (its tags, key and words), so that reading it is quick: a start reads it on a thread of its own beside its walk,
+  which doesn't wait for it, and search finds what the library held as soon as it is in (a fraction of a second where
+  the walk takes several). The walk lists every folder as before, makes every sound's tags by this build's rules, reads
+  the loop data the facts haven't and every preset's header, and takes the kept index's place. A kept index that
+  doesn't read, or that was kept for other folders than the browser's now, is dropped, and that start is as if there
+  were none.
 
 ## Tags
 
@@ -146,7 +153,8 @@ alone on a drum's variant ("Kick A") can be taken for its key.
 major. Loop data also make a sound a loop or a one-shot whatever its name says, and give a loop its tempo from its
 beats and length. The index reads loop data on its own thread, after it has listed every sound by name, and keeps
 what it read in `Library facts.txt` beside the settings, by each file's path, size and time, so that a later start
-reads only what is new or changed.
+reads only what is new or changed. A preset's header is read by each start's first walk (what the kept index holds of
+it was made by the build that wrote it), then, within the run, again only where its size or time changed.
 
 **Opening a folder.** The window never waits for the disk as a place or a folder opens, and a folder shows what it holds
 now, as every DAW's browser does. Phazite Sounds, the user's folders and the presets' folders are what the index walks:
@@ -199,8 +207,12 @@ of samples) is walked by the index as a whole; a folder that leads back to one i
 through. A root inside another (a user's folder within Phazite Sounds) is walked once, with the root it is in, whose
 folders' words its sounds' tags take, read again or walked.
 
-The index's walk is never waited for either. A walk wanted again (a folder added or removed, a preset saved, a folder
-that came from outside) tells the one under way to stop, and starts once that one has ended, or once it is known stuck:
+A preset Phazite saves is put into the index by its path, with no walk: its header read on a thread of its own, its
+entry added (with any folder the save made) or replaced where one was saved over, and the index kept. A walk under way
+as it is saved, which listed its folder before, takes it in too.
+
+The index's walk is never waited for either. A walk wanted again (a folder added or removed, a folder that came from
+outside) tells the one under way to stop, and starts once that one has ended, or once it is known stuck:
 no step for three seconds, inside the system's call on a drive that doesn't answer. A stuck walk is left to end by
 itself, what it finds changes nothing (only the newest walk's index is taken), and the walks after it leave out the root
 it is stuck in, so that the roots that answer are walked again within those seconds, and no more walks are stuck than

@@ -13,13 +13,16 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace phazite
@@ -94,6 +97,12 @@ SearchKey makeSearchKey (const LibraryItem&, const juce::File& root);
 // whose names compare the same ("Kick.wav" and "Kick.flac", "kick" and "Kick") always come in the same order.
 bool isListedBefore (const LibraryItem&, const LibraryItem&);
 
+// A text's hash, for the index's maps by path.
+struct TextHash
+{
+    size_t operator() (const juce::String& text) const noexcept { return text.hash(); }
+};
+
 // The index, as it was built last: the sounds, MIDI files and presets found, the folders they are in, and each one's search
 // key, in the same order. Shared, never changed: the next one is another. full: the walk stopped at Library::maxIndexed files.
 struct LibraryIndex
@@ -108,11 +117,13 @@ struct LibraryIndex
     // theirs holds, found without the disk (listChildren(): none for a folder outside them).
     juce::Array<juce::File> wholeRoots;
     juce::Array<juce::File> walkedRoots; // the roots there as it walked (whole or not): a folder in none wasn't there then
+    juce::Array<juce::File> rootsGiven;  // the library's roots as the walk began, there or not (Library::getRoots())
+    bool kept = false; // read from the index kept from the last run (or patched from one): its items made by another build
     struct Children
     {
         std::vector<size_t> folders, files;
     };
-    std::map<juce::String, Children> children;
+    std::unordered_map<juce::String, Children, TextHash> children;
     std::set<juce::String> loops; // folders the walk met inside themselves (a link to a folder it was in): nothing under them
 
     // When each folder was listed for it, by the walk or a patch, among every listing of the library's (Library::Read): a
@@ -125,7 +136,8 @@ struct LibraryIndex
 
     // A file or a folder by its full path, without the disk: none for one the index hasn't.
     std::optional<LibraryItem> find (const juce::String& path) const;
-    std::map<juce::String, std::pair<bool, size_t>> byPath; // makeChildren()'s: a folder (true) or a file, and its place
+    std::unordered_map<juce::String, std::pair<bool, size_t>, TextHash>
+        byPath; // makeChildren()'s: a folder (true) or a file, and its place
 
     // The same index with a folder's own files and folders as a listing read them now: those it held there and are gone,
     // with everything within those folders, taken away; the others put in or brought up to date, each with its search key
@@ -134,11 +146,27 @@ struct LibraryIndex
     std::shared_ptr<const LibraryIndex> withListing (const juce::File& folder, const std::vector<LibraryItem>& listed,
                                                      const juce::File& root, bool& hasNewFolders) const;
 
+    // A file Phazite wrote or took away, known by its path: its item as it is now (none: it isn't there), and the root it is
+    // in, which the library walks.
+    struct FileChange
+    {
+        juce::File file, root;
+        std::optional<LibraryItem> item;
+    };
+
+    // The same index with each file as a change has it: its entry replaced in its place, added in its folder's order among
+    // the files there (with the folders between the root and it that the index hasn't), or taken away; with its search key
+    // and its tags counted again. The roots walked stay as they were: a file put in doesn't make its root count as walked.
+    // None where the index has every file so already (the same size and time of change, or none to take away). More than
+    // Library::maxIndexed, it holds no root whole any more.
+    std::shared_ptr<const LibraryIndex> withFiles (const std::vector<FileChange>&) const;
+
     void addFile (LibraryItem, const juce::File& root);
     void addFolder (LibraryItem, const juce::File& root);
     void addFileWithKey (LibraryItem, SearchKey); // its search key made already
     void addFolderWithKey (LibraryItem, SearchKey);
-    void countTags (const LibraryItem&); // a file's, into soundTags, as addFile() does
+    void countTags (const LibraryItem&);   // a file's, into soundTags, as addFile() does
+    void uncountTags (const LibraryItem&); // the same taken away
 };
 
 // What a search found: the best, as many as it was asked for, and how many match in all; stopped, if it was cancelled
@@ -159,10 +187,12 @@ public:
     // the presets folder, in a folder for each device ("EQ"), containers and tracks; tests give one of their own, or none.
     // Phazite's own presets are in the factory presets' folder, a folder for each device with one for each kind of sound
     // in it ("Synth/Bass"), which nothing writes to. What the index reads of the sounds' files is kept in the facts file
-    // from one start to the next, so that it reads only what is new or changed (none in tests: it reads all of it each
-    // time).
+    // from one start to the next, so that it reads only what is new or changed, and the index itself beside it (KeptIndex),
+    // so that search finds what it held before the walk ends (neither in tests that give no facts file: all of it read
+    // each time). The first walk starts here. Tests: beforeWalkListing, as setBeforeWalkListing() sets it, from the first
+    // walk on.
     Library (EngineContext&, Settings&, juce::File factorySounds = {}, juce::File presets = {}, juce::File factoryPresets = {},
-             juce::File factsFile = {});
+             juce::File factsFile = {}, std::function<void (const juce::File&)> beforeWalkListing = nullptr);
     ~Library() override;
 
     // Documents/Phazite/Presets.
@@ -174,8 +204,12 @@ public:
     static juce::File getDefaultFactoryPresetsFolder();
     juce::File getFactoryPresetsFolder() const { return factoryPresetsFolder; }
 
-    // Indexes the presets again, after one was saved, and tells onIndexChanged.
-    void notePresetSaved() { reindex(); }
+    // A preset Phazite has written (a new one, or one saved over another), put into the index by its path without a walk:
+    // its header read and its entry added or replaced (taken away, if it isn't there), on a thread of its own, then
+    // onIndexChanged told; isIndexing() meanwhile. Nothing for a file outside the library's folders, which no walk finds
+    // either. A walk under way as it is saved takes it in too, where it listed the preset's folder before the save.
+    // Message thread.
+    void notePresetSaved (const juce::File&);
 
     // The devices that can be added changed (a plug-in scan found others, or lost some): onIndexChanged is told, so that what
     // lists them (search, the browser's devices and the presets of no device) lists them again. Nothing is read again.
@@ -378,12 +412,12 @@ public:
     // message thread each time it has been built.
     // A walk that was under way as the folders changed again, or as the library went, isn't waited for: it stops at its next
     // look between a folder's entries (it may be inside the system's call on a drive that doesn't answer, for tens of
-    // seconds), and what it found changes nothing.
+    // seconds), and what it found changes nothing. Indexing: a walk under way or wanted, or a preset told of not in yet.
     bool isIndexing() const;
     std::function<void()> onIndexChanged;
 
-    // How many walks are under way: the current one and those left to end by themselves, of every library (tests). Any
-    // thread.
+    // How many walks are under way: the current one and those left to end by themselves, of every library, and the kept
+    // index's reads beside them (tests). Any thread.
     static int getWalksUnderWay() noexcept { return walksUnderWay.load(); }
 
     // The index as it was built last: shared, never changed (the next one is another); and its files alone.
@@ -395,6 +429,57 @@ public:
 
     // Whether the index stopped at maxIndexed sounds, so that search misses some.
     bool isIndexFull() const;
+
+    //==============================================================================
+    // The index kept from one start to the next, in "Library index.bin" beside the facts file (none in tests that give no
+    // facts file): written whole or not at all (WholeFile.h) once a walk has ended without leaving a root out and its
+    // index differs from the one kept, and after a preset is put in (notePresetSaved()) once no other waits, while no walk
+    // is under way or wanted (whose end writes it) and the index's last walk left no root out; never on the message thread. A
+    // start reads it on a thread of its own beside the first walk, which doesn't wait for it, and search finds what it
+    // holds as soon as it is in, unless the walk was first; the walk lists every folder as before and makes every item by
+    // this build's rules (it takes none of the kept one's, which another build made), and what it finds takes its place.
+    // A file that doesn't read, or that was kept for other roots than the library's now, is none: the start is as if there
+    // were none.
+    //
+    // It holds each file in its finished form, so that reading it is a parse, not a making of items. In this order: the
+    // roots the library had (each a text); whether the walk stopped at maxIndexed; the roots walked and those walked whole
+    // (by their places among the roots); the folders met inside themselves, each by the root walked it is in and its path
+    // below it ("Drums/Kicks"); the texts that tags and presets' devices are (each once); the folders the files are in, each
+    // by its root and path, and whether search finds it (one of the index's folders); then the files, in the index's order
+    // (search ranks those it finds alike by it, the same before and after the walk where nothing changed): its folder (the
+    // roots walked first, then those folders, by their places), its name, its size and time of change, its kind (a sound, a
+    // MIDI file or a preset), what a preset's header says, its tags and its key, and the words of its name as search has
+    // them; then a 64-bit FNV-1a of every byte before it. Numbers little-endian; a count or a place of 32 bits, a text its
+    // length in 32 bits and its UTF-8. An item with a text longer than the reader takes is left out (the walk has it).
+    struct KeptIndex
+    {
+        juce::MemoryBlock bytes;
+        std::uint64_t checksum = 0;
+    };
+
+    static KeptIndex writeKeptIndex (const LibraryIndex&);
+
+    // The index a kept one holds (LibraryIndex::kept), or none: what it holds is trusted in nothing. Every count is held to
+    // the bytes left (and to twice limit), every text to 32 KiB of UTF-8, every root to those given, each path to one below
+    // its root and each name to one within its folder (no step out of either), every place of a folder or a text to those
+    // there, a key to the twelve roots and three modes; a file Phazite wouldn't index (not a sound, a MIDI file or a preset
+    // with its header, or of a kind its name doesn't have) and bytes past the checksum make it none, as does a checksum that
+    // differs. Any thread; no disk.
+    static std::shared_ptr<LibraryIndex> readKeptIndex (const void* data, size_t numBytes, const juce::Array<juce::File>& roots,
+                                                        const juce::StringArray& audioExtensions, int limit = maxIndexed);
+
+    // Where the walks and the kept index's reads spent their time since the last reset, in milliseconds, every library's
+    // together (the benchmarks): listing the folders; making the items (their tags, search keys and paths, with the presets'
+    // headers read where the index hasn't them); reading the sounds' loop data where the facts haven't them (and making
+    // those items again); making each index from its items and putting it in place; reading the kept index's file and
+    // making its index. Counted once a step, not once a file. Any thread.
+    struct TimeSpent
+    {
+        double listing = 0.0, items = 0.0, headers = 0.0, publishing = 0.0, kept = 0.0;
+    };
+
+    static TimeSpent getTimeSpent();
+    static void resetTimeSpent();
 
     static juce::StringArray getSoundTypes(); // the types getSoundTags() gives, then "Loop"
 
@@ -453,7 +538,7 @@ private:
 
     EngineContext& engine;
     Settings& settings;
-    const juce::File factorySounds, presetsFolder, factoryPresetsFolder, factsFile;
+    const juce::File factorySounds, presetsFolder, factoryPresetsFolder, factsFile, keptFile;
     juce::StringArray audioExtensions; // of the formats the engine reads, as ".wav"
 
     // What the index's walks (Indexer) share with the library, which a walk left behind keeps: the library while it is there,
@@ -477,16 +562,28 @@ private:
         bool leftBehind = false;
     };
 
+    //
+    // The kept index is read beside the first walk, on a thread of its own, and taken while no index is in yet (indexIn: one
+    // kept or walked) and that walk is the current one, under the lock; it is written under the facts file's lock, by a walk
+    // as it ends or after a preset was put in, unless what is written would be what it holds already (keptChecksum, guarded
+    // by that lock too).
     struct Walks
     {
         std::mutex lock;
         Library* library = nullptr;
         std::atomic<int> current { 0 };
         std::atomic<bool> running { false }; // a walk under way or wanted, for isIndexing()
-        bool wanted = false, again = false, skipped = false;
+        bool wanted = false, again = false, skipped = false, indexIn = false;
+        bool leftOut = false; // the walk whose index is in left a root out (one a walk left behind is stuck in)
         std::vector<std::shared_ptr<WalkState>> under;
         std::mutex factsFileLock;
+        std::uint64_t keptChecksum = 0;
     };
+
+    // The index as it is now written into the kept index's file, under the facts file's lock, unless the file holds it
+    // already or the library has gone; a write that shouldStop says should stop leaves the file as it was. Any thread but
+    // the message thread.
+    static void keepIndex (Walks&, const juce::File& keptFile, const std::function<bool()>& shouldStop);
 
     const std::shared_ptr<Walks> walks = std::make_shared<Walks>();
     static inline std::atomic<int> walksUnderWay { 0 };
@@ -703,6 +800,22 @@ private:
     std::atomic<bool> walkWanted { false };
     void patch (const Patch&, const Facts& fresh);
     std::shared_ptr<const LibraryIndex> withPatches (std::shared_ptr<const LibraryIndex>) const; // under patchLock
+
+    // The files Phazite wrote and told of (notePresetSaved()), each by its path with when it was told, among the listings
+    // (after it was written): kept as the folders' patches are, and put in again over a listing of their folder older than
+    // them (FilePatch::sequence beyond what the index's listing of its folder is), until the walk under way has published
+    // its last. Guarded by patchLock. The thread that reads their headers, and how many it has still to put in.
+    struct FilePatch
+    {
+        LibraryIndex::FileChange change;
+        std::int64_t sequence = 0;
+    };
+
+    std::map<juce::String, FilePatch> filePatches;
+    std::atomic<int> filesToPatch { 0 };
+    void patchFile (FilePatch);
+    std::shared_ptr<const LibraryIndex> withFilePatches (std::shared_ptr<const LibraryIndex>) const; // under patchLock
+    BackgroundJobs fileNotes { "Phazite library patch", 1, juce::Thread::Priority::normal };
 
     void deliverSearch() const;
 };

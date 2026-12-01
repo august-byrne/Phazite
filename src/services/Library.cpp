@@ -9,7 +9,10 @@
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <algorithm>
+#include <array>
+#include <cstring>
 #include <set>
+#include <unordered_map>
 #include <utility>
 
 namespace phazite
@@ -24,23 +27,28 @@ namespace
     // ("Kick01", "808Bass") and before a capital that follows a small letter ("DeepKick").
     juce::StringArray getTokens (const juce::String& name)
     {
+        // Each word cut out of the name whole, from where it starts to where it ends.
         juce::StringArray tokens;
-        juce::String token;
+        auto at = name.getCharPointer(), start = at;
+        auto inToken = false;
         juce::juce_wchar previous = 0;
 
-        const auto flush = [&tokens, &token]
+        const auto flush = [&tokens, &start, &inToken] (juce::String::CharPointerType end)
         {
-            if (token.isNotEmpty())
-                tokens.add (token.toLowerCase());
+            if (inToken)
+                tokens.add (juce::String (start, end).toLowerCase());
 
-            token.clear();
+            inToken = false;
         };
 
-        for (const auto c : name)
+        while (! at.isEmpty())
         {
+            const auto here = at;
+            const auto c = at.getAndAdvance();
+
             if (! juce::CharacterFunctions::isLetterOrDigit (c))
             {
-                flush();
+                flush (here);
             }
             else
             {
@@ -48,15 +56,19 @@ namespace
                                       || (juce::CharacterFunctions::isUpperCase (c) && juce::CharacterFunctions::isLowerCase (previous));
 
                 if (boundary && previous != 0)
-                    flush();
+                    flush (here);
 
-                token += c;
+                if (! inToken)
+                {
+                    start = here;
+                    inToken = true;
+                }
             }
 
             previous = juce::CharacterFunctions::isLetterOrDigit (c) ? c : 0;
         }
 
-        flush();
+        flush (at);
         return tokens;
     }
 
@@ -154,6 +166,46 @@ namespace
             { return std::any_of (words.begin(), words.end(), [&token] (const juce::String& w) { return matchesWord (token, w); }); });
     }
 
+    // What a word of a name or a folder's name matches, as hasWord() would find it: a bit for each of getTagWords() in its
+    // order, and getLoopWords(). Kept for each word met on the thread (a library's names repeat their words), and forgotten all
+    // at once past a number of them.
+    constexpr std::uint16_t loopBit = 1u << 15;
+
+    const juce::StringArray& getLoopWords()
+    {
+        static const juce::StringArray words { "loop", "break", "breakbeat", "groove" };
+        return words;
+    }
+
+    std::uint16_t getWordMatches (const juce::String& token)
+    {
+        // A word of digits alone (getTokens() splits digits from letters) is none of them: they are letters.
+        if (juce::CharacterFunctions::isDigit (token[0]))
+            return 0;
+
+        thread_local std::unordered_map<juce::String, std::uint16_t, TextHash> known;
+
+        if (const auto found = known.find (token); found != known.end())
+            return found->second;
+
+        if (known.size() > 100000)
+            known.clear();
+
+        std::uint16_t matches = 0;
+        const auto& families = getTagWords();
+        jassert (families.size() < 15);
+
+        for (size_t i = 0; i < families.size(); ++i)
+            if (hasWord (juce::StringArray (token), families[i].words))
+                matches = (std::uint16_t) (matches | (1u << i));
+
+        if (hasWord (juce::StringArray (token), getLoopWords()))
+            matches = (std::uint16_t) (matches | loopBit);
+
+        known.emplace (token, matches);
+        return matches;
+    }
+
     juce::StringArray getQueryWords (const juce::String& query)
     {
         auto words = juce::StringArray::fromTokens (query.toLowerCase(), " \t", "");
@@ -216,32 +268,77 @@ namespace
 
     // Whether a search should stop, asked so often as it goes through the items.
     constexpr size_t itemsBetweenStops = 4096;
+
+    // Where the walks and the kept index's reads spent their time (Library::getTimeSpent()), in the high-resolution clock's
+    // ticks: each step's added once it is over.
+    enum class Step
+    {
+        listing,
+        items,
+        headers,
+        publishing,
+        kept
+    };
+
+    std::array<std::atomic<juce::int64>, 5> timeSpent {};
+
+    juce::int64 now() noexcept
+    {
+        return juce::Time::getHighResolutionTicks();
+    }
+
+    void addTimeSpent (Step step, juce::int64 ticks) noexcept
+    {
+        timeSpent[(size_t) step] += ticks;
+    }
+
+    // A step timed from here to the end of the scope.
+    struct TimedStep
+    {
+        explicit TimedStep (Step s) noexcept
+            : step (s)
+        {
+        }
+
+        ~TimedStep() { addTimeSpent (step, now() - started); }
+
+        const Step step;
+        const juce::int64 started = now();
+
+        TimedStep (const TimedStep&) = delete;
+        TimedStep& operator= (const TimedStep&) = delete;
+    };
 } // namespace
 
-//==============================================================================
-SearchKey makeSearchKey (const LibraryItem& item, const juce::File& root)
+Library::TimeSpent Library::getTimeSpent()
 {
-    SearchKey key;
-    key.name = toLowerText (item.name);
+    const auto milliseconds = [] (Step step)
+    { return juce::Time::highResolutionTicksToSeconds (timeSpent[(size_t) step].load()) * 1000.0; };
 
-    for (const auto& token : getTokens (item.name))
-        key.words += " " + token.toStdString(); // lowercase already
-
-    key.text = key.name + " " + toLowerText (item.tags.joinIntoString (" "));
-
-    // The folders between the root and it, by their names: "Pack 1/Drums/Kicks" as "pack 1 drums kicks".
-    if (root != juce::File() && item.file != juce::File())
-        if (const auto parent = item.file.getParentDirectory(); parent.isAChildOf (root))
-            key.folders = toLowerText (parent.getRelativePathFrom (root).replaceCharacters ("\\/", "  "));
-
-    return key;
+    return { milliseconds (Step::listing), milliseconds (Step::items), milliseconds (Step::headers), milliseconds (Step::publishing),
+             milliseconds (Step::kept) };
 }
 
+void Library::resetTimeSpent()
+{
+    for (auto& each : timeSpent)
+        each = 0;
+}
+
+//==============================================================================
 void LibraryIndex::countTags (const LibraryItem& item)
 {
     if (item.kind == LibraryItem::Kind::sound || item.kind == LibraryItem::Kind::midi)
         for (const auto& tag : item.tags)
             ++soundTags[tag];
+}
+
+void LibraryIndex::uncountTags (const LibraryItem& item)
+{
+    if (item.kind == LibraryItem::Kind::sound || item.kind == LibraryItem::Kind::midi)
+        for (const auto& tag : item.tags)
+            if (const auto found = soundTags.find (tag); found != soundTags.end() && --found->second <= 0)
+                soundTags.erase (found);
 }
 
 void LibraryIndex::addFile (LibraryItem item, const juce::File& root)
@@ -276,6 +373,8 @@ void LibraryIndex::makeChildren()
 {
     children.clear();
     byPath.clear();
+    byPath.reserve (folders.size() + files.size());
+    children.reserve (folders.size() + 1);
 
     for (size_t i = 0; i < folders.size(); ++i)
         if (byPath.emplace (folders[i].file.getFullPathName(), std::pair { true, i }).second)
@@ -362,6 +461,8 @@ std::shared_ptr<const LibraryIndex> LibraryIndex::withListing (const juce::File&
     made->full = full;
     made->wholeRoots = wholeRoots;
     made->walkedRoots = walkedRoots;
+    made->rootsGiven = rootsGiven;
+    made->kept = kept;
     made->loops = loops;
     made->listedAt = listedAt;
     hasNewFolders = false;
@@ -389,6 +490,123 @@ std::shared_ptr<const LibraryIndex> LibraryIndex::withListing (const juce::File&
     }
 
     // Past what the index holds, no root is whole any more: what isn't in it may be on the disk.
+    if ((int) made->files.size() > Library::maxIndexed)
+    {
+        made->full = true;
+        made->wholeRoots.clear();
+    }
+
+    made->makeChildren();
+    return made;
+}
+
+std::shared_ptr<const LibraryIndex> LibraryIndex::withFiles (const std::vector<FileChange>& changes) const
+{
+    // The changes the index hasn't yet, by path, the newest of each path's.
+    std::map<juce::String, const FileChange*> needed;
+
+    for (const auto& change : changes)
+    {
+        const auto path = change.file.getFullPathName();
+        const auto held = byPath.find (path);
+        const auto* heldFile = held != byPath.end() && ! held->second.first ? &files[held->second.second] : nullptr;
+
+        if (change.item.has_value()
+                ? heldFile == nullptr || heldFile->size != change.item->size || heldFile->modified != change.item->modified
+                : heldFile != nullptr)
+            needed[path] = &change;
+        else
+            needed.erase (path);
+    }
+
+    if (needed.empty())
+        return nullptr;
+
+    auto made = std::make_shared<LibraryIndex>();
+    made->full = full;
+    made->wholeRoots = wholeRoots;
+    made->walkedRoots = walkedRoots;
+    made->rootsGiven = rootsGiven;
+    made->kept = kept;
+    made->loops = loops;
+    made->listedAt = listedAt;
+    made->soundTags = soundTags;
+    made->folders = folders;
+    made->folderKeys = folderKeys;
+
+    // The folders between the root and each file added that the index hasn't, from the root down; and its place among the
+    // files: before the first of its folder's that comes after it, else after the last of them, else at the end.
+    std::set<juce::String> foldersAdded;
+    std::multimap<size_t, const FileChange*> addedAt;
+
+    for (const auto& [path, change] : needed)
+    {
+        if (! change->item.has_value())
+            continue;
+
+        juce::Array<juce::File> missing;
+
+        for (auto folder = change->file.getParentDirectory(); folder.isAChildOf (change->root); folder = folder.getParentDirectory())
+            if (! byPath.count (folder.getFullPathName()) && ! foldersAdded.count (folder.getFullPathName()))
+                missing.insert (0, folder);
+
+        for (const auto& folder : missing)
+        {
+            LibraryItem item;
+            item.kind = LibraryItem::Kind::folder;
+            item.name = folder.getFileName();
+            item.file = folder;
+            made->addFolder (std::move (item), change->root);
+            foldersAdded.insert (folder.getFullPathName());
+        }
+
+        if (const auto held = byPath.find (path); held != byPath.end() && ! held->second.first)
+            continue; // replaced in its place
+
+        auto place = files.size();
+
+        if (const auto siblings = children.find (change->file.getParentDirectory().getFullPathName()); siblings != children.end())
+        {
+            const auto& inOrder = siblings->second.files;
+            const auto after = std::find_if (inOrder.begin(), inOrder.end(),
+                                             [this, &change] (size_t i) { return isListedBefore (*change->item, files[i]); });
+
+            if (after != inOrder.end())
+                place = *after;
+            else if (! inOrder.empty())
+                place = *std::max_element (inOrder.begin(), inOrder.end()) + 1;
+        }
+
+        addedAt.emplace (place, change);
+    }
+
+    const auto addNew = [&made] (const FileChange& change) { made->addFile (*change.item, change.root); };
+
+    made->files.reserve (files.size() + addedAt.size());
+    made->fileKeys.reserve (files.size() + addedAt.size());
+
+    for (size_t i = 0; i <= files.size(); ++i)
+    {
+        for (auto [from, to] = addedAt.equal_range (i); from != to; ++from)
+            addNew (*from->second);
+
+        if (i == files.size())
+            break;
+
+        if (const auto change = needed.find (files[i].file.getFullPathName()); change != needed.end())
+        {
+            made->uncountTags (files[i]);
+
+            if (change->second->item.has_value())
+                addNew (*change->second);
+
+            continue;
+        }
+
+        made->files.push_back (files[i]);
+        made->fileKeys.push_back (fileKeys[i]);
+    }
+
     if ((int) made->files.size() > Library::maxIndexed)
     {
         made->full = true;
@@ -439,35 +657,95 @@ namespace
         std::optional<SoundKey> key;
     };
 
+    // What the words of a set of names match together (getWordMatches()), and whether one of them is "808".
+    struct WordMatches
+    {
+        std::uint16_t matches = 0;
+        bool has808 = false;
+
+        void add (const juce::StringArray& tokens)
+        {
+            for (const auto& token : tokens)
+            {
+                matches = (std::uint16_t) (matches | getWordMatches (token));
+                has808 = has808 || token == "808";
+            }
+        }
+    };
+
+    // What the folders between a root and a folder in it give the sounds in it: their words' matches, the key of the nearest
+    // of them whose name has one with minor or major, and their names as search finds them ("pack 1 drums kicks"). The same
+    // for every sound of the folder: kept for each folder met on the thread, and forgotten all at once past a number of them.
+    struct FolderWords
+    {
+        WordMatches words;
+        std::optional<SoundKey> key;
+        std::string searched;
+    };
+
+    struct FolderInRoot
+    {
+        juce::String folder, root;
+        bool operator== (const FolderInRoot&) const = default;
+    };
+
+    struct FolderInRootHash
+    {
+        size_t operator() (const FolderInRoot& each) const noexcept { return each.folder.hash() * 31u + each.root.hash(); }
+    };
+
+    const FolderWords& getFolderWords (const juce::File& folder, const juce::File& root)
+    {
+        thread_local std::unordered_map<FolderInRoot, FolderWords, FolderInRootHash> known;
+        FolderInRoot place { folder.getFullPathName(), root.getFullPathName() };
+
+        if (const auto found = known.find (place); found != known.end())
+            return found->second;
+
+        if (known.size() > 20000)
+            known.clear();
+
+        FolderWords made;
+
+        for (auto each = folder; each.isAChildOf (root); each = each.getParentDirectory())
+        {
+            made.words.add (joinTagWords (getTokens (each.getFileName())));
+
+            if (! made.key.has_value())
+                made.key = getKeyFromName (each.getFileName(), false);
+        }
+
+        if (root != juce::File() && folder.isAChildOf (root))
+            made.searched = toLowerText (folder.getRelativePathFrom (root).replaceCharacters ("\\/", "  "));
+
+        return known.emplace (std::move (place), std::move (made)).first->second;
+    }
+
     SoundDescription describeSound (const juce::File& file, const juce::File& root, const SoundFacts* facts)
     {
         // The words of the name, and of the folders' names between the root and the file.
         const auto name = file.getFileNameWithoutExtension();
-        auto tokens = joinTagWords (getTokens (name));
-        juce::Array<juce::File> folders; // the nearest first
-
-        for (auto folder = file.getParentDirectory(); folder.isAChildOf (root); folder = folder.getParentDirectory())
-        {
-            tokens.addArray (joinTagWords (getTokens (folder.getFileName())));
-            folders.add (folder);
-        }
+        const auto& folder = getFolderWords (file.getParentDirectory(), root);
+        auto words = folder.words;
+        words.add (joinTagWords (getTokens (name)));
 
         SoundDescription description;
         auto& tags = description.tags;
+        const auto& families = getTagWords();
 
-        for (const auto& tagWords : getTagWords())
+        for (size_t i = 0; i < families.size(); ++i)
         {
             // "808" alone is the 808's bass drum, played as a bass; "808 Clap" is a clap.
-            const auto is808Bass = juce::String (tagWords.tag) == "Bass" && tags.isEmpty() && tokens.contains ("808");
+            const auto is808Bass = juce::String (families[i].tag) == "Bass" && tags.isEmpty() && words.has808;
 
-            if (is808Bass || hasWord (tokens, tagWords.words))
-                tags.add (tagWords.tag);
+            if (is808Bass || (words.matches & (1u << i)) != 0)
+                tags.add (families[i].tag);
         }
 
         // A riser made for 4 bars at 128 BPM is still a one-shot. Loop data say what the sound is, and its tempo where its
         // name doesn't.
         auto tempo = getTempoFromName (name);
-        auto isLoop = hasWord (tokens, { "loop", "break", "breakbeat", "groove" }) || (tempo.has_value() && ! tags.contains ("FX"));
+        auto isLoop = (words.matches & loopBit) != 0 || (tempo.has_value() && ! tags.contains ("FX"));
 
         if (facts != nullptr && facts->loopData == AudioFileInfo::LoopData::loop)
         {
@@ -490,8 +768,8 @@ namespace
         // Its key: its name's, a folder's with minor or major, or its loop data's.
         description.key = getKeyFromName (name);
 
-        for (int i = 0; i < folders.size() && ! description.key.has_value(); ++i)
-            description.key = getKeyFromName (folders[i].getFileName(), false);
+        if (! description.key.has_value())
+            description.key = folder.key;
 
         if (! description.key.has_value() && facts != nullptr)
             description.key = facts->key;
@@ -581,6 +859,187 @@ namespace
     }
 
     //==============================================================================
+    // The kept index's file (Library::writeKeptIndex()): what it starts with, the longest text it holds, the most a start reads
+    // of it, and its checksum, 64-bit FNV-1a.
+    constexpr char keptTag[] = { 'P', 'h', 'a', 'z', 'I', 'n', 'd', 'x' };
+    constexpr size_t maxKeptText = 32 * 1024;
+    constexpr juce::int64 maxKeptBytes = (juce::int64) Library::maxIndexed * 4 * 1024;
+    constexpr int maxKeptTags = 64; // a file's: it has a dozen at most
+
+    std::uint64_t hashKept (const void* data, size_t numBytes)
+    {
+        auto hash = (std::uint64_t) 14695981039346656037ull;
+
+        for (size_t i = 0; i < numBytes; ++i)
+            hash = (hash ^ static_cast<const std::uint8_t*> (data)[i]) * (std::uint64_t) 1099511628211ull;
+
+        return hash;
+    }
+
+    // What a kept index's bytes are read with: each read within the bytes left, or the whole read failed from then on.
+    class KeptReader
+    {
+    public:
+        KeptReader (const void* data, size_t numBytes)
+            : start (static_cast<const char*> (data)),
+              size (numBytes)
+        {
+        }
+
+        bool isOk() const noexcept { return ok; }
+        size_t getLeft() const noexcept { return ok ? size - at : 0; }
+
+        bool skip (const void* expected, size_t numBytes)
+        {
+            if (getLeft() < numBytes || std::memcmp (start + at, expected, numBytes) != 0)
+                return fail();
+
+            at += numBytes;
+            return true;
+        }
+
+        std::uint32_t readNumber32()
+        {
+            if (getLeft() < 4)
+            {
+                fail();
+                return 0;
+            }
+
+            const auto value = juce::ByteOrder::littleEndianInt (start + at);
+            at += 4;
+            return value;
+        }
+
+        juce::int64 readNumber64()
+        {
+            if (getLeft() < 8)
+            {
+                fail();
+                return 0;
+            }
+
+            const auto value = (juce::int64) juce::ByteOrder::littleEndianInt64 (start + at);
+            at += 8;
+            return value;
+        }
+
+        // A byte of 0 to most.
+        int readByte (int most)
+        {
+            const auto value = getLeft() >= 1 ? (int) (std::uint8_t) start[at++] : most + 1;
+
+            if (value > most)
+            {
+                fail();
+                return 0;
+            }
+
+            return value;
+        }
+
+        // A count of what follows, each at least so many bytes: none more than the bytes left hold, nor than most.
+        size_t readCount (size_t leastBytesEach, size_t most)
+        {
+            const auto count = (size_t) readNumber32();
+
+            if (count > most || count > getLeft() / leastBytesEach)
+            {
+                fail();
+                return 0;
+            }
+
+            return count;
+        }
+
+        juce::String readText()
+        {
+            const auto length = readTextLength();
+            const auto text = isOk() ? juce::String::fromUTF8 (start + at, (int) length) : juce::String();
+            at += length;
+            return text;
+        }
+
+        // The same as its UTF-8.
+        std::string readUtf8()
+        {
+            const auto length = readTextLength();
+            std::string text (start + at, length);
+            at += length;
+            return text;
+        }
+
+        // A text's length, once its bytes are known to be there and to be UTF-8 without a zero; none if not.
+        size_t readTextLength()
+        {
+            const auto length = (size_t) readNumber32();
+
+            if (! isOk() || length > maxKeptText || length > getLeft() || std::memchr (start + at, 0, length) != nullptr
+                || ! juce::CharPointer_UTF8::isValidString (start + at, (int) length))
+            {
+                fail();
+                return 0;
+            }
+
+            return length;
+        }
+
+        bool fail() noexcept
+        {
+            ok = false;
+            return false;
+        }
+
+    private:
+        const char* const start;
+        const size_t size;
+        size_t at = 0;
+        bool ok = true;
+    };
+
+    // A file's or a folder's name within its folder: not empty, not "." or "..", and no slash (on Windows no backslash or
+    // colon either), so that it names something within the folder.
+    bool isNameInFolder (const juce::String& name)
+    {
+#if JUCE_WINDOWS
+        if (name.containsAnyOf ("\\:"))
+            return false;
+#endif
+
+        return name.isNotEmpty() && name != "." && name != ".." && ! name.containsChar ('/');
+    }
+
+    // A path below a root as the kept index has it: steps between slashes, each a name within its folder, so that the file
+    // it names is within the root.
+    bool isPathBelowRoot (const juce::String& path)
+    {
+        if (path.isEmpty() || path.startsWithChar ('/') || path.endsWithChar ('/') || path.contains ("//"))
+            return false;
+
+        for (const auto& step : juce::StringArray::fromTokens (path, "/", ""))
+            if (! isNameInFolder (step))
+                return false;
+
+        return true;
+    }
+
+    //==============================================================================
+    // A preset's item from what was read of it, as makeItemOf() makes it.
+    LibraryItem makePresetItem (const juce::File& file, PresetInfo info)
+    {
+        LibraryItem item;
+        item.kind = LibraryItem::Kind::preset;
+        item.file = file;
+        item.name = file.getFileNameWithoutExtension();
+        item.preset = std::move (info);
+        item.tags.add ("Preset");
+        item.tags.add (item.preset->kind == PresetKind::track       ? juce::String ("Track")
+                       : item.preset->kind == PresetKind::container ? juce::String ("Container")
+                                                                    : item.preset->device);
+        return item;
+    }
+
+    //==============================================================================
     // The SHA-256 of a file's first 64 KiB: with its size, what a set knows it by.
     juce::String readStart (const juce::File& file)
     {
@@ -596,6 +1055,23 @@ namespace
 } // namespace
 
 //==============================================================================
+SearchKey makeSearchKey (const LibraryItem& item, const juce::File& root)
+{
+    SearchKey key;
+    key.name = toLowerText (item.name);
+
+    for (const auto& token : getTokens (item.name))
+        key.words += " " + token.toStdString(); // lowercase already
+
+    key.text = key.name + " " + toLowerText (item.tags.joinIntoString (" "));
+
+    // The folders between the root and it, by their names: "Pack 1/Drums/Kicks" as "pack 1 drums kicks".
+    if (root != juce::File() && item.file != juce::File())
+        key.folders = getFolderWords (item.file.getParentDirectory(), root).searched;
+
+    return key;
+}
+
 juce::StringArray getSoundTags (const juce::File& file, const juce::File& root, const SoundFacts* facts)
 {
     return describeSound (file, root, facts).tags;
@@ -646,7 +1122,8 @@ struct Library::Indexer
           skip (std::move (rootsToSkip)),
           members (library.getAllMembers()),
           audioExtensions (library.audioExtensions),
-          factsFile (library.factsFile)
+          factsFile (library.factsFile),
+          keptFile (library.keptFile)
     {
     }
 
@@ -730,7 +1207,7 @@ struct Library::Indexer
 
                 walk (file, root, inside, files);
             }
-            else if (isSoundFile (file) || isMidiFile (file) || isPreset (file))
+            else if (isSoundFile (file) || isMidiFile (file) || isPresetFile (file)) // a preset's header read once all are listed
                 files.push_back ({ file, root, entry.getFileSize(), entry.getModificationTime().toMilliseconds() });
         }
 
@@ -764,67 +1241,123 @@ struct Library::Indexer
 
         std::vector<Found> files;
 
-        for (const auto& root : roots)
         {
-            enter (root);
-            std::vector<juce::uint64> inside;
-            walk (root, root, inside, files);
+            const TimedStep timed (Step::listing);
+
+            for (const auto& root : roots)
+            {
+                enter (root);
+                std::vector<juce::uint64> inside;
+                walk (root, root, inside, files);
+            }
         }
 
         if (shouldStop())
             return;
 
-        // What was read of the files before, by the last index or, at first, from one start to the next.
+        // What was read of the files before, by the last index (or the one kept from the last start) and the facts, or, at
+        // first, from the facts kept from one start to the next.
         std::map<juce::String, SoundFacts> known;
+        std::shared_ptr<const LibraryIndex> held;
 
         {
-            const std::scoped_lock held (walks->lock);
+            const std::scoped_lock lock (walks->lock);
 
             if (walks->library == nullptr || shouldStop())
                 return;
 
-            const juce::ScopedLock lock (walks->library->indexLock);
+            const juce::ScopedLock indexHeld (walks->library->indexLock);
             known = *walks->library->facts;
+            held = walks->library->index;
         }
 
         if (known.empty() && factsFile.existsAsFile())
             known = readFactsFile (factsFile);
 
-        // First from their names, with what was read of them before, as it was read.
+        // First from their names, with what was read of them before, as it was read; a preset with what its header says, read
+        // where the index hasn't it as it is (a file that isn't a preset Phazite reads is left out). A file the index held has
+        // as it is now (its size and time of change, and the roots it was made in) keeps its item and search key: its tags
+        // come from its path below its root and the loop data known of it, which are the same. Not one a kept index holds,
+        // which another build made: the first walk of a run makes every item by this build's rules.
         std::map<juce::String, SoundFacts> read;
         std::vector<size_t> unread;
         std::vector<LibraryItem> items;
+        std::vector<SearchKey> keys;
+        std::vector<Found> indexed;
         items.reserve (files.size());
+        keys.reserve (files.size());
+        indexed.reserve (files.size());
+        full = (int) files.size() >= maxIndexed;
+        const auto sameRoots =
+            held->rootsGiven == rootsGiven && held->walkedRoots.size() == roots.size()
+            && std::all_of (roots.begin(), roots.end(), [&held] (const juce::File& root) { return held->walkedRoots.contains (root); });
 
-        for (size_t i = 0; i < files.size(); ++i)
+        const auto itemsStarted = now();
+
+        for (const auto& found : files)
         {
             if (shouldStop())
                 return; // nothing waits for it: it ends soon, as the program may be ending
 
-            const auto& found = files[i];
-            const SoundFacts* fact = nullptr;
+            const auto path = found.file.getFullPathName();
+            const auto before = held->byPath.find (path);
+            const auto heldAt =
+                before != held->byPath.end() && ! before->second.first ? std::optional<size_t> (before->second.second) : std::nullopt;
+            const auto isHeld = ! held->kept && heldAt.has_value() && held->files[*heldAt].size == found.size
+                                && held->files[*heldAt].modified == found.modified;
 
-            if (mayHaveLoopData (found.file))
+            if (isPresetFile (found.file))
             {
-                const auto path = found.file.getFullPathName();
+                auto preset = isHeld ? held->files[*heldAt].preset : std::nullopt;
 
-                if (const auto k = known.find (path);
-                    k != known.end() && k->second.size == found.size && k->second.modified == found.modified)
+                if (! preset.has_value())
+                    preset = readPresetInfo (found.file);
+
+                if (! preset.has_value())
+                    continue;
+
+                items.push_back (makePresetItem (found.file, std::move (*preset)));
+                keys.push_back (makeSearchKey (items.back(), found.root));
+            }
+            else
+            {
+                const SoundFacts* fact = nullptr;
+                auto factKnown = ! mayHaveLoopData (found.file);
+
+                if (! factKnown)
                 {
-                    auto& kept = read[path];
-                    kept = k->second;
-                    fact = &kept;
+                    if (const auto k = known.find (path);
+                        k != known.end() && k->second.size == found.size && k->second.modified == found.modified)
+                    {
+                        auto& kept = read[path];
+                        kept = k->second;
+                        fact = &kept;
+                        factKnown = true;
+                    }
+                    else
+                    {
+                        unread.push_back (items.size());
+                    }
+                }
+
+                if (isHeld && factKnown && sameRoots)
+                {
+                    items.push_back (held->files[*heldAt]);
+                    keys.push_back (held->fileKeys[*heldAt]);
                 }
                 else
                 {
-                    unread.push_back (i);
+                    items.push_back (makeItemOf (found.file, found.root, fact, true));
+                    keys.push_back (makeSearchKey (items.back(), found.root));
                 }
             }
 
-            items.push_back (makeItemOf (found.file, found.root, fact, true));
             items.back().size = found.size;
             items.back().modified = found.modified;
+            indexed.push_back (found);
         }
+
+        files = std::move (indexed);
 
         // The folders, and the search keys of both, made here once rather than at each key typed (known bug 128).
         for (const auto& found : folders)
@@ -837,15 +1370,17 @@ struct Library::Indexer
             folderKeys.push_back (makeSearchKey (folderItems.back(), found.root));
         }
 
-        full = (int) files.size() >= maxIndexed;
+        addTimeSpent (Step::items, now() - itemsStarted);
 
-        if (! publish (files, items, read, unread.empty()))
+        if (! publish (items, keys, read, unread.empty()))
             return;
 
         // The members of the sets that went since, looked for among the files found.
         findMovedMembers (files);
 
         // Then again with the loop data of the WAV and AIFF files not read before.
+        const auto headersStarted = now();
+
         for (const auto i : unread)
         {
             if (shouldStop())
@@ -857,9 +1392,12 @@ struct Library::Indexer
             items[i] = makeItemOf (found.file, found.root, &fact, true);
             items[i].size = found.size;
             items[i].modified = found.modified;
+            keys[i] = makeSearchKey (items[i], found.root);
         }
 
-        if (! unread.empty() && ! publish (files, items, read, true))
+        addTimeSpent (Step::headers, now() - headersStarted);
+
+        if (! unread.empty() && ! publish (items, keys, read, true))
             return;
 
         // Kept for the next start, when anything changed: by one walk at a time, and by none once its library has gone (whose
@@ -871,25 +1409,93 @@ struct Library::Indexer
             if (! shouldStop())
                 writeFactsFile (factsFile, read);
         }
+
+        // And the index, unless a root was left out (one a walk left behind is stuck in): the next start's walk finds it.
+        if (keptFile != juce::File() && skip.empty())
+            keepIndex (*walks, keptFile, [this] { return shouldStop(); });
+    }
+
+    // The index kept from the last start, read on a thread of its own beside this walk, which doesn't wait for it, and taken
+    // while no index is in yet (the walk hasn't published) and this walk is still the current one: for the roots the library
+    // had as it started, or none. With the facts kept beside it, whose loop data its sounds' tags take, as the walk's will.
+    // It touches only what doesn't change once the walk is made, and what the walks share under their locks.
+    void takeKeptIndex() const
+    {
+        const auto isReplaced = [this] { return walks->current.load() != number; };
+
+        if (keptFile == juce::File() || ! keptFile.existsAsFile() || keptFile.getSize() > maxKeptBytes)
+            return;
+
+        {
+            const std::scoped_lock held (walks->lock);
+
+            if (walks->library == nullptr || isReplaced() || walks->indexIn)
+                return;
+        }
+
+        juce::MemoryBlock bytes;
+        std::map<juce::String, SoundFacts> known;
+        std::shared_ptr<LibraryIndex> kept;
+
+        {
+            const TimedStep timed (Step::kept); // the facts file's read with it
+
+            if (! keptFile.loadFileAsData (bytes))
+                return;
+
+            if (factsFile.existsAsFile())
+                known = readFactsFile (factsFile);
+
+            kept = readKeptIndex (bytes.getData(), bytes.getSize(), rootsGiven, audioExtensions);
+        }
+
+        if (kept == nullptr || isReplaced())
+            return; // written anew once the walk ends
+
+        {
+            // What the file holds, unless a preset put in since has written it again.
+            const std::scoped_lock writing (walks->factsFileLock);
+
+            if (walks->keptChecksum == 0)
+                walks->keptChecksum = juce::ByteOrder::littleEndianInt64 (static_cast<const char*> (bytes.getData()) + bytes.getSize() - 8);
+        }
+
+        const std::scoped_lock held (walks->lock);
+        auto* owner = walks->library;
+
+        if (owner == nullptr || isReplaced() || walks->indexIn)
+            return;
+
+        walks->indexIn = true;
+        const std::scoped_lock patching (owner->patchLock);
+        auto built = owner->withFilePatches (owner->withPatches (std::move (kept)));
+
+        {
+            const juce::ScopedLock lock (owner->indexLock);
+            owner->index = std::move (built);
+
+            if (owner->facts->empty())
+                owner->facts = std::make_shared<const Facts> (known);
+        }
+
+        owner->triggerAsyncUpdate();
     }
 
     // The index made of what the walk found takes the library's index's place; false, changing nothing, where the walk isn't
     // the current one any more or the library went.
-    bool publish (const std::vector<Found>& files, const std::vector<LibraryItem>& items, const std::map<juce::String, SoundFacts>& read,
+    bool publish (const std::vector<LibraryItem>& items, const std::vector<SearchKey>& keys, const std::map<juce::String, SoundFacts>& read,
                   bool last)
     {
         if (shouldStop())
             return false;
 
+        const TimedStep timed (Step::publishing);
         auto made = std::make_shared<LibraryIndex>();
         made->files = items;
-        made->fileKeys.reserve (items.size());
+        made->fileKeys = keys;
 
-        for (size_t i = 0; i < items.size(); ++i)
-        {
-            made->fileKeys.push_back (makeSearchKey (items[i], files[i].root));
-            made->countTags (items[i]);
-        }
+        for (const auto& item : items)
+            made->countTags (item);
 
         made->folders = folderItems;
         made->folderKeys = folderKeys;
@@ -900,24 +1506,30 @@ struct Library::Indexer
             made->wholeRoots = roots;
 
         made->walkedRoots = roots;
+        made->rootsGiven = rootsGiven;
         made->loops = loops;
         made->listedAt = listedAt;
         made->makeChildren();
 
-        // With each folder patched after this walk listed it (changed outside, read again since), made again on it: one patch
-        // at a time, none between this and its taking the index's place. Once the walk's last is in, the patches it took in
-        // (or listed after) are forgotten.
+        // With each folder patched after this walk listed it (changed outside, read again since), and each file Phazite wrote
+        // after it listed the file's folder, made again on it: one patch at a time, none between this and its taking the
+        // index's place. Once the walk's last is in, the patches it took in (or listed after) are forgotten.
         const std::scoped_lock held (walks->lock);
         auto* owner = walks->library;
 
         if (owner == nullptr || shouldStop())
             return false;
 
+        walks->indexIn = true;
+        walks->leftOut = ! skip.empty();
         const std::scoped_lock patching (owner->patchLock);
-        auto built = owner->withPatches (std::move (made));
+        auto built = owner->withFilePatches (owner->withPatches (std::move (made)));
 
         if (last)
+        {
             owner->patches.clear();
+            owner->filePatches.clear();
+        }
 
         {
             const juce::ScopedLock lock (owner->indexLock);
@@ -1033,7 +1645,7 @@ struct Library::Indexer
     juce::Array<juce::File> roots;            // those walked
     const std::vector<Member> members;        // of the sets, as they were when the index started
     const juce::StringArray audioExtensions;  // of the formats the engine reads
-    const juce::File factsFile;
+    const juce::File factsFile, keptFile;
     std::vector<Found> folders; // as the walk found them
     std::vector<LibraryItem> folderItems;
     std::vector<SearchKey> folderKeys;
@@ -1041,13 +1653,15 @@ struct Library::Indexer
 };
 
 //==============================================================================
-Library::Library (EngineContext& e, Settings& s, juce::File factory, juce::File presets, juce::File factoryPresets, juce::File factsToKeep)
+Library::Library (EngineContext& e, Settings& s, juce::File factory, juce::File presets, juce::File factoryPresets, juce::File factsToKeep,
+                  std::function<void (const juce::File&)> beforeWalkListing)
     : engine (e),
       settings (s),
       factorySounds (std::move (factory)),
       presetsFolder (std::move (presets)),
       factoryPresetsFolder (std::move (factoryPresets)),
       factsFile (std::move (factsToKeep)),
+      keptFile (factsFile != juce::File() ? factsFile.getSiblingFile ("Library index.bin") : juce::File()),
       audioExtensions (engine.getAudioFileExtensions()), // which the index can check on its own thread
       index (std::make_shared<const LibraryIndex>())
 {
@@ -1055,12 +1669,15 @@ Library::Library (EngineContext& e, Settings& s, juce::File factory, juce::File 
     listingsShared->formats.registerBasicFormats(); // the listings' own: a read left behind needs nothing of the program's
     walks->library = this;
     readSets();
+
+    listingsShared->beforeWalk = std::move (beforeWalkListing); // before the first walk can ask for it
     reindex();
 }
 
 Library::~Library()
 {
     stuckCheck.stopTimer();
+    fileNotes.removeAll (true); // a preset's header, read where it was just written
 
     // The walk under way: told to stop, and left to end by itself, nothing of the library's touched from now on (it waits here
     // only for what it does under the walks' lock: memory work); and its facts file, if it is writing it, written to the end
@@ -1255,6 +1872,456 @@ LibraryItem Library::makeItemOf (const juce::File& file, const juce::File& root,
     item.tags = std::move (description.tags);
     item.key = description.key;
     return item;
+}
+
+Library::KeptIndex Library::writeKeptIndex (const LibraryIndex& index)
+{
+    juce::MemoryOutputStream out;
+    const auto writeCount = [&out] (size_t count) { out.writeInt ((int) (std::uint32_t) count); };
+
+    const auto writeBytes = [&out, &writeCount] (const char* bytes, size_t count)
+    {
+        writeCount (count);
+        out.write (bytes, count);
+    };
+
+    const auto writeText = [&writeBytes] (const juce::String& text) { writeBytes (text.toRawUTF8(), text.getNumBytesAsUTF8()); };
+    const auto placeOf = [&index] (const juce::File& root) { return (size_t) index.rootsGiven.indexOf (root); };
+
+    out.write (keptTag, sizeof (keptTag));
+    writeCount ((size_t) index.rootsGiven.size());
+
+    for (const auto& root : index.rootsGiven)
+        writeText (root.getFullPathName());
+
+    out.writeByte ((char) (index.full ? 1 : 0));
+
+    // The roots walked, each by its place among those given, and the start of the paths within each.
+    juce::Array<juce::File> walked;
+    juce::StringArray starts;
+
+    for (const auto& root : index.walkedRoots)
+    {
+        if (root != juce::File() && index.rootsGiven.contains (root) && ! walked.contains (root))
+        {
+            walked.add (root);
+            starts.add (root.getFullPathName().endsWithChar (juce::File::getSeparatorChar())
+                            ? root.getFullPathName()
+                            : root.getFullPathName() + juce::File::getSeparatorString());
+        }
+    }
+
+    writeCount ((size_t) walked.size());
+
+    for (const auto& root : walked)
+        writeCount (placeOf (root));
+
+    juce::Array<juce::File> whole;
+
+    for (const auto& root : index.wholeRoots)
+        if (walked.contains (root))
+            whole.addIfNotAlreadyThere (root);
+
+    writeCount ((size_t) whole.size());
+
+    for (const auto& root : whole)
+        writeCount (placeOf (root));
+
+    // A path by the root walked it is in and its steps below it, with slashes; none for a path within no root walked.
+    const auto findPlace = [&starts] (const juce::String& path) -> std::optional<std::pair<size_t, juce::String>>
+    {
+        for (int i = 0; i < starts.size(); ++i)
+        {
+            if (path.startsWith (starts[i]) && path.length() > starts[i].length())
+            {
+#if JUCE_WINDOWS
+                return std::pair { (size_t) i, path.substring (starts[i].length()).replaceCharacter ('\\', '/') };
+#else
+                return std::pair { (size_t) i, path.substring (starts[i].length()) };
+#endif
+            }
+        }
+
+        return std::nullopt;
+    };
+
+    // The folders met inside themselves.
+    std::vector<std::pair<size_t, juce::String>> loops;
+
+    for (const auto& loop : index.loops)
+        if (auto place = findPlace (loop); place.has_value() && place->second.getNumBytesAsUTF8() <= maxKeptText)
+            loops.push_back (std::move (*place));
+
+    writeCount (loops.size());
+
+    for (const auto& [root, below] : loops)
+    {
+        writeCount (root);
+        writeText (below);
+    }
+
+    // The folders the files to keep are in (those within a root walked): first the roots walked (by their places among
+    // them), then the index's own folders (which search finds), then any other a file is in.
+    struct Folder
+    {
+        size_t root;
+        juce::String path, below;
+        bool listed;
+    };
+
+    std::vector<Folder> folders;
+    std::unordered_map<juce::String, size_t, TextHash> folderAt;
+
+    for (int i = 0; i < walked.size(); ++i)
+        folderAt.emplace (walked[i].getFullPathName(), (size_t) i);
+
+    const auto addFolder = [&] (const juce::String& path, bool listed)
+    {
+        if (folderAt.count (path) == 0)
+        {
+            if (auto place = findPlace (path); place.has_value() && place->second.getNumBytesAsUTF8() <= maxKeptText)
+            {
+                folderAt.emplace (path, (size_t) walked.size() + folders.size());
+                folders.push_back ({ place->first, path, std::move (place->second), listed });
+            }
+        }
+    };
+
+    for (const auto& folder : index.folders)
+        addFolder (folder.file.getFullPathName(), true);
+
+    for (const auto& file : index.files)
+        addFolder (file.file.getParentDirectory().getFullPathName(), false);
+
+    // Each file in the index's order, once (its place in byPath), with what it holds within what the reader takes.
+    const auto fits = [] (const juce::String& text) { return text.getNumBytesAsUTF8() <= maxKeptText; };
+    std::vector<std::pair<size_t, size_t>> kept; // each file's folder and place in the index
+
+    for (size_t i = 0; i < index.files.size(); ++i)
+    {
+        const auto& item = index.files[i];
+        const auto path = item.file.getFullPathName();
+        const auto held = index.byPath.find (path);
+        const auto folder = folderAt.find (item.file.getParentDirectory().getFullPathName());
+
+        if (held == index.byPath.end() || held->second != std::pair { false, i } || folder == folderAt.end()
+            || (item.kind == LibraryItem::Kind::preset && ! item.preset.has_value()) || ! fits (item.file.getFileName())
+            || (item.preset.has_value() && ! fits (item.preset->device)) || index.fileKeys[i].words.size() > maxKeptText
+            || ! std::all_of (item.tags.begin(), item.tags.end(), fits))
+            continue;
+
+        kept.emplace_back (folder->second, i);
+    }
+
+    // The texts their tags and presets' devices name, each once.
+    juce::StringArray texts;
+    std::unordered_map<juce::String, size_t, TextHash> textAt;
+
+    const auto placeOfText = [&texts, &textAt] (const juce::String& text)
+    {
+        const auto [at, added] = textAt.emplace (text, (size_t) texts.size());
+
+        if (added)
+            texts.add (text);
+
+        return at->second;
+    };
+
+    for (const auto& [folder, i] : kept)
+    {
+        for (const auto& tag : index.files[i].tags)
+            placeOfText (tag);
+
+        if (index.files[i].preset.has_value())
+            placeOfText (index.files[i].preset->device);
+    }
+
+    writeCount ((size_t) texts.size());
+
+    for (const auto& text : texts)
+        writeText (text);
+
+    writeCount (folders.size());
+
+    for (const auto& folder : folders)
+    {
+        writeCount (folder.root);
+        writeText (folder.below);
+        out.writeByte ((char) (folder.listed ? 1 : 0));
+    }
+
+    // Each file in its finished form: its name, size and time of change, its kind, what its header says (a preset), its tags,
+    // its key and the words of its name as search has them.
+    writeCount (kept.size());
+
+    for (const auto& [folder, i] : kept)
+    {
+        const auto& item = index.files[i];
+        writeCount (folder);
+        writeText (item.file.getFileName());
+        out.writeInt64 (item.size);
+        out.writeInt64 (item.modified);
+        out.writeByte ((char) (item.kind == LibraryItem::Kind::preset ? 2 : item.kind == LibraryItem::Kind::midi ? 1 : 0));
+
+        if (item.preset.has_value())
+        {
+            out.writeByte ((char) item.preset->kind);
+            writeCount (placeOfText (item.preset->device));
+            out.writeByte ((char) (item.preset->isInstrument ? 1 : 0));
+        }
+
+        const auto tags = juce::jmin (item.tags.size(), maxKeptTags);
+        out.writeByte ((char) tags);
+
+        for (int t = 0; t < tags; ++t)
+            writeCount (placeOfText (item.tags[t]));
+
+        out.writeByte ((char) (item.key.has_value() ? 1 + item.key->root * 3 + (int) item.key->mode : 0));
+        writeBytes (index.fileKeys[i].words.data(), index.fileKeys[i].words.size());
+    }
+
+    KeptIndex result;
+    result.checksum = hashKept (out.getData(), out.getDataSize());
+    out.writeInt64 ((juce::int64) result.checksum);
+    result.bytes = out.getMemoryBlock();
+    return result;
+}
+
+std::shared_ptr<LibraryIndex> Library::readKeptIndex (const void* data, size_t numBytes, const juce::Array<juce::File>& roots,
+                                                      const juce::StringArray& audioExtensions, int limit)
+{
+    // Its checksum first: bytes damaged anywhere are none.
+    if (numBytes < sizeof (keptTag) + 8
+        || hashKept (data, numBytes - 8) != juce::ByteOrder::littleEndianInt64 (static_cast<const char*> (data) + numBytes - 8))
+        return nullptr;
+
+    KeptReader in (data, numBytes - 8);
+    const auto most = (size_t) juce::jmax (0, limit) * 2;
+
+    // For the roots the library has now, in their order.
+    if (! in.skip (keptTag, sizeof (keptTag)) || in.readCount (4, 1024) != (size_t) roots.size())
+        return nullptr;
+
+    for (const auto& root : roots)
+        if (in.readText() != root.getFullPathName())
+            return nullptr;
+
+    auto made = std::make_shared<LibraryIndex>();
+    made->rootsGiven = roots;
+    made->kept = true;
+    made->full = in.readByte (1) == 1;
+
+    const auto readRoot = [&in, &roots]
+    {
+        const auto place = (int) in.readNumber32();
+
+        if (! juce::isPositiveAndBelow (place, roots.size()) || roots[place] == juce::File())
+            in.fail();
+
+        return in.isOk() ? roots[place] : juce::File();
+    };
+
+    // The roots walked, each once (the places below refer to them in this order); those walked whole among them.
+    for (auto i = in.readCount (4, (size_t) roots.size()); i > 0 && in.isOk(); --i)
+        if (const auto root = readRoot(); ! made->walkedRoots.addIfNotAlreadyThere (root))
+            in.fail();
+
+    for (auto i = in.readCount (4, (size_t) roots.size()); i > 0 && in.isOk(); --i)
+        if (const auto root = readRoot(); ! made->walkedRoots.contains (root) || ! made->wholeRoots.addIfNotAlreadyThere (root))
+            in.fail();
+
+    // A place: a root walked and the path below it, which isPathBelowRoot() keeps within it, joined to the root's path.
+    juce::StringArray starts;
+
+    for (const auto& root : made->walkedRoots)
+        starts.add (root.getFullPathName().endsWithChar (juce::File::getSeparatorChar())
+                        ? root.getFullPathName()
+                        : root.getFullPathName() + juce::File::getSeparatorString());
+
+    const auto readPlace = [&in, &made, &starts] (juce::String& below) -> std::pair<size_t, juce::String>
+    {
+        const auto place = (int) in.readNumber32();
+        below = in.readText();
+
+        if (! juce::isPositiveAndBelow (place, made->walkedRoots.size()) || ! isPathBelowRoot (below))
+        {
+            in.fail();
+            return {};
+        }
+
+#if JUCE_WINDOWS
+        return { (size_t) place, starts[place] + below.replaceCharacter ('/', '\\') };
+#else
+        return { (size_t) place, starts[place] + below };
+#endif
+    };
+
+    for (auto i = in.readCount (9, most); i > 0 && in.isOk(); --i)
+    {
+        juce::String below;
+        made->loops.insert (readPlace (below).second);
+    }
+
+    // The texts the files' tags and presets' devices name, and each in lowercase, as search has tags.
+    juce::StringArray texts;
+    std::vector<std::string> lowercase;
+
+    for (auto i = in.readCount (4, most); i > 0 && in.isOk(); --i)
+    {
+        texts.add (in.readText());
+        lowercase.push_back (toLowerText (texts[texts.size() - 1]));
+    }
+
+    // The folders the files are in: the roots walked, then the others, each with its path, the start of its files' paths,
+    // its names as search finds them ("pack 1 drums kicks") and its rows (LibraryIndex::children). The index's map of paths
+    // and its folders' rows are made here, as LibraryIndex::makeChildren() makes them, from each file's folder as it comes.
+    struct Folder
+    {
+        juce::String path, start;
+        std::string searched;
+        LibraryIndex::Children* rows = nullptr;
+    };
+
+    std::vector<Folder> folders;
+    const auto rowsOf = [&made] (const juce::String& path) { return &made->children[path]; };
+
+    for (int i = 0; i < made->walkedRoots.size(); ++i)
+        folders.push_back ({ made->walkedRoots[i].getFullPathName(), starts[i], {}, rowsOf (made->walkedRoots[i].getFullPathName()) });
+
+    for (auto i = in.readCount (10, most); i > 0 && in.isOk(); --i)
+    {
+        juce::String below;
+        const auto [root, path] = readPlace (below);
+        const auto listed = in.readByte (1) == 1;
+
+        if (! in.isOk())
+            break;
+
+        folders.push_back (
+            { path, path + juce::File::getSeparatorString(), toLowerText (below.replaceCharacter ('/', ' ')), rowsOf (path) });
+
+        if (listed && made->byPath.emplace (path, std::pair { true, made->folders.size() }).second)
+        {
+            const juce::File folder (path);
+            LibraryItem item;
+            item.kind = LibraryItem::Kind::folder;
+            item.name = folder.getFileName();
+            item.file = folder;
+            rowsOf (folder.getParentDirectory().getFullPathName())->folders.push_back (made->folders.size());
+            made->addFolder (std::move (item), made->walkedRoots[(int) root]);
+        }
+    }
+
+    // The files, in the index's order.
+    std::vector<int> tagCounts (lowercase.size(), 0);
+
+    for (auto i = in.readCount (32, most); i > 0 && in.isOk(); --i)
+    {
+        const auto folder = (size_t) in.readNumber32();
+        const auto name = in.readText();
+        const auto size = in.readNumber64();
+        const auto modified = in.readNumber64();
+        const auto kind = in.readByte (2);
+        std::optional<PresetInfo> preset;
+
+        if (kind == 2)
+        {
+            PresetInfo info;
+            info.kind = (PresetKind) in.readByte ((int) PresetKind::track);
+            const auto device = (int) in.readNumber32();
+            info.device = texts[device];
+            info.isInstrument = in.readByte (1) == 1;
+            preset = std::move (info);
+
+            if (! juce::isPositiveAndBelow (device, texts.size()))
+                in.fail();
+        }
+
+        std::vector<int> tags;
+
+        for (auto t = in.readByte (maxKeptTags); t > 0 && in.isOk(); --t)
+        {
+            tags.push_back ((int) in.readNumber32());
+
+            if (! juce::isPositiveAndBelow (tags.back(), texts.size()))
+                in.fail();
+        }
+
+        const auto key = in.readByte (12 * 3);
+        auto words = in.readUtf8();
+
+        // A name within its folder (no step out of it), and a file the walk would have indexed, of the kind its extension
+        // says: a sound, a MIDI file or a preset.
+        if (! in.isOk() || folder >= folders.size() || size < 0 || ! isNameInFolder (name))
+            return nullptr;
+
+        const auto dot = name.lastIndexOfChar ('.'); // as juce::File has a name's extension
+        const auto extension = dot >= 0 ? name.substring (dot).toLowerCase() : juce::String();
+        const auto isPreset = extension == presetExtension;
+        const auto isMidi = extension == ".mid" || extension == ".midi";
+        const auto isSound = ! isPreset && ! isMidi && audioExtensions.contains (extension);
+
+        if (kind != (isPreset ? 2 : isMidi ? 1 : isSound ? 0 : -1))
+            return nullptr;
+
+        // The path made of parts already checked: a root's, folders' names and its own. Once only.
+        const auto path = folders[folder].start + name;
+
+        if (! made->byPath.emplace (path, std::pair { false, made->files.size() }).second)
+            continue;
+
+        LibraryItem item;
+        item.kind = kind == 2 ? LibraryItem::Kind::preset : kind == 1 ? LibraryItem::Kind::midi : LibraryItem::Kind::sound;
+        item.name = dot > 0 ? name.substring (0, dot) : name;
+        item.file = juce::File::createFileWithoutCheckingPath (path);
+        item.preset = std::move (preset);
+        item.size = size;
+        item.modified = modified;
+
+        if (key > 0)
+            item.key = SoundKey { (key - 1) / 3, (SoundKey::Mode) ((key - 1) % 3) };
+
+        // Its search key as makeSearchKey() makes it: its name, its words, its name with its tags, its folders' names.
+        SearchKey searchKey;
+        searchKey.name = toLowerText (item.name);
+        searchKey.words = std::move (words);
+        searchKey.text = searchKey.name;
+        searchKey.text += ' ';
+        item.tags.ensureStorageAllocated ((int) tags.size());
+
+        for (size_t t = 0; t < tags.size(); ++t)
+        {
+            item.tags.add (texts[tags[t]]);
+            searchKey.text += (t > 0 ? " " : "") + lowercase[(size_t) tags[t]];
+
+            if (item.kind != LibraryItem::Kind::preset)
+                ++tagCounts[(size_t) tags[t]]; // as LibraryIndex::countTags() counts a sound's and a MIDI file's
+        }
+
+        searchKey.folders = folders[folder].searched;
+        folders[folder].rows->files.push_back (made->files.size());
+        made->files.push_back (std::move (item));
+        made->fileKeys.push_back (std::move (searchKey));
+    }
+
+    if (! in.isOk() || in.getLeft() != 0)
+        return nullptr;
+
+    // Each tag's count, and each folder's rows in the order they are listed (the files come in the index's).
+    for (size_t t = 0; t < tagCounts.size(); ++t)
+        if (tagCounts[t] > 0)
+            made->soundTags[texts[(int) t]] += tagCounts[t];
+
+    const auto inOrder = [] (const std::vector<LibraryItem>& items)
+    { return [&items] (size_t a, size_t b) { return isListedBefore (items[a], items[b]); }; };
+
+    for (auto& [path, rows] : made->children)
+    {
+        std::sort (rows.folders.begin(), rows.folders.end(), inOrder (made->folders));
+        std::sort (rows.files.begin(), rows.files.end(), inOrder (made->files));
+    }
+
+    return made;
 }
 
 void Library::noteFileQuery() noexcept
@@ -1898,24 +2965,13 @@ void Library::endRead (Listings& shared, const std::shared_ptr<Read>& read)
 
 namespace
 {
-    // A preset's item from what was read of it, as makeItemOf() makes it.
-    LibraryItem makePresetItem (const juce::File& file, PresetInfo info)
-    {
-        LibraryItem item;
-        item.kind = LibraryItem::Kind::preset;
-        item.file = file;
-        item.name = file.getFileNameWithoutExtension();
-        item.preset = std::move (info);
-        item.tags.add ("Preset");
-        item.tags.add (item.preset->kind == PresetKind::track       ? juce::String ("Track")
-                       : item.preset->kind == PresetKind::container ? juce::String ("Container")
-                                                                    : item.preset->device);
-        return item;
-    }
-
-    // Whether the index holds this file as it is now.
+    // Whether the index holds this file as it is now: never in a kept index, whose items another build made, so that a patch
+    // made of them doesn't outlive the walk that makes them all again.
     std::optional<LibraryItem> findKnown (const LibraryIndex& index, const juce::File& file, juce::int64 size, juce::int64 modified)
     {
+        if (index.kept)
+            return std::nullopt;
+
         if (auto known = index.find (file.getFullPathName()); known.has_value() && known->size == size && known->modified == modified)
             return known;
 
@@ -2275,6 +3331,7 @@ void Library::patch (const Patch& made, const Facts& fresh)
     auto hasNewFolders = false;
     auto patched = getWholeIndex()->withListing (made.folder, made.listed, made.root, hasNewFolders);
     std::const_pointer_cast<LibraryIndex> (patched)->listedAt[made.folder.getFullPathName()] = made.sequence;
+    patched = withFilePatches (std::move (patched)); // a file Phazite wrote after this listing stays
 
     {
         const juce::ScopedLock lock (indexLock);
@@ -2308,6 +3365,153 @@ std::shared_ptr<const LibraryIndex> Library::withPatches (std::shared_ptr<const 
     }
 
     return made;
+}
+
+std::shared_ptr<const LibraryIndex> Library::withFilePatches (std::shared_ptr<const LibraryIndex> made) const
+{
+    // Each file told of after the index listed its folder (or the nearest folder it listed above it), in the order told.
+    std::vector<const FilePatch*> newer;
+
+    // None in a root that has gone since (a user's folder taken out of the browser): its walk left it out.
+    for (const auto& [path, each] : filePatches)
+        if (each.sequence > made->getListedAt (each.change.file.getParentDirectory())
+            && (made->rootsGiven.isEmpty() || made->rootsGiven.contains (each.change.root)))
+            newer.push_back (&each);
+
+    std::sort (newer.begin(), newer.end(), [] (const FilePatch* a, const FilePatch* b) { return a->sequence < b->sequence; });
+    std::vector<LibraryIndex::FileChange> changes;
+
+    for (const auto* each : newer)
+        changes.push_back (each->change);
+
+    if (auto patched = made->withFiles (changes))
+        return patched;
+
+    return made;
+}
+
+void Library::patchFile (FilePatch made)
+{
+    // Kept, newer over older, so that a walk under way, or a listing of its folder older than this, doesn't lose it; and the
+    // index made again with it, unless it listed the file's folder since.
+    const std::scoped_lock patching (patchLock);
+    const auto path = made.change.file.getFullPathName();
+
+    if (auto& kept = filePatches[path]; made.sequence > kept.sequence)
+        kept = std::move (made);
+
+    const auto before = getWholeIndex();
+    const auto patched = withFilePatches (before);
+
+    if (patched == before)
+        return;
+
+    {
+        const juce::ScopedLock lock (indexLock);
+        index = patched;
+    }
+
+    triggerAsyncUpdate();
+}
+
+void Library::notePresetSaved (const juce::File& file)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    // In the library's folders only: the outermost root it is in, as the walk has it.
+    const auto roots = getRoots();
+
+    if (std::none_of (roots.begin(), roots.end(),
+                      [&file] (const juce::File& root) { return root != juce::File() && file.isAChildOf (root); }))
+        return;
+
+    // Told after it was written: a listing of its folder after this has it.
+    FilePatch made { { file, findRootByPath (file), std::nullopt }, ++listingsShared->sequence };
+    ++filesToPatch;
+
+    fileNotes.add (
+        [this, made] (const BackgroundJobs::ShouldStop& shouldStop) mutable
+        {
+            std::function<void (const juce::File&)> beforeHeader;
+
+            {
+                const std::scoped_lock held (listingsShared->lock);
+                beforeHeader = listingsShared->beforeHeader;
+            }
+
+            if (beforeHeader != nullptr)
+                beforeHeader (made.change.file);
+
+            if (made.change.file.existsAsFile())
+            {
+                if (auto info = readPresetInfo (made.change.file))
+                {
+                    auto item = makePresetItem (made.change.file, std::move (*info));
+                    item.size = made.change.file.getSize();
+                    item.modified = made.change.file.getLastModificationTime().toMilliseconds();
+                    made.change.item = std::move (item);
+                }
+            }
+
+            patchFile (std::move (made));
+
+            // Kept once the last of the presets told of is in, unless a walk is under way or wanted (its end keeps the index
+            // with this in it), or the walk whose index is in left a root out (which keeps none).
+            const auto isLast = --filesToPatch == 0; // after its index's change was posted: what waits for isIndexing() hears of it
+            auto keep = isLast && keptFile != juce::File();
+
+            if (keep)
+            {
+                const std::scoped_lock held (walks->lock);
+                keep = ! walks->running.load() && ! walks->wanted && ! walks->leftOut;
+            }
+
+            if (keep)
+                keepIndex (*walks, keptFile, shouldStop);
+        });
+}
+
+void Library::keepIndex (Walks& walks, const juce::File& file, const std::function<bool()>& shouldStop)
+{
+    const std::scoped_lock writing (walks.factsFileLock);
+    std::shared_ptr<const LibraryIndex> current;
+
+    {
+        const std::scoped_lock held (walks.lock);
+
+        if (walks.library == nullptr || shouldStop())
+            return;
+
+        current = walks.library->getWholeIndex();
+    }
+
+    if (current->rootsGiven.isEmpty())
+        return; // none walked yet
+
+    const auto kept = writeKeptIndex (*current);
+
+    if (kept.checksum == walks.keptChecksum)
+        return;
+
+    // Whole or not at all, a part at a time, so that the library's going stops it: one not written is written by the next walk.
+    file.getParentDirectory().createDirectory();
+    const auto written = writeWholeFile (file,
+                                         [&kept, &shouldStop] (juce::OutputStream& out)
+                                         {
+                                             constexpr size_t part = 256 * 1024;
+                                             const auto* bytes = static_cast<const char*> (kept.bytes.getData());
+
+                                             for (size_t at = 0; at < kept.bytes.getSize(); at += part)
+                                                 if (shouldStop() || ! out.write (bytes + at, juce::jmin (part, kept.bytes.getSize() - at)))
+                                                     return false;
+
+                                             return true;
+                                         });
+
+    if (written.wasOk())
+        walks.keptChecksum = kept.checksum;
+    else if (! shouldStop())
+        juce::Logger::writeToLog ("Phazite couldn't keep the library's index: " + written.getErrorMessage());
 }
 
 bool Library::isReadingFolders() const
@@ -2652,7 +3856,7 @@ std::vector<LibraryItem> Library::searchDevices (const juce::String& query) cons
 
 bool Library::isIndexing() const
 {
-    return walks->running.load(); // a walk under way, or one wanted that waits for it
+    return walks->running.load() || filesToPatch.load() > 0; // a walk under way or wanted, or a file told of not in yet
 }
 
 std::shared_ptr<const LibraryIndex> Library::getWholeIndex() const
@@ -2792,6 +3996,27 @@ void Library::startWalk()
     }
 
     auto walk = std::make_shared<Indexer> (*this, state, std::move (skip));
+
+    // While no index is in, the one kept from the last run, read beside the walk (counted as one under way).
+    if (const auto noIndexYet =
+            [this]
+        {
+            const std::scoped_lock held (walks->lock);
+            return ! walks->indexIn;
+        }();
+        noIndexYet && keptFile != juce::File())
+    {
+        ++walksUnderWay;
+
+        if (! runLeftBehind ("Phazite library kept index",
+                             [walk]
+                             {
+                                 walk->takeKeptIndex();
+                                 --walksUnderWay;
+                             }))
+            --walksUnderWay;
+    }
+
     ++walksUnderWay;
 
     const auto started = runLeftBehind ("Phazite library index",

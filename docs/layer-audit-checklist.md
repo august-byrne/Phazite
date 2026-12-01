@@ -142,17 +142,17 @@ The settings table, the swapped-in library index and the hash-checked downloads 
 
     Where: `src/services/Settings.h`: the theme's words are a comment (near line 57), and Undo Steps' range of 10 to 100,000 is a comment there and a second copy in `SettingsPanel.cpp` (near line 1461). Why: the song's schema already works this way (`within()`, `oneOf()` in `Schema.h`), and the Settings panel repeats what the table could tell it. Done when: a `NumberSetting` carries its range and a choice its words, the panel reads them, and a value outside them is refused on read.
 
-- [ ] **M.** Saving a preset patches the library's index in place.
+- [x] **M.** Saving a preset patches the library's index in place.
 
     Where: `Library::notePresetSaved()` in `Library.h` line 178 calls `reindex()`, which walks every root again. Why: one new file should not cost a walk of the whole library. Done when: a saved preset is added to the index by its path, with a test that counts no walk.
 
-- [ ] **M.** The library's index is kept between runs.
+- [x] **M.** The library's index is kept between runs.
 
     Where: `Library.cpp`; loop data is already kept in `Library facts.txt`, keyed by path, size and modification time. Why: the audit found that every start walks every folder (not checked again). Done when: a start reads the kept index first and walks only to find what changed.
 
 - [ ] **Decide, L.** What happens beyond 50,000 sounds.
 
-    Where: `Library::maxIndexed = 50000` in `Library.h` (line 433): a larger library is searched only that far. Why: Phazite 1.0 is for professionals, whose libraries pass that. Recommended: do the two items above first and measure search time and memory at 200,000 sounds; raise the cap if they hold. If they do not, the standard tool is an index on disk with full-text search (SQLite with FTS5). SQLite is public domain, which is not on the licence list in CLAUDE.md, so adopting it needs the owner's approval.
+    Where: `Library::maxIndexed = 50000` in `Library.h` (line 433): a larger library is searched only that far. Why: Phazite 1.0 is for professionals, whose libraries pass that. Recommended: do the two items above first and measure search time and memory at 200,000 sounds; raise the cap if they hold. If they do not, the standard tool is an index on disk with full-text search (SQLite with FTS5). SQLite is public domain, which is not on the licence list in CLAUDE.md, so adopting it needs the owner's approval. Measured (2026-12-01, a release build, the two items above done; [performance.md](performance.md)): 200,000 sounds are made from a listing in about 4.5 s, a search as the user types takes 13 to 21 ms, the kept index reads in under a second, and the index holds about 160 MB. They hold, so the recommendation is to raise the cap to 200,000 and leave SQLite; the cap itself is still 50,000, as the decision is the owner's.
 
 **Not on the list:** the update's publisher signature is already roadmap step 4.3; the text `BrowserModel` writes for the user moves with phase A4's strings table; and the folder-listing scheduler that copes with drives that stop answering stays, because it follows from never ending a thread by force.
 

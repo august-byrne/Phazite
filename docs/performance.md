@@ -1265,6 +1265,39 @@ as before the known-bugs round), most of that in the file system's calls (a file
 read): the test's sounds are written just before they are tried, which the system's indexer and virus scanner look at
 first. So the change is the disk's, not Phazite's; a pad's sound read on the message thread is in the backlog.
 
+### Benchmark: the library's start, and an index of 200,000 sounds
+
+`tests/Benchmarks.cpp` (`a start's walk of 20,000 small sounds in 400 folders` and `an index of 200,000 sounds made`),
+2026-12-01, `windows-profile`, two runs each (given as the first / the second), on a machine busy with other builds
+(the "after" runs on a busier one than the "before": the same steps took a fifth to a third longer): the runs differ
+by up to a quarter in the short times. "Before" is the index kept from one start to the next as first built; "after"
+is with the items made cheaply (each word's and each folder's tags worked out once), the kept index holding each
+sound's finished form in the index's order, read on a thread of its own beside the walk.
+
+A start, 20,000 small WAV files in 400 folders, the system's cache warm:
+
+| Start | Search finds them, before | The walk ends, before | Search finds them, after | The walk ends, after |
+|---|---|---|---|---|
+| The first: nothing kept, every header read | 1.81 / 1.79 s | 9.54 / 9.15 s | 0.85 / 0.66 s | 9.35 / 8.04 s |
+| The facts kept, no index (every start before the index was kept) | 1.92 / 1.84 s | 1.98 / 1.89 s | 0.96 / 0.96 s | 1.10 / 1.13 s |
+| The facts and the index kept | 1.88 / 1.64 s | 2.38 / 2.13 s | 0.20 / 0.17 s | 0.89 / 0.78 s |
+
+Reading the WAV files' headers (their loop data) is most of a first-ever start: 7 to 8 s of it here, about 0.4 ms a
+file; listing the folders is 0.4 to 0.5 s of every start, making the items 0.2 to 0.4 s, the kept index's read 0.2 s.
+
+An index of 200,000 sounds, made without the disk:
+
+| What | Before | After |
+|---|---|---|
+| Made from what a walk lists | 16.7 / 16.9 s | 5.93 / 5.18 s |
+| Search "k" (201,500 found) | 19.9 / 19.9 ms | 22.3 / 18.8 ms |
+| Search "zebra" (200 found) | 13.5 / 13.7 ms | 14.6 / 12.9 ms |
+| Search "deep kick" (1,667 found) | 14.5 / 14.6 ms | 15.9 / 14.0 ms |
+| Search "xylophonic" (none found) | 13.0 / 13.1 ms | 13.8 / 12.7 ms |
+| The kept index written | 335 / 324 ms (12.7 MB) | 864 / 790 ms (15.5 MB) |
+| The kept index read, its index made | 17.8 / 17.7 s | 0.95 / 0.87 s |
+| What the index holds in memory (counted from its structure) | 160.3 MB | 160.3 MB |
+
 ## The gates
 
 Timings can't be compared with stored numbers on a shared or another machine, so two kinds of gate fail a change that

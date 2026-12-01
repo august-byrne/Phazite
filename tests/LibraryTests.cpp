@@ -2,7 +2,9 @@
 // The browser's model: sounds by folder and by search, tags from names, favorites and recent items, and previews.
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
+#include "model/base/WholeFile.h"
 #include "model/engine/AudioFiles.h"
+#include "model/engine/EngineContext.h"
 #include "model/engine/Preview.h"
 #include "model/engine/internal/Preview.h"
 #include "model/project/ProjectContext.h"
@@ -266,6 +268,422 @@ TEST_CASE ("However often the folders change while a walk is stuck, one more wal
         [&library]
         { return phazite::Library::getWalksUnderWay() == 0 && ! library.isIndexing() && getIndexedNames (library).size() == 2; }));
     CHECK (getIndexedNames (library) == juce::StringArray ("Deep Kick", "Snare Tight"));
+}
+
+namespace
+{
+void writePreset (const juce::File& file, const juce::String& device, bool instrument)
+{
+    REQUIRE (file.getParentDirectory().createDirectory());
+    REQUIRE (file.replaceWithText ("{ \"kind\": \"device\", \"device\": { \"type\": \"phazite" + device + "\", \"name\": \"" + device
+                                   + "\", \"instrument\": " + (instrument ? "true" : "false") + ", \"parameters\": { } } }"));
+}
+
+int countIndexed (const phazite::Library& library, const juce::File& file)
+{
+    const auto index = library.getIndex();
+    return (int) std::count_if (index->begin(), index->end(), [&file] (const phazite::LibraryItem& item) { return item.file == file; });
+}
+} // namespace
+
+TEST_CASE ("A preset saved is put into the index by its path without a walk, and one saved while a walk is under way stays after it")
+{
+    TemporaryFolder temp;
+    const auto presets = temp.folder.getChildFile ("Presets"), factory = temp.folder.getChildFile ("Factory");
+    writePreset (presets.getChildFile ("EQ/Bright.phazitepreset"), "EQ", false);
+    writePreset (presets.getChildFile ("Synth/Acid.phazitepreset"), "Synth", true);
+    writePreset (factory.getChildFile ("Synth/Bass/Sub.phazitepreset"), "Synth", true);
+
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, {}, presets, factory);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    REQUIRE (library.search ("bright").size() == 1);
+
+    // Every folder a walk lists is counted.
+    const auto walked = std::make_shared<std::atomic<int>> (0);
+    library.setBeforeWalkListing ([walked] (const juce::File&) { ++*walked; });
+
+    // A new one, in folders the index hasn't: found by search with what it is, its folders with it, and nothing walked.
+    const auto warm = presets.getChildFile ("Synth/Pads/Soft/Warm Pad.phazitepreset");
+    writePreset (warm, "Synth", true);
+    library.notePresetSaved (warm);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+
+    auto found = library.search ("warm pad");
+    REQUIRE (found.size() == 1);
+    CHECK (found[0].file == warm);
+    CHECK (found[0].kind == phazite::LibraryItem::Kind::preset);
+    REQUIRE (found[0].preset.has_value());
+    CHECK (found[0].preset->device == juce::String ("Synth"));
+    CHECK (found[0].preset->isInstrument);
+    CHECK (found[0].tags == juce::StringArray { "Preset", "Synth" });
+    CHECK (found[0].size == warm.getSize());
+
+    const auto index = library.getWholeIndex();
+    CHECK (index->find (presets.getChildFile ("Synth/Pads").getFullPathName()).has_value());
+    REQUIRE (index->listChildren (presets.getChildFile ("Synth/Pads/Soft")).has_value());
+    CHECK (index->listChildren (presets.getChildFile ("Synth/Pads/Soft"))->size() == 1);
+    CHECK (library.search ("soft").size() == 2); // the folder, and the preset in it
+    CHECK (walked->load() == 0);
+
+    // Saved over with another device's: its entry replaced, once.
+    writePreset (warm, "Wavetable", true);
+    library.notePresetSaved (warm);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    found = library.search ("warm pad");
+    REQUIRE (found.size() == 1);
+    CHECK (found[0].preset->device == juce::String ("Wavetable"));
+    CHECK (countIndexed (library, warm) == 1);
+    CHECK (walked->load() == 0);
+
+    // Saved into a folder a walk under way has listed already (the user's presets are walked whole before Phazite's): the
+    // walk's index has it too.
+    {
+        HeldWalks held (factory);
+        library.setBeforeWalkListing (held.makeHook());
+        library.refresh();
+        REQUIRE (phazite::test::runTimersUntil ([&held] { return held.state->holding.load() == 1; }));
+
+        const auto dark = presets.getChildFile ("EQ/Dark.phazitepreset");
+        writePreset (dark, "EQ", false);
+        library.notePresetSaved (dark);
+        REQUIRE (phazite::test::runTimersUntil ([&library] { return library.search ("dark").size() == 1; }));
+
+        held.state->going = true;
+        REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+        CHECK (countIndexed (library, dark) == 1);
+        CHECK (countIndexed (library, warm) == 1);
+        CHECK (library.search ("dark").size() == 1);
+    }
+
+    library.setBeforeWalkListing (nullptr);
+}
+
+TEST_CASE ("The index is kept from one start to the next: search finds it before the start's walk ends, which brings it up to date")
+{
+    TemporaryFolder temp;
+    const auto sounds = temp.folder.getChildFile ("Sounds"), presets = temp.folder.getChildFile ("Presets");
+    const auto facts = temp.folder.getChildFile ("Settings/Library facts.txt"), kept = facts.getSiblingFile ("Library index.bin");
+    writeSound (sounds.getChildFile ("Drums/Deep Kick.wav"), 0.1);
+    writeSound (sounds.getChildFile ("Drums/Snare Tight.wav"), 0.1);
+    writeSound (sounds.getChildFile ("Loops/Break 120 BPM.wav"), 2.0);
+    writePreset (presets.getChildFile ("EQ/Bright.phazitepreset"), "EQ", false);
+
+    phazite::Settings settings;
+    settings.set (phazite::Settings::browserFolders, juce::StringArray { sounds.getFullPathName() });
+
+    // A start whose walk is held before it lists a folder (the first, or the presets' after the sounds), until let go.
+    struct Start
+    {
+        Start (phazite::Settings& s, const juce::File& p, const juce::File& f, const juce::File& heldIn)
+            : held (heldIn),
+              library (phazite::test::getEngineContext(), s, {}, p, {}, f, held.makeHook())
+        {
+            REQUIRE (phazite::test::runTimersUntil ([this] { return held.state->holding.load() == 1; }));
+            phazite::test::dispatchPendingMessages(); // the kept index's change told
+        }
+
+        void walk()
+        {
+            held.state->going = true;
+            REQUIRE (phazite::test::runTimersUntil ([this] { return ! library.isIndexing(); }));
+        }
+
+        HeldWalks held;
+        phazite::Library library;
+    };
+
+    {
+        Start first (settings, presets, facts, sounds);
+        CHECK (first.library.getIndex()->empty()); // none kept yet
+        first.walk();
+    }
+
+    REQUIRE (kept.existsAsFile());
+    juce::MemoryBlock bytesKept;
+    REQUIRE (kept.loadFileAsData (bytesKept));
+
+    // Between the two runs, one sound added, one removed and one changed in place.
+    writeSound (sounds.getChildFile ("Drums/Clap Wide.wav"), 0.1);
+    REQUIRE (sounds.getChildFile ("Drums/Deep Kick.wav").deleteFile());
+    writeSound (sounds.getChildFile ("Drums/Snare Tight.wav"), 0.3);
+    const auto snareSize = sounds.getChildFile ("Drums/Snare Tight.wav").getSize();
+
+    {
+        // Before the walk lists anything, what the last run found: the loop by its loop data, the preset with what it is.
+        Start second (settings, presets, facts, sounds);
+        REQUIRE (phazite::test::runTimersUntil ([&second] { return second.library.getIndex()->size() == 4; }));
+        CHECK (second.library.isIndexing());
+        CHECK (getIndexedNames (second.library) == juce::StringArray ("Break 120 BPM", "Bright", "Deep Kick", "Snare Tight"));
+        CHECK (second.library.search ("kick").size() == 1);
+        REQUIRE (second.library.search ("break 120").size() == 1);
+        CHECK (second.library.search ("break 120")[0].tags.contains ("Loop"));
+        REQUIRE (second.library.search ("bright").size() == 1);
+        CHECK (second.library.search ("bright")[0].tags == juce::StringArray { "Preset", "EQ" });
+        REQUIRE (second.library.getWholeIndex()->listChildren (sounds.getChildFile ("Drums")).has_value());
+
+        // Then the walk: what changed, as it is now.
+        second.walk();
+        CHECK (getIndexedNames (second.library) == juce::StringArray ("Break 120 BPM", "Bright", "Clap Wide", "Snare Tight"));
+        REQUIRE (second.library.search ("snare").size() == 1);
+        CHECK (second.library.search ("snare")[0].size == snareSize);
+    }
+
+    {
+        juce::MemoryBlock keptNow;
+        REQUIRE (kept.loadFileAsData (keptNow));
+        CHECK (keptNow != bytesKept); // what the second walk found, kept
+    }
+
+    // Kept for other roots than the library's now: not used.
+    {
+        phazite::Settings others;
+        others.set (phazite::Settings::browserFolders,
+                    juce::StringArray { sounds.getFullPathName(), temp.folder.getChildFile ("More").getFullPathName() });
+        Start third (others, presets, facts, sounds);
+        REQUIRE (phazite::test::runTimersUntil ([] { return phazite::Library::getWalksUnderWay() == 1; })); // the kept index read, and left
+        CHECK (third.library.getIndex()->empty());
+        third.walk();
+        CHECK (getIndexedNames (third.library).size() == 4);
+    }
+
+    // Damaged: none, and kept anew once the walk ends.
+    {
+        juce::MemoryBlock bytes;
+        REQUIRE (kept.loadFileAsData (bytes));
+        static_cast<char*> (bytes.getData())[bytes.getSize() / 2] ^= 0x20;
+        REQUIRE (kept.replaceWithData (bytes.getData(), bytes.getSize()));
+
+        Start fourth (settings, presets, facts, sounds);
+        REQUIRE (phazite::test::runTimersUntil ([] { return phazite::Library::getWalksUnderWay() == 1; }));
+        CHECK (fourth.library.getIndex()->empty());
+        fourth.walk();
+    }
+
+    juce::MemoryBlock bytes;
+    REQUIRE (kept.loadFileAsData (bytes));
+    const auto read = phazite::Library::readKeptIndex (bytes.getData(), bytes.getSize(), { juce::File(), sounds, presets, juce::File() },
+                                                       phazite::test::getEngineContext().getAudioFileExtensions());
+    REQUIRE (read != nullptr);
+    CHECK (read->files.size() == 4);
+
+    // What another build made of a file (here a tag of its own) is shown until the walk has made the item by this build's
+    // rules, which it then is.
+    {
+        auto changed = std::make_shared<phazite::LibraryIndex> (*read);
+
+        for (auto& item : changed->files)
+            item.tags.add ("Made Elsewhere");
+
+        const auto written = phazite::Library::writeKeptIndex (*changed);
+        REQUIRE (kept.replaceWithData (written.bytes.getData(), written.bytes.getSize()));
+
+        // Held at the presets, once the walk has listed the sounds.
+        Start fifth (settings, presets, facts, presets);
+        REQUIRE (phazite::test::runTimersUntil ([&fifth] { return fifth.library.getIndex()->size() == 4; }));
+        CHECK (fifth.library.getIndex()->front().tags.contains ("Made Elsewhere"));
+
+        // A folder the walk has listed, changed on the disk since and opened while the kept index is in: its read patches the
+        // index, with items of its own, not the kept index's, which the walk's publishing puts in again over its own.
+        writeSound (sounds.getChildFile ("Drums/Rim Shot.wav"), 0.1);
+        const auto listing =
+            fifth.library.startListing (sounds.getChildFile ("Drums"), [] (std::optional<std::vector<phazite::LibraryItem>>) {});
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&fifth] { return ! fifth.library.isReadingFolders(); }));
+        CHECK (fifth.library.search ("rim shot").size() == 1);
+        fifth.walk();
+
+        CHECK (fifth.library.getIndex()->size() == 5);
+
+        for (const auto& item : *fifth.library.getIndex())
+            CHECK_FALSE (item.tags.contains ("Made Elsewhere"));
+    }
+
+    // Cut short anywhere: none.
+    for (size_t size = 0; size < bytes.getSize(); size += 7)
+        CHECK (phazite::Library::readKeptIndex (bytes.getData(), size, { juce::File(), sounds, presets, juce::File() },
+                                                phazite::test::getEngineContext().getAudioFileExtensions())
+               == nullptr);
+}
+
+namespace
+{
+juce::StringArray getFoundPaths (const phazite::Library& library, const juce::String& query)
+{
+    juce::StringArray paths;
+
+    for (const auto& item : library.search (query))
+        paths.add (item.file.getFullPathName());
+
+    return paths;
+}
+} // namespace
+
+TEST_CASE ("Search gives what it finds alike in the same order from a kept index as from the walk, where nothing changed")
+{
+    // Two sounds of one name: one in a folder that comes before it, one in the root (the walk lists the folder's first).
+    TemporaryFolder temp;
+    const auto sounds = temp.folder.getChildFile ("Sounds"), facts = temp.folder.getChildFile ("Settings/Library facts.txt");
+    writeSound (sounds.getChildFile ("Kick.wav"), 0.1);
+    writeSound (sounds.getChildFile ("A/Kick.wav"), 0.1);
+    writeSound (sounds.getChildFile ("B/Kick.wav"), 0.1);
+    phazite::Settings settings;
+    settings.set (phazite::Settings::browserFolders, juce::StringArray { sounds.getFullPathName() });
+
+    {
+        phazite::Library first (phazite::test::getEngineContext(), settings, {}, {}, {}, facts);
+        REQUIRE (phazite::test::runTimersUntil ([&first] { return ! first.isIndexing(); }));
+    }
+
+    HeldWalks held (sounds);
+    phazite::Library library (phazite::test::getEngineContext(), settings, {}, {}, {}, facts, held.makeHook());
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return library.getIndex()->size() == 3; }));
+    const auto fromKept = getFoundPaths (library, "kick");
+    REQUIRE (fromKept.size() == 3);
+
+    held.state->going = true;
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    CHECK (getFoundPaths (library, "kick") == fromKept);
+}
+
+TEST_CASE ("A preset saved into a folder taken out of the browser since doesn't come back with the next walk")
+{
+    TemporaryFolder temp;
+    const auto mine = temp.folder.getChildFile ("Mine");
+    writeSound (mine.getChildFile ("Kick.wav"), 0.1);
+
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, {});
+    library.addUserFolder (mine);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+
+    const auto preset = mine.getChildFile ("My Presets/Bright.phazitepreset");
+    writePreset (preset, "EQ", false);
+    library.notePresetSaved (preset);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    REQUIRE (countIndexed (library, preset) == 1);
+
+    library.removeUserFolder (mine);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    CHECK (countIndexed (library, preset) == 0);
+    CHECK_FALSE (library.getWholeIndex()->find (preset.getParentDirectory().getFullPathName()).has_value());
+}
+
+TEST_CASE ("Presets saved one after another keep the index once, and one saved while a walk is under way leaves it to the walk")
+{
+    TemporaryFolder temp;
+    const auto presets = temp.folder.getChildFile ("Presets"), facts = temp.folder.getChildFile ("Settings/Library facts.txt");
+    const auto kept = facts.getSiblingFile ("Library index.bin");
+    writePreset (presets.getChildFile ("EQ/Bright.phazitepreset"), "EQ", false);
+
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, {}, presets, {}, facts);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    REQUIRE (kept.existsAsFile());
+
+    const auto writes = std::make_shared<std::atomic<int>> (0);
+    const phazite::WholeFileHook counted (
+        [writes, kept] (const juce::File& file)
+        {
+            if (file == kept)
+                ++*writes;
+
+            return true;
+        });
+
+    // Five told of at once (the first one's header held until all are): written once, as the last is in.
+    const auto told = std::make_shared<std::atomic<bool>> (false);
+    library.setBeforeHeader (
+        [told] (const juce::File&)
+        {
+            for (const auto since = juce::Time::getMillisecondCounterHiRes();
+                 ! told->load() && juce::Time::getMillisecondCounterHiRes() - since < phazite::test::hangTimeout;)
+                juce::Thread::sleep (1);
+        });
+
+    for (int i = 0; i < 5; ++i)
+    {
+        const auto preset = presets.getChildFile ("EQ/Saved " + juce::String (i) + ".phazitepreset");
+        writePreset (preset, "EQ", false);
+        library.notePresetSaved (preset);
+    }
+
+    *told = true;
+    REQUIRE (phazite::test::runTimersUntil ([&library, writes] { return ! library.isIndexing() && writes->load() >= 1; }));
+    CHECK (library.search ("saved").size() == 5);
+    CHECK (writes->load() == 1);
+    library.setBeforeHeader (nullptr);
+
+    // One told of while a walk is held: nothing written until the walk ends, which writes it with the preset.
+    *writes = 0;
+    HeldWalks held (presets);
+    library.setBeforeWalkListing (held.makeHook());
+    library.refresh();
+    REQUIRE (phazite::test::runTimersUntil ([&held] { return held.state->holding.load() == 1; }));
+
+    const auto during = presets.getChildFile ("EQ/During.phazitepreset");
+    writePreset (during, "EQ", false);
+    library.notePresetSaved (during);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return library.search ("during").size() == 1; }));
+    CHECK (writes->load() == 0);
+
+    held.state->going = true;
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    CHECK (writes->load() == 1);
+    library.setBeforeWalkListing (nullptr);
+}
+
+TEST_CASE ("A preset with a text longer than the kept index takes is left out of it, and the rest of it is read")
+{
+    TemporaryFolder temp;
+    const auto presets = temp.folder.getChildFile ("Presets"), facts = temp.folder.getChildFile ("Settings/Library facts.txt");
+    writePreset (presets.getChildFile ("EQ/Bright.phazitepreset"), "EQ", false);
+    writePreset (presets.getChildFile ("Long/Odd.phazitepreset"), juce::String::repeatedString ("X", 40000), false);
+
+    phazite::Settings settings;
+
+    {
+        phazite::Library first (phazite::test::getEngineContext(), settings, {}, presets, {}, facts);
+        REQUIRE (phazite::test::runTimersUntil ([&first] { return ! first.isIndexing(); }));
+        REQUIRE (first.search ("odd").size() == 1);
+    }
+
+    // Read at the next start, the walk held until the read has ended: the rest is in, and the walk brings the long one.
+    HeldWalks held (presets);
+    phazite::Library library (phazite::test::getEngineContext(), settings, {}, presets, {}, facts, held.makeHook());
+    REQUIRE (phazite::test::runTimersUntil ([&held] { return held.state->holding.load() == 1; }));
+    REQUIRE (phazite::test::runTimersUntil ([] { return phazite::Library::getWalksUnderWay() == 1; }));
+    CHECK (library.search ("bright").size() == 1);
+    CHECK (library.search ("odd").empty());
+
+    held.state->going = true;
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    CHECK (library.search ("odd").size() == 1);
+}
+
+TEST_CASE ("A preset saved before the first walk is in doesn't make its folder count as walked")
+{
+    // The presets' folders not known yet (BrowserModel's rows "not known", not "none") until the walk is in.
+    TemporaryFolder temp;
+    const auto presets = temp.folder.getChildFile ("Presets"), factory = temp.folder.getChildFile ("Factory");
+    writePreset (presets.getChildFile ("EQ/Bright.phazitepreset"), "EQ", false);
+    writePreset (factory.getChildFile ("Synth/Bass/Sub.phazitepreset"), "Synth", true);
+
+    phazite::Settings settings;
+    HeldWalks held (presets);
+    phazite::Library library (phazite::test::getEngineContext(), settings, {}, presets, factory, {}, held.makeHook());
+    REQUIRE (phazite::test::runTimersUntil ([&held] { return held.state->holding.load() == 1; }));
+
+    const auto saved = presets.getChildFile ("EQ/Saved.phazitepreset");
+    writePreset (saved, "EQ", false);
+    library.notePresetSaved (saved);
+    REQUIRE (phazite::test::runTimersUntil ([&library, saved] { return countIndexed (library, saved) == 1; }));
+    CHECK (library.getWholeIndex()->walkedRoots.isEmpty());
+    CHECK (library.isIndexing());
+
+    held.state->going = true;
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    CHECK (countIndexed (library, saved) == 1);
+    CHECK (library.getWholeIndex()->walkedRoots.size() == 2);
 }
 
 TEST_CASE ("A loop previews in time with the project, and a one-shot as it is")

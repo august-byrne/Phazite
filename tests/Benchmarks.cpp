@@ -80,6 +80,7 @@
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
+#include "services/Library.h"
 #include "ui/components/Controls.h"
 #include "ui/devices/EqEditor.h"
 #include "ui/devices/ReverbEditor.h"
@@ -99,6 +100,7 @@
 #include <chrono>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -3847,5 +3849,242 @@ TEST_CASE ("Benchmark: notes as values on a song of 100 tracks: a drag's step an
     report << "| The song copied whole (copyWholeSong()) | " << milliseconds (medianOf (copies), 3) << " |\n";
     report << "| What a drag of 500 notes over 60 moves keeps in the history (the process's memory) | "
            << juce::String ((double) kept / 1024.0, 0) << " KB |\n";
+    MESSAGE (report);
+}
+
+TEST_CASE (
+    "Benchmark: a start's walk of 20,000 small sounds in 400 folders, with nothing kept, with the facts kept, and with the index kept"
+    * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // Small WAV files (a hundredth of a second each), whose headers the walk reads for their loop data. Their folders are in
+    // the system's cache from making them: the times are a warm cache's.
+    phazite::test::TemporaryFolder temp;
+    const auto sounds = temp.folder.getChildFile ("Sounds"), facts = temp.folder.getChildFile ("Settings/Library facts.txt");
+    const auto made = phazite::test::writeSound (temp.folder.getChildFile ("Made.wav"), 0.01);
+    juce::MemoryBlock bytes;
+    REQUIRE (made.loadFileAsData (bytes));
+
+    for (int folder = 0; folder < 400; ++folder)
+    {
+        const auto in = sounds.getChildFile ("Pack " + juce::String (folder / 20)).getChildFile ("Folder " + juce::String (folder));
+        REQUIRE (in.createDirectory());
+
+        for (int sound = 0; sound < 50; ++sound)
+            REQUIRE (in.getChildFile ("Kick " + juce::String (sound) + ".wav").replaceWithData (bytes.getData(), bytes.getSize()));
+    }
+
+    phazite::Settings settings;
+    settings.set (phazite::Settings::browserFolders, juce::StringArray { sounds.getFullPathName() });
+
+    // From the library made to search finding everything it will find (or, with an index kept, what that holds), and to its
+    // walk's end (the headers read, the facts and the index kept).
+    const auto start = [&]
+    {
+        const auto started = juce::Time::getMillisecondCounterHiRes();
+        phazite::Library library (phazite::test::getEngineContext(), settings, {}, {}, {}, facts);
+        std::optional<double> searchable;
+
+        REQUIRE (phazite::test::runTimersUntil (
+            [&]
+            {
+                if (! searchable.has_value() && library.getIndex()->size() == 20000)
+                    searchable = juce::Time::getMillisecondCounterHiRes() - started;
+
+                return ! library.isIndexing();
+            }));
+
+        CHECK (library.getIndex()->size() == 20000);
+        return std::pair { searchable.value_or (0.0), juce::Time::getMillisecondCounterHiRes() - started };
+    };
+
+    juce::String report (
+        "\n| A start, 20,000 sounds in 400 folders (a warm cache) | Search finds them after | The walk ends after | Listing "
+        "| Items (and presets' headers) | Loop data's headers (and those items again) | Making the index | The kept index read |\n"
+        "|---|---|---|---|---|---|---|---|\n");
+
+    const auto add = [&report, &start] (const char* what)
+    {
+        phazite::Library::resetTimeSpent();
+        const auto times = start();
+        const auto spent = phazite::Library::getTimeSpent();
+        report << "| " << what << " | " << milliseconds (times.first, 0) << " | " << milliseconds (times.second, 0) << " | "
+               << milliseconds (spent.listing, 0) << " | " << milliseconds (spent.items, 0) << " | " << milliseconds (spent.headers, 0)
+               << " | " << milliseconds (spent.publishing, 0) << " | " << milliseconds (spent.kept, 0) << " |\n";
+    };
+
+    add ("The first: nothing kept, every header read");
+    const auto kept = facts.getSiblingFile ("Library index.bin");
+    REQUIRE (kept.existsAsFile());
+    REQUIRE (kept.deleteFile());
+    add ("With the facts kept, no index (every start before the index was kept)");
+    REQUIRE (kept.existsAsFile());
+    add ("With the facts and the index kept");
+    MESSAGE (report);
+}
+
+namespace
+{
+// What an index holds in memory, counted from its structure: each vector's capacity times its element's size, the text of
+// each juce::String once (copies share it) with a header of 16 bytes, each std::string longer than its own buffer (15
+// characters), each node of a std::map as 32 bytes besides its key and value.
+size_t countIndexBytes (const phazite::LibraryIndex& index)
+{
+    std::set<const void*> texts;
+    size_t bytes = sizeof (phazite::LibraryIndex);
+
+    const auto text = [&] (const juce::String& s)
+    {
+        if (s.isNotEmpty() && texts.insert (s.getCharPointer().getAddress()).second)
+            bytes += s.getNumBytesAsUTF8() + 1 + 16;
+    };
+
+    const auto ownText = [&bytes] (const std::string& s)
+    {
+        if (s.capacity() > 15)
+            bytes += s.capacity() + 1;
+    };
+
+    for (const auto* items : { &index.files, &index.folders })
+    {
+        bytes += items->capacity() * sizeof (phazite::LibraryItem);
+
+        for (const auto& item : *items)
+        {
+            text (item.name);
+            text (item.file.getFullPathName());
+            bytes += (size_t) item.tags.size() * sizeof (juce::String);
+
+            for (const auto& tag : item.tags)
+                text (tag);
+
+            if (item.preset.has_value())
+                text (item.preset->device);
+        }
+    }
+
+    for (const auto* keys : { &index.fileKeys, &index.folderKeys })
+    {
+        bytes += keys->capacity() * sizeof (phazite::SearchKey);
+
+        for (const auto& key : *keys)
+            for (const auto* each : { &key.name, &key.words, &key.text, &key.folders })
+                ownText (*each);
+    }
+
+    constexpr size_t node = 32;
+
+    for (const auto& [path, at] : index.byPath)
+    {
+        text (path);
+        bytes += node + sizeof (path) + sizeof (at);
+    }
+
+    for (const auto& [path, children] : index.children)
+    {
+        text (path);
+        bytes += node + sizeof (path) + sizeof (children) + (children.folders.capacity() + children.files.capacity()) * sizeof (size_t);
+    }
+
+    for (const auto& [tag, count] : index.soundTags)
+    {
+        text (tag);
+        bytes += node + sizeof (tag) + sizeof (count);
+    }
+
+    return bytes;
+}
+} // namespace
+
+TEST_CASE ("Benchmark: an index of 200,000 sounds made, searched as the user types, kept and read again, and what it holds in memory"
+           * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // Made as a walk makes it once it has listed the files (tags from their names and folders, search keys, each folder's
+    // rows), without the disk: names as sample packs name them, 1 in 1,000 with "Zebra" in it. Its kept index is read with
+    // the count it may hold raised to 200,000 for this test alone.
+    constexpr int sounds = 200000;
+    static const char* kinds[] = { "Kick", "Snare", "Hat", "Clap", "Bass", "Pad", "Lead", "Vox", "FX", "Perc", "Tom", "Ride" };
+    static const char* folderNames[] = { "Drums/Kicks",  "Drums/Snares", "Drums/Hats", "Drums/Claps",      "Bass",       "Synths/Pads",
+                                         "Synths/Leads", "Vocals",       "FX",         "Drums/Percussion", "Drums/Toms", "Drums/Cymbals" };
+    static const char* words[] = { "Deep", "Dusty", "Punchy", "Warm", "Dark", "Bright", "Tight", "Wide", "Lofi", "Crisp" };
+
+    const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Phazite benchmark library");
+    const juce::Array<juce::File> roots { juce::File(), root, juce::File(), juce::File() };
+    const auto extensions = phazite::test::getEngineContext().getAudioFileExtensions();
+
+    auto index = std::make_shared<phazite::LibraryIndex>();
+    auto tagsTime = 0.0, keysTime = 0.0, childrenTime = 0.0;
+    const auto build = millisecondsOf (
+        [&]
+        {
+            std::set<juce::String> folders;
+
+            for (int i = 0; i < sounds; ++i)
+            {
+                const auto kind = i % 12;
+                const auto folder = root.getChildFile ("Pack " + juce::String (i / 2000)).getChildFile (folderNames[kind]);
+                const auto name = juce::String (words[(i / 12) % 10]) + " " + kinds[kind] + (i % 1000 == 0 ? " Zebra " : " ")
+                                  + juce::String (i % 97) + " " + juce::String (i);
+
+                for (auto f = folder; f.isAChildOf (root); f = f.getParentDirectory())
+                {
+                    if (! folders.insert (f.getFullPathName()).second)
+                        break;
+
+                    phazite::LibraryItem item;
+                    item.kind = phazite::LibraryItem::Kind::folder;
+                    item.name = f.getFileName();
+                    item.file = f;
+                    index->addFolder (std::move (item), root);
+                }
+
+                phazite::LibraryItem item;
+                item.kind = phazite::LibraryItem::Kind::sound;
+                item.file = folder.getChildFile (name + ".wav");
+                item.name = name;
+                tagsTime += millisecondsOf ([&] { item.tags = phazite::getSoundTags (item.file, root); });
+                item.size = 1000 + i;
+                item.modified = 1700000000000 + i;
+                keysTime += millisecondsOf ([&] { index->addFile (std::move (item), root); });
+            }
+
+            index->rootsGiven = roots;
+            index->walkedRoots.add (root);
+            index->wholeRoots.add (root);
+            childrenTime = millisecondsOf ([&] { index->makeChildren(); });
+        });
+
+    REQUIRE (index->files.size() == (size_t) sounds);
+
+    // Each search at its fastest of five, as the browser's thread runs it.
+    juce::String report ("\n| An index of 200,000 sounds | Time | Matches |\n|---|---|---|\n");
+    report << "| Made from what a walk lists | " << milliseconds (build, 0) << " | |\n";
+    report << "| ...of which its tags, its item and search key, the folders' rows | " << milliseconds (tagsTime, 0) << ", "
+           << milliseconds (keysTime, 0) << ", " << milliseconds (childrenTime, 0) << " | |\n";
+
+    for (const auto* typed : { "k", "zebra", "deep kick", "xylophonic" })
+    {
+        auto fastest = std::numeric_limits<double>::max();
+        auto total = 0;
+
+        for (int round = 0; round < 5; ++round)
+            fastest =
+                std::min (fastest, millisecondsOf ([&] { total = phazite::Library::searchIndex (*index, {}, typed, 200, nullptr).total; }));
+
+        report << "| Search \"" << typed << "\" | " << milliseconds (fastest, 1) << " | " << total << " |\n";
+    }
+
+    phazite::Library::KeptIndex kept;
+    const auto write = millisecondsOf ([&] { kept = phazite::Library::writeKeptIndex (*index); });
+    std::shared_ptr<phazite::LibraryIndex> read;
+    const auto readTime = millisecondsOf (
+        [&] { read = phazite::Library::readKeptIndex (kept.bytes.getData(), kept.bytes.getSize(), roots, extensions, sounds); });
+    REQUIRE (read != nullptr);
+    CHECK (read->files.size() == (size_t) sounds);
+
+    report << "| The kept index written (" << juce::String ((double) kept.bytes.getSize() / (1024.0 * 1024.0), 1) << " MB) | "
+           << milliseconds (write, 0) << " | |\n";
+    report << "| The kept index read, its index made | " << milliseconds (readTime, 0) << " | |\n";
+    report << "| What the index holds in memory (counted from its structure) | "
+           << juce::String ((double) countIndexBytes (*index) / (1024.0 * 1024.0), 1) << " MB | |\n";
     MESSAGE (report);
 }
