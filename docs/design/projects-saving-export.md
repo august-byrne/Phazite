@@ -423,8 +423,9 @@ is, or the version selected in the history, into the project's `Renders` folder 
   keep as they grow old.
 - `src/model/project/internal/UnsavedProjects.h`: untitled projects' folders and what a crash left in them.
 - `src/model/project/ProjectContext.h`: the open project as commands and views find it.
-- `src/app/ProjectSession.h`: opening, saving, closing and their questions; `src/app/RunMarker.h`: whether the last
-  run closed properly.
+- `src/app/ProjectSession.h`: opening, saving, closing and their questions; `src/app/SessionState.h`: what the session
+  is doing, and what it does when asked for something while it waits; `src/app/RunMarker.h`: whether the last run
+  closed properly.
 - `src/model/base/Song.h`, `src/model/base/internal/Schema.h`, `src/model/base/internal/SongText.h`: the song, its
   names, and how it is written as text.
 - `src/model/project/Export.h`, `internal/Export.h`: Export Song and stems; `src/ui/shell/ExportPanel.h`.

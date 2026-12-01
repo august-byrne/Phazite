@@ -4,6 +4,7 @@
 #pragma once
 
 #include "InputHold.h"
+#include "SessionState.h"
 #include "model/base/BackgroundJobs.h"
 #include "model/base/internal/Selection.h"
 #include "model/commands/CommandRegistry.h"
@@ -36,6 +37,10 @@ public:
     ~ProjectSession() override;
 
     Project* getProject() const noexcept { return project.get(); }
+
+    // What it is doing now: the operations under way, each with what it waits for (SessionState.h, which says what several
+    // at once do).
+    const SessionState& getState() const noexcept { return state; }
 
     // Whether the open project is a new one that hasn't been saved yet: its first save asks what it is called and where
     // it goes (model/project/internal/UnsavedProjects.h).
@@ -160,11 +165,12 @@ public:
     // before Windows ends Phazite (known bug 168). Whether a close waits for the plug-ins now, which then asks what closing
     // asks.
     void setSessionEnding (bool);
-    bool isClosing() const noexcept { return closesWaiting > 0; }
+    bool isClosing() const { return state.isDoing (SessionState::Doing::closing, SessionState::Waiting::pluginStates); }
 
-    // Whether what reads the plug-ins' states (a command, a preset loaded) waits for them now, the window holding its input;
-    // whether a modal component is that hold, no dialog; and what to do once no such wait is left (at once if none is).
-    bool isWaitingForPluginStates() const noexcept { return gatesWaiting > 0; }
+    // Whether what reads the plug-ins' states (a command, a preset loaded) waits for them now (or runs, once they are in), the
+    // window holding its input; whether a modal component is that hold, no dialog; and what to do once no such wait is left
+    // (at once if none is).
+    bool isWaitingForPluginStates() const { return state.isDoing (SessionState::Doing::command); }
     bool isHoldingInput (const juce::Component* modal) const noexcept;
 
     // The window's one hold on its input (InputHold.h), which a wait for the plug-ins' states takes, and the work that reads
@@ -202,6 +208,13 @@ public:
     void addCommands (CommandRegistry&, TrackRenderHost&);
 
 private:
+    using Ticket = SessionState::Ticket;
+
+    // What it is doing (getState()): every step that comes after a wait asks its ticket whether it is still its operation's,
+    // and isStillFor() whether the project that operation is for is still the one open.
+    SessionState state;
+    bool isStillFor (const SessionState::Watch&) const;
+
     EngineContext& engineContext;
     const juce::File projectsFolder, unsavedFolder;
     RecentProjects& recent;
@@ -225,64 +238,68 @@ private:
     // The project, and the folder it was made in if it was untitled, deleted once the project has closed.
     void setProject (std::unique_ptr<Project>, std::unique_ptr<UnsavedFolder> = {});
     juce::Result createUntitled (const juce::String& name, const std::function<void (Song&)>& addContent);
-    void openRecentOrFirst();
-    void openWithRestoreQuestion (const juce::File&);
-    void open (const juce::File&, bool restoreAutosave);
-    void restoreUntitled (const juce::File&, bool restore);
+
+    // Opening's steps, each given the opening's ticket at the step it is (SessionState::Doing::opening), which ends where
+    // the open does: a project open, a first one made in its place, or nothing more (a quit during its copies' read).
+    void openRecentOrFirst (const Ticket&);
+    void openWithRestoreQuestion (const juce::File&, const Ticket&);
+    void open (const juce::File&, bool restoreAutosave, const Ticket&);
+    void restoreUntitled (const juce::File&, bool restore, const Ticket&);
     void askWhetherToRestore (const juce::File&, bool untitled, std::function<void (bool restore)>);
     // A project whose file can't be read: its newest backup that reads and its branch's last commit read on a thread of its
     // own while the window holds (known bug 184: on the message thread, before the question showed), then offered in its
     // place; and what is left when none is, or the read is cancelled: the error, a first project if none is open.
-    void readCopiesThenOffer (const juce::File&, const juce::String& error);
+    void readCopiesThenOffer (const juce::File&, const juce::String& error, const Ticket&);
     void offerCopies (const juce::File&, const juce::String& error, const juce::File& backupFile, const std::optional<SongState>& backup,
-                      const std::optional<SongState>& commit, const juce::String& commitName);
+                      const std::optional<SongState>& commit, const juce::String& commitName, const Ticket&);
     void couldNotOpen (const juce::File&, const juce::String& error);
     void askWhichCopyToOpen (const juce::String& error, const juce::String& backup, const juce::String& commit, std::function<void (int)>);
     void askHowToOpenAfterCrash (const juce::File&, std::function<void (AfterCrash)>);
     // Asks how to open the project that was open in the crash, then does it: open opens it (with the plug-ins off, if so
-    // chosen), or a new project starts.
-    void openAsAskedAfterCrash (const juce::File&, std::function<void()> open);
-    bool pluginsOffUntilOpen = false; // the project opening opens with its plug-ins off
-    void createFirstProject();        // an empty one, as every new project starts
+    // chosen: SessionState::openNextWithoutPlugins()), or a new project starts.
+    void openAsAskedAfterCrash (const juce::File&, const Ticket&, std::function<void (const Ticket&)> open);
+    void createFirstProject(); // an empty one, as every new project starts
 
     // Saves the project, asking where first if it is untitled, and calls back with whether it was saved.
     void saveThen (std::function<void (bool saved)>);
     void chooseWhereToSave (const juce::File& suggested, std::function<void (const juce::File&)>);
-    void moveUntitledTo (const juce::File& chosen, std::function<void (bool saved)>);
+    void moveUntitledTo (const juce::File& chosen, const Ticket&, std::function<void (bool saved)>);
 
     // Recording stopped as Stop stops it, the take kept, and the takes waiting for a drag placed: before the project is
     // saved elsewhere, moved (an untitled project's first save) or closed, which would lose them.
     void keepRecording();
 
+    // Closing, from its start or again on the project open now (closeThen()), its ticket given at the step it is.
+    void closeFrom (const Ticket&, std::function<void (bool closed)>);
+
     // What closing asks when there are unsaved changes, after a save that failed if saveFailed says why; and Save As there,
     // a copy where the user chooses, which the project closes after.
-    void askWhetherToSave (const juce::String& saveFailed, std::function<void (bool closed)>);
-    void saveCopyThenClose (std::function<void (bool closed)>);
+    void askWhetherToSave (const Ticket&, const juce::String& saveFailed, std::function<void (bool closed)>);
+    void saveCopyThenClose (const Ticket&, std::function<void (bool closed)>);
 
     // What closing does once every plug-in has given its state (closeThen()); and the notice that a save holds an older
     // state of some plug-ins than theirs, by name (none for none).
-    void closeWithPluginStates (std::function<void (bool closed)>);
+    void closeWithPluginStates (const Ticket&, std::function<void (bool closed)>);
     void tellOlderPluginStates (const juce::StringArray& plugins);
     std::unique_ptr<juce::Timer> finishing; // what looks whether the versions' writes are done (closeAndFinishThen())
 
-    // The open project's plug-ins asked for their states (every one's, or those that said they changed), and then what comes
-    // next (ProjectSession.cpp); and this session's life, which what comes a message later checks.
+    // The open project's plug-ins asked for their states (every one's, or those that said they changed), the operation whose
+    // ticket it is given waiting for them meanwhile, and then what comes next (ProjectSession.cpp), told whether the project
+    // it was for is still open, with the operation's ticket at its next step.
     // A command's wait (forCommand) offers to go on without them or to drop it, which then is told as false.
-    void withPluginStates (std::function<void (bool sameProject)>, bool all = true, bool forCommand = false);
-    std::weak_ptr<void> shownWait; // the wait the progress window shows, if it does
-    bool sessionEnding = false;    // setSessionEnding()'s
-    int gatesWaiting = 0;          // gatePluginStates()'s, still waiting
-    std::vector<std::function<void()>> afterGates;
-    InputHold inputHold; // the window's one hold on its input, whatever waits (InputHold.h)
+    void withPluginStates (const Ticket&, std::function<void (bool sameProject, const Ticket&)>, bool all = true, bool forCommand = false);
+    std::weak_ptr<void> shownWait;                 // the wait the progress window shows, if it does
+    std::vector<std::function<void()>> afterGates; // what waits for no command to be waiting (afterPluginStatesGate())
+    InputHold inputHold;                           // the window's one hold on its input, whatever waits (InputHold.h)
     void gatePluginStates (std::function<void (bool go)>);
-    void unpackThenImport (const juce::File&, std::shared_ptr<DawProjectFile>); // the plain import, its audio unpacked first
-    void closeThenImport (const juce::File&, std::shared_ptr<DawProjectFile>, UnpackedAudio, std::shared_ptr<UnsavedFolder> staging);
+    void unpackThenImport (const juce::File&, std::shared_ptr<DawProjectFile>, const Ticket&); // its audio unpacked first
+    void closeThenImport (const juce::File&, std::shared_ptr<DawProjectFile>, UnpackedAudio, std::shared_ptr<UnsavedFolder> staging,
+                          const Ticket&);
     void importUnpacked (const juce::File&, std::shared_ptr<DawProjectFile>, UnpackedAudio, const juce::File& staging);
     std::vector<std::weak_ptr<void>> workWaits; // its waits, while they live
     int workShownAfter = 1000;
     std::unique_ptr<ProjectContext::WorkHold> holdForWork (const juce::String& title, ProjectContext::Cancel, ProjectContext::Progress);
-    int closesWaiting = 0; // closeThen()s that wait for the plug-ins' states
-    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true); // this session's life, which what comes a message later checks
     BackgroundJobs copyReads { "Phazite copies", 1, juce::Thread::Priority::normal }; // readCopiesThenOffer()'s
     std::weak_ptr<void> copiesReading;                                                // the one under way, if one is
     void showError (const juce::String& title, const juce::String& message);

@@ -1226,7 +1226,9 @@ target_sources(phazite_app PRIVATE
     src/app/SandboxedEditor.cpp
     src/app/SandboxedEditor.h
     src/app/SessionEnd.cpp
-    src/app/SessionEnd.h)
+    src/app/SessionEnd.h
+    src/app/SessionState.cpp
+    src/app/SessionState.h)
 
 phazite_use_core(phazite_app)
 phazite_precompile_juce(phazite_app ${PHAZITE_UI_MODULES})
@@ -1598,6 +1600,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/SectionsValueTests.cpp
         tests/SelectionTests.cpp
         tests/SendsValueTests.cpp
+        tests/SessionIdle.h
+        tests/SessionStateTests.cpp
         tests/SettingsModalTests.cpp
         tests/SettingsPanelTests.cpp
         tests/SettingsTests.cpp

@@ -4,6 +4,7 @@
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "HeldFile.h"
+#include "SessionIdle.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
@@ -113,6 +114,7 @@ TEST_CASE ("The session opens and saves a project")
         auto closed = false;
         session.closeThen ([&closed] (bool wasClosed) { closed = wasClosed; });
         CHECK (closed);
+        phazite::test::checkSessionIdle (session);
     }
 }
 
@@ -157,6 +159,7 @@ TEST_CASE ("The first start makes an empty, untitled project, which its first sa
     CHECK (file.existsAsFile());
     CHECK (phazite::getAllPlaylistTracks (session.getContext()).empty()); // a new project starts empty
     CHECK (recent.getProjects().isEmpty());                               // until it is saved
+    phazite::test::checkSessionIdle (session);
 
     // It is what the project starts with: no unsaved changes, nothing to undo.
     phazite::test::dispatchPendingMessages();
@@ -299,6 +302,7 @@ TEST_CASE ("Startup opens the most recent project")
     REQUIRE (session.getProject() != nullptr);
     CHECK (session.getProject()->getFile() == newer);
     CHECK (recent.getProjects() == juce::Array<juce::File> { newer, older });
+    phazite::test::checkSessionIdle (session);
 }
 
 TEST_CASE ("The project or DAWproject a command line names is the file to open, as Explorer passes a file double-clicked")
@@ -362,6 +366,7 @@ TEST_CASE ("Startup opens the project Phazite was started with; after a crash it
         CHECK (asked == 1);
         REQUIRE (session.getProject() != nullptr);
         CHECK (session.getProject()->getFile() == wasOpen);
+        phazite::test::checkSessionIdle (session);
     }
 }
 
@@ -402,12 +407,14 @@ TEST_CASE ("A DAWproject double-clicked imports as a new project, and the open o
 
     CHECK (names.contains ("Bass"));
     CHECK (project.loadFileAsString().contains ("pop"));
+    phazite::test::checkSessionIdle (session);
 
     // A project double-clicked while it is open already stays as it is.
     session.openFile (project);
     session.openFile (project);
     REQUIRE (session.getProject() != nullptr);
     CHECK (session.getProject()->getFile() == project);
+    phazite::test::checkSessionIdle (session);
 }
 
 TEST_CASE ("The app's services are made together, with the settings in memory")
@@ -486,6 +493,7 @@ TEST_CASE ("A project that doesn't open leaves Open Recent, and startup makes a 
     CHECK_FALSE (recent.getProjects().contains (broken));
     REQUIRE (session.getProject() != nullptr);
     CHECK (session.isUntitled());
+    phazite::test::checkSessionIdle (session);
 }
 
 TEST_CASE ("A new project is untitled until its first save asks what to call it and where it goes")
@@ -563,6 +571,7 @@ TEST_CASE ("A new project is untitled until its first save asks what to call it 
     REQUIRE (errors.size() == 1);
     CHECK (errors[0].contains ("already"));
     CHECK (session.isUntitled());
+    phazite::test::checkSessionIdle (session);
 }
 
 TEST_CASE ("A first save and Save As wait for the versions being written, which go with the project, every one of them")
@@ -697,6 +706,7 @@ TEST_CASE ("At startup, Phazite offers to restore an untitled project it didn't 
         CHECK (session.isUntitled());
         CHECK (session.getProject()->hasUnsavedChanges());
         CHECK (phazite::test::getStepProbe (session.getProject()->getSong()) == "pop");
+        phazite::test::checkSessionIdle (session);
     }
 
     // Closed without saving, it is gone too.
@@ -710,6 +720,7 @@ TEST_CASE ("At startup, Phazite offers to restore an untitled project it didn't 
     CHECK_FALSE (discarded.getParentDirectory().getParentDirectory().exists());
     REQUIRE (session.getProject() != nullptr);
     CHECK (session.getProject()->getFile().getFileNameWithoutExtension() == "Untitled");
+    phazite::test::checkSessionIdle (session);
 
 #if JUCE_WINDOWS
     // A folder another Phazite holds is left alone, whatever is in it. (Linux's locks don't keep a process from itself.)
@@ -810,6 +821,7 @@ TEST_CASE ("A project restored after a crash asks before it closes, though nothi
 
     // Its folder goes once nothing of its versions is still being written into it (whenNoVersionsWriteInto()).
     CHECK (phazite::test::dispatchMessagesUntil ([&crashed] { return ! crashed.getParentDirectory().getParentDirectory().exists(); }));
+    phazite::test::checkSessionIdle (session);
 }
 
 TEST_CASE ("A saved project restored after a crash saves what it restored as it closes with Auto Save, and asks without")
@@ -848,6 +860,7 @@ TEST_CASE ("A saved project restored after a crash saves what it restored as it 
         CHECK (asked == (autoSave ? 0 : 1));
         CHECK (file.loadFileAsString().contains ("pop"));
         CHECK_FALSE (session.getProject()->hasUnsavedChanges());
+        phazite::test::checkSessionIdle (session);
     }
 }
 
@@ -900,6 +913,7 @@ TEST_CASE ("A save that fails says so, and the project stays open with its chang
     CHECK_FALSE (closed);
     CHECK (errors.size() == 1);
     CHECK (session.getProject()->hasUnsavedChanges());
+    phazite::test::checkSessionIdle (session);
 
     // "Save As...": the changes saved somewhere else, as a copy, and it closes.
     answer = Answer::saveAs;
@@ -912,6 +926,7 @@ TEST_CASE ("A save that fails says so, and the project stays open with its chang
     const auto rescued = elsewhere.getChildFile ("Rescued").getChildFile ("Rescued.phazite");
     CHECK (rescued.loadFileAsString().contains ("pop"));
     CHECK (recent.getProjects().contains (rescued));
+    phazite::test::checkSessionIdle (session);
 
     // "Don't Save" closes it.
     answer = Answer::discard;
@@ -919,6 +934,7 @@ TEST_CASE ("A save that fails says so, and the project stays open with its chang
     CHECK (asked.size() == 3);
     CHECK (closed);
     CHECK (session.getProject()->hasUnsavedChanges()); // closeThen() leaves the closing to its caller
+    phazite::test::checkSessionIdle (session);
 
     // Once the file can be written, it is saved.
     REQUIRE (file.deleteRecursively());
@@ -926,6 +942,7 @@ TEST_CASE ("A save that fails says so, and the project stays open with its chang
     CHECK (errors.size() == 1);
     CHECK_FALSE (session.getProject()->hasUnsavedChanges());
     CHECK (file.loadFileAsString().contains ("pop"));
+    phazite::test::checkSessionIdle (session);
 }
 
 TEST_CASE ("The run marker tells a start after Phazite didn't close properly")
@@ -984,6 +1001,7 @@ TEST_CASE ("After a crash, Phazite asks how to open the last project, and can op
         session->onNotice = [&notices] (const juce::String& title, const juce::String&) { notices.add (title); };
         session->openAtStartup (true);
         CHECK (asked == juce::Array<juce::File> { file });
+        phazite::test::checkSessionIdle (*session);
         return session;
     };
 
@@ -1066,6 +1084,7 @@ TEST_CASE ("A project file that won't open offers its newest backup that reads i
     REQUIRE (session.getProject()->save().wasOk());
     juce::String error;
     CHECK (phazite::Project::open (file, false, error) != nullptr);
+    phazite::test::checkSessionIdle (session);
 }
 
 namespace
@@ -1167,6 +1186,7 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
         CHECK (session->getProject()->hasUnsavedChanges());
         CHECK (phazite::getTrackIDs (session->getProject()->getSong()).size() == damaged.tracks);
         CHECK (errors.isEmpty());
+        phazite::test::checkSessionIdle (*session);
     }
 
     SUBCASE ("Declined: a first project instead, the damaged one off the recent list")
@@ -1181,6 +1201,7 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
         REQUIRE (session->getProject() != nullptr);
         CHECK (session->getProject()->getFile() != damaged.file);
         CHECK_FALSE (recent.getProjects().contains (damaged.file));
+        phazite::test::checkSessionIdle (*session);
     }
 
     SUBCASE ("Its commit unreadable too: the backup alone offered, and with none, the error")
@@ -1198,6 +1219,7 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
         REQUIRE (phazite::test::dispatchMessagesUntil ([&errors] { return ! errors.isEmpty(); }));
         CHECK (offers.size() == 1);
         CHECK (errors[0].startsWith ("Phazite couldn't open the project"));
+        phazite::test::checkSessionIdle (*session);
     }
 
     SUBCASE ("Cancelled during the read, or Escape before its window: what was read by then is offered, or the error said")
@@ -1217,6 +1239,8 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
         // The backup, if it was in by then; never the commit, whose read the cancel stopped.
         if (! offers.empty())
             CHECK (offers[0].commit.isEmpty());
+
+        phazite::test::checkSessionIdle (*session);
     }
 
     SUBCASE ("A quit during the read stops it, saying nothing, and offering nothing")
@@ -1228,6 +1252,7 @@ TEST_CASE ("A project file that won't open offers its branch's last commit, read
         REQUIRE (session->getContext().isHoldingForWork());
         session->cancelWork(); // as the quit cancels every work that holds the window
         CHECK_FALSE (session->getContext().isHoldingForWork());
+        phazite::test::checkSessionIdle (*session); // the open over
         phazite::VersionHistory::holdReadsForTests = false;
         session = nullptr; // the read ends with the session, waited for
         phazite::test::dispatchPendingMessages();
@@ -1345,6 +1370,7 @@ TEST_CASE ("A project double-clicked while a dialog is open opens once the dialo
 
     dialog.exitModalState (0);
     CHECK (phazite::test::dispatchMessagesUntil ([&session, &second] { return session.getProject()->getFile() == second; }));
+    phazite::test::checkSessionIdle (session);
 }
 
 namespace
@@ -1442,6 +1468,7 @@ TEST_CASE ("A new project's first save copies its folders in the background, wit
         CHECK_FALSE (session.getContext().isHoldingForWork());
         CHECK (projects.findChildFiles (juce::File::findFilesAndDirectories, false).isEmpty());
         CHECK (errors.isEmpty());
+        phazite::test::checkSessionIdle (session); // the save ended with its copy
     }
 
     // Again, to the end: the project in its folder, its recording whole there.
@@ -1457,6 +1484,7 @@ TEST_CASE ("A new project's first save copies its folders in the background, wit
     CHECK (projects.findChildFiles (juce::File::findFilesAndDirectories, false).size() == 1);
     CHECK (recent.getProjects() == juce::Array<juce::File> { file });
     CHECK (errors.isEmpty());
+    phazite::test::checkSessionIdle (session);
 }
 
 TEST_CASE ("A window opens where it was if that is on the screens, fitted to one if it is partly off, and nowhere if it is off them")
@@ -2075,6 +2103,7 @@ TEST_CASE ("Closing a project while it records stops recording first, as Stop do
     CHECK (closed);
     CHECK_FALSE (phazite::isRecording (song));
     CHECK (asked <= 1); // asked, or saved by Auto Save
+    phazite::test::checkSessionIdle (session);
 
     // Its note in a clip of the track, in the file saved.
     const auto clips = phazite::getClips (song, track);
@@ -2123,6 +2152,7 @@ TEST_CASE ("Save As while recording stops recording first and keeps the take, wh
     auto& copied = session.getProject()->getSong();
     CHECK_FALSE (phazite::isRecording (copied));
     CHECK (phazite::getClips (copied, track).size() == 1);
+    phazite::test::checkSessionIdle (session);
 }
 TEST_CASE ("The window's hold while a branch's song is read lets play and stop through, and a quit cancels the read")
 {
@@ -2194,6 +2224,7 @@ TEST_CASE ("The window's hold while a branch's song is read lets play and stop t
     CHECK_FALSE (*closed);
     CHECK (session.getProject() != nullptr);
     CHECK (phazite::getCurrentBranch (context)->id == idea);
+    phazite::test::checkSessionIdle (session);
     context.setInputHolder (nullptr);
     session.getInputHold().setWindow (nullptr, nullptr, nullptr);
 }

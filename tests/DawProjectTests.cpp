@@ -2,6 +2,7 @@
 // DAWproject (model/project/internal/DawProject.h; docs/design/versions.md: DAWproject with versions, steps D1 and D2): a song
 // written as one, in DAWproject's names (Project.xsd, version 1.0), what another DAW can't play bounced beside it, and the
 // zip, from the song as it is and from an old version.
+#include "SessionIdle.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
@@ -1131,6 +1132,7 @@ TEST_CASE ("Import DAWproject opens one from elsewhere as a new untitled project
     CHECK (names.contains ("Bass"));
     CHECK (names.contains ("Lead"));
     CHECK (phazite::getTempo (session.getProject()->getSong()) == doctest::Approx (128.0));
+    phazite::test::checkSessionIdle (session);
 }
 
 namespace
@@ -1556,6 +1558,7 @@ TEST_CASE ("A DAWproject shaped as Studio One writes one: one copy of a recordin
     CHECK (told.contains ("Vocals: its sends"));
     CHECK (told.contains ("Vocals: its automation"));
     CHECK (told.contains ("Reverb: its devices (Room Reverb)"));
+    phazite::test::checkSessionIdle (session);
 }
 
 TEST_CASE ("A DAWproject with a note a million beats along, or audio from past where a file can end, opens within a song's ranges")
@@ -1732,6 +1735,7 @@ TEST_CASE ("Import DAWproject unpacks its audio before the open project closes: 
     CHECK (session.getProject()->getFile() == open);
     CHECK (asked == 0);
     CHECK (unsaved.findChildFiles (juce::File::findDirectories, false).isEmpty());
+    phazite::test::checkSessionIdle (session);
 
     // To its end: unpacked first, then the open project closes, then the new one is made with the audio.
     session.importDawProject (file);
@@ -1739,6 +1743,7 @@ TEST_CASE ("Import DAWproject unpacks its audio before the open project closes: 
         dispatchMessagesUntil ([&session, &open] { return session.getProject() != nullptr && session.getProject()->getFile() != open; }));
     CHECK (session.isUntitled());
     CHECK (session.getProject()->getAudioFolder().findChildFiles (juce::File::findFiles, false, "*.wav").size() == 1);
+    phazite::test::checkSessionIdle (session);
 }
 
 TEST_CASE ("A staging folder an import left as Phazite crashed is deleted at the next start, and one in use is left alone")

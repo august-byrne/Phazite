@@ -114,7 +114,7 @@ Building and owning everything in declaration order is sound and stays. The item
 
     Where: `MainWindow.cpp` lines 197 to 227 set `ui::setPluginKeys`, `ui::setTypedValueHold`, `setPluginWindowServices` and `ui::setClipWaveformMaker`, and lines 304 to 308 clear them. Why: a hook hides what a component depends on, and every test has to set and clear it. Done when: what needs them is handed them, and no test sets a global.
 
-- [ ] **L.** Open, save and close as one explicit state.
+- [x] **L.** Open, save and close as one explicit state.
 
     Where: `src/app/ProjectSession.cpp` (1,828 lines): callback chains guarded by an `alive` token, project numbers and counters (`ProjectSession.h` near lines 271 to 282), with `closeThen()` calling itself if another project opened meanwhile. Why: what the session is doing right now is spread over several counters instead of held in one variable. Done when: one value says opening, saving, closing or waiting, each step checks it, and the session's tests pass unchanged. Coroutines are not worth it here: they need a home-made task type and keep the same lifetime guards.
 

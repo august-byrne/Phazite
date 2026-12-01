@@ -134,6 +134,19 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   short, a malformed tag: `docs/project-format.md`, section 2). To fix, as for a version that can't be read whole:
   nothing is offered while a saved file can't be read, and the file is named ("Backup 3 can't be read: keep or remove
   it first"); or the user says that file doesn't count. The owner's choice.
+- **254. A close answered Save for an untitled project never goes on, or says it was cancelled, if that first save's
+  copy is cancelled** (its Cancel, Escape, or a quit): `askWhetherToSave()` hands the close's callback to the save, the
+  save to `Project::moveTo()`'s copy, and a copy that is cancelled drops its callback without calling it. So the quit,
+  Open, New or Import that asked "Save changes?" silently does nothing more; and where the close came from the
+  computer's session ending, `setSessionEnding (false)` is never reached, so later saves don't wait for the plug-ins'
+  states. To fix: a cancelled copy calls back as cancelled, and the close calls back false
+  (`tests/SessionStateTests.cpp` expects today's outcome and names this entry).
+- **255. Two closes that wait for the plug-ins' states at once each ask "Save changes?"** (Open Recent's close waiting
+  on a slow plug-in, then the window's Close: the quit doesn't ask whether a close is under way). Two questions stack
+  up, and the second one's answer acts on whatever project is open by then: if the first answer let another project
+  open, Save on the second saves that one, though the question named the first. Read from the code, not reproduced. To
+  fix: a close that finds another close of the same project under way joins it (one question, both callbacks), in
+  `ProjectSession::closeThen()`, which the session's state (`src/app/SessionState.h`) now lets it ask.
 
 ## Versions
 

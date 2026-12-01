@@ -6,6 +6,7 @@
 // message box can't show without a display.
 #pragma once
 
+#include "SessionIdle.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "app/AppCommands.h"
@@ -52,6 +53,7 @@ struct AppScreen
     ~AppScreen()
     {
         runTimersUntil ([this] { return ! services.library.isIndexing(); });
+        checkSessionIdle (session); // every open, save or close the test began is over
     }
 
     TemporaryFolder temp;

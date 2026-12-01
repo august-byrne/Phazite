@@ -7,6 +7,7 @@
 // (host/TestPlugins.h).
 #include "EnginePlayback.h"
 #include "SandboxedPlugins.h"
+#include "SessionIdle.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestKeyboardLayouts.h"
@@ -4431,6 +4432,7 @@ TEST_CASE ("A close and a save that wait on a slow plug-in each go on once, for 
     CHECK (closes == 1);
     CHECK (changes == 0); // the save was for the project closed: it saved no other
     CHECK (session.getProject()->getFile() != file);
+    phazite::test::checkSessionIdle (session);
     session.onProjectChanged = nullptr; // the session tells of its project as it goes too, after the count has gone
 }
 
@@ -4514,6 +4516,7 @@ TEST_CASE ("The computer's session ending asks the save question at once, a clos
     answer (phazite::ProjectSession::UnsavedChanges::discard);
     CHECK (closes == 2);
     CHECK (closed);
+    phazite::test::checkSessionIdle (session);
     session.setSessionEnding (false);
 }
 
@@ -4686,6 +4689,7 @@ TEST_CASE ("What waits for a command that waits for the plug-ins' states comes o
     ran = false;
     s.session.afterPluginStatesGate ([&ran] { ran = true; });
     CHECK (ran);
+    phazite::test::checkSessionIdle (s.session);
 }
 TEST_CASE ("A command's wait offers to go on without the plug-ins or to drop the command: Cancel changes nothing")
 {
@@ -4709,7 +4713,55 @@ TEST_CASE ("A command's wait offers to go on without the plug-ins or to drop the
         REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return ! s.registry.isWaitingForPluginStates(); }, longWait));
         CHECK (turnMessageLoop (10));
         CHECK (s.hasTrack() == ! goOn);
+        phazite::test::checkSessionIdle (s.session);
     }
+}
+
+TEST_CASE ("A close whose project another took the place of while it waited for the plug-ins' states closes the one open now")
+{
+    // A quit's close, and an open that went first: the close goes on to the project open by then, from its start, as a step
+    // of its own (SessionState::moveToProject()).
+    SlowSession s;
+    turnInItsWindow (*s.instance, 0.5f); // a change of the slow project's, which the close's question would be about
+    std::optional<bool> closed;
+
+    {
+        SlowGate gate;
+        s.session.closeThen ([&closed] (bool wasClosed) { closed = wasClosed; });
+        CHECK (turnMessageLoop (10));
+        CHECK (s.session.isClosing());
+        CHECK (s.session.getState().isDoing (phazite::SessionState::Doing::closing, phazite::SessionState::Waiting::pluginStates));
+
+        // Another project in the slow one's place: its plug-ins go, which ends the wait, and the close finds a new project
+        // with nothing to ask.
+        REQUIRE (s.session.createProject ({}).wasOk());
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&closed] { return closed.has_value(); }, longWait));
+    }
+
+    CHECK (*closed);
+    CHECK (s.session.isUntitled()); // closeThen() leaves the closing to its caller
+    CHECK_FALSE (s.session.isClosing());
+    phazite::test::checkSessionIdle (s.session);
+}
+
+TEST_CASE ("A session that goes while a close and a command wait for the plug-ins' states leaves nothing to come after it")
+{
+    auto s = std::make_unique<SlowSession>();
+    s->session.getContext().getSongSelection().selectOnly (s->track);
+    turnInItsWindow (*s->instance, 0.5f);
+    auto closes = 0;
+    SlowGate gate;
+    s->session.closeThen ([&closes] (bool) { ++closes; });
+    REQUIRE (s->registry.invoke ("edit.delete"));
+    CHECK (s->session.getState().isDoing (phazite::SessionState::Doing::closing, phazite::SessionState::Waiting::pluginStates));
+    CHECK (s->session.isWaitingForPluginStates());
+
+    // Gone in the middle: what its waits were to go on with comes to nothing, and nothing it held is left held.
+    s = nullptr;
+    gate.open();
+    CHECK (turnMessageLoop (20));
+    CHECK (closes == 0);
+    CHECK (juce::Component::getCurrentlyModalComponent() == nullptr);
 }
 
 TEST_CASE ("A preset loaded or a chain duplicated or a version saved straight after a change in a plug-in's window holds it")
