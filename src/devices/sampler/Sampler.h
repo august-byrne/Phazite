@@ -27,6 +27,7 @@
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
+#include "devices/core/Retiring.h"
 #include "devices/dsp/ControlGrid.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/MultimodeFilter.h"
@@ -234,7 +235,7 @@ public:
     void reset() override;
     void process (const ProcessContext&) override;
     double getTailSeconds() const override;
-    void releaseUnused() override { freeRetired(); }
+    void releaseUnused() override { retired.freePassed (clearBlocks.load()); }
 
 private:
     static constexpr int controlStep = 16; // samples between updates of pitch, filter and LFO
@@ -272,12 +273,6 @@ private:
         float fade = 1.0f, fadeStep = 0.0f; // fading out: taken for another note, its sound swapped, or cut as playback stopped
         bool stepPending = true;            // it (re)started since the last control step: its values are due
         int age = 0;                        // the samples since its note began (up to a limit)
-    };
-
-    struct Retired
-    {
-        std::shared_ptr<const void> held;
-        std::uint64_t safeAfter = 0; // clear blocks after which the audio thread can't be using it
     };
 
     double sampleRate = 44100.0;
@@ -329,7 +324,7 @@ private:
     static_assert (std::atomic<std::uint64_t>::is_always_lock_free);
     std::shared_ptr<const Sound> playingSound;
     std::shared_ptr<const ManualSlices> playingSlices;
-    std::vector<Retired> retired;
+    Retiring<std::shared_ptr<const void>> retired; // each until the second clear block from when it went (Retiring.h)
 
     // The notes the editor played and let go of, each with when (Clock::getMillisecondCounter()).
     struct Audition
@@ -344,7 +339,6 @@ private:
     juce::AbstractFifo auditionFifo { auditionSlots };
     std::array<Audition, auditionSlots> auditions {};
 
-    void freeRetired();
     void handle (const NoteEvent&, std::span<const float> parameters);
     void startNote (int note, float velocity, std::span<const float> parameters, bool portamento = false);
     void startSlice (int note, float velocity, std::span<const float> parameters);

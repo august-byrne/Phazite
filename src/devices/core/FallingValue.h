@@ -2,10 +2,11 @@
 // A value that any number of displays show as it is now, such as how far a compressor turns the sound down, which the
 // mixer's slot and the Devices view's card show at once: the device raises it to what each block reached, and it falls back
 // by a steady amount a second from there, so that a display looking a few times a second still sees a short peak, falling
-// away, and one whose device sleeps on silence (and so pushes nothing) sees it fall to nothing. Lock-free.
+// away, and one whose device sleeps on silence (and so pushes nothing) sees it fall to nothing. It falls by Phazite's clock
+// (Clock.h), which a test can hold. Lock-free.
 #pragma once
 
-#include <juce_core/juce_core.h>
+#include "Clock.h"
 
 #include <algorithm>
 #include <atomic>
@@ -23,14 +24,14 @@ public:
     // Audio thread: what a block reached (0 or more), by the clock now.
     void push (float reached) noexcept
     {
-        const auto now = juce::Time::getMillisecondCounterHiRes();
+        const auto now = Clock::getMilliseconds();
         const auto shown = std::max (reached, valueAt (now));
         value.store (shown, std::memory_order_relaxed);
         time.store (now, std::memory_order_relaxed);
     }
 
     // Any thread: as it is now, fallen since it was last pushed, down to 0.
-    float get() const noexcept { return valueAt (juce::Time::getMillisecondCounterHiRes()); }
+    float get() const noexcept { return valueAt (Clock::getMilliseconds()); }
 
 private:
     static_assert (std::atomic<float>::is_always_lock_free);

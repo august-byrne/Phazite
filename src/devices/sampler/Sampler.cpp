@@ -313,16 +313,9 @@ Sampler::Sampler()
 
 Sampler::~Sampler() = default;
 
-void Sampler::freeRetired()
-{
-    const auto done = clearBlocks.load();
-    retired.erase (std::remove_if (retired.begin(), retired.end(), [done] (const Retired& old) { return done >= old.safeAfter; }),
-                   retired.end());
-}
-
 void Sampler::setSound (std::shared_ptr<const Sound> newSound)
 {
-    freeRetired();
+    releaseUnused();
 
     if (newSound == nullptr)
         newSound = getFactorySample (0);
@@ -335,21 +328,21 @@ void Sampler::setSound (std::shared_ptr<const Sound> newSound)
     // out from the next block on, and a block under way may have begun new ones on it: the second clear block from now has
     // none (clearBlocks).
     if (pendingSound.exchange (newSound.get()) == nullptr)
-        retired.push_back ({ std::move (playingSound), clearBlocks.load() + 2 });
+        retired.retire (std::move (playingSound), clearBlocks.load(), 2);
 
     playingSound = std::move (newSound);
 }
 
 void Sampler::setManualSlices (std::shared_ptr<const ManualSlices> slices)
 {
-    freeRetired();
+    releaseUnused();
 
     if (slices == playingSlices)
         return;
 
     // As a sound is given (setSound()); none as a stand-in, so that what is pending is never nothing.
     if (pendingSlices.exchange (slices != nullptr ? slices.get() : &noSlices) == nullptr)
-        retired.push_back ({ std::move (playingSlices), clearBlocks.load() + 2 });
+        retired.retire (std::move (playingSlices), clearBlocks.load(), 2);
 
     playingSlices = std::move (slices);
 }

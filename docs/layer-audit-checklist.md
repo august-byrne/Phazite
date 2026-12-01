@@ -178,15 +178,15 @@ The model is not one of the seven, but three findings about the UI and the engin
 
 The contract is right: a device is only sound code, and the engine's wrapper does the rest. The items make the compiler check what is kept in step by hand, and share what each instrument copies. The golden renders and the conformance suite guard them.
 
-- [ ] **Check, S.** `FallingValue` reads the clock tests can hold.
+- [x] **Check, S.** `FallingValue` reads the clock tests can hold.
 
-    Where: `src/devices/core/FallingValue.h` reads `juce::Time::getMillisecondCounterHiRes()` (near line 33), while `Clock.h` says a meter's peak hold reads Phazite's clock. Why: a test that holds the clock can't hold this one. Done when: it reads `Clock`, or `Clock.h`'s comment no longer claims it.
+    Where: `src/devices/core/FallingValue.h` reads `juce::Time::getMillisecondCounterHiRes()` (near line 33), while `Clock.h` says a meter's peak hold reads Phazite's clock. Why: a test that holds the clock can't hold this one. Done when: it reads `Clock`, or `Clock.h`'s comment no longer claims it. Found (2026-12-01): it read JUCE's clock; it reads `Clock` now, and the compressor's test of it holds the clock.
 
-- [ ] **S.** The drum sampler uses the shared filter.
+- [x] **S.** The drum sampler uses the shared filter.
 
-    Where: `DrumSampler.cpp` (near lines 653 to 657) holds an inline copy of the state-variable filter in `dsp/Filters.h` (near 78 to 82). Why: two copies of one filter can drift. Done when: one is left and the drum sampler's golden renders are unchanged.
+    Where: `DrumSampler.cpp` (near lines 653 to 657) holds an inline copy of the state-variable filter in `dsp/Filters.h` (near 78 to 82). Why: two copies of one filter can drift. Done when: one is left and the drum sampler's golden renders are unchanged. Done (2026-12-01) for the filter's steps, which were the copy; the drum sampler keeps its own coefficients, worked out in `float` where `makeFilter()` works in `double`, so that its sound stays the same to the bit.
 
-- [ ] **S.** One list of Phazite's own devices.
+- [x] **S.** One list of Phazite's own devices.
 
     Where: the two lists that must match in `src/model/devices/Devices.cpp` (near lines 30 and 53). Why: a new device added to one list alone compiles. Done when: one table gives both.
 
@@ -194,7 +194,7 @@ The contract is right: a device is only sound code, and the engine's wrapper doe
 
     Where: nine devices keep the enum and the table as two parallel lists with no check (Age, Delay, Limiter, Filter, Motion, Reverb, Saturator, Stereo, Vocoder); four check only the count (`static_assert (std::size (parameters) == ...)` in `Compressor.cpp` line 134, `Sampler.cpp` line 165, and the like). In `Stereo.cpp` (line 16) swapping `invertLeft` and `invertRight` still compiles. Why: a parameter's ID is saved in projects, so a swap is a silent wrong sound. Done when: each table is filled by index, as the EQ and the drum sampler already fill theirs, with a compile-time check that every slot is set.
 
-- [ ] **S.** The compile-time builder of parameter IDs moves to `core/`, and the EQ uses it.
+- [x] **S.** The compile-time builder of parameter IDs moves to `core/`, and the EQ uses it.
 
     Where: `DrumSampler.cpp` (near lines 60 to 109) builds its pads' IDs and names at compile time; `Equalizer.cpp` (near 22 to 57) types out 18 arrays for 8 bands by hand. Why: the next device with repeated parts (bands, operators, zones) needs the same. Done when: both use one helper in `src/devices/core/`, and the saved IDs are unchanged in the golden project.
 
@@ -202,7 +202,7 @@ The contract is right: a device is only sound code, and the engine's wrapper doe
 
     Where: the audit counted 83 `> 0.5f` tests for a switch and 57 casts to read a choice, across the devices. Why: the description already says which parameters are switches and choices; the reads repeat it untyped. Done when: `isOn (values, p)` and `choice<E> (values, p)` in `core/` replace them.
 
-- [ ] **M.** One helper for data the audio thread swaps in and frees later.
+- [x] **M.** One helper for data the audio thread swaps in and frees later.
 
     Where: `freeRetired()` and its `Retired` list are the same in `Synth.cpp` (line 767), `Sampler.cpp` (line 316) and `DrumSampler.cpp` (near 290). Why: this is lock-free code, written three times here and twice more in the engine (section 3). Done when: one helper in `src/devices/core/` serves all three, and the engine's item uses it too, since the engine may include `devices/`.
 

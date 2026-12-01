@@ -2,10 +2,12 @@
 #include "DrumSampler.h"
 #include "FactoryDrums.h"
 #include "devices/core/Clock.h"
+#include "devices/core/ParameterTexts.h"
 #include "devices/dsp/Math.h"
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 
 namespace phazite::devices
@@ -56,57 +58,8 @@ namespace
                                                 "Cut Itself" };
     static_assert (std::size (fieldIDs) == fieldsPerPad && std::size (fieldNames) == fieldsPerPad);
 
-    // A short text made as the program compiles, so that the parameters' IDs and names have static storage.
-    struct Text
-    {
-        std::array<char, 32> chars {};
-        std::size_t size = 0;
-
-        constexpr void append (std::string_view text)
-        {
-            for (const auto c : text)
-                chars[size++] = c;
-        }
-
-        constexpr void append (int number)
-        {
-            std::array<char, 4> digits {};
-            auto count = 0;
-
-            do
-            {
-                digits[(size_t) count++] = (char) ('0' + number % 10);
-                number /= 10;
-            } while (number > 0);
-
-            while (count > 0)
-                chars[size++] = digits[(size_t) --count];
-        }
-
-        constexpr std::string_view view() const { return { chars.data(), size }; }
-    };
-
-    constexpr auto makeTexts (std::string_view before, std::string_view between, const std::string_view (&fields)[fieldsPerPad])
-    {
-        std::array<Text, (size_t) numPads * fieldsPerPad> made {};
-
-        for (int pad = 0; pad < numPads; ++pad)
-        {
-            for (int field = 0; field < fieldsPerPad; ++field)
-            {
-                auto& text = made[(size_t) (pad * fieldsPerPad + field)];
-                text.append (before);
-                text.append (pad);
-                text.append (between);
-                text.append (fields[field]);
-            }
-        }
-
-        return made;
-    }
-
-    constexpr auto ids = makeTexts ("pad", "", fieldIDs);
-    constexpr auto names = makeTexts ("Pad ", " ", fieldNames);
+    constexpr auto ids = makePartTexts<numPads> ("pad", 0, "", fieldIDs);
+    constexpr auto names = makePartTexts<numPads> ("Pad ", 0, " ", fieldNames);
 
     constexpr double fadeSeconds = 0.01;       // how long a cut or choked sound takes to stop
     constexpr double stealFadeSeconds = 0.005; // how long a sound takes to stop when its voice is taken for another hit
@@ -260,7 +213,7 @@ void DrumSampler::setSound (int pad, int layer, std::shared_ptr<const Sound> sou
     if (! juce::isPositiveAndBelow (pad, numPads) || ! juce::isPositiveAndBelow (layer, numLayers))
         return;
 
-    freeRetired();
+    releaseUnused();
     auto& played = playing[(size_t) pad][(size_t) layer];
     given[(size_t) pad][(size_t) layer] = sound != nullptr;
 
@@ -273,25 +226,22 @@ void DrumSampler::setSound (int pad, int layer, std::shared_ptr<const Sound> sou
     // The one given before, if the audio thread never took it, goes at once: so that however many are given while the
     // sampler plays nothing (a muted track's), at most the one it took last and the newest wait for each layer. If it took
     // it, its hits fade out from the next block on, and a block under way may have begun new ones on it: the second clear
-    // block from now has none (clearBlocks). No sound is given as a stand-in, so that what is pending is never nothing.
-    if (pending[(size_t) pad][(size_t) layer].exchange (sound != nullptr ? sound.get() : &noSound) == nullptr)
-        retired.push_back ({ std::move (played), clearBlocks.load() + 2 });
+    // block from now has none (clearBlocks). No sound is given as a stand-in, so that what is pending is never nothing. A
+    // block takes what is pending only once anyPending says so: so that one begun after the count is read takes the new
+    // sound, both are set before it is (Retiring.h).
+    const auto* waiting = pending[(size_t) pad][(size_t) layer].exchange (sound != nullptr ? sound.get() : &noSound);
+    anyPending.store (true);
+
+    if (waiting == nullptr)
+        retired.retire (std::move (played), clearBlocks.load(), 2);
 
     played = std::move (sound);
-    anyPending.store (true);
     findLongestSound();
 }
 
 bool DrumSampler::hasOwnSound (int pad, int layer) const noexcept
 {
     return juce::isPositiveAndBelow (pad, numPads) && juce::isPositiveAndBelow (layer, numLayers) && given[(size_t) pad][(size_t) layer];
-}
-
-void DrumSampler::freeRetired()
-{
-    const auto done = clearBlocks.load();
-    retired.erase (std::remove_if (retired.begin(), retired.end(), [done] (const Retired& old) { return done >= old.safeAfter; }),
-                   retired.end());
 }
 
 void DrumSampler::audition (int pad, float hitVelocity)
@@ -482,8 +432,7 @@ void DrumSampler::startVoice (int pad, int layer, const Sound& sound, float hitV
     voice.pitchFall = std::exp (-1.0 / std::max (1.0, (double) at (Field::sweepTime) * 0.001 * sampleRate));
 
     voice.filterType = FilterType::off;
-    voice.ic1 = {};
-    voice.ic2 = {};
+    voice.filters = {};
     applyValues (voice, values);
     voice.started = ++hits;
 }
@@ -520,8 +469,7 @@ void DrumSampler::applyValues (Voice& voice, std::span<const float> values)
     if (type != voice.filterType)
     {
         voice.filterType = type;
-        voice.ic1 = {};
-        voice.ic2 = {};
+        voice.filters = {};
     }
 
     if (type == FilterType::off)
@@ -529,11 +477,12 @@ void DrumSampler::applyValues (Voice& voice, std::span<const float> values)
 
     const auto closed = (double) at (Field::velocityToCutoff) * (1.0 - voice.velocity);
     const auto hertz = std::clamp ((double) at (Field::cutoff) * std::exp2 (-closed / 12.0), 20.0, 0.45 * sampleRate);
-    voice.g = (float) std::tan (juce::MathConstants<double>::pi * hertz / sampleRate);
-    voice.k = 2.0f - 1.9f * at (Field::resonance); // 1 / Q, from 0.5 to 10
-    voice.a1 = 1.0f / (1.0f + voice.g * (voice.g + voice.k));
-    voice.a2 = voice.g * voice.a1;
-    voice.a3 = voice.g * voice.a2;
+    auto& c = voice.coefficients;
+    c.g = (float) std::tan (juce::MathConstants<double>::pi * hertz / sampleRate);
+    c.k = 2.0f - 1.9f * at (Field::resonance); // 1 / Q, from 0.5 to 10
+    c.a1 = 1.0f / (1.0f + c.g * (c.g + c.k));
+    c.a2 = c.g * c.a1;
+    c.a3 = c.g * c.a2;
 }
 
 void DrumSampler::release (int pad)
@@ -645,24 +594,20 @@ void DrumSampler::render (float* left, float* right, int numSamples, std::span<c
                 reader.read (first, second, frames, at, step, sampleLeft, sampleRight);
             }
 
-            // Its filter (a state-variable filter, as Cytomic's), each side through its own state.
+            // Its filter (dsp/Filters.h), each side through its own.
             if (voice.filterType != FilterType::off)
             {
                 const auto throughFilter = [&voice] (float in, size_t side)
                 {
-                    const auto v3 = in - voice.ic2[side];
-                    const auto v1 = voice.a1 * voice.ic1[side] + voice.a2 * v3;
-                    const auto v2 = voice.ic2[side] + voice.a2 * voice.ic1[side] + voice.a3 * v3;
-                    voice.ic1[side] = 2.0f * v1 - voice.ic1[side];
-                    voice.ic2[side] = 2.0f * v2 - voice.ic2[side];
+                    const auto out = voice.filters[side].processAll (in, voice.coefficients);
 
                     if (voice.filterType == FilterType::lowPass)
-                        return v2;
+                        return out.low;
 
                     if (voice.filterType == FilterType::bandPass)
-                        return voice.k * v1; // as loud as it was in its middle, however resonant
+                        return voice.coefficients.k * out.band; // as loud as it was in its middle, however resonant
 
-                    return in - voice.k * v1 - v2;
+                    return out.high;
                 };
 
                 sampleLeft = throughFilter (sampleLeft, 0);

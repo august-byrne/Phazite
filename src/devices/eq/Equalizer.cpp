@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Equalizer.h"
+#include "devices/core/ParameterTexts.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace phazite::devices
 {
@@ -18,43 +20,12 @@ namespace
     constexpr std::string_view placements[] = { "Stereo", "Mid", "Side", "Left", "Right" };
     constexpr std::string_view phases[] = { "Minimum", "Linear" };
 
-    // The bands' parameter IDs, saved in projects, and names.
-    constexpr std::string_view onIDs[] = { "band1On", "band2On", "band3On", "band4On", "band5On", "band6On", "band7On", "band8On" };
-    constexpr std::string_view typeIDs[] = { "band1Type", "band2Type", "band3Type", "band4Type",
-                                             "band5Type", "band6Type", "band7Type", "band8Type" };
-    constexpr std::string_view frequencyIDs[] = { "band1Frequency", "band2Frequency", "band3Frequency", "band4Frequency",
-                                                  "band5Frequency", "band6Frequency", "band7Frequency", "band8Frequency" };
-    constexpr std::string_view gainIDs[] = { "band1Gain", "band2Gain", "band3Gain", "band4Gain",
-                                             "band5Gain", "band6Gain", "band7Gain", "band8Gain" };
-    constexpr std::string_view qIDs[] = { "band1Q", "band2Q", "band3Q", "band4Q", "band5Q", "band6Q", "band7Q", "band8Q" };
-    constexpr std::string_view slopeIDs[] = { "band1Slope", "band2Slope", "band3Slope", "band4Slope",
-                                              "band5Slope", "band6Slope", "band7Slope", "band8Slope" };
+    // Each field of a band, after its number from 1: saved in projects ("band1On") and shown ("Band 1 On").
+    constexpr std::string_view fields[] = { "On", "Type", "Frequency", "Gain", "Q", "Slope", "Placement", "Dynamic", "Threshold" };
+    static_assert (std::size (fields) == Equalizer::fieldsPerBand);
 
-    constexpr std::string_view onNames[] = { "Band 1 On", "Band 2 On", "Band 3 On", "Band 4 On",
-                                             "Band 5 On", "Band 6 On", "Band 7 On", "Band 8 On" };
-    constexpr std::string_view typeNames[] = { "Band 1 Type", "Band 2 Type", "Band 3 Type", "Band 4 Type",
-                                               "Band 5 Type", "Band 6 Type", "Band 7 Type", "Band 8 Type" };
-    constexpr std::string_view frequencyNames[] = { "Band 1 Frequency", "Band 2 Frequency", "Band 3 Frequency", "Band 4 Frequency",
-                                                    "Band 5 Frequency", "Band 6 Frequency", "Band 7 Frequency", "Band 8 Frequency" };
-    constexpr std::string_view gainNames[] = { "Band 1 Gain", "Band 2 Gain", "Band 3 Gain", "Band 4 Gain",
-                                               "Band 5 Gain", "Band 6 Gain", "Band 7 Gain", "Band 8 Gain" };
-    constexpr std::string_view qNames[] = {
-        "Band 1 Q", "Band 2 Q", "Band 3 Q", "Band 4 Q", "Band 5 Q", "Band 6 Q", "Band 7 Q", "Band 8 Q"
-    };
-    constexpr std::string_view slopeNames[] = { "Band 1 Slope", "Band 2 Slope", "Band 3 Slope", "Band 4 Slope",
-                                                "Band 5 Slope", "Band 6 Slope", "Band 7 Slope", "Band 8 Slope" };
-    constexpr std::string_view placementIDs[] = { "band1Placement", "band2Placement", "band3Placement", "band4Placement",
-                                                  "band5Placement", "band6Placement", "band7Placement", "band8Placement" };
-    constexpr std::string_view dynamicIDs[] = { "band1Dynamic", "band2Dynamic", "band3Dynamic", "band4Dynamic",
-                                                "band5Dynamic", "band6Dynamic", "band7Dynamic", "band8Dynamic" };
-    constexpr std::string_view thresholdIDs[] = { "band1Threshold", "band2Threshold", "band3Threshold", "band4Threshold",
-                                                  "band5Threshold", "band6Threshold", "band7Threshold", "band8Threshold" };
-    constexpr std::string_view placementNames[] = { "Band 1 Placement", "Band 2 Placement", "Band 3 Placement", "Band 4 Placement",
-                                                    "Band 5 Placement", "Band 6 Placement", "Band 7 Placement", "Band 8 Placement" };
-    constexpr std::string_view dynamicNames[] = { "Band 1 Dynamic", "Band 2 Dynamic", "Band 3 Dynamic", "Band 4 Dynamic",
-                                                  "Band 5 Dynamic", "Band 6 Dynamic", "Band 7 Dynamic", "Band 8 Dynamic" };
-    constexpr std::string_view thresholdNames[] = { "Band 1 Threshold", "Band 2 Threshold", "Band 3 Threshold", "Band 4 Threshold",
-                                                    "Band 5 Threshold", "Band 6 Threshold", "Band 7 Threshold", "Band 8 Threshold" };
+    constexpr auto ids = makePartTexts<Equalizer::numBands> ("band", 1, "", fields);
+    constexpr auto names = makePartTexts<Equalizer::numBands> ("Band ", 1, " ", fields);
 
     // A new EQ: cuts off at the ends of the range, and the other bands flat across it.
     struct BandDefaults
@@ -78,58 +49,58 @@ namespace
             const auto& d = defaults[band];
             const auto at = [band] (Equalizer::Field field) { return (size_t) Equalizer::getParameterIndex (band, field); };
 
-            made[at (Equalizer::on)] = { .id = onIDs[band],
-                                         .name = onNames[band],
+            made[at (Equalizer::on)] = { .id = ids[at (Equalizer::on)].view(),
+                                         .name = names[at (Equalizer::on)].view(),
                                          .defaultValue = d.on ? 1.0f : 0.0f,
                                          .unit = Unit::toggle };
-            made[at (Equalizer::type)] = { .id = typeIDs[band],
-                                           .name = typeNames[band],
+            made[at (Equalizer::type)] = { .id = ids[at (Equalizer::type)].view(),
+                                           .name = names[at (Equalizer::type)].view(),
                                            .minimum = 0.0f,
                                            .maximum = 5.0f,
                                            .defaultValue = (float) d.type,
                                            .unit = Unit::choice,
                                            .choices = bandTypes };
-            made[at (Equalizer::frequency)] = { .id = frequencyIDs[band],
-                                                .name = frequencyNames[band],
+            made[at (Equalizer::frequency)] = { .id = ids[at (Equalizer::frequency)].view(),
+                                                .name = names[at (Equalizer::frequency)].view(),
                                                 .minimum = 20.0f,
                                                 .maximum = 20000.0f,
                                                 .defaultValue = d.frequency,
                                                 .unit = Unit::hertz,
                                                 .scale = Scale::logarithmic };
-            made[at (Equalizer::gain)] = { .id = gainIDs[band],
-                                           .name = gainNames[band],
+            made[at (Equalizer::gain)] = { .id = ids[at (Equalizer::gain)].view(),
+                                           .name = names[at (Equalizer::gain)].view(),
                                            .minimum = -24.0f,
                                            .maximum = 24.0f,
                                            .defaultValue = 0.0f,
                                            .unit = Unit::decibels };
-            made[at (Equalizer::q)] = { .id = qIDs[band],
-                                        .name = qNames[band],
+            made[at (Equalizer::q)] = { .id = ids[at (Equalizer::q)].view(),
+                                        .name = names[at (Equalizer::q)].view(),
                                         .minimum = 0.1f,
                                         .maximum = 18.0f,
                                         .defaultValue = d.q,
                                         .midpoint = 1.0f };
-            made[at (Equalizer::slope)] = { .id = slopeIDs[band],
-                                            .name = slopeNames[band],
+            made[at (Equalizer::slope)] = { .id = ids[at (Equalizer::slope)].view(),
+                                            .name = names[at (Equalizer::slope)].view(),
                                             .minimum = 0.0f,
                                             .maximum = 3.0f,
                                             .defaultValue = 1.0f,
                                             .unit = Unit::choice,
                                             .choices = slopes };
-            made[at (Equalizer::placement)] = { .id = placementIDs[band],
-                                                .name = placementNames[band],
+            made[at (Equalizer::placement)] = { .id = ids[at (Equalizer::placement)].view(),
+                                                .name = names[at (Equalizer::placement)].view(),
                                                 .minimum = 0.0f,
                                                 .maximum = 4.0f,
                                                 .defaultValue = (float) Equalizer::Placement::stereo,
                                                 .unit = Unit::choice,
                                                 .choices = placements };
-            made[at (Equalizer::dynamic)] = { .id = dynamicIDs[band],
-                                              .name = dynamicNames[band],
+            made[at (Equalizer::dynamic)] = { .id = ids[at (Equalizer::dynamic)].view(),
+                                              .name = names[at (Equalizer::dynamic)].view(),
                                               .minimum = -24.0f,
                                               .maximum = 24.0f,
                                               .defaultValue = 0.0f,
                                               .unit = Unit::decibels };
-            made[at (Equalizer::threshold)] = { .id = thresholdIDs[band],
-                                                .name = thresholdNames[band],
+            made[at (Equalizer::threshold)] = { .id = ids[at (Equalizer::threshold)].view(),
+                                                .name = names[at (Equalizer::threshold)].view(),
                                                 .minimum = -60.0f,
                                                 .maximum = 0.0f,
                                                 .defaultValue = -24.0f,

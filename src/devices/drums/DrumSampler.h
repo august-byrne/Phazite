@@ -20,6 +20,8 @@
 #include "devices/core/LiveValue.h"
 #include "devices/core/MeterValue.h"
 #include "devices/core/Processor.h"
+#include "devices/core/Retiring.h"
+#include "devices/dsp/Filters.h"
 #include "devices/dsp/Random.h"
 #include "devices/dsp/SincReader.h"
 
@@ -29,7 +31,6 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
-#include <vector>
 
 namespace phazite::devices
 {
@@ -146,7 +147,7 @@ public:
     void reset() override;
     void process (const ProcessContext&) override;
     double getTailSeconds() const override;
-    void releaseUnused() override { freeRetired(); }
+    void releaseUnused() override { retired.freePassed (clearBlocks.load()); }
 
 private:
     struct Voice
@@ -164,17 +165,11 @@ private:
         float fade = 1.0f, fadeStep = 0.0f;        // a cut's or a choke's fade, once fadeStep is above 0
         double pitchOffset = 0.0, pitchFall = 1.0; // semitones it is bent by, and what that is multiplied by each sample
 
-        // Its filter, a state-variable filter (Cytomic's), and each side's state.
+        // Its filter (dsp/Filters.h): its coefficients, and each side's.
         FilterType filterType = FilterType::off;
-        float g = 0.0f, k = 2.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
-        std::array<float, 2> ic1 {}, ic2 {};
+        dsp::FilterCoefficients coefficients;
+        std::array<dsp::Filter, 2> filters;
         std::uint64_t started = 0;
-    };
-
-    struct Retired
-    {
-        std::shared_ptr<const Sound> sound;
-        std::uint64_t safeAfter = 0; // clear blocks after which the audio thread can't be playing it
     };
 
     template <typename Each>
@@ -206,10 +201,10 @@ private:
     dsp::Random random;
 
     // The message thread's: what each pad's layers play, whether they were given that, and the sounds let go of, held until
-    // the audio thread can't be playing them.
+    // the audio thread can't be playing them: until the second clear block from when each went (setSound(), Retiring.h).
     PerLayer<std::shared_ptr<const Sound>> playing;
     PerLayer<bool> given {};
-    std::vector<Retired> retired;
+    Retiring<std::shared_ptr<const Sound>> retired;
 
     // The pads the editor played, each with when (Clock::getMillisecondCounter()).
     struct Audition
@@ -234,7 +229,6 @@ private:
     void applyValues (Voice&, std::span<const float> parameters); // its level, pan and filter, as its pad's values are now
     void follow (std::span<const float> parameters);              // every voice's, and fades those of pads that mute or solo leave out
     void render (float* left, float* right, int numSamples, std::span<const PartOutput>, int outputStart);
-    void freeRetired();
     void findLongestSound();
     void measurePlayingTail() noexcept; // the audio thread's, after each block
 };

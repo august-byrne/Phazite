@@ -26,6 +26,7 @@
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
+#include "devices/core/Retiring.h"
 #include "devices/dsp/ControlGrid.h"
 #include "devices/dsp/DcBlocker.h"
 #include "devices/dsp/DelayLine.h"
@@ -46,7 +47,6 @@
 #include <cstdint>
 #include <memory>
 #include <span>
-#include <vector>
 
 namespace phazite::devices
 {
@@ -436,7 +436,7 @@ public:
     void reset() override;
     void process (const ProcessContext&) override;
     double getTailSeconds() const override;
-    void releaseUnused() override { freeRetired(); }
+    void releaseUnused() override { retired.freePassed (stepsBegun.load()); }
     int getLatencySamples() const override { return latencySamples; }
 
     // The Quality it plays at, as its last block left it. Any thread.
@@ -616,12 +616,6 @@ private:
         float cutoffCentre = 0.0f; // the same from its key tracking and its velocity's slots alone
     };
 
-    struct Retired
-    {
-        std::shared_ptr<const Wavetable> table;
-        std::uint64_t safeAfter = 0; // control steps begun from which the audio thread can't be reading it
-    };
-
     double deviceRate = 44100.0; // the rate it is prepared at, which its output has
     double sampleRate = 44100.0; // the rate the voices play at: the device's times the Quality's factor
     int factor = 1;
@@ -696,7 +690,7 @@ private:
     std::array<std::atomic<const Wavetable*>, numOscillators> pending {};
     std::array<const Wavetable*, numOscillators> stepTables {}; // the audio thread's: what the control step under way reads
     std::array<std::shared_ptr<const Wavetable>, numOscillators> owned;
-    std::vector<Retired> retired;
+    Retiring<std::shared_ptr<const Wavetable>> retired; // each until the step under way as it went is over (Retiring.h)
     std::atomic<std::uint64_t> stepsBegun { 0 };
     static_assert (std::atomic<std::uint64_t>::is_always_lock_free);
 
@@ -735,7 +729,6 @@ private:
     // What depends on the rate the voices play at, for a Quality, once nothing sounds. Real-time safe.
     void setQuality (int index) noexcept;
     void hold (const NoteEvent&) noexcept; // an event that waits for a change of Quality
-    void freeRetired();
     static void renderStep (const OscillatorRun&, Reader&, float* out, int length) noexcept;
 
     // A reader's frame pair and how far toward the second, for a place in its table: looked up again only where the place

@@ -422,35 +422,24 @@ TEST_CASE ("How far the compressor turns the sound down reads the same for any n
     REQUIRE (reduction != nullptr);
     CHECK (reduction->get() == doctest::Approx (0.0f));
 
-    // 12 dB over its corner, turned down as its curve says; reading it takes nothing away from the next reader. It falls by
-    // the clock from its last block on, so each reading is checked against the time since before that block, measured
-    // around it: however long the machine kept this thread from running (to within 2 % alone, it failed beside other
-    // builds: known bug 178's survey).
-    const auto now = [] { return juce::Time::getMillisecondCounterHiRes() / 1000.0; };
-    const auto expected = getDefaultReduction (-6.0f);
-    const auto beforePlayed = now();
-    play (*compressor, -6.0f, 24000);
-    const auto beforeFirst = now();
-    const auto first = reduction->get();
-    const auto afterFirst = now();
-    CHECK (first <= expected * 1.02f);
-    CHECK (first >= expected * 0.98f - 15.0f * (float) (afterFirst - beforePlayed));
-    const auto again = reduction->get();
-    const auto afterAgain = now();
-    CHECK (again <= first * 1.01f);
-    CHECK (again >= first * 0.99f - 15.0f * (float) (afterAgain - beforeFirst));
+    // It falls by the clock (devices/core/Clock.h), which stands still here but as far as the test moves it, however long
+    // the machine keeps this thread from running.
+    phazite::test::HeldClock clock;
 
-    // With nothing played since (a device asleep on silence plays nothing), it falls 15 dB a second, by the clock: as far
-    // as the time between the two readings, measured around each of them (however long the machine kept this thread from
-    // running), and no lower than none.
-    juce::Thread::sleep (200); // a lower bound only: at least so long has passed, however long it took
-    const auto beforeSecond = now();
-    const auto second = reduction->get();
-    const auto afterSecond = now();
-    const auto fell = [first] (double seconds) { return std::max (0.0f, first - 15.0f * (float) seconds); };
-    CHECK (second <= fell (beforeSecond - afterFirst) + 0.05f);
-    CHECK (second >= fell (afterSecond - beforeFirst) - 0.05f);
-    CHECK (second < first - 2.5f); // 200 ms at least: 3 dB
+    // 12 dB over its corner, turned down as its curve says; reading it takes nothing away from the next reader.
+    play (*compressor, -6.0f, 24000);
+    const auto first = reduction->get();
+    CHECK (first == doctest::Approx (getDefaultReduction (-6.0f)).epsilon (0.02));
+    CHECK (juce::exactlyEqual (reduction->get(), first));
+
+    // With nothing played since (a device asleep on silence plays nothing), it falls 15 dB a second, exactly as far as the
+    // clock moved, and no lower than none.
+    clock.advance (200.0);
+    CHECK (reduction->get() == doctest::Approx (first - 3.0f));
+    clock.advance (100.0);
+    CHECK (reduction->get() == doctest::Approx (first - 4.5f));
+    clock.advance (2000.0);
+    CHECK (juce::exactlyEqual (reduction->get(), 0.0f));
 }
 
 TEST_CASE ("Ducking, the compressor's key is picked over its cuts and Listen: a track chosen there, one undo step, sets it up to duck")

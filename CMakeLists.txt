@@ -133,6 +133,7 @@ target_sources(phazite_core PRIVATE
     src/devices/core/LevelTrail.h
     src/devices/core/LiveValue.h
     src/devices/core/MeterValue.h
+    src/devices/core/ParameterTexts.h
     src/devices/core/Processor.h
     src/devices/core/Retiring.h
     src/devices/core/SampleTap.h

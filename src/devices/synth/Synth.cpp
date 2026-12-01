@@ -745,7 +745,7 @@ void Synth::setTable (int osc, std::shared_ptr<const Wavetable> table)
     if (table == nullptr)
         table = getFactoryWavetable (0);
 
-    freeRetired();
+    releaseUnused();
 
     if (table == owned[(size_t) osc])
         return;
@@ -754,7 +754,7 @@ void Synth::setTable (int osc, std::shared_ptr<const Wavetable> table)
     // plays nothing (a muted track's), at most the one it took last and the newest wait. If it took it, it reads it until
     // the step under way ends: until the count moves on, the next step taking the new one (a step counts before it takes).
     if (pending[(size_t) osc].exchange (table.get()) == nullptr)
-        retired.push_back ({ std::move (owned[(size_t) osc]), stepsBegun.load() + 1 });
+        retired.retire (std::move (owned[(size_t) osc]), stepsBegun.load(), 1);
 
     owned[(size_t) osc] = std::move (table);
 }
@@ -762,13 +762,6 @@ void Synth::setTable (int osc, std::shared_ptr<const Wavetable> table)
 std::shared_ptr<const Wavetable> Synth::getTable (int osc) const
 {
     return juce::isPositiveAndBelow (osc, numOscillators) ? owned[(size_t) osc] : nullptr;
-}
-
-void Synth::freeRetired()
-{
-    const auto done = stepsBegun.load();
-    retired.erase (std::remove_if (retired.begin(), retired.end(), [done] (const Retired& old) { return done >= old.safeAfter; }),
-                   retired.end());
 }
 
 double Synth::getFilterMagnitude (std::span<const float> values, double cutoffHertz, double frequency, double rate)

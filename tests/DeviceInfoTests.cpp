@@ -2,6 +2,7 @@
 // How devices describe themselves and their parameters, without any engine (src/devices/core/DeviceInfo.h).
 #include "TestHelpers.h"
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/ParameterTexts.h"
 
 #include <array>
 #include <limits>
@@ -38,6 +39,20 @@ constexpr devices::ParameterInfo shape { .id = "shape",
                                          .choices = shapes };
 
 constexpr devices::ParameterInfo bypass { .id = "bypass", .name = "Bypass", .unit = devices::Unit::toggle };
+
+// The texts of parts that repeat (devices/core/ParameterTexts.h), made as the program compiles: each part's fields in order,
+// after its number, from the first number given on.
+constexpr std::string_view bandFields[] = { "On", "Gain" };
+constexpr auto bandIDs = devices::makePartTexts<8> ("band", 1, "", bandFields);
+constexpr auto bandNames = devices::makePartTexts<8> ("Band ", 1, " ", bandFields);
+static_assert (bandIDs.size() == 16);
+static_assert (bandIDs[0].view() == "band1On" && bandIDs[1].view() == "band1Gain" && bandIDs[15].view() == "band8Gain");
+static_assert (bandNames[0].view() == "Band 1 On" && bandNames[14].view() == "Band 8 On");
+
+constexpr std::string_view padFields[] = { "Level", "VelocityToCutoff" };
+constexpr auto padIDs = devices::makePartTexts<128> ("pad", 0, "", padFields);
+static_assert (padIDs[0].view() == "pad0Level" && padIDs[20].view() == "pad10Level" && padIDs[72].view() == "pad36Level");
+static_assert (padIDs[255].view() == "pad127VelocityToCutoff");
 } // namespace
 
 TEST_CASE ("A frequency's knob travels logarithmically, a time's is skewed around its midpoint, and a choice's is whole")

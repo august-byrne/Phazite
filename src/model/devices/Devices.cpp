@@ -17,57 +17,47 @@
 #include "devices/synth/Synth.h"
 #include "devices/vocoder/Vocoder.h"
 
+#include <array>
+#include <cstddef>
 #include <deque>
+#include <iterator>
+#include <memory>
 #include <mutex>
-#include <vector>
 
 namespace phazite
 {
-std::span<const devices::DeviceInfo* const> getOwnDevices()
-{
-    // In the order menus list them: the instruments, then the effects by what they do (tone, dynamics, colour, space,
-    // motion, the voice, and Stereo last).
-    static const devices::DeviceInfo* const own[] = {
-        &devices::Synth::info,     &devices::FmSynth::info,      &devices::Sampler::info,    &devices::DrumSampler::info,
-        &devices::Equalizer::info, &devices::FilterEffect::info, &devices::Compressor::info, &devices::Multiband::info,
-        &devices::Limiter::info,   &devices::Saturator::info,    &devices::Age::info,        &devices::Delay::info,
-        &devices::Reverb::info,    &devices::Motion::info,       &devices::Vocoder::info,    &devices::Stereo::info,
-    };
-    return own;
-}
-
 namespace
 {
-    template <typename Device>
-    std::unique_ptr<devices::Processor> make()
-    {
-        return std::make_unique<Device>();
-    }
-
     struct OwnDevice
     {
         const devices::DeviceInfo* info;
         std::unique_ptr<devices::Processor> (*create)();
     };
 
-    const OwnDevice ownDevices[] = {
-        { &devices::Synth::info, make<devices::Synth> },
-        { &devices::FmSynth::info, make<devices::FmSynth> },
-        { &devices::Sampler::info, make<devices::Sampler> },
-        { &devices::DrumSampler::info, make<devices::DrumSampler> },
-        { &devices::Equalizer::info, make<devices::Equalizer> },
-        { &devices::FilterEffect::info, make<devices::FilterEffect> },
-        { &devices::Compressor::info, make<devices::Compressor> },
-        { &devices::Multiband::info, make<devices::Multiband> },
-        { &devices::Limiter::info, make<devices::Limiter> },
-        { &devices::Saturator::info, make<devices::Saturator> },
-        { &devices::Age::info, make<devices::Age> },
-        { &devices::Delay::info, make<devices::Delay> },
-        { &devices::Reverb::info, make<devices::Reverb> },
-        { &devices::Motion::info, make<devices::Motion> },
-        { &devices::Vocoder::info, make<devices::Vocoder> },
-        { &devices::Stereo::info, make<devices::Stereo> },
+    template <typename Device>
+    constexpr OwnDevice own()
+    {
+        return { &Device::info, []() -> std::unique_ptr<devices::Processor> { return std::make_unique<Device>(); } };
+    }
+
+    // Phazite's own devices, in the order menus list them: the instruments, then the effects by what they do (tone,
+    // dynamics, colour, space, motion, the voice, and Stereo last).
+    constexpr OwnDevice ownDevices[] = {
+        own<devices::Synth>(),     own<devices::FmSynth>(),      own<devices::Sampler>(),    own<devices::DrumSampler>(),
+        own<devices::Equalizer>(), own<devices::FilterEffect>(), own<devices::Compressor>(), own<devices::Multiband>(),
+        own<devices::Limiter>(),   own<devices::Saturator>(),    own<devices::Age>(),        own<devices::Delay>(),
+        own<devices::Reverb>(),    own<devices::Motion>(),       own<devices::Vocoder>(),    own<devices::Stereo>(),
     };
+
+    constexpr auto ownInfos = []
+    {
+        std::array<const devices::DeviceInfo*, std::size (ownDevices)> infos {};
+
+        for (std::size_t i = 0; i < infos.size(); ++i)
+            infos[i] = ownDevices[i].info;
+
+        return infos;
+    }();
 
     // The types tests register (registerDeviceType()), which the message thread adds to while another thread may look for one:
     // the history's, whose checks of a song read from the versions ask a device's parameters (model/project/Project.cpp:
@@ -102,6 +92,11 @@ namespace
         return nullptr;
     }
 } // namespace
+
+std::span<const devices::DeviceInfo* const> getOwnDevices()
+{
+    return ownInfos;
+}
 
 const devices::DeviceInfo* findOwnDevice (std::string_view typeID)
 {

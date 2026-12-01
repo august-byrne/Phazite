@@ -3,9 +3,9 @@
 // (EventQueue.h), the handover of what the audio thread plays (Handover.h) and what frees what it replaces once no block
 // can hold it (devices/core/Retiring.h), the playhead's stamps (PlayheadClock.h),
 // the transport the message thread asks for (Engine.h), a device's sample tap made as a display listens (SampleTap.h) and a
-// dynamics device's trail (LevelTrail.h), and the sounds the synth and the sampler let go of once the audio thread can't be
-// reading them; a song's state (model/base/internal/SongState.h) written on another thread while the song changes; and
-// the song's values (model/base/internal/Immer.h) built and dropped on several threads at once.
+// dynamics device's trail (LevelTrail.h), and the sounds the synth, the sampler and the drum sampler let go of once the
+// audio thread can't be reading them; a song's state (model/base/internal/SongState.h) written on another thread while the
+// song changes; and the song's values (model/base/internal/Immer.h) built and dropped on several threads at once.
 // Each race runs a fixed count of operations, never for a time, and waits only for what the other threads do, so that it
 // says the same on one core as on many; ThreadSanitizer (linux-tsan) sees each access the threads share. What a thread
 // finds wrong it counts, and the test thread checks the counts once the threads have ended (doctest's checks are the test
@@ -17,6 +17,7 @@
 #include "devices/core/LevelTrail.h"
 #include "devices/core/Retiring.h"
 #include "devices/core/SampleTap.h"
+#include "devices/drums/DrumSampler.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "engine/core/Engine.h"
@@ -1128,14 +1129,16 @@ namespace
 // isn't a number (it still holds it, so the memory is there), so that a read of it after the device let go comes out in what
 // it plays. The giver waits for a few blocks to a few hundred between its gives, so that the device takes many of them in the
 // middle of a control step, and lets go of some before the next comes. What it finds: how many samples the device played
-// that aren't numbers (none), and how many sounds it let go of while it played.
+// that aren't numbers (none), and how many sounds it let go of while it played. A note starts every notesEvery blocks, on
+// each of numNotes notes from 48 in turn.
 struct Raced
 {
     int notNumbers = 0, letGo = 0;
 };
 
 template <typename Device, typename SoundPointer, typename Give, typename Poison>
-Raced raceSoundSwaps (Device& device, std::vector<SoundPointer>& sounds, std::span<const float> values, Give give, Poison poison)
+Raced raceSoundSwaps (Device& device, std::vector<SoundPointer>& sounds, std::span<const float> values, Give give, Poison poison,
+                      int notesEvery = 64, int numNotes = 24)
 {
     std::atomic<std::uint64_t> blocksPlayed { 0 };
     std::atomic<bool> allGiven { false };
@@ -1175,7 +1178,8 @@ Raced raceSoundSwaps (Device& device, std::vector<SoundPointer>& sounds, std::sp
     for (std::uint64_t played = 0; ! allGiven.load() || played == 0; ++played)
     {
         // A note every so often, so that notes start on each sound, and voices are taken for them once all sound.
-        const phazite::devices::NoteEvent note { phazite::devices::NoteEvent::Type::noteOn, 0, 48 + (int) (played / 64) % 24, 1.0f };
+        const phazite::devices::NoteEvent note { phazite::devices::NoteEvent::Type::noteOn, 0,
+                                                 48 + (int) (played / (std::uint64_t) notesEvery) % numNotes, 1.0f };
 
         buffer.clear();
         float* channels[] = { buffer.getWritePointer (0), buffer.getWritePointer (1) };
@@ -1185,8 +1189,8 @@ Raced raceSoundSwaps (Device& device, std::vector<SoundPointer>& sounds, std::sp
         block.numSamples = 1;
         block.parameters = values;
         block.isPlaying = true;
-        block.events =
-            played % 64 == 0 ? std::span<const phazite::devices::NoteEvent> (&note, 1) : std::span<const phazite::devices::NoteEvent>();
+        block.events = played % (std::uint64_t) notesEvery == 0 ? std::span<const phazite::devices::NoteEvent> (&note, 1)
+                                                                : std::span<const phazite::devices::NoteEvent>();
         device.process (block);
         raced.notNumbers += std::isfinite (buffer.getSample (0, 0)) && std::isfinite (buffer.getSample (1, 0)) ? 0 : 1;
         ++blocksPlayed;
@@ -1283,6 +1287,46 @@ TEST_CASE ("The sampler's sounds swapped as it plays raced: none is let go of wh
                 for (int i = 0; i < octave.getNumSamples(); ++i)
                     octave.setSample (0, i, std::numeric_limits<float>::quiet_NaN());
         });
+
+    CHECK (raced.notNumbers == 0);
+    CHECK (raced.letGo > 100); // most of them, while it played
+}
+
+TEST_CASE ("The drum sampler's sounds swapped as it plays raced: none is let go of while a hit still reads it")
+{
+    // Each sound given to one pad, which a note hits at every block: so that the block under way as a sound is swapped
+    // has begun a hit on the one before, which fades out reading it over the blocks after. At a rate whose fades (5 ms)
+    // take fewer blocks than the race often waits between sounds, so that some blocks have no hit on an old sound, and what
+    // was swapped out goes while it plays.
+    namespace devices = phazite::devices;
+    std::vector<std::shared_ptr<const devices::DrumSampler::Sound>> sounds;
+
+    for (int n = 0; n < 200; ++n)
+    {
+        auto sound = std::make_shared<devices::DrumSampler::Sound>();
+        sound->sampleRate = 12000.0;
+        sound->audio.setSize (1, 12000);
+
+        for (int i = 0; i < sound->audio.getNumSamples(); ++i)
+            sound->audio.setSample (0, i, 0.5f * (float) std::sin (0.03 * i + n));
+
+        sounds.push_back (std::move (sound));
+    }
+
+    devices::DrumSampler drums;
+    drums.prepare (12000.0, 1);
+    const auto values = getDefaultValues (devices::DrumSampler::info);
+
+    const auto raced = raceSoundSwaps (
+        drums, sounds, values, [&drums] (const auto& sound) { drums.setSound (48, sound); },
+        [] (const devices::DrumSampler::Sound& sound)
+        {
+            auto& audio = const_cast<juce::AudioBuffer<float>&> (sound.audio);
+
+            for (int i = 0; i < audio.getNumSamples(); ++i)
+                audio.setSample (0, i, std::numeric_limits<float>::quiet_NaN());
+        },
+        1, 1);
 
     CHECK (raced.notNumbers == 0);
     CHECK (raced.letGo > 100); // most of them, while it played
