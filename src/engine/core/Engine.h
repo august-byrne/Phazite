@@ -4,20 +4,33 @@
 // handover (Handover.h), what it is asked to do through a lock-free queue, and where it is goes out through values the
 // message thread polls. Live, the model's playback host calls process() from the audio device's callback; a render
 // makes an engine of its own and calls it in a loop (render()).
+//
+// The engine connects parts that each hold a job of their own: the move from one plan to the next (PlanSwitch.h), what is
+// played live (LiveInput.h), what the message thread asks of the transport (transport/TransportRequests.h), the
+// metronome (transport/Metronome.h), the playhead's clock (PlayheadClock.h) and the take (Recording.h). Its own code,
+// which works on the block's shared state, is in four files: Engine.cpp (preparing, the plans given and dropped, a block
+// played in parts, the master's sound out with its fades, the block's times, a render), EngineTransport.cpp (a start, a
+// stop and a jump as the audio thread takes them, the hold where a jump lands, where the audio clips' files play next),
+// EngineStrips.cpp (a stretch played through the strips, each a task: everything that runs for every strip) and
+// EnginePlayhead.cpp (where the playhead is, for any thread).
 #pragma once
 
-#include "EventQueue.h"
 #include "Handover.h"
+#include "LiveInput.h"
 #include "Plan.h"
+#include "PlanSwitch.h"
 #include "PlayheadClock.h"
 #include "Recording.h"
 #include "Workers.h"
 #include "engine/nodes/LoudnessMeter.h"
+#include "engine/transport/Metronome.h"
+#include "engine/transport/TransportRequests.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -67,10 +80,10 @@ public:
     // audio clips it cuts; and a plan whose delay compensation changed (Plan::alignment) fades what goes out down and up
     // again across it. Nothing else fades: a song played without a jump, a stop, the loop or such a plan plays as its
     // render does. A locate tells the audio files of the plan given last to read where it lands first.
-    void play (bool countIn = false);                   // from where the playhead is (after a count-in: below)
-    void stop();                                        // where the playhead is
-    void locate (double beat);                          // the playhead there, playing on from there if it plays
-    bool isPlaying() const noexcept { return playing; } // as last asked
+    void play (bool countIn = false);                                // from where the playhead is (after a count-in: below)
+    void stop();                                                     // where the playhead is
+    void locate (double beat);                                       // the playhead there, playing on from there if it plays
+    bool isPlaying() const noexcept { return requests.isPlaying(); } // as last asked
     static constexpr double fadeSeconds = 0.003;
 
     // The playhead there, as locate() puts it, but asked after a stop that sends it back (Stop going back to where playback
@@ -102,8 +115,8 @@ public:
 
     // How many locates the message thread has asked for, and how many the audio thread has taken (any thread): a take that
     // goes on after a jump waits for that jump's (Recording::startAfterLocate()).
-    std::uint32_t getLocatesAsked() const noexcept { return (locateCount.load() + 1) / 2; }
-    const std::atomic<std::uint32_t>& getLocatesTaken() const noexcept { return locatesTaken; }
+    std::uint32_t getLocatesAsked() const noexcept { return requests.getLocatesAsked(); }
+    const std::atomic<std::uint32_t>& getLocatesTaken() const noexcept { return requests.getLocatesTaken(); }
 
     // A note or controller played live into a track's instrument (the computer keyboard, a MIDI input, the piano roll's
     // guide notes), from any thread: it plays in the audio thread's next block, as far into it as it came after the last
@@ -111,27 +124,25 @@ public:
     // recordable comes out again as it was played (takePlayed()); the piano roll's guide notes aren't. While the engine has
     // no plan to play (a render has the song's plug-ins), what comes is dropped as it comes, but for what lets go (a note's
     // end, a controller), which plays as a plan comes again.
-    void playLive (std::int64_t track, devices::NoteEvent, bool recordable = true) noexcept;
+    void playLive (std::int64_t track, devices::NoteEvent event, bool recordable = true) noexcept
+    {
+        liveInput.play (track, event, recordable);
+    }
 
     // Every note held live on a track lets go, each as a note's end on its own channel that a take and Capture record, and
     // the sustain pedal of each channel where it is held down live (any thread): for when live MIDI goes to another track,
     // or a MIDI input goes, after which the notes held on the track would get no end. The song's own notes and pedal there
     // play on. Live events don't say which input played them, so a MIDI input that goes ends what every input and the
     // computer keyboard hold live on the track.
-    void endLive (std::int64_t track) noexcept;
+    void endLive (std::int64_t track) noexcept { liveInput.endHeld (track); }
 
     // A note played live, as the engine played it: into a track, at the engine's clock as it came in (getClock()), and
     // where the song was then, or -1 while it was stopped or counting in.
-    struct PlayedEvent
-    {
-        std::int64_t track = 0;
-        devices::NoteEvent event {};
-        std::int64_t clock = 0, songSample = -1;
-    };
+    using PlayedEvent = LiveInput::PlayedEvent;
 
     // Message thread (one reader): the recordable notes played live since it last asked, as many as fit, oldest first;
     // how many. Once 4,096 wait, those played after them are lost.
-    int takePlayed (std::span<PlayedEvent>) noexcept;
+    int takePlayed (std::span<PlayedEvent> into) noexcept { return liveInput.takePlayed (into); }
 
     // How many samples the engine has played since it was made, playing or not: its clock, as of its last block (any
     // thread).
@@ -203,43 +214,17 @@ private:
     int maximumBlockSize = 512;
     Handover<Plan> plans;
 
-    // What the message thread asks for, as the state last asked, which can't overflow however much is asked between two
-    // blocks (a queue that did froze the playhead and lost a stop: known bug 79 until 2026-11-14). Whether the song plays,
-    // and from a count-in: playBit and countInBit; and above them how many stops were asked for, so that a stop and a
-    // start between two blocks still start the song afresh.
-    static constexpr std::uint32_t playBit = 1, countInBit = 2;
-    static constexpr int stopsShift = 2;
-    std::atomic<std::uint32_t> askedTransport { 0 };
-    bool playing = false;                                  // the message thread's: as last asked
-    std::uint32_t stopsAsked = 0;                          // the message thread's
-    std::uint32_t stopsTaken = 0;                          // the audio thread's
-    bool isStopAsked (std::uint32_t asked) const noexcept; // while it plays
-
-    // The last locate asked for, whose beat the playhead shows until it is taken, and whether it was a returnTo(). Written by
-    // one thread at a time as a sequence lock: its count goes up once before the two are written and once after, odd
-    // meanwhile; a locate is asked for each two, and the audio thread takes them only when the count was the same, and
-    // even, on both sides of them.
-    std::atomic<double> requestedBeat { 0.0 };
-    std::atomic<bool> requestedKeepsPlace { false };
-    std::atomic<std::uint32_t> locateCount { 0 }, locatesTaken { 0 };
-    static_assert (std::atomic<double>::is_always_lock_free);
-    void askJump (double beat, bool keepsPlace); // locate() and returnTo()
+    // What the message thread asks of the transport, as the state last asked (TransportRequests.h); and a jump asked,
+    // whose audio files are read where it lands first: locate() and returnTo().
+    TransportRequests requests;
+    void askJump (double beat, bool keepsPlace);
 
     // The audio thread's transport: where the playhead is, in samples from the song's start, and in beats (to stay on its
     // beat when a plan with another tempo comes); and the plan it last played.
     // Whether every track's notes stop (playback stopped or jumped) and those sounding where it plays from start, at the
-    // next stretch played. A count-in, while it lasts: its length and what is left of it in samples; the song's beat it
-    // starts on, a bar before the playhead, the first beat of the bar the playhead is in, and the time signature's bar and
-    // its beat there, in beats (quarter notes); and the samples of a beat there.
-    struct CountIn
-    {
-        std::int64_t length = 0, left = 0;
-        double firstBeat = 0.0, barStart = 0.0, barLength = 4.0, beatLength = 1.0;
-        double samplesPerBeat = 1.0;
-    };
-
-    // Stopped and sent back by a returnTo(), what plays holds the place where the song stopped, in beats (to stay on its
-    // beat when a plan with another tempo comes), until the song starts or a jump without it is taken (takeJump()).
+    // next stretch played. A count-in, while it lasts (Metronome.h). Stopped and sent back by a returnTo(), what plays
+    // holds the place where the song stopped, in beats (to stay on its beat when a plan with another tempo comes), until
+    // the song starts or a jump without it is taken (takeJump()).
     struct Transport
     {
         bool playing = false;
@@ -254,7 +239,10 @@ private:
     } transport;
 
     // Where the song is for what plays, in samples: where the playhead is, or while the transport holds a place, there.
-    std::int64_t getPlaceSample (const Plan&) const noexcept;
+    std::int64_t getPlaceSample (const Plan& plan) const noexcept
+    {
+        return ! transport.playing && transport.holdsPlace ? std::llround (plan.tempo.toSamples (transport.heldBeat)) : transport.sample;
+    }
 
     bool rendering = false, playingAsRender = false; // a render's blocks, and a test's that wait as they do
     juce::AudioBuffer<float> renderBlock;            // the render's last block, of which the next part takes what is left
@@ -295,7 +283,7 @@ private:
     // held, taken at once, or within a tenth of a second of the jump before (the playhead dragged while the song plays),
     // which plays from there at once, from what is ready, each not ready started from nothing; so a run of jumps is silent
     // for 20 ms at most, at its first. Live notes that come while it is held wait, and play as it lands, after those the
-    // part it started in took from where it started (liveLanding).
+    // part it started in took from where it started (LiveInput::keepForLanding()).
     struct Landing
     {
         bool held = false;
@@ -333,50 +321,12 @@ public:
 private:
     bool holdsLandings = true;
 
-    // A new plan whose delay compensation changed (Plan::alignment), given while the song plays: what goes out fades out
-    // over the samples left on the plan it played, which the engine keeps playing meanwhile (Handover::Block::keep()); then
-    // the new plan plays, fading in. Its paths' delays play on from what came in before (nodes/Strip.h: DelayLine), each
-    // that doesn't hold enough of the past yet (one made longer, or new) silent until it does and fading in then. Known bug
-    // 167: the paths' delays changed in one step, a click or a skip. A plan that comes during the fade in fades out again
-    // from where it is, so that plans in a row make one dip.
-    //
-    // Across a leave too (Leave, below), the plan played is kept, silent, until the new plan's paths that read what a
-    // leaving path went into (Delay::markReadsLeaving()), where their delays grew, read nothing again from before the
-    // leaving paths' fades ended (Delay::getGrowth()): a stretch it plays again after the dip, which would hold what those
-    // paths still added to a sum (a return's sound) as they faded. Worked out once for each plan that changes the
-    // alignment or the departures, it counts down from there; a jump ends it.
-    struct Realign
-    {
-        int left = 0;        // of the fade out, on the plan played
-        bool dipped = false; // what goes out faded out (and stays so while the plan played is kept): it fades in on the new plan
-        int hold = 0;        // the samples the plan played is kept for, silent, across a leave
+    // From the plan played to one given while the song plays, where the two don't line up sample for sample: the dip across
+    // a plan whose delay compensation changed, the fades of paths that leave, and the hold across a leave (PlanSwitch.h).
+    PlanSwitch planSwitch;
 
-        // The given plan the hold was last worked out for, by its alignment and departures (holdAcrossLeave()).
-        bool walked = false;
-        std::uint64_t walkedAlignment = 0, walkedDepartures = 0;
-    } realign;
-
-    // A new plan in which paths of the plan played have gone (Plan::departures: a track deleted, a send taken away or
-    // switched before or after its fader, a track moved to another bus), given while the song plays: the engine keeps
-    // playing the plan it played, each leaving path (its delay marked with a departure later than the plan played's, up to
-    // the latest the engine has taken: Delay::getDeparture()) fading out over 3 ms from the first stretch it is heard to
-    // leave in, and silent after while that plan plays, everything else as it is; then it plays the new plan, sample for
-    // sample on where the two have the same (an everyday edit while the loop plays touches nothing else). Paths that go in
-    // a plan taken during a leave start their own fade then, which the leave lasts for. New paths fade in themselves
-    // (nodes/Strip.h: Delay).
-    struct Leave
-    {
-        bool active = false;
-        int left = 0;                      // the samples the plan played is kept for its leaving paths' fades
-        std::uint64_t after = 0, upTo = 0; // the departures of the plan played, and the latest taken
-    } leave;
-
-    bool switching = false; // the fades on the plan played done: the new plan from the next part
-
-    // The alignment and departures of the plan it played (Plan::alignment, departures), kept with it so that they are never
-    // read from a plan let go of; and how many times the plans were dropped (dropPlans(), the message thread's), and how
-    // many the audio thread has seen: a plan it played before is never looked at again after a drop.
-    std::uint64_t playedAlignment = 0, playedDepartures = 0;
+    // How many times the plans were dropped (dropPlans(), the message thread's), and how many the audio thread has seen: a
+    // plan it played before is never looked at again after a drop.
     std::atomic<std::uint32_t> drops { 0 };
     std::uint32_t dropsSeen = 0;
     std::atomic<bool> idle { false }; // setIdle(): sequentially consistent, as the handover's pointer it is read after
@@ -396,10 +346,6 @@ private:
     void expectAudio (const Plan&) noexcept;       // tells the audio clips' files where they play next (AudioRegion::expect())
     std::array<std::int64_t, 3> expectedPlaces {}; // those places, as the part played started (a jump's landing first)
     size_t numExpectedPlaces = 0;
-    void startRealign() noexcept;
-    void startLeave (std::uint64_t upTo) noexcept;
-    void holdAcrossLeave (const Plan& given) noexcept; // Realign::hold, for the plan given
-    bool isKeeping() const noexcept { return realign.left > 0 || leave.left > 0 || realign.hold > 0; }
     void playSpan (const Plan&, float* const* outputs, int numOutputs, int offset, int numSamples) noexcept;
     void playStrips (const Plan&, int offset, int numSamples) noexcept;
 
@@ -424,12 +370,13 @@ private:
         AudioRegion::Cut cut {};
         bool playsAudio = false;
 
-        // While paths leave (Leave): the departures of the plan played and the latest taken, between which a path leaves.
-        bool leaving = false;
-        std::uint64_t leavesAfter = 0, leavesUpTo = 0;
+        // While paths leave (PlanSwitch.h): which, and how each path's gains for the stretch fade out if it leaves.
+        PlanSwitch::Leaving leaving {};
 
-        // The gains of a path for the stretch, which a leaving one fades out over (its send's, if it is one, given).
-        std::pair<float, float> getPathGains (Delay*, std::pair<float, float> gains) const noexcept;
+        std::pair<float, float> getPathGains (Delay* delay, std::pair<float, float> gains) const noexcept
+        {
+            return leaving.getGains (delay, numSamples, gains);
+        }
     };
 
     Workers workers;
@@ -466,64 +413,8 @@ private:
     std::span<const float> getFaderModulation (const Plan::Strip&, const std::vector<Plan::Route>&, std::vector<float>& offsets) noexcept;
     bool endsAtLoop = false; // the stretch played ends at the loop's end
 
-    // Live notes: those waiting, from any thread; and those of the block played, each at its sample.
-    struct LiveEvent
-    {
-        std::int64_t track = 0;
-        devices::NoteEvent event {};
-        double milliseconds = 0.0;
-        bool recordable = true;
-        bool endsLive = false; // endLive(): what is held live on the track lets go
-    };
-
-    EventQueue<LiveEvent, 1024> liveQueue;
-    std::array<LiveEvent, 256> liveEvents {};
-    int numLiveEvents = 0;
-    double lastBlockMilliseconds = 0.0;
-    void takeLiveEvents (const Plan&, int numSamples, std::int64_t partClock) noexcept;
-
-    // Those taken into the part a hold started in (Landing), after where it started, which it doesn't play: played where it
-    // lands (or with the next taken, if it ends otherwise), before those that waited in the queue. Followed and recorded as
-    // they were taken. As many as a part takes, so it is never full.
-    std::array<LiveEvent, 256> liveLanding {};
-    int numLiveLanding = 0;
-    void keepLiveForLanding (int from) noexcept;
-    void landLiveEvents (const Plan&, int offset, int numSamples, std::int64_t partClock) noexcept; // a part held from its start
-
-    // What lets go among the live events that came while there was no plan (a render had the song's plug-ins), each once,
-    // for the next part with a plan.
-    std::array<LiveEvent, 256> endsWaiting {};
-    int numEndsWaiting = 0;
-    void dropLiveEvents() noexcept;
-
-    // What each track holds live (the notes played live into it, each by its channel and pitch, channel x 128 + pitch, as
-    // often as it was started, and the channels whose pedal is down, a bit for each), as the audio thread takes them, for
-    // endLive(), which ends those alone, each on its own channel: never the song's own notes or pedal. As many tracks at
-    // once as fit; one played live past them isn't followed.
-    struct LiveHold
-    {
-        std::int64_t track = 0;
-        std::array<std::uint8_t, 16 * 128> notes {};
-        int numNotes = 0;
-        std::uint16_t pedalsDown = 0;
-    };
-
-    std::array<LiveHold, 16> liveHolds {};
-    int numLiveHolds = 0;
-    void followLive (const LiveEvent&) noexcept;
-    void addLiveEvent (LiveEvent, std::int64_t loopStart, std::int64_t loopEnd) noexcept; // into the part, and recorded
-
-    // The notes played live as they came out (takePlayed()), in a lock-free queue the audio thread alone fills; and the
-    // last part played, from whose start the live notes taken in a part came in.
-    static constexpr int maximumPlayed = 4096;
-    juce::AbstractFifo playedFifo { maximumPlayed };
-    std::vector<PlayedEvent> played;
-
-    struct LastPart
-    {
-        std::int64_t clock = 0, sample = 0;
-        bool playing = false;
-    } lastPart;
+    // What is played live into tracks' instruments (LiveInput.h): from any thread, taken into each part at its sample.
+    LiveInput liveInput;
 
     std::atomic<std::int64_t> publishedClock { 0 };
 
@@ -533,25 +424,8 @@ private:
     std::atomic<int> lateBlocks { 0 }, lastBlockLength { 0 };
     std::atomic<std::uint64_t> blocksPlayed { 0 };
 
-    // The metronome: its two clicks (made in prepare()); those to come, each at the engine's clock it starts on, as late as
-    // the song's sound comes out (in the order they come, a ring of them); and the one playing, where it is. A click starts
-    // where the one before was, which it cuts.
-    struct ClickStart
-    {
-        std::int64_t clock = 0;
-        bool accent = false;
-    };
-
-    juce::AudioBuffer<float> click, accentClick;
-    std::array<ClickStart, 64> clickStarts {};
-    int firstClickStart = 0, numClickStarts = 0;
-    const juce::AudioBuffer<float>* clicking = nullptr;
-    int clickPosition = 0;
-    void findClicks (const Plan&, int offset, int numSamples) noexcept;
-    void findCountInClicks (const Plan&, int numSamples) noexcept;
-    void addClickStart (const Plan&, int start, bool accent) noexcept; // at a sample of the part played
-    void playClicks (float* const* outputs, int numOutputs, int numSamples) noexcept;
-    void continueClick (float* const* outputs, int numOutputs, int from, int to) noexcept;
+    // The metronome's clicks, as late as the song's sound comes out (Metronome.h).
+    Metronome metronome;
 
     // A mono output's two sides, added up there.
     juce::AudioBuffer<float> monoSides;

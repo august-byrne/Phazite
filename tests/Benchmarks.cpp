@@ -690,7 +690,7 @@ TEST_CASE ("Benchmark: a live note's way through Phazite's engine" * doctest::te
 
     // Silence first, then a note played between two blocks, as the computer keyboard plays one. The engine's clock held, so
     // that the note comes in as the last block started: the engine places a live note as far into the next block as it came
-    // after the last one started (Engine::takeLiveEvents()), and on the wall clock that was however long the test took
+    // after the last one started (LiveInput::take()), and on the wall clock that was however long the test took
     // between the two, some tens of samples that differed from note to note (70 alone and 115 with the limiter switched
     // off, on 2026-11-16, for the same 0 samples of delay). Held, what is measured is the engine's delay alone.
     const phazite::test::HeldClock clock;

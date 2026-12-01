@@ -76,11 +76,11 @@ The best-fitting layer: an immutable plan handed over whole. The items are house
 
     Where: `Workers.cpp`, and the benchmark in `tests/Benchmarks.cpp`. Why: a thread that takes a bus right after its tracks spins while other ready work waits; at 4 threads it measures 3.8 times faster than 1 (`docs/performance.md`), so there is no case to change it yet. Done when: the 8-thread number is on `docs/performance.md`. Only a poor number opens a redesign (count each strip's unfinished inputs and queue it when they are done).
 
-- [ ] **M.** The fades between plans in a class of their own.
+- [x] **M.** The fades between plans in a class of their own.
 
     Where: `Realign`, `Leave` and `holdAcrossLeave` in `Engine.h` (near lines 336 to 382) and `Engine.cpp` (near 455 to 605). Why: this is the engine's most intricate logic and it shares one class with everything else. Done when: it is one type with its own header and tests, and the golden renders are unchanged.
 
-- [ ] **M.** `Engine.cpp` split by job.
+- [x] **M.** `Engine.cpp` split by job.
 
     Where: `src/engine/core/Engine.cpp`, 2,275 lines in one class: the transport, plan switching, live input, the metronome, the playhead and the strips' processing. Why: six jobs in one file make each harder to read and to test alone. Done when: each job has its own file, `Engine` connects them, and the golden renders and the real-time audit are unchanged.
 

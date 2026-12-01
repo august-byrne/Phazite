@@ -248,10 +248,17 @@ target_sources(phazite_core PRIVATE
     src/engine/automation/Curve.h
     src/engine/core/Engine.cpp
     src/engine/core/Engine.h
+    src/engine/core/EnginePlayhead.cpp
+    src/engine/core/EngineStrips.cpp
+    src/engine/core/EngineTransport.cpp
     src/engine/core/EventQueue.h
     src/engine/core/FixedList.h
     src/engine/core/Handover.h
+    src/engine/core/LiveInput.cpp
+    src/engine/core/LiveInput.h
     src/engine/core/Plan.h
+    src/engine/core/PlanSwitch.cpp
+    src/engine/core/PlanSwitch.h
     src/engine/core/PlayheadClock.cpp
     src/engine/core/PlayheadClock.h
     src/engine/core/Recording.cpp
@@ -283,6 +290,10 @@ target_sources(phazite_core PRIVATE
     src/engine/nodes/Strip.h
     src/engine/transport/Click.cpp
     src/engine/transport/Click.h
+    src/engine/transport/Metronome.cpp
+    src/engine/transport/Metronome.h
+    src/engine/transport/TransportRequests.cpp
+    src/engine/transport/TransportRequests.h
     src/model/arrangement/Arrangement.cpp
     src/model/arrangement/AudioClipModel.cpp
     src/model/arrangement/AudioClipModel.h
@@ -1523,6 +1534,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/PianoRollTests.cpp
         tests/PlanCheck.cpp
         tests/PlanCheck.h
+        tests/PlanSwitchTests.cpp
         tests/PlaybackConditionTests.cpp
         tests/PlaybackConditions.h
         tests/PlaybackTests.cpp

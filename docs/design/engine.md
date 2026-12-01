@@ -396,17 +396,19 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
 - `src/model/playback/internal/OfflineRender.h`: the song played offline.
 - `src/model/engine/EngineContext.h`, `internal/EngineContext.h`, `internal/AudioIO.h`: the engine context and the
   audio and MIDI devices.
-- `src/engine/core/`: `Engine.h`, `Plan.h`, `Handover.h`, `Workers.h`, `Recording.h`, `PlayheadClock.h`,
-  `EventQueue.h`.
+- `src/engine/core/`: `Engine.h` (its code in `Engine.cpp`, `EngineTransport.cpp`, `EngineStrips.cpp` and
+  `EnginePlayhead.cpp`), `PlanSwitch.h`, `LiveInput.h`, `Plan.h`, `Handover.h`, `Workers.h`, `Recording.h`,
+  `PlayheadClock.h`, `EventQueue.h`.
 - `src/engine/nodes/`: `DeviceRunner.h`, `DeviceNode.h`, `Strip.h`, `Channel.h`, `Container.h`, `PartOutput.h`,
   `LoudnessMeter.h`, `Comparison.h`.
 - `src/engine/audio/` (`FileReader.h`, `AudioRegion.h`, `Resampler.h`), `src/engine/automation/Curve.h`
-  (`controlPointSpacing`), `src/engine/modulation/ModulatorNode.h`, `src/engine/transport/Click.h`.
+  (`controlPointSpacing`), `src/engine/modulation/ModulatorNode.h`, `src/engine/transport/` (`Click.h`, `Metronome.h`,
+  `TransportRequests.h`).
 - `src/devices/`: the devices' DSP; `src/devices/stretch/Stretch.h`: stretching.
 - `src/model/arrangement/internal/ClipRenders.h`, `AudioClips.h`: clips' renders;
   `src/model/engine/internal/PreviewLoop.h`: previews.
 - `src/sandbox/`, `src/host/`, `src/model/plugins/internal/`: plug-ins in helpers.
-- Tests: `tests/EngineTests.cpp`, `tests/EnginePlaybackTests.cpp`, `tests/PlaybackTests.cpp`,
+- Tests: `tests/EngineTests.cpp`, `tests/EnginePlaybackTests.cpp`, `tests/PlanSwitchTests.cpp`, `tests/PlaybackTests.cpp`,
   `tests/GoldenRenderTests.cpp`, `tests/StretchTests.cpp`, `tests/RealtimeAuditTests.cpp`.
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH.

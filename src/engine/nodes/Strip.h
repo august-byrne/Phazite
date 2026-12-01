@@ -46,7 +46,7 @@ public:
     bool mustChase = true;
 
     // The program its instrument was sent last on each MIDI channel, from the song or played live, or -1 for none: what the
-    // chase where playback starts or jumps compares a program with, sending it only where it differs (Engine.cpp), so that
+    // chase where playback starts or jumps compares a program with, sending it only where it differs (EngineStrips.cpp), so that
     // a plug-in that loads samples for a program doesn't load them again at every round of a loop. Kept from one plan to
     // the next with the strip, for the instrument they were sent to (Plan::Strip::instrument): another one in its place, or
     // a strip made anew, starts at none.
@@ -223,7 +223,7 @@ public:
     void setDeparture (std::uint64_t departures) noexcept { departure.store (departures, std::memory_order_relaxed); }
     std::uint64_t getDeparture() const noexcept { return departure.load (std::memory_order_relaxed); }
 
-    // Audio thread, on the plan it leaves from (Engine.h: Leave): its gains for a stretch of so many samples, fading out
+    // Audio thread, on the plan it leaves from (engine/core/PlanSwitch.h): its gains for a stretch of so many samples, fading out
     // over so many from the first stretch the engine heard it leave in (it starts its fade then, whenever its mark came),
     // and silent after, as long as that plan plays.
     std::pair<float, float> leave (int fadeLength, int numSamples, std::pair<float, float> gains) noexcept;

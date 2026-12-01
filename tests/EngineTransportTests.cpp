@@ -3,6 +3,8 @@
 // faster than blocks come, live notes and the transport while it has no plan (a render has the song's plug-ins), a mono
 // output, the workers' denormals, an instrument holding a silent note, an audio clip changed under the playhead, and the
 // plans a stalled block still plays. Each was a bug the quality audit found (known bugs 79, 80, 82, 81, 37, 77 and 83).
+// And two of its parts alone: what the message thread asks of the transport (TransportRequests.h) and what is played
+// live (LiveInput.h).
 #include "HostedDevice.h"
 #include "TestAudioDevice.h"
 #include "TestDeviceValues.h"
@@ -12,8 +14,10 @@
 #include "engine/audio/AudioRegion.h"
 #include "engine/audio/FileReader.h"
 #include "engine/core/Engine.h"
+#include "engine/core/LiveInput.h"
 #include "engine/core/Workers.h"
 #include "engine/nodes/DeviceNode.h"
+#include "engine/transport/TransportRequests.h"
 #include "model/devices/internal/Devices.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/internal/Mixer.h"
@@ -1262,4 +1266,122 @@ TEST_CASE ("A delay made longer than its ring reads the past from the ring befor
     CHECK (after.getSamplesTouched() <= 2 * 64);
     CHECK (out.getSample (0, 0) == doctest::Approx ((double) (from + 1 - 16384)));
     CHECK (out.getSample (1, 63) == doctest::Approx ((double) (from + 64 - 16384)));
+}
+
+TEST_CASE ("The transport's requests alone: a stop and a start asked between two parts are both taken, a locate until it is taken")
+{
+    engine::TransportRequests requests;
+
+    requests.play (false);
+    auto asked = requests.take();
+    CHECK (asked.plays);
+    CHECK_FALSE (asked.countIn);
+    CHECK_FALSE (asked.stops);
+    CHECK_FALSE (asked.locate.has_value());
+    CHECK (requests.isPlaying());
+
+    // A stop and a start from a count-in before the next part: the stop is taken once, the start as long as it is asked.
+    requests.stop();
+    requests.play (true);
+    asked = requests.take();
+    CHECK (asked.stops);
+    CHECK (asked.plays);
+    CHECK (asked.countIn);
+    asked = requests.take();
+    CHECK_FALSE (asked.stops);
+    CHECK (asked.plays);
+
+    // The last of two locates, with whether it keeps the place, until the audio thread says it took it.
+    requests.askJump (8.0, false);
+    requests.askJump (16.0, true);
+    CHECK (requests.getLocatesAsked() == 2);
+    CHECK (requests.isLocateWaiting());
+    CHECK (requests.getAskedBeat() == doctest::Approx (16.0));
+    asked = requests.take();
+    REQUIRE (asked.locate.has_value());
+    CHECK (asked.locate->count == 2);
+    CHECK (asked.locate->beat == doctest::Approx (16.0));
+    CHECK (asked.locate->keepsPlace);
+    CHECK (requests.take().locate.has_value());
+
+    requests.tookLocate (asked.locate->count);
+    CHECK_FALSE (requests.isLocateWaiting());
+    CHECK (requests.getLocatesTaken().load() == 2);
+    CHECK_FALSE (requests.take().locate.has_value());
+
+    // A stop and a start while no block plays (as the engine is prepared): the stop taken there, once.
+    requests.stop();
+    requests.play (false);
+    CHECK (requests.takeStop());
+    CHECK_FALSE (requests.takeStop());
+    CHECK_FALSE (requests.take().stops);
+}
+
+TEST_CASE ("Live input alone: each event in the part as far as it came after the last part started, and recorded where the song "
+           "was")
+{
+    phazite::test::HeldClock clock;
+    engine::LiveInput live;
+    live.prepare (48000.0);
+    const engine::Plan plan;
+    using Type = phazite::devices::NoteEvent::Type;
+
+    // A part at the engine's clock 0, the song playing from sample 1,000; a note 2 ms after it started, taken in the next.
+    live.take (plan, 512, { 0, 1000, true });
+    clock.advance (2.0);
+    live.play (7, { Type::noteOn, 0, 60, 0.8f, 2 }, true);
+    live.play (7, { Type::noteOn, 0, 64, 0.8f, 0 }, false); // a guide note: played, not recorded
+    clock.advance (8.0);
+    live.take (plan, 512, { 512, 1512, true });
+
+    const auto events = live.getEvents();
+    REQUIRE (events.size() == 2);
+    CHECK (events[0].track == 7);
+    CHECK (events[0].event.sample == 96);
+    CHECK (events[1].event.sample == 96);
+
+    std::array<engine::LiveInput::PlayedEvent, 8> played {};
+    REQUIRE (live.takePlayed (played) == 1);
+    CHECK (played[0].event.number == 60);
+    CHECK (played[0].clock == 96);
+    CHECK (played[0].songSample == 1096);
+
+    // What the track holds live lets go, each note on its own channel, as often as it started.
+    live.endHeld (7);
+    live.take (plan, 512, { 1024, 2024, true });
+    const auto ends = live.getEvents();
+    REQUIRE (ends.size() == 2);
+
+    for (const auto& end : ends)
+    {
+        CHECK (end.event.type == Type::noteOff);
+        CHECK (end.event.channel == (end.event.number == 60 ? 2 : 0));
+    }
+}
+
+TEST_CASE ("Live input alone: while there is no plan, what starts is dropped as it comes and what lets go waits, each once")
+{
+    engine::LiveInput live;
+    live.prepare (48000.0);
+    const engine::Plan plan;
+    using Type = phazite::devices::NoteEvent::Type;
+
+    live.play (3, { Type::noteOn, 0, 60, 0.8f, 0 }, true);
+    live.play (3, { Type::noteOff, 0, 60, 0.0f, 0 }, true);
+    live.play (3, { Type::controller, 0, 1, 0.2f, 0 }, true);
+    live.play (3, { Type::controller, 0, 1, 0.7f, 0 }, true);
+    live.dropWithoutPlan();
+    CHECK (live.getEvents().empty());
+
+    live.take (plan, 512, { 0, 0, false });
+    const auto events = live.getEvents();
+    REQUIRE (events.size() == 2);
+    CHECK (events[0].event.type == Type::noteOff);
+    CHECK (events[1].event.type == Type::controller);
+    CHECK (events[1].event.value == doctest::Approx (0.7f));
+    CHECK (events[0].event.sample == 0);
+
+    // Unrecorded: what started them wasn't.
+    std::array<engine::LiveInput::PlayedEvent, 8> played {};
+    CHECK (live.takePlayed (played) == 0);
 }

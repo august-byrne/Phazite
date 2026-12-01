@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The metronome and the count-in (src/model/transport/internal/Metronome.h).
+// The metronome and the count-in: their commands (src/model/transport/internal/Metronome.h), and the clicks as the engine
+// plays them (src/engine/transport/Metronome.h).
 #include "TestHelpers.h"
+#include "engine/core/TempoMap.h"
+#include "engine/transport/Click.h"
+#include "engine/transport/Metronome.h"
 #include "model/base/internal/Selection.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/project/internal/Project.h"
 #include "model/transport/internal/Metronome.h"
+
+#include <algorithm>
 
 TEST_CASE ("The metronome's and the count-in's commands switch them on and off, without undo steps")
 {
@@ -73,4 +79,49 @@ TEST_CASE ("A project keeps its metronome on, as it keeps its loop, though switc
     REQUIRE (reopened != nullptr);
     CHECK (phazite::isMetronomeOn (reopened->getSong()));
     CHECK_FALSE (reopened->hasUnsavedChanges());
+}
+
+TEST_CASE ("The engine's metronome alone clicks on each beat as late as the song's sound, a bar's first accented, across parts")
+{
+    // 120 BPM in 3/4 at 48 kHz: a beat every 24,000 samples, a bar every three; the song from its start, its sound 100
+    // samples late. Played in parts of 1,000 samples, as the engine plays its blocks.
+    constexpr double rate = 48000.0;
+    constexpr int latency = 100, part = 1000, length = 96000;
+    const phazite::engine::TempoMap tempo ({ { 0.0, 120.0 } }, { { 0.0, 3, 4 } }, rate);
+    phazite::engine::Metronome metronome;
+    metronome.prepare (rate);
+
+    juce::AudioBuffer<float> played (1, length);
+    played.clear();
+
+    for (int start = 0; start < length; start += part)
+    {
+        float* outputs[] = { played.getWritePointer (0, start) };
+        metronome.findClicks (tempo, start, 0, part, start, latency);
+        metronome.play (outputs, 1, start, part);
+    }
+
+    const auto click = phazite::engine::makeClick (rate, false), accent = phazite::engine::makeClick (rate, true);
+    juce::AudioBuffer<float> expected (1, length);
+    expected.clear();
+
+    for (int beat = 0; beat < 4; ++beat)
+    {
+        const auto& sound = beat % 3 == 0 ? accent : click;
+        const auto at = beat * 24000 + latency;
+        expected.copyFrom (0, at, sound, 0, 0, std::min (sound.getNumSamples(), length - at));
+    }
+
+    for (int i = 0; i < length; ++i)
+        if (! juce::exactlyEqual (played.getSample (0, i), expected.getSample (0, i)))
+            FAIL ("sample " << i << " differs");
+
+    // Forgotten (a stop, a jump): those to come don't play.
+    metronome.findClicks (tempo, length, 0, part, length, latency);
+    metronome.forget();
+    juce::AudioBuffer<float> after (1, part);
+    after.clear();
+    float* outputs[] = { after.getWritePointer (0) };
+    metronome.play (outputs, 1, length, part);
+    CHECK (after.getMagnitude (0, part) < 1.0e-9f);
 }

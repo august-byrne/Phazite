@@ -223,7 +223,7 @@ Worked out again (2026-11-16): the EQ 0.75 ms, the Reverb 0.35 ms, the sampler's
 
 How soon a note played live is heard: the delay Phazite's engine adds, from the start of the block after the note to
 the synth's sound above -60 dBFS. The engine places a live note as far into the next block as it came after the last
-block started (`Engine::takeLiveEvents()`), so that notes keep their timing at a block's delay; the benchmark holds the
+block started (`LiveInput::take()`), so that notes keep their timing at a block's delay; the benchmark holds the
 engine's clock (`HeldClock`), so that its note comes in as the last block started and what it measures is the engine's
 own delay, the same on any machine, and it checks it: a limiter's latency for each limiter the note goes through or is
 lined up with, none for one switched off.

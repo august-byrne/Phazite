@@ -449,7 +449,7 @@ engine::DeviceRunner::Block Device::makeBlock (bool hasSidechain)
     block.barLength = barLength;
     block.barStart = std::floor (block.bars) * barLength;
     block.automation = automation;
-    // Its automation is as much earlier as it plays late, as the engine has it (engine/core/Engine.cpp).
+    // Its automation is as much earlier as it plays late, as the engine has it (engine/core/EngineStrips.cpp).
     block.automationBeat = automation.empty() ? block.beat : (double) (songSample - runner.getLatencySamples()) * beatsPerSample;
     block.sample = songSample;
     block.beatsPerSample = beatsPerSample;

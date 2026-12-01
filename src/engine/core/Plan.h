@@ -33,13 +33,13 @@ struct Plan
 
     // Its delay compensation, numbered by whoever builds the plans: a plan whose number isn't that of the plan before lines
     // its paths up otherwise (a delay that lines up two paths changed its length, as a device's latency did): while the song
-    // plays, the engine fades what goes out down and up again across it (Engine.h), as it does around a jump.
+    // plays, the engine fades what goes out down and up again across it (PlanSwitch.h), as it does around a jump.
     std::uint64_t alignment = 0;
 
     // Its paths' departures, numbered the same way: a plan whose number isn't that of the plan before has paths of that
     // one no more (a track deleted, a send taken away, a track moved to another bus), each marked by its delay with the
     // number of the plan it went with (nodes/Strip.h: Delay::getDeparture()), which the engine fades out alone across
-    // it, everything else playing on as it was (Engine.h: Leave).
+    // it, everything else playing on as it was (PlanSwitch.h).
     std::uint64_t departures = 0;
 
     // What plays over and over while the loop is on, in beats; none while it is off.

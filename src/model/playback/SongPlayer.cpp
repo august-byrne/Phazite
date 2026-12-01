@@ -1637,7 +1637,7 @@ std::shared_ptr<engine::Delay> SongPlayer::getDelay (std::pair<std::int64_t, std
 void SongPlayer::replace (std::shared_ptr<engine::Delay>& kept, std::shared_ptr<engine::Delay> by) const
 {
     // Live, the delay it takes the place of is held for the engine to see how much further back it reads, while that one
-    // hasn't played (engine/core/Engine.h: Realign::hold); a render's plans don't fade.
+    // hasn't played (engine/core/PlanSwitch.h: the hold across a leave); a render's plans don't fade.
     if (compilingLive)
         by->takePlaceOf (std::move (kept));
 
@@ -1760,8 +1760,8 @@ void SongPlayer::markWhatReadsLeaving (engine::Plan& plan)
 {
     // The strips a path that left went into (a return a send went to, a bus, a strip a container's chain was in) hold what
     // it added as it faded, and so does what they go into: a path that reads one of them, its delay grown, would play
-    // that again after the engine's dip, which it holds the mix silent across for as long (engine/core/Engine.h:
-    // Realign::hold). The others' growth plays again only what is there now, as any change of the compensation does, under
+    // that again after the engine's dip, which it holds the mix silent across for as long (engine/core/PlanSwitch.h:
+    // the hold across a leave). The others' growth plays again only what is there now, as any change of the compensation does, under
     // the dip. A second after such a path left, the engine has taken its plan long since: what it went into is no longer
     // counted (whose rings hold a third of a second more than their delays).
     const auto now = juce::Time::getMillisecondCounter();
