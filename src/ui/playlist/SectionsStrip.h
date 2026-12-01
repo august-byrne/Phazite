@@ -12,6 +12,7 @@
 #include "ui/timeline/TimelineGesture.h"
 
 #include <optional>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -25,9 +26,17 @@ public:
     explicit SectionsStrip (TimelineEditor&);
     ~SectionsStrip() override;
 
-    // Another project is open, or none: a drag or a rename in progress stops. The editor calls this, and repaints the
-    // strip when the sections or the tempo change.
+    // Another project is open, or none: a drag or a rename in progress stops. The editor calls this, and sectionsChanged()
+    // when the sections or the tempo change, which reads them again and repaints the strip.
     void showProject();
+    void sectionsChanged();
+
+    // The song's sections as the strip read them last, which it paints, and the editor's lanes too.
+    const std::vector<SongSection>& getSections() const noexcept { return sections; }
+
+    // Whether a section is selected, as the strip read the selection last (as it told of a change), which it paints and the
+    // editor's lanes too.
+    bool isSelectedAsShown (SectionID) const;
 
     // Shows the section's name in a text field, to rename it. The editor calls viewChanged() when its view moves or zooms,
     // which keeps the field over its section, as the song scrolls while it plays too.
@@ -41,7 +50,9 @@ public:
     void showMenuAt (BeatPosition);
 
     // While a section is dragged: where it would go (moving), or where its end would be (resizing). The
-    // playlist draws it across the tracks too; onDragChanged says when to repaint.
+    // playlist draws it across the tracks too; onDragChanged says when to repaint (as a drag moves, and after the strip's own
+    // edits, readOwnEdit()), and to read again the time range selected across the tracks, which a click on a section and a
+    // section added clear (clearRange()).
     std::optional<BeatPosition> getDragTarget() const;
     std::function<void()> onDragChanged;
 
@@ -81,7 +92,10 @@ private:
     SongSelection& selection;
     SongRange& range;
     std::optional<Drag> drag;
-    juce::Label nameLabel; // shown over a section while it is renamed
+    std::vector<SongSection> sections;    // getSections()
+    std::vector<SectionID> selectedShown; // isSelectedAsShown()
+    int sectionsReadAt = -1;              // the song's version the sections were read at
+    juce::Label nameLabel;                // shown over a section while it is renamed
     SectionID renaming;
 
     juce::Rectangle<int> getBlockArea (const SongSection&) const; // where the section's block is drawn
@@ -93,8 +107,10 @@ private:
     void placeNameField (const SongSection&); // over the section, at least wide enough to type in
     void renamed();                           // the name field closed
     void dragChanged();
+    void readOwnEdit(); // after its own edit or selection: the sections and those selected as they are now, shown at once
+    void clearRange();  // the time range selected across the tracks, whose clearing onDragChanged tells the playlist of at once
 
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint(); } // the selection changed
+    void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection changed
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SectionsStrip)
 };

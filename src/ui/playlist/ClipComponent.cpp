@@ -39,8 +39,21 @@ ClipComponent::ClipComponent (ProjectContext& projectContext, ClipID clip)
 
 ClipComponent::~ClipComponent() = default;
 
-void ClipComponent::showClip (const ClipInfo& shown)
+void ClipComponent::showClip (const ClipInfo& shown, bool whatItHoldsChanged)
 {
+    // The same clip holding the same: its picture stays, but for an audio clip's waveform drawn otherwise now (the song's tempo
+    // changed where the clip plays its seconds).
+    if (shown == info && ! whatItHoldsChanged)
+    {
+        if (waveform != nullptr && waveform->readClip())
+            repaint();
+
+        return;
+    }
+
+    if (waveform != nullptr)
+        waveform->readClip();
+
     info = shown;
     setTitle (info.name); // what screen readers call it, and what its marks show
     describe();
@@ -57,6 +70,10 @@ void ClipComponent::showWaveform (ClipWaveform* newWaveform)
     if (waveform != newWaveform)
     {
         waveform = newWaveform;
+
+        if (waveform != nullptr)
+            waveform->readClip(); // the clip as it is now, which a waveform kept while the clip was out of view may not have
+
         repaint();
     }
 }
@@ -176,6 +193,7 @@ juce::Colour ClipComponent::getInk() const
 //==============================================================================
 void ClipComponent::paint (juce::Graphics& g)
 {
+    ++paints;
     const auto& p = getPalette (*this);
     const auto shape = getShape();
     auto body = shape.toFloat().reduced (0.5f);

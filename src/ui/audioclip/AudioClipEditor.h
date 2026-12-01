@@ -64,6 +64,7 @@ public:
 
     juce::Rectangle<int> getHandleBounds (Handle) const; // empty for one that doesn't show
     juce::Component& getWaveformComponent() noexcept;    // where the clip's audio is drawn, for tests
+    int countReads() const noexcept { return reads; }    // how many times it read the clip as it is now, for tests
 
     // TimelineEditor. The view shows the clip's whole audio, always (but while a warp marker is dragged: the audio may grow
     // past it then); nothing here is selected to nudge. Quantize moves the hits in the clip's audio to the grid, as Ableton
@@ -86,7 +87,8 @@ private:
     ClipWaveformMaker* const waveformMaker; // the clip's waveform's, if any
     int shownProject = -1;                  // the project shown (ProjectContext::getProjectNumber()), to tell another one from the same one
     ClipID clip;
-    std::optional<AudioClipInfo> info; // the clip as it was shown last
+    std::optional<AudioClipInfo> info;       // the clip as it was shown last
+    std::optional<juce::Colour> trackColour; // and its track's colour then
 
     juce::Label gainLabel, pitchLabel, fineLabel, tempoLabel, clipLabel;
     NumberField gainField, pitchField, fineField, tempoField;
@@ -104,6 +106,8 @@ private:
 
     void setClip (ClipID);
     void refresh();   // shows the clip as it is now
+    int readAt = -1;  // the song's version refresh() read it at: a change told at it was shown already, by the editor's own edit
+    int reads = 0;    // countReads()
     void lookAgain(); // preparingCheck's: shows the clip again only once its audio's state changed or its hits were found
     void updateControls();
     void fitView(); // the clip's whole audio, as wide as the editor

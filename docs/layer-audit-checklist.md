@@ -316,7 +316,7 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
 ### 8d. ui/timeline, playlist, pianoroll, audioclip (19,400 lines)
 
-- [ ] **S.** The piano roll ignores changes to clips it does not show.
+- [x] **S.** The piano roll ignores changes to clips it does not show.
 
     Where: `PianoRoll::songChanged()` (`PianoRoll.cpp` line 178) throws its cache away on any clip, tempo, track, view, device or chord change; `SongChanges::changedClips` already names the clips. Done when: a note added in another clip repaints nothing in the piano roll, counted in `tests/PerformanceGateTests.cpp`.
 
@@ -324,17 +324,17 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
     Where: the same loop three times: `Playlist::layOutHeaders()` (`PlaylistRows.cpp` line 185), `layOutClips()` (line 586) and `layOutLanes()` (`PlaylistAutomation.cpp` line 1540); the mixer has a fourth (`MixerView.cpp` near 147). Why: each keeps components by ID, drops those out of view unless in use, and makes new ones within a time budget. Done when: one template does it for all four, and `tests/ScrollingFrameTests.cpp` passes.
 
-- [ ] **M.** An automation change re-reads only the lanes it touched.
+- [x] **M.** An automation change re-reads only the lanes it touched.
 
     Where: any automation change runs `refreshLanes()` then `readPoints()` for every visible lane (`Playlist.cpp` near 522, `PlaylistAutomation.cpp` near 119 and 1621). Needs: section 6, item 1. Done when: a point moved on one lane reads one lane.
 
-- [ ] **M.** A tempo or device change keeps the pictures of clips that did not change.
+- [x] **M.** A tempo or device change keeps the pictures of clips that did not change.
 
     Where: `Playlist.cpp` (near 531) rebuilds every clip, and `ClipComponent::showClip()` (`ClipComponent.cpp` near 42) drops the cached picture and reads the notes again whether or not anything differs. Needs: section 6, item 2. Done when: `showClip()` with an equal `ClipInfo` does nothing.
 
-- [ ] **M.** `paint()` never asks the model.
+- [x] **M.** `paint()` never asks the model.
 
-    Where: `getSongSections()` in the paint of the lanes (`Playlist.cpp` near 32), the sections strip (`SectionsStrip.cpp` near 111) and the chord lane (`ChordLane.cpp` near 142); `getShownClips()` and `getLaneChords()` in the piano roll's (`PianoRollNotes.cpp` near 267 and 359). Why: views read the song three ways (in paint, from a cache stamped with the song's version, from copies kept by `songChanged()`), so a view can be stale for a reason that depends on which way it used. Done when: every view keeps copies updated by `songChanged()` and paints from them alone.
+    Where: `getSongSections()` in the paint of the lanes (`Playlist.cpp` near 32), the sections strip (`SectionsStrip.cpp` near 111) and the chord lane (`ChordLane.cpp` near 142); `getShownClips()` and `getLaneChords()` in the piano roll's (`PianoRollNotes.cpp` near 267 and 359). Why: views read the song three ways (in paint, from a cache stamped with the song's version, from copies kept by `songChanged()`), so a view can be stale for a reason that depends on which way it used. Done when: every view keeps copies updated by `songChanged()` and paints from them alone. Done (2026-12-01) for the song: the editors keep the sections, the chords and keys, the lanes' points, the tempo map as a value (`SongTempoMap`), the loop (told now: `SongChanges::loop`) and what is selected, and read a copy again at once after an edit of their own. Still read where they are used, each for a reason: the piano roll's notes, ghost notes and controller values, kept by the song's version (its tools find their own edits among them before the change is told); a recording's live levels; the waveforms' cache of file identities; and whether a project is open.
 
 - [ ] **M.** `TimelineEditor` split by job.
 

@@ -10,6 +10,7 @@
 // the model's NotesModel.h, and selects notes through the song's selection.
 #pragma once
 
+#include "model/chords/ChordModel.h"
 #include "model/notes/NotesModel.h"
 #include "model/project/ProjectContext.h"
 #include "ui/timeline/TimelineEditor.h"
@@ -232,7 +233,10 @@ private:
     // selection did, rather than at each paint, as the playhead repaints a strip of the grid at each frame while playing
     // (docs/archive/performance-audit.md, U5 and section 8). The song's version changes with each change at once, so these
     // are the song's notes as they are now whenever they are asked for: the hover and the selection rectangle find notes
-    // among them too, rather than reading every note from the song at each move of the mouse (known bug 122).
+    // among them too, rather than reading every note from the song at each move of the mouse (known bug 122), and the tools
+    // find the notes their own edit made before the piano roll hears of it, a message later. Told of a change that alters
+    // nothing it shows, what was read since the change told before holds at the song's version then (keepWhatWasRead(),
+    // TimelineEditor::keepIfReadSince(): the one rule for each of what is kept by the song's version).
     struct DrawnNotes
     {
         std::vector<NoteData> notes;
@@ -244,9 +248,31 @@ private:
     mutable int drawnSongVersion = 0;
     mutable bool drawnSelectionChanged = false; // which notes are selected, to be read again
 
+    // What the rows and the grid show of the song besides the notes, as read when any of it last changed (clipsChanged(),
+    // which another project, other clips shown and a change of the song that alters what it shows call), so that a paint
+    // reads the copy alone: the clips shown, with their places and colours; the track shown; its key; and the chord lane's
+    // chords.
+    struct ShownSong
+    {
+        std::vector<NoteClip> clips;
+        TrackID track;
+        std::optional<Key> key;
+        std::vector<LaneChord> chords;
+    };
+
+    ShownSong shownSong;
+    void readShown();
+    void readShownAfterOwnEdit(); // where its own edit changed the song: what it shows of it, at once
+    int shownSongReadAt = -1;     // the song's version as it read it
+
+    int songVersionHeard = -1; // the song's version as it was told of a change last (songChanged()), or another project opened
+
     //==============================================================================
     void projectChanged() override; // another project, or none
     void songChanged (const SongChanges&) override;
+    bool showsAnyOf (const SongChanges&) const;      // a change of clips: one of a clip shown, or onto a track shown without clips
+    bool ghostsShowAnyOf (const SongChanges&) const; // or of a clip on a track whose notes show as ghosts
+    void keepWhatWasRead (int version);              // told of changes, ending at a version, that alter nothing it read
 
     // The clips and their notes. New clips open at bar 1 with their notes in view, zoomed to fit or as they were left,
     // unless keepView is set.
@@ -260,6 +286,7 @@ private:
     const DrawnNotes& getDrawnNotes() const;                 // as they are now, for painting
     std::unordered_set<NoteRef> getSelectedNoteRefs() const; // the selected notes, if they are these clips'
     std::vector<NoteData> getSelectedNotesHere() const;
+    std::vector<NoteData> getSelectedNotesAsDrawn() const; // as the notes are drawn selected: what a transform's preview shows
     std::vector<NoteRef> getSelectedRefsHere() const;
     void selectNotes (const std::vector<NoteRef>&, bool addToSelection);
     void selectAllNotes();

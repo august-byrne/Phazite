@@ -60,6 +60,7 @@ bool Playlist::addFiles (const juce::StringArray& paths, TrackID target, BeatPos
                                         if (safeThis->selection.getClips() == clips && safeThis->selection.getTracks() == tracks)
                                         {
                                             safeThis->range.clear();
+                                            safeThis->readRange();
                                             safeThis->selection.clear();
 
                                             for (const auto clip : added)

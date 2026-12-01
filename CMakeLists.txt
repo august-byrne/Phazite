@@ -617,6 +617,8 @@ target_sources(phazite_core PRIVATE
     src/model/transport/RecordingModel.cpp
     src/model/transport/RecordingModel.h
     src/model/transport/RecordingValues.h
+    src/model/transport/SongTempoMap.cpp
+    src/model/transport/SongTempoMap.h
     src/model/transport/Take.cpp
     src/model/transport/Tempo.cpp
     src/model/transport/TempoModel.cpp

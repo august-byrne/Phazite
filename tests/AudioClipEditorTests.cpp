@@ -7,6 +7,7 @@
 // shows.
 #include "UiTestHelpers.h"
 #include "model/arrangement/AudioClipModel.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Selection.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -94,6 +95,41 @@ struct EditorScreen
     phazite::test::TestWindow window { editor, 1000, 400 };
 };
 } // namespace
+
+TEST_CASE ("The audio clip editor paints its clip in its track's colour as the song has it, after a change and after its Undo")
+{
+    // Its paint reads the colour it keeps (AudioClipEditor::trackColour), which hearing of the song's changes reads again.
+    EditorScreen screen;
+
+    // The hits in its audio first, which are found in the background and drawn along its top.
+    REQUIRE (
+        phazite::test::dispatchMessagesUntil ([&screen] { return phazite::getTransients (screen.context, screen.vocal).has_value(); }));
+    screen.editor.showClip (screen.vocal);
+    const auto paint = [&screen]
+    {
+        auto& waveform = screen.waveform();
+        return waveform.createComponentSnapshot (waveform.getLocalBounds(), true);
+    };
+
+    const auto differing = [] (const juce::Image& a, const juce::Image& b)
+    {
+        auto count = 0;
+
+        for (int y = 0; y < a.getHeight(); ++y)
+            for (int x = 0; x < a.getWidth(); ++x)
+                count += a.getPixelAt (x, y) != b.getPixelAt (x, y) ? 1 : 0;
+
+        return count;
+    };
+
+    const auto before = paint();
+    phazite::setTrackColours (screen.context, { screen.b }, juce::Colour (0xff20c060));
+    phazite::test::dispatchPendingMessages();
+    CHECK (differing (before, paint()) > 0);
+    phazite::undo (*screen.song);
+    phazite::test::dispatchPendingMessages();
+    CHECK (differing (before, paint()) == 0);
+}
 
 TEST_CASE ("The audio clip editor shows the selected audio clip, in the song's bars")
 {
@@ -516,4 +552,39 @@ TEST_CASE ("The audio clip editor asks for its content again as its clip stops s
     screen.editor.showClip ({});
     phazite::test::dispatchPendingMessages();
     CHECK (screen.editor.getContentAsks() > asks);
+}
+
+TEST_CASE ("A field dragged in the audio clip editor reads the clip once for each step, not again as the step's change is told")
+{
+    // Its own edit reads the clip as it changes it, to show it in that frame; the change told after it, at the same version of
+    // the song, shows nothing more.
+    EditorScreen screen;
+    screen.editor.showClip (screen.vocal);
+    phazite::test::dispatchPendingMessages();
+
+    auto& gain = screen.find ("Gain");
+    phazite::test::Mouse mouse (gain);
+    const auto centre = gain.getLocalBounds().getCentre();
+    mouse.press (centre);
+    std::vector<int> readsPerStep;
+
+    for (int step = 1; step <= 4; ++step)
+    {
+        const auto before = screen.editor.countReads();
+        mouse.dragTo (centre.translated (0, -6 * step));
+        phazite::test::dispatchPendingMessages();
+        readsPerStep.push_back (screen.editor.countReads() - before);
+    }
+
+    mouse.release();
+    CHECK (screen.get().gain == doctest::Approx (6.0f));
+
+    for (const auto reads : readsPerStep)
+        CHECK (reads == 1);
+
+    // A change made elsewhere is read as it is told.
+    const auto before = screen.editor.countReads();
+    phazite::setClipGain (screen.context, screen.vocal, 1.0f);
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.editor.countReads() == before + 1);
 }

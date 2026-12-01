@@ -43,16 +43,29 @@ namespace
         return juce::jlimit (-1.0f, 1.0f, curve);
     }
 
-    // A curve of the song's (CurveValues.h) as Phazite's engine plays it (engine/automation/Curve.h), in positions.
-    engine::Curve makeEngineCurve (const CurveValue& curve)
+    // A curve's points (the song's, CurveValues.h, or as a lane shows them, AutomationPoint) as Phazite's engine plays them
+    // (engine/automation/Curve.h), in positions.
+    template <typename Points>
+    engine::Curve makeEngineCurve (const Points& curvePoints)
     {
         std::vector<engine::CurvePoint> points;
-        points.reserve (curve.points.size());
+        points.reserve (curvePoints.size());
 
-        for (const auto& point : curve.points)
+        for (const auto& point : curvePoints)
             points.push_back ({ point.beat.inBeats(), point.position, point.curve });
 
         return engine::Curve (std::move (points));
+    }
+
+    std::vector<float> getPositionsAlong (const engine::Curve& curve, const std::vector<BeatPosition>& beats)
+    {
+        std::vector<float> positions;
+        positions.reserve (beats.size());
+
+        for (const auto beat : beats)
+            positions.push_back (curve.getPositionAt (std::max (0.0, beat.inBeats())));
+
+        return positions;
     }
 
     // A parameter's position at a beat as its curve has it, as Phazite's engine plays it; without points, its value set by
@@ -65,7 +78,7 @@ namespace
             return travel.has_value() ? toControlPosition (*travel, getValueSetByHand (song, ref)) : 0.0f;
         }
 
-        return makeEngineCurve (curve).getPositionAt (std::max (0.0, beat.inBeats()));
+        return makeEngineCurve (curve.points).getPositionAt (std::max (0.0, beat.inBeats()));
     }
 
     //==========================================================================
@@ -893,19 +906,20 @@ std::vector<float> getPositions (const Song& song, const ParameterRef& parameter
 std::vector<float> getPositions (const Song& song, const ParameterRef& parameter, const std::vector<BeatPosition>& beats)
 {
     // As Phazite's engine plays the song's points.
-    std::vector<float> positions;
     const auto* value = beats.empty() ? nullptr : findCurve (song, parameter);
 
     if (value == nullptr || value->points.empty())
-        return positions;
+        return {};
 
-    const auto curve = makeEngineCurve (*value);
-    positions.reserve (beats.size());
+    return getPositionsAlong (makeEngineCurve (value->points), beats);
+}
 
-    for (const auto beat : beats)
-        positions.push_back (curve.getPositionAt (std::max (0.0, beat.inBeats())));
+std::vector<float> getPositions (const std::vector<AutomationPoint>& points, const std::vector<BeatPosition>& beats)
+{
+    if (points.empty() || beats.empty())
+        return {};
 
-    return positions;
+    return getPositionsAlong (makeEngineCurve (points), beats);
 }
 
 int addPoint (Song& song, const ParameterRef& parameter, AutomationPoint point)

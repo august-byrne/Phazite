@@ -15,7 +15,7 @@ std::vector<NoteData> PianoRoll::getPreview() const
     if (! transformOpen)
         return {};
 
-    const auto notes = getSelectedNotesHere();
+    const auto notes = getSelectedNotesAsDrawn();
 
     switch (transform.kind)
     {
@@ -48,7 +48,7 @@ std::vector<NoteData> PianoRoll::getPreview() const
 
         case Transform::Kind::transpose:
         default:
-            return phazite::transpose (notes, transform.transposeSteps, transform.transposeInKey ? getKey() : std::optional<Key>());
+            return phazite::transpose (notes, transform.transposeSteps, transform.transposeInKey ? shownSong.key : std::optional<Key>());
     }
 }
 
@@ -108,7 +108,7 @@ void PianoRoll::closeTransform (bool keepSettings)
 
 void PianoRoll::applyTransform()
 {
-    const auto notes = getSelectedNotesHere();
+    const auto notes = getSelectedNotesAsDrawn(); // those the preview shows
 
     if (! hasProject() || ! transformOpen || notes.empty())
         return;
@@ -116,6 +116,7 @@ void PianoRoll::applyTransform()
     const auto added = replaceNotes (context, getRefs (notes), getPreview(), describeTransform());
     closeTransform (true);
     selectNotes (added, false);
+    readShownAfterOwnEdit();
 }
 
 //==============================================================================

@@ -16,8 +16,10 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/timeline/TimelineEditor.h"
 
+#include <cstdint>
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -73,6 +75,10 @@ public:
     // A lane's right-click menu, as it shows; with a point, the point's: Type a Value... first.
     juce::PopupMenu makeLaneMenu (TrackID, const ParameterRef&, bool onPoint = false);
 
+    // How many times its automation lanes have read their points from the song (for the speed gates).
+    int countLaneReads() const noexcept { return laneReads; }
+    int countSelectedPointsReads() const noexcept { return pointsReads; } // the selected points read from the selection
+
     // TimelineEditor
     bool canUseTool (Tool) const override { return true; }
     bool canNudgeSelection() const override;
@@ -125,7 +131,27 @@ private:
     ClipWaveformMaker* const waveformMaker; // the audio clips' waveforms', if any
     SongSelection& selection;               // the context's, by IDs
     SongRange& range;                       // a time range across tracks
-    int shownProject = -1;                  // the project shown (ProjectContext::getProjectNumber()), to tell another one from the same one
+
+    // What the lanes paint of the selection and of the time range selected, as read when they told of a change and as another
+    // project opened, as the clips' and the headers' looks are: the selected tracks, the selected automation points, and the
+    // range with its tracks (none while it is empty). The points again, once for each pass that reads lanes' points (the
+    // selection holds them by their keys, whose indices a change of their curve moves) and after a lane's own events, each
+    // time only where the selection or the song changed since they were read (readSelectedPointsIfMoved()): each read finds
+    // the keys in the curve; the range after the tools' own changes of it.
+    std::vector<TrackID> selectedTracks;
+    SongSelection::AutomationPoints selectedPoints;
+    std::optional<BeatRange> shownRange;
+    std::vector<TrackID> shownRangeTracks;
+    void readSelection();
+    void readSelectedPoints();
+    void readSelectedPointsIfMoved();
+    std::uint64_t pointsReadAtChange = 0; // the selection's count of its changes as they were read
+    int pointsReadAtVersion = -1;         // and the song's version
+    int pointsReads = 0;                  // countSelectedPointsReads()
+    void readLanesPoints(); // every lane's in view, after the playlist's own edit of their curves (a nudge, clips dragged with theirs)
+    void readRange();
+    bool isSelectedAsShown (TrackID) const;
+    int shownProject = -1; // the project shown (ProjectContext::getProjectNumber()), to tell another one from the same one
     int scrollY = 0;
 
     SectionsStrip sectionsStrip; // in the time bar, above the ruler
@@ -313,8 +339,10 @@ private:
     void refreshLanes(); // the rows' lanes as the model has them now, laid out; it scrolls to show a lane shown just now
     void rebuildLanes(); // their headers and views, keeping those of lanes still shown
     void layOutLanes (const ItemsInView&);
-    void updateLanes(); // their colors, modes, selected points and curves
-    void noteLanes();   // after the lanes were built: one shown since the last time scrolls into view
+    void updateLanes();                                     // their colors, modes, selected points and curves
+    void noteLanes();                                       // after the lanes were built: one shown since the last time scrolls into view
+    void curvesChanged (const ChangedItems<ParameterRef>&); // a change of automation alone: the lanes of those curves
+    int laneReads = 0;                                      // countLaneReads()
     void showLaneMenu (TrackID, const ParameterRef&, bool onPoint = false); // a lane's right-click menu (makeLaneMenu())
     AutomationLaneView* findLaneView (const ParameterRef&) const;           // the lane showing a parameter's automation, if any
     std::optional<std::pair<ParameterRef, int>> pointPressed;               // the automation point pressed or right-clicked last
@@ -330,9 +358,9 @@ private:
     void updateVerticalScrollBar();
 
     // The clips.
-    void rebuildClips();                        // the clips on the rows, as they are now
-    void showChangedClips (const SongChanges&); // those a change was in, and their tracks' rows, as they are now
-    void layOutClips();                         // a component for each clip in view, where it is
+    void rebuildClips (bool whatClipsHoldChanged = true); // the clips on the rows, as they are now
+    void showChangedClips (const SongChanges&);           // those a change was in, and their tracks' rows, as they are now
+    void layOutClips();                                   // a component for each clip in view, where it is
     std::unique_ptr<ClipComponent> makeClipComponent (const ClipInfo&);
     void waveformLoaded (ClipID);                                        // more of an audio clip's waveform loaded: its component paints it
     int getZOrderFor (const juce::Component& layer, size_t index) const; // after the clips before it in the list
@@ -386,10 +414,14 @@ private:
     void addTrackAtEnd (bool folder);
     void showAddTrackMenu();
 
-    // What the overview shows of each track's clips (its marks' places in time, colours and whether they are faint), kept
-    // between its pictures, read again only for the tracks a change of clips was in: a picture of thousands of clips read
-    // them all from the song at each step of a drag. True if the tracks' marks are other than they were.
-    mutable std::unordered_map<TrackID, std::vector<OverviewMark>> overviewMarks;
+    // What the overview shows: the tracks that hold clips, in the playlist's order, folders' tracks too however collapsed, and
+    // each one's clips (its marks' places in time, colours and whether they are faint), which its picture is drawn from. Read
+    // whole as the rows are shown again (readOverview(), from the rows' clips and, for the tracks in collapsed folders, the
+    // song), and again only for the tracks a change of clips was in (refreshOverviewMarks(): true if their marks are other
+    // than they were): a picture of thousands of clips read them all from the song at each step of a drag.
+    std::vector<TrackID> overviewTracks;
+    std::unordered_map<TrackID, std::vector<OverviewMark>> overviewMarks;
+    void readOverview();
     std::vector<OverviewMark> readOverviewMarks (TrackID) const;
     bool refreshOverviewMarks (const std::vector<TrackID>&);
 

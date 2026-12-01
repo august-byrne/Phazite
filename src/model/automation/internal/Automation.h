@@ -51,6 +51,7 @@ std::vector<AutomationPoint> getPoints (const Song&, const ParameterRef&);
 bool hasPoints (const Song&, const ParameterRef&);
 std::vector<float> getPositions (const Song&, const ParameterRef&, BeatRange, int numValues); // getAutomationPositions()
 std::vector<float> getPositions (const Song&, const ParameterRef&, const std::vector<BeatPosition>&);
+std::vector<float> getPositions (const std::vector<AutomationPoint>&, const std::vector<BeatPosition>&); // of points alone
 int addPoint (Song&, const ParameterRef&, AutomationPoint);
 BeatDuration movePoints (Song&, const ParameterRef&, const std::vector<int>& indices, BeatDuration, float positionChange);
 void setCurve (Song&, const ParameterRef&, int index, float curve);

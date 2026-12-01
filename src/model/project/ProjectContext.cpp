@@ -23,12 +23,16 @@
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginHost.h"
+#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Recording.h"
+#include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/VersionHistory.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -65,8 +69,10 @@ namespace
             pending = {};
             notesChanged.clear();
             masterDevices = masterModulators = false;
+            loopChanged = punchChanged = false;
             ++version;
             song = newSong;
+            tellLoop (readLoop());
 
             if (song != nullptr)
                 song->getValues()->addListener (this);
@@ -83,6 +89,74 @@ namespace
         bool masterDevices = false;       // the master's devices changed: its channel named as the changes are delivered
         bool masterModulators = false;    // the master's modulators or its containers' macros changed: alike
         int version = 0;                  // ProjectContext::getSongVersion()
+
+        // The loop as it plays, as the views were told of it last (SongChanges::loop): whether it is on, where (the song's
+        // end where it follows the song), and whether Record punches into it; compared with it as the changes are delivered
+        // after one of what the song holds outside its history (songOutsideChanged()), and, where the loop follows the song,
+        // after a change of the tempo or of a clip that ends, or ended, in the song's last bar as told (the song's end is the
+        // end of the bar its last clip ends in: model/transport/internal/Playback.h, getSongEnd()), which alone can move it.
+        struct ShownLoop
+        {
+            std::optional<BeatRange> range;
+            bool punch = false;
+
+            bool operator== (const ShownLoop&) const = default;
+        };
+
+        ShownLoop toldLoop;
+        bool loopChanged = false;           // the loop's own values (songOutsideChanged()'s plays: its four, and the metronome)
+        bool punchChanged = false;          // another of the song's own values outside its history, punch among them
+        BeatPosition lastBarStart;          // where the loop follows the song: the start of its last bar, as told,
+        std::vector<ClipID> clipsInLastBar; // and the clips that end in it then
+
+        ShownLoop readLoop() const
+        {
+            if (song == nullptr)
+                return {};
+
+            return { getLoop (*song), isPunchOn (*song) && canPunch (*song) };
+        }
+
+        void tellLoop (const ShownLoop& now)
+        {
+            toldLoop = now;
+            clipsInLastBar.clear();
+
+            if (song == nullptr || ! now.range.has_value() || ! doesLoopFollowSong (*song))
+                return;
+
+            const auto bars = getBars (*song);
+            lastBarStart = bars.getBarStart (bars.getBarAt (now.range->getEnd()) - 1);
+
+            for (const auto clip : getAllClips (*song))
+                if (getClipRange (*song, clip).getEnd() >= lastBarStart)
+                    clipsInLastBar.push_back (clip);
+        }
+
+        // Whether the changes pending can have moved the song's end, as the loop following it is told.
+        bool mayMoveSongEnd() const
+        {
+            if (pending.tempo || pending.changedClips.any)
+                return true;
+
+            for (const auto clip : pending.changedClips.named)
+            {
+                if (std::find (clipsInLastBar.begin(), clipsInLastBar.end(), clip) != clipsInLastBar.end())
+                    return true;
+
+                if (song->getValues()->findClip (clip) != nullptr && getClipRange (*song, clip).getEnd() >= lastBarStart)
+                    return true;
+            }
+
+            return false;
+        }
+
+        // What the song holds outside its history (SongValues.h): the loop, punch, where playback starts, the grids...
+        void songOutsideChanged (bool plays) override
+        {
+            (plays ? loopChanged : punchChanged) = true;
+            triggerAsyncUpdate();
+        }
 
         // A clip's notes and controllers' values (SongValues.h): a change in the clip.
         void clipNotesChanged (const std::vector<ClipID>& clips) override
@@ -393,6 +467,30 @@ namespace
 
         void handleAsyncUpdate() override
         {
+            // The loop: its own values changed, or, where it follows the song, a change that can move the song's end; else
+            // punch, which needs no walk of the song. No change of the song's version: nothing kept by it depends on the loop.
+            const auto loopValues = std::exchange (loopChanged, false);
+            const auto punchValue = std::exchange (punchChanged, false);
+            const auto follows = song != nullptr && toldLoop.range.has_value() && doesLoopFollowSong (*song);
+            auto now = toldLoop;
+            const auto readWhole = loopValues || (follows && (pending.clips || pending.tempo) && mayMoveSongEnd());
+
+            if (readWhole)
+                now = readLoop();
+            else if (punchValue && song != nullptr)
+                now.punch = isPunchOn (*song) && canPunch (*song);
+
+            if (! (now == toldLoop))
+                pending.loop = true;
+
+            // Read whole, the clips in the song's last bar are found again too, whether or not the loop moved.
+            if (readWhole || pending.loop)
+                tellLoop (now);
+
+            // Nothing that the views are told of (another of the song's own values outside its history changed).
+            if (! pending.any())
+                return;
+
             nameNotesChanged();
 
             // The master's devices' channel and its modulators', by the ID the master has now.
@@ -410,17 +508,26 @@ namespace
             makeExact (pending.changedModulators);
             makeExact (pending.modulatorChannels);
             makeExact (pending.changedSections);
-            const auto changes = std::exchange (pending, {});
+            auto changes = std::exchange (pending, {});
+            changes.version = version;
             listeners.call ([&changes] (ProjectContext::Listener& l) { l.songChanged (changes); });
         }
 
         // What the song holds of its own (SongValues.h): the notes' group, for the project's notes. Nothing else of it names a
-        // group: the views poll the loop, punch and the grids, and ask the outline, the key set last and a merge waiting as they
-        // show them.
+        // group: the views ask the outline and a merge waiting as they show them. (The loop and punch are what the song holds
+        // outside its history, songOutsideChanged(); the key set last is its standing, songStandingChanged().)
         void songOwnChanged (const SongOwnChange& change) override
         {
             if (change.has (SongOwnChange::notes))
                 add (pending.notes);
+        }
+
+        // The song's standing (SongValues.h): the chords' group for the key set last on a track, which a chord lane without a
+        // key of its own at the song's start is in (model/chords/ChordModel.h), whose chords' names and notes change with it.
+        void songStandingChanged (bool lastKey, bool) override
+        {
+            if (lastKey)
+                add (pending.chords);
         }
 
         // The tracks (SongValues.h): their group,

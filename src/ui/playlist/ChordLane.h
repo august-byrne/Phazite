@@ -12,6 +12,7 @@
 #include "ui/timeline/TimelineEditor.h"
 
 #include <optional>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -23,9 +24,10 @@ public:
     // In an editor, with the chords of the project it shows (TimelineEditor::getContext()).
     explicit ChordLane (TimelineEditor&);
 
-    // Another project is open, or none: a drag in progress stops. The editor calls this, and repaints the lane when the
-    // chords change.
+    // Another project is open, or none: a drag in progress stops. The editor calls this, and chordsChanged() when the chords
+    // change (or what names them: the tempo, a track's key), which reads them again and repaints the lane.
     void showProject();
+    void chordsChanged();
 
     // The menu a click at a place shows: the chord there's, or that of the empty space there. Shown at once by clicks;
     // tests run its items.
@@ -58,6 +60,8 @@ private:
     ProjectContext& context;
     std::optional<Drag> drag;
     std::optional<BeatPosition> hovered; // the start of the chord under the pointer
+    std::vector<LaneChord> chords;       // as read last (chordsChanged()), which it paints
+    std::vector<LaneKeyChange> keyChanges;
 
     juce::Rectangle<int> getBlockArea (const LaneChord&) const;
     std::optional<LaneChord> getChordAt (juce::Point<int>) const;

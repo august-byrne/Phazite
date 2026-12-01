@@ -35,8 +35,9 @@ void Playlist::Lanes::paint (juce::Graphics& g)
     if (! playlist.context.hasProject())
         return;
 
-    // The song's sections, as ghosts behind the tracks: a faint wash of each one's color.
-    const auto sections = getSongSections (playlist.context);
+    // The song's sections, as ghosts behind the tracks: a faint wash of each one's color. As the time bar's strip read them
+    // last (SectionsStrip::getSections()).
+    const auto& sections = playlist.sectionsStrip.getSections();
     const auto& timeline = playlist.getView();
     const auto xOf = [&timeline] (BeatPosition beat) { return timeline.beatToColumn (beat); };
 
@@ -48,8 +49,8 @@ void Playlist::Lanes::paint (juce::Graphics& g)
 
         if (! wash.isEmpty())
         {
-            g.setColour (
-                section.colour.withAlpha (playlist.selection.isSelected (section.id) ? SectionTint::selectedWash : SectionTint::wash));
+            g.setColour (section.colour.withAlpha (playlist.sectionsStrip.isSelectedAsShown (section.id) ? SectionTint::selectedWash
+                                                                                                         : SectionTint::wash));
             g.fillRect (wash);
         }
     }
@@ -60,7 +61,7 @@ void Playlist::Lanes::paint (juce::Graphics& g)
     {
         const auto area = getRowArea (row).getIntersection (clip);
 
-        if (area.isEmpty() || ! playlist.selection.isSelected (row.track.id))
+        if (area.isEmpty() || ! playlist.isSelectedAsShown (row.track.id))
             continue;
 
         g.setColour (p.text.withAlpha (TrackTint::selectedRow));
@@ -138,14 +139,13 @@ void Playlist::Lanes::paintOverChildren (juce::Graphics& g)
     const auto& p = getPalette (*this);
     const auto& timeline = playlist.getView();
 
-    // The range, on each of its tracks' rows.
-    if (! playlist.range.isEmpty())
+    // The range, on each of its tracks' rows, as the playlist read it last.
+    if (const auto& shown = playlist.shownRange; shown.has_value())
     {
-        const auto shown = playlist.range.getRange();
-        const auto left = timeline.beatToColumn (shown.getStart());
-        const auto right = timeline.beatToColumn (shown.getEnd());
+        const auto left = timeline.beatToColumn (shown->getStart());
+        const auto right = timeline.beatToColumn (shown->getEnd());
 
-        for (const auto track : playlist.range.getTracks())
+        for (const auto track : playlist.shownRangeTracks)
         {
             if (const auto row = playlist.getRowOf (track); row >= 0)
             {
@@ -325,8 +325,13 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     collapseAllButton.onClick = [this] { getCommands().invoke ("track.collapseAll"); };
     collapseAllButton.setEnabled (false);
 
-    // While a section is dragged, where it would go shows across the tracks too.
-    sectionsStrip.onDragChanged = [this] { lanes->repaint(); };
+    // While a section is dragged, where it would go shows across the tracks too, and the range a click on a section clears goes
+    // from them at once.
+    sectionsStrip.onDragChanged = [this]
+    {
+        readRange();
+        lanes->repaint();
+    };
 
     headerColumn.setTitle ("Track headers");
     headerColumn.addAndMakeVisible (scrollingHeaders);
@@ -430,10 +435,14 @@ void Playlist::showProject()
     shownClips.clear();
     shownSubRows.clear();
     clipIndex.clear();
+    overviewTracks.clear();
     overviewMarks.clear();
     rows.clear();
     rowOf.clear();
     cancelPendingUpdate();
+    selectedTracks = selection.getTracks();
+    readSelectedPoints(); // another song's, whatever the counts
+    readRange();
 
     TimelineEditor::showProject();
     sectionsStrip.showProject();
@@ -447,6 +456,7 @@ void Playlist::showProject()
     collapseAllButton.setEnabled (open);
     addTrackRow->setVisible (open);
     rebuild();
+    readOverview();
     overviewContentChanged();
 }
 
@@ -478,7 +488,7 @@ void Playlist::songChanged (const SongChanges& changes)
 {
     // The time bar's sections and the chord lane's chords, which the tempo places in time too.
     if (changes.sections || changes.tempo)
-        sectionsStrip.repaint();
+        sectionsStrip.sectionsChanged();
 
     // The tempo lane, while the song's tempo changes.
     if (changes.tempo)
@@ -494,7 +504,7 @@ void Playlist::songChanged (const SongChanges& changes)
 
     if (changes.chords || changes.tempo || changes.tracks)
     {
-        chordLane.repaint();
+        chordLane.chordsChanged();
         chordLaneHeader.update();
     }
 
@@ -509,7 +519,7 @@ void Playlist::songChanged (const SongChanges& changes)
     {
         if (changes.tracks || changes.tempo || (changes.clips && ! fewClips))
         {
-            overviewMarks.clear();
+            readOverview();
             overviewContentChanged();
         }
         else if (fewClips && refreshOverviewMarks (changes.clipTracks.named))
@@ -526,11 +536,15 @@ void Playlist::songChanged (const SongChanges& changes)
     }
 
     // Heights, collapsed and pinned tracks, and lanes: shown, collapsed, of devices gone or renamed, or of parameters that
-    // gained or lost automation, which always shows a lane (the master's row with it).
-    if (changes.view || changes.devices || changes.automation)
+    // gained or lost automation, which always shows a lane (the master's row with it). A change of automation alone shows
+    // again the lanes of the curves it names.
+    if (changes.view || changes.devices)
         trackHeightChanged();
+    else if (changes.automation)
+        curvesChanged (changes.changedCurves);
 
-    // Clips are placed in time, and the time line is in beats: a tempo change moves them on it.
+    // Clips are placed in time, and the time line is in beats: a tempo change moves them on it. What a clip holds changed only
+    // where the clips did: a tempo or a device change shows again those whose pictures it changed.
     if (fewClips)
     {
         clipsBehind = false;
@@ -539,7 +553,7 @@ void Playlist::songChanged (const SongChanges& changes)
     else if (changes.clips || changes.tempo || changes.devices)
     {
         clipsBehind = false;
-        rebuildClips();
+        rebuildClips (changes.clips);
         layOutClips();
         updateClips();
     }
@@ -561,39 +575,17 @@ juce::Rectangle<int> Playlist::getTimelineArea() const
 
 std::vector<TimelineEditor::OverviewMark> Playlist::getOverviewMarks() const
 {
-    // Each track that holds clips a row, in the playlist's order, folders' tracks too, however collapsed; its clips in its colour.
+    // Each track that holds clips a row, in the playlist's order, its clips in its colour: as read last (readOverview()).
     std::vector<OverviewMark> marks;
 
-    if (! context.hasProject())
-        return marks;
-
-    std::vector<TrackID> tracks;
-
-    for (const auto track : getAllPlaylistTracks (context))
-        if (canHoldClips (context, track))
-            tracks.push_back (track);
-
-    // What the rows hold, as they were read last, in their tracks' colours; the tracks in collapsed folders, which have no
-    // rows, from the song.
-    if (overviewMarks.empty())
+    for (size_t row = 0; row < overviewTracks.size(); ++row)
     {
-        for (const auto& row : rows)
-            overviewMarks[row.track.id] = {};
-
-        for (const auto& clip : shownClips)
-            if (const auto row = getRowOf (clip.track); row >= 0)
-                overviewMarks[clip.track].push_back ({ clip.range.getStart().inBeats(), clip.range.getEnd().inBeats(), 0.0f, 1.0f,
-                                                       rows[(size_t) row].track.colour, clip.muted });
-    }
-
-    for (size_t row = 0; row < tracks.size(); ++row)
-    {
-        auto found = overviewMarks.find (tracks[row]);
+        const auto found = overviewMarks.find (overviewTracks[row]);
 
         if (found == overviewMarks.end())
-            found = overviewMarks.emplace (tracks[row], readOverviewMarks (tracks[row])).first;
+            continue;
 
-        const auto top = (float) row / (float) tracks.size(), bottom = (float) (row + 1) / (float) tracks.size();
+        const auto top = (float) row / (float) overviewTracks.size(), bottom = (float) (row + 1) / (float) overviewTracks.size();
 
         for (auto mark : found->second)
         {
@@ -604,6 +596,34 @@ std::vector<TimelineEditor::OverviewMark> Playlist::getOverviewMarks() const
     }
 
     return marks;
+}
+
+void Playlist::readOverview()
+{
+    overviewTracks.clear();
+    overviewMarks.clear();
+
+    if (! context.hasProject())
+        return;
+
+    // Folders' tracks too, however collapsed.
+    for (const auto track : getAllPlaylistTracks (context))
+        if (canHoldClips (context, track))
+            overviewTracks.push_back (track);
+
+    // What the rows hold, as they were read last, in their tracks' colours; the tracks in collapsed folders, which have no
+    // rows, from the song.
+    for (const auto& row : rows)
+        overviewMarks[row.track.id] = {};
+
+    for (const auto& clip : shownClips)
+        if (const auto row = getRowOf (clip.track); row >= 0)
+            overviewMarks[clip.track].push_back ({ clip.range.getStart().inBeats(), clip.range.getEnd().inBeats(), 0.0f, 1.0f,
+                                                   rows[(size_t) row].track.colour, clip.muted });
+
+    for (const auto track : overviewTracks)
+        if (! overviewMarks.contains (track))
+            overviewMarks.emplace (track, readOverviewMarks (track));
 }
 
 std::vector<TimelineEditor::OverviewMark> Playlist::readOverviewMarks (TrackID track) const
@@ -630,12 +650,9 @@ bool Playlist::refreshOverviewMarks (const std::vector<TrackID>& tracks)
     {
         const auto found = overviewMarks.find (track);
 
-        // A track the overview hasn't read is read with the others.
+        // A track the overview doesn't show (one that holds no clips) has no marks.
         if (found == overviewMarks.end())
-        {
-            changed = true;
             continue;
-        }
 
         auto fresh = readOverviewMarks (track);
         changed = changed || ! std::equal (fresh.begin(), fresh.end(), found->second.begin(), found->second.end(), same);
@@ -832,6 +849,7 @@ void Playlist::changeListenerCallback (juce::ChangeBroadcaster* source)
 {
     if (range.isSource (source))
     {
+        readRange();
         lanes->repaint();
 
         // With FL Studio's keymap, the selected time range loops while it is selected, and then the song again.
@@ -843,11 +861,13 @@ void Playlist::changeListenerCallback (juce::ChangeBroadcaster* source)
                 loopSong (context);
 
             loopsSelection = ! range.isEmpty();
+            readLoop();
         }
 
         return;
     }
 
+    readSelection();
     updateHeaders();
     updateClips();
     lanes->repaint(); // and the lanes' selected points
@@ -885,6 +905,37 @@ void Playlist::changeListenerCallback (juce::ChangeBroadcaster* source)
 
     if (std::none_of (newRows.begin(), newRows.end(), [this] (int row) { return isRowFullyInView (row); }))
         scrollToShow (*std::min_element (newRows.begin(), newRows.end()));
+}
+
+void Playlist::readSelection()
+{
+    selectedTracks = selection.getTracks();
+    readSelectedPointsIfMoved(); // read already where a lane's own event changed them
+}
+
+void Playlist::readSelectedPoints()
+{
+    selectedPoints = selection.getSelectedAutomationPoints();
+    pointsReadAtChange = selection.getChangeCount();
+    pointsReadAtVersion = context.getSongVersion();
+    ++pointsReads;
+}
+
+void Playlist::readSelectedPointsIfMoved()
+{
+    if (selection.getChangeCount() != pointsReadAtChange || context.getSongVersion() != pointsReadAtVersion)
+        readSelectedPoints();
+}
+
+void Playlist::readRange()
+{
+    shownRange = range.isEmpty() ? std::nullopt : std::optional (range.getRange());
+    shownRangeTracks = range.getTracks();
+}
+
+bool Playlist::isSelectedAsShown (TrackID track) const
+{
+    return std::find (selectedTracks.begin(), selectedTracks.end(), track) != selectedTracks.end();
 }
 
 void Playlist::ClickWatcher::mouseUp (const juce::MouseEvent&)

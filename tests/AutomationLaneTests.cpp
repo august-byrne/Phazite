@@ -692,3 +692,98 @@ TEST_CASE ("A lane's line moves with the song as the view scrolls by whole pixel
     CHECK (before->getPixelAt (jumpColumn, middle) != before->getPixelAt (jumpColumn - 3, middle));
     CHECK (before->getPixelAt (jumpColumn - 3, middle) == before->getPixelAt (jumpColumn - 6, middle));
 }
+
+namespace
+{
+// How many pixels differ between two pictures of a component.
+int countDiffering (const juce::Image& a, const juce::Image& b)
+{
+    auto differing = 0;
+
+    for (int y = 0; y < std::min (a.getHeight(), b.getHeight()); ++y)
+        for (int x = 0; x < std::min (a.getWidth(), b.getWidth()); ++x)
+            differing += a.getPixelAt (x, y) != b.getPixelAt (x, y) ? 1 : 0;
+
+    return differing;
+}
+
+// The lane as it paints now, and as it paints once the selection is told again as it is (its points selected again).
+std::pair<juce::Image, juce::Image> paintAndPaintAfresh (LaneScreen& screen)
+{
+    auto& lane = screen.lane();
+    const auto shown = lane.createComponentSnapshot (lane.getLocalBounds(), true);
+    auto& selection = screen.context.getSongSelection();
+    const auto selected = selection.getSelectedAutomationPoints();
+    selection.selectAutomationPoints (selected.parameter, {});
+    phazite::test::dispatchPendingMessages();
+    selection.selectAutomationPoints (selected.parameter, selected.indices);
+    phazite::test::dispatchPendingMessages();
+    return { shown, lane.createComponentSnapshot (lane.getLocalBounds(), true) };
+}
+} // namespace
+
+TEST_CASE ("A lane draws the points selected as the selection holds them after an Undo moves them among the curve's points")
+{
+    // The selection holds points by their keys, which a change of the curve (an Undo, a point added or deleted before one)
+    // puts at other indices among its points without the selection changing.
+    LaneScreen screen;
+
+    for (const auto [beat, value] : { std::pair (0.0, 0.2f), std::pair (4.0, 0.5f), std::pair (8.0, 0.8f) })
+        phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (beat), value });
+
+    phazite::test::dispatchPendingMessages();
+    phazite::test::Mouse mouse (screen.lane());
+    auto& selection = screen.context.getSongSelection();
+
+    SUBCASE ("a point added before the one selected, taken back")
+    {
+        mouse.click (screen.at (2.0, 0.9f)); // a point there, off the line, selected
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (screen.getBeats() == std::vector { 0.0, 2.0, 4.0, 8.0 });
+        mouse.pause();
+        mouse.click (screen.at (8.0, 0.8f));
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (selection.getSelectedAutomationPoints().indices == std::vector { 3 });
+
+        phazite::undo (*screen.song); // the point at 2 goes; the one at 8, still selected, is the third now
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (selection.getSelectedAutomationPoints().indices == std::vector { 2 });
+    }
+
+    SUBCASE ("a point deleted before the one selected, brought back")
+    {
+        phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (2.0), 0.35f });
+        phazite::deleteAutomationPoints (screen.context, screen.volume, { 1 });
+        phazite::test::dispatchPendingMessages();
+        mouse.click (screen.at (4.0, 0.5f));
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (selection.getSelectedAutomationPoints().indices == std::vector { 1 });
+
+        phazite::undo (*screen.song); // the point at 2 is back, before the one selected
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (selection.getSelectedAutomationPoints().indices == std::vector { 2 });
+    }
+
+    const auto [shown, afresh] = paintAndPaintAfresh (screen);
+    CHECK (countDiffering (shown, afresh) == 0);
+}
+
+TEST_CASE ("A lane draws the points a rectangle selects at once, in the frame of its drag's step")
+{
+    LaneScreen screen;
+
+    for (const auto [beat, value] : { std::pair (1.0, 0.5f), std::pair (2.0, 0.5f), std::pair (6.0, 0.5f) })
+        phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (beat), value });
+
+    phazite::test::dispatchPendingMessages();
+    screen.playlist.setTool (phazite::ui::Tool::select);
+    phazite::test::Mouse mouse (screen.lane());
+    mouse.press (screen.at (0.5, 0.9f));
+    mouse.dragTo (screen.at (3.0, 0.1f)); // over the first two, no message delivered since
+
+    auto& lane = screen.lane();
+    const auto shown = lane.createComponentSnapshot (lane.getLocalBounds(), true);
+    phazite::test::dispatchPendingMessages();
+    CHECK (countDiffering (shown, lane.createComponentSnapshot (lane.getLocalBounds(), true)) == 0);
+    mouse.release();
+}

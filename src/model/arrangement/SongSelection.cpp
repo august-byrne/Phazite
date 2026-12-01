@@ -211,6 +211,11 @@ void SongSelection::selectAutomationPoints (const ParameterRef& parameter, const
     selectPoints (impl->manager, parameter, all);
 }
 
+std::uint64_t SongSelection::getChangeCount() const noexcept
+{
+    return impl->manager.getChangeCount();
+}
+
 void SongSelection::addChangeListener (juce::ChangeListener* listener)
 {
     impl->manager.addChangeListener (listener);

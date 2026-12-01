@@ -200,6 +200,7 @@ and nothing is listed in both.
 | The displays ticked at the display's frames, with the views' own timers folded into that tick (each mixer strip and each automation lane without points has one of its own) and the playback session's stopped while nothing plays (about 1 % of a core at rest); `DrawnNumbers::changed()` given its numbers without a copy at each tick | `src/ui/components/DisplayTicker.h` | — | — | performance audit |
 | Frames that JUCE shows a frame late reported to JUCE with the measurements, if they bother anyone | `src/ui/timeline/FrameLog.cpp` | — | — | performance audit |
 | Tools that write notes in the piano roll: Euclidean rhythms, a seeded melody in the clip's scale, stacked chords, each with the transforms' preview. After 1.0 | `src/model/notes/Notes.cpp` | — | — | comparison with another DAW, 2026-11-17 |
+| The selected automation points found without a set of every ID: `getSelectedPoints()` builds the IDs of every track, fader, device, chain, send and modulator at each call, to check that one curve's owner still exists; the playlist reads them once a pass now, but each read is still that dear | `src/model/automation/Automation.cpp` | S | — | layer audit, 2026-12-01 |
 
 ### Device editors
 

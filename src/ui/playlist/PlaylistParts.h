@@ -108,12 +108,12 @@ struct Playlist::AutomationLaneView : public juce::Component,
     Playlist& playlist;
     const TrackID track;
     const ParameterRef parameter;
-    ParameterHandle handle; // its range, value and texts
+    ParameterHandle handle;                // its range, value and texts
+    juce::NormalisableRange<float> travel; // its range as read when the lane was made or shown again (update()), which it paints
     ParameterKind kind = ParameterKind::other;
     juce::Colour colour;
     bool collapsed = false;
-    std::vector<AutomationPoint> points; // as shown
-    int pointsVersion = -1;              // the song's (ProjectContext::getSongVersion()) when they were read
+    std::vector<AutomationPoint> points; // as shown: read again by its own edits, and as the playlist hears of the curve's changes
     float shownValue = 0.0f;             // without points: the parameter's value its dashed line shows
 
     // Without points, the line shows the parameter's value, which a knob may move at any time: read a few times a second,
@@ -148,7 +148,7 @@ struct Playlist::AutomationLaneView : public juce::Component,
     int getViewOffset() const;                   // where the lane starts in the view's columns (TimelineView::beatToColumn())
     BeatPosition limitBeat (BeatPosition) const; // where points can go: the song
     std::optional<int> getPointAt (juce::Point<float>) const;
-    std::optional<float> getPositionAt (BeatPosition) const;      // the line's, as the engine plays it
+    std::optional<float> getPositionAt (BeatPosition) const;      // the line's, as the engine plays the points shown
     bool isOnLine (juce::Point<float>) const;                     // anywhere along it, before the first point and after the last too
     int getLineUnder (float x) const;                             // the point that starts the line across x, or -1
     std::optional<juce::Point<float>> getHandle (int line) const; // in its middle, unless too short or flat to bend

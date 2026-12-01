@@ -4,6 +4,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/SongTempoMap.h"
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 
@@ -11,35 +12,25 @@
 
 namespace phazite
 {
-namespace
-{
-    // The open song's bars; while none is open, a new song's, in 4/4.
-    Bars getBars (const ProjectContext& context)
-    {
-        auto* song = findSong (context);
-        return song != nullptr ? phazite::getBars (*song) : Bars();
-    }
-} // namespace
-
 //==============================================================================
 BeatDuration getBarLength (const ProjectContext& context, BeatPosition where)
 {
-    return getBars (context).getBarLength (where);
+    return getSongTempoMap (context).getBarLength (where);
 }
 
 BeatDuration getBeatLength (const ProjectContext& context, BeatPosition where)
 {
-    return getBars (context).getBeatLength (where);
+    return getSongTempoMap (context).getBeatLength (where);
 }
 
 int getBarAt (const ProjectContext& context, BeatPosition where)
 {
-    return getBars (context).getBarAt (where);
+    return getSongTempoMap (context).getBarAt (where);
 }
 
 BeatPosition getBarStart (const ProjectContext& context, int bar)
 {
-    return getBars (context).getBarStart (bar);
+    return getSongTempoMap (context).getBarStart (bar);
 }
 
 //==============================================================================
@@ -48,7 +39,7 @@ GridStep getAdaptiveGridStep (const ProjectContext& context, BeatPosition where,
     if (! context.hasProject())
         return { GridSettings::beatLevel, triplets };
 
-    return getAdaptiveGridStep (getBars (context), where, widthPerBeat, triplets, minLineSpacing);
+    return getSongTempoMap (context).getAdaptiveGridStep (where, widthPerBeat, triplets, minLineSpacing);
 }
 
 GridStep getGridStep (const ProjectContext& context, const GridSettings& grid, BeatPosition where, double widthPerBeat,
@@ -57,29 +48,29 @@ GridStep getGridStep (const ProjectContext& context, const GridSettings& grid, B
     if (! context.hasProject())
         return { GridSettings::beatLevel, grid.triplets };
 
-    return getGridStep (grid, getBars (context), where, widthPerBeat, minLineSpacing);
+    return getSongTempoMap (context).getGridStep (grid, where, widthPerBeat, minLineSpacing);
 }
 
 double getStepInBeats (const ProjectContext& context, GridStep step, BeatPosition where)
 {
-    return context.hasProject() ? getStepInBeats (step, getBars (context), where) : 1.0;
+    return context.hasProject() ? getSongTempoMap (context).getStepInBeats (step, where) : 1.0;
 }
 
 BeatPosition snapToGrid (const ProjectContext& context, BeatPosition beat, GridStep step)
 {
-    return context.hasProject() ? snapToGrid (beat, step, getBars (context)) : beat;
+    return context.hasProject() ? getSongTempoMap (context).snapToGrid (beat, step) : beat;
 }
 
 BeatPosition snapDownToGrid (const ProjectContext& context, BeatPosition beat, GridStep step)
 {
-    return context.hasProject() ? snapDownToGrid (beat, step, getBars (context)) : beat;
+    return context.hasProject() ? getSongTempoMap (context).snapDownToGrid (beat, step) : beat;
 }
 
 void forEachGridLine (const ProjectContext& context, GridStep step, BeatRange range,
                       const std::function<void (BeatPosition, GridLineType)>& callback)
 {
     if (context.hasProject())
-        forEachGridLine (getBars (context), step, range, callback);
+        getSongTempoMap (context).forEachGridLine (step, range, callback);
 }
 
 GridSettings loadGridSettings (const ProjectContext& context, GridOwner owner)

@@ -1725,6 +1725,9 @@ void Inspector::projectChanged()
 
 void Inspector::songChanged (const SongChanges& changes)
 {
+    if (changes.isLoopAlone())
+        return; // nothing it shows is of the loop
+
     // What it shows may be gone, or changed.
     showTarget();
 

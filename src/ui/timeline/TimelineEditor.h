@@ -9,11 +9,13 @@
 #include "TimelineView.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/project/ProjectContext.h"
+#include "model/transport/SongTempoMap.h"
 #include "ui/components/ScrollBarFade.h"
 #include "ui/components/ToolRow.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/Icons.h"
 
+#include <memory>
 #include <optional>
 
 namespace phazite::ui
@@ -151,6 +153,20 @@ public:
     bool hasProject() const noexcept { return timelineContext.hasProject(); }
     CommandBridge& getCommands() const noexcept { return commands; }
 
+    // The song's tempo map and time signatures as the editor keeps them (model/transport/SongTempoMap.h), which its ruler,
+    // its grid's lines and the parts that draw its time line paint from: taken as another project opens and as the song's
+    // tempo map changes (ProjectContext.h: SongChanges::tempo), and again by what changes it and shows it at once (the tempo
+    // lane's own edits: readTempoMap()).
+    const SongTempoMap& getTempoMap() const noexcept { return tempoMap; }
+    void readTempoMap();
+
+    // The loop as the ruler shows it (none while playback doesn't loop), and whether Record punches into it: taken as another
+    // project opens and as the song's changes tell of them (SongChanges::loop), and at once by what changes them here (the
+    // ruler's own drags and clicks, a selected range that loops: readLoop(), which repaints the ruler where they changed).
+    const std::optional<BeatRange>& getLoopShown() const noexcept { return shownLoop; }
+    bool isPunchShown() const noexcept { return shownPunch; }
+    void readLoop();
+
     // The editor's controls, which the area that shows it puts in its tab row, right of its tabs (ui/shell/Panels.h), as
     // Bitwig 6 puts each panel's tools along its top: Snap, the grid, the tools and Follow, and what a derived editor adds;
     // what doesn't fit goes into the row's More menu (ToolRow.h). Until 2026-11-13 they were a toolbar of the editor's own, a
@@ -271,7 +287,7 @@ public:
     // The grid.
     const GridSettings& getGrid() const noexcept { return grid; }
     void setGrid (const GridSettings&); // and keeps it in the project
-    GridStep getGridStep() const;       // the grid's size at the current zoom
+    GridStep getGridStep() const;       // the grid's size at the current zoom, over the bars of the tempo map it keeps (getTempoMap())
     double getGridStepInBeats() const;
     BeatPosition snap (BeatPosition, juce::ModifierKeys) const;     // to the nearest line; Alt places freely
     BeatPosition snapDown (BeatPosition, juce::ModifierKeys) const; // to the line at or before it
@@ -364,6 +380,22 @@ protected:
     // Call when another project opens, or none (the derived class's projectChanged()): resets the view and loads the grid
     // the project keeps.
     void showProject();
+
+    // The one rule for what an editor keeps of the song by the song's version it read it at (ProjectContext::getSongVersion()),
+    // read again where it is used next once the version differs: told of changes that alter nothing of what it read, what was
+    // read at or after the version the changes told before these ended at (heardBefore) holds at the version these end at
+    // (now: SongChanges::version), as every change between is one of these; what was read before that is left as it is, to be
+    // read again where it is used next, whether or not a change told since concerned it. So what isn't kept by this rule is
+    // read again, never kept stale.
+    static void keepIfReadSince (int& readAt, int heardBefore, int now) noexcept
+    {
+        if (readAt >= heardBefore)
+            readAt = now;
+    }
+
+    // The content's range asked last (the timer asks it again once told of a change of the song since), by that rule: call when the
+    // derived class is told of a change of the song that alters nothing getContentRange() depends on.
+    void keepContentAsAsked (int heardBefore, int now) noexcept { keepIfReadSince (contentSongVersion, heardBefore, now); }
 
     // Moves the time origin; the view stays where it is in the song, unless that is before the new origin.
     void setTimeOrigin (BeatPosition);
@@ -476,10 +508,13 @@ private:
     struct Playhead;
     struct UseListener;
     struct Overview;
+    struct TimeWatch; // takes the tempo map and the loop as another project opens and as the song's changes tell of them
 
     CommandBridge& commands;
     const GridOwner gridOwner;
     ProjectContext& timelineContext;
+    SongTempoMap tempoMap; // getTempoMap()
+    std::unique_ptr<TimeWatch> timeWatch;
     juce::String dragReadout;
     TimelineView view;
     BeatPosition timeOrigin;
@@ -496,6 +531,7 @@ private:
     double contentEnd = 0.0;            // in beats, as the scroll bar knows it
     int contentSongVersion = -1;        // the song's version when it was asked (ProjectContext::getSongVersion())
     int contentAsks = 0;                // getContentAsks()
+    int songVersionTold = -1;           // the song's version the editor was told of last (TimeWatch), or another project's
     std::optional<BeatRange> shownLoop; // the loop the ruler shows (none while playback doesn't loop), to repaint it on changes
     bool shownPunch = false;            // whether it shows the loop red, Record punching into it (RecordingModel.h)
     juce::Time lastAutoScrollTime;      // the drag's before (juce::MouseEvent::eventTime)

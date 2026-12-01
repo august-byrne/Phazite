@@ -6,12 +6,15 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/internal/ChordLaneValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongValues.h"
 #include "model/chords/ChordModel.h"
 #include "model/chords/Progressions.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/Preview.h"
 #include "model/engine/internal/Preview.h"
+#include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -280,4 +283,68 @@ TEST_CASE ("The inspector shows the song's key, which the chords follow, with no
     }
 
     setSong (context, nullptr);
+}
+
+TEST_CASE ("The chord lane names its chords in the key set last when a track's key is chosen again as it was")
+{
+    // A lane without a key of its own at the song's start (one a file holds) is in the key set last on a track, which choosing
+    // a track's key sets even where the track's key doesn't change.
+    ChordScreen screen;
+    auto& song = *screen.song;
+    const auto tracks = phazite::getTrackIDs (song);
+    phazite::addLaneChord (screen.context, { beat (0.0), beat (8.0) }, { 1, 0, phazite::ChordType::major, 0 });
+
+    {
+        auto lane = song.getValues()->chordLane.get();
+        lane.keys = {};
+        const phazite::UndoStep step (song, "Keys");
+        song.getValues()->setChordLane (song, lane);
+    }
+
+    const phazite::Key aMinor { 9, phazite::Scale::minor }, cMajor { 0, phazite::Scale::major };
+    phazite::chooseTrackKey (screen.context, tracks[1], aMinor);
+    phazite::chooseTrackKey (screen.context, tracks[0], cMajor);
+    phazite::test::dispatchPendingMessages();
+    const auto namesInC = screen.names();
+
+    const auto paint = [&screen] { return screen.lane->createComponentSnapshot (screen.lane->getLocalBounds(), true); };
+    const auto inC = paint();
+    phazite::chooseTrackKey (screen.context, tracks[1], aMinor); // its key again, and the one set last
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.names() != namesInC); // as the model names them
+
+    auto differing = 0;
+    const auto now = paint();
+
+    for (int y = 0; y < now.getHeight(); ++y)
+        for (int x = 0; x < now.getWidth(); ++x)
+            differing += now.getPixelAt (x, y) != inC.getPixelAt (x, y) ? 1 : 0;
+
+    CHECK (differing > 0);
+}
+
+TEST_CASE ("A chord made longer by its edge shows so in the frame the drag ends, before the playlist hears of it")
+{
+    ChordScreen screen;
+    phazite::addLaneChord (screen.context, { beat (0.0), beat (4.0) }, { 1, 0, phazite::ChordType::major, 0 });
+    phazite::test::dispatchPendingMessages();
+
+    phazite::test::Mouse mouse (*screen.lane);
+    mouse.press (screen.at (4.0).translated (-2, 0));
+    mouse.dragTo (screen.at (5.0));
+    mouse.dragTo (screen.at (6.0));
+    mouse.release();
+    REQUIRE (phazite::getLaneChords (screen.context).front().range.getEnd().inBeats() == doctest::Approx (6.0));
+
+    const auto paint = [&screen] { return screen.lane->createComponentSnapshot (screen.lane->getLocalBounds(), true); };
+    const auto shown = paint();
+    phazite::test::dispatchPendingMessages();
+    const auto heard = paint();
+    auto differing = 0;
+
+    for (int y = 0; y < shown.getHeight(); ++y)
+        for (int x = 0; x < shown.getWidth(); ++x)
+            differing += shown.getPixelAt (x, y) != heard.getPixelAt (x, y) ? 1 : 0;
+
+    CHECK (differing == 0);
 }

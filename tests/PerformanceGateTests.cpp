@@ -3411,15 +3411,14 @@ TEST_CASE ("Performance gate: a macro turned allocates as much on a song of 200 
     CHECK (*many <= *few + 2);
 }
 
-TEST_CASE ("Performance gate: an edit of a section and the playlist's paint that follows build one list of the sections for each "
-           "part that draws them")
+TEST_CASE ("Performance gate: an edit of a section and the playlist's paint that follows build one list of the sections, which "
+           "every part that draws them paints")
 {
-    // What draws the sections asks the song for them once a paint (PlaylistModel.h: getSongSections(), which builds a list of
-    // every section, sorted: Sections.h, getSections()), never once for each section: the lanes behind the tracks
-    // (Playlist.cpp: Playlist::Lanes::paint()) and the sections' strip in the time bar (SectionsStrip.cpp: paint()). Counted
+    // The sections' strip in the time bar asks the song for them as it hears they changed (PlaylistModel.h: getSongSections(),
+    // which builds a list of every section, sorted: Sections.h, getSections()), and what draws them paints that list: the
+    // strip (SectionsStrip.cpp: paint()) and the lanes behind the tracks (Playlist.cpp: Playlist::Lanes::paint()). Counted
     // for one rename of a section, its changes delivered to the views and the whole window painted once, with as many lists
-    // for 40 sections as for 4: the bound is what this measured when the sections left the song's tree,
-    // the edit's own work and the views' answers to it included.
+    // for 40 sections as for 4, the edit's own work and the views' answers to it included.
     const auto builtFor = [] (int numSections)
     {
         phazite::test::PlaylistScreen screen;
@@ -3444,7 +3443,7 @@ TEST_CASE ("Performance gate: an edit of a section and the playlist's paint that
     const auto small = builtFor (4), large = builtFor (40);
     MESSAGE ("4 sections: " << small << " lists built; 40: " << large);
     CHECK (large == small);
-    CHECK (small <= 2); // measured: the lanes' paint and the strip's, one list each; the edit and the views' answers build none
+    CHECK (small <= 1); // measured: the strip's, as it hears of the change; the edit and the paints build none
 }
 
 //==============================================================================
@@ -3793,6 +3792,357 @@ TEST_CASE ("Performance gate: the piano roll's hover and selection rectangle fin
     CHECK (band < (std::uint64_t) count);
     CHECK (compared < selected * 20); // each note chosen once, not compared with every other
     CHECK (phazite::test::holdsExactTrackOrder (song));
+}
+
+TEST_CASE ("Performance gate: a note added in a clip the piano roll doesn't show repaints nothing there and reads nothing again")
+{
+    // A note added in another clip of its track, or in another track's clip while its ghost notes are off, changes nothing the
+    // piano roll shows: nothing repaints there, and nothing it read of the song (the notes it draws, the other tracks' notes,
+    // where its content ends) is read again; with them on, the other track's clip repaints the notes alone.
+    phazite::test::PianoRollScreen screen;
+    screen.addNote (1.0);
+    const auto sameTrack = phazite::insertMidiClip (screen.getSong(), screen.tracks[0], { at (16.0), at (24.0) }, nullptr);
+    const auto otherTrack = phazite::insertMidiClip (screen.getSong(), screen.tracks[1], { at (0.0), at (8.0) }, nullptr);
+    REQUIRE (sameTrack.isValid());
+    REQUIRE (otherTrack.isValid());
+    phazite::test::deliverChanges();
+
+    struct Counts
+    {
+        juce::Rectangle<int> repainted;
+        std::uint64_t notesRead = 0;
+        int contentAsks = 0;
+    };
+
+    // What a note added there repaints, and what a paint of the whole window and a tick of the editor's timer after it read
+    // again, all of it read once before.
+    const auto countFor = [&screen] (phazite::ClipID clip, double beat)
+    {
+        screen.window.paintEverything (juce::SoftwareImageType());
+        screen.pianoRoll.tickNow();
+        screen.window.takeRepaintedArea();
+        const auto notesBefore = phazite::countNotesRead();
+        const auto asksBefore = screen.pianoRoll.getContentAsks();
+        phazite::addNote (screen.context, clip, 60, at (beat), lasting (0.5), 100);
+        phazite::test::deliverChanges();
+        Counts counts;
+        counts.repainted = screen.window.takeRepaintedArea().getBounds();
+        screen.window.paintEverything (juce::SoftwareImageType());
+        screen.pianoRoll.tickNow();
+        counts.notesRead = phazite::countNotesRead() - notesBefore;
+        counts.contentAsks = screen.pianoRoll.getContentAsks() - asksBefore;
+        return counts;
+    };
+
+    // Another clip of its track: nothing, the ghost notes on.
+    const auto onItsTrack = countFor (sameTrack, 17.0);
+    MESSAGE ("A note in another clip of its track: repainted " << onItsTrack.repainted.toString() << ", notes read "
+                                                               << (int) onItsTrack.notesRead << ", content asked "
+                                                               << onItsTrack.contentAsks);
+    CHECK (onItsTrack.repainted.isEmpty());
+    CHECK (onItsTrack.notesRead == 0);
+    CHECK (onItsTrack.contentAsks == 0);
+
+    // Another track's clip, its notes ghosts: the notes repaint, and the ghosts alone are read again.
+    const auto notesArea = screen.window.getLocalArea (screen.notes, screen.notes->getLocalBounds());
+    const auto withGhosts = countFor (otherTrack, 2.0);
+    CHECK_FALSE (withGhosts.repainted.isEmpty());
+    CHECK (notesArea.contains (withGhosts.repainted));
+    CHECK (withGhosts.contentAsks == 0);
+
+    // The ghost notes off: nothing.
+    REQUIRE (screen.commands.invoke ("pianoRoll.ghostNotes"));
+    const auto noGhosts = countFor (otherTrack, 3.0);
+    CHECK (noGhosts.repainted.isEmpty());
+    CHECK (noGhosts.notesRead == 0);
+    CHECK (noGhosts.contentAsks == 0);
+
+    // A note in its own clip shows, and is read.
+    const auto own = countFor (screen.clip, 4.0);
+    CHECK_FALSE (own.repainted.isEmpty());
+    CHECK (own.notesRead > 0);
+}
+
+TEST_CASE ("Performance gate: the loop moved reads nothing the piano roll keeps of the song again, nor moves the song's version")
+{
+    // The loop is told alone (SongChanges::loop) at the version told before: what the piano roll keeps by the version (the notes
+    // it draws, where its content ends) holds across it.
+    phazite::test::PianoRollScreen screen;
+    screen.addNote (1.0);
+    phazite::test::deliverChanges();
+    screen.window.paintEverything (juce::SoftwareImageType());
+    screen.pianoRoll.tickNow();
+
+    const auto version = screen.context.getSongVersion();
+    const auto notesBefore = phazite::countNotesRead();
+    const auto asksBefore = screen.pianoRoll.getContentAsks();
+    phazite::loopBeats (screen.getSong(), { at (4.0), at (8.0) });
+    phazite::test::deliverChanges();
+    screen.window.paintEverything (juce::SoftwareImageType());
+    screen.pianoRoll.tickNow();
+
+    REQUIRE (phazite::getLoop (screen.getSong()).has_value());
+    CHECK (screen.context.getSongVersion() == version);
+    CHECK (phazite::countNotesRead() == notesBefore);
+    CHECK (screen.pianoRoll.getContentAsks() == asksBefore);
+}
+
+TEST_CASE ("Performance gate: a point moved on one automation lane among several reads that lane's points alone, and its Undo too")
+{
+    // A point moved on one lane, and its Undo, read that lane's points alone, and the paint after reads none; a note added
+    // reads no lane's.
+    phazite::test::PlaylistScreen screen;
+    std::vector<phazite::ParameterRef> volumes;
+
+    for (const auto track : screen.tracks)
+    {
+        const auto volume = phazite::getVolume (screen.context, track).getRef();
+        phazite::showAutomationLane (screen.context, volume);
+        phazite::addAutomationPoint (screen.context, volume, { at (0.0), 0.2f });
+        phazite::addAutomationPoint (screen.context, volume, { at (4.0), 0.8f });
+        volumes.push_back (volume);
+    }
+
+    phazite::test::deliverChanges();
+    screen.window.paintEverything (juce::SoftwareImageType());
+    auto lanesShown = 0;
+
+    for (auto* component : phazite::test::findAll<juce::Component> (screen.playlist))
+        lanesShown += component->getTitle() == "Automation of Volume" && component->isShowing() ? 1 : 0;
+
+    REQUIRE (lanesShown == (int) screen.tracks.size());
+
+    const auto readsFor = [&screen] (const std::function<void()>& edit)
+    {
+        const auto before = screen.playlist.countLaneReads();
+        edit();
+        phazite::test::deliverChanges();
+        screen.window.paintEverything (juce::SoftwareImageType());
+        return screen.playlist.countLaneReads() - before;
+    };
+
+    const auto moved = readsFor ([&] { phazite::moveAutomationPoints (screen.context, volumes[1], { 1 }, lasting (1.0), -0.1f); });
+    const auto undone = readsFor ([&] { phazite::undo (screen.getSong()); });
+
+    // A note added reads no lane.
+    const auto clip = screen.addMidiClip (0, 8.0, 4.0);
+    phazite::test::deliverChanges();
+    const auto noted = readsFor ([&] { phazite::addNote (screen.context, clip, 60, at (9.0), lasting (1.0), 100); });
+    MESSAGE ("Lanes read: a point moved " << moved << ", its Undo " << undone << ", a note added " << noted << ", of " << lanesShown
+                                          << " lanes shown");
+    CHECK (moved == 1);
+    CHECK (undone == 1);
+    CHECK (noted == 0);
+}
+
+TEST_CASE ("Performance gate: a lane's edge dragged, or a point dragged, reads the points selected at most once a move")
+{
+    // The points selected are read once for a pass over the lanes, never for each lane, and after a lane's own event only where
+    // the selection or the song changed since it read them: each read walks the selection and the song's items.
+    phazite::test::PlaylistScreen screen;
+    std::vector<phazite::ParameterRef> volumes;
+
+    for (const auto track : screen.tracks)
+    {
+        const auto volume = phazite::getVolume (screen.context, track).getRef();
+        phazite::showAutomationLane (screen.context, volume);
+        phazite::addAutomationPoint (screen.context, volume, { at (2.0), 0.5f });
+        volumes.push_back (volume);
+    }
+
+    REQUIRE (volumes.size() >= 3);
+    phazite::test::deliverChanges();
+    screen.context.getSongSelection().selectAutomationPoints (volumes[0], { 0 });
+    phazite::test::deliverChanges();
+    screen.window.paintEverything (juce::SoftwareImageType());
+
+    const auto readsFor = [&screen] (phazite::test::Mouse& mouse, juce::Point<int> to)
+    {
+        const auto before = screen.playlist.countSelectedPointsReads();
+        mouse.dragTo (to);
+        phazite::test::deliverChanges();
+        screen.window.paintEverything (juce::SoftwareImageType());
+        return screen.playlist.countSelectedPointsReads() - before;
+    };
+
+    // The first lane's header's bottom edge dragged down, a move at a time: each a change of the view.
+    juce::Component* header = nullptr;
+
+    for (auto* component : phazite::test::findAll<juce::Component> (screen.playlist))
+        if (header == nullptr && component->isShowing() && component->getDescription().startsWith ("An automation lane."))
+            header = component;
+
+    REQUIRE (header != nullptr);
+    const auto heightBefore = header->getHeight();
+    const auto edge = juce::Point<int> (header->getWidth() / 2, header->getHeight() - 1);
+    std::vector<int> edgeReads;
+    {
+        phazite::test::Mouse mouse (*header);
+        mouse.press (edge);
+
+        for (int step = 1; step <= 4; ++step)
+            edgeReads.push_back (readsFor (mouse, edge.translated (0, 4 * step)));
+
+        mouse.release();
+        phazite::test::deliverChanges();
+    }
+    CHECK (header->getHeight() > heightBefore);
+
+    // The selected point dragged up on its lane, a report at a time: each an edit of its curve.
+    const auto lanePointBefore = phazite::getAutomationPoints (screen.context, volumes[0]).front().position;
+    auto* laneView = screen.lanes->getComponentAt (screen.at (2.0, 0).withY (screen.heightOf (0) + 4));
+    REQUIRE (laneView != nullptr);
+    REQUIRE (laneView->getTitle() == "Automation of Volume");
+    const auto lanePoint =
+        juce::Point<int> (screen.at (2.0, 0).x, screen.lanes->getLocalArea (laneView, laneView->getLocalBounds()).getCentreY());
+    std::vector<int> pointReads;
+    {
+        phazite::test::Mouse mouse (*screen.lanes);
+        mouse.press (lanePoint);
+
+        for (int step = 1; step <= 4; ++step)
+            pointReads.push_back (readsFor (mouse, lanePoint.translated (0, -3 * step)));
+
+        mouse.release();
+        phazite::test::deliverChanges();
+    }
+    CHECK (phazite::getAutomationPoints (screen.context, volumes[0]).front().position > lanePointBefore);
+
+    MESSAGE ("The points selected read for each move of a lane's edge: "
+             << edgeReads[0] << ", " << edgeReads[1] << ", " << edgeReads[2] << ", " << edgeReads[3] << "; of a point: " << pointReads[0]
+             << ", " << pointReads[1] << ", " << pointReads[2] << ", " << pointReads[3] << ", of " << volumes.size() << " lanes");
+
+    for (const auto reads : edgeReads)
+        CHECK (reads <= 1);
+
+    for (const auto reads : pointReads)
+        CHECK (reads <= 1);
+}
+
+TEST_CASE ("Performance gate: while the whole song loops, a clip moved far from the song's end looks for no new end")
+{
+    // Where the loop follows the song, its end is the song's: a change of clips is compared with it (a walk of every clip) only
+    // where a clip named ends in the loop's last bar, or did, or the tempo changed; a clip moved far from the end walks none
+    // more than with the loop off. A project's context alone, with no window, whose editors' timers would ask for the song's
+    // extent as their timing has it.
+    auto song = phazite::createSong();
+    phazite::ProjectContext context (phazite::test::getEngineContext());
+    setSong (context, song.get());
+    const auto tracks = phazite::ensureTracks (*song, 6);
+    std::vector<phazite::ClipID> clips;
+
+    for (const auto track : tracks)
+        for (int c = 0; c < 8; ++c)
+            if (const auto clip = phazite::insertMidiClip (*song, track, { at (c * 4.0), at (c * 4.0 + 4.0) }, nullptr); clip.isValid())
+                clips.push_back (clip);
+
+    REQUIRE (clips.size() == 48);
+    phazite::test::deliverChanges();
+
+    const auto walksFor = [&song] (phazite::ClipID clip, double from)
+    {
+        std::uint64_t walks = 0;
+
+        for (int step = 1; step <= 4; ++step)
+        {
+            const auto before = phazite::countClipsEndWalks();
+            {
+                const phazite::UndoStep undoStep (*song, "Move Clip");
+                phazite::moveClip (*song, clip, at (from + 0.25 * step), phazite::getClipTrack (*song, clip));
+            }
+            phazite::test::deliverChanges();
+            walks += phazite::countClipsEndWalks() - before;
+        }
+
+        return walks;
+    };
+
+    // The first track's first clip moved along, the loop off, then the whole song looping; and its last clip, in the last bar.
+    const auto early = clips.front(), late = clips[7];
+    const auto loopOff = walksFor (early, 0.0);
+    phazite::loopSong (*song);
+    phazite::test::deliverChanges();
+    REQUIRE (phazite::isLoopingSong (*song));
+    const auto farFromEnd = walksFor (early, 1.0);
+    const auto inLastBar = walksFor (late, 28.0);
+    MESSAGE ("The song's clips walked for their end in four steps of a clip moved: " << (int) loopOff << " with the loop off, "
+                                                                                     << (int) farFromEnd << " looping the song, "
+                                                                                     << (int) inLastBar << " for a clip in its last bar");
+    // What plays reads the loop's end as its plan is made for each step.
+    CHECK (farFromEnd <= loopOff + 4);
+    CHECK (inLastBar > farFromEnd); // compared each step
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("Performance gate: a tempo or a device change keeps the pictures of the clips it leaves as they were")
+{
+    // A MIDI clip's notes are in beats and it shows no device: a tempo change and an effect added paint none of the clips in
+    // view again, and what shows then is what they paint afresh.
+    phazite::test::PlaylistScreen screen;
+    auto& song = screen.getSong();
+    const auto tracks = phazite::ensureTracks (song, 6);
+
+    for (const auto track : tracks)
+        for (int c = 0; c < 8; ++c)
+            if (const auto clip = phazite::insertMidiClip (song, track, { at (c * 4.0), at (c * 4.0 + 4.0) }, nullptr); clip.isValid())
+                phazite::addNote (screen.context, clip, 60 + c, at (c * 4.0 + 1.0), lasting (1.0), 100);
+
+    phazite::test::deliverChanges();
+    screen.window.paintEverything (juce::SoftwareImageType());
+
+    const auto paintsFor = [&screen] (const std::function<void()>& edit)
+    {
+        auto before = 0, shown = 0;
+
+        for (auto* clip : phazite::test::findAll<phazite::ui::ClipComponent> (screen.playlist))
+            before += clip->countPaints();
+
+        edit();
+        phazite::test::deliverChanges();
+        const auto image = screen.window.paintEverything (juce::SoftwareImageType());
+        auto after = 0;
+
+        for (auto* clip : phazite::test::findAll<phazite::ui::ClipComponent> (screen.playlist))
+        {
+            after += clip->countPaints();
+            ++shown;
+        }
+
+        // What shows is what the clips would paint afresh.
+        for (auto* clip : phazite::test::findAll<phazite::ui::ClipComponent> (screen.playlist))
+            clip->repaint();
+
+        const auto fresh = screen.window.paintEverything (juce::SoftwareImageType());
+        auto differing = 0;
+
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+                differing += image.getPixelAt (x, y) != fresh.getPixelAt (x, y) ? 1 : 0;
+
+        CHECK (differing == 0);
+        return std::pair (after - before, shown);
+    };
+
+    const auto [tempoPaints, shown] = paintsFor (
+        [&song]
+        {
+            const phazite::UndoStep step (song, "Tempo");
+            phazite::setTempo (song, 100.0);
+        });
+
+    const auto [devicePaints, shownToo] = paintsFor (
+        [&song, &tracks]
+        {
+            const phazite::UndoStep step (song, "Add Effect");
+            phazite::test::addOwnDevice (song, tracks[2], dev::Equalizer::typeID);
+        });
+
+    MESSAGE ("Clips painted again of the " << shown << " in view: " << tempoPaints << " for a tempo change, " << devicePaints
+                                           << " for an effect added");
+    REQUIRE (shown > 10);
+    CHECK (shownToo == shown);
+    CHECK (tempoPaints == 0);
+    CHECK (devicePaints == 0);
 }
 
 //==============================================================================

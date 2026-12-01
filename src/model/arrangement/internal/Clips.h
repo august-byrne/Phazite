@@ -174,6 +174,7 @@ BeatRange getClipRange (const Song&, ClipID);
 
 // Where the song's last clip ends, muted or not, in folders too; its start for a song without clips.
 BeatPosition getClipsEnd (const Song&);
+std::uint64_t countClipsEndWalks() noexcept; // how many times that walked the song's clips on this thread: for the speed gates
 
 // A step of its own, "Rename Clip" ("Rename Clips" for several): the clips, and the aliases of each, which play what it plays,
 // take the name. A name that is empty, or a clip's track's, leaves the clip without one of its own, called after its track.

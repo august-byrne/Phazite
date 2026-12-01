@@ -1379,6 +1379,24 @@ which is the same on any machine (`tests/PerformanceCounts.h`):
 - the piano roll's hover reads no notes from the song, and ten steps of its selection rectangle fewer than its clip
   holds, choosing each note once (`countNotesRead()`, `Selection::getNoteComparisons()`; 0 and 362 of 500 measured,
   15,000 and 9,181 before).
+- a note added in a clip the piano roll doesn't show (another of its track's, or another track's with the ghost notes
+  off) repaints nothing there and reads no note again; with the ghost notes on, another track's clip repaints the notes
+  alone (`countNotesRead()`, `TimelineEditor::getContentAsks()`; until 2026-12-01 the piano roll threw away all it had
+  read and repainted all of itself at any change of clips).
+- a point moved on one of three automation lanes, and its Undo, read that lane's points alone, and a note added none
+  (`Playlist::countLaneReads()`; every lane's at any change of automation, and again at the next paint after any change
+  of the song, before 2026-12-01).
+- a lane's edge dragged with a point selected, and that point dragged, read the points selected at most once a move, of
+  three lanes (`Playlist::countSelectedPointsReads()`; once for each lane, and again after each of a lane's own mouse
+  events, before 2026-12-01).
+- the loop moved moves no version of the song, and the piano roll reads no note again for it nor asks where its content
+  ends (`countNotesRead()`, `TimelineEditor::getContentAsks()`).
+- while the whole song loops, a clip moved far from the song's end walks the song's clips for their end no more often
+  than what plays does, which reads the loop's end as its plan is made (`countClipsEndWalks()`, on a project with no window: 8 in four steps of 48
+  clips, 4 with the loop off, 12 for a clip in the last bar; one more each step before 2026-12-01, when every change of
+  clips compared the loop's end).
+- a tempo change and an effect added repaint none of the pictures of the MIDI clips in view, which then show as a fresh
+  paint does (`ClipComponent::countPaints()`; every clip in view, its notes read again, before 2026-12-01).
 - an import, Normalize and Quantize Audio read no byte of audio on the message thread (`AudioWork::getMessageThreadReads()`,
   known bug 123), and a key typed in the browser's search looks through none of the library there
   (`Library::getItemsSearchedOnMessageThread()`, in `tests/BrowserTests.cpp`; known bug 128), nor does a filter's menu

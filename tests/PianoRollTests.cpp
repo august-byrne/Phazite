@@ -8,7 +8,10 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Selection.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/internal/ChordLaneValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongValues.h"
+#include "model/chords/ChordModel.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/NotesModel.h"
@@ -17,6 +20,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playback.h"
 #include "ui/pianoroll/PianoRoll.h"
+#include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace
@@ -386,6 +390,127 @@ TEST_CASE ("The piano roll paints a clip's notes in its grid, and a track's key 
     CHECK (countChanged (withNotes, withKey, grid.withX (x (3.0) + 2).withRight (x (4.0) - 2)) > 0);
 }
 
+TEST_CASE ("The piano roll paints its track's key and the chord lane's chords as the song has them, after a change and after its Undo")
+{
+    // Its paint reads what it keeps of the song (PianoRoll::ShownSong), which hearing of the song's changes reads again.
+    PianoRollScreen screen;
+    const auto clip = screen.addClip (0, 0.0, 4.0);
+    screen.select (clip);
+    const auto grid = screen.notesArea();
+    const auto paint = [&screen] { return screen.window.paintEverything (juce::SoftwareImageType()); };
+    const auto before = paint();
+
+    SUBCASE ("the track's key")
+    {
+        {
+            const phazite::UndoStep step (screen.song, "Key");
+            phazite::setTrackKey (screen.song, screen.tracks[0], phazite::Key { 6, phazite::Scale::major });
+        }
+
+        phazite::test::dispatchPendingMessages();
+        CHECK (countChanged (before, paint(), grid) > 0);
+    }
+
+    SUBCASE ("a chord")
+    {
+        phazite::addLaneChord (screen.context, { beats (0.0), beats (2.0) }, { 2, 0, phazite::ChordType::minor, 0 });
+        phazite::test::dispatchPendingMessages();
+        CHECK (countChanged (before, paint(), grid) > 0);
+    }
+
+    phazite::undo (screen.song);
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (before, paint(), grid) == 0);
+}
+
+TEST_CASE ("The piano roll paints the clips it shows where and in what colour the song has them, after a change and after its Undo")
+{
+    PianoRollScreen screen;
+    const auto clip = screen.addClip (0, 0.0, 4.0);
+    screen.select (clip);
+    const auto grid = screen.notesArea();
+    const auto paint = [&screen] { return screen.window.paintEverything (juce::SoftwareImageType()); };
+    const auto before = paint();
+
+    SUBCASE ("its track's colour")
+    {
+        phazite::setTrackColours (screen.song, { screen.tracks[0] }, juce::Colour (0xff20c060));
+    }
+
+    SUBCASE ("its end")
+    {
+        const phazite::UndoStep step (screen.song, "Trim");
+        phazite::trimClipEnd (screen.song, clip, beats (2.0));
+    }
+
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (before, paint(), grid) > 0);
+    phazite::undo (screen.song);
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (before, paint(), grid) == 0);
+}
+
+TEST_CASE ("The piano roll paints the ghost notes in their track's colour after two changes told before a paint, the second elsewhere")
+{
+    // The song's changes are often told twice before the window paints (posted messages run before a paint): the ghosts'
+    // colour changed by the first is read again at the paint, whatever the second, which changed a clip not shown.
+    PianoRollScreen screen;
+    const auto clip = screen.addClip (0, 0.0, 8.0);
+    const auto other = screen.addClip (0, 16.0, 8.0);
+    const auto ghosts = screen.addClip (1, 0.0, 8.0);
+    screen.select (clip);
+
+    // Across the octaves about middle C, which the rows open on, some of them in view.
+    for (int pitch = 36; pitch <= 84; pitch += 2)
+        phazite::addNote (screen.song, ghosts, pitch, beats ((pitch % 8) * 1.0), phazite::BeatDuration::fromBeats (0.75), 100);
+
+    phazite::test::dispatchPendingMessages();
+    const auto grid = screen.notesArea();
+    const auto paint = [&screen] { return screen.window.paintEverything (juce::SoftwareImageType()); };
+    const auto before = paint();
+
+    phazite::setTrackColours (screen.song, { screen.tracks[1] }, juce::Colour (0xffe02020));
+    phazite::test::dispatchPendingMessages(); // told
+    phazite::addNote (screen.song, other, 60, beats (17.0), phazite::BeatDuration::fromBeats (1.0), 100);
+    phazite::test::dispatchPendingMessages(); // told
+    const auto painted = paint();
+    CHECK (countChanged (before, painted, grid) > 0);
+
+    // As ghosts read afresh paint (their switch off, painted, and on again, which reads them again).
+    REQUIRE (screen.commands.invoke ("pianoRoll.ghostNotes"));
+    paint();
+    REQUIRE (screen.commands.invoke ("pianoRoll.ghostNotes"));
+    CHECK (countChanged (painted, paint(), grid) == 0);
+}
+
+TEST_CASE ("The piano roll paints the chord lane's chords in the key set last when a track's key is chosen again as it was")
+{
+    // A lane without a key of its own at the song's start (one a file holds) is in the key set last on a track, which choosing
+    // a track's key sets even where the track's key doesn't change.
+    PianoRollScreen screen;
+    const auto clip = screen.addClip (1, 0.0, 8.0);
+    screen.select (clip);
+    phazite::addLaneChord (screen.context, { beats (0.0), beats (8.0) }, { 1, 0, phazite::ChordType::major, 0 });
+
+    {
+        auto lane = screen.song.getValues()->chordLane.get();
+        lane.keys = {};
+        const phazite::UndoStep step (screen.song, "Keys");
+        screen.song.getValues()->setChordLane (screen.song, lane);
+    }
+
+    const phazite::Key aMinor { 9, phazite::Scale::minor }, cMajor { 0, phazite::Scale::major };
+    phazite::chooseTrackKey (screen.context, screen.tracks[1], aMinor);
+    phazite::chooseTrackKey (screen.context, screen.tracks[0], cMajor);
+    phazite::test::dispatchPendingMessages();
+    const auto grid = screen.notesArea();
+    const auto inC = screen.window.paintEverything (juce::SoftwareImageType());
+
+    phazite::chooseTrackKey (screen.context, screen.tracks[1], aMinor); // its key again, and the one set last
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (inC, screen.window.paintEverything (juce::SoftwareImageType()), grid) > 0);
+}
+
 TEST_CASE ("On a track without an instrument, the piano roll asks for one, since its notes make no sound")
 {
     PianoRollScreen screen;
@@ -400,6 +525,25 @@ TEST_CASE ("On a track without an instrument, the piano roll asks for one, since
     REQUIRE (synth.isValid());
     phazite::test::dispatchPendingMessages();
     CHECK (button->getButtonText() == phazite::getDeviceName (screen.song, synth));
+}
+
+TEST_CASE ("A note drawn past its clip's end shows in the clip it made longer in the frame of the click, before the piano roll hears of it")
+{
+    PianoRollScreen screen;
+    const auto clip = screen.addClip (0, 0.0, 4.0);
+    screen.select (clip);
+    const auto grid = screen.notesArea();
+
+    phazite::test::Mouse mouse (*screen.notes);
+    mouse.click (screen.at (5.5)); // no message delivered between the click and the paint
+    REQUIRE (phazite::getClipRange (screen.song, clip).getEnd().inBeats() > 5.5);
+    const auto shown = screen.window.paintEverything (juce::SoftwareImageType());
+
+    // The notes and the clips' tints, not the rows' scroll bar over the grid's right edge, which fades in under the pointer as
+    // time passes.
+    phazite::test::dispatchPendingMessages();
+    const auto notesOnly = grid.withTrimmedRight (phazite::ui::ScrollTint::overlayWidth + 2);
+    CHECK (countChanged (shown, screen.window.paintEverything (juce::SoftwareImageType()), notesOnly) == 0);
 }
 
 TEST_CASE ("A click past its clip, where the next clip on the track starts, adds no note there and doesn't stretch the clip over it")

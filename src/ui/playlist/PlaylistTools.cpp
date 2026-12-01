@@ -62,6 +62,7 @@ namespace
 void Playlist::clipClicked (ClipID clip, const juce::ModifierKeys& mods)
 {
     range.clear();
+    readRange(); // shown at once
 
     // Ctrl or Shift adds the clip to the selection, or takes it out.
     if (! (mods.isCommandDown() || mods.isShiftDown()))
@@ -119,6 +120,7 @@ void Playlist::selectRange (BeatPosition from, BeatPosition to, int fromRow, int
             tracks.push_back (rows[(size_t) row].track.id);
 
     range.set (BeatRange::between (from, to), tracks);
+    readRange(); // shown at once
 }
 
 std::optional<CrossfadeSpot> Playlist::findCrossfadeAt (juce::Point<int> position)
@@ -192,6 +194,7 @@ void Playlist::muteOrDeleteClipAt (juce::Point<int> position, bool deleteIt)
 void Playlist::selectClipsIn (juce::Rectangle<int> area, bool addToSelection)
 {
     range.clear();
+    readRange(); // shown at once
     selection.clear();
 
     if (addToSelection && gesture != nullptr)
@@ -226,6 +229,7 @@ void Playlist::nudgeSelection (int direction)
     if (hasSelectedAutomationPoints (context))
     {
         moveSelectedAutomationPoints (context, step, 0.0f);
+        readLanesPoints(); // its own edit, shown at once
         return;
     }
 
@@ -240,6 +244,7 @@ void Playlist::nudgeSelection (int direction)
         const auto r = range.getRange();
         const auto start = BeatPosition::fromBeats (std::max (0.0, (r.getStart() + step).inBeats()));
         range.set ({ start, r.getLength() }, range.getTracks());
+        readRange(); // shown at once
     }
 }
 
@@ -393,6 +398,7 @@ void Playlist::lanesMouseDown (const juce::MouseEvent& e)
             }
 
             range.clear();
+            readRange(); // shown at once
             gesture->beginStep (context, currentTool == Tool::draw ? "Place Clip" : "Paint Clips");
             const auto placed = placeClip (gesture->startRow, gesture->startBeat, getGrid().snap && ! e.mods.isAltDown());
             const auto placedClip = getClip (context, placed);
@@ -520,6 +526,7 @@ void Playlist::smartToolDown (const juce::MouseEvent& e)
 
     // On empty space: the track is selected, and a drag selects a time range.
     range.clear();
+    readRange(); // shown at once
 
     if (gesture->startRow < 0)
     {
@@ -1019,6 +1026,7 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
         else if (getTool() == Tool::select && ! e.mods.isCommandDown())
         {
             range.clear();
+            readRange(); // shown at once
             selection.clear();
         }
     }
@@ -1041,6 +1049,7 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
             places.push_back (moving.place);
 
         moveAutomationWithClips (context, places, gesture->moved, gesture->copying);
+        readLanesPoints(); // its own edit, shown at once
     }
 
     gesture = nullptr;

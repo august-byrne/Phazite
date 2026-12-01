@@ -31,6 +31,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/SongTempoMap.h"
 #include "model/transport/TempoModel.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/Playback.h"
@@ -519,7 +520,7 @@ TEST_CASE ("Tempo changes along the song: added, moved, ramped, bent and deleted
     CHECK (song.getHistory().getUndoName() == juce::String ("Change Tempo Ramp"));
     CHECK (phazite::getTempoAt (song, phazite::test::at (2.0)) == doctest::Approx (115.0));
     CHECK (phazite::toSeconds (song, phazite::test::at (4.0)) == doctest::Approx (4.0 * 60.0 / 50.0 * std::log (140.0 / 90.0)));
-    const auto values = phazite::getTempoValues (song, { phazite::BeatPosition(), phazite::test::at (8.0) }, 5);
+    const auto values = phazite::getSongTempoMap (song).getTempoValues ({ phazite::BeatPosition(), phazite::test::at (8.0) }, 5);
     REQUIRE (values.size() == 5);
     CHECK (values[0] == doctest::Approx (90.0));
     CHECK (values[1] == doctest::Approx (115.0));

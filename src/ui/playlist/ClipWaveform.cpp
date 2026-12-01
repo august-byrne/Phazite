@@ -152,7 +152,8 @@ public:
         : levels (std::move (kept)),
           context (c),
           clipID (id),
-          loaded (std::move (onLoaded))
+          loaded (std::move (onLoaded)),
+          info (getClipWaveformInfo (context, clipID))
     {
         addFileIdentityListener (*this);
     }
@@ -172,12 +173,8 @@ public:
         if (! area.intersects (g.getClipBounds()))
             return;
 
-        if (const auto clip = getClipWaveformInfo (context, clipID))
-        {
-            const auto beats = clip->beats;
-            draw (g, area, *clip, [&beats, width] (int x)
-                  { return beats.getStart() + BeatDuration::fromBeats (beats.getLength().inBeats() * x / std::max (1, width)); });
-        }
+        if (info.has_value())
+            draw (g, area, *info, { info->beats, 0, width, true });
     }
 
     void paintSpan (juce::Graphics& g, juce::Rectangle<int> area, BeatRange span) override
@@ -185,22 +182,34 @@ public:
         if (! area.intersects (g.getClipBounds()))
             return;
 
-        if (const auto clip = getClipWaveformInfo (context, clipID))
-        {
-            const auto start = span.getStart();
-            const auto length = span.getLength().inBeats();
-            draw (g, area, *clip, [start, length, &area] (int x)
-                  { return start + BeatDuration::fromBeats (length * (x - area.getX()) / std::max (1, area.getWidth())); });
-        }
+        if (info.has_value())
+            draw (g, area, *info, { span, area.getX(), area.getWidth(), false });
     }
 
     void forgetDrawing() override { mask = {}; }
+
+    bool readClip() override
+    {
+        // Drawn otherwise unless a mask is drawn of the file it shows, the same stretches over its area as the clip plays now.
+        info = getClipWaveformInfo (context, clipID);
+
+        if (! mask.image.isValid() || thumbnail == nullptr || ! info.has_value() || info->file != shownFile)
+            return true;
+
+        auto span = mask.span;
+
+        if (span.followsClip)
+            span.beats = info->beats;
+
+        return ! mask.shows (mask.area, mask.scale, findStretches (*info, mask.area, span), levelsChanged);
+    }
 
 private:
     const std::shared_ptr<Levels> levels; // before the thumbnail, which keeps its levels in their cache
     ProjectContext& context;
     const ClipID clipID;
-    std::function<void()> loaded; // called as more of the levels load
+    std::function<void()> loaded;         // called as more of the levels load
+    std::optional<ClipWaveformInfo> info; // what it draws of the clip, as read last (readClip()): none for what isn't an audio clip
     std::unique_ptr<juce::AudioThumbnail> thumbnail;
     juce::File shownFile;       // what it shows
     juce::String shownIdentity; // and the file's identity on the disk as it was known then (empty if it wasn't)
@@ -230,6 +239,20 @@ private:
     std::optional<juce::int64> readingHash;
     juce::int64 readingLength = 0;
 
+    // Where the song's beats are across a waveform: the first of them at a left edge, the last as far on as its width. The
+    // clip's own (paint(), which follow the clip), or a stretch of the song a view gives (paintSpan()).
+    struct Span
+    {
+        BeatRange beats;
+        int left = 0, width = 1;
+        bool followsClip = false;
+
+        BeatPosition beatAt (int x) const
+        {
+            return beats.getStart() + BeatDuration::fromBeats (beats.getLength().inBeats() * (x - left) / std::max (1, width));
+        }
+    };
+
     // A stretch of the file that plays straight, where it is drawn: the file's times at its left and its right (the later
     // one at its left while the clip plays backwards), and the clip's gain.
     struct Stretch
@@ -255,6 +278,7 @@ private:
         float scale = 0.0f;
         std::vector<Stretch> stretches;
         int levelsChanged = -1;
+        Span span; // where the song's beats were across it
 
         bool shows (juce::Rectangle<int> shownArea, float shownScale, const std::vector<Stretch>& shown, int changes) const
         {
@@ -324,10 +348,10 @@ private:
     // it paints afresh at each frame (one that the view's edge cuts) blinked fainter about one frame in four (the owner,
     // 2026-11-09). JUCE's software renderer draws the mask the same every time, and moving it moves it whole.
     // JUCE workaround W13 (docs/juce-workarounds.md).
-    void draw (juce::Graphics& g, juce::Rectangle<int> area, const ClipWaveformInfo& clip, const std::function<BeatPosition (int)>& beatAt)
+    void draw (juce::Graphics& g, juce::Rectangle<int> area, const ClipWaveformInfo& clip, const Span& span)
     {
         showFile (clip.file);
-        const auto stretches = findStretches (clip, area, beatAt);
+        const auto stretches = findStretches (clip, area, span);
 
         if (stretches.empty())
             return;
@@ -335,7 +359,7 @@ private:
         const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
 
         if (! mask.shows (area, scale, stretches, levelsChanged))
-            drawMask (area, scale, stretches);
+            drawMask (area, scale, stretches, span);
 
         // Its alpha filled with the colour set.
         const auto padded = area.expanded (1);
@@ -348,10 +372,9 @@ private:
     // rather than its beats (one that doesn't follow the tempo's changes), between two of the song's tempo changes, and a
     // few pixels at a time where the tempo ramps, as seconds go evenly along beats only where the tempo holds. Spread over
     // the clip as if the tempo held, its sound was drawn away from where it plays (known bug 16 until 2026-11-11).
-    std::vector<Stretch> findStretches (const ClipWaveformInfo& clip, juce::Rectangle<int> area,
-                                        const std::function<BeatPosition (int)>& beatAt) const
+    std::vector<Stretch> findStretches (const ClipWaveformInfo& clip, juce::Rectangle<int> area, const Span& span) const
     {
-        const auto left = beatAt (area.getX()).inBeats(), right = beatAt (area.getRight()).inBeats();
+        const auto left = span.beatAt (area.getX()).inBeats(), right = span.beatAt (area.getRight()).inBeats();
         const auto xAt = [&area, left, right] (double beat)
         { return area.getX() + juce::roundToInt ((beat - left) / (right - left) * area.getWidth()); };
         std::vector<int> edges { area.getX() };
@@ -371,7 +394,7 @@ private:
 
         for (size_t i = 0; i + 1 < edges.size(); ++i)
             if (edges[i + 1] > edges[i])
-                if (const auto stretch = findStretch (clip, area.withX (edges[i]).withRight (edges[i + 1]), beatAt))
+                if (const auto stretch = findStretch (clip, area.withX (edges[i]).withRight (edges[i + 1]), span))
                     stretches.push_back (*stretch);
 
         return stretches;
@@ -399,12 +422,11 @@ private:
     }
 
     // A stretch the file plays straight, over the part of an area that it has audio for: nothing if it has none there.
-    std::optional<Stretch> findStretch (const ClipWaveformInfo& clip, juce::Rectangle<int> area,
-                                        const std::function<BeatPosition (int)>& beatAt) const
+    std::optional<Stretch> findStretch (const ClipWaveformInfo& clip, juce::Rectangle<int> area, const Span& span) const
     {
         // The time in the file at an x, as the clip plays it: stretched to the song's tempo, say, or going back from
         // its end while the clip plays backwards.
-        const auto fileTime = [&] (int x) { return clip.fileTimeAt (beatAt (x)); };
+        const auto fileTime = [&] (int x) { return clip.fileTimeAt (span.beatAt (x)); };
         const auto backwards = clip.reversed;
         auto drawn = area;
 
@@ -434,7 +456,7 @@ private:
     }
 
     // Draws the stretches into a new mask, through JUCE's software renderer, at the display's scale.
-    void drawMask (juce::Rectangle<int> area, float scale, const std::vector<Stretch>& stretches)
+    void drawMask (juce::Rectangle<int> area, float scale, const std::vector<Stretch>& stretches, const Span& span)
     {
         const auto padded = area.expanded (1);
         juce::Image drawn (juce::Image::SingleChannel, std::max (1, (int) std::ceil ((float) padded.getWidth() * scale)),
@@ -456,7 +478,7 @@ private:
         }
 
         // As the display's own image, which the graphics card keeps from one paint to the next.
-        mask = { juce::NativeImageType().convert (drawn), area, scale, stretches, levelsChanged };
+        mask = { juce::NativeImageType().convert (drawn), area, scale, stretches, levelsChanged, span };
     }
 
     // The clip's audio file, all of it (ClipWaveformInfo). Shown again once the file is known to be written again in its

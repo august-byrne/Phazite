@@ -6,6 +6,8 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
+
 namespace phazite::ui
 {
 namespace
@@ -61,7 +63,77 @@ void SectionsStrip::showProject()
     renaming = {};
     nameLabel.hideEditor (true);
     drag.reset();
+    selectedShown = selection.getSections();
+    sectionsChanged();
+}
+
+void SectionsStrip::sectionsChanged()
+{
+    sections = getSongSections (context);
+    sectionsReadAt = context.getSongVersion();
     repaint();
+}
+
+void SectionsStrip::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    selectedShown = selection.getSections();
+    repaint();
+}
+
+void SectionsStrip::readOwnEdit()
+{
+    // Its own edit or selection shows in the frame it made it, before the song's changes or the selection's are told: what it
+    // keeps of both read again, and the lanes behind the tracks, which paint the same, repainted. Each press and release asks,
+    // so only what differs from what it shows repaints, and the sections are read again only where the song changed since.
+    auto changed = false;
+
+    if (auto selectedNow = selection.getSections(); selectedNow != selectedShown)
+    {
+        selectedShown = std::move (selectedNow);
+        changed = true;
+    }
+
+    if (context.getSongVersion() != sectionsReadAt)
+    {
+        auto now = getSongSections (context);
+        sectionsReadAt = context.getSongVersion();
+
+        const auto same = [] (const SongSection& a, const SongSection& b)
+        {
+            return a.id == b.id && a.name == b.name && a.range == b.range && a.colour == b.colour && a.tip == b.tip
+                   && juce::exactlyEqual (a.energy, b.energy);
+        };
+
+        if (! std::equal (now.begin(), now.end(), sections.begin(), sections.end(), same))
+        {
+            sections = std::move (now);
+            changed = true;
+        }
+    }
+
+    if (! changed)
+        return;
+
+    repaint();
+
+    if (onDragChanged != nullptr)
+        onDragChanged();
+}
+
+void SectionsStrip::clearRange()
+{
+    if (range.isEmpty())
+        return;
+
+    range.clear();
+
+    if (onDragChanged != nullptr)
+        onDragChanged();
+}
+
+bool SectionsStrip::isSelectedAsShown (SectionID id) const
+{
+    return std::find (selectedShown.begin(), selectedShown.end(), id) != selectedShown.end();
 }
 
 //==============================================================================
@@ -108,8 +180,6 @@ void SectionsStrip::paint (juce::Graphics& g)
     const auto& p = getPalette (*this);
     g.fillAll (p.surfaceRaised);
 
-    const auto sections = getSongSections (context);
-
     if (sections.empty())
         return; // the hint bar says what to do here
 
@@ -124,7 +194,7 @@ void SectionsStrip::paint (juce::Graphics& g)
         if (! block.intersects (clip))
             continue;
 
-        const auto selected = selection.isSelected (section.id);
+        const auto selected = isSelectedAsShown (section.id);
         const auto body = block.toFloat().reduced (0.5f, 1.5f);
 
         g.setColour (section.colour.withAlpha (selected ? 0.6f : 0.3f));
@@ -150,7 +220,10 @@ void SectionsStrip::paint (juce::Graphics& g)
     {
         const auto x = editor.getView().beatToColumn (*target);
 
-        if (const auto section = getSongSection (context, drag->section); section.has_value() && drag->kind == Drag::Kind::resize)
+        const auto section =
+            std::find_if (sections.begin(), sections.end(), [this] (const SongSection& s) { return s.id == drag->section; });
+
+        if (section != sections.end() && drag->kind == Drag::Kind::resize)
         {
             const auto end = getBlockArea (*section).getRight();
             g.setColour (p.accent.withAlpha (0.25f));
@@ -186,6 +259,8 @@ void SectionsStrip::mouseExit (const juce::MouseEvent&)
 
 void SectionsStrip::mouseDown (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { readOwnEdit(); } }; // what its edit or selection changed, shown at once
+
     nameLabel.hideEditor (false); // keeps a name being typed
     drag.reset();
     const auto section = getSectionAt (e.getPosition());
@@ -210,7 +285,7 @@ void SectionsStrip::mouseDown (const juce::MouseEvent& e)
     // A plain click selects the section at once, so a drag takes it; Ctrl waits to see whether it is a
     // click (adding it to the selection) or a drag (copying it).
     auto selectionAtPress = SelectionAtPress::take (context);
-    range.clear();
+    clearRange();
 
     if (! e.mods.isCommandDown())
         selection.selectOnly (section->id);
@@ -258,11 +333,14 @@ bool SectionsStrip::cancelDrag()
     drag.reset();
     cancelled.selectionAtPress.putBack (context);
     dragChanged();
+    readOwnEdit();
     return true;
 }
 
 void SectionsStrip::mouseUp (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { readOwnEdit(); } }; // what its edit or selection changed, shown at once
+
     if (! drag.has_value())
         return;
 
@@ -331,7 +409,9 @@ void SectionsStrip::mouseDoubleClick (const juce::MouseEvent& e)
 void SectionsStrip::addSectionAt (BeatPosition beat)
 {
     if (phazite::addSectionAt (context, beat).isValid())
-        range.clear();
+        clearRange();
+
+    readOwnEdit();
 }
 
 juce::PopupMenu SectionsStrip::getMenuAt (BeatPosition where)
@@ -376,7 +456,10 @@ void SectionsStrip::viewChanged()
     if (! nameLabel.isVisible())
         return;
 
-    if (const auto section = getSongSection (context, renaming))
+    // At each frame the song scrolls: of the sections as it keeps them.
+    const auto section = std::find_if (sections.begin(), sections.end(), [this] (const SongSection& s) { return s.id == renaming; });
+
+    if (section != sections.end())
         placeNameField (*section);
 }
 
@@ -390,7 +473,7 @@ void SectionsStrip::renamed()
 {
     renameSection (context, renaming, nameLabel.getText().trim());
     renaming = {};
-    repaint();
+    readOwnEdit();
 }
 
 juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& section, BeatPosition where)
@@ -421,7 +504,10 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
                                               [safeThis, id] (juce::Colour colour)
                                               {
                                                   if (safeThis != nullptr)
+                                                  {
                                                       setSectionColour (safeThis->context, id, colour);
+                                                      safeThis->readOwnEdit();
+                                                  }
                                               });
                       });
 

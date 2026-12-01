@@ -121,6 +121,7 @@ void Playlist::AutomationLaneView::update (juce::Colour newColour, bool isCollap
     colour = newColour;
     collapsed = isCollapsed;
     handle = getParameter (playlist.context, parameter);
+    travel = handle.getRange();
     shownValue = handle.getValue();
 
     if (const auto target = getAutomationTarget (playlist.context, parameter))
@@ -141,7 +142,10 @@ void Playlist::AutomationLaneView::refreshPoints()
 void Playlist::AutomationLaneView::readPoints()
 {
     points = getAutomationPoints (playlist.context, parameter);
-    pointsVersion = playlist.context.getSongVersion();
+    ++playlist.laneReads;
+
+    // The points selected are the playlist's, read once for a pass over the lanes and after this lane's own events
+    // (readSelectedPointsIfMoved()), never here for each lane: each read walks the selection and the song's items.
 }
 
 //==============================================================================
@@ -161,7 +165,6 @@ float Playlist::AutomationLaneView::yToPosition (float y) const
     // On the parameter's steps (a choice's, a switch's), where it has them.
     const auto area = getCurveArea();
     const auto position = juce::jlimit (0.0f, 1.0f, (area.getBottom() - y) / std::max (1.0f, area.getHeight()));
-    const auto travel = handle.getRange();
     return travel.interval > 0.0f ? toControlPosition (travel, fromControlPosition (travel, position)) : position;
 }
 
@@ -207,7 +210,8 @@ std::optional<int> Playlist::AutomationLaneView::getPointAt (juce::Point<float> 
 
 std::optional<float> Playlist::AutomationLaneView::getPositionAt (BeatPosition beat) const
 {
-    const auto values = getAutomationPositions (playlist.context, parameter, { beat, beat }, 1);
+    // On the line as it is drawn, from the points shown.
+    const auto values = getAutomationPositions (points, { beat });
 
     if (values.empty())
         return {};
@@ -286,6 +290,8 @@ juce::String Playlist::AutomationLaneView::getValueText (float position) const
 
 void Playlist::AutomationLaneView::typeValue (int index)
 {
+    const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+
     refreshPoints();
 
     if (collapsed || ! juce::isPositiveAndBelow (index, (int) points.size()))
@@ -394,14 +400,10 @@ void Playlist::AutomationLaneView::paint (juce::Graphics& g)
         g.fillRect (area.removeFromBottom (1));
     }
 
+    // Its dots and its line from the points shown, which its own edits read again at once and the playlist reads again as it
+    // hears of the song's changes (Playlist::curvesChanged()): a frame painted before it hears of a change draws both as they
+    // were. Where positions are, the curve's area worked out once for the whole paint.
     const auto clip = g.getClipBounds();
-
-    // The points as the song holds them now, should it have changed since they were read: a frame painted before the playlist
-    // hears of a change (a message later) draws its dots and its line from the same song.
-    if (playlist.context.getSongVersion() != pointsVersion)
-        readPoints();
-
-    // Where positions are, the curve's area worked out once for the whole paint.
     const auto curveArea = getCurveArea();
     const auto yOf = [&curveArea] (float position) { return getYOf (position, curveArea); };
     const auto& timeline = playlist.getView();
@@ -411,7 +413,7 @@ void Playlist::AutomationLaneView::paint (juce::Graphics& g)
     {
         // Without automation, where the parameter is now (as the timer read it), dashed.
         g.setColour (colour.withAlpha (LaneTint::idleLine));
-        paintDashes (g, (float) clip.getX(), (float) clip.getRight(), yOf (toControlPosition (handle.getRange(), shownValue)),
+        paintDashes (g, (float) clip.getX(), (float) clip.getRight(), yOf (toControlPosition (travel, shownValue)),
                      std::round (timeline.start.inBeats() * timeline.pixelsPerBeat) + offset);
     }
     else
@@ -432,7 +434,7 @@ void Playlist::AutomationLaneView::paint (juce::Graphics& g)
         for (const auto& sample : samples)
             beats.push_back (sample.beat);
 
-        const auto values = getAutomationPositions (playlist.context, parameter, beats);
+        const auto values = getAutomationPositions (points, beats);
         juce::Path line;
 
         for (size_t i = 0; i < values.size() && i < samples.size(); ++i)
@@ -461,8 +463,9 @@ void Playlist::AutomationLaneView::paint (juce::Graphics& g)
         if (collapsed)
             return;
 
-        // The points: selected ones larger, in the text color with an accent ring, which every track's color shows.
-        const auto selected = playlist.selection.getSelectedAutomationPoints();
+        // The points: selected ones larger, in the text color with an accent ring, which every track's color shows; selected as
+        // the playlist read the selection last (Playlist::selectedPoints).
+        const auto& selected = playlist.selectedPoints;
         const auto isSelected = [&selected, this] (int index)
         {
             return selected.parameter == parameter
@@ -550,6 +553,8 @@ void Playlist::AutomationLaneView::mouseExit (const juce::MouseEvent&)
 
 void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+
     drag = pendingDrag = Drag::none;
     gesture = {};
     gesture.startPosition = e.getPosition();
@@ -753,6 +758,8 @@ void Playlist::AutomationLaneView::pullPointFrom (const juce::MouseEvent& e)
 
 void Playlist::AutomationLaneView::mouseDrag (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+
     if (drag == Drag::pending)
     {
         if (! TimelineGesture::isPastDragThreshold (e))
@@ -979,6 +986,8 @@ void Playlist::AutomationLaneView::eraseAt (juce::Point<float> position)
 
 void Playlist::AutomationLaneView::mouseUp (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+
     if (drag == Drag::forward)
     {
         playlist.lanesMouseUp (e.getEventRelativeTo (playlist.lanes.get()));
@@ -1003,6 +1012,8 @@ void Playlist::AutomationLaneView::mouseUp (const juce::MouseEvent& e)
 
 bool Playlist::AutomationLaneView::cancelDrag()
 {
+    const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+
     if (drag == Drag::none)
         return false;
 
@@ -1045,6 +1056,8 @@ void Playlist::AutomationLaneView::addPointAt (juce::Point<float> position, cons
 
 void Playlist::AutomationLaneView::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+
     if (collapsed)
     {
         playlist.setLaneCollapsed (track, parameter, false);
@@ -1488,6 +1501,64 @@ void Playlist::refreshLanes()
     noteLanes();
 }
 
+void Playlist::curvesChanged (const ChangedItems<ParameterRef>& curves)
+{
+    // The lanes of the curves named read their points again, and no other. Which lanes show changes only where a curve came or
+    // went (a parameter with automation always shows a lane, and a lane kept for none may go with its automation:
+    // getAutomationLanes()), and where a lane's header shows automation where it showed none, or the other way: there the rows'
+    // lanes are read again, as for a change of any curve.
+    if (curves.any)
+    {
+        trackHeightChanged();
+        return;
+    }
+
+    const auto hasLaneRow = [this] (const ParameterRef& parameter)
+    {
+        return std::any_of (rows.begin(), rows.end(),
+                            [&parameter] (const Row& row)
+                            {
+                                return std::any_of (row.lanes.begin(), row.lanes.end(),
+                                                    [&parameter] (const LaneRow& lane) { return lane.lane.parameter == parameter; });
+                            });
+    };
+
+    auto lanesChanged = false;
+
+    for (const auto& parameter : curves.named)
+    {
+        if (! hasLaneRow (parameter))
+        {
+            lanesChanged = true;
+        }
+        else if (auto* laneView = findLaneView (parameter))
+        {
+            const auto had = ! laneView->points.empty();
+            laneView->refreshPoints();
+            lanesChanged = lanesChanged || ! had || laneView->points.empty();
+        }
+        else if (getAutomationPoints (context, parameter).empty())
+        {
+            lanesChanged = true;
+        }
+    }
+
+    // The points selected, by their keys in the curves, at other indices where a curve changed (an Undo, a point added or
+    // deleted before one) though the selection didn't.
+    readSelectedPointsIfMoved();
+
+    if (lanesChanged)
+        trackHeightChanged();
+}
+
+void Playlist::readLanesPoints()
+{
+    for (auto* laneView : laneViews)
+        laneView->refreshPoints();
+
+    readSelectedPointsIfMoved();
+}
+
 void Playlist::noteLanes()
 {
     // A lane shown since the last time scrolls into view (as Automate shows one from a control in the mixer); the
@@ -1590,6 +1661,8 @@ void Playlist::layOutLanes (const ItemsInView& inView)
         }
     }
 
+    readSelectedPointsIfMoved();
+
     for (int i = 0; i < laneHeaders.size(); ++i)
     {
         auto* header = laneHeaders[i];
@@ -1629,7 +1702,10 @@ void Playlist::updateLanes()
             laneViews[i]->update (row.track.colour, lane->collapsed);
         }
     }
+
+    readSelectedPointsIfMoved();
 }
+
 void Playlist::setLaneCollapsed (TrackID track, const ParameterRef& parameter, bool collapse)
 {
     setAutomationLaneCollapsed (context, parameter, collapse);

@@ -271,6 +271,11 @@ std::vector<float> getAutomationPositions (const ProjectContext& context, const 
     return song != nullptr ? getPositions (*song, parameter, beats) : std::vector<float>();
 }
 
+std::vector<float> getAutomationPositions (const std::vector<AutomationPoint>& points, const std::vector<BeatPosition>& beats)
+{
+    return getPositions (points, beats);
+}
+
 int addAutomationPoint (ProjectContext& context, const ParameterRef& parameter, AutomationPoint point)
 {
     auto* song = findSong (context);

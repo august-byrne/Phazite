@@ -26,8 +26,9 @@ public:
     const ClipInfo& getInfo() const noexcept { return info; } // as it was shown last
 
     // Shows the clip as it is now (getClip() in model/arrangement/PlaylistModel.h), with what it holds; call it when
-    // the song changes.
-    void showClip (const ClipInfo&);
+    // the song changes. Told that what it holds (its notes, its audio) is as it was, a clip as it was keeps its picture and
+    // reads nothing again, unless its waveform would draw otherwise now (ClipWaveform::readClip()).
+    void showClip (const ClipInfo&, bool whatItHoldsChanged = true);
 
     // An audio clip's waveform, which the playlist keeps while the clip is in the song (this only while it is in view),
     // or nullptr.
@@ -71,6 +72,9 @@ public:
 
     void paint (juce::Graphics&) override;
 
+    // How many times it has painted itself, rather than been drawn from its picture (for the speed gates).
+    int countPaints() const noexcept { return paints; }
+
 private:
     ProjectContext& context;
     const ClipID id;
@@ -82,6 +86,7 @@ private:
     std::optional<float> recordingEnd; // showRecordingEnd()
     std::optional<double> rendering;   // to a hundredth
     ClipWaveform* waveform = nullptr;  // an audio clip's, the playlist's
+    int paints = 0;                    // countPaints()
 
     // The marks at its top right, once drawn, and the color each drawing is in now: an alias's link, and the metronome of a
     // sample that follows the tempo.

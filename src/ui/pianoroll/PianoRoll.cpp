@@ -4,6 +4,8 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
+
 namespace phazite::ui
 {
 namespace
@@ -171,6 +173,7 @@ void PianoRoll::projectChanged()
     clipViews.clear(); // another project's clips can have the same IDs
     emptyTrack = {};
     shownProject = context.getProjectNumber();
+    songVersionHeard = context.getSongVersion();
     showProject();
     updateSettings();
 }
@@ -178,16 +181,110 @@ void PianoRoll::projectChanged()
 void PianoRoll::songChanged (const SongChanges& changes)
 {
     // Notes and clips, where they are in time, a track's key or drum rows, the chords whose notes its rows show, and its
-    // instrument (its settings show it, and a drum sampler names the rows).
-    if (! (changes.clips || changes.tempo || changes.tracks || changes.view || changes.devices || changes.chords))
-        return;
+    // instrument (its settings show it, and a drum sampler names the rows). A change of clips alone that names none of those
+    // shown changes none of that: the ghost notes, the other tracks', are read again where it was on one of those, and the
+    // rest of what was read of the song holds. (The tempo map the grid's step is worked out of is taken already: TimeWatch,
+    // in TimelineEditor.cpp, is told first.)
+    const auto shownChanged =
+        changes.tempo || changes.tracks || changes.view || changes.devices || changes.chords || (changes.clips && showsAnyOf (changes));
 
-    // Clips that left the song go, and the rest repaints. Bar 1 follows a clip moved in the song.
-    if (const auto shown = getClips(); shown.size() != clips.size())
-        setClips (shown, true);
+    if (! shownChanged)
+    {
+        if (changes.clips && ghostsShowAnyOf (changes))
+        {
+            grid->drawnGhosts.reset();
+            grid->repaint();
+        }
 
-    updateTimeOrigin (false);
-    clipsChanged();
+        keepWhatWasRead (changes.version);
+    }
+    else
+    {
+        // Clips that left the song go, and the rest repaints. Bar 1 follows a clip moved in the song.
+        if (const auto inSong = getClips(); inSong.size() != clips.size())
+            setClips (inSong, true);
+
+        updateTimeOrigin (false);
+        clipsChanged();
+    }
+
+    songVersionHeard = changes.version;
+}
+
+bool PianoRoll::showsAnyOf (const SongChanges& changes) const
+{
+    // A clip shown, or of a track shown without clips, which a clip coming onto it can leave unable to hold notes. (Clips
+    // linked to one shown change with it, and are named with it.)
+    if (changes.changedClips.any || changes.clipTracks.any)
+        return true;
+
+    const auto& named = changes.changedClips.named;
+
+    for (const auto clip : clips)
+        if (std::binary_search (named.begin(), named.end(), clip))
+            return true;
+
+    const auto& tracks = changes.clipTracks.named;
+    return clips.empty() && emptyTrack.isValid() && std::binary_search (tracks.begin(), tracks.end(), emptyTrack);
+}
+
+bool PianoRoll::ghostsShowAnyOf (const SongChanges& changes) const
+{
+    // The ghost notes are the clips' of every track but those shown.
+    if (! showGhostNotes || changes.clipTracks.any)
+        return showGhostNotes;
+
+    std::vector<TrackID> shownTracks { shownSong.track };
+
+    for (const auto& clip : shownSong.clips)
+        shownTracks.push_back (clip.track);
+
+    const auto& tracks = changes.clipTracks.named;
+    return std::any_of (tracks.begin(), tracks.end(), [&shownTracks] (TrackID track)
+                        { return std::find (shownTracks.begin(), shownTracks.end(), track) == shownTracks.end(); });
+}
+
+void PianoRoll::keepWhatWasRead (int version)
+{
+    // Told of a change that alters nothing it shows, each of what it keeps of the song by the version is kept by the editors'
+    // one rule for it (TimelineEditor::keepIfReadSince()): what was read since the change told before holds at the version
+    // the changes end at, and the rest is read again where it is used next. One it doesn't name here is read again too.
+    const auto heardBefore = songVersionHeard;
+
+    if (drawnNotes.has_value())
+        keepIfReadSince (drawnSongVersion, heardBefore, version);
+
+    if (grid->drawnGhosts.has_value())
+        keepIfReadSince (grid->drawnGhosts->songVersion, heardBefore, version);
+
+    if (lanesHeld.has_value())
+        keepIfReadSince (lanesHeld->songVersion, heardBefore, version);
+
+    controlLane->keepDrawn (heardBefore, version);
+    keepContentAsAsked (heardBefore, version);
+}
+
+void PianoRoll::readShown()
+{
+    shownSong.clips = getShownClips();
+    shownSong.track = getTrack();
+    shownSong.key = getTrackKey (context, shownSong.track);
+    shownSong.chords = getLaneChords (context);
+    shownSongReadAt = context.getSongVersion();
+}
+
+void PianoRoll::readShownAfterOwnEdit()
+{
+    // Its own edit (a note drawn past its clip's end makes the clip longer) shows in the frame it made it, before the song's
+    // changes are told: what it can change of what shows, the shown clips (where they are, as a note drawn past one's end makes
+    // it longer), read again where the song changed since. Its edits change no track's key, no chord and no clip's track: the
+    // rest is read whole as the change is told (songChanged()).
+    if (const auto now = context.getSongVersion(); now != shownSongReadAt)
+    {
+        shownSong.clips = getShownClips();
+        shownSongReadAt = now;
+        grid->repaint();
+    }
 }
 
 //==============================================================================
@@ -375,6 +472,7 @@ ClipID PianoRoll::makeClipForNewNotes()
 
 void PianoRoll::clipsChanged()
 {
+    readShown();
     drawnNotes.reset();
     overviewContentChanged();
 
@@ -461,13 +559,28 @@ std::unordered_set<NoteRef> PianoRoll::getSelectedNoteRefs() const
 
 std::vector<NoteData> PianoRoll::getSelectedNotesHere() const
 {
+    // Of the notes as they are drawn, which are the song's as they are now (getDrawnNotes()): the transform's preview asks
+    // at each paint.
     const auto selected = getSelectedNoteRefs();
     std::vector<NoteData> notes;
 
     if (! selected.empty())
-        for (const auto& note : getAllNotes())
+        for (const auto& note : getDrawnNotes().notes)
             if (selected.contains (note.getRef()))
                 notes.push_back (note);
+
+    return notes;
+}
+
+std::vector<NoteData> PianoRoll::getSelectedNotesAsDrawn() const
+{
+    // Which are selected as the notes are drawn (DrawnNotes::selected), read again as the selection tells of a change.
+    const auto& drawn = getDrawnNotes();
+    std::vector<NoteData> notes;
+
+    for (const auto& note : drawn.notes)
+        if (drawn.selected.contains (note.getRef()))
+            notes.push_back (note);
 
     return notes;
 }
@@ -519,6 +632,7 @@ void PianoRoll::setKey (const std::optional<Key>& key)
     if (const auto track = getTrack(); track.isValid())
         chooseTrackKey (context, track, key);
 
+    shownSong.key = getKey(); // the rows shade by it at once
     updateSettings();
     grid->repaint();
 }
@@ -562,6 +676,7 @@ bool PianoRoll::canNudgeSelection() const
 void PianoRoll::nudgeSelection (int direction)
 {
     nudgeNotes (context, getSelectedRefsHere(), BeatDuration::fromBeats (direction * getGridStepInBeats()));
+    readShownAfterOwnEdit();
 }
 
 bool PianoRoll::canQuantizeSelection() const
@@ -588,6 +703,7 @@ void PianoRoll::quantizeSelection()
     settings.origin = getTimeOrigin();
     const auto notes = getSelectedNotesHere();
     selectNotes (replaceNotes (context, getRefs (notes), quantize (notes, settings)), false);
+    readShownAfterOwnEdit();
 }
 
 juce::String PianoRoll::getQuantizeName() const

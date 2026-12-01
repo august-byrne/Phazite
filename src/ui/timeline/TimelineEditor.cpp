@@ -328,7 +328,8 @@ void TimelineRuler::paint (juce::Graphics& g)
     if (! editor.hasProject())
         return;
 
-    const auto& context = editor.getContext();
+    // What it shows of the song as the editor keeps it: its bars (getTempoMap()) and the loop (getLoopShown()).
+    const auto& map = editor.getTempoMap();
     const auto& view = editor.getView();
     const auto clip = g.getClipBounds();
 
@@ -345,13 +346,13 @@ void TimelineRuler::paint (juce::Graphics& g)
         g.fillRect (getLoopLane());
     }
 
-    if (const auto loop = getLoop (context); loop.has_value() && ! loop->isEmpty())
+    if (const auto& loop = editor.getLoopShown(); loop.has_value() && ! loop->isEmpty())
     {
         // Its edges in the columns where the grid draws their beats (TimelineView::beatToColumn()).
         const auto loopStart = (float) view.beatToColumn (loop->getStart()), loopEnd = (float) view.beatToColumn (loop->getEnd());
         const juce::Rectangle<float> area (loopStart, 0.0f, loopEnd - loopStart, (float) getHeight() - 1.0f);
         // Red while Record punches into it, as Logic Pro's autopunch range is.
-        const auto colour = isPunchOn (context) && canPunch (context) ? p.danger : p.loop;
+        const auto colour = editor.isPunchShown() ? p.danger : p.loop;
         g.setColour (colour.withAlpha (LoopTint::wash));
         g.fillRect (area);
         g.setColour (colour.withAlpha (LoopTint::bar));
@@ -361,7 +362,7 @@ void TimelineRuler::paint (juce::Graphics& g)
     // Bar numbers, as far apart as they need to be to read: every bar, or every 2nd, 4th, ... As the ticks', chosen where the
     // view starts, whatever part of the ruler is being painted (paintGridLines() says why).
     const auto viewStart = view.start - origin;
-    const auto barWidth = view.pixelsPerBeat * getBarLength (context, viewStart).inBeats();
+    const auto barWidth = view.pixelsPerBeat * map.getBarLength (viewStart).inBeats();
     auto every = 1;
 
     while (every * barWidth < RulerTint::numberSpacing && every < (1 << 20))
@@ -370,34 +371,34 @@ void TimelineRuler::paint (juce::Graphics& g)
     // Short ticks up from the foot for the other bars and the beats, where they are far enough apart, and nothing finer: the
     // grid under the ruler shows that. A numbered bar's tick comes with its number.
     const auto foot = getHeight() - 1;
-    const auto tickStep = getAdaptiveGridStep (context, viewStart, view.pixelsPerBeat, false, RulerTint::tickSpacing);
+    const auto tickStep = map.getAdaptiveGridStep (viewStart, view.pixelsPerBeat, false, RulerTint::tickSpacing);
 
-    forEachGridLine (context, tickStep, visible,
-                     [&] (BeatPosition beat, GridLineType type)
-                     {
-                         const auto isBar = type == GridLineType::bar;
+    map.forEachGridLine (tickStep, visible,
+                         [&] (BeatPosition beat, GridLineType type)
+                         {
+                             const auto isBar = type == GridLineType::bar;
 
-                         if (type == GridLineType::subdivision || (isBar && getBarAt (context, beat) % every == 0))
-                             return;
+                             if (type == GridLineType::subdivision || (isBar && map.getBarAt (beat) % every == 0))
+                                 return;
 
-                         const auto tick = isBar ? RulerTint::barTick : RulerTint::beatTick;
-                         g.setColour (p.textMuted.withAlpha (isBar ? RulerTint::bar : RulerTint::beat));
-                         g.fillRect (columnOf (beat), foot - tick, 1, tick);
-                     });
+                             const auto tick = isBar ? RulerTint::barTick : RulerTint::beatTick;
+                             g.setColour (p.textMuted.withAlpha (isBar ? RulerTint::bar : RulerTint::beat));
+                             g.fillRect (columnOf (beat), foot - tick, 1, tick);
+                         });
 
     // The numbered bars, each a tick from the loop's lane down to the foot with its number beside it: from a little before
     // the area being drawn, so a number its edge cuts is drawn whole, to the bar its end is in, so that the loop ends however
     // far along the view is.
     constexpr int numberWidth = 48;
     const auto top = LoopTint::laneHeight;
-    auto bar = std::max (0, getBarAt (context, view.xToBeat (clip.getX() - numberWidth) - origin));
+    auto bar = std::max (0, map.getBarAt (view.xToBeat (clip.getX() - numberWidth) - origin));
     bar -= bar % every;
-    const auto lastBar = getBarAt (context, view.xToBeat (clip.getRight() + 1) - origin);
+    const auto lastBar = map.getBarAt (view.xToBeat (clip.getRight() + 1) - origin);
     g.setFont (LookAndFeel::getNumberFont (TextSize::small));
 
     for (; bar <= lastBar; bar += every)
     {
-        const auto x = columnOf (getBarStart (context, bar));
+        const auto x = columnOf (map.getBarStart (bar));
         g.setColour (p.textMuted.withAlpha (RulerTint::numberTick));
         g.fillRect (x, top, 1, foot - top);
         g.setColour (p.textMuted);
@@ -574,6 +575,7 @@ void TimelineRuler::dragLoop (const juce::MouseEvent& e)
             break;
     }
 
+    editor.readLoop();
     repaint();
 }
 
@@ -588,6 +590,7 @@ void TimelineRuler::mouseUp (const juce::MouseEvent& e)
         toggleLoop (editor.getContext());
 
     loopDrag = LoopDrag::none;
+    editor.readLoop();
     repaint();
 }
 
@@ -623,6 +626,7 @@ bool TimelineRuler::cancelDrag()
 
     loopDrag = LoopDrag::none;
     loopDragged = false;
+    editor.readLoop();
     repaint();
     return true;
 }
@@ -633,6 +637,7 @@ void TimelineRuler::mouseDoubleClick (const juce::MouseEvent& e)
     if (getLoopLane().contains (e.getPosition()))
         loopSong (editor.getContext());
 
+    editor.readLoop();
     repaint();
 }
 
@@ -748,13 +753,54 @@ struct TimelineEditor::UseListener : public juce::MouseListener
 };
 
 //==============================================================================
+// Takes the tempo map and the loop as another project opens and as the song's changes tell of them, before the window paints:
+// what the editor repaints for the change paints what was taken. It is told before the derived editor, which works out what it
+// shows of the tempo map as it is told of the change, from the map taken here: the context tells its listeners in the order
+// they were added (juce::ListenerList::call()), and this one is added in TimelineEditor's member initialisers, before the
+// derived editor's constructor adds the editor itself.
+struct TimelineEditor::TimeWatch final : private ProjectContext::Listener
+{
+    explicit TimeWatch (TimelineEditor& e)
+        : editor (e)
+    {
+        editor.timelineContext.addListener (this);
+        editor.readTempoMap();
+    }
+
+    ~TimeWatch() override { editor.timelineContext.removeListener (this); }
+
+    void projectChanged() override
+    {
+        editor.songVersionTold = editor.timelineContext.getSongVersion();
+        editor.readTempoMap();
+        editor.readLoop();
+    }
+
+    void songChanged (const SongChanges& changes) override
+    {
+        editor.songVersionTold = changes.version;
+
+        if (changes.tempo)
+            editor.readTempoMap();
+
+        if (changes.loop)
+            editor.readLoop();
+    }
+
+    TimelineEditor& editor;
+};
+
+//==============================================================================
 TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, GridOwner owner)
     : commands (bridge),
       gridOwner (owner),
       timelineContext (context),
+      timeWatch (std::make_unique<TimeWatch> (*this)),
       playhead (std::make_unique<Playhead>()),
       useListener (std::make_unique<UseListener> (*this))
 {
+    songVersionTold = context.getSongVersion(); // the song as it is, the timer's to ask of (TimeWatch tells it of changes after)
+
     // The editor itself takes the keys it is given (a view's key, or a panel hiding with the keys in it).
     setWantsKeyboardFocus (true);
 
@@ -943,6 +989,7 @@ void TimelineEditor::componentVisibilityChanged (juce::Component& component)
 
 void TimelineEditor::showProject()
 {
+    readTempoMap(); // before what works out the grid, whichever is told of the project first
     const auto open = timelineContext.hasProject();
     view = {};
     timeOrigin = {};
@@ -971,6 +1018,8 @@ void TimelineEditor::showProject()
         startTimerHz (5);
     else
         stopTimer();
+
+    readLoop();
 }
 
 //==============================================================================
@@ -1463,12 +1512,32 @@ bool TimelineEditor::autoScroll (const juce::MouseEvent& e, juce::Rectangle<int>
 //==============================================================================
 GridStep TimelineEditor::getGridStep() const
 {
-    return phazite::getGridStep (timelineContext, grid, view.start, view.pixelsPerBeat, minGridSpacing);
+    if (! timelineContext.hasProject())
+        return { GridSettings::beatLevel, grid.triplets };
+
+    return tempoMap.getGridStep (grid, view.start, view.pixelsPerBeat, minGridSpacing);
+}
+
+void TimelineEditor::readTempoMap()
+{
+    tempoMap = getSongTempoMap (timelineContext);
+}
+
+void TimelineEditor::readLoop()
+{
+    const auto loop = getLoop (timelineContext);
+    const auto punch = timelineContext.hasProject() && isPunchOn (timelineContext) && canPunch (timelineContext);
+    const auto changed = ! isNear (loop, shownLoop) || punch != shownPunch;
+    shownLoop = loop;
+    shownPunch = punch;
+
+    if (changed)
+        ruler.repaint();
 }
 
 double TimelineEditor::getGridStepInBeats() const
 {
-    return getStepInBeats (timelineContext, getGridStep(), view.start);
+    return timelineContext.hasProject() ? tempoMap.getStepInBeats (getGridStep(), view.start) : 1.0;
 }
 
 BeatPosition TimelineEditor::snap (BeatPosition beat, juce::ModifierKeys mods) const
@@ -1478,7 +1547,7 @@ BeatPosition TimelineEditor::snap (BeatPosition beat, juce::ModifierKeys mods) c
 
     // The grid counts from the time origin, as the ruler does.
     const auto origin = fromSongStart (timeOrigin);
-    return snapToGrid (timelineContext, std::max (BeatPosition(), beat - origin), getGridStep()) + origin;
+    return tempoMap.snapToGrid (std::max (BeatPosition(), beat - origin), getGridStep()) + origin;
 }
 
 BeatPosition TimelineEditor::snapDown (BeatPosition beat, juce::ModifierKeys mods) const
@@ -1487,7 +1556,7 @@ BeatPosition TimelineEditor::snapDown (BeatPosition beat, juce::ModifierKeys mod
         return beat;
 
     const auto origin = fromSongStart (timeOrigin);
-    return snapDownToGrid (timelineContext, std::max (BeatPosition(), beat - origin), getGridStep()) + origin;
+    return tempoMap.snapDownToGrid (std::max (BeatPosition(), beat - origin), getGridStep()) + origin;
 }
 
 BeatDuration TimelineEditor::snapMove (BeatPosition from, BeatDuration distance, juce::ModifierKeys mods) const
@@ -1678,10 +1747,11 @@ void TimelineEditor::timerCallback()
     if (! isShowing())
         return;
 
-    // Where the content ends, which is asked of the whole song (0.39 ms for House Groove, 2026-11-16), only once the song has
-    // changed since it was asked: what else it depends on (the clips an editor shows, where its bars count from) asks it
-    // again as that changes (updateScrollBar()).
-    if (timelineContext.getSongVersion() != contentSongVersion)
+    // Where the content ends, which is asked of the whole song (0.39 ms for House Groove, 2026-11-16), only once the editor was
+    // told of a change of the song since it was asked: what else it depends on (the clips an editor shows, where its bars count
+    // from) asks it again as that changes (updateScrollBar()). Not before it is told: a tick between a change and its telling
+    // would ask what the telling may then find unchanged (keepContentAsAsked()), as it found or not by the timer's timing.
+    if (contentSongVersion < songVersionTold)
     {
         const auto end = getContentRange().getEnd().inBeats();
         contentSongVersion = timelineContext.getSongVersion();
@@ -1689,18 +1759,6 @@ void TimelineEditor::timerCallback()
 
         if (std::abs (end - std::exchange (contentEnd, end)) > 1.0e-6)
             showViewInScrollBar();
-    }
-
-    if (const auto loop = getLoop (timelineContext); ! isNear (loop, shownLoop))
-    {
-        shownLoop = loop;
-        ruler.repaint();
-    }
-
-    if (const auto punch = isPunchOn (timelineContext) && canPunch (timelineContext); punch != shownPunch)
-    {
-        shownPunch = punch;
-        ruler.repaint();
     }
 
     followPlayhead();
@@ -1857,8 +1915,9 @@ void paintGridLines (juce::Graphics& g, const TimelineEditor& editor, juce::Rect
     if (! editor.hasProject())
         return;
 
+    // The bars and the grid as the editor keeps them (TimelineEditor::getTempoMap()).
     const auto& p = getPalette (editor);
-    const auto& context = editor.getContext();
+    const auto& map = editor.getTempoMap();
     const auto& view = editor.getView();
 
     // The grid counts from the time origin: the beats here are from there. Its step is the view's, chosen where the view
@@ -1869,19 +1928,19 @@ void paintGridLines (juce::Graphics& g, const TimelineEditor& editor, juce::Rect
     const auto viewStart = view.start - origin;
     auto step = editor.getGridStep();
 
-    if (getStepInBeats (context, step, viewStart) * view.pixelsPerBeat < minLineSpacing)
-        step = getAdaptiveGridStep (context, viewStart, view.pixelsPerBeat, step.triplets, minLineSpacing);
+    if (map.getStepInBeats (step, viewStart) * view.pixelsPerBeat < minLineSpacing)
+        step = map.getAdaptiveGridStep (viewStart, view.pixelsPerBeat, step.triplets, minLineSpacing);
 
     const auto barColour = p.border.interpolatedWith (p.textMuted, 0.3f);
     const auto subdivisionColour = p.border.withMultipliedAlpha (0.5f);
 
-    forEachGridLine (context, step, visible,
-                     [&] (BeatPosition beat, GridLineType lineType)
-                     {
-                         g.setColour (lineType == GridLineType::bar ? barColour
-                                                                    : (lineType == GridLineType::beat ? p.border : subdivisionColour));
-                         g.fillRect (view.beatToColumn (beat + origin), area.getY(), 1, area.getHeight());
-                     });
+    map.forEachGridLine (step, visible,
+                         [&] (BeatPosition beat, GridLineType lineType)
+                         {
+                             g.setColour (lineType == GridLineType::bar ? barColour
+                                                                        : (lineType == GridLineType::beat ? p.border : subdivisionColour));
+                             g.fillRect (view.beatToColumn (beat + origin), area.getY(), 1, area.getHeight());
+                         });
 }
 
 //==============================================================================

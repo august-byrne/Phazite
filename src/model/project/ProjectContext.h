@@ -60,11 +60,27 @@ struct SongChanges
     bool automation = false; // automation points added, moved or deleted
     bool modulation = false; // modulators and macros added, deleted or changed, and what they modulate
     bool sections = false;   // sections added, deleted or changed
-    bool chords = false;     // the chord lane's chords and keys (model/chords/ChordModel.h)
+    bool chords = false;     // the chord lane's chords and keys, and the key set last on a track (model/chords/ChordModel.h)
     bool tempo = false;      // the tempo or the time signature
     bool view = false;       // how tracks show: their heights, collapsed and pinned ones, drum rows, automation lanes (view state)
     bool notes = false;      // the project's notes (model/project/ProjectContents.h)
     bool midiLinks = false;  // MIDI links made or removed (model/midi/MidiLinkModel.h)
+    bool loop = false;       // the loop as it plays: whether it is on, where it is, and whether Record punches into it
+
+    // The song's version (ProjectContext::getSongVersion()) once these changes were made, as they were taken to be told: what
+    // a view keeps by the version, told of changes that alter none of it, holds at this one (ui/timeline/TimelineEditor.h:
+    // keepIfReadSince()), whatever a listener told before it changed meanwhile, which the next changes tell.
+    int version = 0;
+
+    // Whether any group is set, and whether the loop's is the only one (a loop dragged along a ruler tells one at each move,
+    // which a view that shows nothing of the loop needn't answer). Each group is named in both.
+    bool any() const noexcept { return loop || anyButLoop(); }
+    bool isLoopAlone() const noexcept { return loop && ! anyButLoop(); }
+
+    bool anyButLoop() const noexcept
+    {
+        return tracks || devices || clips || automation || modulation || sections || chords || tempo || view || notes || midiLinks;
+    }
 
     // With clips: the clips added, changed (their notes included) or removed, and the tracks they were on or went to (both of
     // a clip moved to another track).
@@ -130,8 +146,9 @@ public:
     int getProjectNumber() const noexcept;
 
     // A number that changes at once with each change to the song that songChanged() will tell of (that comes once a turn
-    // of the message loop), and with each project opened: for a view that keeps what it read from the song between
-    // paints, and reads it again when this differs.
+    // of the message loop), but a change of the loop alone (SongChanges::loop), which nothing kept by it depends on, and
+    // with each project opened: for a view that keeps what it read from the song between paints, and reads it again when
+    // this differs.
     int getSongVersion() const noexcept;
 
     // The open project's song's undo history, for the commands that change it (Command::undoTarget): none while no project

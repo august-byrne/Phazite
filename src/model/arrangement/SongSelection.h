@@ -9,6 +9,7 @@
 
 #include <juce_events/juce_events.h>
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -69,7 +70,9 @@ public:
     bool isSelected (const ParameterRef&, int index) const;
     void selectAutomationPoints (const ParameterRef&, const std::vector<int>& indices, bool addToSelection = false);
 
-    // Tells a listener after each change, on the message thread.
+    // Tells a listener after each change, on the message thread; and how many changes it has told of (as each is made, before
+    // its message), which what keeps something of it compares to tell whether it changed since, at once.
+    std::uint64_t getChangeCount() const noexcept;
     void addChangeListener (juce::ChangeListener*);
     void removeChangeListener (juce::ChangeListener*);
 

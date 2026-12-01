@@ -95,6 +95,13 @@ void ChordLane::showProject()
 {
     drag.reset();
     hovered.reset();
+    chordsChanged();
+}
+
+void ChordLane::chordsChanged()
+{
+    chords = getLaneChords (context);
+    keyChanges = getLaneKeyChanges (context);
     repaint();
 }
 
@@ -139,7 +146,7 @@ void ChordLane::paint (juce::Graphics& g)
     g.setColour (p.border);
     g.fillRect (getLocalBounds().removeFromBottom (1));
 
-    const auto chords = getLaneChords (context);
+    // The chords and the key's changes as it read them last (chordsChanged()).
     const auto clip = g.getClipBounds();
     const juce::Font nameFont { juce::FontOptions (TextSize::small, juce::Font::bold) };
     const juce::Font numeralFont { juce::FontOptions (TextSize::small) };
@@ -180,11 +187,9 @@ void ChordLane::paint (juce::Graphics& g)
     }
 
     // Where the key changes, after the song's start.
-    const auto keys = getLaneKeyChanges (context);
-
-    for (size_t i = 1; i < keys.size(); ++i)
+    for (size_t i = 1; i < keyChanges.size(); ++i)
     {
-        const auto x = editor.getView().beatToColumn (keys[i].start);
+        const auto x = editor.getView().beatToColumn (keyChanges[i].start);
         g.setColour (p.warning.withAlpha (ChordTint::keyChange));
         g.fillRect (x - 1, 0, 2, getHeight());
     }
@@ -280,6 +285,7 @@ void ChordLane::mouseUp (const juce::MouseEvent& e)
         if (finished.target.has_value())
             setLaneChordEnd (context, finished.chordStart, *finished.target);
 
+        chordsChanged(); // its own edit, shown in this frame, before the song's changes are told
         return;
     }
 

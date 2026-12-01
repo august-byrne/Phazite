@@ -435,6 +435,66 @@ TEST_CASE ("A clip that doesn't follow the tempo draws its sound where it plays 
     setSong (context, nullptr);
 }
 
+TEST_CASE ("A clip's waveform says whether it would draw as it drew last: not once the tempo moves its sound along the beats")
+{
+    // A picture of the clip (the playlist's) keeps its waveform exactly while it would draw the same: a tempo change after the clip moves
+    // none of its sound, one in it moves all that follows.
+    phazite::test::TemporaryFolder temp;
+    juce::String error;
+    auto project = phazite::Project::create (temp.folder, "Waves", error);
+    REQUIRE (project != nullptr);
+    auto& song = project->getSong();
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
+    setSong (context, &song);
+
+    const auto file = writeBurst (temp.folder.getChildFile ("Burst.wav"), 3.0, 1.45, 1.55);
+    const auto track = phazite::getTrackIDs (song).front();
+    const auto clips = phazite::importFiles (context, { file.getFullPathName() }, track, phazite::BeatPosition());
+    REQUIRE (clips.size() == 1);
+    phazite::setClipFollowsTempo (song, clips[0], false);
+    phazite::addTempoChange (song, phazite::BeatPosition::fromBeats (1.0), 60.0);
+
+    constexpr int width = 400, height = 40;
+    auto waveform = waveforms.makeWaveform (context, clips[0], {});
+    REQUIRE (waveform != nullptr);
+    CHECK (waveform->readClip()); // nothing drawn yet
+
+    const auto paintAll = [&waveform]
+    {
+        juce::Image image (juce::Image::ARGB, width, height, true);
+        juce::Graphics g (image);
+        g.setColour (juce::Colours::white);
+        waveform->paint (g, { 0, 0, width, height }, width);
+        return image;
+    };
+
+    // All of its levels read, which JUCE's thumbnail reads a second and a half of the file at a time: the column that plays
+    // the last of the burst lit (the test above says more), and drawn.
+    const auto range = phazite::getClipRange (song, clips[0]);
+    auto last = -1;
+
+    for (int x = 0; x < width && last < 0; ++x)
+        if (const auto beat = range.getStart() + phazite::BeatDuration::fromBeats (range.getLength().inBeats() * (x + 0.5) / width);
+            phazite::getFileTimeAt (song, clips[0], beat) >= 1.55)
+            last = x - 1;
+
+    REQUIRE (last > 0);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return countLit (paintAll(), last, last + 1) > height / 4; }));
+    paintAll();
+    CHECK_FALSE (waveform->readClip());
+
+    phazite::addTempoChange (song, phazite::BeatPosition::fromBeats (40.0), 140.0);
+    CHECK_FALSE (waveform->readClip());
+
+    phazite::setTempoAt (song, phazite::BeatPosition::fromBeats (1.0), 90.0);
+    CHECK (waveform->readClip());
+    paintAll();
+    CHECK_FALSE (waveform->readClip());
+
+    setSong (context, nullptr);
+}
+
 TEST_CASE ("A clip's waveform draws the same at every part of a pixel the playlist moves it by")
 {
     // The owner, 2026-11-09: near the lo-fi example's end, the rain sample's waveform blinked. The view's left edge was

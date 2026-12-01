@@ -150,21 +150,33 @@ std::vector<TempoChange> getTempoChanges (const Song& song)
     return changes;
 }
 
+namespace
+{
+    std::vector<TimeSignatureChange> getTimeSignatureChanges (const TempoMapValue& map)
+    {
+        std::vector<TimeSignatureChange> changes;
+        changes.reserve (map.signatures.size());
+
+        for (const auto& signature : map.signatures)
+            changes.push_back ({ signature.beat, { signature.numerator, signature.denominator } });
+
+        return changes;
+    }
+} // namespace
+
 std::vector<TimeSignatureChange> getTimeSignatureChanges (const Song& song)
 {
-    const auto& signatures = getTempoMapValue (song).signatures;
-    std::vector<TimeSignatureChange> changes;
-    changes.reserve (signatures.size());
+    return getTimeSignatureChanges (getTempoMapValue (song));
+}
 
-    for (const auto& signature : signatures)
-        changes.push_back ({ signature.beat, { signature.numerator, signature.denominator } });
-
-    return changes;
+Bars getBars (const TempoMapValue& map)
+{
+    return Bars (getTimeSignatureChanges (map));
 }
 
 Bars getBars (const Song& song)
 {
-    return Bars (getTimeSignatureChanges (song));
+    return getBars (getTempoMapValue (song));
 }
 
 namespace
@@ -434,39 +446,6 @@ void setTempoAt (Song& song, BeatPosition beat, double bpm)
 bool hasTempoChanges (const Song& song)
 {
     return getTempoMapValue (song).tempos.size() > 1;
-}
-
-std::vector<double> getTempoValues (const Song& song, BeatRange range, int count)
-{
-    count = std::max (2, count);
-
-    return readPlayed (song, 1.0,
-                       [range, count] (const engine::TempoMap& map)
-                       {
-                           std::vector<double> values;
-                           values.reserve ((size_t) count);
-
-                           for (int i = 0; i < count; ++i)
-                               values.push_back (
-                                   map.getTempoAt (range.getStart().inBeats() + range.getLength().inBeats() * i / (count - 1)));
-
-                           return values;
-                       });
-}
-
-std::vector<double> getTempoValues (const Song& song, const std::vector<BeatPosition>& beats)
-{
-    return readPlayed (song, 1.0,
-                       [&beats] (const engine::TempoMap& map)
-                       {
-                           std::vector<double> values;
-                           values.reserve (beats.size());
-
-                           for (const auto beat : beats)
-                               values.push_back (map.getTempoAt (beat.inBeats()));
-
-                           return values;
-                       });
 }
 
 int addTempoChange (Song& song, BeatPosition beat, std::optional<double> bpm)

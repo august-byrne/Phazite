@@ -129,6 +129,20 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **Whatever listens to a song listens to its values** (`SongValues::Listener`): a function for each area, told once for
   each change of its value, which only marks what changed and reads the song at a later moment, as during an Undo the
   step's other areas may not be back yet.
+- **The time line's editors paint from what they keep** (the playlist, the piano roll and the audio clip editor, with their
+  rulers, lanes and strips). Each keeps copies of what it shows of the song: the tracks' rows and clips, the sections, the
+  chords and keys, the automation lanes' points, the clips' waveforms' stretches, the song's tempo map as a value
+  (`SongTempoMap.h`) and the loop with punch (`SongChanges::loop`). It reads them again as it is told of a change
+  (`ProjectContext::Listener::songChanged()`, by the groups and IDs that change what it shows) and as another project opens,
+  and copies of the selection as the selection tells of a change; and after an edit it makes itself with the mouse or a key
+  (a drag, a click, a field) it reads at once what that edit changed of them, so that the frame it made the edit in shows
+  it, before the change is told. (The tracks selected show in the rows, the headers and the clips together, as the
+  selection tells of them; a menu's item runs as a message of its own, and its change is told by the next.) Its `paint()`
+  reads those copies. What it reads lazily instead, kept by the song's version (the piano roll's
+  notes, its ghost notes, its controller lane's values and the lanes its clips hold, which its tools find their own edits
+  among before it hears of them), is read again where it is used next once the version differs, and held over changes
+  that alter nothing it shows by one rule (`TimelineEditor::keepIfReadSince()`, with the version the changes ended at,
+  `SongChanges::version`). A change of the loop alone moves no version: nothing kept by it depends on the loop.
 
 `tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, window modules
 and classes below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the

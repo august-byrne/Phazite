@@ -898,9 +898,20 @@ void setTrackClipOrder (Song& song, TrackID track, const std::vector<ClipID>& or
         values->setTrackClipOrder (song, track, immer::flex_vector<ClipID> (order.begin(), order.end()));
 }
 
+namespace
+{
+    thread_local std::uint64_t clipsEndWalks = 0; // countClipsEndWalks(): each thread its own count
+} // namespace
+
+std::uint64_t countClipsEndWalks() noexcept
+{
+    return clipsEndWalks;
+}
+
 BeatPosition getClipsEnd (const Song& song)
 {
     // Every clip, whatever its track: a MIDI clip's place, an audio clip's range worked out.
+    ++clipsEndWalks;
     BeatPosition end;
 
     for (const auto& entry : getSongClips (song).clips)

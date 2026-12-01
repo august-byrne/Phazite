@@ -8,15 +8,18 @@
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/Outlines.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/TimelineModel.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Outlines.h"
+#include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Selection.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
+#include "model/chords/ChordModel.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
@@ -25,6 +28,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/RecordingModel.h"
+#include "model/transport/TempoModel.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/Metronome.h"
 #include "model/transport/internal/Playback.h"
@@ -489,6 +493,174 @@ TEST_CASE (
     const auto thirdRowTop =
         screen.playlist.getLocalPoint (screen.lanes, juce::Point<int> (0, screen.heightOf (0) + screen.heightOf (1))).y;
     CHECK (countChanged (withClip, selected, { 0, thirdRowTop, lanes.getX(), screen.heightOf (2) }) > 0);
+}
+
+TEST_CASE ("The playlist paints its sections, its chords and its automation as the song has them, after a change and after its Undo")
+{
+    // What the time bar's strip and the lanes, the chord lane and an automation lane paint is what they keep of the song,
+    // which hearing of its changes reads again.
+    PlaylistScreen screen;
+    auto& song = screen.getSong();
+    phazite::SectionID section;
+
+    {
+        const phazite::UndoStep step (song, "Sections");
+        section = phazite::insertSection (song, beats (0.0), { .name = "Verse", .length = phazite::BeatDuration::fromBeats (8.0) });
+    }
+
+    {
+        const phazite::UndoStep step (song, "Tempo");
+        phazite::addTempoChange (song, beats (16.0), 140.0); // the tempo lane shows
+    }
+
+    phazite::addLaneChord (screen.context, { beats (0.0), beats (4.0) }, { 1, 0, phazite::ChordType::major, 0 });
+    const auto volume = phazite::getVolume (screen.context, screen.tracks[0]).getRef();
+    phazite::showAutomationLane (screen.context, volume);
+    phazite::addAutomationPoint (screen.context, volume, { beats (0.0), 0.2f });
+    phazite::addAutomationPoint (screen.context, volume, { beats (8.0), 0.8f });
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (section.isValid());
+
+    const auto paint = [&screen] { return screen.window.paintEverything (juce::SoftwareImageType()); };
+    const auto before = paint();
+    const auto whole = before.getBounds();
+
+    SUBCASE ("a section renamed")
+    {
+        phazite::renameSection (screen.context, section, "Chorus");
+    }
+
+    SUBCASE ("a section recoloured")
+    {
+        phazite::setSectionColour (screen.context, section, juce::Colour (0xff20c060));
+    }
+
+    SUBCASE ("a chord added")
+    {
+        phazite::addLaneChord (screen.context, { beats (4.0), beats (8.0) }, { 5, 0, phazite::ChordType::major, 0 });
+    }
+
+    SUBCASE ("a point moved")
+    {
+        phazite::moveAutomationPoints (screen.context, volume, { 1 }, phazite::BeatDuration(), -0.5f);
+    }
+
+    SUBCASE ("the time signature: the ruler's bars and the grid")
+    {
+        const phazite::UndoStep step (song, "Time Signature");
+        phazite::setTimeSignature (song, { 3, 4 });
+    }
+
+    SUBCASE ("a tempo: the tempo lane's line")
+    {
+        phazite::setTempoChangeBpm (screen.context, 1, 90.0);
+    }
+
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (before, paint(), whole) > 0);
+    phazite::undo (song);
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (before, paint(), whole) == 0);
+}
+
+TEST_CASE ("The playlist paints the tracks, the sections and the time range selected as the selection told it last")
+{
+    PlaylistScreen screen;
+    auto& song = screen.getSong();
+    phazite::SectionID section;
+
+    {
+        const phazite::UndoStep step (song, "Sections");
+        section = phazite::insertSection (song, beats (0.0), { .name = "Verse", .length = phazite::BeatDuration::fromBeats (8.0) });
+    }
+
+    phazite::test::dispatchPendingMessages();
+    const auto paint = [&screen] { return screen.window.paintEverything (juce::SoftwareImageType()); };
+    const auto before = paint();
+
+    SUBCASE ("a track")
+    {
+        screen.selection.selectOnly (screen.tracks[1]);
+    }
+
+    SUBCASE ("a section")
+    {
+        screen.selection.selectOnly (section);
+    }
+
+    SUBCASE ("a time range")
+    {
+        screen.range.set ({ beats (2.0), beats (6.0) }, { screen.tracks[0], screen.tracks[2] });
+    }
+
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (before, paint(), before.getBounds()) > 0);
+    screen.selection.deselectAll();
+    screen.range.clear();
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (before, paint(), before.getBounds()) == 0);
+}
+
+TEST_CASE ("The ruler paints the loop and punch as they are told: changed elsewhere, while hidden too, and its own at once")
+{
+    PlaylistScreen screen;
+    const auto paint = [&screen] { return screen.window.paintEverything (juce::SoftwareImageType()); };
+    const auto before = paint();
+
+    // Elsewhere (the transport's keys, another editor), while the window that holds the editor is hidden: told as the song's
+    // changes are, and shown as the window shows again, with no look of the editor's own between.
+    screen.window.setVisible (false);
+    phazite::loopRange (screen.context, { beats (4.0), beats (12.0) });
+    phazite::test::dispatchPendingMessages();
+    screen.window.setVisible (true);
+    const auto looped = paint();
+    CHECK (countChanged (before, looped, before.getBounds()) > 0);
+
+    // Punch, which shows the loop red: told the same way.
+    phazite::setPunchOn (screen.context, true);
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (looped, paint(), before.getBounds()) > 0);
+    phazite::setPunchOn (screen.context, false);
+    phazite::test::dispatchPendingMessages();
+
+    // The ruler's own: a click in its loop's lane turns looping off, shown at once.
+    auto* ruler = phazite::test::findComponentWithTitle (screen.playlist, "Timeline");
+    REQUIRE (ruler != nullptr);
+    phazite::test::Mouse mouse (*ruler);
+    mouse.press ({ ruler->getWidth() / 2, 2 });
+    mouse.release();
+    CHECK_FALSE (phazite::getLoop (screen.context).has_value());
+
+    // The pointer away from the loop's lane, which washes under it.
+    mouse.moveTo ({ ruler->getWidth() / 2, ruler->getHeight() + 300 });
+    CHECK (countChanged (before, paint(), before.getBounds()) == 0);
+}
+
+TEST_CASE ("A clip shown again as it was keeps its picture and reads nothing again, unless told that what it holds changed")
+{
+    PlaylistScreen screen;
+    const auto clip = screen.addClip (0, 0.0, 4.0);
+    phazite::addNote (screen.context, clip, 60, beats (1.0), phazite::BeatDuration::fromBeats (1.0), 100);
+    phazite::ui::ClipComponent component (screen.context, clip);
+    phazite::test::TestWindow window { component, 200, 40 };
+    const auto info = phazite::getClip (screen.context, clip);
+    REQUIRE (info.has_value());
+    component.showClip (*info);
+    component.showLook (juce::Colour (0xff3080e0), false);
+    const auto before = window.paintEverything (juce::SoftwareImageType());
+
+    // A note added in the song: the clip as it was, what it holds the same as far as it is told, paints nothing again and
+    // shows the notes it read before.
+    phazite::addNote (screen.context, clip, 72, beats (2.5), phazite::BeatDuration::fromBeats (1.0), 100);
+    window.takeRepaintedArea();
+    component.showClip (*info, false);
+    CHECK (window.takeRepaintedArea().isEmpty());
+    CHECK (countChanged (before, window.paintEverything (juce::SoftwareImageType()), before.getBounds()) == 0);
+
+    // Told what it holds changed: it reads the note.
+    component.showClip (*info);
+    CHECK_FALSE (window.takeRepaintedArea().isEmpty());
+    CHECK (countChanged (before, window.paintEverything (juce::SoftwareImageType()), before.getBounds()) > 0);
 }
 
 TEST_CASE ("A track's header shows how loud the track plays now in a narrow bar along its right edge, as tall as its row")
@@ -3628,7 +3800,8 @@ TEST_CASE ("The playlist asks for the song's whole extent only once the song has
 
     CHECK (playlist.getContentAsks() == asks);
 
-    // A clip far past the song's end: the next tick asks once, and the scroll bar reaches past it.
+    // A clip far past the song's end: the next tick once the playlist is told of it asks once, and the scroll bar reaches past
+    // it; a tick before it is told asks nothing (it would ask what the telling might find unchanged, by the timer's timing).
     const auto scrollsTo = [&playlist]
     {
         auto most = 0.0;
@@ -3643,6 +3816,9 @@ TEST_CASE ("The playlist asks for the song's whole extent only once the song has
     REQUIRE (scrollsTo() < 1000.0);
     screen.addClip (0, 1000.0, 4.0);
     playlist.tickNow();
+    CHECK (playlist.getContentAsks() == asks);
+    phazite::test::dispatchPendingMessages();
+    playlist.tickNow();
     CHECK (playlist.getContentAsks() == asks + 1);
     CHECK (scrollsTo() > 1004.0);
 
@@ -3650,4 +3826,57 @@ TEST_CASE ("The playlist asks for the song's whole extent only once the song has
         playlist.tickNow();
 
     CHECK (playlist.getContentAsks() == asks + 1);
+}
+
+TEST_CASE ("A section moved by its strip shows where it went in the frame its drag ends, before the playlist hears of the move")
+{
+    PlaylistScreen screen;
+    auto& song = screen.getSong();
+
+    {
+        const phazite::UndoStep step (song, "Sections");
+        phazite::insertSection (song, beats (0.0), { .name = "A", .length = phazite::BeatDuration::fromBeats (8.0) });
+        phazite::insertSection (song, beats (8.0), { .name = "B", .length = phazite::BeatDuration::fromBeats (8.0) });
+    }
+
+    phazite::test::dispatchPendingMessages();
+    auto* strip = phazite::test::findAll<phazite::ui::SectionsStrip> (screen.playlist).getFirst();
+    REQUIRE (strip != nullptr);
+    const auto xOf = [&screen] (double beat) { return juce::roundToInt (screen.playlist.getView().beatToX (beats (beat))); };
+
+    // A dragged to after B; no message delivered between the release and the paint.
+    phazite::test::Mouse mouse (*strip);
+    mouse.press ({ xOf (3.0), strip->getHeight() / 2 });
+    mouse.dragTo ({ xOf (10.0), strip->getHeight() / 2 });
+    mouse.dragTo ({ xOf (15.5), strip->getHeight() / 2 });
+    mouse.release();
+    REQUIRE (phazite::getSongSections (screen.context).front().name == juce::String ("B"));
+    const auto shown = screen.window.paintEverything (juce::SoftwareImageType());
+
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (shown, screen.window.paintEverything (juce::SoftwareImageType()), shown.getBounds()) == 0);
+}
+
+TEST_CASE ("A section clicked clears the time range selected in the frame of the click, before the range tells of it")
+{
+    PlaylistScreen screen;
+    auto& song = screen.getSong();
+
+    {
+        const phazite::UndoStep step (song, "Sections");
+        phazite::insertSection (song, beats (0.0), { .name = "A", .length = phazite::BeatDuration::fromBeats (8.0) });
+    }
+
+    screen.range.set ({ beats (2.0), beats (6.0) }, { screen.tracks[0], screen.tracks[1] });
+    phazite::test::dispatchPendingMessages();
+    auto* strip = phazite::test::findAll<phazite::ui::SectionsStrip> (screen.playlist).getFirst();
+    REQUIRE (strip != nullptr);
+
+    phazite::test::Mouse mouse (*strip);
+    mouse.click ({ juce::roundToInt (screen.playlist.getView().beatToX (beats (3.0))), strip->getHeight() / 2 });
+    REQUIRE (screen.range.isEmpty());
+    const auto shown = screen.window.paintEverything (juce::SoftwareImageType()); // no message delivered since
+
+    phazite::test::dispatchPendingMessages();
+    CHECK (countChanged (shown, screen.window.paintEverything (juce::SoftwareImageType()), shown.getBounds()) == 0);
 }

@@ -754,3 +754,76 @@ TEST_CASE ("A controller lane draws at most one step for each pixel column, howe
     CHECK (apart[1].highest == 30);
     CHECK (apart[1].dot);
 }
+
+namespace
+{
+// How many pixels differ between two pictures of the same component.
+int countDiffering (const juce::Image& a, const juce::Image& b)
+{
+    auto differing = 0;
+
+    for (int y = 0; y < std::min (a.getHeight(), b.getHeight()); ++y)
+        for (int x = 0; x < std::min (a.getWidth(), b.getWidth()); ++x)
+            differing += a.getPixelAt (x, y) != b.getPixelAt (x, y) ? 1 : 0;
+
+    return differing;
+}
+} // namespace
+
+TEST_CASE ("The controller lane paints its clip's values as they are after two changes heard before a paint, the second elsewhere")
+{
+    // The song's changes are often told twice before the window paints (posted messages run before a paint): the lane's values
+    // changed by the first are read again at the paint, whatever the second, which changed a clip not shown.
+    LaneScreen screen;
+    screen.add (1.0, 100);
+    const auto other = phazite::insertMidiClip (screen.getSong(), screen.tracks[0], { beatAt (16.0), beatAt (24.0) }, nullptr);
+    REQUIRE (other.isValid());
+    phazite::test::dispatchPendingMessages();
+
+    auto& lane = *screen.lane;
+    const auto paint = [&lane] { return lane.createComponentSnapshot (lane.getLocalBounds(), true); };
+    paint();
+
+    screen.add (3.0, 20); // told
+    phazite::addNote (screen.context, other, 60, beatAt (17.0), phazite::BeatDuration::fromBeats (1.0), 100);
+    phazite::test::dispatchPendingMessages(); // told
+    const auto painted = paint();
+
+    // As a lane that reads them afresh paints them.
+    screen.pianoRoll.showLane (std::nullopt);
+    screen.pianoRoll.showLane (pedal);
+    CHECK (countDiffering (painted, paint()) == 0);
+}
+
+TEST_CASE ("The lane's chooser names the lanes its clips hold as they are when a drag ends, whatever was told during it")
+{
+    // During a drag in the notes the chooser waits for the drag's end to read what the clips hold; what the drag's steps and
+    // another change of its clip told meanwhile is read then, whatever a change of a clip not shown told after them.
+    PianoRollScreen screen;
+    const auto note = screen.addNote (1.0);
+    const auto other = phazite::insertMidiClip (screen.getSong(), screen.tracks[0], { beatAt (16.0), beatAt (24.0) }, nullptr);
+    REQUIRE (other.isValid());
+    phazite::test::dispatchPendingMessages();
+
+    const auto chooserTooltip = [&screen]
+    {
+        auto* chooser = dynamic_cast<juce::TextButton*> (phazite::test::findComponentWithTitle (screen.pianoRoll, "Lane: Velocity"));
+        REQUIRE (chooser != nullptr);
+        return chooser->getTooltip();
+    };
+
+    REQUIRE_FALSE (chooserTooltip().contains ("Mod Wheel"));
+
+    Mouse mouse (*screen.notes);
+    mouse.press (screen.middleOf (note));
+    mouse.dragTo (screen.at (2.5).withY (screen.middleOf (note).y));
+    phazite::test::dispatchPendingMessages();
+    phazite::addControl (screen.getSong(), screen.clip, beatAt (2.0), ControlKind::controller, 1, 64, 1);
+    phazite::test::dispatchPendingMessages();
+    phazite::addNote (screen.context, other, 60, beatAt (17.0), phazite::BeatDuration::fromBeats (1.0), 100);
+    phazite::test::dispatchPendingMessages();
+    mouse.release();
+    phazite::test::dispatchPendingMessages();
+
+    CHECK (chooserTooltip().contains ("Mod Wheel (CC 1)"));
+}

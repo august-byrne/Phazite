@@ -17,6 +17,8 @@ void PianoRoll::NoteGrid::mouseMove (const juce::MouseEvent& e)
 
 void PianoRoll::NoteGrid::mouseDown (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { roll.readShownAfterOwnEdit(); } }; // what its edit changed of what shows, at once
+
     gesture = nullptr;
     rubberBand = {};
 
@@ -574,6 +576,8 @@ void PianoRoll::NoteGrid::dragNotes (const juce::MouseEvent& e)
 
 void PianoRoll::NoteGrid::mouseDrag (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { roll.readShownAfterOwnEdit(); } }; // what its edit changed of what shows, at once
+
     if (gesture == nullptr)
         return;
 
@@ -666,6 +670,8 @@ juce::String PianoRoll::NoteGrid::describeDrag() const
 
 void PianoRoll::NoteGrid::mouseUp (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { roll.readShownAfterOwnEdit(); } }; // what its edit changed of what shows, at once
+
     roll.stopAudition();
     roll.setDragReadout ({});
 
@@ -804,6 +810,8 @@ void PianoRoll::NoteGrid::cancelDrag()
 
 void PianoRoll::NoteGrid::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    const juce::ScopeGuard readAfter { [this] { roll.readShownAfterOwnEdit(); } }; // what its edit changed of what shows, at once
+
     // A double right-click on a ghost note edits its clip, as in FL Studio.
     if (e.mods.isPopupMenu())
         if (const auto clip = getGhostClipAt (e.position); clip.isValid())

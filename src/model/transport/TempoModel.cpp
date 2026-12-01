@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TempoModel.h"
+#include "SongTempoMap.h"
 #include "internal/Tempo.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
@@ -21,19 +22,19 @@ bool hasTempoChanges (const ProjectContext& context)
 double getTempoAt (const ProjectContext& context, BeatPosition beat)
 {
     const auto* song = findSong (context);
-    return song != nullptr ? getTempoAt (*song, beat) : 120.0;
+    return song != nullptr ? getSongTempoMap (*song).getTempoAt (beat) : 120.0;
 }
 
 std::vector<double> getTempoValues (const ProjectContext& context, BeatRange range, int count)
 {
     const auto* song = findSong (context);
-    return song != nullptr ? getTempoValues (*song, range, count) : std::vector<double>();
+    return song != nullptr ? getSongTempoMap (*song).getTempoValues (range, count) : std::vector<double>();
 }
 
 std::vector<double> getTempoValues (const ProjectContext& context, const std::vector<BeatPosition>& beats)
 {
     const auto* song = findSong (context);
-    return song != nullptr ? getTempoValues (*song, beats) : std::vector<double>();
+    return song != nullptr ? getSongTempoMap (*song).getTempoValues (beats) : std::vector<double>();
 }
 
 int addTempoChange (ProjectContext& context, BeatPosition beat, std::optional<double> bpm)

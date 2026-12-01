@@ -355,6 +355,16 @@ struct PianoRoll::ControlLaneView : public juce::Component
         return ! (drag == Drag::draw && songVersion == songVersionDrawn);
     }
 
+    // A change of the song heard that alters nothing it draws (PianoRoll::keepWhatWasRead()): what it read holds at the version
+    // now by the editors' one rule for it (TimelineEditor::keepIfReadSince()).
+    void keepDrawn (int heardBefore, int songVersion) noexcept
+    {
+        songVersionHeard = songVersion;
+
+        if (drawn.has_value())
+            keepIfReadSince (drawn->songVersion, heardBefore, songVersion);
+    }
+
     // The rows its values span, from the highest to none: from the first under the line that sizes the lane, which takes the
     // pointer over its top rows (PianoRoll.cpp: velocityEdgeHeight), so that a click there gives the highest, to two above its
     // foot.

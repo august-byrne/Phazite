@@ -89,6 +89,10 @@ public:
     static std::uint64_t getPointComparisons() noexcept;
     static void countPointComparisons (std::uint64_t) noexcept;
 
+    // How many times it has told of a change (as it tells its listeners, a message later): what keeps something of it can
+    // tell whether it changed since, at once.
+    std::uint64_t getChangeCount() const noexcept { return changes; }
+
     // The same for notes: how many times a note was compared with the notes chosen as notes are selected.
     static std::uint64_t getNoteComparisons() noexcept;
 
@@ -136,7 +140,13 @@ private:
     bool holdsDevices() const;
     void clearItems();          // tracks, clips, devices and sections, without telling
     bool clearNotesAndPoints(); // without telling; whether there were any
-    void changed() { sendChangeMessage(); }
+    void changed()
+    {
+        ++changes;
+        sendChangeMessage();
+    }
+
+    std::uint64_t changes = 0; // getChangeCount()
 
     template <typename ID>
     std::vector<ID> getIDs (Kind kind) const

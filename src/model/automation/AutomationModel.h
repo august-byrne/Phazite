@@ -89,6 +89,10 @@ std::vector<AutomationPoint> getAutomationPoints (const ProjectContext&, const P
 std::vector<float> getAutomationPositions (const ProjectContext&, const ParameterRef&, BeatRange, int numValues);
 std::vector<float> getAutomationPositions (const ProjectContext&, const ParameterRef&, const std::vector<BeatPosition>&);
 
+// The same of points (getAutomationPoints()) a view keeps, as the engine would play a curve of them: what a lane draws from
+// its copy of them, reading nothing of the song.
+std::vector<float> getAutomationPositions (const std::vector<AutomationPoint>&, const std::vector<BeatPosition>&);
+
 // Edits. Indices are points' places in time order. Positions are kept from 0 to 1, and beats at or after the song's start.
 
 // Adds a point, after any at the same beat, as "Add Automation Point". Returns its index.

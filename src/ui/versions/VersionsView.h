@@ -308,6 +308,9 @@ private:
     }
     void songChanged (const SongChanges& changed) override
     {
+        if (changed.isLoopAlone())
+            return; // the loop changes no step of the song's history, nor anything else it shows
+
         if (! isInSight (*this))
         {
             stale = true;

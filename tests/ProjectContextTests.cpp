@@ -8,6 +8,7 @@
 #include "devices/dynamics/Compressor.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/reverb/Reverb.h"
+#include "model/arrangement/TimelineModel.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -28,6 +29,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/RecordingModel.h"
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 
@@ -873,4 +875,141 @@ TEST_CASE ("Views hear a note edit, its Undo and its Redo as a change of its cli
 
     setSong (context, nullptr);
     context.removeListener (&view);
+}
+
+TEST_CASE ("Changes told carry the song's version they ended at, whatever a view told before them changed meanwhile")
+{
+    // A view keeps what it read by the song's version (ui/timeline/TimelineEditor.h: keepIfReadSince()): told of changes, it
+    // takes their own version, not the song's as its turn comes, which a view told before it may have moved on.
+    struct View : phazite::ProjectContext::Listener
+    {
+        explicit View (std::function<void()> whenTold = {})
+            : told (std::move (whenTold))
+        {
+        }
+
+        void projectChanged() override {}
+
+        void songChanged (const phazite::SongChanges& changes) override
+        {
+            heard.push_back (changes);
+
+            if (told != nullptr)
+                std::exchange (told, nullptr)();
+        }
+
+        std::function<void()> told;
+        std::vector<phazite::SongChanges> heard;
+    };
+
+    auto song = phazite::createSong();
+    const auto track = phazite::getTrackIDs (*song).front();
+    phazite::ProjectContext context (phazite::test::getEngineContext());
+    setSong (context, song.get());
+
+    // The first view renames the track as it is told, once; the second is told after it.
+    View first ([&song, track] { phazite::renameTrack (*song, track, "Renamed"); });
+    View second;
+    context.addListener (&first);
+    context.addListener (&second);
+
+    const auto clip = phazite::insertMidiClip (*song, track, { phazite::test::at (0.0), phazite::test::at (4.0) }, nullptr);
+    REQUIRE (clip.isValid());
+    const auto afterClip = context.getSongVersion();
+    phazite::test::dispatchPendingMessages();
+
+    REQUIRE (second.heard.size() == 2);
+    CHECK (second.heard[0].clips);
+    CHECK (second.heard[0].version == afterClip); // not the version after the rename, which came meanwhile
+    CHECK (context.getSongVersion() > afterClip);
+    CHECK (second.heard[1].tracks); // the rename, told after
+    CHECK (second.heard[1].version == context.getSongVersion());
+    CHECK (first.heard[0].version == second.heard[0].version);
+
+    context.removeListener (&second);
+    context.removeListener (&first);
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("Views hear the loop as it plays change: on, off, moved, punched into, and the song's end it follows")
+{
+    struct View : phazite::ProjectContext::Listener
+    {
+        void projectChanged() override {}
+        void songChanged (const phazite::SongChanges& changes) override { heard.push_back (changes); }
+
+        std::vector<phazite::SongChanges> heard;
+    };
+
+    auto song = phazite::createSong();
+    const auto track = phazite::getTrackIDs (*song).front();
+    phazite::ProjectContext context (phazite::test::getEngineContext());
+    setSong (context, song.get());
+    View view;
+    context.addListener (&view);
+
+    const auto heardLoop = [&view]
+    {
+        phazite::test::dispatchPendingMessages();
+        auto loop = false;
+
+        for (const auto& changes : std::exchange (view.heard, {}))
+            loop = loop || changes.loop;
+
+        return loop;
+    };
+
+    phazite::loopRange (context, { phazite::test::at (4.0), phazite::test::at (12.0) });
+    CHECK (heardLoop());
+    phazite::setPunchOn (context, true);
+    CHECK (heardLoop());
+    phazite::loopRange (context, { phazite::test::at (8.0), phazite::test::at (12.0) });
+    CHECK (heardLoop());
+    phazite::toggleLoop (context);
+    CHECK (heardLoop());
+
+    // Where playback starts is the song's own too, and no change of the loop: nothing told at all.
+    phazite::setPlayStart (context, phazite::test::at (3.0));
+    phazite::test::dispatchPendingMessages();
+    CHECK (view.heard.empty());
+
+    // Looping the whole song, a clip that makes it longer moves the loop's end.
+    phazite::loopSong (context);
+    CHECK (heardLoop());
+    phazite::insertMidiClip (*song, track, { phazite::test::at (40.0), phazite::test::at (44.0) }, nullptr);
+    CHECK (heardLoop());
+
+    // The loop alone moves no version of the song: nothing a view keeps by the version depends on it, which stays the view's.
+    const auto before = context.getSongVersion();
+    phazite::loopRange (context, { phazite::test::at (16.0), phazite::test::at (20.0) });
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (view.heard.size() == 1);
+    CHECK (view.heard[0].isLoopAlone());
+    CHECK (view.heard[0].version == before);
+    CHECK (context.getSongVersion() == before);
+
+    context.removeListener (&view);
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("Each group of the song's changes, set alone, is a change told, and the loop's alone is the loop alone")
+{
+    // Every member named, so that one added to SongChanges fails to compile here until it is named; each group is then set
+    // alone below, so that any() and isLoopAlone() must name it.
+    phazite::SongChanges changes;
+    [[maybe_unused]] auto& [tracks, devices, clips, automation, modulation, sections, chords, tempo, view, notes, midiLinks, loop, version,
+                            changedClips, clipTracks, deviceChannels, changedTracks, changedCurves, changedModulators, modulatorChannels,
+                            changedSections] = changes;
+    CHECK_FALSE (changes.any());
+
+    for (auto* group :
+         { &tracks, &devices, &clips, &automation, &modulation, &sections, &chords, &tempo, &view, &notes, &midiLinks, &loop })
+    {
+        *group = true;
+        CHECK (changes.any());
+        CHECK (changes.isLoopAlone() == (group == &loop));
+        *group = false;
+    }
+
+    CHECK_FALSE (changes.any());
 }

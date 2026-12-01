@@ -251,7 +251,8 @@ void PianoRoll::NoteGrid::paint (juce::Graphics& g)
         g.drawFittedText (hint, shown.withZeroOrigin().toNearestInt().reduced (Space::xl), juce::Justification::centred, 2);
     };
 
-    if (! roll.getTrack().isValid())
+    // What it shows of the song besides the notes, as the piano roll read it last (PianoRoll::ShownSong).
+    if (! roll.shownSong.track.isValid())
     {
         paintHint (noClipsHint);
         return;
@@ -264,9 +265,9 @@ void PianoRoll::NoteGrid::paint (juce::Graphics& g)
 
     // Where the clips are: a line in the clip's color at each end, and a tint between.
     const auto& timeline = roll.getView();
-    const auto shown = roll.getShownClips();
+    const auto& clipsShown = roll.shownSong.clips;
 
-    for (const auto& clip : shown)
+    for (const auto& clip : clipsShown)
     {
         const auto left = timeline.beatToColumn (clip.range.getStart());
         const auto right = timeline.beatToColumn (clip.range.getEnd());
@@ -280,7 +281,7 @@ void PianoRoll::NoteGrid::paint (juce::Graphics& g)
     paintGridLines (g, roll, area);
 
     // A track without clips yet: the first note drawn starts one.
-    if (shown.empty())
+    if (clipsShown.empty())
         paintHint (emptyTrackHint);
 
     // Other tracks' notes, faintly.
@@ -324,7 +325,7 @@ void PianoRoll::NoteGrid::paintRows (juce::Graphics& g, juce::Rectangle<int> are
     // Rows outside the track's key are darker; without a key, those of the black keys, as on a piano. In drum mode
     // the rows alternate.
     const auto& p = getPalette (*this);
-    const auto key = roll.getKey().value_or (Key { 0, Scale::major }); // C major has the white keys
+    const auto key = roll.shownSong.key.value_or (Key { 0, Scale::major }); // C major has the white keys
     const auto height = roll.getRowHeight();
     const auto first = std::max (0, roll.getRowAt (area.getY()));
     const auto last = roll.getRowAt (area.getBottom() - 1) >= 0 ? roll.getRowAt (area.getBottom() - 1) : roll.getNumRows() - 1;
@@ -356,7 +357,7 @@ void PianoRoll::NoteGrid::paintChordTones (juce::Graphics& g, juce::Rectangle<in
     const auto last = roll.getRowAt (area.getBottom() - 1) >= 0 ? roll.getRowAt (area.getBottom() - 1) : roll.getNumRows() - 1;
     g.setColour (p.accent.withAlpha (ChordTint::pianoRollRows));
 
-    for (const auto& chord : getLaneChords (roll.context))
+    for (const auto& chord : roll.shownSong.chords)
     {
         const auto left = std::max (area.getX(), timeline.beatToColumn (chord.range.getStart()));
         const auto right = std::min (area.getRight(), timeline.beatToColumn (chord.range.getEnd()));

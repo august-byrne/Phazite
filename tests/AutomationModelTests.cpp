@@ -319,6 +319,34 @@ TEST_CASE ("Show Automation expands the selected tracks' lanes, or collapses the
     CHECK_FALSE (phazite::getTrackRow (context, a)->collapsed);
 }
 
+TEST_CASE ("The positions of a copy of a curve's points are the song's curve's, to the bit, reading nothing of the song")
+{
+    // What a lane draws from the points it keeps (AutomationModel.h) is what the song's curve plays: bent lines, a hold and a
+    // jump, before the first point and after the last.
+    Song song;
+    auto& context = song.context;
+    const auto makeup = song.makeup();
+    phazite::addAutomationPoint (context, makeup, { beats (1), 0.1f, 0.3f });
+    phazite::addAutomationPoint (context, makeup, { beats (4), 0.9f, -0.4f });
+    phazite::addAutomationPoint (context, makeup, { beats (6), 0.4f, 1.0f });
+    phazite::addAutomationPoint (context, makeup, { beats (9), 0.7f });
+
+    std::vector<phazite::BeatPosition> at;
+
+    for (int i = 0; i <= 44; ++i)
+        at.push_back (beats (i / 4.0));
+
+    const auto fromSong = phazite::getAutomationPositions (context, makeup, at);
+    const auto fromCopy = phazite::getAutomationPositions (phazite::getAutomationPoints (context, makeup), at);
+    REQUIRE (fromSong.size() == at.size());
+    REQUIRE (fromCopy.size() == at.size());
+
+    for (size_t i = 0; i < at.size(); ++i)
+        CHECK (juce::exactlyEqual (fromSong[i], fromCopy[i]));
+
+    CHECK (phazite::getAutomationPositions (std::vector<phazite::AutomationPoint>(), at).empty());
+}
+
 TEST_CASE ("Points are added, moved, bent, deleted and drawn in beats, each edit one named undo step")
 {
     Song song;

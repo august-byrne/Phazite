@@ -464,10 +464,11 @@ void Playlist::updateVerticalScrollBar()
 }
 
 //==============================================================================
-void Playlist::rebuildClips()
+void Playlist::rebuildClips (bool whatClipsHoldChanged)
 {
-    // The clips on the rows as they are now. The components of those still there show them as they are now; those of clips
-    // that went go, and so do their waveforms. layOutClips() makes the components of clips that come into view.
+    // The clips on the rows as they are now. The components of those still there show them as they are now (one whose clip
+    // and what it holds are as they were keeps its picture); those of clips that went go, and so do their waveforms.
+    // layOutClips() makes the components of clips that come into view.
     shownClips.clear();
     shownSubRows.clear();
     clipIndex.clear();
@@ -495,7 +496,7 @@ void Playlist::rebuildClips()
     std::erase_if (waveforms, [this] (const auto& entry) { return ! clipIndex.contains (entry.first); });
 
     for (const auto& [id, component] : clipComponents)
-        component->showClip (shownClips[clipIndex.at (id)]);
+        component->showClip (shownClips[clipIndex.at (id)], whatClipsHoldChanged);
 }
 
 void Playlist::showChangedClips (const SongChanges& changes)

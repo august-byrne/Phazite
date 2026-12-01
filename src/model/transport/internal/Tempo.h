@@ -21,6 +21,7 @@
 namespace phazite
 {
 class CommandRegistry;
+class SongTempoMap; // model/transport/SongTempoMap.h
 
 //==============================================================================
 // The song's tempo map as a value (model/base/internal/TempoMapValue.h), what the readers below read it from: each kind by
@@ -32,6 +33,10 @@ const TempoMapValue& getTempoMapValue (const Song&);
 std::vector<TempoChange> getTempoChanges (const Song&);
 std::vector<TimeSignatureChange> getTimeSignatureChanges (const Song&);
 Bars getBars (const Song&);
+Bars getBars (const TempoMapValue&);
+
+// The song's tempo map as a value a view keeps (model/transport/SongTempoMap.h), sharing the song's value of it.
+SongTempoMap getSongTempoMap (const Song&);
 
 // The song's tempo map as Phazite's engine plays it (engine/core/TempoMap.h), at a sample rate: at one sample a second, its
 // beats in seconds, which audio clips, fades, recordings and renders count in. The song keeps the map made of its value for
@@ -71,11 +76,6 @@ void setTempoAt (Song&, BeatPosition, double bpm);
 
 // Whether the song has more than one tempo, which shows the tempo lane.
 bool hasTempoChanges (const Song&);
-
-// The tempo at evenly spaced beats over a range, from its start to its end (at least two), or at each of some beats, as
-// the engine plays it.
-std::vector<double> getTempoValues (const Song&, BeatRange, int count);
-std::vector<double> getTempoValues (const Song&, const std::vector<BeatPosition>&);
 
 // A tempo from a beat, "Add Tempo Change": on the tempo's line there, so that nothing changes until it moves, unless a bpm
 // is given; its line to the next goes as the one it was on did (a step, unless it was on a ramp). A tempo already at that

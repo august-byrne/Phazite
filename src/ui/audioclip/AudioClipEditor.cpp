@@ -93,6 +93,10 @@ struct AudioClipEditor::Waveform : public juce::Component
                           ? editor.waveformMaker->makeWaveform (editor.context, editor.clip, [this] { repaint(); })
                           : nullptr;
         }
+        else if (drawing != nullptr)
+        {
+            drawing->readClip(); // the clip as it is now, which it paints from
+        }
 
         repaint();
     }
@@ -292,8 +296,7 @@ struct AudioClipEditor::Waveform : public juce::Component
         }
 
         const auto& shown = *editor.info;
-        const auto row = getTrackRow (editor.context, shown.clip.track);
-        const auto colour = row.has_value() ? row->colour : p.accent;
+        const auto colour = editor.trackColour.value_or (p.accent);
         const auto clipArea = getClipArea();
         const auto audioArea = getLocalBounds().reduced (0, Space::s);
 
@@ -763,14 +766,26 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     setUpField (pitchField, "Change Clip Pitch", [this] { changePitch(); });
     setUpField (fineField, "Change Clip Pitch", [this] { changePitch(); });
     setUpField (tempoField, "Change Clip Tempo", [this] { setClipTempo (context, clip, tempoField.getValue()); });
-    normalizeButton.onClick = [this] { normalizeClip (context, clip); };
+    normalizeButton.onClick = [this]
+    {
+        normalizeClip (context, clip);
+        refresh();
+    };
 
     reverseButton.setTitle ("Reverse");
     reverseButton.setClickingTogglesState (true);
-    reverseButton.onClick = [this] { setClipReversed (context, clip, reverseButton.getToggleState()); };
+    reverseButton.onClick = [this]
+    {
+        setClipReversed (context, clip, reverseButton.getToggleState());
+        refresh();
+    };
     followButton.setTitle ("Follow tempo");
     followButton.setClickingTogglesState (true);
-    followButton.onClick = [this] { setClipFollowsTempo (context, clip, followButton.getToggleState()); };
+    followButton.onClick = [this]
+    {
+        setClipFollowsTempo (context, clip, followButton.getToggleState());
+        refresh();
+    };
 
     for (auto [label, text] : { std::pair { &gainLabel, "Gain" }, std::pair { &pitchLabel, "Pitch" }, std::pair { &fineLabel, "Fine" },
                                 std::pair { &tempoLabel, "Tempo" } })
@@ -806,7 +821,11 @@ void AudioClipEditor::setUpField (NumberField& field, const juce::String& undoNa
     field.updateText();
     field.onDragStart = [this, undoName] { fieldDrag = std::make_unique<SongGesture> (context, undoName); };
     field.onDragEnd = [this] { fieldDrag = nullptr; };
-    field.onValueChange = std::move (change);
+    field.onValueChange = [this, change = std::move (change)]
+    {
+        change();
+        refresh(); // its own edit, shown in this frame, before the song's changes are told
+    };
 
     // Escape during the drag: what it changed goes, leaving nothing to redo.
     field.onDragCancelled = [this]
@@ -844,8 +863,11 @@ bool AudioClipEditor::cancelDrag()
 
 void AudioClipEditor::songChanged (const SongChanges& changes)
 {
-    // The clip and its fades, where it is (a tempo change moves it), and its track's color.
-    if (changes.clips || changes.tempo || changes.tracks)
+    // The clip and its fades, where it is (a tempo change moves it), and its track's color. (The tempo map its view and grid
+    // are worked out of is taken already: TimeWatch, in TimelineEditor.cpp, is told first.) Read at the version the changes end
+    // at, or since, by its own edit (a field or a handle dragged reads the clip as it changes it, to show it in that frame), it
+    // shows them already: read once for each step of a drag, not twice.
+    if ((changes.clips || changes.tempo || changes.tracks) && readAt < changes.version)
         refresh();
 }
 
@@ -875,6 +897,10 @@ void AudioClipEditor::setClip (ClipID toShow)
 void AudioClipEditor::refresh()
 {
     info = clip.isValid() ? getAudioClip (context, clip) : std::nullopt;
+    readAt = context.getSongVersion();
+    ++reads;
+    const auto row = info.has_value() ? getTrackRow (context, info->clip.track) : std::nullopt;
+    trackColour = row.has_value() ? std::optional (row->colour) : std::nullopt;
     updateControls();
     fitView(); // wherever the clip and its audio are now in the song
 

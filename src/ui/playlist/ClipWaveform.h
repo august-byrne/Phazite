@@ -39,6 +39,14 @@ public:
     // Lets go of what it keeps of what it drew last, while nothing shows it (the playlist's clip left the view): it draws
     // it again when it next paints.
     virtual void forgetDrawing() {}
+
+    // Reads what it draws of the clip again, as the song holds it now (model/arrangement/AudioClipModel.h:
+    // getClipWaveformInfo()), which it paints from: what shows it calls this as it shows the clip and as the song changes
+    // what it draws of it (the clip itself, its file, its warp markers, its gain, the song's tempo where the clip plays its
+    // seconds); it reads it as it is made too. Returns whether it would draw otherwise than it drew last (the stretches of its
+    // file along the song, its gain, its file or the levels read of it), and true while it has drawn nothing: a picture of
+    // the clip keeps its waveform exactly while this is false.
+    virtual bool readClip() { return true; }
 };
 
 // What makes the waveforms of the open project's audio clips for a view, which it outlives. Each calls loaded() on the
