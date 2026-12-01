@@ -725,7 +725,8 @@ namespace
     {
         // The words of the name, and of the folders' names between the root and the file.
         const auto name = file.getFileNameWithoutExtension();
-        const auto& folder = getFolderWords (file.getParentDirectory(), root);
+        const auto parent = file.getParentDirectory();
+        const auto& folder = getFolderWords (parent, root);
         auto words = folder.words;
         words.add (joinTagWords (getTokens (name)));
 
