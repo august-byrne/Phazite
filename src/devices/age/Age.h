@@ -61,6 +61,7 @@
 #include "SurfaceNoise.h"
 #include "TapeWear.h"
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
 #include "devices/core/SampleTap.h"
@@ -226,7 +227,7 @@ private:
     // The wow: its depth and its rate, gliding, and how far it swings the delay (in samples at twice the rate), which
     // moves no faster than swingStep a sample, so that a deep wow turned up or a slow one sped up never swoops the pitch; where
     // the record is in its turn, as a turning pair (cos, sin); and the delay it set at the last sample.
-    float wowNow = 0.0f, rateNow = 0.5f;
+    OnePoleGlide<float> wowNow, rateNow { 0.5f };
     double swingNow = 0.0, swingStep = 0.01;
     double turnCos = 1.0, turnSin = 0.0, stepCos = 1.0, stepSin = 0.0, stepRate = -1.0;
     double lastDelay = 0.0;
@@ -246,9 +247,11 @@ private:
     dsp::Filter flutterFilter, tapeFlutterLow, tapeFlutterHigh;
     dsp::FilterCoefficients flutterShape, tapeFlutterLowShape, tapeFlutterHighShape;
     double tapeFlutterDelay = 0.0, tapeFlutterLeak = 1.0; // a flutter of a whole unit's depth, which its depth then scales
-    float flutterNow = 0.0f, flutterScale = 1.0f, tapeFlutterScale = 1.0f, flutterSmoothing = 0.001f;
+    OnePoleGlide<float> flutterNow;
+    float flutterScale = 1.0f, tapeFlutterScale = 1.0f, flutterSmoothing = 0.001f;
 
-    float distortionNow = 0.0f, widthNow = 1.0f, bassAmount = 0.0f, bumpNow = 0.0f, bandShare = 1.0f;
+    OnePoleGlide<float> distortionNow, widthNow { 1.0f }, bassAmount, bumpNow;
+    float bandShare = 1.0f;
     double splitFrequency = 120.0;
     int sinceSplitMoved = 0;
     dsp::Crossover sideSplit, middlePhase;
@@ -260,7 +263,6 @@ private:
     bool wasPlaying = false, heardSound = false;
     int silentFor = 0, holdSamples = 1;
     int restingFor = 0, restAfter = 1; // the samples nothing has come or played, and how many empty the delay line
-    bool isFirstBlock = true;
     bool rested = false;
 
     LiveValue turn { 0.0f }, pitchNow { 0.0f };

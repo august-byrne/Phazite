@@ -979,7 +979,7 @@ void Reverb::processRoom (const ProcessContext& block, int numChannels)
     if (shownSize < 0.0f)
     {
         shownSize = values[size];
-        shownPredelay = targetPredelay;
+        shownPredelay.jump (targetPredelay);
         shownDiffusion = values[diffusion];
     }
 
@@ -1030,7 +1030,7 @@ void Reverb::processRoom (const ProcessContext& block, int numChannels)
             setDiffusion (diffusionFrom + (diffusionTo - diffusionFrom) * along);
 
         // In: delayed, then smeared, each side on its own.
-        shownPredelay += (targetPredelay - shownPredelay) * smoothing;
+        shownPredelay.step (targetPredelay, smoothing);
         const auto feed = feedFrom + (feedTo - feedFrom) * along;
         std::array<float, 2> in {};
 
@@ -1039,7 +1039,7 @@ void Reverb::processRoom (const ProcessContext& block, int numChannels)
             const auto sample = block.channels[std::min ((int) side, numChannels - 1)][i];
             auto& line = predelays[side];
             line.push (sample);
-            auto diffused = line.read (shownPredelay) * feed;
+            auto diffused = line.read (shownPredelay.value) * feed;
 
             for (auto& allpass : diffusers[side])
                 diffused = allpass.process (diffused);
@@ -1099,7 +1099,7 @@ void Reverb::processHall (const ProcessContext& block, int numChannels)
     if (shownSize < 0.0f)
     {
         shownSize = values[size];
-        shownPredelay = targetPredelay;
+        shownPredelay.jump (targetPredelay);
         shownDiffusion = values[diffusion];
     }
 
@@ -1208,7 +1208,7 @@ void Reverb::processHall (const ProcessContext& block, int numChannels)
             setDiffusion (diffusionFrom + (diffusionTo - diffusionFrom) * along);
 
         // In: delayed, then smeared, each side on its own.
-        shownPredelay += (targetPredelay - shownPredelay) * smoothing;
+        shownPredelay.step (targetPredelay, smoothing);
         const auto feed = feedFrom + (feedTo - feedFrom) * along;
         std::array<float, 2> in {};
 
@@ -1217,7 +1217,7 @@ void Reverb::processHall (const ProcessContext& block, int numChannels)
             const auto sample = block.channels[std::min ((int) side, numChannels - 1)][i];
             auto& line = predelays[side];
             line.push (sample);
-            auto diffused = line.read (shownPredelay) * feed;
+            auto diffused = line.read (shownPredelay.value) * feed;
 
             for (auto& allpass : hallDiffusers[side])
                 diffused = allpass.process (diffused);
@@ -1332,14 +1332,14 @@ void Reverb::playPlate (const ProcessContext& block, int numChannels, const Plat
                 lengths[length] += lengthSteps[length];
 
         // In: both sides as one, as a plate has one driver; delayed, then smeared by four allpass filters.
-        shownPredelay += (targetPredelay - shownPredelay) * smoothing;
+        shownPredelay.step (targetPredelay, smoothing);
         auto in = 0.0f;
 
         for (size_t side = 0; side < 2; ++side)
         {
             auto& line = predelays[side];
             line.push (block.channels[std::min ((int) side, numChannels - 1)][i]);
-            in += line.read (shownPredelay);
+            in += line.read (shownPredelay.value);
         }
 
         in *= 0.5f * (feedFrom + (feedTo - feedFrom) * along);
@@ -1464,7 +1464,7 @@ void Reverb::processPlate (const ProcessContext& block, int numChannels)
     if (! plateStarted)
     {
         plateValues = to;
-        shownPredelay = (float) (values[predelay] * 0.001 * sampleRate);
+        shownPredelay.jump ((float) (values[predelay] * 0.001 * sampleRate));
         plateStarted = true;
     }
 

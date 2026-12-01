@@ -50,6 +50,7 @@
 #include "DynamicsCurve.h"
 #include "devices/core/Clock.h"
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/LevelTrail.h"
 #include "devices/core/MeterValue.h"
 #include "devices/core/Processor.h"
@@ -251,19 +252,19 @@ private:
     void hearTransients (float left, float right, const dsp::FilterCoefficients& lowCut) noexcept;
     void startFollowers() noexcept;
 
-    // Sets the glides of its gains and its drive where they are set, at the first block it plays from a reset.
+    // Its gains' and its drive's glides, where they are set, at the first block of Compress or Transient since a reset (Duck aims
+    // none of them): all together, so that the mode played after finds each where the first left it.
     void startGlides (std::span<const float> values, float targetMakeup) noexcept;
 
     double sampleRate = 44100.0;
-    float makeupSmoothing = 0.001f;                                        // of the way to the makeup gain, per sample
-    float makeupDecibels = 0.0f, inputDecibels = 0.0f, driveAmount = 0.0f; // the drive's, the knob's alone
-    float lastInputDecibels = 0.0f, lastInput = 1.0f;                      // the input gain last worked out
-    float lastGainDecibels = 0.0f, lastGain = 1.0f;                        // the gain last worked out
-    float lastLevel = -1.0f, lastWanted = 0.0f;                            // the level last heard, and the gain its curve wanted
-    float colourAmount = 0.0f;                                             // how far it turns down, followed smoothly, for its colour
-    float lastDriveAmount = -1.0f, driveGain = 1.0f;                       // into drive's curve
-    float lastMakeupDecibels = 0.0f, makeupGain = 1.0f;                    // after it
-    bool isFirstBlock = true;
+    float makeupSmoothing = 0.001f;                                 // of the way to the makeup gain, per sample
+    OnePoleGlide<float> makeupDecibels, inputDecibels, driveAmount; // the drive's, the knob's alone
+    float lastInputDecibels = 0.0f, lastInput = 1.0f;               // the input gain last worked out
+    float lastGainDecibels = 0.0f, lastGain = 1.0f;                 // the gain last worked out
+    float lastLevel = -1.0f, lastWanted = 0.0f;                     // the level last heard, and the gain its curve wanted
+    float colourAmount = 0.0f;                                      // how far it turns down, followed smoothly, for its colour
+    float lastDriveAmount = -1.0f, driveGain = 1.0f;                // into drive's curve
+    float lastMakeupDecibels = 0.0f, makeupGain = 1.0f;             // after it
     static constexpr double listenMilliseconds = 500.0;
     float keyShare = 0.0f, keyStep = 0.01f; // how much of the key it plays, from 0 to 1, and its step per sample
 
@@ -323,18 +324,18 @@ private:
 
     std::array<Drive, 2> drives, nextDrives; // the curve playing, and another warming beside it to take over
     std::array<dsp::DelayLine, 2> undriven;
-    float driveBlend = 0.0f;      // how far the sound goes through the drive
-    float driveBlendStep = 0.01f; // its step a sample as it fades
-    float curveShare = 0.0f;      // how far the drive has faded its curve in from a straight line, from 0 to 1
-    float knobShare = 0.0f;       // the knob's part of it
-    bool drivesRan = false;       // whether the drive played in the last block
-    int driveWarm = 0;            // the samples it has played since it started, from silence
-    int warmUp = 1;               // how many it plays first, from silence, before it is faded in
-    int evenWarmUp = 1;           // how many it plays first for a curve with an offset to take out
-    bool isFresh = true;          // nothing played since it was reset: silence in all of it
-    float playingEven = 0.0f;     // the curve's share of even harmonics, as it plays
-    bool changesCurve = false;    // another curve warming in nextDrives, then faded to
-    float nextEven = 0.0f;        // its share of even harmonics
+    float driveBlend = 0.0f;       // how far the sound goes through the drive
+    float driveBlendStep = 0.01f;  // its step a sample as it fades
+    float curveShare = 0.0f;       // how far the drive has faded its curve in from a straight line, from 0 to 1
+    OnePoleGlide<float> knobShare; // the knob's part of it
+    bool drivesRan = false;        // whether the drive played in the last block
+    int driveWarm = 0;             // the samples it has played since it started, from silence
+    int warmUp = 1;                // how many it plays first, from silence, before it is faded in
+    int evenWarmUp = 1;            // how many it plays first for a curve with an offset to take out
+    bool isFresh = true;           // nothing played since it was reset: silence in all of it
+    float playingEven = 0.0f;      // the curve's share of even harmonics, as it plays
+    bool changesCurve = false;     // another curve warming in nextDrives, then faded to
+    float nextEven = 0.0f;         // its share of even harmonics
     int nextWarm = 0, nextWarmUp = 1;
     float nextBlend = 0.0f; // how far the sound has faded from the curve playing to it
     int driveLatency = 0;

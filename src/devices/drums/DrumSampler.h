@@ -21,6 +21,7 @@
 #include "devices/core/MeterValue.h"
 #include "devices/core/Processor.h"
 #include "devices/core/Retiring.h"
+#include "devices/core/VoicePool.h"
 #include "devices/dsp/Filters.h"
 #include "devices/dsp/Random.h"
 #include "devices/dsp/SincReader.h"
@@ -191,11 +192,26 @@ private:
     // a Sweep from below), the longest; its tail while it is longer than longestSound (measurePlayingTail()).
     std::atomic<double> playingTail { 0.0 };
     static_assert (std::atomic<double>::is_always_lock_free);
-    // The first maxVoices play hits; the rest fade out what voices played when other hits took them (stealVoice()).
-    static constexpr int numFading = maxVoices;
-    std::array<Voice, maxVoices + numFading> voices {};
+    // A new hit takes a free voice, or else one to take: the quietest of those dying away (decaying, or fading as a choke or a
+    // cut stops them), or with none, the oldest; a copy of a voice taken fades out where nothing does, or where the quietest
+    // did (VoicePool.h).
+    struct VoiceRules
+    {
+        static bool isFree (const Voice& voice) noexcept { return voice.pad < 0; }
+
+        static bool takesBefore (const Voice& a, const Voice& b) noexcept
+        {
+            const auto aDying = a.decaying || a.fadeStep > 0.0f, bDying = b.decaying || b.fadeStep > 0.0f;
+            return (aDying && ! bDying) || (aDying && a.level * a.fade < b.level * b.fade)
+                   || (! aDying && ! bDying && a.started < b.started);
+        }
+
+        static float getLoudness (const Voice& voice) noexcept { return voice.level * voice.fade; }
+    };
+
+    // The first maxVoices play hits; the rest fade out what voices played when other hits took them.
+    VoicePool<Voice, VoiceRules, (size_t) maxVoices> voices;
     dsp::SincReader reader; // for a pad tuned, or at another rate than the engine's
-    std::uint64_t hits = 0;
 
     // The audio thread's: each pad's next sound in turn, and the one it played last at random; and what picks one.
     std::array<std::uint8_t, numPads> nextLayer {}, lastLayer {};
@@ -225,7 +241,6 @@ private:
 
     void hit (int pad, float hitVelocity, std::span<const float> parameters);
     void startVoice (int pad, int layer, const Sound&, float hitVelocity, std::span<const float> parameters); // a layer's
-    void stealVoice (Voice&); // what it plays fades out from a copy of it, so that it can start another hit
     void release (int pad);
     void applyValues (Voice&, std::span<const float> parameters); // its level, pan and filter, as its pad's values are now
     void follow (std::span<const float> parameters);              // every voice's, and fades those of pads that mute or solo leave out

@@ -231,15 +231,6 @@ int Saturator::getLatency()
     return latest;
 }
 
-void Saturator::Glide::moveTo (float target, float step, float closeEnough) noexcept
-{
-    middle += (target - middle) * step;
-    value += (middle - value) * step;
-
-    if (std::abs (target - value) < closeEnough && std::abs (target - middle) < closeEnough)
-        snap (target);
-}
-
 float Saturator::getEased (float along) noexcept
 {
     // At either end, as it is: most of the time nothing fades.
@@ -565,7 +556,9 @@ void Saturator::reset()
     splitting = false;
     listenShare = 0.0f;
     lastMix = 1.0f;
-    isFirstBlock = true;
+
+    for (auto* glide : { &driveDecibels, &autoShare, &outputGain, &bias, &tilt })
+        glide->reset();
 }
 
 bool Saturator::isLopsided (int index, float targetBias) const noexcept
@@ -655,15 +648,24 @@ int Saturator::play (float* const* channels, float* const* dry, int numChannels,
         return now;
     };
 
-    if (isFirstBlock)
+    const Targets targets { .decibels = values[drive],
+                            .autoShare = isOn (values, autoGain) ? 1.0f : 0.0f,
+                            .output = dsp::decibelsToGain (values[output]),
+                            .bias = targetBias,
+                            .tilt = std::clamp (values[tone], -1.0f, 1.0f) };
+
+    // The first stretch since a reset (its glides not yet aimed): the glides start where they are set, and the rest with
+    // them.
+    const auto starts = ! driveDecibels.isAimed();
+    driveDecibels.aim (targets.decibels);
+    autoShare.aim (targets.autoShare);
+    outputGain.aim (targets.output);
+    bias.aim (targets.bias);
+    tilt.aim (targets.tilt);
+
+    if (starts)
     {
-        isFirstBlock = false;
-        driveDecibels.snap (values[drive]);
         driveGain = dsp::decibelsToGain (driveDecibels.value);
-        autoShare.snap (isOn (values, autoGain) ? 1.0f : 0.0f);
-        outputGain.snap (dsp::decibelsToGain (values[output]));
-        bias.snap (targetBias);
-        tilt.snap (std::clamp (values[tone], -1.0f, 1.0f));
         slotShapes[(size_t) slot] = wantedShape;
         dcShares[(size_t) slot] = isLopsided (slot, targetBias) ? 1.0f : 0.0f;
         bandShare = wantsBand ? 1.0f : 0.0f;
@@ -747,7 +749,7 @@ int Saturator::play (float* const* channels, float* const* dry, int numChannels,
             path.startSplit (current());
     }
 
-    const auto length = workOutControls (most, values);
+    const auto length = workOutControls (most, values, targets);
 
     // What came in, for the one warming up.
     if (next >= 0)
@@ -827,14 +829,9 @@ bool Saturator::canSwapSlots (float targetBias) const noexcept
     return ! joining || ! heard;
 }
 
-int Saturator::workOutControls (int length, std::span<const float> values)
+int Saturator::workOutControls (int length, std::span<const float> values, const Targets& targets)
 {
-    const auto wantedShape = getShape (values);
-    const auto targetDecibels = values[drive];
-    const auto targetAuto = isOn (values, autoGain) ? 1.0f : 0.0f;
-    const auto targetOutput = dsp::decibelsToGain (values[output]);
-    const auto targetBias = wantedShape == Shape::crush ? 0.0f : mostBias * std::clamp (values[colour], 0.0f, 1.0f);
-    const auto targetTilt = std::clamp (values[tone], -1.0f, 1.0f);
+    const auto targetBias = targets.bias;
     const auto wantedBand = isOn (values, band) ? 1.0f : 0.0f;
     const auto wantedListen = isPlayingBand() ? 1.0f : 0.0f;
     const std::array<bool, 2> lopsided { isLopsided (0, targetBias), isLopsided (1, targetBias) };
@@ -864,23 +861,23 @@ int Saturator::workOutControls (int length, std::span<const float> values)
         {
             const auto at = (size_t) i;
 
-            if (! driveDecibels.isAt (targetDecibels))
+            if (! driveDecibels.isAt (targets.decibels))
             {
-                driveDecibels.moveTo (targetDecibels, smoothing, 1.0e-4f);
+                driveDecibels.step (targets.decibels, smoothing, 1.0e-4f);
                 driveGain = dsp::decibelsToGain (driveDecibels.value);
             }
 
-            if (! autoShare.isAt (targetAuto))
-                autoShare.moveTo (targetAuto, smoothing, 1.0e-6f);
+            if (! autoShare.isAt (targets.autoShare))
+                autoShare.step (targets.autoShare, smoothing, 1.0e-6f);
 
-            if (! outputGain.isAt (targetOutput))
-                outputGain.moveTo (targetOutput, smoothing, 1.0e-7f);
+            if (! outputGain.isAt (targets.output))
+                outputGain.step (targets.output, smoothing, 1.0e-7f);
 
             if (! bias.isAt (targetBias))
-                bias.moveTo (targetBias, smoothing, 1.0e-6f);
+                bias.step (targetBias, smoothing, 1.0e-6f);
 
-            if (! tilt.isAt (targetTilt))
-                tilt.moveTo (targetTilt, smoothing, 1.0e-5f);
+            if (! tilt.isAt (targets.tilt))
+                tilt.step (targets.tilt, smoothing, 1.0e-5f);
 
             if (slotFading)
             {

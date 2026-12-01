@@ -130,6 +130,7 @@ target_sources(phazite_core PRIVATE
     src/devices/core/DeviceInfo.h
     src/devices/core/DeviceScope.h
     src/devices/core/FallingValue.h
+    src/devices/core/Glide.h
     src/devices/core/LevelTrail.h
     src/devices/core/LiveValue.h
     src/devices/core/MeterValue.h
@@ -141,6 +142,7 @@ target_sources(phazite_core PRIVATE
     src/devices/core/Spectrum.cpp
     src/devices/core/Spectrum.h
     src/devices/core/Values.h
+    src/devices/core/VoicePool.h
     src/devices/delay/Delay.cpp
     src/devices/delay/Delay.h
     src/devices/drums/DrumMachines.cpp
@@ -1492,6 +1494,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/Fuzzer.cpp
         tests/Fuzzer.h
         tests/FreezeTests.cpp
+        tests/GlideTests.cpp
         tests/GoldenEditorTests.cpp
         tests/GoldenFiles.cpp
         tests/GoldenFiles.h
@@ -1715,6 +1718,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/VersionsTiedTests.cpp
         tests/VersionsTwoComputersTests.cpp
         tests/VocoderTests.cpp
+        tests/VoicePoolTests.cpp
         tests/VoiceStealTests.cpp
         tests/Vst3PluginTests.cpp
         tests/Vst3StateTests.cpp

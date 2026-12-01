@@ -18,6 +18,7 @@
 
 #include "devices/core/Clock.h"
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/Crossover.h"
 #include "devices/dsp/DelayLine.h"
@@ -112,15 +113,11 @@ private:
     static constexpr int numQualities = 3;
     static constexpr double listenMilliseconds = 500.0;
 
-    // A value gliding to where it is set through two one-pole steps, so that it leaves where it was and arrives smoothly,
-    // without a corner either end.
-    struct Glide
+    // Where its glides go in a stretch, as its values set them: Drive in decibels, the share of Auto Gain, Output as a gain,
+    // Colour's working point and the tone.
+    struct Targets
     {
-        float value = 0.0f, middle = 0.0f;
-
-        void snap (float to) noexcept { value = middle = to; }
-        bool isAt (float target) const noexcept { return juce::exactlyEqual (value, target) && juce::exactlyEqual (middle, target); }
-        void moveTo (float target, float step, float closeEnough) noexcept;
+        float decibels = 0.0f, autoShare = 0.0f, output = 1.0f, bias = 0.0f, tilt = 0.0f;
     };
 
     // A fade from 0 to 1 in a straight line, heard along an S (half a cosine), so that it starts and ends without a corner.
@@ -257,11 +254,12 @@ private:
     float shapeFadePerSample = 0.01f;
     float joinGlide = 0.001f; // how far one over a joining DC blocker's corner rises each sample, gliding it down
     int warmUp = 1;           // samples a shape or a Quality plays unheard before it is faded to
-    bool isFirstBlock = true;
-    float lastMix = 1.0f; // the mix in its last block
+    float lastMix = 1.0f;     // the mix in its last block
 
-    // Drive in decibels, the share of Auto Gain, Output as a gain, Colour's working point and the tone, gliding.
-    Glide driveDecibels, autoShare, outputGain, bias, tilt;
+    // Drive in decibels, the share of Auto Gain, Output as a gain, Colour's working point and the tone, gliding through two
+    // one-pole steps, so that each leaves where it was and arrives without a corner either end. Not yet aimed since a reset,
+    // the next stretch is the first: everything starts where it is set.
+    TwoPoleGlide driveDecibels, autoShare, outputGain, bias, tilt;
     float driveGain = 1.0f; // from driveDecibels
 
     std::array<Shape, 2> slotShapes { Shape::soft, Shape::soft };
@@ -301,7 +299,7 @@ private:
 
     // Each plays or works out at most so many samples, stopping after one where a fade has finished; returns how many.
     int play (float* const* channels, float* const* dry, int numChannels, int most, std::span<const float> values, bool usesDry);
-    int workOutControls (int length, std::span<const float> values);
+    int workOutControls (int length, std::span<const float> values, const Targets&);
     float getJoinCornerAfter (float corner) const noexcept; // a joining DC blocker's corner a sample on
     bool canSwapSlots (float targetBias) const noexcept;    // the fade to a new shape done, and its DC blocker joined or unheard
     void playPath (Path&, float* const* channels, float* const* dry, int numChannels, int length, bool usesDry);

@@ -46,17 +46,6 @@ namespace
     constexpr double landing = 1.0e-6;         // how near a glide comes before it lands on what it goes to
     constexpr float quarterTurn = 1.57079633f; // of the balance's cosine, at its end
 
-    // A step of a glide that lands exactly on what it goes to, so that a switch that is on swaps or plays mono exactly,
-    // and a balance turned back to the centre leaves the sound as it was. In doubles: a float a step at a time from 0 to 1
-    // stops short, some 3e-5 under 1, where a step is less than half its last digit.
-    void glide (double& value, float target, float smoothing) noexcept
-    {
-        value += ((double) target - value) * smoothing;
-
-        if (std::abs ((double) target - value) < landing)
-            value = target;
-    }
-
     // What the balance leaves of the side it is turned away from: the side turned toward stays as it is (1, exactly, at the
     // centre), so that nothing is ever louder.
     float getTurnedAwayGain (float turnedAway) noexcept
@@ -125,7 +114,12 @@ void Stereo::reset()
         blocker.reset();
 
     inputAverage = outputAverage = {};
-    isFirstBlock = true;
+
+    for (auto* glide : { &leftGain, &rightGain, &levelGain, &sideGain, &spreadGain, &bassAmount })
+        glide->reset();
+
+    for (auto* glide : { &swapAmount, &monoAmount, &leftBalance, &rightBalance })
+        glide->reset();
 }
 
 void Stereo::setFrequency (float hertz) noexcept
@@ -158,20 +152,16 @@ void Stereo::process (const ProcessContext& block)
     const auto targetLeftBalance = getBalanceGain (values[balance], 0);
     const auto targetRightBalance = getBalanceGain (values[balance], 1);
 
-    if (isFirstBlock)
-    {
-        leftGain = targetLeft;
-        rightGain = targetRight;
-        levelGain = targetLevel;
-        sideGain = targetSide;
-        spreadGain = targetSpread;
-        bassAmount = targetBass;
-        swapAmount = targetSwap;
-        monoAmount = targetMono;
-        leftBalance = targetLeftBalance;
-        rightBalance = targetRightBalance;
-        isFirstBlock = false;
-    }
+    leftGain.aim (targetLeft);
+    rightGain.aim (targetRight);
+    levelGain.aim (targetLevel);
+    sideGain.aim (targetSide);
+    spreadGain.aim (targetSpread);
+    bassAmount.aim (targetBass);
+    swapAmount.aim (targetSwap);
+    monoAmount.aim (targetMono);
+    leftBalance.aim (targetLeftBalance);
+    rightBalance.aim (targetRightBalance);
 
     // The bass mono's frequency, which the spread's high-pass shares, glides in octaves.
     if (std::abs (values[bassMonoFrequency] - shownFrequency) > 0.01f)
@@ -183,32 +173,32 @@ void Stereo::process (const ProcessContext& block)
 
     for (int i = 0; i < block.numSamples; ++i)
     {
-        leftGain += (targetLeft - leftGain) * smoothing;
-        rightGain += (targetRight - rightGain) * smoothing;
-        sideGain += (targetSide - sideGain) * smoothing;
-        spreadGain += (targetSpread - spreadGain) * smoothing;
-        bassAmount += (targetBass - bassAmount) * smoothing;
-        glide (swapAmount, targetSwap, smoothing);
-        glide (monoAmount, targetMono, smoothing);
-        glide (leftBalance, targetLeftBalance, smoothing);
-        glide (rightBalance, targetRightBalance, smoothing);
+        leftGain.step (targetLeft, smoothing);
+        rightGain.step (targetRight, smoothing);
+        sideGain.step (targetSide, smoothing);
+        spreadGain.step (targetSpread, smoothing);
+        bassAmount.step (targetBass, smoothing);
+        swapAmount.stepAndLand (targetSwap, smoothing, landing);
+        monoAmount.stepAndLand (targetMono, smoothing, landing);
+        leftBalance.stepAndLand (targetLeftBalance, smoothing, landing);
+        rightBalance.stepAndLand (targetRightBalance, smoothing, landing);
 
         // A mono channel: the left's polarity, then the DC filter and the gain, below.
         if (right == nullptr)
         {
-            left[i] *= leftGain;
+            left[i] *= leftGain.value;
             continue;
         }
 
         auto l = left[i], r = right[i];
         inputAverage.add (l, r, averageWeight);
-        l *= leftGain;
-        r *= rightGain;
+        l *= leftGain.value;
+        r *= rightGain.value;
 
         // The sides swapped, crossfaded as the switch turns, so that it never clicks; exactly each other's once it is on.
-        if (swapAmount > 0.0)
+        if (swapAmount.value > 0.0)
         {
-            const auto swapped = (float) swapAmount, kept = (float) (1.0 - swapAmount);
+            const auto swapped = (float) swapAmount.value, kept = (float) (1.0 - swapAmount.value);
             const auto swappedLeft = l * kept + r * swapped;
             r = r * kept + l * swapped;
             l = swappedLeft;
@@ -220,32 +210,32 @@ void Stereo::process (const ProcessContext& block)
         // Spread: the middle above the bass (as steeply as Bass Mono cuts it), smeared by the velvet noise, added to the side.
         middleLine.push (spreadHighPass[1].process (spreadHighPass[0].process (middle, highPass), highPass));
 
-        if (spreadGain > 1.0e-6f)
+        if (spreadGain.value > 1.0e-6f)
         {
             auto smeared = 0.0f;
 
             for (int k = 0; k < numTaps; ++k)
                 smeared += tapGains[(size_t) k] * middleLine.read (tapDelays[(size_t) k]);
 
-            side += spreadGain * smeared;
+            side += spreadGain.value * smeared;
         }
 
-        side *= sideGain;
+        side *= sideGain.value;
 
         // Bass mono: the side's bass taken away, and the middle kept in phase with what is left of the side. Both run all
         // the time, so that switching it crossfades.
         const auto highSide = sideSplit.process (side).high;
         const auto phasedMiddle = middlePhase.processAllPass (middle);
-        side += bassAmount * (highSide - side);
-        middle += bassAmount * (phasedMiddle - middle);
+        side += bassAmount.value * (highSide - side);
+        middle += bassAmount.value * (phasedMiddle - middle);
 
         // Mono: what is left of the side turned down to nothing, both sides the middle.
-        if (monoAmount > 0.0)
-            side *= (float) (1.0 - monoAmount);
+        if (monoAmount.value > 0.0)
+            side *= (float) (1.0 - monoAmount.value);
 
         // The balance: the side turned away from fades.
-        left[i] = (middle + side) * (float) leftBalance;
-        right[i] = (middle - side) * (float) rightBalance;
+        left[i] = (middle + side) * (float) leftBalance.value;
+        right[i] = (middle - side) * (float) rightBalance.value;
     }
 
     // The DC filter, a side each, only while it is on or fading out (dsp/DcBlocker.h): it turns the phase of the lows, so
@@ -258,12 +248,12 @@ void Stereo::process (const ProcessContext& block)
     // The gain, and how alike the sides are going out.
     for (int i = 0; i < block.numSamples; ++i)
     {
-        levelGain += (targetLevel - levelGain) * smoothing;
-        left[i] *= levelGain;
+        levelGain.step (targetLevel, smoothing);
+        left[i] *= levelGain.value;
 
         if (right != nullptr)
         {
-            right[i] *= levelGain;
+            right[i] *= levelGain.value;
             outputAverage.add (left[i], right[i], averageWeight);
         }
     }

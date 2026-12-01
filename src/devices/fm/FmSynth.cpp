@@ -450,8 +450,8 @@ void FmSynth::reset()
     lfo.reset();
     grid.reset();
     stepLfo.fill (0.0f);
-    numHeld = 0;
-    notesPlayed = 0;
+    heldKeys.clear();
+    voices.restartCount();
     lastNote = -1.0f;
     bend = modWheel = 0.0f;
     pedalDown = false;
@@ -483,58 +483,20 @@ void FmSynth::letGoOf (int note)
             releaseVoice (voice);
 }
 
-FmSynth::Voice& FmSynth::findVoice()
-{
-    // A free voice, then the one ringing out longest, then the oldest: among those that play notes, not the places that fade
-    // out voices taken (stealVoice()). A key played again as it rings out takes one too, as the Synth's does: its tail rings
-    // on untouched, and the new note starts as any does (its operators from their places in their waves, unless the phases
-    // run free).
-    const std::span<Voice> playing (voices.data(), (size_t) maxVoices);
-
-    for (auto& voice : playing)
-        if (! voice.active)
-            return voice;
-
-    Voice* oldest = nullptr;
-
-    for (auto& voice : playing)
-        if (! voice.held && ! voice.sustained && (oldest == nullptr || voice.started < oldest->started))
-            oldest = &voice;
-
-    if (oldest != nullptr)
-        return *oldest;
-
-    for (auto& voice : playing)
-        if (oldest == nullptr || voice.started < oldest->started)
-            oldest = &voice;
-
-    return *oldest;
-}
-
 void FmSynth::stealVoice (Voice& voice)
 {
-    // What it played fades out from a copy of it over a few milliseconds, while it starts the new note from silence. The copy
-    // goes to a place that fades nothing, or else to the one furthest through its fade, which is cut; it reuses that place's
-    // memory (every voice is prepared alike), so this doesn't allocate.
-    auto* nearest = &voices[(size_t) maxVoices];
-
-    for (auto i = (size_t) maxVoices; i < voices.size() && nearest->active; ++i)
-        if (const auto& place = voices[i]; ! place.active || place.fade < nearest->fade)
-            nearest = &voices[i];
-
-    auto& fading = *nearest;
-    fading = voice;
+    // What it played fades out from a copy of it over a few milliseconds, while it starts the new note from silence
+    // (VoicePool.h). A key played again as it rings out takes a voice too, as the Synth's does: its tail rings on untouched,
+    // and the new note starts as any does (its operators from their places in their waves, unless the phases run free).
+    auto& fading = voices.take (voice, (float) (1.0 / (stealFadeSeconds * sampleRate)));
     fading.note = -1;
     fading.held = fading.sustained = false;
-    fading.fadeStep = std::max (fading.fadeStep, (float) (1.0 / (stealFadeSeconds * sampleRate)));
 
     for (auto& envelope : voice.envelopes)
         envelope.reset();
 
     voice.filterEnvelope.reset();
     voice.active = false;
-    voice.fade = 1.0f;
-    voice.fadeStep = 0.0f;
 }
 
 void FmSynth::beginNote (Voice& voice, int note, float velocityValue, std::span<const float> values)
@@ -584,7 +546,7 @@ void FmSynth::beginNote (Voice& voice, int note, float velocityValue, std::span<
     voice.active = true;
     voice.stepPending = true;
     voice.age = 0;
-    voice.started = ++notesPlayed;
+    voices.stamp (voice);
 
     // At its full level, whatever fade the voice was in when its last note ended (one cut as playback stopped can end its
     // release first): left fading, the new note would fade out at once.
@@ -624,14 +586,7 @@ void FmSynth::startNote (int note, float velocityValue, std::span<const float> v
     if (choice<int> (values, voiceMode) == 1)
     {
         // Mono: the key goes on top of those held; with one held already, the voice glides to it without starting again.
-        auto kept = 0;
-
-        for (int i = 0; i < numHeld; ++i)
-            if (heldKeys[(size_t) i] != note)
-                heldKeys[(size_t) kept++] = heldKeys[(size_t) i];
-
-        numHeld = std::min (kept, maxHeld - 1);
-        heldKeys[(size_t) numHeld++] = note;
+        heldKeys.press (note);
 
         auto& voice = voices[0];
 
@@ -658,7 +613,7 @@ void FmSynth::startNote (int note, float velocityValue, std::span<const float> v
     }
 
     letGoOf (note);
-    auto& voice = findVoice();
+    auto& voice = voices.find();
 
     if (voice.active)
         stealVoice (voice);
@@ -676,21 +631,15 @@ void FmSynth::stopNote (int note, std::span<const float> values)
 {
     if (choice<int> (values, voiceMode) == 1)
     {
-        auto kept = 0;
-
-        for (int i = 0; i < numHeld; ++i)
-            if (heldKeys[(size_t) i] != note)
-                heldKeys[(size_t) kept++] = heldKeys[(size_t) i];
-
-        numHeld = kept;
+        heldKeys.release (note);
         auto& voice = voices[0];
 
         if (voice.note != note || ! voice.held)
             return;
 
-        if (numHeld > 0)
+        if (! heldKeys.isEmpty())
         {
-            voice.note = heldKeys[(size_t) numHeld - 1];
+            voice.note = heldKeys.getNewest();
             voice.target = (float) voice.note;
             voice.slidePerSample = 0.0f;
             lastNote = voice.target;
@@ -776,20 +725,18 @@ void FmSynth::handle (const NoteEvent& event, std::span<const float> values)
 
         case NoteEvent::Type::allNotesOff:
         {
-            numHeld = 0;
+            heldKeys.clear();
             pedalDown = false;
             const auto stopStep = (float) (1.0 / (stopFadeSeconds * sampleRate));
 
-            for (auto& voice : voices)
-            {
-                if (! voice.active)
-                    continue;
+            voices.forEachSounding (
+                [&] (Voice& voice)
+                {
+                    releaseVoice (voice);
 
-                releaseVoice (voice);
-
-                if (! songPlaying && voice.age < justBegunSeconds * sampleRate)
-                    voice.fadeStep = std::max (voice.fadeStep, stopStep);
-            }
+                    if (! songPlaying && voice.age < justBegunSeconds * sampleRate)
+                        voice.fadeStep = std::max (voice.fadeStep, stopStep);
+                });
 
             break;
         }
@@ -1048,7 +995,7 @@ void FmSynth::process (const ProcessContext& block)
                 if (voice.active)
                     releaseVoice (voice);
 
-        numHeld = 0;
+        heldKeys.clear();
         shownMode = modeNow;
     }
 

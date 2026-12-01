@@ -69,7 +69,7 @@ void Limiter::reset()
     for (auto& delay : delays)
         delay.reset();
 
-    isFirstBlock = true;
+    appliedGain.reset();
 }
 
 // The least gain needed by the last lookahead samples: the values that could still be the least, oldest first.
@@ -122,23 +122,19 @@ void Limiter::process (const ProcessContext& block)
     const auto ceilingGain = dsp::decibelsToGain (values[ceiling]);
     const auto releaseCoefficient = (float) (1.0 - std::exp (-1.0 / ((double) values[release] * 0.001 * sampleRate)));
 
-    if (isFirstBlock)
-    {
-        appliedGain = targetGain;
-        isFirstBlock = false;
-    }
+    appliedGain.aim (targetGain);
 
     auto loudestIn = 0.0f, loudestOut = 0.0f, least = 1.0f;
 
     for (int i = 0; i < block.numSamples; ++i)
     {
-        appliedGain += (targetGain - appliedGain) * gainSmoothing;
+        appliedGain.step (targetGain, gainSmoothing);
         auto sample = 0.0f, between = 0.0f;
 
         for (int channel = 0; channel < numChannels; ++channel)
         {
             auto& truePeak = truePeaks[(size_t) channel];
-            const auto in = block.channels[channel][i] * appliedGain;
+            const auto in = block.channels[channel][i] * appliedGain.value;
             delays[(size_t) channel].push (in);
             loudestIn = std::max (loudestIn, std::abs (in));
 

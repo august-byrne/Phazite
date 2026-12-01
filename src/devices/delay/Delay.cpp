@@ -213,7 +213,7 @@ void Delay::reset()
     duckGain = 1.0f;
     shownDuck.set (0.0f);
     fadesStarted = 0;
-    isFirstBlock = true;
+    depthNow.reset();
 }
 
 // The modulation's phase runs on a sample at a time from its rate, as an LFO in hertz does (a move of the rate, by hand or
@@ -295,14 +295,14 @@ bool Delay::moveTime (Side& side, float target, bool fades) noexcept
 // How far the modulation moves a read at a time, in samples: its depth now, but never under the shortest time.
 float Delay::getSwing (float delay) const noexcept
 {
-    return std::clamp (delay - (float) (shortestSeconds * sampleRate), 0.0f, depthNow);
+    return std::clamp (delay - (float) (shortestSeconds * sampleRate), 0.0f, depthNow.value);
 }
 
 // What went in the delay ago, the modulation's swing on it: read before this sample goes in, so one less back from the last
 // one in; while it fades, the read at the old time faded out and the new one in, each read swung by its own time's swing.
 float Delay::readEcho (const Side& side, float wave) const noexcept
 {
-    const auto modulated = depthNow > 0.0f;
+    const auto modulated = depthNow.value > 0.0f;
     const auto delay = (float) side.delaySamples;
     const auto now = side.line.read (delay + (modulated ? getSwing (delay) * wave : 0.0f) - 1.0f);
 
@@ -414,15 +414,18 @@ void Delay::process (const ProcessContext& block)
     const auto lowCutFilter = dsp::makeFilter (dsp::FilterShape::highPass, values[lowCut], sampleRate, butterworthQ);
     const auto highCutFilter = dsp::makeFilter (dsp::FilterShape::lowPass, values[highCut], sampleRate, butterworthQ);
 
-    if (isFirstBlock)
+    // The first block since a reset (its depth not yet aimed): the depth starts where it is set, and the times and the switches
+    // with it.
+    const auto starts = ! depthNow.isAimed();
+    depthNow.aim (depthTarget);
+
+    if (starts)
     {
         for (size_t s = 0; s < sides.size(); ++s)
             sides[s].delaySamples = targets[s];
 
         tapeShare = onTape ? 1.0f : 0.0f;
         frozenShare = frozen ? 1.0f : 0.0f;
-        depthNow = depthTarget;
-        isFirstBlock = false;
     }
 
     // How long the echoes ring: until the feedback has taken them 60 dB down, at the longer side's time; held (100 % and
@@ -445,10 +448,7 @@ void Delay::process (const ProcessContext& block)
         // The switches crossfade, and the modulation's depth glides.
         tapeShare = fadeShare (tapeShare, onTape, shareStep);
         frozenShare = fadeShare (frozenShare, frozen, shareStep);
-        depthNow += (depthTarget - depthNow) * depthSmoothing;
-
-        if (depthTarget <= 0.0f && depthNow < 1.0e-4f)
-            depthNow = 0.0f;
+        depthNow.stepAndRest (depthTarget, depthSmoothing, 1.0e-4f);
 
         const auto inLeft = left[i], inRight = right != nullptr ? right[i] : 0.0f;
         float echo[2] {}, back[2] {}, held[2] {};
@@ -460,7 +460,7 @@ void Delay::process (const ProcessContext& block)
             const auto fadeStarted = moveTime (side, targets[s], fades);
 
             // The modulation: a sine, the right a quarter of a cycle ahead.
-            const auto wave = depthNow > 0.0f ? (float) std::sin (juce::MathConstants<double>::twoPi * (modPhase + 0.25 * s)) : 0.0f;
+            const auto wave = depthNow.value > 0.0f ? (float) std::sin (juce::MathConstants<double>::twoPi * (modPhase + 0.25 * s)) : 0.0f;
 
             // Each echo darker and thinner than the one before; the feedback bent by the character's curve, which holds it.
             echo[s] = side.highFilter.process (side.lowFilter.process (readEcho (side, wave), lowCutFilter), highCutFilter);

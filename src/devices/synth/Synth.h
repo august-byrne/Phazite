@@ -24,9 +24,11 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
 #include "devices/core/Retiring.h"
+#include "devices/core/VoicePool.h"
 #include "devices/dsp/ControlGrid.h"
 #include "devices/dsp/DcBlocker.h"
 #include "devices/dsp/DelayLine.h"
@@ -444,47 +446,14 @@ public:
     Quality getPlayingQuality() const noexcept { return (Quality) playingQuality.load (std::memory_order_relaxed); }
 
 private:
-    static constexpr int controlStep = 16;      // samples between updates of pitch, position, modulation and filter
-    static constexpr int maxHeld = 16;          // keys mono mode remembers, to go back to
-    static constexpr int numFading = maxVoices; // places to fade out voices taken for other notes: a chord's worth at once
+    static constexpr int controlStep = 16; // samples between updates of pitch, position, modulation and filter
+    static constexpr int maxHeld = 16;     // keys mono mode remembers, to go back to
 
     // A value that a control step works out, going there in a straight line, sample by sample, from where it was, over the
     // step (and after a step of one sample, over the next one too), so that what a fast LFO or a short envelope moves glides
-    // rather than stepping 3,000 times a second. Its value k samples into the line is from + step * k, and `to` from its end
-    // on: a line from a value to itself adds nothing, bit for bit, and however blocks and events cut the step into stretches,
-    // it goes the same way. A line that starts with a note jumps to its first value.
-    struct Line
-    {
-        float from = 0.0f, to = 0.0f, step = 0.0f;
-        int done = 0, length = 0; // samples of the line played, of its length
-
-        // Its value `ahead` samples on from the last one played (1: the next sample's).
-        float at (int ahead) const noexcept
-        {
-            const auto k = done + ahead;
-            return k >= length ? to : from + step * (float) k;
-        }
-
-        float now() const noexcept { return at (0); }
-        bool isMoving() const noexcept { return done < length; }
-        void advance (int samples) noexcept { done = std::min (length, done + samples); }
-
-        void jump (float value) noexcept
-        {
-            from = to = value;
-            step = 0.0f;
-            done = length = 0;
-        }
-
-        void glide (float value, int samples) noexcept
-        {
-            from = now();
-            to = value;
-            step = (value - from) / (float) samples;
-            done = 0;
-            length = samples;
-        }
-    };
+    // rather than stepping 3,000 times a second: however blocks and events cut the step into stretches, it goes the same way
+    // (devices/core/Glide.h). A line that starts with a note jumps to its first value.
+    using Line = LineGlide;
 
     // The filter's sections, for the low-pass, the high-pass, the band-pass and the notch at 12 and 24 dB, gliding across each
     // control step: each section's two numbers, g (the tangent that sets its frequency) and its damping k, in straight lines
@@ -664,12 +633,25 @@ private:
     // it comes on or off, and how far a change of Character crossfades.
     float driveFadeStep = 1.0f / 32.0f, drivenFadeStep = 1.0f / 441.0f;
 
+    // A new note takes a free voice, or else the one ringing out longest (let go of by its key and the pedal), or else the
+    // oldest; a copy of a voice taken fades out where nothing does, or where the quietest did (VoicePool.h).
+    struct VoiceRules
+    {
+        static bool isFree (const Voice& voice) noexcept { return ! voice.amp.isActive(); }
+
+        static bool takesBefore (const Voice& a, const Voice& b) noexcept
+        {
+            const auto aRingsOut = ! a.held && ! a.sustained, bRingsOut = ! b.held && ! b.sustained;
+            return aRingsOut != bRingsOut ? aRingsOut : a.started < b.started;
+        }
+
+        static float getLoudness (const Voice& voice) noexcept { return voice.fade * voice.amp.getLevel(); }
+    };
+
     // The first maxVoices play notes; the rest fade out what voices played when other notes took them (stealVoice()), each
     // where it was copied, so that a chord that takes several at once fades each of them out.
-    std::array<Voice, maxVoices + numFading> voices;
-    std::array<int, maxHeld> heldKeys {};
-    int numHeld = 0;
-    std::uint64_t notesPlayed = 0;
+    VoicePool<Voice, VoiceRules, (size_t) maxVoices> voices;
+    HeldKeys<maxHeld> heldKeys;               // mono mode's
     dsp::ControlGrid grid { controlStep };    // the control steps, on the song's own grid while it plays
     std::array<dsp::DcBlocker, 2> dcBlockers; // on each side of its sum: what ring modulation and FM leave off centre
     float lastNote = -1.0f;
@@ -718,9 +700,8 @@ private:
     // length. A voice's parts move as it starts, whatever.
     static bool movesOn (int& ahead, bool whatever = false) noexcept;
     void releaseVoice (Voice&);
-    void letGoOf (int note); // the voice its key or the pedal still holds, if any, lets go as its key coming up would
-    Voice& findVoice();      // a voice for a new note: a free one, or one to take (stealVoice())
-    void stealVoice (Voice&);
+    void letGoOf (int note);  // the voice its key or the pedal still holds, if any, lets go as its key coming up would
+    void stealVoice (Voice&); // what it plays fades out from a copy of it, so that it can start another note
     void render (float* left, float* right, int numSamples, std::span<const float> parameters, bool playing, std::int64_t songSample);
 
     // The device's samples from `from` to `to` of a block, at the Quality's rate, brought down to the device's and added in

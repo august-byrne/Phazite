@@ -33,6 +33,7 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/DelayLine.h"
 #include "devices/dsp/Filters.h"
@@ -182,7 +183,8 @@ private:
     PlateSetting plateSetting;
 
     // Smoothed toward the parameters, so that turning a knob glides.
-    float shownSize = -1.0f, shownPredelay = 0.0f, shownDiffusion = 0.5f;
+    float shownSize = -1.0f, shownDiffusion = 0.5f;
+    OnePoleGlide<float> shownPredelay;
     float smoothing = 0.001f; // of the way, per sample
 
     // The mode that plays, and how much of it: another fades in once this one has faded out.

@@ -28,6 +28,7 @@
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
 #include "devices/core/Retiring.h"
+#include "devices/core/VoicePool.h"
 #include "devices/dsp/ControlGrid.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/MultimodeFilter.h"
@@ -283,14 +284,27 @@ private:
     static constexpr double portamentoSeconds = 0.1;  // a portamento note's glide while Glide is off
     static constexpr int declickSamples = 32;         // a fade at a start or an end in the middle of the sound
 
+    // A new note takes a free voice, or else the one ringing out longest (let go of by its key and the pedal), or else the
+    // oldest, as the synths' do; a copy of a voice taken fades out where nothing does, or where the quietest did
+    // (VoicePool.h).
+    struct VoiceRules
+    {
+        static bool isFree (const Voice& voice) noexcept { return ! voice.amp.isActive(); }
+
+        static bool takesBefore (const Voice& a, const Voice& b) noexcept
+        {
+            const auto aRingsOut = ! a.held && ! a.sustained, bRingsOut = ! b.held && ! b.sustained;
+            return aRingsOut != bRingsOut ? aRingsOut : a.started < b.started;
+        }
+
+        static float getLoudness (const Voice& voice) noexcept { return voice.fade * voice.amp.getLevel(); }
+    };
+
     // The first maxVoices play notes; the rest fade out what voices played when other notes took them (stealVoice()), each
     // where it was copied, so that a chord, or a slice that chokes several, fades each of them out.
-    static constexpr int numFading = maxVoices;
-    std::array<Voice, maxVoices + numFading> voices;
-    std::array<int, maxHeld> heldKeys {}; // mono mode's keys down, oldest first
-    int numHeld = 0;
-    std::uint64_t notesPlayed = 0;
-    float lastNote = -1.0f; // where a new note glides from
+    VoicePool<Voice, VoiceRules, (size_t) maxVoices> voices;
+    HeldKeys<maxHeld> heldKeys; // mono mode's
+    float lastNote = -1.0f;     // where a new note glides from
     float bend = 0.0f;
     bool pedalDown = false, songPlaying = false;
     int shownMode = -1;                            // the mode and the voices' mode as the last block played
@@ -350,9 +364,8 @@ private:
     void slideTo (int note, float seconds);
     void stopNote (int note, std::span<const float> parameters);
     void releaseVoice (Voice&);
-    void letGoOf (int note); // the voice its key or the pedal still holds, if any, lets go as its key coming up would
-    Voice& findVoice();      // a voice for a new note: a free one, or one to take (stealVoice())
-    void stealVoice (Voice&);
+    void letGoOf (int note);  // the voice its key or the pedal still holds, if any, lets go as its key coming up would
+    void stealVoice (Voice&); // what it plays fades out from a copy of it, so that it can start another note
     void readAt (const Voice&, double position, float& left, float& right) const noexcept;
     void render (float* left, float* right, int numSamples, std::span<const float> parameters, bool playing, std::int64_t songSample);
 };

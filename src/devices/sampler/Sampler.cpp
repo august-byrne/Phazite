@@ -420,8 +420,8 @@ void Sampler::reset()
     stepLfo.fill (0.0f);
     playingTail.store (0.0f, std::memory_order_relaxed);
     startPlaces.setSeed (startSeed);
-    numHeld = 0;
-    notesPlayed = 0;
+    heldKeys.clear();
+    voices.restartCount();
     lastNote = -1.0f;
     bend = 0.0f;
     pedalDown = false;
@@ -456,54 +456,16 @@ void Sampler::letGoOf (int note)
             releaseVoice (voice);
 }
 
-Sampler::Voice& Sampler::findVoice()
-{
-    // A free voice, then the one ringing out longest, then the oldest: among those that play notes, not the places that fade
-    // out voices taken (stealVoice()). A key played again as it rings out takes one too, as the synths' do: its tail rings
-    // on untouched, and the new note plays the sound from its start.
-    const std::span<Voice> playing (voices.data(), (size_t) maxVoices);
-
-    for (auto& voice : playing)
-        if (! voice.amp.isActive())
-            return voice;
-
-    Voice* oldest = nullptr;
-
-    for (auto& voice : playing)
-        if (! voice.held && ! voice.sustained && (oldest == nullptr || voice.started < oldest->started))
-            oldest = &voice;
-
-    if (oldest != nullptr)
-        return *oldest;
-
-    for (auto& voice : playing)
-        if (oldest == nullptr || voice.started < oldest->started)
-            oldest = &voice;
-
-    return *oldest;
-}
-
 void Sampler::stealVoice (Voice& voice)
 {
-    // What it played fades out from a copy of it, over a few milliseconds, while it starts the new note from silence. The
-    // copy goes to a place that fades nothing, or else to the one nearest silence, which is cut; it reuses that place's
-    // memory (every voice is prepared alike), so this doesn't allocate.
-    auto* nearest = &voices[(size_t) maxVoices];
-
-    for (auto i = (size_t) maxVoices; i < voices.size() && nearest->amp.isActive(); ++i)
-        if (const auto& place = voices[i];
-            ! place.amp.isActive() || place.fade * place.amp.getLevel() < nearest->fade * nearest->amp.getLevel())
-            nearest = &voices[i];
-
-    auto& fading = *nearest;
-    fading = voice;
+    // What it played fades out from a copy of it, over a few milliseconds, while it starts the new note from silence
+    // (VoicePool.h). A key played again as it rings out takes a voice too, as the synths' do: its tail rings on untouched,
+    // and the new note plays the sound from its start.
+    auto& fading = voices.take (voice, (float) (1.0 / (stealFadeSeconds * sampleRate)));
     fading.note = -1;
     fading.held = fading.sustained = false;
-    fading.fadeStep = std::max (fading.fadeStep, (float) (1.0 / (stealFadeSeconds * sampleRate)));
     voice.amp.reset();
     voice.filterEnvelope.reset();
-    voice.fade = 1.0f;
-    voice.fadeStep = 0.0f;
 }
 
 void Sampler::placeVoice (Voice& voice, const Sound& playing, int from, int to, std::span<const float> values, bool loops) const noexcept
@@ -583,7 +545,7 @@ void Sampler::startVoice (Voice& voice, float velocityValue, std::span<const flo
     voice.velocity = velocityValue;
     voice.velocityGain = 1.0f - sensitivityValue + sensitivityValue * velocityValue * velocityValue;
     voice.age = 0;
-    voice.started = ++notesPlayed;
+    voices.stamp (voice);
     voice.stepPending = true;
 
     // At its full level, whatever fade the voice was in when its last note ended (one cut as playback stopped can end its
@@ -647,14 +609,7 @@ void Sampler::startNote (int note, float velocityValue, std::span<const float> v
     {
         // Mono: the key goes on top of those held; with one held already, the voice glides to it, playing on, as an 808
         // played as a bass line glides.
-        auto kept = 0;
-
-        for (int i = 0; i < numHeld; ++i)
-            if (heldKeys[(size_t) i] != note)
-                heldKeys[(size_t) kept++] = heldKeys[(size_t) i];
-
-        numHeld = std::min (kept, maxHeld - 1);
-        heldKeys[(size_t) numHeld++] = note;
+        heldKeys.press (note);
 
         auto& voice = voices[0];
         const auto legato = voice.amp.isActive() && voice.held && voice.fadeStep <= 0.0f && ! oneShot && voice.sound == playing;
@@ -676,7 +631,7 @@ void Sampler::startNote (int note, float velocityValue, std::span<const float> v
     }
 
     letGoOf (note);
-    auto& voice = findVoice();
+    auto& voice = voices.find();
 
     if (voice.amp.isActive())
         stealVoice (voice);
@@ -706,7 +661,7 @@ void Sampler::startSlice (int note, float velocityValue, std::span<const float> 
                 stealVoice (other);
 
     letGoOf (note);
-    auto& voice = findVoice();
+    auto& voice = voices.find();
 
     if (voice.amp.isActive())
         stealVoice (voice);
@@ -732,22 +687,16 @@ void Sampler::stopNote (int note, std::span<const float> values)
 
     if (legatoMode)
     {
-        auto kept = 0;
-
-        for (int i = 0; i < numHeld; ++i)
-            if (heldKeys[(size_t) i] != note)
-                heldKeys[(size_t) kept++] = heldKeys[(size_t) i];
-
-        numHeld = kept;
+        heldKeys.release (note);
         auto& voice = voices[0];
 
         if (voice.note != note || ! voice.held)
             return;
 
         // Back to the key held before, if one still is.
-        if (numHeld > 0)
+        if (! heldKeys.isEmpty())
         {
-            voice.note = heldKeys[(size_t) numHeld - 1];
+            voice.note = heldKeys.getNewest();
             voice.target = (float) voice.note;
             voice.slidePerSample = 0.0f;
             lastNote = voice.target;
@@ -830,23 +779,21 @@ void Sampler::handle (const NoteEvent& event, std::span<const float> values)
 
         case NoteEvent::Type::allNotesOff:
         {
-            numHeld = 0;
+            heldKeys.clear();
             pedalDown = false;
 
             // Playback stopped or jumped: every note lets go. Those that had only just begun when it stopped fade out at
             // once too, one-shots with them, so that nothing the song began just before Stop sounds after it.
             const auto stopStep = (float) (1.0 / (stopFadeSeconds * sampleRate));
 
-            for (auto& voice : voices)
-            {
-                if (! voice.amp.isActive())
-                    continue;
+            voices.forEachSounding (
+                [&] (Voice& voice)
+                {
+                    releaseVoice (voice);
 
-                releaseVoice (voice);
-
-                if (! songPlaying && voice.age < justBegunSeconds * sampleRate)
-                    voice.fadeStep = std::max (voice.fadeStep, stopStep);
-            }
+                    if (! songPlaying && voice.age < justBegunSeconds * sampleRate)
+                        voice.fadeStep = std::max (voice.fadeStep, stopStep);
+                });
 
             break;
         }
@@ -1210,7 +1157,7 @@ void Sampler::process (const ProcessContext& block)
             }
         }
 
-        numHeld = 0;
+        heldKeys.clear();
         shownMode = modeKey;
     }
 

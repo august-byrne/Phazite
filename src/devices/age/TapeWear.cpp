@@ -97,8 +97,8 @@ void TapeWear::reset() noexcept
         dipFilters[i].reset();
     }
 
-    hissShare = hissNow = 0.0f;
-    dipShare = depthNow = lastDip = 0.0f;
+    hissShare = hissNow.value = 0.0f;
+    dipShare = depthNow.value = lastDip = 0.0f;
     dipFiltering = false;
 
     for (auto& dip : dips)
@@ -112,9 +112,9 @@ void TapeWear::reset() noexcept
 void TapeWear::jumpTo (bool hissWanted, bool dipsWanted) noexcept
 {
     hissShare = hissWanted ? 1.0f : 0.0f;
-    hissNow = hissGain;
+    hissNow.jump (hissGain);
     dipShare = dipsWanted ? 1.0f : 0.0f;
-    depthNow = getDipDepth (dropouts);
+    depthNow.jump (getDipDepth (dropouts));
 }
 
 void TapeWear::setPosition (double beat, double newBeatsPerSample, double offset) noexcept
@@ -228,10 +228,7 @@ void TapeWear::process (float& left, float& right, bool hissWanted, bool dipsWan
     if (dipShare > 0.0f)
     {
         const auto targetDepth = getDipDepth (dropouts);
-        depthNow += (targetDepth - depthNow) * smoothing;
-
-        if (std::abs (targetDepth - depthNow) < 1.0e-5f)
-            depthNow = targetDepth;
+        depthNow.stepAndLand (targetDepth, smoothing, 1.0e-5f);
 
         if (beatsPerSample > 0.0 && dropouts > 0.0f)
             drawSteps();
@@ -239,9 +236,9 @@ void TapeWear::process (float& left, float& right, bool hissWanted, bool dipsWan
         const auto deepest = getShape();
         const auto shape = deepest.along * dipShare; // how far the top's low-pass is in
 
-        if (deepest.depth > 0.0f && depthNow > 0.0f)
+        if (deepest.depth > 0.0f && depthNow.value > 0.0f)
         {
-            lastDip = depthNow * deepest.depth * dipShare;
+            lastDip = depthNow.value * deepest.depth * dipShare;
             const auto gain = dsp::decibelsToGain (-lastDip);
             const auto top =
                 std::min (widestDipTop * std::pow (narrowestDipTop / widestDipTop, (double) lastDip / deepestDip), 0.45 * sampleRate);
@@ -273,14 +270,11 @@ void TapeWear::process (float& left, float& right, bool hissWanted, bool dipsWan
 
     if (hissShare > 0.0f)
     {
-        hissNow += (hissGain - hissNow) * smoothing;
+        hissNow.stepAndRest (hissGain, smoothing, 1.0e-9f);
 
-        if (hissGain <= 0.0f && hissNow < 1.0e-9f)
-            hissNow = 0.0f;
-
-        if (hissNow > 0.0f)
+        if (hissNow.value > 0.0f)
         {
-            const auto gain = hissShare * hissNow * hissScale;
+            const auto gain = hissShare * hissNow.value * hissScale;
             left += gain * hissTopFilters[0].process (hissLowFilters[0].process (hissNoise[0].next(), hissLow), hissTop);
             right += gain * hissTopFilters[1].process (hissLowFilters[1].process (hissNoise[1].next(), hissLow), hissTop);
         }

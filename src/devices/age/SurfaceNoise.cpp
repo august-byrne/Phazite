@@ -69,7 +69,7 @@ void SurfaceNoise::reset() noexcept
     ownNoise[0].setSeed (hissSeeds[1]);
     ownNoise[1].setSeed (hissSeeds[2]);
     hiss = {};
-    hissNow = 0.0f;
+    hissNow.value = 0.0f;
     share = 0.0f;
 
     for (auto& click : clicks)

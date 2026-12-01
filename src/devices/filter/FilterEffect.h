@@ -20,6 +20,7 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/DelayLine.h"
 #include "devices/dsp/MultimodeFilter.h"
@@ -125,8 +126,8 @@ private:
     {
         std::unique_ptr<juce::dsp::Oversampling<float>> filters;
         std::array<dsp::AntialiasedCurve, 2> curves;
-        float driveGain = 1.0f;  // smoothed, at its rate
-        float driveBlend = 0.0f; // how far the sound goes through the drive
+        OnePoleGlide<float> driveGain { 1.0f }; // at its rate
+        float driveBlend = 0.0f;                // how far the sound goes through the drive
         bool wasDriven = false;
     };
 
@@ -139,8 +140,8 @@ private:
         std::array<dsp::AntialiasedCurve, 2> ceilings;
         dsp::DrivenCoefficients coefficients;
         float madeOctaves = -1.0f, madeType = -1.0f, madeResonance = -1.0f, madeSlope = -1.0f; // what they were made for
-        float driveGain = 1.0f;                                                                // smoothed, at its rate
-        float giveBack = 1.0f;                                                                 // 1 / sqrt (driveGain)
+        OnePoleGlide<float> driveGain { 1.0f };                                                // at its rate
+        float giveBack = 1.0f;                                                                 // 1 / sqrt (driveGain.value)
     };
 
     // One Quality's filters to its rate and back, and what it needs: a Clean drive, a Driven filter, and the copy of what came
@@ -172,13 +173,12 @@ private:
     };
 
     double sampleRate = 44100.0;
-    int capacity = 1;      // the longest stretch it plays at once
-    int latency = 0;       // the latest Quality's, which every Quality takes
-    float glide = 0.001f;  // of the way to a new cutoff, per sample (in octaves)
-    float octaves = 10.0f; // the cutoff now, in octaves above 20 Hz
+    int capacity = 1;                      // the longest stretch it plays at once
+    int latency = 0;                       // the latest Quality's, which every Quality takes
+    float glide = 0.001f;                  // of the way to a new cutoff, per sample (in octaves)
+    OnePoleGlide<float> octaves { 10.0f }; // the cutoff now, in octaves above 20 Hz
     float fadePerSample = 0.01f;
     int warmUpLeast = 256;
-    bool isFirstBlock = true;
     float lastMix = 1.0f; // the mix in its last block
 
     // The coefficients step on the song's own steps of coefficientStep samples: the samples left of the step under way,

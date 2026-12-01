@@ -206,11 +206,11 @@ The contract is right: a device is only sound code, and the engine's wrapper doe
 
     Where: `freeRetired()` and its `Retired` list are the same in `Synth.cpp` (line 767), `Sampler.cpp` (line 316) and `DrumSampler.cpp` (near 290). Why: this is lock-free code, written three times here and twice more in the engine (section 3). Done when: one helper in `src/devices/core/` serves all three, and the engine's item uses it too, since the engine may include `devices/`.
 
-- [ ] **M.** One glide for parameters.
+- [x] **M.** One glide for parameters.
 
-    Where: `Synth::Line`, `Saturator::Glide`, Stereo's `glide`, and a hand-written "first block: jump to the targets" in eight devices (for one, `Stereo.cpp` near lines 155 to 168). Why: each device re-solves the same smoothing. Done when: one type in `core/` does it, with the first block's jump built in, and the golden renders are unchanged.
+    Where: `Synth::Line`, `Saturator::Glide`, Stereo's `glide`, and a hand-written "first block: jump to the targets" in eight devices (for one, `Stereo.cpp` near lines 155 to 168). Why: each device re-solves the same smoothing. Done when: one type in `core/` does it, with the first block's jump built in, and the golden renders are unchanged. Done (2026-12-01) as one header, `core/Glide.h`, with the three rules there are (a straight line, one one-pole step, two), each taking its first target at once: one formula for all would change every device's sound. The devices' small differences (a landing here, none there; one in doubles) are kept as they were and listed in the backlog.
 
-- [ ] **M.** A shared voice pool for the instruments.
+- [x] **M.** A shared voice pool for the instruments.
 
     Where: `findVoice()` and `stealVoice()` in `Synth.cpp` (lines 1078 and 1105), `FmSynth.cpp` (536 and 564) and `Sampler.cpp` (456 and 483), with a variant in `DrumSampler.cpp` (line 491); the comments say "as the Synth's does". Why: the next instrument (the multisampler, roadmap 4.10) would copy it a fifth time. Done when: a `VoicePool<Voice>` in `core/` owns finding, stealing and fading a taken voice, and the four instruments' golden renders are unchanged.
 

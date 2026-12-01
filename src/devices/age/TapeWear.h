@@ -19,6 +19,7 @@
 //   over 20 ms. Real-time safe.
 #pragma once
 
+#include "devices/core/Glide.h"
 #include "devices/core/LiveValue.h"
 #include "devices/dsp/Filters.h"
 #include "devices/dsp/Noise.h"
@@ -93,12 +94,14 @@ private:
 
     float hissGain = 0.0f, dropouts = 0.0f;
     float fadeStep = 0.001f, smoothing = 0.001f;
-    float hissShare = 0.0f, hissNow = 0.0f, hissScale = 1.0f;
+    float hissShare = 0.0f, hissScale = 1.0f;
+    OnePoleGlide<float> hissNow;
     dsp::FilterCoefficients hissLow, hissTop;
     std::array<dsp::Filter, 2> hissLowFilters, hissTopFilters;
     std::array<dsp::Noise, 2> hissNoise; // as loud for each hertz at every rate
 
-    float dipShare = 0.0f, depthNow = 0.0f, lastDip = 0.0f;
+    float dipShare = 0.0f, lastDip = 0.0f;
+    OnePoleGlide<float> depthNow;
     std::array<Dip, mostDips> dips {};
     std::array<dsp::Filter, 2> dipFilters;
     bool dipFiltering = false;

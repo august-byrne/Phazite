@@ -13,6 +13,7 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/DelayLine.h"
@@ -131,7 +132,6 @@ private:
     float fadeAfter = 48.0f;      // with Fade, the time read this far behind the time set (1 ms), in samples, fades to it
     float shareStep = 0.001f;     // of a switch's crossfade, per sample (the character's and the freeze's)
     float depthSmoothing = 0.001f, duckRise = 0.0f, duckFall = 0.0f, duckSmoothing = 0.001f;
-    bool isFirstBlock = true;
     int fadesStarted = 0;
     std::array<Side, 2> sides;
 
@@ -144,7 +144,7 @@ private:
     double modPhase = 0.0, modIncrement = 0.0;
     std::int64_t nextSongSample = 0;
     bool wasPlaying = false;
-    float depthNow = 0.0f;
+    OnePoleGlide<float> depthNow;
     // The duck: the loudest the sound reached in each of the last milliseconds (a running maximum over the hold), what
     // follows it (a gain), and the gain on the echoes now.
     std::array<float, duckHoldMilliseconds> duckPeaks {};

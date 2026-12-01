@@ -300,7 +300,7 @@ void FilterEffect::reset()
             line.reset();
 
     lastMix = 1.0f;
-    isFirstBlock = true;
+    octaves.reset();
     stepLeft = 0;
     nextSongSample = -1;
     active = 0;
@@ -330,20 +330,20 @@ void FilterEffect::process (const ProcessContext& block)
 
     playedDriven.store (isDriven (values), std::memory_order_relaxed);
 
-    // The way it plays from the start, from rest, its drive where it is set.
-    if (isFirstBlock)
+    // The first block since a reset (its cutoff not yet aimed): the way it plays from the start, from rest, its cutoff and its
+    // drive where they are set.
+    if (! octaves.isAimed())
     {
-        isFirstBlock = false;
-        octaves = toOctaves (values[cutoff]);
+        octaves.aim (toOctaves (values[cutoff]));
         const auto targetDrive = dsp::decibelsToGain (values[drive]);
         active = getQualityIndex (values) + (isDriven (values) ? numQualities : 0);
         auto& path = paths[(size_t) (active % numQualities)];
-        path.clean.driveGain = targetDrive;
-        path.driven.driveGain = targetDrive;
+        path.clean.driveGain.jump (targetDrive);
+        path.driven.driveGain.jump (targetDrive);
         path.driven.giveBack = 1.0f / std::sqrt (targetDrive);
 
         if (isDrivenWay (active))
-            makeDrivenCoefficients (path, values, octaves);
+            makeDrivenCoefficients (path, values, octaves.value);
     }
 
     // What came in, for the mix: through the half-band filters only while the mix uses it (from silence then, as the mix
@@ -359,7 +359,7 @@ void FilterEffect::process (const ProcessContext& block)
     // How long it rings once its input stops: at the lower of where its cutoff is and where it is gliding to. A comb rings as
     // its feedback says; the Driven filter as its damping for a quiet sound does, and on for ever where it sings; the others
     // fall silent within a few milliseconds.
-    const auto lowestHertz = std::min (toHertz (octaves), (double) values[cutoff]);
+    const auto lowestHertz = std::min (toHertz (octaves.value), (double) values[cutoff]);
     const auto lowest = makeCoefficients (values, lowestHertz, sampleRate);
     auto tail = 0.0;
 
@@ -432,13 +432,13 @@ void FilterEffect::workOutSteps (const ProcessContext& block, int start, int len
 
             // The cutoff glides in octaves, so a sweep sounds even all the way; a comb's delay glides between the coefficients
             // too, over the step.
-            if (std::abs (targetOctaves - octaves) > 1.0e-4f)
+            if (std::abs (targetOctaves - octaves.value) > 1.0e-4f)
             {
-                octaves += (targetOctaves - octaves) * (1.0f - std::pow (1.0f - glide, (float) stepLeft));
+                octaves.step (targetOctaves, 1.0f - std::pow (1.0f - glide, (float) stepLeft));
                 step.moved = true;
             }
 
-            step.octaves = octaves;
+            step.octaves = octaves.value;
         }
 
         end = std::min (length, at + stepLeft);
@@ -470,7 +470,8 @@ void FilterEffect::startWay (int way, std::span<const float> values, float targe
     next = way;
     warmed = 0;
     fade = 0.0f;
-    warmUp = std::max (warmUpLeast, (int) std::lround (std::min (longestWarmSeconds, settlingCycles / toHertz (octaves)) * sampleRate));
+    warmUp =
+        std::max (warmUpLeast, (int) std::lround (std::min (longestWarmSeconds, settlingCycles / toHertz (octaves.value)) * sampleRate));
 
     auto& path = paths[(size_t) (way % numQualities)];
     const auto& from = paths[(size_t) (active % numQualities)];
@@ -498,7 +499,7 @@ void FilterEffect::startWay (int way, std::span<const float> values, float targe
             }
         }
 
-        stage.driveGain = isDrivenWay (active) ? from.driven.driveGain : from.clean.driveGain;
+        stage.driveGain.jump (isDrivenWay (active) ? from.driven.driveGain.value : from.clean.driveGain.value);
         stage.driveBlend = isDrivenWay (active) ? 0.0f : from.clean.driveBlend;
         stage.wasDriven = false;
         return;
@@ -518,10 +519,10 @@ void FilterEffect::startWay (int way, std::span<const float> values, float targe
         for (auto& line : *lines)
             line.reset();
 
-    stage.driveGain = isDrivenWay (active) ? from.driven.driveGain : targetDrive;
-    stage.giveBack = 1.0f / std::sqrt (stage.driveGain);
+    stage.driveGain.jump (isDrivenWay (active) ? from.driven.driveGain.value : targetDrive);
+    stage.giveBack = 1.0f / std::sqrt (stage.driveGain.value);
     stage.madeOctaves = -1.0f;
-    makeDrivenCoefficients (path, values, octaves);
+    makeDrivenCoefficients (path, values, octaves.value);
 
     for (size_t channel = 0; channel < 2; ++channel)
     {
@@ -550,7 +551,7 @@ int FilterEffect::play (const ProcessContext& block, int start, int most, bool u
         startWay (wanted, values, targetDrive);
 
     const auto length = workOutFades (most);
-    const auto startOctaves = octaves;
+    const auto startOctaves = octaves.value;
     workOutSteps (block, start, length, toOctaves (values[cutoff]));
 
     const int ways[] = { active, next };
@@ -713,7 +714,7 @@ void FilterEffect::playClean (Path& path, const ProcessContext& block, int start
     if (! through)
     {
         // Undriven: the sound and its copy as they came, plain, already in cleanOut and cleanDryOut.
-        stage.driveGain = targetDrive;
+        stage.driveGain.jump (targetDrive);
     }
     else
     {
@@ -736,8 +737,8 @@ void FilterEffect::playClean (Path& path, const ProcessContext& block, int start
 
         for (size_t i = 0; i < fast.getNumSamples(); ++i)
         {
-            stage.driveGain += (targetDrive - stage.driveGain) * path.smoothing;
-            const auto driven = stage.driveGain > 1.0001f;
+            stage.driveGain.step (targetDrive, path.smoothing);
+            const auto driven = stage.driveGain.value > 1.0001f;
 
             if (driven != stage.wasDriven)
             {
@@ -752,7 +753,7 @@ void FilterEffect::playClean (Path& path, const ProcessContext& block, int start
             for (size_t channel = 0; channel < fast.getNumChannels(); ++channel)
             {
                 auto& sample = fast.getChannelPointer (channel)[i];
-                sample = driven ? stage.curves[channel].process (sample * stage.driveGain, dsp::SoftCurve {}) / stage.driveGain
+                sample = driven ? stage.curves[channel].process (sample * stage.driveGain.value, dsp::SoftCurve {}) / stage.driveGain.value
                                 : stage.curves[channel].process (sample, dsp::StraightCurve {});
 
                 if (path.padding > 0)
@@ -825,14 +826,10 @@ void FilterEffect::playDriven (Path& path, const ProcessContext& block, int star
             const auto j = (size_t) (i * factor + k);
 
             // The drive glides; half of it, in decibels, is given back after the loop.
-            if (! juce::exactlyEqual (stage.driveGain, targetDrive))
+            if (! stage.driveGain.isAt (targetDrive))
             {
-                stage.driveGain += (targetDrive - stage.driveGain) * path.smoothing;
-
-                if (std::abs (stage.driveGain - targetDrive) < 1.0e-6f * targetDrive)
-                    stage.driveGain = targetDrive;
-
-                stage.giveBack = 1.0f / std::sqrt (stage.driveGain);
+                stage.driveGain.stepAndLandWithin (targetDrive, path.smoothing, 1.0e-6f);
+                stage.giveBack = 1.0f / std::sqrt (stage.driveGain.value);
             }
 
             ++path.drivenPaddedAt;
@@ -840,7 +837,7 @@ void FilterEffect::playDriven (Path& path, const ProcessContext& block, int star
             for (int channel = 0; channel < numChannels; ++channel)
             {
                 auto& sample = fast.getChannelPointer ((size_t) channel)[j];
-                const auto looped = stage.loops[(size_t) channel].processDriven (sample * stage.driveGain) * stage.giveBack;
+                const auto looped = stage.loops[(size_t) channel].processDriven (sample * stage.driveGain.value) * stage.giveBack;
                 sample = stage.ceilings[(size_t) channel].process (looped, dsp::KneeCurve {});
 
                 if (path.padding > 0)

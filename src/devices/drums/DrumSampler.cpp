@@ -379,31 +379,12 @@ void DrumSampler::startVoice (int pad, int layer, const Sound& sound, float hitV
 {
     const auto at = [&values, pad] (Field field) { return values[(size_t) getParameterIndex (pad, field)]; };
 
-    // A free voice; or else one to take: the quietest of those dying away (decaying, or fading as a choke or a cut stops
-    // them), or with none, the oldest. What it played fades out from a copy of it over a few milliseconds (stealVoice()).
-    const std::span<Voice> hitting (voices.data(), (size_t) maxVoices);
-    Voice* chosen = nullptr;
-
-    for (auto& voice : hitting)
-    {
-        if (voice.pad < 0)
-        {
-            chosen = &voice;
-            break;
-        }
-
-        const auto dying = voice.decaying || voice.fadeStep > 0.0f;
-        const auto chosenDying = chosen != nullptr && (chosen->decaying || chosen->fadeStep > 0.0f);
-
-        if (chosen == nullptr || (dying && ! chosenDying) || (dying && voice.level * voice.fade < chosen->level * chosen->fade)
-            || (! dying && ! chosenDying && voice.started < chosen->started))
-            chosen = &voice;
-    }
-
-    auto& voice = *chosen;
+    // A free voice, or else one to take (VoiceRules), whose sound fades out from a copy of it over a few milliseconds, so that
+    // the longest sound, taken once every voice sounds, stops without a click (a cut dead at its level otherwise).
+    auto& voice = voices.find();
 
     if (voice.pad >= 0)
-        stealVoice (voice);
+        voices.take (voice, (float) (1.0 / (stealFadeSeconds * sampleRate)));
 
     const auto toSamples = [this] (float milliseconds) { return (int) std::lround ((double) milliseconds * 0.001 * sampleRate); };
 
@@ -429,21 +410,7 @@ void DrumSampler::startVoice (int pad, int layer, const Sound& sound, float hitV
     voice.filterType = FilterType::off;
     voice.filters = {};
     applyValues (voice, values);
-    voice.started = ++hits;
-}
-
-void DrumSampler::stealVoice (Voice& voice)
-{
-    // A copy of it fades out over a few milliseconds, where nothing fades now, or else where the copy nearest silence was:
-    // so that the longest sound, taken once every voice sounds, stops without a click (a cut dead at its level otherwise).
-    auto* place = &voices[(size_t) maxVoices];
-
-    for (auto i = (size_t) maxVoices; i < voices.size() && place->pad >= 0; ++i)
-        if (const auto& each = voices[i]; each.pad < 0 || each.level * each.fade < place->level * place->fade)
-            place = &voices[i];
-
-    *place = voice;
-    place->fadeStep = std::max (place->fadeStep, (float) (1.0 / (stealFadeSeconds * sampleRate)));
+    voices.stamp (voice);
 }
 
 void DrumSampler::applyValues (Voice& voice, std::span<const float> values)

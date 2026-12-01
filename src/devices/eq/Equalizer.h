@@ -10,6 +10,7 @@
 
 #include "LinearPhase.h"
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
 #include "devices/core/SampleTap.h"
@@ -175,9 +176,10 @@ private:
     {
         bool on = false;
         int type = (int) BandType::bell, slope = 1, placement = (int) Placement::stereo;
-        float frequency = 1000.0f, gain = 0.0f, q = 1.0f; // smoothed toward the parameters
-        float dynamic = 0.0f, threshold = 0.0f;           // smoothed too
-        float played = 0.0f;                              // the gain its sections were made with, its Dynamic's move included
+        float frequency = 1000.0f, q = 1.0f;    // smoothed toward the parameters, on a log scale
+        OnePoleGlide<float> gain;               // and on a linear one; jumped to as the band starts from its parameters
+        float dynamic = 0.0f, threshold = 0.0f; // smoothed too
+        float played = 0.0f;                    // the gain its sections were made with, its Dynamic's move included
         int numSections = 0;
         std::array<dsp::FilterCoefficients, maxSections> sections {};
         Filters filters {};

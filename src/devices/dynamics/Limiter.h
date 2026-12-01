@@ -9,6 +9,7 @@
 
 #include "TruePeak.h"
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/MeterValue.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/DelayLine.h"
@@ -51,8 +52,7 @@ private:
     double sampleRate = 44100.0;
     int lookahead = 1, latency = 0;
     float gainSmoothing = 0.001f; // of the way to the gain, per sample
-    float appliedGain = 0.0f;
-    bool isFirstBlock = true;
+    OnePoleGlide<float> appliedGain;
 
     // Each channel's true peak: the points between the sample whose gain is worked out (TruePeak::pointAge before the one
     // in) and the next.

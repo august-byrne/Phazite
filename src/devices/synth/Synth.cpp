@@ -1036,8 +1036,8 @@ void Synth::reset()
     freeLfoValues.fill (0.0f);
     freeLfosAhead = 0;
     noteRandom.setSeed (randomSeed);
-    numHeld = 0;
-    notesPlayed = 0;
+    heldKeys.clear();
+    voices.restartCount();
     grid.reset();
     lastNote = -1.0f;
     bend = modWheel = 0.0f;
@@ -1070,55 +1070,17 @@ void Synth::letGoOf (int note)
             releaseVoice (voice);
 }
 
-Synth::Voice& Synth::findVoice()
-{
-    // A free voice, then the one ringing out longest, then the oldest: among those that play notes, not the places that
-    // fade out voices taken (stealVoice()). A key played again as it rings out takes one too, as in most polyphonic synths: its tail
-    // rings on untouched, and the new note starts from its waves' starts and its envelopes'.
-    const std::span<Voice> playing (voices.data(), (size_t) maxVoices);
-
-    for (auto& voice : playing)
-        if (! voice.amp.isActive())
-            return voice;
-
-    Voice* oldest = nullptr;
-
-    for (auto& voice : playing)
-        if (! voice.held && ! voice.sustained && (oldest == nullptr || voice.started < oldest->started))
-            oldest = &voice;
-
-    if (oldest != nullptr)
-        return *oldest;
-
-    for (auto& voice : playing)
-        if (oldest == nullptr || voice.started < oldest->started)
-            oldest = &voice;
-
-    return *oldest;
-}
-
 void Synth::stealVoice (Voice& voice)
 {
-    // What it played fades out from a copy of it, over a few milliseconds, while it starts the new note from silence:
-    // no jump to the new note at the old one's level. The copy goes to a place that fades nothing, or else to the one
-    // nearest silence, which is cut; it reuses that place's memory (every voice is prepared alike), so this doesn't allocate.
-    auto* nearest = &voices[(size_t) maxVoices];
-
-    for (auto i = (size_t) maxVoices; i < voices.size() && nearest->amp.isActive(); ++i)
-        if (const auto& place = voices[i];
-            ! place.amp.isActive() || place.fade * place.amp.getLevel() < nearest->fade * nearest->amp.getLevel())
-            nearest = &voices[i];
-
-    auto& fading = *nearest;
-    fading = voice;
+    // What it played fades out from a copy of it, over a few milliseconds, while it starts the new note from silence: no
+    // jump to the new note at the old one's level (VoicePool.h). A key played again as it rings out takes a voice too, as in
+    // most polyphonic synths: its tail rings on untouched, and the new note starts from its waves' starts and its envelopes'.
+    auto& fading = voices.take (voice, (float) (1.0 / (stealFadeSeconds * sampleRate)));
     fading.note = -1;
     fading.held = fading.sustained = false;
-    fading.fadeStep = std::max (fading.fadeStep, (float) (1.0 / (stealFadeSeconds * sampleRate)));
     voice.amp.reset();
     voice.envelope2.reset();
     voice.envelope3.reset();
-    voice.fade = 1.0f;
-    voice.fadeStep = 0.0f;
 }
 
 // A voice that was silent starts from scratch: while the phases reset, its waves too, the first unison voice of each oscillator
@@ -1157,7 +1119,7 @@ void Synth::startVoice (Voice& voice, bool resets)
     voice.driveBlend = 0.0f;
 
     for (size_t i = 0; i < voice.lfos.size(); ++i)
-        voice.lfos[i].reset (0.0f, lfoSeed + (std::uint32_t) (notesPlayed * 2 + i));
+        voice.lfos[i].reset (0.0f, lfoSeed + (std::uint32_t) (voices.getNumStarted() * 2 + i));
 }
 
 // Each note's unison voices from places of their own, part of the way to their next, each at its own pace: no two notes
@@ -1263,14 +1225,7 @@ void Synth::startNote (int note, float velocityValue, std::span<const float> val
     if (choice<int> (values, voiceMode) == 1)
     {
         // Mono: the key goes on top of those held; with one held already, the voice glides to it without starting again.
-        auto kept = 0;
-
-        for (int i = 0; i < numHeld; ++i)
-            if (heldKeys[(size_t) i] != note)
-                heldKeys[(size_t) kept++] = heldKeys[(size_t) i];
-
-        numHeld = std::min (kept, maxHeld - 1);
-        heldKeys[(size_t) numHeld++] = note;
+        heldKeys.press (note);
 
         auto& voice = voices[0];
 
@@ -1293,7 +1248,7 @@ void Synth::startNote (int note, float velocityValue, std::span<const float> val
             voice.velocityGain = gain;
             voice.random = noteRandom.nextUnipolar();
             voice.pitch = from;
-            voice.started = ++notesPlayed;
+            voices.stamp (voice);
             voice.age = 0;
             voice.amp.noteOn();
             voice.envelope2.noteOn();
@@ -1308,7 +1263,7 @@ void Synth::startNote (int note, float velocityValue, std::span<const float> val
     }
 
     letGoOf (note);
-    auto& voice = findVoice();
+    auto& voice = voices.find();
 
     if (voice.amp.isActive())
         stealVoice (voice);
@@ -1323,7 +1278,7 @@ void Synth::startNote (int note, float velocityValue, std::span<const float> val
     voice.target = (float) note;
     voice.pitch = from;
     voice.slidePerSample = slideFrom (from);
-    voice.started = ++notesPlayed;
+    voices.stamp (voice);
     voice.age = 0;
     voice.amp.noteOn();
     voice.envelope2.noteOn();
@@ -1338,22 +1293,16 @@ void Synth::stopNote (int note, std::span<const float> values)
 {
     if (choice<int> (values, voiceMode) == 1)
     {
-        auto kept = 0;
-
-        for (int i = 0; i < numHeld; ++i)
-            if (heldKeys[(size_t) i] != note)
-                heldKeys[(size_t) kept++] = heldKeys[(size_t) i];
-
-        numHeld = kept;
+        heldKeys.release (note);
         auto& voice = voices[0];
 
         if (voice.note != note || ! voice.held)
             return;
 
         // Back to the key held before, if one still is.
-        if (numHeld > 0)
+        if (! heldKeys.isEmpty())
         {
-            voice.note = heldKeys[(size_t) numHeld - 1];
+            voice.note = heldKeys.getNewest();
             voice.target = (float) voice.note;
             voice.slidePerSample = 0.0f;
             lastNote = voice.target;
@@ -1453,7 +1402,7 @@ void Synth::handle (const NoteEvent& event, std::span<const float> values)
 
         case NoteEvent::Type::allNotesOff:
         {
-            numHeld = 0;
+            heldKeys.clear();
             pedalDown = false;
             stoppedPlaying = stoppedPlaying || ! songPlaying;
 
@@ -1462,16 +1411,14 @@ void Synth::handle (const NoteEvent& event, std::span<const float> values)
             // came as it went round.
             const auto stopStep = (float) (1.0 / (stopFadeSeconds * sampleRate));
 
-            for (auto& voice : voices)
-            {
-                if (! voice.amp.isActive())
-                    continue;
+            voices.forEachSounding (
+                [&] (Voice& voice)
+                {
+                    releaseVoice (voice);
 
-                releaseVoice (voice);
-
-                if (! songPlaying && voice.age < justBegunSeconds * sampleRate)
-                    voice.fadeStep = std::max (voice.fadeStep, stopStep);
-            }
+                    if (! songPlaying && voice.age < justBegunSeconds * sampleRate)
+                        voice.fadeStep = std::max (voice.fadeStep, stopStep);
+                });
 
             break;
         }
@@ -2405,7 +2352,7 @@ void Synth::process (const ProcessContext& block)
                 if (voice.amp.isActive())
                     releaseVoice (voice);
 
-        numHeld = 0;
+        heldKeys.clear();
         shownMode = mode;
     }
 
@@ -2468,7 +2415,7 @@ void Synth::process (const ProcessContext& block)
                 }
             }
 
-            numHeld = 0;
+            heldKeys.clear();
             switchingTo = wanted;
             switchLeft = (int) std::ceil (stealFadeSeconds * deviceRate) + 1 + latencySamples + switchSettling;
         }
@@ -2546,16 +2493,14 @@ void Synth::process (const ProcessContext& block)
     const Voice* newest = nullptr;
     auto active = 0;
 
-    for (const auto& voice : voices)
-    {
-        if (! voice.amp.isActive())
-            continue;
+    voices.forEachSounding (
+        [&] (const Voice& voice)
+        {
+            ++active;
 
-        ++active;
-
-        if (newest == nullptr || voice.started > newest->started)
-            newest = &voice;
-    }
+            if (newest == nullptr || voice.started > newest->started)
+                newest = &voice;
+        });
 
     for (int osc = 0; osc < numOscillators; ++osc)
     {

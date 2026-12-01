@@ -2442,6 +2442,42 @@ TEST_CASE ("Into Compress on a device made for Duck, with Auto Makeup on, the ma
     CHECK (gains.back() == doctest::Approx (6.75f).epsilon (0.02));
 }
 
+TEST_CASE ("Into Compress on a device made for Duck, its glides start where Compress starts, at the Makeup set then")
+{
+    // Duck plays none of Compress's glides, and its blocks don't start them: Compress's first block starts them where they are
+    // set, before the hand-over reads the makeup. So the hand-over finds the makeup whole, and Compress's gain goes on from
+    // Duck's 0 dB by a reduction of all of it, which it lets go of; and what the Makeup was while Duck played changes nothing.
+    // Started at Duck's first block, the makeup glide would have been where Duck began, 0 dB, in the second.
+    constexpr float carrier = -100.0f;
+    auto ducking = getDefaults();
+    ducking[Compressor::mode] = (float) Compressor::Mode::duck;
+    ducking[Compressor::threshold] = -12.0f; // a quiet sound doesn't duck
+    ducking[Compressor::makeup] = 6.0f;
+    auto duckingAtNone = ducking;
+    duckingAtNone[Compressor::makeup] = 0.0f;
+    auto compressing = ducking;
+    compressing[Compressor::mode] = (float) Compressor::Mode::compress;
+    const auto quiet = [] (int t, int channel) { return steady (t, channel == 1 ? carrier : -46.0f); };
+
+    const auto playFrom = [&] (const std::vector<float>& ducked, float& reduction)
+    {
+        const auto compressor = makeFor (ducked);
+        const auto played = playLinedUp (*compressor, 48000, testBlockSize, quiet,
+                                         [&] (int done) -> const std::vector<float>& { return done < 9600 ? ducked : compressing; });
+        reduction = compressor->getReductionMeter().take();
+        return played;
+    };
+
+    auto reduction = 0.0f, reductionFromNone = 0.0f;
+    const auto played = playFrom (ducking, reduction);
+    const auto playedFromNone = playFrom (duckingAtNone, reductionFromNone);
+
+    CHECK (reduction == doctest::Approx (6.0f).epsilon (0.01));
+    CHECK (reductionFromNone == reduction);
+    CHECK (played == playedFromNone);
+    CHECK (getGains (played[1], carrier).back() == doctest::Approx (6.0f).epsilon (0.01));
+}
+
 TEST_CASE ("Duck's Release under a millisecond lets go over a millisecond: no click")
 {
     // Its Release's floor is a tenth of a millisecond, for Compress's gates; Duck letting its whole depth go that fast took

@@ -357,20 +357,20 @@ void Equalizer::update (Band& band, int index, std::span<const float> values, bo
     }
 
     // Frequency and Q move on a log scale, as the ear hears them.
-    const auto settled = isNear (band.frequency, targetFrequency, targetFrequency * 1.0e-4f) && isNear (band.gain, targetGain, 1.0e-3f)
-                         && isNear (band.q, targetQ, targetQ * 1.0e-4f);
+    const auto settled = isNear (band.frequency, targetFrequency, targetFrequency * 1.0e-4f)
+                         && isNear (band.gain.value, targetGain, 1.0e-3f) && isNear (band.q, targetQ, targetQ * 1.0e-4f);
     const auto moved = jump || ! settled;
 
     if (jump)
     {
         band.frequency = targetFrequency;
-        band.gain = targetGain;
+        band.gain.jump (targetGain);
         band.q = targetQ;
     }
     else if (! settled)
     {
         band.frequency *= std::pow (targetFrequency / band.frequency, smoothing);
-        band.gain += (targetGain - band.gain) * smoothing;
+        band.gain.step (targetGain, smoothing);
         band.q *= std::pow (targetQ / band.q, smoothing);
     }
 
@@ -383,7 +383,7 @@ void Equalizer::update (Band& band, int index, std::span<const float> values, bo
 
     // Its gain, moved by as much of its Dynamic as the level it hears is over its Threshold, up to all of it dynamicRange
     // above: from what it heard up to this step, and on to the next.
-    auto played = band.gain;
+    auto played = band.gain.value;
     const auto wasHearing = band.hearing; // a band that starts or stops hearing is made again, played at 0 dB or not
 
     if (std::abs (band.dynamic) > 0.0f)
@@ -426,7 +426,8 @@ void Equalizer::update (Band& band, int index, std::span<const float> values, bo
     // In Linear its shape at its Gain is in the kernels, and its sections play what its Dynamic moves alone, after them.
     if (linear)
         band.numSections =
-            band.hearing ? makeSections (band.type, band.slope, band.frequency, played - band.gain, band.q, sampleRate, band.sections) : 0;
+            band.hearing ? makeSections (band.type, band.slope, band.frequency, played - band.gain.value, band.q, sampleRate, band.sections)
+                         : 0;
     else
         band.numSections = isShelfOrBell (band.type) && std::abs (played) < 0.001f && ! band.hearing
                                ? 0
@@ -728,7 +729,7 @@ void Equalizer::process (const ProcessContext& block)
     for (size_t index = 0; index < bands.size(); ++index)
     {
         const auto& band = bands[index];
-        gainsMoved[index].set (band.on && isShelfOrBell (band.type) ? band.played - band.gain : 0.0f);
+        gainsMoved[index].set (band.on && isShelfOrBell (band.type) ? band.played - band.gain.value : 0.0f);
     }
 
     if (numChannels > 0)

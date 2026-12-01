@@ -419,7 +419,9 @@ void Age::reset()
     wear.reset();
     wasPlaying = heardSound = false;
     silentFor = restingFor = 0;
-    isFirstBlock = true;
+
+    for (auto* glide : { &wowNow, &rateNow, &flutterNow, &distortionNow, &widthNow, &bassAmount, &bumpNow })
+        glide->reset();
 }
 
 int Age::getDryRebuildSamples() const noexcept
@@ -487,7 +489,7 @@ void Age::DryWay::rebuild (int samples, double back) noexcept
 // The record a part of a turn further, by a pair that turns it as far each sample, worked out again only as the rate moves.
 void Age::turnBy (double samples) noexcept
 {
-    const auto angle = twoPi * (double) rateNow / sampleRate * samples;
+    const auto angle = twoPi * (double) rateNow.value / sampleRate * samples;
     const auto c = std::cos (angle), s = std::sin (angle);
     const auto turnedCos = turnCos * c - turnSin * s;
     turnSin = turnSin * c + turnCos * s;
@@ -528,7 +530,7 @@ void Age::rest (int numSamples) noexcept
     if (sinceReading >= readingEvery)
     {
         sinceReading %= readingEvery;
-        const auto reading = wowShape == Medium::record ? getWowCents (wowNow, getTurnNow()) : 0.0f;
+        const auto reading = wowShape == Medium::record ? getWowCents (wowNow.value, getTurnNow()) : 0.0f;
         pitchTap.push (&reading, &reading, 1);
     }
 }
@@ -585,16 +587,19 @@ void Age::process (const ProcessContext& block)
     noiseOfRecord.setPosition (block.beat, beatsPerSample, -latency * beatsPerSample);
     wear.setPosition (block.beat, beatsPerSample, -latency * beatsPerSample);
 
-    if (isFirstBlock)
+    // The first block since a reset (its glides not yet aimed): the glides start where they are set, and the rest with them.
+    const auto starts = ! wowNow.isAimed();
+    wowNow.aim (targetWow);
+    rateNow.aim (targetRate);
+    flutterNow.aim (targetFlutter);
+    distortionNow.aim (targetDistortion);
+    bumpNow.aim (targetBump);
+    widthNow.aim (targetWidth);
+    bassAmount.aim (targetBass);
+
+    if (starts)
     {
-        wowNow = targetWow;
-        rateNow = targetRate;
         swingNow = getSwing (targetWow) / (twoPi * (double) targetRate) * 2.0 * sampleRate;
-        flutterNow = targetFlutter;
-        distortionNow = targetDistortion;
-        bumpNow = targetBump;
-        widthNow = targetWidth;
-        bassAmount = targetBass;
         bandShare = bandOn ? 1.0f : 0.0f;
         tapeShare = flutterTapeShare = targetTape;
         wowShape = targetMedium;
@@ -604,7 +609,6 @@ void Age::process (const ProcessContext& block)
         noiseOfRecord.jumpTo (playing && recordNoise);
         wear.jumpTo (playing && tapeHiss, playing && tapeDips);
         lastDelay = centre;
-        isFirstBlock = false;
     }
 
     // Resting: nothing coming in, no noise playing or about to, and its delay line long empty.
@@ -634,7 +638,7 @@ void Age::process (const ProcessContext& block)
         noiseOfRecord.skip (block.numSamples);
         wear.skip (block.numSamples);
         turn.set (getTurnNow());
-        pitchNow.set (wowShape == Medium::record ? getWowCents (wowNow, turn.get()) : 0.0f);
+        pitchNow.set (wowShape == Medium::record ? getWowCents (wowNow.value, turn.get()) : 0.0f);
         wear.getDip().set (0.0f);
         return;
     }
@@ -678,9 +682,9 @@ void Age::process (const ProcessContext& block)
     for (int i = 0; i < block.numSamples; ++i)
     {
         // The parameters glide, and the parts and the medium fade.
-        if (! juce::exactlyEqual (rateNow, targetRate))
+        if (! rateNow.isAt (targetRate))
         {
-            auto glided = rateNow + (targetRate - rateNow) * wowSmoothing;
+            auto glided = rateNow.stepped (targetRate, wowSmoothing);
 
             if (std::abs (targetRate - glided) <= 1.0e-6f * targetRate)
                 glided = targetRate;
@@ -689,40 +693,23 @@ void Age::process (const ProcessContext& block)
             // much faster than it is set for, a swing that wide bends the pitch far past the Wow. So it rises only as far as
             // turns the swing there is 1.5 times as fast as the Wow's (a record's second hump on it, 1.25 times that: under
             // twice the Wow); at a steady rate, or falling, it is never held.
-            if (glided > rateNow && swingNow > 0.0)
+            if (glided > rateNow.value && swingNow > 0.0)
             {
-                const auto most = 1.5 * getSwing (wowNow) * 2.0 * sampleRate / (twoPi * swingNow);
-                glided = std::max (rateNow, (float) std::min ((double) glided, most));
+                const auto most = 1.5 * getSwing (wowNow.value) * 2.0 * sampleRate / (twoPi * swingNow);
+                glided = std::max (rateNow.value, (float) std::min ((double) glided, most));
             }
 
-            rateNow = glided;
+            rateNow.value = glided;
         }
 
-        wowNow += (targetWow - wowNow) * wowSmoothing;
-        flutterNow += (targetFlutter - flutterNow) * flutterSmoothing;
-        distortionNow += (targetDistortion - distortionNow) * smoothing;
-        widthNow += (targetWidth - widthNow) * smoothing;
-        bassAmount += (targetBass - bassAmount) * smoothing;
+        wowNow.stepAndRest (targetWow, wowSmoothing, 1.0e-6f);
+        flutterNow.stepAndRest (targetFlutter, flutterSmoothing, 1.0e-9f);
+        distortionNow.stepAndRest (targetDistortion, smoothing, 1.0e-6f);
+        widthNow.stepAndLand (targetWidth, smoothing, 1.0e-6f);
+        bassAmount.step (targetBass, smoothing); // it rests with the split, below
 
-        if (targetDistortion <= 0.0f && distortionNow < 1.0e-6f)
-            distortionNow = 0.0f;
-
-        if (targetWow <= 0.0f && wowNow < 1.0e-6f)
-            wowNow = 0.0f;
-
-        if (targetFlutter <= 0.0f && flutterNow < 1.0e-9f)
-            flutterNow = 0.0f;
-
-        if (std::abs (targetWidth - widthNow) < 1.0e-6f)
-            widthNow = targetWidth;
-
-        if (! juce::exactlyEqual (bumpNow, targetBump))
-        {
-            bumpNow += (targetBump - bumpNow) * smoothing;
-
-            if (std::abs (targetBump - bumpNow) < 1.0e-6f)
-                bumpNow = targetBump;
-        }
+        if (! bumpNow.isAt (targetBump))
+            bumpNow.stepAndLand (targetBump, smoothing, 1.0e-6f);
 
         tapeShare = fade (tapeShare, onTape, fadeStep);
         flutterTapeShare = fade (flutterTapeShare, onTape, flutterFadeStep);
@@ -745,8 +732,8 @@ void Age::process (const ProcessContext& block)
         }
 
         // The cut: the lows in mono, the split gliding to its frequency in octaves.
-        const auto turnsBass = right != nullptr && (bassAmount > 0.0f || targetBass > 0.0f);
-        const auto bassShare = bassAmount;
+        const auto turnsBass = right != nullptr && (bassAmount.value > 0.0f || targetBass > 0.0f);
+        const auto bassShare = bassAmount.value;
 
         if (turnsBass)
         {
@@ -762,14 +749,14 @@ void Age::process (const ProcessContext& block)
             auto middle = 0.5f * (l + r), side = 0.5f * (l - r);
             const auto highSide = sideSplit.process (side).high;
             const auto phasedMiddle = middlePhase.processAllPass (middle);
-            side += bassAmount * (highSide - side);
-            middle += bassAmount * (phasedMiddle - middle);
+            side += bassAmount.value * (highSide - side);
+            middle += bassAmount.value * (phasedMiddle - middle);
             l = middle + side;
             r = middle - side;
 
-            if (targetBass <= 0.0f && bassAmount < 1.0e-6f)
+            if (targetBass <= 0.0f && bassAmount.value < 1.0e-6f)
             {
-                bassAmount = 0.0f;
+                bassAmount.value = 0.0f;
                 sideSplit.reset();
                 middlePhase.reset();
                 resetsDryPhase = true;
@@ -777,9 +764,9 @@ void Age::process (const ProcessContext& block)
         }
 
         // The wobble: the turn (the record's, or the tape's sine), its swing; and the flutter's noise, as delays.
-        if (! juce::exactlyEqual ((double) rateNow, stepRate))
+        if (! juce::exactlyEqual ((double) rateNow.value, stepRate))
         {
-            stepRate = rateNow;
+            stepRate = rateNow.value;
             const auto step = twoPi * stepRate / sampleRate;
             stepCos = std::cos (step);
             stepSin = std::sin (step);
@@ -799,7 +786,8 @@ void Age::process (const ProcessContext& block)
 
         // How far the wow swings the delay: its depth over the rate, gliding there no faster than swingStep a sample. A change
         // of medium takes it down to nothing in the old one's shape first, then up in the new one's.
-        const auto swingTarget = wowShape == targetMedium ? getSwing (wowNow) / (twoPi * (double) rateNow) * 2.0 * sampleRate : 0.0;
+        const auto swingTarget =
+            wowShape == targetMedium ? getSwing (wowNow.value) / (twoPi * (double) rateNow.value) * 2.0 * sampleRate : 0.0;
         swingNow += std::clamp (swingTarget - swingNow, -swingStep, swingStep);
 
         if (wowShape != targetMedium && juce::exactlyEqual (swingNow, 0.0))
@@ -821,9 +809,9 @@ void Age::process (const ProcessContext& block)
             // the swing has a slope 2 pi times the rate over the square root of two times the swing, RMS. So a drift whose
             // slope is as loud as that sine's is the square root of two times the swing, of which 0.27 (with 0.63 of the sine, its
             // 99th percentile over a minute is at the Wow).
-            if (! juce::exactlyEqual ((double) rateNow, driftRate))
+            if (! juce::exactlyEqual ((double) rateNow.value, driftRate))
             {
-                driftRate = rateNow;
+                driftRate = rateNow.value;
                 const auto driftHertz = 0.5 * driftRate;
                 // makeFilter() keeps a frequency at 1 Hz or more, and the drift's is as low as an eighth of a hertz: the same
                 // filter, both scaled up alike (its tangent, the filter's one number of them, is their ratio's).
@@ -840,7 +828,7 @@ void Age::process (const ProcessContext& block)
         }
 
         auto flutterDelay = softLimit (
-            (double) (flutterNow * flutterScale * flutterFilter.process (flutterNoise.nextBipolar(), flutterShape)), flutterReach);
+            (double) (flutterNow.value * flutterScale * flutterFilter.process (flutterNoise.nextBipolar(), flutterShape)), flutterReach);
 
         if (flutterTapeShare > 0.0f)
         {
@@ -851,7 +839,7 @@ void Age::process (const ProcessContext& block)
                           * tapeFlutterHigh.process (tapeFlutterLow.process (tapeFlutterNoise.nextBipolar(), tapeFlutterLowShape),
                                                      tapeFlutterHighShape));
             tapeFlutterDelay = tapeFlutterLeak * tapeFlutterDelay - 2.0 * pitch;
-            const auto tapeFlutter = softLimit ((double) flutterNow * tapeFlutterDelay, flutterReach);
+            const auto tapeFlutter = softLimit ((double) flutterNow.value * tapeFlutterDelay, flutterReach);
             flutterDelay = flutterTapeShare >= 1.0f ? tapeFlutter : flutterDelay + (double) flutterTapeShare * (tapeFlutter - flutterDelay);
         }
         else if (! onTape && ! juce::exactlyEqual (tapeFlutterDelay, 0.0))
@@ -877,8 +865,8 @@ void Age::process (const ProcessContext& block)
         }
 
         // The curves wake as Distortion turns up in their medium, and rest once it is down or the medium is the other's.
-        const auto recordCurve = distortionNow > 0.0f && tapeShare < 1.0f;
-        const auto tapeCurve = distortionNow > 0.0f && tapeShare > 0.0f;
+        const auto recordCurve = distortionNow.value > 0.0f && tapeShare < 1.0f;
+        const auto tapeCurve = distortionNow.value > 0.0f && tapeShare > 0.0f;
 
         if (curveRests && recordCurve)
             curveRests = false;
@@ -890,10 +878,10 @@ void Age::process (const ProcessContext& block)
         else if (! tapeCurveRests && ! tapeCurve)
             restTapeCurves();
 
-        const auto grooveDrive = getDrive (distortionNow);
-        const auto back = distortionNow / grooveDrive;
-        const auto tapeDrive = getTapeDrive (distortionNow);
-        const auto tapeBack = distortionNow / tapeDrive;
+        const auto grooveDrive = getDrive (distortionNow.value);
+        const auto back = distortionNow.value / grooveDrive;
+        const auto tapeDrive = getTapeDrive (distortionNow.value);
+        const auto tapeBack = distortionNow.value / tapeDrive;
 
         for (int channel = 0; channel < numChannels; ++channel)
         {
@@ -941,8 +929,8 @@ void Age::process (const ProcessContext& block)
             auto out = state.oversampler.down (played[0], played[1]);
 
             // The tape's head bump: the band around 60 Hz lifted, as far as it says.
-            if (bumpNow > 0.0f || targetBump > 0.0f)
-                out += bumpNow * state.bump.process (out, bumpShape);
+            if (bumpNow.value > 0.0f || targetBump > 0.0f)
+                out += bumpNow.value * state.bump.process (out, bumpShape);
 
             if (channel == 0)
                 l = out;
@@ -950,7 +938,7 @@ void Age::process (const ProcessContext& block)
                 r = out;
         }
 
-        if (juce::exactlyEqual (bumpNow, 0.0f) && targetBump <= 0.0f)
+        if (juce::exactlyEqual (bumpNow.value, 0.0f) && targetBump <= 0.0f)
             for (auto& channel : channels)
                 channel.bump.reset();
 
@@ -962,7 +950,7 @@ void Age::process (const ProcessContext& block)
 
         if (right != nullptr)
         {
-            const auto middle = 0.5f * (l + r), side = 0.5f * (l - r) * widthNow;
+            const auto middle = 0.5f * (l + r), side = 0.5f * (l - r) * widthNow.value;
             l = middle + side;
             r = middle - side;
         }

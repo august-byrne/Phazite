@@ -11,6 +11,7 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/Crossover.h"
@@ -84,9 +85,11 @@ private:
     double sampleRate = 44100.0;
     float smoothing = 0.001f;     // of the way to new gains, per sample
     double averageWeight = 0.001; // of a new sample in the correlation's averages
-    float leftGain = 1.0f, rightGain = 1.0f, levelGain = 1.0f, sideGain = 1.0f, spreadGain = 0.0f, bassAmount = 0.0f;
-    double swapAmount = 0.0, monoAmount = 0.0, leftBalance = 1.0, rightBalance = 1.0; // each lands on what it goes to
-    bool isFirstBlock = true;
+    OnePoleGlide<float> leftGain { 1.0f }, rightGain { 1.0f }, levelGain { 1.0f }, sideGain { 1.0f }, spreadGain, bassAmount;
+
+    // Each lands on what it goes to, so that a switch that is on swaps or plays mono exactly, and a balance turned back to
+    // the centre leaves the sound as it was: in doubles, as a float stops short.
+    OnePoleGlide<double> swapAmount, monoAmount, leftBalance { 1.0 }, rightBalance { 1.0 };
     float shownFrequency = 0.0f; // the bass mono's and the spread's high-pass frequency
 
     dsp::Crossover sideSplit, middlePhase;        // the side's low cut, and the middle kept in phase with it

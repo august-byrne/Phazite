@@ -329,7 +329,10 @@ void Multiband::reset()
     resetKey();
     keyShare = 0.0f;
     keyRunning = false;
-    isFirstBlock = true;
+
+    for (auto* glides : { &preGains, &postGains })
+        for (auto& glide : *glides)
+            glide.reset();
 }
 
 void Multiband::resetKey() noexcept
@@ -527,13 +530,14 @@ void Multiband::process (const ProcessContext& block)
                                dsp::makeFilter (dsp::FilterShape::lowPass, keyHighFrequency, sampleRate, dsp::getButterworthQ (4, 1)) };
     const auto latency = getLatencySamples();
 
-    const auto startsAfresh = isFirstBlock;
+    // The first block since a reset (its gains not yet aimed): the gains start where they are set, and so do the ways through
+    // the saturations (below).
+    const auto startsAfresh = ! preGains[0].isAimed();
 
-    if (isFirstBlock)
+    for (size_t b = 0; b < (size_t) numBands; ++b)
     {
-        preGains = targetPre;
-        postGains = targetPost;
-        isFirstBlock = false;
+        preGains[b].aim (targetPre[b]);
+        postGains[b].aim (targetPost[b]);
     }
 
     // Each band's saturation as a curve (a band that is off, a straight line), its averaging started again when it changes.
@@ -734,14 +738,14 @@ void Multiband::process (const ProcessContext& block)
         {
             const auto b = (size_t) band;
             auto [l, r] = bands[b];
-            preGains[b] += (targetPre[b] - preGains[b]) * preSmoothing;
-            postGains[b] += (targetPost[b] - postGains[b]) * preSmoothing;
+            preGains[b].step (targetPre[b], preSmoothing);
+            postGains[b].step (targetPost[b], preSmoothing);
 
             if (bandModes[b] != Mode::off)
             {
                 separate (l, r, widths[b]);
-                l *= preGains[b];
-                r *= preGains[b];
+                l *= preGains[b].value;
+                r *= preGains[b].value;
             }
 
             auto& c = compressors[b];
@@ -763,8 +767,8 @@ void Multiband::process (const ProcessContext& block)
             if (bandModes[b] != Mode::off)
             {
                 const auto gain = compress (c, values, band, ahead, compresses[b]);
-                l *= gain * postGains[b];
-                r *= gain * postGains[b];
+                l *= gain * postGains[b].value;
+                r *= gain * postGains[b].value;
                 most[b] = std::max (most[b], -c.gain);
             }
 
@@ -806,14 +810,14 @@ void Multiband::process (const ProcessContext& block)
             l += bandsBlend * (saturatedLeft - l);
             r += bandsBlend * (saturatedRight - r);
         }
-        preGains[m] += (targetPre[m] - preGains[m]) * preSmoothing;
-        postGains[m] += (targetPost[m] - postGains[m]) * preSmoothing;
+        preGains[m].step (targetPre[m], preSmoothing);
+        postGains[m].step (targetPost[m], preSmoothing);
 
         if (bandModes[m] != Mode::off)
         {
             separate (l, r, widths[m]);
-            l *= preGains[m];
-            r *= preGains[m];
+            l *= preGains[m].value;
+            r *= preGains[m].value;
         }
 
         // What the master's compressor hears: the key while its Key is on (as late as the bands, which its sound comes through),
@@ -821,7 +825,7 @@ void Multiband::process (const ProcessContext& block)
         auto& c = compressors[m];
         const auto heard = hearsKey[m] ? hear (master, keyDelays[0].read (lookahead + saturationLatency),
                                                keyDelays[1].read (lookahead + saturationLatency))
-                           : midDrives ? hear (master, midHeard[0] * preGains[m], midHeard[1] * preGains[m])
+                           : midDrives ? hear (master, midHeard[0] * preGains[m].value, midHeard[1] * preGains[m].value)
                                        : hear (master, l, r);
         c.heard.push (heard);
         const auto ahead = c.heard.read (lookahead - masterAhead);
@@ -835,8 +839,8 @@ void Multiband::process (const ProcessContext& block)
         if (bandModes[m] != Mode::off && bandModes[m] != Mode::muted)
         {
             const auto gain = compress (c, values, master, ahead, compresses[m]);
-            l *= gain * postGains[m];
-            r *= gain * postGains[m];
+            l *= gain * postGains[m].value;
+            r *= gain * postGains[m].value;
             most[m] = std::max (most[m], -c.gain);
         }
 

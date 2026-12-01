@@ -23,6 +23,7 @@
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
+#include "devices/core/VoicePool.h"
 #include "devices/dsp/ControlGrid.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/MultimodeFilter.h"
@@ -267,13 +268,26 @@ private:
     double dcA1 = 1.0, dcA2 = 0.0, dcA3 = 0.0;
     bool songPlaying = false;
 
+    // A new note takes a free voice, or else the one ringing out longest (let go of by its key and the pedal), or else the
+    // oldest, as the Synth's does; a copy of a voice taken fades out where nothing does, or where the one furthest through
+    // its fade did (VoicePool.h).
+    struct VoiceRules
+    {
+        static bool isFree (const Voice& voice) noexcept { return ! voice.active; }
+
+        static bool takesBefore (const Voice& a, const Voice& b) noexcept
+        {
+            const auto aRingsOut = ! a.held && ! a.sustained, bRingsOut = ! b.held && ! b.sustained;
+            return aRingsOut != bRingsOut ? aRingsOut : a.started < b.started;
+        }
+
+        static float getLoudness (const Voice& voice) noexcept { return voice.fade; }
+    };
+
     // The first maxVoices play notes; the rest fade out what voices played when other notes took them (stealVoice()), each
     // where it was copied, so that a chord that takes several at once fades each of them out.
-    static constexpr int numFading = maxVoices;
-    std::array<Voice, maxVoices + numFading> voices;
-    std::array<int, maxHeld> heldKeys {};
-    int numHeld = 0;
-    std::uint64_t notesPlayed = 0;
+    VoicePool<Voice, VoiceRules, (size_t) maxVoices> voices;
+    HeldKeys<maxHeld> heldKeys; // mono mode's
     float lastNote = -1.0f;
     float bend = 0.0f, modWheel = 0.0f;
     bool pedalDown = false;
@@ -294,9 +308,8 @@ private:
     void slideTo (int note, float seconds);
     void stopNote (int note, std::span<const float> parameters);
     void releaseVoice (Voice&);
-    void letGoOf (int note); // the voice its key or the pedal still holds, if any, lets go as its key coming up would
-    Voice& findVoice();      // a voice for a new note: a free one, or one to take (stealVoice())
-    void stealVoice (Voice&);
+    void letGoOf (int note);  // the voice its key or the pedal still holds, if any, lets go as its key coming up would
+    void stealVoice (Voice&); // what it plays fades out from a copy of it, so that it can start another note
     void render (float* left, float* right, int numSamples, std::span<const float> parameters, bool playing, std::int64_t songSample);
 };
 } // namespace phazite::devices

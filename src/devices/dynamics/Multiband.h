@@ -30,6 +30,7 @@
 #include "DynamicsCurve.h"
 #include "devices/core/Clock.h"
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/Glide.h"
 #include "devices/core/MeterValue.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/AlignedShaper.h"
@@ -229,7 +230,7 @@ private:
     std::array<dsp::DelayLine, 2> dryDelays, masterDelays;
     std::array<std::array<dsp::DelayLine, 2>, 3> bandDelays;
     std::array<Compressor, numBands> compressors;
-    std::array<float, numBands> preGains {}, postGains {}; // gliding
+    std::array<OnePoleGlide<float>, numBands> preGains {}, postGains {};
     std::array<MeterValue, numBands> inputMeters { MeterValue { -120.0f }, MeterValue { -120.0f }, MeterValue { -120.0f },
                                                    MeterValue { -120.0f } };
     std::array<MeterValue, numBands> outputMeters { MeterValue { -120.0f }, MeterValue { -120.0f }, MeterValue { -120.0f },
@@ -240,7 +241,6 @@ private:
                                                        MeterValue { -120.0f } };
     MeterValue mainInputMeter { -120.0f };
     FallingValue gainReduction { reductionFallPerSecond };
-    bool isFirstBlock = true;
 
     // The key: its cuts, per channel (the high cut's two sections), and as late as what it puts out, for Listen.
     std::array<dsp::Filter, 2> keyLowCuts {};

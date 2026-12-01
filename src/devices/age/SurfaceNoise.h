@@ -20,6 +20,7 @@
 // level glides too, so that nothing clicks as they move. Real-time safe.
 #pragma once
 
+#include "devices/core/Glide.h"
 #include "devices/core/MeterValue.h"
 #include "devices/dsp/Random.h"
 
@@ -62,7 +63,7 @@ public:
     void jumpTo (bool wanted) noexcept
     {
         share = wanted ? 1.0f : 0.0f;
-        hissNow = hissGain;
+        hissNow.jump (hissGain);
     }
 
     // For a display: how many clicks came since it last looked, and the largest of them, as a part of the crackle's level.
@@ -83,15 +84,12 @@ public:
             if (beatsPerSample > 0.0 && crackleGain > 0.0f)
                 drawSteps();
 
-            hissNow += (hissGain - hissNow) * hissSmoothing;
+            hissNow.stepAndRest (hissGain, hissSmoothing, 1.0e-9f);
 
-            if (hissGain <= 0.0f && hissNow < 1.0e-9f)
-                hissNow = 0.0f;
-
-            if (hissNow > 0.0f)
+            if (hissNow.value > 0.0f)
             {
                 const auto shared = commonNoise.nextBipolar();
-                const auto gain = share * hissNow * hissScale;
+                const auto gain = share * hissNow.value * hissScale;
                 left += gain * hiss[0].process ((shared + ownNoise[0].nextBipolar()) * 0.70710678f, hissShape);
                 right += gain * hiss[1].process ((shared + ownNoise[1].nextBipolar()) * 0.70710678f, hissShape);
             }
@@ -145,7 +143,8 @@ private:
 
     float hissGain = 0.0f, crackleGain = 0.0f, density = 0.0f;
     float share = 0.0f, fadeStep = 0.001f;
-    float hissNow = 0.0f, hissSmoothing = 0.001f, hissScale = 1.0f;
+    OnePoleGlide<float> hissNow;
+    float hissSmoothing = 0.001f, hissScale = 1.0f;
     HissShape hissShape;
     std::array<Hiss, 2> hiss {};
     dsp::Random commonNoise;

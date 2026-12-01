@@ -452,7 +452,7 @@ void Compressor::reset()
 
     driveBlend = 0.0f;
     curveShare = 0.0f;
-    knobShare = 0.0f;
+    knobShare.value = 0.0f;
     lastDriveAmount = -1.0f;
     drivesRan = false;
     driveWarm = 0;
@@ -471,7 +471,6 @@ void Compressor::reset()
     changedDecibels = 0.0f;
     lastTurned = 1.0f;
     transientHeld = 0.0f;
-    isFirstBlock = true;
     keyShare = 0.0f;
     meanSquare = 0.0f;
     releaseStart = 0.0f;
@@ -479,6 +478,9 @@ void Compressor::reset()
     lastLevel = -1.0f;
     lastWanted = 0.0f;
     colourAmount = 0.0f;
+
+    for (auto* glide : { &makeupDecibels, &inputDecibels, &driveAmount, &knobShare })
+        glide->reset();
 }
 
 void Compressor::clearGainDelays() noexcept
@@ -583,12 +585,11 @@ Compressor::Turned Compressor::route (bool curveOwns, float curveGainNow, float 
 
 void Compressor::startGlides (std::span<const float> values, float targetMakeup) noexcept
 {
-    makeupDecibels = targetMakeup;
-    inputDecibels = values[inputGain];
-    driveAmount = values[drive];
-    knobShare = std::clamp (values[drive] / curveFadeDrive, 0.0f, 1.0f);
-    curveShare = knobShare;
-    isFirstBlock = false;
+    makeupDecibels.jump (targetMakeup);
+    inputDecibels.jump (values[inputGain]);
+    driveAmount.jump (values[drive]);
+    knobShare.jump (std::clamp (values[drive] / curveFadeDrive, 0.0f, 1.0f));
+    curveShare = knobShare.value;
 }
 
 float Compressor::hearLevel (float left, float right, const dsp::FilterCoefficients& lowCut) noexcept
@@ -640,17 +641,17 @@ void Compressor::handOver (Mode to, std::span<const float> values) noexcept
     // gain goes on from where it held it, which that sample's share is turned by already; where it turns none of it, from
     // where the mode before left its own, as the fade starts there.
     const auto from = lastMode;
-    const auto curveGain = from == Mode::compress    ? makeupDecibels - reduction.getValue()
-                           : from == Mode::transient ? makeupDecibels + transientDecibels
+    const auto curveGain = from == Mode::compress    ? makeupDecibels.value - reduction.getValue()
+                           : from == Mode::transient ? makeupDecibels.value + transientDecibels
                                                      : (getShareAhead() > 0.0f ? lastGainDecibels : -ducked);
 
     switch (to)
     {
         case Mode::compress:
-            reduction.reset (makeupDecibels - curveGain);
+            reduction.reset (makeupDecibels.value - curveGain);
             break;
         case Mode::transient:
-            transientDecibels = curveGain - makeupDecibels;
+            transientDecibels = curveGain - makeupDecibels.value;
             startFollowers();
             break;
         case Mode::duck:
@@ -690,7 +691,7 @@ void Compressor::process (const ProcessContext& block)
     shortFollower.setTimes (transientSustainRise, fall);
 
     // A first block of Compress or Transient sets its glides where they are set, before a hand-over reads its makeup.
-    if (isFirstBlock && shownMode != Mode::duck)
+    if (! makeupDecibels.isAimed() && shownMode != Mode::duck)
     {
         gains.update (getCurve (values));
         startGlides (values,
@@ -862,7 +863,7 @@ void Compressor::compress (const ProcessContext& block)
     // sample by sample, so that it plays the same however its blocks are cut.
     const auto knobShareWanted = std::clamp (values[drive] / curveFadeDrive, 0.0f, 1.0f);
 
-    if (isFirstBlock)
+    if (! makeupDecibels.isAimed())
         startGlides (values, targetMakeup);
 
     // Whether the sound goes through the drive: while its knob is up or the character has a colour of its own, whether or not
@@ -871,7 +872,7 @@ void Compressor::compress (const ProcessContext& block)
     // take out, unless the curve's share starts at none, so that the filter settles as it comes in), and is faded in; from a
     // reset, with silence in all of it, at once. Another curve, while the drive is heard, warms up beside the one playing,
     // on the same sound, and the sound fades from one to the other: it stays driven all through, and no offset comes in.
-    const auto shaped = values[drive] > 0.0f || colourOf > 0.0f || driveAmount > 1.0e-4f;
+    const auto shaped = values[drive] > 0.0f || colourOf > 0.0f || driveAmount.value > 1.0e-4f;
     const auto drivesRun = shaped || driveBlend > 0.0f;
 
     if (drivesRun && ! drivesRan)
@@ -955,12 +956,12 @@ void Compressor::compress (const ProcessContext& block)
     for (int i = 0; i < block.numSamples; ++i)
     {
         // The input gain, gliding to where it is set.
-        inputDecibels += (targetInput - inputDecibels) * makeupSmoothing;
+        inputDecibels.step (targetInput, makeupSmoothing);
 
-        if (! juce::exactlyEqual (inputDecibels, lastInputDecibels))
+        if (! juce::exactlyEqual (inputDecibels.value, lastInputDecibels))
         {
-            lastInputDecibels = inputDecibels;
-            lastInput = dsp::decibelsToGain (inputDecibels);
+            lastInputDecibels = inputDecibels.value;
+            lastInput = dsp::decibelsToGain (inputDecibels.value);
         }
 
         // What it hears, through its cuts.
@@ -1019,19 +1020,19 @@ void Compressor::compress (const ProcessContext& block)
             memory += ((holds ? 1.0f : 0.0f) - memory) * (holds ? memoryRise : memoryFall);
         }
 
-        makeupDecibels += (targetMakeup - makeupDecibels) * makeupSmoothing;
-        driveAmount += (values[drive] - driveAmount) * makeupSmoothing;
+        makeupDecibels.step (targetMakeup, makeupSmoothing);
+        driveAmount.step (values[drive], makeupSmoothing);
 
-        if (const auto gainDecibels = makeupDecibels - amount; ! juce::exactlyEqual (gainDecibels, lastGainDecibels))
+        if (const auto gainDecibels = makeupDecibels.value - amount; ! juce::exactlyEqual (gainDecibels, lastGainDecibels))
         {
             lastGainDecibels = gainDecibels;
             lastGain = dsp::decibelsToGain (gainDecibels);
         }
 
-        if (! juce::exactlyEqual (makeupDecibels, lastMakeupDecibels))
+        if (! juce::exactlyEqual (makeupDecibels.value, lastMakeupDecibels))
         {
-            lastMakeupDecibels = makeupDecibels;
-            makeupGain = dsp::decibelsToGain (makeupDecibels);
+            lastMakeupDecibels = makeupDecibels.value;
+            makeupGain = dsp::decibelsToGain (makeupDecibels.value);
         }
 
         // The gain for the sound as late as the Look-Ahead leaves it, the place it is read from gliding to where the Look-Ahead
@@ -1052,7 +1053,7 @@ void Compressor::compress (const ProcessContext& block)
 
         // The drive: the knob's, and FET's and Tube's colour's as far as they turn down.
         const auto colouring = std::min (1.0f, colourAmount / colourReduction);
-        const auto drivenBy = std::min (1.0f, driveAmount + colourOf * colouring);
+        const auto drivenBy = std::min (1.0f, driveAmount.value + colourOf * colouring);
 
         if (! juce::exactlyEqual (drivenBy, lastDriveAmount))
         {
@@ -1060,12 +1061,9 @@ void Compressor::compress (const ProcessContext& block)
             driveGain = dsp::decibelsToGain (drivenBy * mostDrive);
         }
 
-        knobShare += (knobShareWanted - knobShare) * makeupSmoothing;
+        knobShare.stepAndRest (knobShareWanted, makeupSmoothing, 1.0e-6f);
 
-        if (knobShareWanted <= 0.0f && knobShare < 1.0e-6f)
-            knobShare = 0.0f;
-
-        curveShare = colourOf > 0.0f ? std::max (knobShare, std::min (1.0f, colourAmount / colourCurveReduction)) : knobShare;
+        curveShare = colourOf > 0.0f ? std::max (knobShare.value, std::min (1.0f, colourAmount / colourCurveReduction)) : knobShare.value;
 
         // Faded in once it has warmed up; and another curve, once it has, faded to.
         driveWarm = std::min (driveWarm + (drivesRun ? 1 : 0), warmUp);
@@ -1364,7 +1362,7 @@ void Compressor::shapeTransients (const ProcessContext& block)
     curveTarget = (float) rest;
     const auto share = [] (float part) { return std::clamp ((part - transientUnheard) / (transientWhole - transientUnheard), 0.0f, 1.0f); };
 
-    if (isFirstBlock)
+    if (! makeupDecibels.isAimed())
         startGlides (values, targetMakeup);
 
     // Compress's drive starts again, from silence, when it compresses again.
@@ -1389,18 +1387,18 @@ void Compressor::shapeTransients (const ProcessContext& block)
         const auto wanted =
             std::clamp (punchDecibels * share (attackPart) + sustainDecibels * share (sustainPart), -transientMost, transientMost);
         transientDecibels += (wanted - transientDecibels) * transientGlide;
-        makeupDecibels += (targetMakeup - makeupDecibels) * makeupSmoothing;
+        makeupDecibels.step (targetMakeup, makeupSmoothing);
 
-        if (const auto gainDecibels = makeupDecibels + transientDecibels; ! juce::exactlyEqual (gainDecibels, lastGainDecibels))
+        if (const auto gainDecibels = makeupDecibels.value + transientDecibels; ! juce::exactlyEqual (gainDecibels, lastGainDecibels))
         {
             lastGainDecibels = gainDecibels;
             lastGain = dsp::decibelsToGain (gainDecibels);
         }
 
-        if (! juce::exactlyEqual (makeupDecibels, lastMakeupDecibels))
+        if (! juce::exactlyEqual (makeupDecibels.value, lastMakeupDecibels))
         {
-            lastMakeupDecibels = makeupDecibels;
-            makeupGain = dsp::decibelsToGain (makeupDecibels);
+            lastMakeupDecibels = makeupDecibels.value;
+            makeupGain = dsp::decibelsToGain (makeupDecibels.value);
         }
 
         // As late as Compress turns its sound, the place it is read from gliding there from Compress's; and Duck's gain, held,
