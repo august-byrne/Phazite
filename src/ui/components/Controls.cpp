@@ -1051,7 +1051,7 @@ void ParameterAttachment::showDeviceText()
         if (auto* valueSlider = dynamic_cast<ValueSlider*> (&slider))
             valueSlider->readTypedText = [this] (const juce::String& text, std::function<void (std::optional<double>)> set)
             {
-                readTypedValue (handle, text, [set = std::move (set)] (std::optional<float> value)
+                readTypedValue (slider, handle, text, [set = std::move (set)] (std::optional<float> value)
                                 { set (value.has_value() ? std::optional ((double) *value) : std::nullopt); });
             };
     }

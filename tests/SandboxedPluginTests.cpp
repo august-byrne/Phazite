@@ -58,6 +58,7 @@
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 #include "ui/components/ParameterText.h"
+#include "ui/components/WindowServices.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/input/KeyDispatcher.h"
@@ -155,7 +156,8 @@ bool waitForBlockKept()
 #if JUCE_WINDOWS
 // A plug-in's editor, asked of its helper as a plug-in's window asks for it, without waiting, and waited for here: none for
 // one that makes none. (On Windows alone, as the cases that open one: Linux CI has no display for a plug-in's window.)
-std::unique_ptr<phazite::SandboxedEditor> makeEditor (std::shared_ptr<phazite::SandboxedInstance> instance)
+std::unique_ptr<phazite::SandboxedEditor> makeEditor (std::shared_ptr<phazite::SandboxedInstance> instance,
+                                                      phazite::ui::PluginKeys* keys = nullptr)
 {
     struct Made
     {
@@ -164,7 +166,7 @@ std::unique_ptr<phazite::SandboxedEditor> makeEditor (std::shared_ptr<phazite::S
     };
 
     auto made = std::make_shared<Made>();
-    auto request = phazite::requestSandboxedEditor (std::move (instance),
+    auto request = phazite::requestSandboxedEditor (std::move (instance), keys,
                                                     [made] (std::unique_ptr<phazite::SandboxedEditor> editor)
                                                     {
                                                         made->editor = std::move (editor);
@@ -833,12 +835,11 @@ TEST_CASE ("A plug-in in a helper shows its editor in Phazite's window, as large
     phazite::ui::KeyDispatcher shortcutKeys { commands, phazite::ui::getUsLayout() };
     phazite::ui::ComputerKeyboard computerKeyboard { [] (const juce::MidiMessage&) {}, phazite::ui::getUsLayout() };
     phazite::ui::PluginKeys keys { shortcutKeys, computerKeyboard };
-    phazite::ui::setPluginKeys (&keys);
 
-    // Its editor, as a plug-in window makes it, as large as the plug-in's own, in a window on the screen.
+    // Its editor, as a plug-in window makes it, with the app's keys, as large as the plug-in's own, in a window on the screen.
     auto* session = phazite::getSession (song.context);
     REQUIRE (session != nullptr);
-    auto editor = makeEditor (session->getPlugins().find (effect));
+    auto editor = makeEditor (session->getPlugins().find (effect), &keys);
     REQUIRE (editor != nullptr);
     CHECK (editor->getWidth() == 300);
     CHECK (editor->getHeight() == 200);
@@ -885,7 +886,6 @@ TEST_CASE ("A plug-in in a helper shows its editor in Phazite's window, as large
 
     keys.unwatch (window);
     editor = nullptr;
-    phazite::ui::setPluginKeys (nullptr);
 }
 #endif
 
@@ -1961,14 +1961,16 @@ struct SlowGate
     const bool closing;
 };
 
-// The app's hold for a value typed into a plug-in's control, as the main window sets it (the project's hold for work, the
-// window's one hold: src/app/InputHold.h), for as long as this lives: the title its wait's window shows, and its cancel,
-// which a test calls as Escape (ProjectSession::cancelHeldWork()) or the window's Cancel does.
-struct TypedValueHold
+// A window with a field in it, which holds itself for a value typed into a plug-in's control as the main window does (its
+// services: the project's hold for work, the window's one hold, src/app/InputHold.h): the title its wait's window shows, and
+// its cancel, which a test calls as Escape (ProjectSession::cancelHeldWork()) or the window's Cancel does.
+struct TypedValueHold : public juce::Component,
+                        public phazite::ui::WindowServicesOwner
 {
     explicit TypedValueHold (TestSong& s)
         : song (s)
     {
+        addAndMakeVisible (field);
         song.context.setWorkHolder (
             [this] (const juce::String& shown, phazite::ProjectContext::Cancel cancel, phazite::ProjectContext::Progress)
             {
@@ -1976,21 +1978,20 @@ struct TypedValueHold
                 escape = std::move (cancel);
                 return std::make_unique<phazite::ProjectContext::WorkHold>();
             });
-        phazite::ui::setTypedValueHold ([this] (const juce::String& shown, phazite::ProjectContext::Cancel cancel)
-                                        { return song.context.holdForWork (shown, std::move (cancel)); });
     }
 
-    ~TypedValueHold()
-    {
-        phazite::ui::setTypedValueHold ({});
-        song.context.setWorkHolder ({});
-    }
+    ~TypedValueHold() override { song.context.setWorkHolder ({}); }
+
+    const phazite::ui::WindowServices& getWindowServices() const override { return services; }
 
     bool isHolding() const { return song.context.isHoldingForWork(); }
 
     TestSong& song;
     juce::String title;
     phazite::ProjectContext::Cancel escape;
+    juce::Component field; // what a value is typed into
+    phazite::ui::WindowServices services { [this] (const juce::String& shown, phazite::ProjectContext::Cancel cancel)
+                                           { return song.context.holdForWork (shown, std::move (cancel)); } };
 
     JUCE_DECLARE_NON_COPYABLE (TypedValueHold)
 };
@@ -2397,7 +2398,7 @@ TEST_CASE ("A value typed into a plug-in's parameter holds the window's input un
     // Read by the plug-in, as a control reads one typed: the window takes no input meanwhile, and does again once it is in.
     SlowGate gate;
     auto read = std::make_shared<std::optional<std::optional<float>>>();
-    phazite::ui::readTypedValue (handle, "40 %", [read] (std::optional<float> value) { *read = value; });
+    phazite::ui::readTypedValue (hold.field, handle, "40 %", [read] (std::optional<float> value) { *read = value; });
     CHECK (hold.isHolding());
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil ([read] { return read->has_value(); }, longWait));
@@ -2444,7 +2445,7 @@ TEST_CASE ("A value typed into a plug-in's control waits for as long as the plug
     SlowGate gate;
     auto read = std::make_shared<std::optional<std::optional<float>>>();
     auto calls = std::make_shared<int> (0);
-    phazite::ui::readTypedValue (handle, "40 %",
+    phazite::ui::readTypedValue (hold.field, handle, "40 %",
                                  [read, calls] (std::optional<float> value)
                                  {
                                      *read = value;
@@ -2471,7 +2472,7 @@ TEST_CASE ("A value typed into a plug-in's control waits for as long as the plug
     // Its helper gone before the plug-in read it: dropped, never a number Phazite read itself.
     gate.shut();
     auto lost = std::make_shared<std::optional<std::optional<float>>>();
-    phazite::ui::readTypedValue (handle, "40 %", [lost] (std::optional<float> value) { *lost = value; });
+    phazite::ui::readTypedValue (hold.field, handle, "40 %", [lost] (std::optional<float> value) { *lost = value; });
     getSandboxed (song, slow).getRemote().getHelper().kill();
     REQUIRE (phazite::test::dispatchMessagesUntil ([lost] { return lost->has_value(); }, longWait));
     CHECK_FALSE (lost->value().has_value());

@@ -7,6 +7,7 @@
 
 #include "ChordLane.h"
 #include "ClipComponent.h"
+#include "ClipWaveform.h"
 #include "SectionsStrip.h"
 #include "TempoLane.h"
 #include "TrackHeader.h"
@@ -31,8 +32,9 @@ class Playlist : public TimelineEditor,
                  private DisplayTicker::Display
 {
 public:
-    // Shows the open project's tracks and clips, and none while no project is open.
-    Playlist (CommandBridge&, ProjectContext&);
+    // Shows the open project's tracks and clips, and none while no project is open: audio clips with the waveforms a maker
+    // makes (ClipWaveform.h), which outlives this, and none without one.
+    Playlist (CommandBridge&, ProjectContext&, ClipWaveformMaker* = nullptr);
     ~Playlist() override;
 
     // Called when a clip is double-clicked, to open it in the editor dock: the piano roll or the audio clip editor.
@@ -120,9 +122,10 @@ private:
     };
 
     ProjectContext& context;
-    SongSelection& selection; // the context's, by IDs
-    SongRange& range;         // a time range across tracks
-    int shownProject = -1;    // the project shown (ProjectContext::getProjectNumber()), to tell another one from the same one
+    ClipWaveformMaker* const waveformMaker; // the audio clips' waveforms', if any
+    SongSelection& selection;               // the context's, by IDs
+    SongRange& range;                       // a time range across tracks
+    int shownProject = -1;                  // the project shown (ProjectContext::getProjectNumber()), to tell another one from the same one
     int scrollY = 0;
 
     SectionsStrip sectionsStrip; // in the time bar, above the ruler

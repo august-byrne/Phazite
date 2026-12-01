@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An audio clip's waveform as the playlist and the audio clip editor draw it. The app makes them
-// (src/app/ClipWaveforms.h): the levels of the clip's file load in the background and call back as they go, for what shows
-// them to be painted again, which needs the open project's clips, so they belong to the app. Without a maker set, clips
-// show no waveform (in tests, say).
+// An audio clip's waveform as the playlist and the audio clip editor draw it, and what makes them: ClipWaveforms, Phazite's
+// own cache of the levels of the files audio clips play (JUCE's thumbnails), read in the background and kept while any
+// waveform shows, one for each file however many clips play it, which whoever makes the views owns and hands to them (the
+// main window). A view handed none shows no waveforms (in most tests).
 #pragma once
 
 #include "model/base/Beats.h"
@@ -41,10 +41,49 @@ public:
     virtual void forgetDrawing() {}
 };
 
-// Makes the waveform of an audio clip of the open project, which calls loaded() on the message thread as more of its levels
-// load, for what shows it to paint it again (and to drop a picture of it, such as the playlist's clips keep).
-using ClipWaveformMaker = std::function<std::unique_ptr<ClipWaveform> (ProjectContext&, ClipID, std::function<void()> loaded)>;
+// What makes the waveforms of the open project's audio clips for a view, which it outlives. Each calls loaded() on the
+// message thread as more of its levels load, for what shows it to paint it again (and to drop a picture of it, such as the
+// playlist's clips keep).
+class ClipWaveformMaker
+{
+public:
+    virtual ~ClipWaveformMaker() = default;
+    virtual std::unique_ptr<ClipWaveform> makeWaveform (ProjectContext&, ClipID, std::function<void()> loaded) = 0;
+};
 
-void setClipWaveformMaker (ClipWaveformMaker);                                                          // the app's, or nothing
-std::unique_ptr<ClipWaveform> makeClipWaveform (ProjectContext&, ClipID, std::function<void()> loaded); // nullptr without a maker
+// The waveforms drawn from the levels of the clips' files. The levels of every file a waveform has drawn are kept in memory
+// while any of its waveforms is alive (the 200 most recently used), so that a clip that plays a file another has drawn draws
+// without its file being opened again; they go with the last of its waveforms, which share them, so that a waveform may
+// outlive this. Message thread.
+class ClipWaveforms final : public ClipWaveformMaker
+{
+public:
+    ClipWaveforms();
+    ~ClipWaveforms() override;
+
+    std::unique_ptr<ClipWaveform> makeWaveform (ProjectContext&, ClipID, std::function<void()> loaded) override;
+
+    // Tests: what the thread that opens a clip's file for its waveform does before it opens it, given the file (held there
+    // until let go, as a drive that is slow to wake), or nothing. Any thread.
+    void setBeforeFileOpens (std::function<void (const juce::File&)>);
+
+    // Tests: how many times its waveforms opened a file to read it (each a reader made), how many of those were on the
+    // message thread, and how many of the readers are alive now. Any thread.
+    struct Files
+    {
+        int opens = 0, opensOnMessageThread = 0, readersAlive = 0;
+    };
+
+    Files countFiles() const;
+
+private:
+    struct Levels;
+    struct Shared;
+    class Waveform;
+
+    std::shared_ptr<Shared> shared; // what the files' openings and readers count, and the tests' hold before an open
+    std::weak_ptr<Levels> levels;   // while any of its waveforms is alive
+
+    JUCE_DECLARE_NON_COPYABLE (ClipWaveforms)
+};
 } // namespace phazite::ui

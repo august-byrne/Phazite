@@ -7,6 +7,7 @@
 #include "model/presets/PresetModel.h"
 #include "model/versions/VersionsModel.h"
 #include "ui/browser/PluginPicker.h"
+#include "ui/components/WindowServices.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/WindowKeys.h"
 #include "ui/theme/LookAndFeel.h"
@@ -65,12 +66,15 @@ namespace
 //==============================================================================
 // A panel in a window of its own. Its keys are the main window's (ui/input/WindowKeys.h): the computer keyboard plays notes
 // there first, then the shortcuts run, and while it plays them Shift and a letter run that letter's shortcut; and the notes
-// held end as the window loses the keyboard. Closing the window puts the panel back into the main window.
-struct AppShell::PanelWindow : public juce::DocumentWindow
+// held end as the window loses the keyboard. Its controls have the main window's services (WindowServices.h), as they have in it.
+// Closing the window puts the panel back into the main window.
+struct AppShell::PanelWindow : public juce::DocumentWindow,
+                               public WindowServicesOwner
 {
-    PanelWindow (juce::Component& panel, juce::Rectangle<int> bounds, KeyDispatcher& shortcuts, ComputerKeyboard& keyboard,
-                 std::function<void()> onClose)
+    PanelWindow (juce::Component& panel, const juce::Component& mainWindowContent, juce::Rectangle<int> bounds, KeyDispatcher& shortcuts,
+                 ComputerKeyboard& keyboard, std::function<void()> onClose)
         : juce::DocumentWindow (panel.getTitle() + " - Phazite", getPalette (panel).background, juce::DocumentWindow::allButtons),
+          mainContent (mainWindowContent),
           close (std::move (onClose))
     {
         setUsingNativeTitleBar (true);
@@ -108,13 +112,16 @@ struct AppShell::PanelWindow : public juce::DocumentWindow
             keys->releaseKeys();
     }
 
+    const WindowServices& getWindowServices() const override { return findWindowServices (mainContent); }
+
+    const juce::Component& mainContent; // the shell, in the main window
     std::unique_ptr<WindowKeys> keys;
     std::function<void()> close;
 };
 
 //==============================================================================
 AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher& keys, ComputerKeyboard& keyboard, ProjectContext& context,
-                    Settings& s, SoundPack& pack, Library& l, Previewer& p)
+                    Settings& s, SoundPack& pack, Library& l, Previewer& p, ClipWaveformMaker* maker)
     : engineContext (engine),
       commands (bridge),
       shortcutKeys (keys),
@@ -128,10 +135,10 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
       browser (library, previewer, pack, s, context),
       projectView (bridge, context),
       versionsView (bridge, context, s),
-      playlist (bridge, context),
+      playlist (bridge, context, maker),
       inspector (bridge, context),
       pianoRoll (bridge, context),
-      audioClipEditor (bridge, context),
+      audioClipEditor (bridge, context, maker),
       mixer (bridge, context),
       devices (bridge, context),
       statusBar (engine, bridge, context),
@@ -766,7 +773,7 @@ void AppShell::setDetached (Panel which, bool detached)
             panels.isMaximized (which) && which == Panel::editor ? panels.getEditorHeight (centre.getHeight()) : panel.getHeight();
         const juce::Point<int> size (juce::jmax (width, 360), juce::jmax (height, 400));
 
-        window = std::make_unique<PanelWindow> (panel, choosePanelWindowBounds (*this, size), shortcutKeys, computerKeyboard,
+        window = std::make_unique<PanelWindow> (panel, *this, choosePanelWindowBounds (*this, size), shortcutKeys, computerKeyboard,
                                                 [safeThis = juce::Component::SafePointer<AppShell> (this), which]
                                                 {
                                                     // Closing deletes the window, so dock the panel once the click is over.

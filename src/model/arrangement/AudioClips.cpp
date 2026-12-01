@@ -305,6 +305,51 @@ namespace
 
         return timeMap;
     }
+
+    // The time in a clip's file that plays at a song beat (getFileTimeAt()), worked out of what the clip and the song's tempo
+    // give once, for as many beats as are asked. Along markers and tempo changes, the sound's time is the song's beat, at the
+    // file's tempo between its markers; otherwise it is the song's seconds from where the file's start plays, at the clip's
+    // ratio.
+    struct FileTimes
+    {
+        std::optional<ClipTime> mapped;
+        engine::TempoMap map;    // in seconds, while the clip plays the song's seconds
+        double origin = 0.0;     // where its file's start plays, in the song's seconds
+        double timeRatio = 1.0;  // how much longer the clip plays its file than the file lasts
+        double fileLength = 0.0; // in seconds
+        bool reversed = false;
+
+        double at (BeatPosition beat) const
+        {
+            if (mapped.has_value())
+            {
+                const auto into = mapped->timeAt (beat.inBeats());
+                return reversed ? mapped->fileLength - into : into;
+            }
+
+            const auto intoFile = (map.toSamples (beat.inBeats()) - origin) / timeRatio;
+            return reversed ? fileLength - intoFile : intoFile;
+        }
+    };
+
+    FileTimes getFileTimes (const Song& song, const ClipValue& clip, ClipTempo tempo)
+    {
+        FileTimes times;
+        times.mapped = findMappedTime (song, clip, tempo);
+        times.reversed = clip.sound.reversed;
+
+        if (! times.mapped.has_value())
+        {
+            const auto settings = getStretch (clip, tempo, std::nullopt);
+            const auto position = getPosition (song, clip, tempo, std::nullopt, settings);
+            times.origin = position.start - position.offset;
+            times.timeRatio = settings.timeRatio;
+            times.fileLength = getClipFileLength (song, clip);
+            times.map = std::move (tempo.map);
+        }
+
+        return times;
+    }
 } // namespace
 
 //==============================================================================
@@ -524,19 +569,17 @@ SecondsRange getAudioFileRange (const Song& song, const ClipValue& clip)
 double getFileTimeAt (const Song& song, ClipID clip, BeatPosition beat)
 {
     const auto found = findAudioClip (song, clip);
-    const auto value = found.has_value() ? *found : getNoAudioClip();
+    return getFileTimes (song, found.has_value() ? *found : getNoAudioClip(), ClipTempo (song)).at (beat);
+}
 
-    // Along markers and tempo changes, the sound's time is the song's beat, at the file's tempo between its markers.
-    if (const auto time = findMappedTime (song, value))
-    {
-        const auto into = time->timeAt (beat.inBeats());
-        return value.sound.reversed ? time->fileLength - into : into;
-    }
+std::function<double (BeatPosition)> getFileTimesOf (const Song& song, ClipID clip)
+{
+    const auto found = findAudioClip (song, clip);
 
-    const auto position = getPlayedPosition (song, value);
-    const auto settings = getClipStretch (song, value);
-    const auto intoFile = (toSeconds (song, beat) - (position.start - position.offset)) / settings.timeRatio;
-    return settings.reversed ? getClipFileLength (song, value) - intoFile : intoFile;
+    if (! found.has_value())
+        return {};
+
+    return [times = getFileTimes (song, *found, ClipTempo (song))] (BeatPosition beat) { return times.at (beat); };
 }
 
 double getClipTempo (const Song& song, ClipID clip)

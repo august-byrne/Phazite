@@ -2,13 +2,14 @@
 #pragma once
 
 #include "AppServices.h"
-#include "ClipWaveforms.h"
 #include "PluginWindow.h"
 #include "ProjectSession.h"
 #include "model/mixer/FreezeModel.h"
+#include "ui/components/WindowServices.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/input/PluginKeys.h"
 #include "ui/input/WindowKeys.h"
+#include "ui/playlist/ClipWaveform.h"
 #include "ui/shell/AppShell.h"
 #include "ui/shell/SettingsPanel.h"
 #include "ui/shell/Welcome.h"
@@ -39,7 +40,8 @@ class MainWindow : public juce::DocumentWindow,
                    private juce::MenuBarModel,
                    private juce::ChangeListener,
                    private juce::DarkModeSettingListener,
-                   private juce::Timer
+                   private juce::Timer,
+                   public ui::WindowServicesOwner // what the controls in it ask of the window (ui/components/WindowServices.h)
 {
 public:
     // How the window meets the system (MainWindowSurroundings, above: outside the class, as a default argument can't be
@@ -88,10 +90,14 @@ private:
     ui::ComputerKeyboard computerKeyboard;
     ui::KeyDispatcher shortcutKeys;               // runs commands from keys, in this window and over plug-in windows
     std::unique_ptr<ui::WindowKeys> windowKeys;   // the window's shortcuts and the computer keyboard, in the order they get keys
-    std::unique_ptr<ui::PluginKeys> pluginKeys;   // play, stop and the computer keyboard over plug-in windows
-    PluginWindowServices pluginWindowServices;    // what plug-in windows' menus work with
+    ui::PluginKeys pluginKeys;                    // play, stop and the computer keyboard over plug-in windows
+    PluginWindowServices pluginWindowServices;    // what the devices' windows work with
+    ui::WindowServices windowServices;            // what the controls in this window, and in its panels' own windows, ask of it
     std::unique_ptr<DeviceWindows> deviceWindows; // the open project's devices' windows, which use the keys above
+    ui::ClipWaveforms clipWaveforms;              // the audio clips' waveforms in the shell's views, and their files' levels
     ui::AppShell* shell = nullptr;                // owned by the window as its content
+
+    const ui::WindowServices& getWindowServices() const override { return windowServices; }
 
     // Hover help: tips inside this window, on frosted glass, and those of the other windows (ui::Tooltips); null when it is
     // turned off.

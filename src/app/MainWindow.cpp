@@ -134,7 +134,16 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
       computerKeyboard ([&audio = getAudioIO (appServices.engineContext)] (const juce::MidiMessage& m) { audio.playLive (m); },
                         ui::getSystemLayout()),
       shortcutKeys (bridge, ui::getSystemLayout()),
-      pluginWindowServices { s.getContext(), appServices.library, appServices.settings, {} }
+      pluginKeys (shortcutKeys, computerKeyboard),
+      // Plug-in windows' menus save and load presets, and keep their key switches in the settings; play and stop, and the
+      // computer keyboard, work over plug-in windows too; a drum sampler's pads in its own window swap their sounds from the
+      // browser.
+      pluginWindowServices { s.getContext(), appServices.library, appServices.settings, pluginKeys,
+                             [this] (DeviceID device, int pad) { shell->startSwap (device, pad); } },
+      // A value typed into a plug-in's control holds the window while the plug-in reads it: the project's hold for work, the
+      // window's one hold (InputHold.h).
+      windowServices { [&context = s.getContext()] (const juce::String& title, ProjectContext::Cancel cancel)
+                       { return context.holdForWork (title, std::move (cancel)); } }
 {
     // Phazite's own title bar on Windows (ui/shell/TitleBar.h), in the bar Windows would draw: the content fills the window,
     // and findControlAtPoint() tells Windows which of its parts are the caption and the buttons. Linux and macOS keep the
@@ -154,8 +163,9 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
 #endif
     setInterfaceScale ((float) services.settings.get (Settings::interfaceScale));
 
-    auto content = std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, s.getContext(),
-                                                   services.settings, services.soundPack, services.library, *services.previewer);
+    auto content =
+        std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, s.getContext(), services.settings,
+                                        services.soundPack, services.library, *services.previewer, &clipWaveforms);
     shell = content.get();
     setContentOwned (content.release(), false);
 
@@ -200,20 +210,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     windowKeys = std::make_unique<ui::WindowKeys> (*this, shortcutKeys, computerKeyboard);
     commands.getCommandManager().getKeyMappings()->addChangeListener (this);
 
-    // Play and stop, and the computer keyboard, work over plug-in windows too.
-    pluginKeys = std::make_unique<ui::PluginKeys> (shortcutKeys, computerKeyboard);
-    ui::setPluginKeys (pluginKeys.get());
-
-    // A value typed into a plug-in's control holds the window while the plug-in reads it: the project's hold for work, the
-    // window's one hold (InputHold.h).
-    ui::setTypedValueHold ([&context = session.getContext()] (const juce::String& title, ProjectContext::Cancel cancel)
-                           { return context.holdForWork (title, std::move (cancel)); });
-
-    // Plug-in windows' menus save and load presets, and keep their key switches in the settings; a drum sampler's pads in its
-    // own window swap their sounds from the browser. The devices' windows open over this one, for the project open.
-    pluginWindowServices.swap = [this] (DeviceID device, int pad) { shell->startSwap (device, pad); };
-    setPluginWindowServices (&pluginWindowServices);
-    deviceWindows = std::make_unique<DeviceWindows> (s.getContext(), this);
+    // The devices' windows open over this one, for the project open.
+    deviceWindows = std::make_unique<DeviceWindows> (s.getContext(), this, &pluginWindowServices);
 
     // The work that reads much of an audio file (an import, Normalize, Quantize Audio) shows its progress here after a second.
     getAudioWork (s.getContext()).setHost (this);
@@ -230,9 +228,6 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
         },
         [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); });
     s.getContext().setInputHolder (&s.getInputHold()); // which the audio files' work and the versions' holds take
-
-    // The playlist's clips draw their waveforms from Phazite's own cache of their files' levels (ClipWaveforms.h).
-    ui::setClipWaveformMaker (getClipWaveformMaker());
 
     session.dialogParent = this;
     session.setAutoSave (services.settings.get (Settings::autoSave)); // File > Auto Save, as the settings keep it
@@ -309,12 +304,7 @@ MainWindow::~MainWindow()
     delete updatesWindow.getComponent(); // it listens to the update check, the services'
     deviceWindows = nullptr;
 
-    setPluginWindowServices (nullptr);
-    ui::setPluginKeys (nullptr);
-    ui::setTypedValueHold ({});
     session.letGoOfRenderHost(); // the work holding the window cancelled, and no wait's window ended on this after
-    ui::setClipWaveformMaker ({});
-    pluginKeys = nullptr;
     commands.getCommandManager().getKeyMappings()->removeChangeListener (this);
     windowKeys = nullptr;
     computerKeyboard.onChange = nullptr;

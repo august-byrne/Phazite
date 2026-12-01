@@ -36,6 +36,7 @@
 #include "ui/components/TrackSwitch.h"
 #include "ui/input/KeyDispatcher.h"
 #include "ui/playlist/ClipComponent.h"
+#include "ui/playlist/ClipWaveform.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/playlist/TrackHeader.h"
 #include "ui/playlist/TrackHeights.h"
@@ -57,7 +58,8 @@ phazite::BeatPosition beats (double b)
 // in its lanes.
 struct PlaylistScreen
 {
-    PlaylistScreen()
+    explicit PlaylistScreen (phazite::ui::ClipWaveformMaker* maker = nullptr)
+        : playlist (commands, context, maker) // the audio clips' waveforms, if any
     {
         tracks = phazite::ensureTracks (*song, 3);
         song->getHistory().clear();
@@ -141,7 +143,7 @@ struct PlaylistScreen
     phazite::CommandRegistry registry;
     phazite::ui::CommandBridge commands { registry }; // with the default keymap
     phazite::ui::KeyDispatcher shortcutKeys { commands, phazite::ui::getUsLayout() };
-    phazite::ui::Playlist playlist { commands, context };
+    phazite::ui::Playlist playlist;
     phazite::test::TestWindow window { playlist, 1000, 600 };
     juce::Component* lanes = nullptr;
 };
@@ -1796,9 +1798,9 @@ TEST_CASE ("The Smart Tool finds where two audio clips meet as the mouse moves, 
 
 TEST_CASE ("An audio clip's waveform stays while its clip leaves the view, and lets go of what it drew")
 {
-    // The app's waveforms keep what they drew, as large as the part of the clip in view (src/app/ClipWaveforms.cpp). The
-    // playlist keeps a clip's waveform, so that its levels don't load again as it comes back into view, and what it drew only
-    // while it shows, so that a long song's don't add up.
+    // The window's waveforms keep what they drew, as large as the part of the clip in view (src/ui/playlist/ClipWaveform.cpp).
+    // The playlist keeps a clip's waveform, so that its levels don't load again as it comes back into view, and what it drew
+    // only while it shows, so that a long song's don't add up.
     struct Waveform : phazite::ui::ClipWaveform
     {
         void paint (juce::Graphics&, juce::Rectangle<int>, int) override { ++paints; }
@@ -1807,22 +1809,20 @@ TEST_CASE ("An audio clip's waveform stays while its clip leaves the view, and l
         int paints = 0, forgotten = 0;
     };
 
-    std::vector<Waveform*> made;
-
-    struct NoMaker
+    struct Maker : phazite::ui::ClipWaveformMaker
     {
-        ~NoMaker() { phazite::ui::setClipWaveformMaker ({}); } // however the test ends, before what it made goes
-    } noMaker;
-
-    phazite::ui::setClipWaveformMaker (
-        [&made] (phazite::ProjectContext&, phazite::ClipID, std::function<void()>) -> std::unique_ptr<phazite::ui::ClipWaveform>
+        std::unique_ptr<phazite::ui::ClipWaveform> makeWaveform (phazite::ProjectContext&, phazite::ClipID, std::function<void()>) override
         {
             auto waveform = std::make_unique<Waveform>();
             made.push_back (waveform.get());
             return waveform;
-        });
+        }
 
-    PlaylistScreen screen;
+        std::vector<Waveform*> made;
+    } maker;
+
+    auto& made = maker.made;
+    PlaylistScreen screen (&maker);
     phazite::test::TemporaryFolder temp;
     const auto file = phazite::test::writeSound (temp.folder.getChildFile ("Tone.wav"), 2.0); // 4 beats
     REQUIRE (phazite::importFiles (screen.context, { file.getFullPathName() }, screen.tracks[0], beats (0.0)).size() == 1);

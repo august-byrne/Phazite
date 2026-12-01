@@ -980,6 +980,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/ViewTitle.h
     src/ui/components/WheelBurst.cpp
     src/ui/components/WheelBurst.h
+    src/ui/components/WindowServices.cpp
+    src/ui/components/WindowServices.h
     src/ui/devices/AgeEditor.cpp
     src/ui/devices/AgeEditor.h
     src/ui/devices/CompressorEditor.cpp
@@ -1209,8 +1211,6 @@ target_sources(phazite_app PRIVATE
     src/app/AppCommands.h
     src/app/AppServices.cpp
     src/app/AppServices.h
-    src/app/ClipWaveforms.cpp
-    src/app/ClipWaveforms.h
     src/app/InputHold.cpp
     src/app/InputHold.h
     src/app/MainWindow.cpp

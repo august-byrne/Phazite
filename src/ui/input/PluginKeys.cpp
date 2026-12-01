@@ -11,8 +11,6 @@ namespace phazite::ui
 {
 namespace
 {
-    PluginKeys* appPluginKeys = nullptr;
-
     // A window and everything in it.
     void forEachComponent (juce::Component& component, const std::function<void (juce::Component&)>& action)
     {
@@ -22,16 +20,6 @@ namespace
             forEachComponent (*child, action);
     }
 } // namespace
-
-void setPluginKeys (PluginKeys* keys)
-{
-    appPluginKeys = keys;
-}
-
-PluginKeys* getPluginKeys()
-{
-    return appPluginKeys;
-}
 
 //==============================================================================
 PluginKeys::PluginKeys (KeyDispatcher& dispatcher, ComputerKeyboard& keyboard)

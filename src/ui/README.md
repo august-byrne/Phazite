@@ -31,6 +31,7 @@ The base controls and what the left panel's views share.
 | `ModulatorDrag.h` | What a modulator dragged onto a knob carries. |
 | `ValueText.h` | How values read as text, and how typed text reads as values: decibels, pan, a parameter's units. |
 | `ParameterText.*` | A parameter's value as text, read back as typed (a plug-in's by the plug-in, the window's input held meanwhile). |
+| `WindowServices.*` | What a window offers the controls in it, found from any of them through its parents as the palette is (the hold while a plug-in reads a value typed): the main window owns its own, and a panel in a window of its own offers the main window's. |
 | `TypedField.*` | The field a value is typed in, over a control or an automation point. |
 | `ArmButton.*`, `TrackSwitch.*` | A track's arm switch, and its one switch for mute and solo, in its header and its mixer strip. |
 | `PeakBar.*` | The strip down a track header's right edge that shows how loud the track plays now. |
@@ -126,8 +127,8 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 | `PlaylistTracks.cpp` | The track headers' clicks, drags and menus, with the playlist's commands. |
 | `PlaylistRecording.cpp` | What is being recorded: a clip growing on each track as it comes in. |
 | `TrackHeader.*` | A track's header. |
-| `ClipComponent.*` | A clip, with an audio clip's waveform, which the app makes (`ClipWaveform.*`). |
-| `ClipWaveform.*` | An audio clip's waveform as the playlist and the audio clip editor draw it; the app makes them (`src/app/ClipWaveforms.*`). |
+| `ClipComponent.*` | A clip, with an audio clip's waveform (`ClipWaveform.*`). |
+| `ClipWaveform.*` | An audio clip's waveform as the playlist and the audio clip editor draw it, from what the model gives of the clip (`AudioClipModel.h`: `getClipWaveformInfo()`); and `ClipWaveforms`, which makes them, with the cache of their files' levels (JUCE's thumbnails), their files opened in the background, never in a paint: the main window owns it and hands it to the views. |
 | `SectionsStrip.*` | The song's sections in a thin band of the time bar above the bar numbers, each dragged with everything in it. |
 | `TempoLane.*` | The tempo lane under the bar numbers while the song's tempo changes: its points dragged, its lines ramped and bent, with its header. |
 | `ChordLane.*` | The chord lane under the tempo lane, with its header. |

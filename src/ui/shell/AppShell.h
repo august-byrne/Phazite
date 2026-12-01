@@ -24,6 +24,7 @@
 #include "ui/mixer/Inspector.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/pianoroll/PianoRoll.h"
+#include "ui/playlist/ClipWaveform.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/project/ProjectView.h"
 #include "ui/theme/Icons.h"
@@ -42,9 +43,10 @@ public:
     // The commands, as menus and keys see them, the open project and the services (settings, Phazite Sounds, the library
     // and the previewer: app/AppServices.h) are the app's, and outlive this. Detached panels' windows take keys as the main
     // window does (ui/input/WindowKeys.h): the computer keyboard first, then the dispatcher's shortcuts. The views show the
-    // project the context has open, and none while it has none.
+    // project the context has open, and none while it has none; the playlist and the audio clip editor show audio clips'
+    // waveforms made by a maker (the window's: ui/playlist/ClipWaveform.h), which outlives this, and none without one.
     AppShell (EngineContext&, CommandBridge&, KeyDispatcher&, ComputerKeyboard&, ProjectContext&, Settings&, SoundPack&, Library&,
-              Previewer&);
+              Previewer&, ClipWaveformMaker* = nullptr);
     ~AppShell() override;
 
     // A panel (not the upper area of views) can move to a window of its own, for example on a second monitor. Closing that

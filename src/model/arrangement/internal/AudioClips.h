@@ -160,6 +160,10 @@ SecondsRange getAudioFileRange (const Song&, ClipID); // nothing for a clip that
 // clip plays backwards. And the beat a time of the file plays at.
 double getFileTimeAt (const Song&, ClipID, BeatPosition);
 BeatPosition getBeatOfFileTime (const Song&, ClipID, double fileTime);
+
+// The same at as many beats as are asked, of the clip and the song's tempo as they are now, read once: nothing for a clip
+// that isn't an audio clip of the song's. It holds no reference to the song.
+std::function<double (BeatPosition)> getFileTimesOf (const Song&, ClipID);
 std::vector<BeatPosition> getBeatsOfFileTimes (const Song&, ClipID, const std::vector<double>& fileTimes); // at once
 
 //==============================================================================

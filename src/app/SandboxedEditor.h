@@ -28,6 +28,11 @@
 #include <utility>
 #include <vector>
 
+namespace phazite::ui
+{
+class PluginKeys;
+}
+
 namespace phazite
 {
 class SandboxedInstance;
@@ -56,10 +61,11 @@ public:
 
 private:
     friend class SandboxedEditorRequest;
-    SandboxedEditor (std::shared_ptr<SandboxedInstance>, int width, int height, bool canResize);
+    SandboxedEditor (std::shared_ptr<SandboxedInstance>, int width, int height, bool canResize, ui::PluginKeys*);
 
     std::shared_ptr<SandboxedInstance> instance;
     const bool resizable;
+    ui::PluginKeys* const keys;    // the keys Phazite takes over it, the main window's; none takes none
     juce::Point<int> pluginSize;   // the plug-in's editor's, as the helper told it, in the screen's units
     float fittedScale = 1.0f;      // getScale() as it was last fitted to it
     std::int64_t placedWindow = 0; // where the helper was told to show it
@@ -91,7 +97,8 @@ private:
 // plug-in that has none, or whose helper went. Waited for as long as the helper lives: it isn't taken for hung for the first
 // 30 seconds the plug-in takes, and after that only as its message thread doesn't answer. Let go of before then, it calls
 // nothing, and the helper closes the editor it makes. requestSandboxedEditor() asks nothing, and gives nullptr, for an
-// instance that has crashed or has no editor.
+// instance that has crashed or has no editor. The editor takes the keys given over it (the main window's: ui/input/PluginKeys.h),
+// and none without them.
 class SandboxedEditorRequest final : private juce::Timer
 {
 public:
@@ -100,11 +107,12 @@ public:
     ~SandboxedEditorRequest() override;
 
 private:
-    friend std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<SandboxedInstance>, Made);
-    SandboxedEditorRequest (std::shared_ptr<SandboxedInstance>, Made);
+    friend std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<SandboxedInstance>, ui::PluginKeys*, Made);
+    SandboxedEditorRequest (std::shared_ptr<SandboxedInstance>, ui::PluginKeys*, Made);
 
     struct Asked; // the helper's answer to come
     std::shared_ptr<SandboxedInstance> instance;
+    ui::PluginKeys* const keys; // for the editor
     std::unique_ptr<Asked> asked;
     Made made;
 
@@ -113,5 +121,6 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SandboxedEditorRequest)
 };
 
-std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<SandboxedInstance>, SandboxedEditorRequest::Made);
+std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<SandboxedInstance>, ui::PluginKeys*,
+                                                                SandboxedEditorRequest::Made);
 } // namespace phazite

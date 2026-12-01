@@ -317,7 +317,7 @@ void Playlist::AutomationLaneView::typeValue (int index)
     // helper has (known bug 166): the lane shows the points as they were meanwhile.
     valueField->onApply = [this, indices] (const juce::String& text)
     {
-        parseParameterText (handle, kind, text,
+        parseParameterText (*this, handle, kind, text,
                             [safeThis = juce::Component::SafePointer<AutomationLaneView> (this), typedFor = parameter, indices,
                              project = playlist.context.getProjectNumber()] (std::optional<float> value)
                             {

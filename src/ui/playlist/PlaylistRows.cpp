@@ -670,8 +670,8 @@ std::unique_ptr<ClipComponent> Playlist::makeClipComponent (const ClipInfo& clip
     {
         auto& waveform = waveforms[clip.id];
 
-        if (waveform == nullptr)
-            waveform = makeClipWaveform (context, clip.id, [this, id = clip.id] { waveformLoaded (id); });
+        if (waveform == nullptr && waveformMaker != nullptr)
+            waveform = waveformMaker->makeWaveform (context, clip.id, [this, id = clip.id] { waveformLoaded (id); });
 
         component->showWaveform (waveform.get());
     }

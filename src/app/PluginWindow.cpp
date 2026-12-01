@@ -23,8 +23,6 @@ namespace phazite
 {
 namespace
 {
-    const PluginWindowServices* services = nullptr; // the main window's, while it is open
-
     constexpr int checksPerSecond = 2; // how often a window looks whether what it shows is still there
     constexpr int cascadeOffset = 30;  // how far right and down of the last a window opens, when it has no place kept
 
@@ -42,10 +40,11 @@ namespace
     class PluginMenu : public juce::MenuBarModel
     {
     public:
-        PluginMenu (ProjectContext& c, DeviceID d, juce::Component& w)
+        PluginMenu (ProjectContext& c, DeviceID d, juce::Component& w, const PluginWindowServices* given)
             : context (c),
               id (d),
-              window (w)
+              window (w),
+              services (given)
         {
             if (const auto* song = findSong (context))
             {
@@ -79,15 +78,16 @@ namespace
         // Tells the window's keys whether the plug-in gets them all, as the settings say.
         void updateKeys()
         {
-            if (auto* keys = ui::getPluginKeys())
-                keys->setSendsAllKeys (window, getsAllKeys());
+            if (services != nullptr)
+                services->keys.setSendsAllKeys (window, getsAllKeys());
         }
 
     private:
         ProjectContext& context;
         const DeviceID id;
         juce::Component& window;
-        juce::String name, identity; // the plug-in's, as its window opened
+        const PluginWindowServices* const services; // none in tests
+        juce::String name, identity;                // the plug-in's, as its window opened
         std::unique_ptr<juce::FileChooser> chooser;
 
         // An item's action, which JUCE runs once the menu has closed: nothing if the window, and this menu with it, has
@@ -233,9 +233,10 @@ namespace
                               private juce::Timer
     {
     public:
-        DeviceWindowFrame (DeviceWindows& windows, Song& s, DeviceID d)
+        DeviceWindowFrame (DeviceWindows& windows, const PluginWindowServices* given, Song& s, DeviceID d)
             : juce::DocumentWindow ({}, {}, juce::DocumentWindow::closeButton, false), // on the desktop once placed
               owner (windows),
+              services (given),
               song (&s),
               id (d)
         {
@@ -246,7 +247,7 @@ namespace
 
         ~DeviceWindowFrame() override
         {
-            if (auto* keys = ui::getPluginKeys())
+            if (auto* keys = getKeys())
                 keys->unwatch (*this);
         }
 
@@ -282,8 +283,12 @@ namespace
 
     protected:
         DeviceWindows& owner;
+        const PluginWindowServices* const services; // the main window's; none in tests
         const juce::WeakReference<Song> song;
         const DeviceID id;
+
+        // The keys Phazite takes over it, the main window's: none without its services.
+        ui::PluginKeys* getKeys() const noexcept { return services != nullptr ? &services->keys : nullptr; }
 
         // Whether it was shown; and, as it closes, that what it does then is no move to keep.
         bool wasPlaced() const noexcept { return placed; }
@@ -332,10 +337,10 @@ namespace
     {
     public:
         // With its editor, made already (DeviceWindows::show()), of its instance as reloaded so many times.
-        PluginWindow (DeviceWindows& windows, ProjectContext& context, Song& s, DeviceID d, std::unique_ptr<SandboxedEditor> made,
-                      int madeGeneration)
-            : DeviceWindowFrame (windows, s, d),
-              menu (context, d, *this)
+        PluginWindow (DeviceWindows& windows, const PluginWindowServices* given, ProjectContext& context, Song& s, DeviceID d,
+                      std::unique_ptr<SandboxedEditor> made, int madeGeneration)
+            : DeviceWindowFrame (windows, given, s, d),
+              menu (context, d, *this, given)
         {
             setName (getDeviceName (s, d));
             setMenuBar (&menu); // the bar's height, then the header in its place, which the window owns
@@ -385,7 +390,7 @@ namespace
             setEditor (nullptr); // first: the editor going lets go of the instance's callbacks, which the next one takes
             instance = std::move (newInstance);
             generation = newGeneration;
-            remaking = requestSandboxedEditor (instance,
+            remaking = requestSandboxedEditor (instance, getKeys(),
                                                [this] (std::unique_ptr<SandboxedEditor> made)
                                                {
                                                    remaking = nullptr;
@@ -428,7 +433,7 @@ namespace
 
             // Play and stop, and the computer keyboard, work while the plug-in is being tweaked (ui/input/PluginKeys.h),
             // unless it gets every key.
-            if (auto* keys = ui::getPluginKeys())
+            if (auto* keys = getKeys())
             {
                 keys->watch (*this);
                 menu.updateKeys();
@@ -475,8 +480,8 @@ namespace
     class DeviceWindow final : public DeviceWindowFrame
     {
     public:
-        DeviceWindow (DeviceWindows& windows, ProjectContext& context, Song& s, DeviceID d)
-            : DeviceWindowFrame (windows, s, d),
+        DeviceWindow (DeviceWindows& windows, const PluginWindowServices* given, ProjectContext& context, Song& s, DeviceID d)
+            : DeviceWindowFrame (windows, given, s, d),
               content (context, d)
         {
             setName (getTitleOf (s, d));
@@ -487,15 +492,11 @@ namespace
             // A drum sampler's pads swap their sounds from the main window's browser.
             if (auto* drums = dynamic_cast<ui::DrumSamplerEditor*> (content.getEditor());
                 drums != nullptr && services != nullptr && services->swap != nullptr)
-                drums->onSwap = [d] (int pad)
-                {
-                    if (services != nullptr && services->swap != nullptr)
-                        services->swap (d, pad);
-                };
+                drums->onSwap = [swap = services->swap, d] (int pad) { swap (d, pad); };
 
             // It is Phazite's own: every shortcut works in it, and the computer keyboard, as in the main window, while the
             // app's keys are there (until the main window goes).
-            if (auto* keys = ui::getPluginKeys())
+            if (auto* keys = getKeys())
                 keys->watchAsOwnWindow (*this);
         }
 
@@ -509,7 +510,7 @@ namespace
 
         bool keyPressed (const juce::KeyPress& key) override
         {
-            auto* keys = ui::getPluginKeys();
+            auto* keys = getKeys();
             return (keys != nullptr && keys->keyPressedAfterListeners (*this, key)) || DeviceWindowFrame::keyPressed (key);
         }
 
@@ -518,7 +519,7 @@ namespace
             DeviceWindowFrame::activeWindowStatusChanged();
 
             // Keys released in another window would never reach this one.
-            if (auto* keys = ui::getPluginKeys(); keys != nullptr && ! isActiveWindow())
+            if (auto* keys = getKeys(); keys != nullptr && ! isActiveWindow())
                 keys->releaseKeys (*this);
         }
 
@@ -555,9 +556,10 @@ namespace
 } // namespace
 
 //==============================================================================
-DeviceWindows::DeviceWindows (ProjectContext& c, juce::Component* over)
+DeviceWindows::DeviceWindows (ProjectContext& c, juce::Component* over, const PluginWindowServices* given)
     : context (c),
-      openOver (over)
+      openOver (over),
+      services (given)
 {
     context.addListener (this);
     setDeviceWindows (context, this);
@@ -604,7 +606,7 @@ void DeviceWindows::show (DeviceID id)
     }
 
     if (popsOut (*song, id))
-        place (id, std::make_unique<DeviceWindow> (*this, context, *song, id));
+        place (id, std::make_unique<DeviceWindow> (*this, services, context, *song, id));
 }
 
 void DeviceWindows::place (DeviceID id, std::unique_ptr<juce::DocumentWindow> made)
@@ -663,8 +665,9 @@ void DeviceWindows::lookAtOpening()
 
             waiting.instance = plugins.find (id);
             waiting.generation = plugins.getGeneration (id);
-            waiting.request = requestSandboxedEditor (waiting.instance, [this, id] (std::unique_ptr<SandboxedEditor> made)
-                                                      { editorMade (id, std::move (made)); });
+            waiting.request =
+                requestSandboxedEditor (waiting.instance, services != nullptr ? &services->keys : nullptr,
+                                        [this, id] (std::unique_ptr<SandboxedEditor> made) { editorMade (id, std::move (made)); });
 
             if (waiting.request == nullptr)
             {
@@ -709,7 +712,7 @@ void DeviceWindows::editorMade (DeviceID id, std::unique_ptr<SandboxedEditor> ma
     if (made == nullptr)
         return;
 
-    place (id, std::make_unique<PluginWindow> (*this, context, *song, id, std::move (made), generation));
+    place (id, std::make_unique<PluginWindow> (*this, services, context, *song, id, std::move (made), generation));
 }
 
 void DeviceWindows::timerCallback()
@@ -767,14 +770,10 @@ juce::DocumentWindow* DeviceWindows::findWindow (DeviceID id) const
     return found != windows.end() ? found->second.get() : nullptr;
 }
 
-void setPluginWindowServices (const PluginWindowServices* newServices)
+std::unique_ptr<juce::MenuBarModel> createPluginMenu (ProjectContext& context, DeviceID id, juce::Component& window,
+                                                      const PluginWindowServices* services)
 {
-    services = newServices;
-}
-
-std::unique_ptr<juce::MenuBarModel> createPluginMenu (ProjectContext& context, DeviceID id, juce::Component& window)
-{
-    return std::make_unique<PluginMenu> (context, id, window);
+    return std::make_unique<PluginMenu> (context, id, window, services);
 }
 
 //==============================================================================

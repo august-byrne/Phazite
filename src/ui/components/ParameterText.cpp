@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ParameterText.h"
 #include "ValueText.h"
+#include "WindowServices.h"
 #include "model/mixer/MixerModel.h"
 
 #include <memory>
@@ -50,7 +51,7 @@ std::optional<float> parseParameterText (const ParameterHandle& handle, Paramete
     }
 }
 
-void parseParameterText (const ParameterHandle& handle, ParameterKind kind, const juce::String& text,
+void parseParameterText (const juce::Component& typedInto, const ParameterHandle& handle, ParameterKind kind, const juce::String& text,
                          std::function<void (std::optional<float>)> then)
 {
     if (then == nullptr)
@@ -58,26 +59,13 @@ void parseParameterText (const ParameterHandle& handle, ParameterKind kind, cons
 
     // A plug-in's as the plug-in reads it, asked of its helper without waiting; any other at once.
     if (kind == ParameterKind::other && ! handle.getInfo().has_value())
-        readTypedValue (handle, text, std::move (then));
+        readTypedValue (typedInto, handle, text, std::move (then));
     else
         then (parseParameterText (handle, kind, text));
 }
 
-namespace
-{
-    TypedValueHold& getTypedValueHold()
-    {
-        static TypedValueHold hold;
-        return hold;
-    }
-} // namespace
-
-void setTypedValueHold (TypedValueHold hold)
-{
-    getTypedValueHold() = std::move (hold);
-}
-
-void readTypedValue (const ParameterHandle& handle, const juce::String& text, std::function<void (std::optional<float>)> then)
+void readTypedValue (const juce::Component& typedInto, const ParameterHandle& handle, const juce::String& text,
+                     std::function<void (std::optional<float>)> then)
 {
     if (then == nullptr)
         return;
@@ -109,7 +97,7 @@ void readTypedValue (const ParameterHandle& handle, const juce::String& text, st
     auto wait = std::make_shared<Wait>();
     wait->then = std::move (then);
 
-    if (const auto& holdFor = getTypedValueHold(); holdFor != nullptr)
+    if (const auto& holdFor = findWindowServices (typedInto).holdForTypedValue; holdFor != nullptr)
         wait->hold = holdFor ("Waiting for the plug-in to read the value. Press Esc to stop waiting.",
                               [weak = std::weak_ptr<Wait> (wait)] (const juce::String&)
                               {

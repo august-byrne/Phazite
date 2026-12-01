@@ -440,6 +440,39 @@ double getAudioTimeAt (const ProjectContext& context, ClipID id, BeatPosition be
     return isAudio (context, id) ? getFileTimeAt (*findSong (context), id, beat) : 0.0;
 }
 
+std::optional<ClipWaveformInfo> getClipWaveformInfo (const ProjectContext& context, ClipID id)
+{
+    if (! isAudio (context, id))
+        return {};
+
+    const auto& song = *findSong (context);
+    ClipWaveformInfo info;
+    info.file = getClipFile (song, id);
+    info.beats = getClipRange (song, id);
+    info.reversed = isClipReversed (song, id);
+    info.gain = getClipGain (song, id);
+    info.fileTimeAt = getFileTimesOf (song, id);
+
+    for (const auto& marker : getWarpMarkers (song, id))
+        info.warpBeats.push_back (marker.beat);
+
+    // A tempo's curve between a step (1, it holds) and a jump (-1, at once) ramps or bends to the next.
+    if (! followsTempoChanges (song, id))
+    {
+        const auto changes = getTempoChanges (song);
+
+        for (size_t i = 0; i < changes.size(); ++i)
+        {
+            info.tempoChanges.push_back (changes[i].beat);
+
+            if (const auto curve = changes[i].curve; i + 1 < changes.size() && curve > -1.0f && curve < 1.0f)
+                info.tempoRamps.push_back ({ changes[i].beat, changes[i + 1].beat });
+        }
+    }
+
+    return info;
+}
+
 bool addWarpMarker (ProjectContext& context, ClipID id, double time)
 {
     auto* song = findSong (context);

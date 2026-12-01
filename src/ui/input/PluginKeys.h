@@ -103,8 +103,4 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginKeys)
 };
-
-// The app's, which devices' windows use (app/PluginWindow.h); nullptr until the main window makes it.
-void setPluginKeys (PluginKeys*);
-PluginKeys* getPluginKeys();
 } // namespace phazite::ui

@@ -22,6 +22,7 @@
 #include "model/commands/SongGesture.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/Controls.h"
+#include "ui/playlist/ClipWaveform.h"
 #include "ui/theme/Icons.h"
 #include "ui/timeline/TimelineEditor.h"
 
@@ -35,8 +36,9 @@ class AudioClipEditor : public TimelineEditor,
                         private juce::ChangeListener
 {
 public:
-    // Shows the open project's audio clips, and none while no project is open.
-    AudioClipEditor (CommandBridge&, ProjectContext&);
+    // Shows the open project's audio clips, and none while no project is open: the clip's audio with the waveform a maker
+    // makes (ui/playlist/ClipWaveform.h), which outlives this, and none without one.
+    AudioClipEditor (CommandBridge&, ProjectContext&, ClipWaveformMaker* = nullptr);
     ~AudioClipEditor() override;
 
     // Shows an audio clip, with its audio in view; anything else shows nothing. The editor follows the song's selection by
@@ -81,7 +83,8 @@ private:
     struct Waveform; // the clip's audio, with its handles
 
     ProjectContext& context;
-    int shownProject = -1; // the project shown (ProjectContext::getProjectNumber()), to tell another one from the same one
+    ClipWaveformMaker* const waveformMaker; // the clip's waveform's, if any
+    int shownProject = -1;                  // the project shown (ProjectContext::getProjectNumber()), to tell another one from the same one
     ClipID clip;
     std::optional<AudioClipInfo> info; // the clip as it was shown last
 

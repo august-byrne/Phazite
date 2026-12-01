@@ -106,11 +106,11 @@ Building and owning everything in declaration order is sound and stays. The item
 
     Where: `src/app/InputHold.h`, `src/ui/components/ModalCard.cpp`, `KeyDispatcher::keyPressedOverModal()`, `PluginKeys`. Why: the settings card and the hold during a wait share JUCE's modal stack, and each key path has to know that separately. Would fix: known bugs 215, 216 and 217, whose own notes point at a gate. Done when: every key and mouse path asks one gate, and those three bugs leave `docs/known-bugs.md`.
 
-- [ ] **M.** Clip waveforms are drawn in `src/ui`, from plain values a model function returns.
+- [x] **M.** Clip waveforms are drawn in `src/ui`, from plain values a model function returns.
 
-    Where: `src/app/ClipWaveforms.cpp`, which paints and includes four model `internal/` headers (`AudioClips.h`, `Clips.h`, `Schema.h`, `Tempo.h`). Why: the app may include those headers and the UI may not, so UI code that needs them ends up in the app; the app now has 61 such includes. Done when: the painting is in `src/ui/playlist/`, fed by a model function that takes IDs and returns plain values.
+    Where: `src/app/ClipWaveforms.cpp`, which paints and includes four model `internal/` headers (`AudioClips.h`, `Clips.h`, `Schema.h`, `Tempo.h`). Why: the app may include those headers and the UI may not, so UI code that needs them ends up in the app; the app had 61 such includes (55 once this was done). Done when: the painting is in `src/ui/playlist/`, fed by a model function that takes IDs and returns plain values.
 
-- [ ] **M.** The window's process-wide hooks become constructor arguments.
+- [x] **M.** The window's process-wide hooks become constructor arguments.
 
     Where: `MainWindow.cpp` lines 197 to 227 set `ui::setPluginKeys`, `ui::setTypedValueHold`, `setPluginWindowServices` and `ui::setClipWaveformMaker`, and lines 304 to 308 clear them. Why: a hook hides what a component depends on, and every test has to set and clear it. Done when: what needs them is handed them, and no test sets a global.
 

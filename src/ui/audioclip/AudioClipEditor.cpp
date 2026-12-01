@@ -63,7 +63,7 @@ struct AudioClipEditor::Waveform : public juce::Component
     };
 
     AudioClipEditor& editor;
-    std::unique_ptr<ClipWaveform> drawing; // the shown clip's, made by the app (nothing in tests)
+    std::unique_ptr<ClipWaveform> drawing; // the shown clip's, made by the editor's maker (none without one)
     ClipID drawnClip;
     Zone hovered = Zone::none, dragging = Zone::none;
     std::unique_ptr<TimelineGesture> gesture; // from mouse down to mouse up
@@ -89,7 +89,9 @@ struct AudioClipEditor::Waveform : public juce::Component
         if (drawnClip != editor.clip)
         {
             drawnClip = editor.clip;
-            drawing = editor.clip.isValid() ? makeClipWaveform (editor.context, editor.clip, [this] { repaint(); }) : nullptr;
+            drawing = editor.clip.isValid() && editor.waveformMaker != nullptr
+                          ? editor.waveformMaker->makeWaveform (editor.context, editor.clip, [this] { repaint(); })
+                          : nullptr;
         }
 
         repaint();
@@ -717,9 +719,10 @@ struct AudioClipEditor::Waveform : public juce::Component
 };
 
 //==============================================================================
-AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& projectContext)
+AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& projectContext, ClipWaveformMaker* maker)
     : TimelineEditor (bridge, projectContext, GridOwner::pianoRoll), // the editor dock's one grid, which the piano roll keeps
       context (projectContext),
+      waveformMaker (maker),
       gainField ("Gain", minClipGain, maxClipGain, 0.5, 0.0),
       pitchField ("Pitch", -maxClipPitch, maxClipPitch, 1.0, 0.0),
       fineField ("Fine tuning", fineInfo.minimum, fineInfo.maximum, 1.0, 0.0),

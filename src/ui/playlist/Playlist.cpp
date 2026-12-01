@@ -289,10 +289,11 @@ struct Playlist::HeaderEdge : public juce::Component
 };
 
 //==============================================================================
-Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext)
+Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipWaveformMaker* maker)
     : TimelineEditor (bridge, projectContext, GridOwner::playlist),
       DisplayTicker::Display (static_cast<juce::Component&> (*this)),
       context (projectContext),
+      waveformMaker (maker),
       selection (projectContext.getSongSelection()),
       range (projectContext.getSongRange()),
       sectionsStrip (*this),

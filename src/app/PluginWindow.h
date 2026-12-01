@@ -20,13 +20,33 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <map>
 #include <memory>
+
+namespace phazite::ui
+{
+class PluginKeys;
+}
 
 namespace phazite
 {
 class Library;
 class Settings;
+
+// What devices' windows work with, the main window's: the open project, the user's presets, and the settings, which keep for
+// each plug-in whether it gets every key, for the plug-in windows' menus; the keys Phazite takes over a plug-in's window and
+// gives every shortcut in one of Phazite's own (ui/input/PluginKeys.h); and what a drum sampler's Swap in its own window
+// asks (the browser's, which tries its sounds on the pad: ui/browser/Browser.h). Without them (in tests), the menus' items are
+// off, no key is taken, and the pads have no Swap.
+struct PluginWindowServices
+{
+    ProjectContext& context;
+    Library& library;
+    Settings& settings;
+    ui::PluginKeys& keys;
+    std::function<void (DeviceID, int pad)> swap {};
+};
 
 // The windows of a project context's devices, one for each device that shows one, which this owns: it shows them for the
 // model from when it is made (it is the context's DeviceWindowHost until it goes) and closes them all as it goes and as
@@ -39,8 +59,9 @@ class DeviceWindows final : public DeviceWindowHost,
                             private juce::Timer // the plug-ins' windows opening
 {
 public:
-    // New windows open over a window (the main window), the first time; without one, over the window in front.
-    explicit DeviceWindows (ProjectContext&, juce::Component* openOver = nullptr);
+    // New windows open over a window (the main window), the first time; without one, over the window in front. They work
+    // with the services given (the main window's), which outlive this, or without any.
+    explicit DeviceWindows (ProjectContext&, juce::Component* openOver = nullptr, const PluginWindowServices* = nullptr);
     ~DeviceWindows() override;
 
     // A device's window, shown, or brought to the front if it shows: nothing for a device that has none to show (a plug-in
@@ -60,6 +81,7 @@ public:
 private:
     ProjectContext& context;
     juce::Component* const openOver;
+    const PluginWindowServices* const services;
     std::map<DeviceID, std::unique_ptr<juce::DocumentWindow>> windows;
 
     // A plug-in's window to open: its editor asked for, once the plug-in has loaded, of that instance as reloaded so often.
@@ -83,23 +105,10 @@ private:
     JUCE_DECLARE_NON_COPYABLE (DeviceWindows)
 };
 
-// What the plug-in windows' menus work with: the open project, the user's presets, and the settings, which keep for each
-// plug-in whether it gets every key; and what a drum sampler's Swap in its own window asks (the browser's, which tries its
-// sounds on the pad: ui/browser/Browser.h). The main window sets them while it is open; until then the menus' items are off,
-// and the pads have no Swap.
-struct PluginWindowServices
-{
-    ProjectContext& context;
-    Library& library;
-    Settings& settings;
-    std::function<void (DeviceID, int pad)> swap {};
-};
-
-void setPluginWindowServices (const PluginWindowServices*);
-
-// The menu bar of a plug-in's window, for a plug-in of a project context's song, the window given: its keys
-// (ui/input/PluginKeys.h) follow the menu's switch. Its presets are those of the services' project only.
-std::unique_ptr<juce::MenuBarModel> createPluginMenu (ProjectContext&, DeviceID, juce::Component& window);
+// The menu bar of a plug-in's window, for a plug-in of a project context's song, the window given, with the services given (none in
+// tests): its keys (ui/input/PluginKeys.h) follow the menu's switch. Its presets are those of the services' project only.
+std::unique_ptr<juce::MenuBarModel> createPluginMenu (ProjectContext&, DeviceID, juce::Component& window,
+                                                      const PluginWindowServices* = nullptr);
 
 // The header row of a plug-in's window, along its top: the menu bar of a menu (createPluginMenu()), which must outlive it,
 // and at its right end, for a plug-in with a sidechain, its key's picker, titled "Key".

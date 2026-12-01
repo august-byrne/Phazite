@@ -21,7 +21,6 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
-#include "app/ClipWaveforms.h"
 #include "devices/age/Age.h"
 #include "devices/core/Spectrum.h"
 #include "devices/delay/Delay.h"
@@ -89,6 +88,7 @@
 #include "ui/mixer/MixerView.h"
 #include "ui/pianoroll/PianoRoll.h"
 #include "ui/playlist/ClipComponent.h"
+#include "ui/playlist/ClipWaveform.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/playlist/TrackHeader.h"
 #include "ui/theme/LookAndFeel.h"
@@ -2360,11 +2360,11 @@ TEST_CASE ("Benchmark: a song scrolling continuously as it plays, each frame pai
 
     phazite::ui::LookAndFeel lookAndFeel;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-    phazite::ui::setClipWaveformMaker (phazite::getClipWaveformMaker());
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
     juce::String report;
 
     {
-        phazite::test::AppScreen screen;
+        phazite::test::AppScreen screen (&waveforms);
         screen.window.setSize (1920, 1080);
         screen.session.openAtStartup();
         REQUIRE (screen.registry.invoke ("help.example.houseGroove")); // 124 BPM, an automation lane, an audio loop
@@ -2525,7 +2525,6 @@ TEST_CASE ("Benchmark: a song scrolling continuously as it plays, each frame pai
                << ", of which kept as pictures: " << kept << "\n";
     }
 
-    phazite::ui::setClipWaveformMaker ({});
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     MESSAGE (report);
 }
@@ -2720,11 +2719,11 @@ TEST_CASE ("Benchmark: the time bar's overview dragged, at each of the mouse's r
 
     phazite::ui::LookAndFeel lookAndFeel;
     juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-    phazite::ui::setClipWaveformMaker (phazite::getClipWaveformMaker());
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
     juce::String report;
 
     {
-        phazite::test::AppScreen screen;
+        phazite::test::AppScreen screen (&waveforms);
         screen.window.setSize (1920, 1080);
         screen.session.openAtStartup();
         REQUIRE (screen.registry.invoke ("help.example.houseGroove"));
@@ -2848,7 +2847,6 @@ TEST_CASE ("Benchmark: the time bar's overview dragged, at each of the mouse's r
         }
     }
 
-    phazite::ui::setClipWaveformMaker ({});
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
     MESSAGE (report);
 }

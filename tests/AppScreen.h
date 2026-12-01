@@ -30,7 +30,10 @@ namespace phazite::test
 // Members in the order the app makes them, so that they go in the order the app destroys them.
 struct AppScreen
 {
-    AppScreen()
+    // With the audio clips' waveforms a maker makes, as the main window has them, or none (most tests).
+    explicit AppScreen (ui::ClipWaveformMaker* maker = nullptr)
+        : shell (services.engineContext, commands, shortcutKeys, keyboard, session.getContext(), services.settings, services.soundPack,
+                 services.library, *services.previewer, maker)
     {
         // As Main.cpp and MainWindow do.
         addSongCommands (registry, session.getContext(), renders);
@@ -71,8 +74,7 @@ struct AppScreen
                              temp.folder.getChildFile ("Unsaved") };
     juce::Array<juce::MidiMessage> keyboardSent; // what the computer keyboard played, in order
     ui::ComputerKeyboard keyboard { [this] (const juce::MidiMessage& message) { keyboardSent.add (message); }, phazite::ui::getUsLayout() };
-    ui::AppShell shell { services.engineContext, commands,           shortcutKeys,     keyboard,           session.getContext(),
-                         services.settings,      services.soundPack, services.library, *services.previewer };
+    ui::AppShell shell;
     TestWindow window { shell, 1280, 800 };
 
     // Runs a command that shows a view until a view of a type shows (a view's command hides it where it showed already,

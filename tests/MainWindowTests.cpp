@@ -39,6 +39,7 @@
 #include "model/transport/internal/Playback.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "ui/components/WindowServices.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/input/Keymap.h"
 #include "ui/input/KeymapStore.h"
@@ -1437,4 +1438,38 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     REQUIRE (shell.getModal() != nullptr);
     CHECK (dynamic_cast<phazite::ui::SettingsPanel*> (&shell.getModal()->getContent()) != nullptr);
     shell.closeModal();
+}
+
+TEST_CASE ("A value typed into a plug-in's control holds the main window, from a control in it or in a panel in a window of its own")
+{
+    // What the controls ask of the window they are in (ui/components/WindowServices.h): the main window's one hold for work,
+    // which a control in a panel moved to a window of its own finds too. A control in no such window holds nothing.
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    auto& shell = screen.window->getShell();
+    using Panel = phazite::ui::Panel;
+
+    const auto holds = [&context] (const juce::Component& control)
+    {
+        const auto& holdFor = phazite::ui::findWindowServices (control).holdForTypedValue;
+
+        if (holdFor == nullptr)
+            return false;
+
+        const auto hold = holdFor ("Waiting for the plug-in to read the value. Press Esc to stop waiting.", {});
+        const auto held = context.isHoldingForWork();
+        return held;
+    };
+
+    CHECK (holds (shell.getPanel (Panel::inspector)));
+    CHECK_FALSE (context.isHoldingForWork()); // let go of with its token
+
+    shell.setDetached (Panel::inspector, true);
+    REQUIRE (shell.isDetached (Panel::inspector));
+    CHECK (holds (shell.getPanel (Panel::inspector)));
+    CHECK_FALSE (context.isHoldingForWork());
+    shell.setDetached (Panel::inspector, false);
+
+    juce::Component alone;
+    CHECK_FALSE (holds (alone));
 }

@@ -9,8 +9,10 @@
 
 #include "PlaylistModel.h"
 
+#include <functional>
 #include <map>
 #include <optional>
+#include <vector>
 
 namespace phazite
 {
@@ -128,6 +130,28 @@ std::vector<WarpMarker> getWarpMarkers (const ProjectContext&, ClipID);
 
 // The time in its audio file that plays at a beat as the clip plays it now (outside the file before and after it).
 double getAudioTimeAt (const ProjectContext&, ClipID, BeatPosition);
+
+// What a waveform of an audio clip draws of it (ui/playlist/ClipWaveform.h), as the clip is now: its audio file, the file as
+// it was recorded, not the render that plays it stretched, pitched or reversed (the waveform shows the file unstretched, as
+// Ableton Live shows a sample); where it is; backwards or not, and its gain; and where along the song its file plays: the
+// time in the file at any beat, and the beats where that time stops going evenly along the beats. Those are its warp
+// markers; and for a clip that plays the song's seconds rather than its beats (one that doesn't follow the tempo's changes),
+// where the song's tempo changes, and the stretches where it ramps or bends to the next tempo, along which the seconds go
+// evenly along no beats at all. None of it refers to the song.
+struct ClipWaveformInfo
+{
+    juce::File file {};
+    BeatRange beats {}; // the clip's
+    bool reversed = false;
+    float gain = 0.0f; // in decibels
+
+    std::vector<BeatPosition> warpBeats {};          // where its warp markers play, in its file's time order
+    std::vector<BeatPosition> tempoChanges {};       // where the song's tempo changes, from its start; none for a clip that follows
+    std::vector<BeatRange> tempoRamps {};            // from a tempo that ramps or bends to the next, to the next
+    std::function<double (BeatPosition)> fileTimeAt; // the time in the file that plays at a beat, as getAudioTimeAt() gives it
+};
+
+std::optional<ClipWaveformInfo> getClipWaveformInfo (const ProjectContext&, ClipID); // nothing for what isn't an audio clip
 
 // "Add Warp Marker": one at a time of the file, where that plays now, so that nothing moves, the clip following the tempo from
 // then on. False, and no step, for a time outside the file or within 10 ms of a marker.

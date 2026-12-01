@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The waveforms of audio clips (src/app/ClipWaveforms.h), from Phazite's own cache of their files' levels: one opens its
+// The waveforms of audio clips (src/ui/playlist/ClipWaveform.h), from Phazite's own cache of their files' levels: one opens its
 // file and loads in the background and draws where the clip's file has audio, nothing past it; a second clip of the same
 // file draws as soon as its file is open, its levels from the cache.
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "app/ClipWaveforms.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
@@ -14,6 +13,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
+#include "ui/playlist/ClipWaveform.h"
 
 #include <atomic>
 
@@ -97,6 +97,7 @@ TEST_CASE ("A clip's waveform loads in the background and draws where its file h
     auto project = phazite::Project::create (temp.folder, "Waves", error);
     REQUIRE (project != nullptr);
     phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
     setSong (context, &project->getSong());
 
     // A second of sound at 120 BPM: two beats, from the song's start.
@@ -107,8 +108,7 @@ TEST_CASE ("A clip's waveform loads in the background and draws where its file h
 
     // What shows it is told as its levels load, to paint it again.
     auto loads = 0;
-    const auto make = phazite::getClipWaveformMaker();
-    auto waveform = make (context, clips[0], [&loads] { ++loads; });
+    auto waveform = waveforms.makeWaveform (context, clips[0], [&loads] { ++loads; });
     REQUIRE (waveform != nullptr);
 
     // The clip's two beats, then two more past its end, where its file has no audio.
@@ -121,7 +121,7 @@ TEST_CASE ("A clip's waveform loads in the background and draws where its file h
     // Another waveform of the same file has its levels from the cache as soon as its file is open: at once, without a
     // message of more levels read.
     auto loadsAgain = 0;
-    auto again = make (context, clips[0], [&loadsAgain] { ++loadsAgain; });
+    auto again = waveforms.makeWaveform (context, clips[0], [&loadsAgain] { ++loadsAgain; });
     paint (*again, span);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&loadsAgain] { return loadsAgain > 0; }));
     CHECK (countLit (paint (*again, span), 0, 190) > 190 * 10);
@@ -142,6 +142,7 @@ TEST_CASE ("A clip's waveform shows its file anew once an ask of the disk finds 
     REQUIRE (project != nullptr);
     auto& song = project->getSong();
     phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
     setSong (context, &song);
 
     // A second of a loud tone: two beats at 120 BPM, its file asked about as a plan asks.
@@ -154,7 +155,7 @@ TEST_CASE ("A clip's waveform shows its file anew once an ask of the disk finds 
     phazite::askFileIdentity (file);
 
     auto loads = 0;
-    auto waveform = phazite::getClipWaveformMaker() (context, clips[0], [&loads] { ++loads; });
+    auto waveform = waveforms.makeWaveform (context, clips[0], [&loads] { ++loads; });
     REQUIRE (waveform != nullptr);
     const phazite::BeatRange span { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (2.0) };
     const auto lit = [&] { return countLit (paint (*waveform, span), 0, 400); };
@@ -183,7 +184,7 @@ TEST_CASE ("A clip's waveform shows its file anew once an ask of the disk finds 
     const auto gone = phazite::getClipFile (song, goneClips[0]);
     REQUIRE (gone.deleteFile());
     phazite::askFileIdentity (gone);
-    auto missing = phazite::getClipWaveformMaker() (context, goneClips[0], {});
+    auto missing = waveforms.makeWaveform (context, goneClips[0], {});
     REQUIRE (missing != nullptr);
     const phazite::BeatRange goneSpan { phazite::BeatPosition::fromBeats (4.0), phazite::BeatPosition::fromBeats (6.0) };
     paint (*missing, goneSpan);
@@ -208,6 +209,7 @@ TEST_CASE ("A clip's waveform opens its file in the background, never in a paint
     REQUIRE (project != nullptr);
     auto& song = project->getSong();
     phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
     setSong (context, &song);
 
     const auto track = phazite::getTrackIDs (song).front();
@@ -224,26 +226,26 @@ TEST_CASE ("A clip's waveform opens its file in the background, never in a paint
         phazite::askFileIdentity (phazite::getClipFile (song, clip));
 
     // Each open waits until the test lets it go, as a drive that is slow to wake. Where a reader is made, the thread is
-    // counted (countWaveformFiles()).
-    const auto before = phazite::countWaveformFiles();
-    const auto opensOnMessageThread = [&before]
-    { return phazite::countWaveformFiles().opensOnMessageThread - before.opensOnMessageThread; };
+    // counted (ClipWaveforms::countFiles()).
+    const auto before = waveforms.countFiles();
+    const auto opensOnMessageThread = [&waveforms, &before]
+    { return waveforms.countFiles().opensOnMessageThread - before.opensOnMessageThread; };
     std::atomic<int> held { 0 };
     juce::WaitableEvent letGo { true };
-    phazite::setBeforeWaveformFileOpens (
+    waveforms.setBeforeFileOpens (
         [&] (const juce::File&)
         {
             ++held;
             letGo.wait (phazite::test::hangTimeout);
         });
-    const juce::ScopeGuard noLongerHeld { [&letGo]
+    const juce::ScopeGuard noLongerHeld { [&waveforms, &letGo]
                                           {
-                                              phazite::setBeforeWaveformFileOpens ({});
+                                              waveforms.setBeforeFileOpens ({});
                                               letGo.signal();
                                           } };
 
     auto loads = 0;
-    auto waveform = phazite::getClipWaveformMaker() (context, clips[0], [&loads] { ++loads; });
+    auto waveform = waveforms.makeWaveform (context, clips[0], [&loads] { ++loads; });
     REQUIRE (waveform != nullptr);
     const phazite::BeatRange span { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (2.0) };
     const auto lit = [&] { return countLit (paint (*waveform, span), 0, 400); };
@@ -266,7 +268,7 @@ TEST_CASE ("A clip's waveform opens its file in the background, never in a paint
 
     // A waveform that goes while its file is being opened takes nothing: the file opened is let go where it was opened.
     letGo.reset();
-    auto gone = phazite::getClipWaveformMaker() (context, clips[1], {});
+    auto gone = waveforms.makeWaveform (context, clips[1], {});
     REQUIRE (gone != nullptr);
     paint (*gone, span);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&held] { return held == 2; }));
@@ -274,7 +276,7 @@ TEST_CASE ("A clip's waveform opens its file in the background, never in a paint
     letGo.signal();
 
     // Another waveform of that file opens it again and shows it.
-    auto again = phazite::getClipWaveformMaker() (context, clips[1], {});
+    auto again = waveforms.makeWaveform (context, clips[1], {});
     REQUIRE (again != nullptr);
     paint (*again, span);
     CHECK (phazite::test::dispatchMessagesUntil ([&] { return countLit (paint (*again, span), 0, 400) > 400 * 40; }));
@@ -296,6 +298,7 @@ TEST_CASE ("A clip's waveform lets its file go once its levels are read, and one
     REQUIRE (project != nullptr);
     auto& song = project->getSong();
     phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
     setSong (context, &song);
 
     const auto track = phazite::getTrackIDs (song).front();
@@ -310,14 +313,14 @@ TEST_CASE ("A clip's waveform lets its file go once its levels are read, and one
 
     // The first file known on the disk, as a plan asks; the second not.
     phazite::askFileIdentity (phazite::getClipFile (song, clips[0]));
-    const auto before = phazite::countWaveformFiles();
-    const auto opened = [&before] { return phazite::countWaveformFiles().opens - before.opens; };
-    const auto readersAlive = [] { return phazite::countWaveformFiles().readersAlive; };
+    const auto before = waveforms.countFiles();
+    const auto opened = [&waveforms, &before] { return waveforms.countFiles().opens - before.opens; };
+    const auto readersAlive = [&waveforms] { return waveforms.countFiles().readersAlive; };
     const phazite::BeatRange span { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (2.0) };
     const auto litIn = [&span] (phazite::ui::ClipWaveform& waveform) { return countLit (paint (waveform, span), 0, 400); };
 
     // Read, its file opened once, and let go once every level is in.
-    auto first = phazite::getClipWaveformMaker() (context, clips[0], {});
+    auto first = waveforms.makeWaveform (context, clips[0], {});
     REQUIRE (first != nullptr);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return litIn (*first) > 400 * 40; }));
     CHECK (phazite::test::dispatchMessagesUntil ([&] { return readersAlive() == before.readersAlive; }));
@@ -325,7 +328,7 @@ TEST_CASE ("A clip's waveform lets its file go once its levels are read, and one
     CHECK (litIn (*first) > 400 * 40); // its levels kept
 
     // Another clip of the file, known on the disk: its levels in its first paint, nothing opened.
-    auto copy = phazite::getClipWaveformMaker() (context, clips[0], {});
+    auto copy = waveforms.makeWaveform (context, clips[0], {});
     REQUIRE (copy != nullptr);
     CHECK (litIn (*copy) > 400 * 40);
     phazite::test::dispatchPendingMessages();
@@ -334,11 +337,11 @@ TEST_CASE ("A clip's waveform lets its file go once its levels are read, and one
 
     // A file not known on the disk: read once; another of its clips takes its levels from the cache once its hash is worked
     // out, nothing opened.
-    auto second = phazite::getClipWaveformMaker() (context, clips[1], {});
+    auto second = waveforms.makeWaveform (context, clips[1], {});
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return litIn (*second) > 400 * 40; }));
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return readersAlive() == before.readersAlive; }));
     CHECK (opened() == 2);
-    auto secondCopy = phazite::getClipWaveformMaker() (context, clips[1], {});
+    auto secondCopy = waveforms.makeWaveform (context, clips[1], {});
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return litIn (*secondCopy) > 400 * 40; }));
     CHECK (opened() == 2);
     CHECK (readersAlive() == before.readersAlive);
@@ -347,7 +350,7 @@ TEST_CASE ("A clip's waveform lets its file go once its levels are read, and one
     std::vector<std::unique_ptr<phazite::ui::ClipWaveform>> many;
 
     for (size_t i = 2; i < clips.size(); ++i)
-        many.push_back (phazite::getClipWaveformMaker() (context, clips[i], {}));
+        many.push_back (waveforms.makeWaveform (context, clips[i], {}));
 
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&] { return std::all_of (many.begin(), many.end(), [&] (const auto& waveform) { return litIn (*waveform) > 400 * 40; }); }));
@@ -366,6 +369,7 @@ TEST_CASE ("A clip that doesn't follow the tempo draws its sound where it plays 
     REQUIRE (project != nullptr);
     auto& song = project->getSong();
     phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
     setSong (context, &song);
 
     // Three seconds of silence but for a burst at a second and a half, at its own speed, under 120 BPM for a beat and then 60.
@@ -379,7 +383,7 @@ TEST_CASE ("A clip that doesn't follow the tempo draws its sound where it plays 
 
     // Painted as the playlist paints a clip, over all of it.
     constexpr int width = 400, height = 40;
-    auto waveform = phazite::getClipWaveformMaker() (context, clips[0], {});
+    auto waveform = waveforms.makeWaveform (context, clips[0], {});
     REQUIRE (waveform != nullptr);
     const auto paintAll = [&waveform]
     {
@@ -443,6 +447,7 @@ TEST_CASE ("A clip's waveform draws the same at every part of a pixel the playli
     auto project = phazite::Project::create (temp.folder, "Waves", error);
     REQUIRE (project != nullptr);
     phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::ui::ClipWaveforms waveforms; // as the main window has them
     setSong (context, &project->getSong());
 
     // Two seconds of a quiet tone, as thin a waveform as the rain's.
@@ -450,7 +455,7 @@ TEST_CASE ("A clip's waveform draws the same at every part of a pixel the playli
     const auto track = phazite::getTrackIDs (project->getSong()).front();
     const auto clips = phazite::importFiles (context, { file.getFullPathName() }, track, phazite::BeatPosition());
     REQUIRE (clips.size() == 1);
-    auto waveform = phazite::getClipWaveformMaker() (context, clips[0], {});
+    auto waveform = waveforms.makeWaveform (context, clips[0], {});
     REQUIRE (waveform != nullptr);
 
     // Painted as the playlist paints a clip: the lanes placed in the window, moved by a part of a pixel, and the clip in them,

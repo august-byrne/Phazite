@@ -72,7 +72,7 @@ juce::String getFileIdentity (const juce::File&, bool* asked = nullptr);
 inline constexpr juce::uint32 trustFilesMilliseconds = 1000;
 
 // The identity an ask of the disk (above) last found for a file, however long ago, without asking: nothing for a file never
-// asked about. For what paints, which never asks the disk (a clip's waveform: src/app/ClipWaveforms.cpp), and learns of a
+// asked about. For what paints, which never asks the disk (a clip's waveform: src/ui/playlist/ClipWaveform.cpp), and learns of a
 // file written again from the listeners below. Message thread.
 juce::String findKnownFileIdentity (const juce::File&);
 

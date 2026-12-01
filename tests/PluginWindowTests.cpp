@@ -29,7 +29,7 @@ namespace
 using phazite::test::TestPlugin;
 
 // A project with a plug-in on its first track, open in a context; the user's presets in a folder of their own; and the
-// app's plug-in keys and plug-in windows' services, as the main window sets them.
+// app's plug-in keys and devices' windows' services, as the main window has them.
 struct Studio
 {
     Studio()
@@ -37,16 +37,7 @@ struct Studio
         plugin = TestPlugin::add (getSong(), song.firstTrack);
         REQUIRE (phazite::findPluginInstance (getSong(), plugin) != nullptr);
         getSong().getHistory().clear();
-
-        phazite::ui::setPluginKeys (&keys);
-        phazite::setPluginWindowServices (&services);
         keys.watch (window);
-    }
-
-    ~Studio()
-    {
-        phazite::setPluginWindowServices (nullptr);
-        phazite::ui::setPluginKeys (nullptr);
     }
 
     phazite::Song& getSong() const { return *phazite::findSong (song.context); }
@@ -62,13 +53,13 @@ struct Studio
     phazite::DeviceID plugin;
     phazite::Settings settings;
     phazite::Library library { phazite::test::getEngineContext(), settings, {}, temp.folder.getChildFile ("Presets") };
-    phazite::PluginWindowServices services { song.context, library, settings };
 
     phazite::CommandRegistry registry;
     phazite::ui::CommandBridge commands { registry };
     phazite::ui::KeyDispatcher shortcutKeys { commands, phazite::ui::getUsLayout() };
     phazite::ui::ComputerKeyboard computerKeyboard { [] (const juce::MidiMessage&) {}, phazite::ui::getUsLayout() };
     phazite::ui::PluginKeys keys { shortcutKeys, computerKeyboard };
+    phazite::PluginWindowServices services { song.context, library, settings, keys };
     juce::Component editor;
     phazite::test::TestWindow window { editor, 300, 200 }; // the plug-in's window
 };
@@ -86,7 +77,7 @@ TEST_CASE ("A plug-in window's menu loads the presets saved for its plug-in into
     Studio studio;
     auto& song = studio.getSong();
     auto& context = studio.song.context;
-    const auto menuBar = phazite::createPluginMenu (context, studio.plugin, studio.window);
+    const auto menuBar = phazite::createPluginMenu (context, studio.plugin, studio.window, &studio.services);
     CHECK (menuBar->getMenuBarNames() == juce::StringArray { "Plug-in" });
 
     // Nothing saved for it yet: Save Preset... only.
@@ -125,7 +116,7 @@ TEST_CASE ("A plug-in window's menu loads the presets saved for its plug-in into
 TEST_CASE ("A plug-in window's Send All Keys to the Plug-in is kept for the plug-in in the settings, for every project")
 {
     Studio studio;
-    const auto menuBar = phazite::createPluginMenu (studio.song.context, studio.plugin, studio.window);
+    const auto menuBar = phazite::createPluginMenu (studio.song.context, studio.plugin, studio.window, &studio.services);
     auto menu = menuBar->getMenuForIndex (0, "Plug-in");
     CHECK (item (menu, { "Send All Keys to the Plug-in" }).isEnabled);
     CHECK_FALSE (item (menu, { "Send All Keys to the Plug-in" }).isTicked);
@@ -144,7 +135,7 @@ TEST_CASE ("A plug-in window's Send All Keys to the Plug-in is kept for the plug
         juce::Component otherEditor;
         phazite::test::TestWindow otherWindow { otherEditor, 300, 200 };
         studio.keys.watch (otherWindow);
-        const auto otherMenuBar = phazite::createPluginMenu (other.context, plugin, otherWindow);
+        const auto otherMenuBar = phazite::createPluginMenu (other.context, plugin, otherWindow, &studio.services);
         const auto otherMenu = otherMenuBar->getMenuForIndex (0, "Plug-in");
         CHECK (item (otherMenu, { "Send All Keys to the Plug-in" }).isTicked);
 
@@ -160,9 +151,9 @@ TEST_CASE ("A plug-in window's Send All Keys to the Plug-in is kept for the plug
         studio.keys.unwatch (otherWindow);
     }
 
-    // Without the main window's services (before it opens), the menu does nothing.
-    phazite::setPluginWindowServices (nullptr);
-    menu = menuBar->getMenuForIndex (0, "Plug-in");
+    // Without the main window's services, the menu does nothing.
+    const auto withoutServices = phazite::createPluginMenu (studio.song.context, studio.plugin, studio.window);
+    menu = withoutServices->getMenuForIndex (0, "Plug-in");
     CHECK_FALSE (item (menu, { "Save Preset..." }).isEnabled);
     CHECK_FALSE (item (menu, { "Load Preset" }).isEnabled);
     CHECK_FALSE (item (menu, { "Send All Keys to the Plug-in" }).isEnabled);

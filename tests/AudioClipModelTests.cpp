@@ -17,6 +17,11 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/Tempo.h"
+
+#include <algorithm>
+#include <initializer_list>
+#include <vector>
 
 namespace
 {
@@ -545,4 +550,133 @@ TEST_CASE ("A clip that plays more than its whole file can't slip: the part it p
         slip (3.0);
         checkPart();
     }
+}
+
+namespace
+{
+// Whether what a waveform is given of a clip gives, at each of these beats, exactly the time in its file that the clip plays
+// there, as the editor asks it.
+bool givesTheTimesPlayed (const phazite::ClipWaveformInfo& info, const phazite::ProjectContext& context, phazite::ClipID clip,
+                          std::initializer_list<double> beats)
+{
+    REQUIRE (info.fileTimeAt != nullptr);
+
+    for (const auto each : beats)
+        if (! juce::exactlyEqual (info.fileTimeAt (beat (each)), phazite::getAudioTimeAt (context, clip, beat (each))))
+            return false;
+
+    return true;
+}
+} // namespace
+
+TEST_CASE ("What a waveform draws of an audio clip: its file, where it is, how it plays it, and where the file plays along the song")
+{
+    Song song;
+    auto& context = song.context;
+    auto& model = *song.song;
+    phazite::trimClipStart (context, song.audio, beat (2.0)); // it plays the file from a second in
+
+    // A plain clip: the file as recorded, a beat of the song half a second of it; under one tempo, one tempo change, at the
+    // song's start, and no ramps.
+    auto info = phazite::getClipWaveformInfo (context, song.audio);
+    REQUIRE (info.has_value());
+    CHECK (info->file == phazite::getClipFile (model, song.audio));
+    CHECK (info->file.getFileName() == juce::String ("Tone.wav"));
+    CHECK (info->beats.getStart().inBeats() == doctest::Approx (2.0));
+    CHECK (info->beats.getEnd().inBeats() == doctest::Approx (8.0));
+    CHECK_FALSE (info->reversed);
+    CHECK (info->gain == doctest::Approx (0.0f));
+    CHECK (info->warpBeats.empty());
+    CHECK (info->tempoChanges == std::vector<phazite::BeatPosition> { beat (0.0) });
+    CHECK (info->tempoRamps.empty());
+    CHECK (info->fileTimeAt (beat (2.0)) == doctest::Approx (1.0));
+    CHECK (info->fileTimeAt (beat (6.0)) == doctest::Approx (3.0));
+    CHECK (givesTheTimesPlayed (*info, context, song.audio, { -1.0, 0.0, 2.0, 3.3, 8.0, 12.0 }));
+
+    // Quieter and backwards: the file still as recorded, the part it plays from its end.
+    phazite::setClipGain (context, song.audio, -6.0f);
+    phazite::setClipReversed (context, song.audio, true);
+    info = phazite::getClipWaveformInfo (context, song.audio);
+    REQUIRE (info.has_value());
+    CHECK (info->file.getFileName() == juce::String ("Tone.wav"));
+    CHECK (info->reversed);
+    CHECK (info->gain == doctest::Approx (-6.0f));
+    CHECK (info->fileTimeAt (beat (2.0)) == doctest::Approx (4.0));
+    CHECK (info->fileTimeAt (beat (6.0)) == doctest::Approx (2.0));
+    CHECK (givesTheTimesPlayed (*info, context, song.audio, { 0.0, 2.0, 3.3, 8.0 }));
+    phazite::setClipReversed (context, song.audio, false);
+
+    // Stretched: following the tempo from 60 BPM, a beat a second of the file; under one tempo it still plays at one ratio.
+    phazite::setClipFollowsTempo (context, song.audio, true);
+    phazite::setClipTempo (context, song.audio, 60.0);
+    info = phazite::getClipWaveformInfo (context, song.audio);
+    REQUIRE (info.has_value());
+    CHECK (info->beats.getEnd().inBeats() == doctest::Approx (5.0));
+    CHECK (info->fileTimeAt (beat (3.0)) == doctest::Approx (2.0));
+    CHECK (givesTheTimesPlayed (*info, context, song.audio, { 0.0, 2.0, 3.5, 5.0, 9.0 }));
+
+    // Warped: a marker moved, the audio either side of it stretched to fit; its beats named, and no tempo changes, as the clip
+    // follows them.
+    REQUIRE (phazite::addWarpMarker (context, song.audio, 2.0));
+    phazite::moveWarpMarker (context, song.audio, 2.0, beat (4.0));
+    const auto markers = phazite::getWarpMarkers (context, song.audio);
+    REQUIRE_FALSE (markers.empty());
+    info = phazite::getClipWaveformInfo (context, song.audio);
+    REQUIRE (info.has_value());
+    REQUIRE (info->warpBeats.size() == markers.size());
+
+    for (size_t i = 0; i < markers.size(); ++i)
+        CHECK (info->warpBeats[i].inBeats() == doctest::Approx (markers[i].beat.inBeats()));
+
+    CHECK (std::find (info->warpBeats.begin(), info->warpBeats.end(), beat (4.0)) != info->warpBeats.end());
+    CHECK (info->tempoChanges.empty());
+    CHECK (info->fileTimeAt (beat (4.0)) == doctest::Approx (2.0));
+    CHECK (givesTheTimesPlayed (*info, context, song.audio, { 2.0, 2.5, 3.0, 4.0, 4.5, 6.0 }));
+
+    // A MIDI clip has none, and neither has nothing.
+    CHECK_FALSE (phazite::getClipWaveformInfo (context, song.midi).has_value());
+    CHECK_FALSE (phazite::getClipWaveformInfo (context, {}).has_value());
+}
+
+TEST_CASE ("What a waveform draws of an audio clip along the song's tempo changes and ramps, and of one whose file is missing")
+{
+    Song song;
+    auto& context = song.context;
+    auto& model = *song.song;
+
+    // 120 BPM ramping to 60 at beat 4, then holding, and 90 at beat 6.
+    const auto ramp = phazite::addTempoChange (model, beat (0.0), 120.0);
+    phazite::addTempoChange (model, beat (4.0), 60.0);
+    phazite::addTempoChange (model, beat (6.0), 90.0);
+    phazite::setTempoCurve (model, ramp, phazite::tempoRamp);
+    REQUIRE (phazite::getTempoChanges (model).size() == 3);
+
+    // A clip that plays the song's seconds: where the tempo changes, and where it ramps; its times as the editor's.
+    REQUIRE_FALSE (phazite::followsTempoChanges (model, song.audio));
+    auto info = phazite::getClipWaveformInfo (context, song.audio);
+    REQUIRE (info.has_value());
+    CHECK (info->tempoChanges == std::vector<phazite::BeatPosition> { beat (0.0), beat (4.0), beat (6.0) });
+    REQUIRE (info->tempoRamps.size() == 1);
+    CHECK (info->tempoRamps[0].getStart().inBeats() == doctest::Approx (0.0));
+    CHECK (info->tempoRamps[0].getEnd().inBeats() == doctest::Approx (4.0));
+    CHECK (givesTheTimesPlayed (*info, context, song.audio, { 0.0, 1.0, 2.5, 4.0, 5.0, 6.0, 7.5 }));
+
+    // One that follows them plays its file along the beats: no tempo changes to cut its waveform at.
+    phazite::setClipFollowsTempo (context, song.audio, true);
+    REQUIRE (phazite::followsTempoChanges (model, song.audio));
+    info = phazite::getClipWaveformInfo (context, song.audio);
+    REQUIRE (info.has_value());
+    CHECK (info->tempoChanges.empty());
+    CHECK (info->tempoRamps.empty());
+    CHECK (givesTheTimesPlayed (*info, context, song.audio, { 0.0, 1.0, 2.5, 4.0, 5.0, 6.0, 7.5 }));
+
+    // Its file gone: still the file it plays, where the clip is.
+    const auto file = phazite::getClipFile (model, song.audio);
+    REQUIRE (file.deleteFile());
+    info = phazite::getClipWaveformInfo (context, song.audio);
+    REQUIRE (info.has_value());
+    CHECK (info->file == file);
+    CHECK_FALSE (info->file.existsAsFile());
+    CHECK (info->beats == phazite::getClipRange (model, song.audio));
+    CHECK (givesTheTimesPlayed (*info, context, song.audio, { 0.0, 4.0, 7.5 }));
 }

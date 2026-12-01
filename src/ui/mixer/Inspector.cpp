@@ -1304,7 +1304,8 @@ namespace
                 valueField.parseLater = [this] (const juce::String& text, std::function<void (std::optional<double>)> then)
                 {
                     parseParameterText (
-                        handle, getParameterKind(), text, [then = std::move (then), range = handle.getRange()] (std::optional<float> value)
+                        valueField, handle, getParameterKind(), text,
+                        [then = std::move (then), range = handle.getRange()] (std::optional<float> value)
                         { then (value.has_value() ? std::optional ((double) toControlPosition (range, *value)) : std::nullopt); });
                 };
 
