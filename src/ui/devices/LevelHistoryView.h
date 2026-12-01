@@ -30,7 +30,7 @@
 namespace phazite::ui
 {
 class LevelHistoryView : public juce::Component,
-                         public juce::SettableTooltipClient
+                         public juce::TooltipClient
 {
 public:
     // Levels from lowestLevel to 0 dB; reductions down to reductionRange dB, from the top.
@@ -85,7 +85,7 @@ public:
     // ("Ceiling"), or none.
     void setLine (ParameterHandle*, const juce::String& name);
     bool hasLine() const noexcept { return line != nullptr; }
-    bool isLineLit() const noexcept { return lineLit || dragging; } // under the pointer, or dragged
+    bool isLineLit() const; // under the pointer, or dragged
 
     // How far it turns down shows from the top: down to this many decibels over this share of its height (at first its
     // reduction range over half of it). Over all of it, as far as its lowest level, it reads on the levels' scale.
@@ -112,9 +112,10 @@ public:
 
     float getYForLevel (float decibels) const; // in its own coordinates
 
+    // Near the line, what a drag does; nothing elsewhere.
+    juce::String getTooltip() override;
+
     void paint (juce::Graphics&) override;
-    void mouseMove (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -139,14 +140,12 @@ private:
     graph::HandleDrag drag { *this }; // what moves the line
     juce::String lineName, keyName;
     juce::Colour keyColour;
-    bool lineLit = false, dragging = false;
+    float placedLevel = 0.0f; // the line's value its handle was placed at
 
     void describe(); // for screen readers: what it shows, and how its line moves
     graph::LevelAxis getLevels() const;
     void addLines (double fromMilliseconds, double toMilliseconds, const SongTime&);
     bool isFlat() const; // nothing in view but silence, without lines: a picture that doesn't move
-    bool isNearLine (float y) const;
-    void setLineLit (bool);
     juce::Path makeTrace (float Reading::* value, const std::function<float (float)>& yFor) const; // through its readings
 };
 } // namespace phazite::ui

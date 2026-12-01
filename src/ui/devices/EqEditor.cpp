@@ -242,7 +242,14 @@ public:
         }
 
         drag.onCancelled = [this] { editor.refresh(); };
-        drag.findHandle = [this] (juce::Point<float> at) { return findHandle (at); };
+        drag.makeHandles = [this] { return makeHandles(); };
+    }
+
+    // The editor's values read: where they moved a band's dot or handle, its handles with it.
+    void valuesRead()
+    {
+        if (editor.values != placed)
+            drag.handlesChanged();
     }
 
     juce::String getTooltip() override { return drag.getTooltip(); }
@@ -283,45 +290,6 @@ public:
     }
 
     float getMarkY (int band) const { return yForGain (juce::jlimit (-gainRange, gainRange, (double) editor.getShownGain (band))); }
-
-    // The nearest dot within reach, or -1.
-    int findBandAt (juce::Point<float> position) const
-    {
-        auto found = -1;
-        auto nearest = GraphTint::dotRadius * 1.5f;
-
-        for (int band = 0; band < Eq::numBands; ++band)
-        {
-            if (const auto distance = getDot (band).getDistanceFrom (position); distance <= nearest)
-            {
-                nearest = distance;
-                found = band;
-            }
-        }
-
-        return found;
-    }
-
-    // The nearest dynamic band's handle within reach, or -1.
-    int findHandleAt (juce::Point<float> position) const
-    {
-        auto found = -1;
-        auto nearest = GraphTint::grabDistance;
-
-        for (int band = 0; band < Eq::numBands; ++band)
-        {
-            if (const auto handle = getHandle (band); handle.has_value())
-            {
-                if (const auto distance = handle->getDistanceFrom (position); distance <= nearest)
-                {
-                    nearest = distance;
-                    found = band;
-                }
-            }
-        }
-
-        return found;
-    }
 
     void paint (juce::Graphics& g) override
     {
@@ -370,38 +338,28 @@ public:
         return (float) juce::jlimit (-gainRange, gainRange, toDecibels (heard[(size_t) way]));
     }
 
-    // Over a dot, the pointer shows it can be grabbed, and the dot lights up; over a dynamic band's handle, that it moves up
-    // and down, and the handle lights up.
-    void mouseMove (const juce::MouseEvent& e) override { hover (findTarget (e.position)); }
-    void mouseExit (const juce::MouseEvent&) override { hover ({}); }
-
     void mouseDown (const juce::MouseEvent& e) override
     {
-        const auto target = findTarget (e.position);
+        const auto* handle = drag.findAt (e.position);
 
-        if (target.band < 0)
+        if (handle == nullptr)
             return;
 
-        const auto band = target.band;
+        const auto id = handle->id;
+        auto taking = handle->parameters;
+        const auto band = getBand (id);
         editor.selectBand (band);
 
-        // A right-click's menu is the drag's (findHandle()).
+        // A right-click's menu is the drag's (its handles').
         if (e.mods.isPopupMenu())
             return;
 
-        // A dynamic band's handle: its Dynamic, from where it is set by hand, as one undo step.
-        if (target.handle)
-        {
-            draggingDynamic = true;
-            dragBand = band;
-            drag.take ({ &dynamics[(size_t) band] });
-            return;
-        }
-
-        // Its frequency and, for a shelf or a bell, its gain, from where they are set by hand: one undo step.
-        draggingGain = hasGain (juce::roundToInt (editor.values[(size_t) indexOf (band, Eq::type)]));
-        draggingDynamic = false;
-        drag.take (getDotParameters (band));
+        // A dynamic band's handle: its Dynamic; or its frequency and, for a shelf or a bell, its gain: each from where it is set
+        // by hand, as one undo step.
+        draggingDynamic = isDynamicHandle (id);
+        dragBand = band;
+        draggingGain = ! draggingDynamic && taking.size() > 1; // a dot with a gain moves it after its frequency (getDotParameters())
+        drag.take (std::move (taking), id);
     }
 
     // The dot moves as far as the pointer (a fifth as far with Shift): a dot taken at its edge doesn't jump to the pointer. A
@@ -445,8 +403,8 @@ public:
     // 118); elsewhere it is the view's, to scroll it.
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
-        const auto target = drag.isTaken() ? Target {} : findTarget (e.position);
-        const auto band = target.handle ? -1 : target.band;
+        const auto* handle = drag.isTaken() ? nullptr : drag.findAt (e.position);
+        const auto band = handle != nullptr && ! isDynamicHandle (handle->id) ? getBand (handle->id) : -1;
 
         if (band < 0)
         {
@@ -492,14 +450,11 @@ public:
     }
 
 private:
-    // What a press under the pointer takes: a band's dot, or a dynamic band's handle.
-    struct Target
-    {
-        int band = -1;
-        bool handle = false;
-
-        bool operator== (const Target&) const = default;
-    };
+    // What a press under the pointer takes, by its handle's id: a band's dot, or a dynamic band's handle.
+    static int getDotID (int band) { return 2 * band; }
+    static int getDynamicID (int band) { return 2 * band + 1; }
+    static int getBand (int handleID) { return handleID / 2; }
+    static bool isDynamicHandle (int handleID) { return handleID % 2 == 1; }
 
     EqEditor& editor;
     std::array<ParameterHandle, Eq::numBands> bandFrequencies, gains, dynamics, thresholds; // each band's, which its handles move
@@ -508,7 +463,7 @@ private:
     graph::WheelGesture qWheel { drag };                                                    // and turns
     bool draggingGain = false, draggingDynamic = false;
     int dragBand = -1;
-    Target hovered; // what the pointer is over
+    std::vector<float> placed; // the editor's values its handles were placed by
     juce::Path bandCurve;
     std::vector<std::pair<Placement, juce::Path>> curves; // each way's, as the bands play now
     std::vector<float> curvesFor;                         // what they were worked out for
@@ -525,44 +480,35 @@ private:
 
     // A dot: its frequency and gain, the wheel its Q, a double-click putting back all three (the band stays on), and its
     // menu's shapes and placements after their sections. A dynamic band's handle: its Dynamic, its menu showing its Threshold
-    // too.
-    std::optional<graph::Handle> findHandle (juce::Point<float> at)
+    // too. The nearest within reach of each, the dots' reach a little more than their own; of two as near, the later band, and
+    // a dot over a handle (a small Dynamic's handle sits within its dot's reach). Over a dot, the pointer shows it can be
+    // grabbed, and the dot lights up; over a dynamic band's handle, that it moves up and down, and the handle lights up.
+    std::vector<graph::Handle> makeHandles()
     {
-        const auto target = findTarget (at);
-        const auto band = target.band;
+        placed = editor.values;
+        std::vector<graph::Handle> handles;
+        handles.reserve ((size_t) (2 * Eq::numBands));
 
-        if (band < 0)
-            return std::nullopt;
+        for (int band = 0; band < Eq::numBands; ++band)
+            if (const auto at = getHandle (band))
+                handles.push_back ({ .id = getDynamicID (band),
+                                     .parameters = { &dynamics[(size_t) band] },
+                                     .at = *at,
+                                     .reach = GraphTint::grabDistance,
+                                     .cursor = juce::MouseCursor::UpDownResizeCursor,
+                                     .alsoShown = { &thresholds[(size_t) band] } });
 
-        if (target.handle)
-        {
-            graph::Handle handle ({ &dynamics[(size_t) band] }, getHandle (band).value_or (at));
-            handle.alsoShown = { &thresholds[(size_t) band] };
-            return handle;
-        }
+        for (int band = 0; band < Eq::numBands; ++band)
+            handles.push_back ({ .id = getDotID (band),
+                                 .parameters = getDotParameters (band),
+                                 .wheel = &qs[(size_t) band],
+                                 .at = getDot (band),
+                                 .reach = GraphTint::dotRadius * 1.5f,
+                                 .cursor = juce::MouseCursor::DraggingHandCursor,
+                                 .alsoReverted = { &gains[(size_t) band], &qs[(size_t) band] },
+                                 .addItems = [this, band] (juce::PopupMenu& menu) { addBandItems (menu, band); } });
 
-        graph::Handle handle (getDotParameters (band), getDot (band), &qs[(size_t) band]);
-        handle.alsoReverted = { &gains[(size_t) band], &qs[(size_t) band] };
-        handle.addItems = [this, band] (juce::PopupMenu& menu) { addBandItems (menu, band); };
-        return handle;
-    }
-
-    // The nearer to the press of the dot and the handle within reach of it: a small Dynamic's handle sits within a dot's reach.
-    Target findTarget (juce::Point<float> position) const
-    {
-        const auto dot = findBandAt (position), handle = findHandleAt (position);
-
-        if (dot >= 0 && handle >= 0)
-            return getDot (dot).getDistanceFrom (position) <= getHandle (handle)->getDistanceFrom (position) ? Target { dot, false }
-                                                                                                             : Target { handle, true };
-
-        if (dot >= 0)
-            return { dot, false };
-
-        if (handle >= 0)
-            return { handle, true };
-
-        return {};
+        return handles;
     }
 
     void updateCurves()
@@ -657,19 +603,6 @@ private:
         }
     }
 
-    void hover (Target target)
-    {
-        setMouseCursor (target.band < 0 ? juce::MouseCursor::NormalCursor
-                        : target.handle ? juce::MouseCursor::UpDownResizeCursor
-                                        : juce::MouseCursor::DraggingHandCursor);
-
-        if (target != hovered)
-        {
-            hovered = target;
-            repaint();
-        }
-    }
-
     void paintGrid (juce::Graphics& g, const Palette& palette)
     {
         const auto width = (float) getWidth(), height = (float) getHeight();
@@ -714,7 +647,7 @@ private:
 
             const auto dot = getDot (band);
             const auto colour = getBandColour (band);
-            const auto lit = hovered == Target { band, true } || (draggingDynamic && dragBand == band);
+            const auto lit = drag.isLit (getDynamicID (band));
             g.setColour (colour.withAlpha (GraphTint::marker));
             g.drawLine ({ dot, *handle }, GraphTint::handleOutline);
 
@@ -748,7 +681,7 @@ private:
                 g.fillEllipse (dot);
             }
 
-            const auto selected = band == editor.selectedBand, lit = hovered == Target { band, false };
+            const auto selected = band == editor.selectedBand, lit = drag.isLit (getDotID (band));
             g.setColour (selected ? palette.accent : (on || lit ? palette.text : palette.textMuted));
             g.drawEllipse (lit ? dot.expanded (1.0f) : dot, selected || lit ? 2.0f : 1.0f);
             g.setColour (on ? getInkFor (colour) : palette.textMuted);
@@ -1047,6 +980,7 @@ void EqEditor::shownAgain()
 void EqEditor::refresh()
 {
     ui::readValues (parameters, values);
+    graph->valuesRead();
 
     // The curves show each dynamic band's gain as it plays now (in steps too small to see, so that a gain at rest draws
     // nothing new).

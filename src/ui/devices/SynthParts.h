@@ -14,6 +14,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
 #include <functional>
 #include <optional>
 #include <span>
@@ -58,8 +59,6 @@ public:
     std::optional<juce::Point<float>> getBendPosition (Point) const;
 
     void paint (juce::Graphics&) override;
-    void mouseMove (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
@@ -67,14 +66,14 @@ public:
     juce::String getTooltip() override { return drag.getTooltip(); }
 
 private:
-    // What a press takes: a point, or the handle that bends the stage ending at it.
+    // What a press takes: a point, or the handle that bends the stage ending at it; as a handle, by its id.
     struct Target
     {
         Point point = Point::attack;
         bool bend = false;
-
-        bool operator== (const Target&) const = default;
     };
+
+    static int getID (Target target) { return (int) target.point * 2 + (target.bend ? 1 : 0); }
 
     ParameterHandle attack, decay, sustain, release;
     ParameterHandle attackCurve, decayCurve, releaseCurve; // empty until given
@@ -82,7 +81,7 @@ private:
     std::function<float()> level;
     float shownLevel = 0.0f;
     DrawnNumbers drawn;
-    std::optional<Target> hovered, dragged;
+    std::array<float, 7> placed {};          // its shape, as its handles were placed by it
     float dragTotal = 0.0f, dragHold = 0.0f; // the picture's time across, and its held sustain's, while a point is dragged
 
     // The stages across the picture: the attack, the decay, a held sustain and the release, each at least a little wide.
@@ -96,14 +95,15 @@ private:
     };
 
     Layout getLayout() const;
-    std::optional<Target> findTarget (juce::Point<float>) const;
+    std::vector<graph::Handle> makeHandles();
+    std::array<float, 7> getShape() const; // what places its handles: the times, the sustain, the curves, as they play
+    std::optional<Target> getDragged() const;
     std::optional<Point> findStage (float x) const; // the stage under a place across the picture, by the point it ends at
     ParameterHandle& getTimeOf (Point);
     ParameterHandle& getCurveOf (Point);
     float getCurve (Point) const;                      // a stage's, or an analog envelope's while its curves aren't given
     float getStageLevel (Point, float fraction) const; // the envelope a fraction of a stage's time in, from 0 to 1
     static float getUpward (Point);                    // how a stage's curve changes to bend it up
-    void setHovered (std::optional<Target>);
     void tick() override;
 };
 
@@ -139,6 +139,7 @@ private:
     graph::WheelGesture wheel { drag }; // and turns
     float shownPhase = -1.0f;
     DrawnNumbers drawn;
+    ParameterHandle* declaredWheel = nullptr; // what its handle's wheel turns, as it was made
 
     float getDrawnDepth() const;          // how tall the wave is drawn, from 0 to 1
     ParameterHandle* getWheelParameter(); // the rate, or the note value while in time; none without controls

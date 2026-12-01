@@ -26,20 +26,42 @@ LevelHistoryView::LevelHistoryView (const juce::String& title, float lowestLevel
     setTitle (title);
     describe();
 
-    drag.onCancelled = [this]
+    drag.onCancelled = [this] { repaint(); };
+
+    // Near the line, the line: its parameter. There an up-and-down arrow, the line lit, and the hint bar says what a drag does
+    // (its tooltip).
+    drag.makeHandles = [this]
     {
-        dragging = false;
-        repaint();
+        placedLevel = line != nullptr ? line->getValue() : 0.0f;
+
+        if (line == nullptr || ! line->isValid())
+            return std::vector<graph::Handle>();
+
+        return std::vector<graph::Handle> { { .parameters = { line },
+                                              .shape = graph::Handle::Shape::horizontalLine,
+                                              .at = { 0.0f, getYForLevel (placedLevel) },
+                                              .reach = GraphTint::grabDistance * 0.5f,
+                                              .cursor = juce::MouseCursor::UpDownResizeCursor,
+                                              .tooltip = [this]
+                                              {
+                                                  return "Drag up or down to move the " + lineName.toLowerCase()
+                                                         + " (Shift in fine steps); double-click to put it back; right-click for "
+                                                           "its menu";
+                                              } } };
     };
 
-    // Near the line, the line: its parameter.
-    drag.findHandle = [this] (juce::Point<float> at) -> std::optional<graph::Handle>
-    {
-        if (! isNearLine (at.y))
-            return std::nullopt;
+    // The line moved since (its value set by its knob, automated or modulated): its handle with it.
+    drag.handlesMoved = [this] { return line != nullptr && ! juce::exactlyEqual (line->getValue(), placedLevel); };
+}
 
-        return graph::Handle ({ line }, { at.x, getYForLevel (line->getValue()) });
-    };
+juce::String LevelHistoryView::getTooltip()
+{
+    return drag.getTooltip();
+}
+
+bool LevelHistoryView::isLineLit() const
+{
+    return drag.getLit().has_value();
 }
 
 void LevelHistoryView::describe()
@@ -193,16 +215,11 @@ void LevelHistoryView::setLine (ParameterHandle* handle, const juce::String& nam
 {
     // Taken away (or another given) mid-drag: the drag's step ends as it is.
     if (handle != line)
-    {
         drag.end();
-        dragging = false;
-    }
-
-    if (handle == nullptr)
-        setLineLit (false);
 
     line = handle;
     lineName = name;
+    drag.handlesChanged();
     describe();
     repaint();
 }
@@ -426,49 +443,16 @@ void LevelHistoryView::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-bool LevelHistoryView::isNearLine (float y) const
-{
-    return line != nullptr && line->isValid() && std::abs (y - getYForLevel (line->getValue())) <= GraphTint::grabDistance * 0.5f;
-}
-
-void LevelHistoryView::setLineLit (bool lit)
-{
-    if (lit == lineLit)
-        return;
-
-    // Near the line: an up-and-down arrow, the line lit, and the hint bar says what a drag does (its tooltip).
-    lineLit = lit;
-    setMouseCursor (lit ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
-    setTooltip (lit ? "Drag up or down to move the " + lineName.toLowerCase()
-                          + " (Shift in fine steps); double-click to put it back; right-click for its menu"
-                    : juce::String());
-    repaint();
-}
-
-void LevelHistoryView::mouseMove (const juce::MouseEvent& e)
-{
-    setLineLit (isNearLine (e.position.y));
-}
-
-void LevelHistoryView::mouseExit (const juce::MouseEvent&)
-{
-    if (! dragging)
-        setLineLit (false);
-}
-
 void LevelHistoryView::mouseDown (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || ! isNearLine (e.position.y))
-        return;
-
-    dragging = true;
-    drag.take ({ line }); // from its value set by hand (graph::HandleDrag)
-    repaint();
+    // Near the line, from its value set by hand (graph::HandleDrag).
+    if (const auto* handle = drag.findAt (e.position); handle != nullptr && ! e.mods.isPopupMenu())
+        drag.take (*handle);
 }
 
 void LevelHistoryView::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! dragging || ! drag.isTaken())
+    if (line == nullptr || ! drag.isTaken())
         return;
 
     const auto levels = getLevels();
@@ -478,11 +462,8 @@ void LevelHistoryView::mouseDrag (const juce::MouseEvent& e)
     repaint();
 }
 
-void LevelHistoryView::mouseUp (const juce::MouseEvent& e)
+void LevelHistoryView::mouseUp (const juce::MouseEvent&)
 {
     drag.end();
-    dragging = false;
-    setLineLit (getLocalBounds().contains (e.getPosition()) && isNearLine (e.position.y));
-    repaint();
 }
 } // namespace phazite::ui

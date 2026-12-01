@@ -59,7 +59,13 @@ public:
         };
 
         // One handle, all of it: the Formant.
-        drag.findHandle = [this] (juce::Point<float> at) { return graph::Handle ({ &formant }, at); };
+        drag.makeHandles = [this]
+        {
+            return std::vector<graph::Handle> { { .parameters = { &formant },
+                                                  .shape = graph::Handle::Shape::area,
+                                                  .fieldAtPointer = true,
+                                                  .cursor = juce::MouseCursor::LeftRightResizeCursor } };
+        };
     }
 
     float getShownLevel (int band) const { return shown[(size_t) band]; }
@@ -84,7 +90,7 @@ public:
     }
 
     // Under the pointer, or dragged: the lines from the marks to the columns, which a drag leans, light up.
-    bool isLit() const { return hovered || drag.isTaken(); }
+    bool isLit() const { return drag.getLit().has_value(); }
 
     bool needsTrack() const
     {
@@ -178,18 +184,16 @@ public:
                     juce::Justification::centredRight, true);
     }
 
-    void mouseEnter (const juce::MouseEvent&) override { setHovered (true); }
-    void mouseExit (const juce::MouseEvent&) override { setHovered (false); }
-
     // A drag sideways moves the carrier's bands by as far as the pointer goes, in semitones, as one undo step.
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (e.mods.isPopupMenu())
+        const auto* handle = drag.findAt (e.position);
+
+        if (handle == nullptr || e.mods.isPopupMenu())
             return;
 
-        drag.take ({ &formant }); // from its value set by hand (graph::HandleDrag)
+        drag.take (*handle); // from its value set by hand (graph::HandleDrag)
         startHertz = getFrequencies().frequencyAt (e.position.x);
-        repaint();
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
@@ -203,12 +207,7 @@ public:
         repaint();
     }
 
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        drag.end();
-        setHovered (getLocalBounds().contains (e.getPosition()));
-        repaint();
-    }
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
 
 private:
     DeviceHandle device;
@@ -220,16 +219,6 @@ private:
     DrawnNumbers drawn;
     graph::HandleDrag drag { *this }; // after the handle it moves
     double startHertz = 1000.0;
-    bool hovered = false;
-
-    void setHovered (bool isOver)
-    {
-        if (isOver != hovered)
-        {
-            hovered = isOver;
-            repaint();
-        }
-    }
 
     juce::Rectangle<float> getColumnArea() const
     {

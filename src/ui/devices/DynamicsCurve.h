@@ -126,22 +126,25 @@ public:
     void focusLost (FocusChangeType) override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
+    // Its editor's values read: where they moved its points, their handles with them.
+    void valuesRead();
+
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
 
 private:
-    // What a press takes: a point, or the tension handle of the line before it.
+    // What a press takes: a point, or the tension handle of the line before it; as a handle, by its id.
     struct Target
     {
         bool point = true;
         int index = 0;
-
-        bool operator== (const Target&) const = default;
     };
+
+    static int getID (Target target) { return 2 * target.index + (target.point ? 0 : 1); }
+    static Target getTarget (int handleID) { return { handleID % 2 == 0, handleID / 2 }; }
 
     DeviceHandle device;
     const std::vector<float>& values;
@@ -149,7 +152,7 @@ private:
     std::optional<juce::Colour> colour;
     float heard = -120.0f;
     bool frozen = false;
-    std::optional<Target> hovered, dragged;
+    std::vector<float> placed;                   // its curve's values, as its handles were placed by them
     ParameterHandle firstDragged, secondDragged; // what a drag moves,
     graph::HandleDrag drag { *this };            // each from its value set by hand
     int chosen = -1;                             // from the keyboard
@@ -169,13 +172,16 @@ private:
     float upAt (float y) const;
     float getValue (int point, devices::curves::PointField) const;
     int getParameter (int point, devices::curves::PointField) const; // a point's field's, by the device's enum
+    std::vector<graph::Handle> makeHandles();
+    juce::String describeGesture (Target) const; // what a handle is and what a drag of it does
     std::optional<Target> findTarget (juce::Point<float>) const;
+    std::optional<Target> getHovered() const;
+    std::optional<Target> getDragged() const;
     void setValue (int point, devices::curves::PointField, float value, const juce::String& undoName);
     void addPoint (juce::Point<float>);
     void edited();
     void paintHandle (juce::Graphics&, const Palette&, juce::Colour tint, Target, juce::Point<float>) const;
     void showPointMenu (int point, juce::Point<int> screenPosition);
-    void showCursorFor (const std::optional<Target>&);
 };
 
 // The curve's tools, under it: its menu, Freeze and Snap; or, compact, its menu alone, which then has Freeze and Snap in it,

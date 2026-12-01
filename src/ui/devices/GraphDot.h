@@ -53,32 +53,35 @@ public:
     const graph::HandleDrag& getDrag() const noexcept { return drag; }
 
     // Whether the dot is lit now, for a graph that draws a dot of its own (as the synths' filter views draw a smaller one).
-    bool isLit() const noexcept { return lit; }
+    bool isLit() const;
 
     // The dot, filled in the tint and ringed in the text colour; lit, as paintLitRing() rings it.
     void paint (juce::Graphics&, const Palette&, juce::Colour tint) const;
 
 private:
+    // Its handles: the dot, within reach of it, and the rest of the graph, both moving the same.
+    enum HandleID
+    {
+        onDot,
+        offDot
+    };
+
     juce::Component& graph;
     const std::function<juce::Point<float>()> getCentre;
     Value across, up;
     std::function<void()> moved;
     std::function<ParameterHandle*()> wheel;
     graph::HandleDrag drag { graph };
-    juce::Point<float> startPlace; // where the drag moves the dot from: its values' place as the press took it
-    bool lit = false;
+    juce::Point<float> startPlace;            // where the drag moves the dot from: its values' place as the press took it
+    juce::Point<float> declaredPlace;         // where the handles were made with the dot,
+    ParameterHandle* declaredWheel = nullptr; // and what the wheel turned then
 
-    bool isOnDot (juce::Point<float>) const;
-    void show (bool shouldBeLit);
+    std::vector<graph::Handle> makeHandles();
     void moveBy (juce::Point<float> offset); // from the start, as far as the pointer moved
-    std::optional<graph::Handle> findHandle() const;
 
-    void mouseEnter (const juce::MouseEvent&) override;
-    void mouseMove (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override;
 
     JUCE_DECLARE_NON_COPYABLE (GraphDot)
 };

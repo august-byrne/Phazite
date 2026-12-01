@@ -483,27 +483,31 @@ public:
         // Escape: as it was, and a click no more (it shows no band as the mouse goes up).
         drag.onCancelled = [this]
         {
-            dragged.reset();
             moved = false;
             editor.refresh();
             repaint();
         };
 
         // What each target moves, for every graph's grammar: a double-click puts it back, a right-click shows its menu.
-        for (const auto target : { Target { Target::Kind::lowCut, 0 }, Target { Target::Kind::crossover, 0 },
-                                   Target { Target::Kind::crossover, 1 }, Target { Target::Kind::level, Multiband::low },
-                                   Target { Target::Kind::level, Multiband::mid }, Target { Target::Kind::level, Multiband::high } })
+        for (const auto target : allTargets)
             handles[(size_t) indexOf (target)] = getParameterOf (editor.device, getParameter (target));
 
-        drag.findHandle = [this] (juce::Point<float> at) -> std::optional<graph::Handle>
+        drag.makeHandles = [this] { return makeHandles(); };
+    }
+
+    // The editor's values read: where they moved the crossovers, the low cut or a band's level, their handles with them.
+    void valuesRead()
+    {
+        std::array<float, allTargets.size()> now {};
+
+        for (const auto target : allTargets)
+            now[(size_t) indexOf (target)] = valueOf (getParameter (target));
+
+        if (now != placed)
         {
-            const auto target = findTarget (at);
-
-            if (! target.has_value())
-                return std::nullopt;
-
-            return graph::Handle ({ &handles[(size_t) indexOf (*target)] }, at);
-        };
+            placed = now;
+            drag.handlesChanged();
+        }
     }
 
     graph::SpectrumTrace spectrum;
@@ -518,35 +522,7 @@ public:
         return area.getBottom() - juce::jlimit (0.0f, 1.0f, (decibels - lowestLevel) / (highestLevel - lowestLevel)) * area.getHeight();
     }
 
-    juce::String getTooltip() override
-    {
-        const auto target = dragged.has_value() ? dragged : hovered;
-
-        if (! target.has_value())
-            return {};
-
-        const auto value = valueOf (getParameter (*target));
-
-        switch (target->kind)
-        {
-            case Target::Kind::lowCut:
-                return "The low cut, " + graph::formatFrequency (value)
-                       + ", under which the multiband takes the sound away: drag its edge left or right; double-click it to put it back; right-click it for its menu";
-
-            case Target::Kind::crossover:
-                return juce::String ("The crossover between the ") + (target->index == 0 ? "low and mid" : "mid and high") + " bands, "
-                       + graph::formatFrequency (value) + ": drag it left or right; its slope is in the "
-                       + (target->index == 0 ? "left" : "right")
-                       + " corner above; double-click it to put it back; right-click it for its menu";
-
-            case Target::Kind::level:
-                break;
-        }
-
-        return "The " + juce::String (bandNames[target->index]).toLowerCase() + " band's level, " + graph::formatDecibels (value)
-               + " (its Post, after its compressor): drag it up or down; click it to show its curve and controls; double-click it for "
-                 "0 dB; right-click it for its menu";
-    }
+    juce::String getTooltip() override { return drag.getTooltip(); }
 
     void resized() override
     {
@@ -628,32 +604,26 @@ public:
         paintEdge (getSpan (Multiband::low).second, isHot ({ Target::Kind::crossover, 0 }));
         paintEdge (getSpan (Multiband::mid).second, isHot ({ Target::Kind::crossover, 1 }));
 
-        // What the pointer is over, between the slopes.
-        if (const auto target = dragged.has_value() ? dragged : hovered)
+        // What the pointer is over, or is dragged, between the slopes: the graph's own words for it.
+        if (const auto lit = drag.getLit())
             graph::paintReadout (
                 g, p, area.withTrimmedLeft ((float) (slopeWidth + Space::xs)).withTrimmedRight ((float) (slopeWidth + Space::xs)),
-                describe (*target), juce::Justification::centredTop);
+                describe (allTargets[(size_t) *lit]), juce::Justification::centredTop);
     }
-
-    void mouseMove (const juce::MouseEvent& e) override { setHovered (findTarget (e.position)); }
-
-    void mouseExit (const juce::MouseEvent&) override { setHovered ({}); }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
         moved = false;
-        dragged = e.mods.isPopupMenu() ? std::optional<Target>() : findTarget (e.position);
 
-        if (dragged.has_value())
-        {
-            drag.take ({ &handles[(size_t) indexOf (*dragged)] }); // from its value set by hand
-            repaint();
-        }
+        if (const auto* handle = drag.findAt (e.position); handle != nullptr && ! e.mods.isPopupMenu())
+            drag.take (*handle); // from its value set by hand
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
         // A press becomes a drag once it moves a little, so that a click shows its band and changes nothing.
+        const auto dragged = getDragged();
+
         if (! dragged.has_value() || ! drag.isTaken() || ! e.mouseWasDraggedSinceMouseDown())
             return;
 
@@ -677,19 +647,16 @@ public:
         editor.refresh();
     }
 
-    void mouseUp (const juce::MouseEvent& e) override
+    void mouseUp (const juce::MouseEvent&) override
     {
-        const auto target = dragged;
+        const auto target = getDragged();
         drag.end();
-        dragged.reset();
 
         // A click on a band shows its curve and controls.
         if (target.has_value() && target->kind == Target::Kind::level && ! moved)
             editor.selectBand (target->index);
 
         moved = false;
-        setHovered (findTarget (e.position));
-        repaint();
     }
 
 private:
@@ -709,13 +676,21 @@ private:
         bool operator== (const Target&) const = default;
     };
 
+    // The low cut, the two crossovers, then the three bands' levels, in indexOf()'s order.
+    static constexpr std::array<Target, 6> allTargets { Target { Target::Kind::lowCut, 0 },
+                                                        Target { Target::Kind::crossover, 0 },
+                                                        Target { Target::Kind::crossover, 1 },
+                                                        Target { Target::Kind::level, Multiband::low },
+                                                        Target { Target::Kind::level, Multiband::mid },
+                                                        Target { Target::Kind::level, Multiband::high } };
+
     MultibandEditor& editor;
     ChoiceButtons &lowSlope, &highSlope;
     float lowestLevel = -24.0f, highestLevel = 24.0f;
-    std::optional<Target> hovered, dragged;
-    std::array<ParameterHandle, 6> handles; // what each target moves, by indexOf()
-    graph::HandleDrag drag { *this };       // after them
-    bool moved = false;                     // the press has become a drag
+    std::array<ParameterHandle, allTargets.size()> handles; // what each target moves, by indexOf()
+    graph::HandleDrag drag { *this };                       // after them
+    std::array<float, allTargets.size()> placed {};         // their values, as their handles were placed by them
+    bool moved = false;                                     // the press has become a drag
 
     float valueOf (int index) const { return editor.values[(size_t) index]; }
 
@@ -759,7 +734,13 @@ private:
         return 3 + target.index;
     }
 
-    bool isHot (Target target) const { return dragged.has_value() ? *dragged == target : hovered == target; }
+    bool isHot (Target target) const { return drag.isLit (indexOf (target)); }
+
+    std::optional<Target> getDragged() const
+    {
+        const auto id = drag.getDragged();
+        return id.has_value() ? std::optional<Target> (allTargets[(size_t) *id]) : std::nullopt;
+    }
 
     // A band's edges, at the crossovers, the high one never left of the low one, as the multiband splits them.
     std::pair<float, float> getSpan (int band) const
@@ -781,50 +762,79 @@ private:
         return juce::jlimit (getArea().getX(), getArea().getRight(), getFrequencies().xFor (valueOf (Multiband::lowCut)));
     }
 
-    // Under the pointer: a crossover's line near it, the nearest; then the low cut's edge; else the band it is over.
-    std::optional<Target> findTarget (juce::Point<float> position) const
+    // Under the pointer, within the bands: a crossover's line near it, the nearest (of two as near, the high one); then the low
+    // cut's edge; else the band it is over (on a crossover, the band below it). The pointer shows which way a drag there goes,
+    // what is under it lights up, and the tooltip, which the hint bar shows, says what it is and what it does.
+    std::vector<graph::Handle> makeHandles()
     {
-        if (! getArea().contains (position))
-            return {};
+        const auto area = getArea();
+        const auto handleOf = [this, area] (Target target)
+        {
+            return graph::Handle { .id = indexOf (target),
+                                   .parameters = { &handles[(size_t) indexOf (target)] },
+                                   .within = area,
+                                   .fieldAtPointer = true,
+                                   .cursor = juce::MouseCursor::LeftRightResizeCursor,
+                                   .tooltip = [this, target] { return describeGesture (target); } };
+        };
 
-        std::optional<Target> nearest;
-        auto nearestDistance = GraphTint::grabDistance;
+        std::vector<graph::Handle> shown;
+        shown.reserve (allTargets.size());
+
+        for (const auto band : { Multiband::high, Multiband::mid, Multiband::low })
+        {
+            const auto [left, right] = getSpan (band);
+            auto level = handleOf ({ Target::Kind::level, band });
+            level.shape = graph::Handle::Shape::area;
+            level.across = { left, right };
+            level.cursor = juce::MouseCursor::UpDownResizeCursor;
+            shown.push_back (std::move (level));
+        }
+
+        auto lowCut = handleOf ({ Target::Kind::lowCut, 0 });
+        lowCut.shape = graph::Handle::Shape::verticalLine;
+        lowCut.at.x = getLowCutX();
+        lowCut.reach = GraphTint::grabDistance;
+        lowCut.rank = 1;
+        shown.push_back (std::move (lowCut));
 
         for (int crossover = 0; crossover < 2; ++crossover)
         {
-            if (const auto distance = std::abs (getSpan (crossover).second - position.x); distance <= nearestDistance)
-            {
-                nearest = Target { Target::Kind::crossover, crossover };
-                nearestDistance = distance;
-            }
+            auto line = handleOf ({ Target::Kind::crossover, crossover });
+            line.shape = graph::Handle::Shape::verticalLine;
+            line.at.x = getSpan (crossover).second;
+            line.reach = GraphTint::grabDistance;
+            line.rank = 2;
+            shown.push_back (std::move (line));
         }
 
-        if (nearest.has_value())
-            return nearest;
-
-        if (std::abs (getLowCutX() - position.x) <= GraphTint::grabDistance)
-            return Target { Target::Kind::lowCut, 0 };
-
-        for (int band = Multiband::low; band <= Multiband::high; ++band)
-            if (const auto [left, right] = getSpan (band); position.x >= left && position.x <= right)
-                return Target { Target::Kind::level, band };
-
-        return {};
+        return shown;
     }
 
-    // The pointer at each move (so that it is never one left from before), showing which way a drag there goes; what is under
-    // it lit.
-    void setHovered (std::optional<Target> target)
+    // What a target is and what a drag of it does.
+    juce::String describeGesture (Target target) const
     {
-        setMouseCursor (! target.has_value()                  ? juce::MouseCursor::NormalCursor
-                        : target->kind == Target::Kind::level ? juce::MouseCursor::UpDownResizeCursor
-                                                              : juce::MouseCursor::LeftRightResizeCursor);
+        const auto value = valueOf (getParameter (target));
 
-        if (target != hovered)
+        switch (target.kind)
         {
-            hovered = target;
-            repaint();
+            case Target::Kind::lowCut:
+                return "The low cut, " + graph::formatFrequency (value)
+                       + ", under which the multiband takes the sound away: drag its edge left or right; double-click it to put it back; right-click it for its menu";
+
+            case Target::Kind::crossover:
+                return juce::String ("The crossover between the ") + (target.index == 0 ? "low and mid" : "mid and high") + " bands, "
+                       + graph::formatFrequency (value) + ": drag it left or right; its slope is in the "
+                       + (target.index == 0 ? "left" : "right")
+                       + " corner above; double-click it to put it back; right-click it for its menu";
+
+            case Target::Kind::level:
+                break;
         }
+
+        return "The " + juce::String (bandNames[target.index]).toLowerCase() + " band's level, " + graph::formatDecibels (value)
+               + " (its Post, after its compressor): drag it up or down; click it to show its curve and controls; double-click it for "
+                 "0 dB; right-click it for its menu";
     }
 
     // What the pointer is over, with its value: "Low/Mid 120 Hz", "Mid +2.0 dB".
@@ -1538,6 +1548,8 @@ juce::String MultibandEditor::describeListeners() const
 void MultibandEditor::refresh()
 {
     ui::readValues (parameters, values);
+    bandsGraph->valuesRead();
+    curve->valuesRead();
 
     // The meters into Monitor's newest column, and what the curve's light reaches; Listen, while it is on and shows.
     if (auto* multiband = device.getProcessor<Multiband>())

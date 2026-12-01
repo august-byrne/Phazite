@@ -6,6 +6,7 @@
 #include "devices/delay/Delay.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <array>
 #include <cmath>
 
 namespace phazite::ui
@@ -14,11 +15,11 @@ namespace
 {
     using devices::Delay;
 
-    constexpr int numEchoes = 8;                                     // the steps shown after the sound coming in, the left's time each
-    constexpr int mostEchoes = 64;                                   // drawn at most, for a side whose time is far shorter
-    constexpr float litFall = 0.85f;                                 // of a hit's light, kept per refresh
-    constexpr int historyTicks = 4 * DisplayTicker::ticksPerSecond;  // what came in, for the echoes' light
-    constexpr int firstEcho = -1, nothing = -2, firstEchoRight = -3; // what a press takes, besides the band's ends (by their parameters)
+    constexpr int numEchoes = 8;                                    // the steps shown after the sound coming in, the left's time each
+    constexpr int mostEchoes = 64;                                  // drawn at most, for a side whose time is far shorter
+    constexpr float litFall = 0.85f;                                // of a hit's light, kept per refresh
+    constexpr int historyTicks = 4 * DisplayTicker::ticksPerSecond; // what came in, for the echoes' light
+    constexpr int firstEcho = -1, firstEchoRight = -3;              // what a press takes, besides the band's ends (by their parameters)
 
     const juce::String about ("The sound coming in, then its echoes, fading as the feedback takes them down: with Link off or in "
                               "ping-pong, the left's above the middle and the right's below. Drag anywhere on them to move the first "
@@ -92,21 +93,9 @@ public:
         }
 
         drag.onCancelled = [this] { repaint(); };
-
-        // Over the echoes, a side's first echo: its time and the feedback; over the band, its nearer end.
-        drag.findHandle = [this] (juce::Point<float> at)
-        {
-            const auto target = findTarget (at);
-
-            if (target == firstEcho || target == firstEchoRight)
-            {
-                const auto side = target == firstEchoRight ? 1 : 0;
-                return graph::Handle ({ &parameters[(size_t) timeParameter (side)], &parameters[Delay::feedback] },
-                                      getEchoPosition (1, side));
-            }
-
-            return graph::Handle ({ &parameters[(size_t) target] }, at);
-        };
+        drag.describeElsewhere (about);
+        drag.makeHandles = [this] { return makeHandles(); };
+        drag.handlesMoved = [this] { return getPlacing() != placed; };
     }
 
     ~Echoes() override
@@ -188,20 +177,20 @@ public:
         if (e.mods.isPopupMenu())
             return;
 
-        const auto target = findTarget (e.position);
-        draggingBand = target != firstEcho && target != firstEchoRight;
-        draggedSide = target == firstEchoRight ? 1 : 0;
+        const auto* handle = drag.findAt (e.position);
+
+        if (handle == nullptr)
+            return;
+
+        draggingBand = handle->id != firstEcho && handle->id != firstEchoRight;
+        draggedSide = handle->id == firstEchoRight ? 1 : 0;
 
         // A band's end, or a side's first echo (its time and its feedback, as one undo step named after the first), from
         // where they are set by hand: the press changes nothing (graph::HandleDrag).
-        if (draggingBand)
+        drag.take (*handle);
+
+        if (! draggingBand)
         {
-            draggedCut = target;
-            drag.take ({ &parameters[(size_t) draggedCut] });
-        }
-        else
-        {
-            drag.take ({ &parameters[(size_t) timeParameter (draggedSide)], &parameters[Delay::feedback] });
             const auto values = getBaseValues();
             startUnit = Delay::getDelaySeconds (values, getTempo(), getBarLength(), 0);
             startSeconds = Delay::getDelaySeconds (values, getTempo(), getBarLength(), draggedSide);
@@ -223,16 +212,7 @@ public:
         repaint();
     }
 
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        drag.end();
-        hover (getLocalBounds().toFloat().contains (e.position) ? findTarget (e.position) : nothing);
-    }
-
-    // Over the echoes, the grabbing hand, and the first echo a press there moves lit; over the band, the pointer that moves
-    // sideways, and its nearer end lit, which a press takes.
-    void mouseMove (const juce::MouseEvent& e) override { hover (findTarget (e.position)); }
-    void mouseExit (const juce::MouseEvent&) override { hover (nothing); }
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
     juce::String getTooltip() override { return drag.getTooltip(); }
 
 private:
@@ -245,35 +225,70 @@ private:
     float lit = 0.0f;            // the light of what is coming in now
     DrawnNumbers drawn;
     bool draggingBand = false;
-    int draggedCut = Delay::lowCut, draggedSide = 0;
-    int hovered = nothing;     // what a press under the pointer takes, lit: a side's first echo or one of the band's ends
+    int draggedSide = 0;
     double startSeconds = 0.0; // the dragged side's time, set by hand, as the press took it
     double startUnit = 0.0;    // and the left's, which a step along is
 
-    // In the band, its nearer end, by its parameter; under the middle line while the sides differ, the right's first echo;
-    // elsewhere, the left's.
-    int findTarget (juce::Point<float> position) const
-    {
-        if (! getBandArea().toFloat().contains (position))
-            return ! isLinked() && position.y > getEchoArea().getCentreY() ? firstEchoRight : firstEcho;
+    // What places the handles: the settings the echoes are drawn at, the band's ends, the song's tempo and bar.
+    static constexpr std::array placing { Delay::sync,      Delay::note,      Delay::time,     Delay::link,
+                                          Delay::noteRight, Delay::timeRight, Delay::feedback, Delay::pingPong,
+                                          Delay::freeze,    Delay::lowCut,    Delay::highCut };
+    std::array<float, placing.size() + 2> placed {};
 
-        const auto axis = getBandAxis();
-        const auto lowX = axis.xFor (parameters[Delay::lowCut].getValue()), highX = axis.xFor (parameters[Delay::highCut].getValue());
-        return std::abs (position.x - lowX) <= std::abs (position.x - highX) ? Delay::lowCut : Delay::highCut;
+    std::array<float, placing.size() + 2> getPlacing() const
+    {
+        std::array<float, placing.size() + 2> now {};
+
+        for (size_t i = 0; i < placing.size(); ++i)
+            now[i] = parameters[(size_t) placing[i]].isValid() ? parameters[(size_t) placing[i]].getValue() : 0.0f;
+
+        now[placing.size()] = (float) getTempo();
+        now[placing.size() + 1] = (float) getBarLength();
+        return now;
     }
 
-    void hover (int target)
+    // In the band, its nearer end, by its parameter (of two as near, the low cut); under the middle line while the sides
+    // differ, the right's first echo; elsewhere, the left's: its time and the feedback. Over the echoes, the grabbing hand, and
+    // the first echo a press there moves lit; over the band, the pointer that moves sideways, and its nearer end lit.
+    std::vector<graph::Handle> makeHandles()
     {
-        setMouseCursor (target == firstEcho || target == firstEchoRight ? juce::MouseCursor::DraggingHandCursor
-                        : target == nothing                             ? juce::MouseCursor::NormalCursor
-                                                                        : juce::MouseCursor::LeftRightResizeCursor);
-        setDescription (describe (target));
-
-        if (target != hovered)
+        placed = getPlacing();
+        const auto echoOf = [this] (int side)
         {
-            hovered = target;
-            repaint();
+            const auto id = side == 0 ? firstEcho : firstEchoRight;
+            return graph::Handle { .id = id,
+                                   .parameters = { &parameters[(size_t) timeParameter (side)], &parameters[Delay::feedback] },
+                                   .shape = graph::Handle::Shape::area,
+                                   .at = getEchoPosition (1, side),
+                                   .rank = side,
+                                   .cursor = juce::MouseCursor::DraggingHandCursor,
+                                   .about = [id] { return describe (id); } };
+        };
+
+        std::vector<graph::Handle> handles;
+        handles.reserve (4);
+        handles.push_back (echoOf (0));
+
+        if (! isLinked())
+        {
+            handles.push_back (echoOf (1));
+            handles.back().up = { graph::justAfter (getEchoArea().getCentreY()), std::numeric_limits<float>::max() };
         }
+
+        const auto axis = getBandAxis();
+
+        for (const auto cut : { Delay::highCut, Delay::lowCut })
+            handles.push_back ({ .id = cut,
+                                 .parameters = { &parameters[(size_t) cut] },
+                                 .shape = graph::Handle::Shape::verticalLine,
+                                 .at = { axis.xFor (parameters[(size_t) cut].getValue()), 0.0f },
+                                 .within = getBandArea().toFloat(),
+                                 .rank = 2,
+                                 .fieldAtPointer = true,
+                                 .cursor = juce::MouseCursor::LeftRightResizeCursor,
+                                 .about = [cut] { return describe (cut); } });
+
+        return handles;
     }
 
     // Every parameter's value as it plays, and as it is set by hand.
@@ -466,13 +481,9 @@ private:
         // The echoes, lit by what came in, at what the picture draws of the delay's settings (not the character, the
         // modulation, the duck's amount or the transition, which it doesn't draw), the song's tempo and what its duck takes
         // down now.
-        std::vector<float> numbers;
-
-        for (const auto index : { Delay::sync, Delay::note, Delay::time, Delay::link, Delay::noteRight, Delay::timeRight, Delay::feedback,
-                                  Delay::pingPong, Delay::freeze, Delay::lowCut, Delay::highCut })
-            numbers.push_back (parameters[(size_t) index].isValid() ? parameters[(size_t) index].getValue() : 0.0f);
-
-        numbers.insert (numbers.end(), { (float) getTempo(), (float) getBarLength(), getDuckGain(), lit });
+        const auto now = getPlacing();
+        std::vector<float> numbers (now.begin(), now.end());
+        numbers.insert (numbers.end(), { getDuckGain(), lit });
         history.appendTo (numbers);
 
         if (drawn.changed (std::move (numbers)))
@@ -546,7 +557,7 @@ private:
                 fillBar (bar, tint.withAlpha (std::min (1.0f, light)));
 
             // Ringed while a press would put it under the pointer.
-            if (echo.number == 1 && hovered == (echo.side == 0 ? firstEcho : firstEchoRight))
+            if (echo.number == 1 && drag.isLit (echo.side == 0 ? firstEcho : firstEchoRight))
                 paintLitRing (g, p, bar, 2.0f);
         }
 
@@ -575,7 +586,7 @@ private:
             g.setColour (tint);
             g.fillRoundedRectangle (end, 2.0f);
 
-            if (cut == hovered)
+            if (drag.isLit (cut))
                 paintLitRing (g, p, end, 2.0f);
         }
 

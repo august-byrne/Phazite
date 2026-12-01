@@ -22,7 +22,16 @@ GraphDot::GraphDot (juce::Component& g, std::function<juce::Point<float>()> cent
         if (moved != nullptr)
             moved();
     };
-    drag.findHandle = [this] (juce::Point<float>) { return findHandle(); };
+    drag.makeHandles = [this] { return makeHandles(); };
+    drag.cursorElsewhere = juce::MouseCursor::DraggingHandCursor; // the hand all over it, with or without its values
+
+    // The dot moved, or the wheel turns another (a chorus's rate or its note value as its Sync is switched).
+    drag.handlesMoved = [this]
+    {
+        const auto now = getCentre();
+        return ! juce::exactlyEqual (now.x, declaredPlace.x) || ! juce::exactlyEqual (now.y, declaredPlace.y)
+               || (wheel != nullptr ? wheel() : nullptr) != declaredWheel;
+    };
 }
 
 GraphDot::~GraphDot()
@@ -35,20 +44,41 @@ void GraphDot::setDrag (Value newAcross, Value newUp, std::function<void()> onMo
     across = std::move (newAcross);
     up = std::move (newUp);
     moved = std::move (onMoved);
+    drag.handlesChanged();
 }
 
 void GraphDot::setWheel (std::function<ParameterHandle*()> turned)
 {
     wheel = std::move (turned);
+    drag.handlesChanged();
 }
 
-// The graph's one handle, anywhere on it: both values, and what the wheel turns.
-std::optional<graph::Handle> GraphDot::findHandle() const
+// The graph's one handle, anywhere on it: both values, and what the wheel turns; lit within reach of the dot, or dragged.
+std::vector<graph::Handle> GraphDot::makeHandles()
 {
-    if (across.handle == nullptr || up.handle == nullptr)
-        return std::nullopt;
+    declaredPlace = getCentre();
+    declaredWheel = wheel != nullptr ? wheel() : nullptr;
 
-    return graph::Handle ({ across.handle, up.handle }, getCentre(), wheel != nullptr ? wheel() : nullptr);
+    if (across.handle == nullptr || up.handle == nullptr)
+        return {};
+
+    const graph::Handle dot { .id = onDot,
+                              .parameters = { across.handle, up.handle },
+                              .wheel = declaredWheel,
+                              .at = declaredPlace,
+                              .reach = GraphTint::grabDistance,
+                              .rank = 1,
+                              .cursor = juce::MouseCursor::DraggingHandCursor };
+    auto elsewhere = dot;
+    elsewhere.id = offDot;
+    elsewhere.reach = std::numeric_limits<float>::max();
+    elsewhere.rank = 0;
+    return { dot, elsewhere };
+}
+
+bool GraphDot::isLit() const
+{
+    return drag.getDragged().has_value() || drag.getHovered() == onDot;
 }
 
 // Each value from its start, at the place the pointer has moved its own axis to; one the pointer hasn't moved along is its start,
@@ -71,7 +101,7 @@ void GraphDot::paint (juce::Graphics& g, const Palette& p, juce::Colour tint) co
     g.setColour (tint);
     g.fillEllipse (makeCircle (centre, GraphTint::dotRadius));
 
-    if (lit)
+    if (isLit())
     {
         paintLitRing (g, p, centre, GraphTint::dotRadius);
         return;
@@ -81,30 +111,6 @@ void GraphDot::paint (juce::Graphics& g, const Palette& p, juce::Colour tint) co
     g.drawEllipse (makeCircle (centre, GraphTint::dotRadius), GraphTint::handleOutline);
 }
 
-bool GraphDot::isOnDot (juce::Point<float> position) const
-{
-    return position.getDistanceFrom (getCentre()) <= GraphTint::grabDistance;
-}
-
-void GraphDot::show (bool shouldBeLit)
-{
-    if (shouldBeLit != lit)
-    {
-        lit = shouldBeLit;
-        graph.repaint();
-    }
-}
-
-void GraphDot::mouseEnter (const juce::MouseEvent& e)
-{
-    show (isOnDot (e.position));
-}
-
-void GraphDot::mouseMove (const juce::MouseEvent& e)
-{
-    show (isOnDot (e.position));
-}
-
 // Anywhere on the graph, the press takes the dot from where its values set by hand put it, and changes nothing: a press beside
 // the dot doesn't move it there. The drag takes it along. A right-click is the drag's (its menu).
 void GraphDot::mouseDown (const juce::MouseEvent& e)
@@ -112,13 +118,11 @@ void GraphDot::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
         return;
 
-    if (across.handle != nullptr && up.handle != nullptr)
+    if (const auto* handle = drag.findAt (e.position))
     {
-        drag.take ({ across.handle, up.handle });
+        drag.take (*handle);
         startPlace = { across.placeOf (drag.getStart (0)), up.placeOf (drag.getStart (1)) };
     }
-
-    show (true);
 }
 
 void GraphDot::mouseDrag (const juce::MouseEvent& e)
@@ -127,15 +131,9 @@ void GraphDot::mouseDrag (const juce::MouseEvent& e)
         moveBy (drag.getMoved (e));
 }
 
-void GraphDot::mouseUp (const juce::MouseEvent& e)
+void GraphDot::mouseUp (const juce::MouseEvent&)
 {
     drag.end();
-    show (isOnDot (e.position));
-}
-
-void GraphDot::mouseExit (const juce::MouseEvent&)
-{
-    show (false);
 }
 
 void paintLitRing (juce::Graphics& g, const Palette& p, juce::Point<float> centre, float radius)

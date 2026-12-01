@@ -35,28 +35,9 @@ EnvelopeView::EnvelopeView (const juce::String& title, ParameterHandle a, Parame
                     "points: the peak sideways for the attack, the corner after the decay for the decay and the sustain, the end for "
                     "the release; a double-click puts a point back where it started.");
 
-    drag.onCancelled = [this]
-    {
-        dragged.reset();
-        repaint();
-    };
-
-    // A point: its time (the decay's corner its sustain too); a bend handle: its stage's curve.
-    drag.findHandle = [this] (juce::Point<float> at) -> std::optional<graph::Handle>
-    {
-        const auto target = findTarget (at);
-
-        if (! target.has_value())
-            return std::nullopt;
-
-        if (target->bend)
-            return graph::Handle ({ &getCurveOf (target->point) }, getBendPosition (target->point).value_or (at));
-
-        if (target->point == Point::decay)
-            return graph::Handle ({ &getTimeOf (target->point), &sustain }, getPointPosition (target->point));
-
-        return graph::Handle ({ &getTimeOf (target->point) }, getPointPosition (target->point));
-    };
+    drag.onCancelled = [this] { repaint(); };
+    drag.makeHandles = [this] { return makeHandles(); };
+    drag.handlesMoved = [this] { return getShape() != placed; };
 }
 
 void EnvelopeView::setCurves (ParameterHandle a, ParameterHandle d, ParameterHandle r)
@@ -68,6 +49,7 @@ void EnvelopeView::setCurves (ParameterHandle a, ParameterHandle d, ParameterHan
                     "points: the peak sideways for the attack, the corner after the decay for the decay and the sustain, the end for "
                     "the release; a double-click puts a point back where it started. Drag the handle in a stage's middle up or down "
                     "to bend it; a double-click on a stage puts its curve back.");
+    drag.handlesChanged();
     repaint();
 }
 
@@ -80,6 +62,50 @@ void EnvelopeView::tick()
         repaint();
 }
 
+std::vector<graph::Handle> EnvelopeView::makeHandles()
+{
+    // A point: its time (the decay's corner its sustain too); a bend handle: its stage's curve. The nearest within reach; of two
+    // as near, the later: a stage's handle over its point.
+    placed = getShape();
+    std::vector<graph::Handle> handles;
+    handles.reserve (6);
+
+    for (const auto point : { Point::attack, Point::decay, Point::release })
+    {
+        auto times = std::vector<ParameterHandle*> { &getTimeOf (point) };
+
+        if (point == Point::decay)
+            times.push_back (&sustain);
+
+        handles.push_back ({ .id = getID ({ point, false }),
+                             .parameters = std::move (times),
+                             .at = getPointPosition (point),
+                             .reach = GraphTint::grabDistance,
+                             .cursor = juce::MouseCursor::DraggingHandCursor });
+
+        if (const auto bend = getBendPosition (point))
+            handles.push_back ({ .id = getID ({ point, true }),
+                                 .parameters = { &getCurveOf (point) },
+                                 .at = *bend,
+                                 .reach = GraphTint::grabDistance,
+                                 .cursor = juce::MouseCursor::UpDownResizeCursor });
+    }
+
+    return handles;
+}
+
+std::array<float, 7> EnvelopeView::getShape() const
+{
+    return { attack.getValue(),        decay.getValue(),        sustain.getValue(),       release.getValue(),
+             getCurve (Point::attack), getCurve (Point::decay), getCurve (Point::release) };
+}
+
+std::optional<EnvelopeView::Target> EnvelopeView::getDragged() const
+{
+    const auto id = drag.getDragged();
+    return id.has_value() ? std::optional<Target> (Target { (Point) (*id / 2), *id % 2 == 1 }) : std::nullopt;
+}
+
 EnvelopeView::Layout EnvelopeView::getLayout() const
 {
     Layout layout;
@@ -89,6 +115,7 @@ EnvelopeView::Layout EnvelopeView::getLayout() const
     layout.release = std::max (5.0f, release.getValue());
 
     // While a point is dragged, the scale it had as the drag began.
+    const auto dragged = getDragged();
     const auto keepsScale = dragged.has_value() && ! dragged->bend;
     layout.hold = keepsScale ? dragHold : (layout.attack + layout.decay + layout.release) * 0.4f;
     layout.total = keepsScale ? dragTotal : layout.attack + layout.decay + layout.hold + layout.release;
@@ -153,31 +180,6 @@ std::optional<juce::Point<float>> EnvelopeView::getBendPosition (Point stage) co
     return juce::Point<float> { layout.x (starts + lasts / 2.0f), layout.y (getStageLevel (stage, 0.5f)) };
 }
 
-std::optional<EnvelopeView::Target> EnvelopeView::findTarget (juce::Point<float> position) const
-{
-    std::optional<Target> nearest;
-    auto nearestDistance = GraphTint::grabDistance;
-
-    const auto consider = [&] (Target target, juce::Point<float> at)
-    {
-        if (const auto distance = at.getDistanceFrom (position); distance <= nearestDistance)
-        {
-            nearest = target;
-            nearestDistance = distance;
-        }
-    };
-
-    for (const auto point : { Point::attack, Point::decay, Point::release })
-    {
-        consider ({ point, false }, getPointPosition (point));
-
-        if (const auto bend = getBendPosition (point))
-            consider ({ point, true }, *bend);
-    }
-
-    return nearest;
-}
-
 std::optional<EnvelopeView::Point> EnvelopeView::findStage (float x) const
 {
     const auto layout = getLayout();
@@ -208,18 +210,6 @@ float EnvelopeView::getUpward (Point stage)
 {
     // Below 0 a stage moves fast at first: the rising attack bulges up, the falling stages sag.
     return stage == Point::attack ? -1.0f : 1.0f;
-}
-
-void EnvelopeView::setHovered (std::optional<Target> target)
-{
-    if (target == hovered)
-        return;
-
-    hovered = target;
-    setMouseCursor (! target.has_value() ? juce::MouseCursor::NormalCursor
-                    : target->bend       ? juce::MouseCursor::UpDownResizeCursor
-                                         : juce::MouseCursor::DraggingHandCursor);
-    repaint();
 }
 
 void EnvelopeView::paint (juce::Graphics& g)
@@ -277,7 +267,7 @@ void EnvelopeView::paint (juce::Graphics& g)
     // Its points filled and its stages' handles hollow, larger under the pointer and while dragged.
     const auto paintHandle = [&] (Target target, juce::Point<float> at)
     {
-        const auto radius = target == hovered || target == dragged ? GraphTint::handleRadius * 1.5f : GraphTint::handleRadius;
+        const auto radius = drag.isLit (getID (target)) ? GraphTint::handleRadius * 1.5f : GraphTint::handleRadius;
         const auto dot = juce::Rectangle<float> (2.0f * radius, 2.0f * radius).withCentre (at);
         g.setColour (p.background);
         g.fillEllipse (dot.expanded (1.0f));
@@ -301,40 +291,26 @@ void EnvelopeView::paint (juce::Graphics& g)
     graph::paintReadout (g, p, getLocalBounds().toFloat(), drag.getReadout(), juce::Justification::topRight);
 }
 
-void EnvelopeView::mouseMove (const juce::MouseEvent& e)
-{
-    setHovered (findTarget (e.position));
-}
-
-void EnvelopeView::mouseExit (const juce::MouseEvent&)
-{
-    setHovered ({});
-}
-
 void EnvelopeView::mouseDown (const juce::MouseEvent& e)
 {
-    const auto target = findTarget (e.position);
+    const auto* handle = drag.findAt (e.position);
 
-    if (! target.has_value() || e.mods.isPopupMenu())
+    if (handle == nullptr || e.mods.isPopupMenu())
         return;
 
     // The scale stays as it is while a point moves, so that the point stays under the pointer.
     const auto layout = getLayout();
     dragTotal = layout.total;
     dragHold = layout.hold;
-    dragged = target;
 
     // Each from its value set by hand (graph::HandleDrag).
-    if (target->bend)
-        drag.take ({ &getCurveOf (target->point) });
-    else if (target->point == Point::decay)
-        drag.take ({ &getTimeOf (target->point), &sustain });
-    else
-        drag.take ({ &getTimeOf (target->point) });
+    drag.take (*handle);
 }
 
 void EnvelopeView::mouseDrag (const juce::MouseEvent& e)
 {
+    const auto dragged = getDragged();
+
     if (! dragged.has_value() || ! drag.isTaken())
         return;
 
@@ -361,20 +337,13 @@ void EnvelopeView::mouseDrag (const juce::MouseEvent& e)
 
 void EnvelopeView::mouseUp (const juce::MouseEvent&)
 {
-    drag.end();
-
-    if (dragged.has_value())
-    {
-        dragged.reset();
-        repaint(); // at its own scale again
-    }
+    drag.end(); // repainted at its own scale again
 }
 
 void EnvelopeView::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    // A point or a bend handle is the drag's (its defaults: findHandle()); elsewhere on a stage that bends, its curve back, one
-    // undo step.
-    if (findTarget (e.position).has_value())
+    // A point or a bend handle is the drag's (its defaults); elsewhere on a stage that bends, its curve back, one undo step.
+    if (drag.findAt (e.position) != nullptr)
         return;
 
     if (const auto stage = findStage (e.position.x); stage.has_value() && getBendPosition (*stage).has_value())
@@ -404,15 +373,24 @@ LfoView::LfoView (const juce::String& title, std::function<float (float)> shape,
     drag.onCancelled = [this] { repaint(); };
 
     // All of it: the depth (where it has one), and the wheel its rate, or its note value while in time.
-    drag.findHandle = [this] (juce::Point<float> at) -> std::optional<graph::Handle>
+    drag.makeHandles = [this]
     {
-        auto* turned = getWheelParameter();
+        declaredWheel = getWheelParameter();
 
-        if (! depth.exists() && turned == nullptr)
-            return std::nullopt;
+        if (! depth.exists() && declaredWheel == nullptr)
+            return std::vector<graph::Handle>();
 
-        return graph::Handle (depth.exists() ? std::vector<ParameterHandle*> { &depth } : std::vector<ParameterHandle*> {}, at, turned);
+        return std::vector<graph::Handle> {
+            { .parameters = depth.exists() ? std::vector<ParameterHandle*> { &depth } : std::vector<ParameterHandle*> {},
+              .wheel = declaredWheel,
+              .shape = graph::Handle::Shape::area,
+              .fieldAtPointer = true,
+              .cursor = depth.exists() ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor }
+        };
     };
+
+    // Its sync switched: the wheel turns the other.
+    drag.handlesMoved = [this] { return getWheelParameter() != declaredWheel; };
 }
 
 void LfoView::setControls (ParameterHandle newDepth, ParameterHandle newRate, ParameterHandle newSync, ParameterHandle newDivision)
@@ -424,6 +402,7 @@ void LfoView::setControls (ParameterHandle newDepth, ParameterHandle newRate, Pa
     setDescription (juce::String ("The LFO's wave, one cycle, with a dot where it is now.")
                     + (depth.exists() ? " Drag up or down for its depth; the wheel turns its rate." : " The wheel turns its rate."));
     setMouseCursor (depth.exists() ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
+    drag.handlesChanged();
 }
 
 float LfoView::getDrawnDepth() const
@@ -473,10 +452,12 @@ void LfoView::paint (juce::Graphics& g)
 
 void LfoView::mouseDown (const juce::MouseEvent& e)
 {
-    if (! depth.exists() || e.mods.isPopupMenu())
+    const auto* handle = drag.findAt (e.position);
+
+    if (handle == nullptr || ! depth.exists() || e.mods.isPopupMenu())
         return;
 
-    drag.take ({ &depth }); // from its value set by hand
+    drag.take (*handle); // its depth, from its value set by hand
 }
 
 void LfoView::mouseDrag (const juce::MouseEvent& e)

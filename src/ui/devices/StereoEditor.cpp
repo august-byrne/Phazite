@@ -43,7 +43,14 @@ public:
         drag.onCancelled = [this] { repaint(); };
 
         // One handle, all of it: the width, which the wheel turns too.
-        drag.findHandle = [this] (juce::Point<float> at) { return graph::Handle ({ &width }, at, &width); };
+        drag.makeHandles = [this]
+        {
+            return std::vector<graph::Handle> { { .parameters = { &width },
+                                                  .wheel = &width,
+                                                  .shape = graph::Handle::Shape::area,
+                                                  .fieldAtPointer = true,
+                                                  .cursor = juce::MouseCursor::LeftRightResizeCursor } };
+        };
     }
 
     ~Image() override
@@ -93,10 +100,8 @@ public:
     // or closes it a step at a time.
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (e.mods.isPopupMenu())
-            return;
-
-        drag.take ({ &width });
+        if (const auto* handle = drag.findAt (e.position); handle != nullptr && ! e.mods.isPopupMenu())
+            drag.take (*handle);
     }
 
     void mouseDrag (const juce::MouseEvent& e) override

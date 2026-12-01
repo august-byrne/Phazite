@@ -13,6 +13,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -168,28 +169,64 @@ private:
 };
 
 //==============================================================================
-// A handle of a graph, as the graph finds it at a place (HandleDrag::findHandle): the parameters a drag of it moves (the first
-// names the undo step), the one the wheel turns over it (none for nothing), where it is (the field a value is typed in opens
-// over it), and the graph's own items for its menu, after the parameters' sections (an EQ band's types). A handle that is a
-// thing rather than its parameters' values (a sampler's slice) takes a double-click as its graph says. More parameters its
-// menu and readout show, after those (an EQ band's threshold beside its Dynamic); and more a double-click puts back with
-// those it moves (an EQ band's Q with its frequency and gain).
+// A handle of a graph, as the graph declares it (HandleDrag::makeHandles), in a list made again as the graph's values or size
+// change, never as the pointer moves:
+//   - What it is to the graph: its id, the graph's own number for it, which stays the same as the list is made again (an EQ
+//     band's dot); several handles may share one, lit as one (the reverb's decay, at its end and anywhere in the tail).
+//   - What it moves: the parameters a drag of it moves (the first names the undo step), the one the wheel turns over it (none
+//     for nothing), more its menu and readout show, after those (an EQ band's threshold beside its Dynamic), more a
+//     double-click puts back with those it moves (an EQ band's Q with its frequency and gain), and the graph's own items for
+//     its menu, after the parameters' sections (an EQ band's types). A handle that is a thing rather than its parameters'
+//     values (a sampler's slice, a breakpoint's point) moves none and keeps no double-click: its graph takes those itself.
+//   - Where the pointer takes it (findAt()): its shape, at its place: a point (as near as its distance from the pointer), a
+//     line straight up and down at its place across or straight across at its place up (as near as the pointer is to it
+//     across or up), or an area, edges and all, between its ranges across and up (as near as can be, inside it; by default all
+//     of the graph); only within reach, and only inside within, where it is given (as juce::Rectangle::contains() has it, its
+//     right and bottom edges out). Of the handles within reach of a place, the one of the highest rank, then the nearest, then
+//     the later in the list. For where a value is typed in (HandleDrag::typeValue()), its place, which a line takes along it
+//     to where the pointer is, and which fieldAtPointer leaves to the pointer.
+//   - What the pointer says over it: its cursor; about, the graph's description while the pointer is over it, where the graph
+//     describes its handles (HandleDrag::describeElsewhere()); a tooltip of its own, which takes the place of the grammar's
+//     (HandleDrag::getTooltip()). Both are words made when they are shown, not as the list is made, which formats nothing.
 struct Handle
 {
-    Handle (std::vector<ParameterHandle*> moving, juce::Point<float> place, ParameterHandle* turning = nullptr)
-        : parameters (std::move (moving)),
-          wheel (turning),
-          at (place)
+    enum class Shape
     {
-    }
+        point,
+        verticalLine,
+        horizontalLine,
+        area
+    };
 
-    std::vector<ParameterHandle*> parameters;
+    static constexpr juce::Range<float> everywhere { std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max() };
+
+    int id = 0;
+    std::vector<ParameterHandle*> parameters {};
     ParameterHandle* wheel = nullptr;
-    juce::Point<float> at;
-    std::function<void (juce::PopupMenu&)> addItems;
+    Shape shape = Shape::point;
+    juce::Point<float> at {};
+    juce::Range<float> across = everywhere, up = everywhere; // an area's
+    float reach = std::numeric_limits<float>::max();
+    std::optional<juce::Rectangle<float>> within {};
+    int rank = 0;
+    bool fieldAtPointer = false;
+    juce::MouseCursor::StandardCursorType cursor = juce::MouseCursor::NormalCursor;
+    std::function<juce::String()> about {}, tooltip {};
     bool revertsOnDoubleClick = true;
-    std::vector<ParameterHandle*> alsoShown, alsoReverted;
+    std::vector<ParameterHandle*> alsoShown {}, alsoReverted {};
+    std::function<void (juce::PopupMenu&)> addItems {};
+
+    // How near a place is to it, or none where the pointer there can't take it (out of its reach, its area or within).
+    std::optional<float> getDistance (juce::Point<float>) const;
 };
+
+// The handle a pointer at a place takes, by its place in a list of them (-1 for none): of those within reach, the one of the
+// highest rank, then the nearest, then the later in the list.
+int findHandleIn (const std::vector<Handle>&, juce::Point<float>);
+
+// Just past a value, upward or downward: an area's edge for a place that must be past it, not on it ("x > edge").
+float justAfter (float);
+float justBefore (float);
 
 // What a handle moves, by name and value as its knob writes it, from the values set by hand: "Cutoff 1.2 kHz  Resonance 40%";
 // the words its names begin with alike said once ("Band 4  Frequency 800 Hz  Gain +3.0 dB").
@@ -206,9 +243,14 @@ float getFineFactor (const juce::ModifierKeys&);
 //     back the defaults of what it moves (revert()); a right-click shows the menu of each parameter it moves (getMenu()),
 //     whose Type a Value... opens the field a knob has, over the handle (typeValue()); the wheel over it turns what it says,
 //     and elsewhere goes on to what is around the graph (passWheelOn()); and while it is under the pointer or dragged, its
-//     values show in the graph's corner (getReadout()) and the pointer's tooltip says what it does (getTooltip()). A graph
-//     that keeps the grammar says where its handles are (findHandle); the drag hears the graph's mouse after the graph for
-//     the double-click, the right-click and the pointer's place.
+//     values show in the graph's corner (getReadout()) and the pointer's tooltip says what it does (getTooltip()).
+//   - A graph declares its handles (makeHandles), and the drag finds the one at a place (findAt()), keeps which is under the
+//     pointer and which is dragged, lighting one (getLit()) and repainting the graph as that changes, sets the pointer's cursor
+//     and, where the graph asks, its description for the handle under it. It hears the graph's mouse after the graph, for the
+//     double-click, the right-click and the pointer's place; the graph takes its presses and drags, takes the handle pressed
+//     (take()), and draws its handles, the lit one lit. What is under the pointer is found as the pointer moves (not while a
+//     button is held), at a press, as the drag ends, and as the graph's values change under a still pointer; a paint only
+//     asks which handle is lit, finding and making nothing.
 //   - A press takes the handles it moves (take()), each from its value set by hand (ParameterHandle::getBaseValue()), not from
 //     the value it plays with its modulation, which the graph draws. It begins their gesture, as a knob's press does, so that
 //     a handle held still while the song plays grabs its parameter in Touch and Latch; but it changes no value, and a gesture
@@ -229,14 +271,17 @@ float getFineFactor (const juce::ModifierKeys&);
 class WheelGesture;
 
 class HandleDrag : private juce::KeyListener,
-                   private juce::MouseListener
+                   private juce::MouseListener,
+                   private juce::ComponentListener
 {
 public:
     explicit HandleDrag (juce::Component& graph);
     ~HandleDrag() override;
 
-    // A press takes these handles (none, for a drag that changes the song only as it ends, which Escape still takes back).
-    void take (std::vector<ParameterHandle*>);
+    // A press takes a declared handle's parameters, which it lights until the drag ends; or these (none, for a drag that changes
+    // the song only as it ends, which Escape still takes back), lighting the handle with this id where one is given.
+    void take (const Handle&);
+    void take (std::vector<ParameterHandle*>, std::optional<int> handleID = std::nullopt);
     bool isTaken() const noexcept { return taken; } // from take() until end() or Escape
     float getStart (size_t handle) const;           // its value set by hand as the press took it
 
@@ -260,10 +305,35 @@ public:
     // a double-click or a value typed set a handle's values, for the graph to show them.
     std::function<void()> onCancelled;
 
-    // Where the graph's handles are: the one at a place in the graph's coordinates, or none there (empty space). Unset, the
-    // graph takes its double-clicks, right-clicks and wheel itself.
-    std::function<std::optional<Handle> (juce::Point<float>)> findHandle;
+    // The graph's handles, as it declares them now: made again after handlesChanged(), which the graph calls as its values that
+    // place them change (and the graph's size changing calls itself), when the pointer is next over the graph, or at once
+    // where it is over it now; never as the pointer moves, and never while the pointer is elsewhere. Unset, the graph finds and
+    // lights what it shows itself, and takes its double-clicks, right-clicks and wheel itself.
+    std::function<std::vector<Handle>()> makeHandles;
+    void handlesChanged();
+
+    // For a graph whose values can change without its hearing of it (a parameter's value read as it plays): whether what
+    // places its handles, or what they say, differs from what they were made with. Asked as the pointer moves over the graph,
+    // at a press and where the handles are asked for (never in a paint); it compares a few numbers and allocates nothing.
+    std::function<bool()> handlesMoved;
+
+    // The pointer's cursor over the graph where no handle is.
+    juce::MouseCursor::StandardCursorType cursorElsewhere = juce::MouseCursor::NormalCursor;
+
+    // The handle a press at a place in the graph's coordinates takes, or none there (empty space): until the handles are made
+    // again. And a copy of it, its place where a value is typed in (a line's along it at the pointer, or the pointer's).
+    const Handle* findAt (juce::Point<float>) const;
     std::optional<Handle> getHandleAt (juce::Point<float>) const;
+
+    // The handle under the pointer and the one dragged, by their ids; and the one lit: the one dragged, or else the one under
+    // the pointer. For a paint: they find and make nothing, and with the pointer elsewhere and no drag, none is lit.
+    std::optional<int> getHovered() const;
+    std::optional<int> getDragged() const noexcept { return dragged; }
+    std::optional<int> getLit() const;
+    bool isLit (int handleID) const { return getLit() == handleID; }
+
+    // The graph's description says what the handle under the pointer does (its about), and elsewhere these words.
+    void describeElsewhere (const juce::String&);
 
     // A double-click on a handle: the defaults of the parameters it moves, exactly, as one undo step named as its drag's is.
     void revert (const std::vector<ParameterHandle*>&);
@@ -282,9 +352,10 @@ public:
     // view that scrolls).
     void passWheelOn (const juce::MouseEvent&, const juce::MouseWheelDetails&);
 
-    // What the handle dragged, or else the one under the pointer, moves, by name and value (describe()), for the graph's corner;
-    // empty over empty space. And the pointer's tooltip over a handle: what it moves and how, and what the wheel turns there
-    // ("Wheel: Drive"); empty elsewhere, where the graph's description says what it is.
+    // What the handle dragged, or else the one under the pointer (while a button is held without a drag, the one it is over
+    // now), moves, by name and value (describe()), for the graph's corner; empty over empty space. And the pointer's tooltip
+    // over the handle lit: what it moves and how, and what the wheel turns there ("Wheel: Drive"), or its own tooltip; empty
+    // elsewhere, where the graph's description says what it is.
     juce::String getReadout() const;
     juce::String getTooltip() const;
 
@@ -302,13 +373,32 @@ private:
     bool movedFromPress = false;                 // getMoved() has heard the drag since the press
     juce::Point<float> lastPosition, movedSoFar; // where the pointer was last, and how far the handles have gone
     std::optional<juce::Point<float>> pointer;   // over the graph, where; none while it is elsewhere
-    juce::String shownReadout;                   // as the graph last showed it, to repaint as it changes
     std::unique_ptr<TypedField> valueField;      // Type a Value...'s, while it is open and until a message after it closed
+
+    bool held = false; // a button is down over the graph, from the press until it goes up
+
+    // The declared handles, made again where stale; the one under the pointer, lit, by its place among them; the one the
+    // readout names (the one lit, or while a button is held without a drag, the one under the pointer now); and the one
+    // dragged, by its id.
+    mutable std::vector<Handle> declared;
+    mutable bool stale = true;
+    mutable int hovered = -1, named = -1;
+    std::optional<int> dragged;
+    std::optional<juce::String> elsewhere; // describeElsewhere()'s
 
     void listen (bool shouldListen);
     void letGo(); // forgets the handles, and stops listening
     void changed();
-    void pointAt (std::optional<juce::Point<float>>);
+    const std::vector<Handle>& getHandles() const; // made again where stale or moved (handlesMoved)
+    const Handle* findByID (int) const;
+    const Handle* getLitHandle() const;
+    std::optional<int> getID (int index) const;
+
+    // The handle under the pointer, by its place: its cursor and words, the graph repainted where it isn't the one that was.
+    // From a mouse event, a key or a change of the values, never from a paint.
+    void hover (int index) const;
+    void pointAt (std::optional<juce::Point<float>>); // the pointer moved: what is under it found, lit and said
+    void findUnderPointer() const;                    // the same, where the pointer is
     bool keyPressed (const juce::KeyPress&, juce::Component*) override;
 
     void mouseEnter (const juce::MouseEvent&) override;
@@ -318,6 +408,7 @@ private:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    void componentMovedOrResized (juce::Component&, bool wasMoved, bool wasResized) override; // resized: handles made again
 
     JUCE_DECLARE_NON_COPYABLE (HandleDrag)
 };

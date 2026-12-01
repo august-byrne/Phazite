@@ -105,6 +105,8 @@
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 #include "ui/components/Controls.h"
+#include "ui/devices/DeviceGraph.h"
+#include "ui/devices/EqEditor.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/playlist/TrackHeader.h"
@@ -5824,4 +5826,53 @@ TEST_CASE ("Performance gate: the check for unsaved changes after a track's rena
     MESSAGE ("Tracks' elements looked at after a rename on 20 tracks: " << few << ", on 200: " << many);
     CHECK (many == few);
     CHECK (many <= 2);
+}
+
+TEST_CASE ("Performance gate: a device's graph painted as its values move makes no list of its handles while the pointer is "
+           "elsewhere, and one for each change while it is over the graph")
+{
+    phazite::test::TestSong song;
+    const auto eq = song.addEffect (song.firstTrack, phazite::devices::Equalizer::typeID);
+    phazite::ui::EqEditor editor (phazite::getDeviceHandle (song.context, eq));
+    phazite::test::TestWindow window (editor, std::max (editor.getWidth(), 900), std::max (editor.getHeight(), 600));
+    auto& graph = editor.getGraph();
+    auto* drag = phazite::ui::graph::HandleDrag::findOf (graph);
+    REQUIRE (drag != nullptr);
+
+    // Each list of handles the graph makes, counted.
+    auto made = 0;
+    drag->makeHandles = [&made, make = drag->makeHandles]
+    {
+        ++made;
+        return make();
+    };
+
+    auto gain = phazite::getParameter (song.context, { eq, "band4Gain" });
+    juce::Image image (juce::Image::ARGB, graph.getWidth(), graph.getHeight(), true);
+    const auto moveAndPaint = [&] (int changes)
+    {
+        for (int i = 0; i < changes; ++i)
+        {
+            gain.setValue (gain.getBaseValue() > 0.0f ? -3.0f : 3.0f); // as modulation moves it, each refresh
+            editor.refresh();
+
+            for (int frame = 0; frame < 3; ++frame)
+            {
+                juce::Graphics g (image);
+                graph.paintEntireComponent (g, false);
+            }
+        }
+    };
+
+    // The pointer elsewhere: painted with nothing lit, and no handles made.
+    moveAndPaint (10);
+    CHECK (made == 0);
+
+    // Over the graph's empty space: its handles made as it comes, then once for each change, none for a paint.
+    phazite::test::Mouse (graph).moveTo ({ 2, graph.getHeight() / 2 });
+    const auto entered = made;
+    CHECK (entered == 1);
+    moveAndPaint (10);
+    MESSAGE ("Lists of handles made for 10 changes under a still pointer, each painted 3 times: " << made - entered);
+    CHECK (made - entered <= 10);
 }

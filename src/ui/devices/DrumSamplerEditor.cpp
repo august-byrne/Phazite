@@ -495,26 +495,18 @@ public:
 
         drag.onCancelled = [this]
         {
-            dragged = -1;
             show (shownPad);
             repaint();
         };
 
-        // The nearest handle, wherever the pointer is: its value.
-        drag.findHandle = [this] (juce::Point<float> at) -> std::optional<graph::Handle>
-        {
-            const auto target = findTarget (at);
-
-            if (target < 0)
-                return std::nullopt;
-
-            return graph::Handle ({ &handles[(size_t) target] }, getHandlePoint (handleFields[(size_t) target]));
-        };
+        drag.describeElsewhere (soundHint);
+        drag.makeHandles = [this] { return makeHandles(); };
     }
 
     // The pad shown, its sound and its values: drawn again when one of them changes.
     void show (int pad)
     {
+        auto moved = false; // what places its handles: its pad, its sound, its values
         if (pad != shownPad)
         {
             shownPad = pad;
@@ -526,6 +518,7 @@ public:
                 others[(size_t) field] = getParameterOf (editor.device, DrumSampler::getParameterIndex (pad, field));
 
             drawn = {};
+            moved = true;
             repaint();
         }
 
@@ -538,6 +531,7 @@ public:
             shownSound = sound;
             shownReversed = reversed;
             measure();
+            moved = true;
             repaint();
         }
 
@@ -553,8 +547,12 @@ public:
         if (now != drawn)
         {
             drawn = now;
+            moved = true;
             repaint();
         }
+
+        if (moved)
+            drag.handlesChanged(); // once for all that moved
 
         if (const auto played = drums != nullptr ? drums->getPlayhead (pad).get() : -1.0f; ! juce::approximatelyEqual (played, playhead))
         {
@@ -648,7 +646,7 @@ public:
         g.drawLine (startX, top, startX, bottom, 1.5f);
 
         // The handles, the one a press takes (under the pointer, or dragged) ringed.
-        const auto lit = dragged >= 0 ? dragged : hovered;
+        const auto lit = drag.getLit().value_or (-1);
 
         for (size_t i = 0; i < handleFields.size(); ++i)
         {
@@ -677,50 +675,43 @@ public:
         graph::paintReadout (g, p, area, drag.getReadout(), juce::Justification::topRight);
     }
 
-    // The handle a press takes, by its place in handleFields: the nearest, wherever the press is; of two in one place, the
-    // later (the hold's over the attack's). None without a sound.
-    int findTarget (juce::Point<float> position) const
+    // The handles a press takes, by their places in handleFields: the nearest, wherever the press is; of two in one place, the
+    // later (the hold's over the attack's). None without a sound. The pointer says the handle a press takes moves sideways,
+    // that handle lights up, and the hint bar says what it does.
+    std::vector<graph::Handle> makeHandles()
     {
-        if (shownSound == nullptr)
-            return -1;
+        std::vector<graph::Handle> shown;
+        shown.reserve (handleFields.size());
 
-        auto found = -1;
-        auto nearest = std::numeric_limits<float>::max();
+        if (shownSound == nullptr)
+            return shown;
 
         for (size_t i = 0; i < handleFields.size(); ++i)
-        {
-            if (handleFields[i] == Field::decay && isWhole())
-                continue;
+            if (handleFields[i] != Field::decay || ! isWhole())
+                shown.push_back ({ .id = (int) i,
+                                   .parameters = { &handles[i] },
+                                   .at = getHandlePoint (handleFields[i]),
+                                   .cursor = juce::MouseCursor::LeftRightResizeCursor,
+                                   .about = [field = handleFields[i]] { return describeHandle (field); } });
 
-            if (const auto distance = position.getDistanceFrom (getHandlePoint (handleFields[i])); distance <= nearest)
-            {
-                nearest = distance;
-                found = (int) i;
-            }
-        }
-
-        return found;
+        return shown;
     }
-
-    // The pointer says the handle a press takes moves sideways, and that handle lights up.
-    void mouseMove (const juce::MouseEvent& e) override { hover (findTarget (e.position)); }
-    void mouseExit (const juce::MouseEvent&) override { hover (-1); }
 
     // The press takes the nearest handle and changes nothing; the drag moves it from its value set by hand as far as the
     // pointer goes (graph::HandleDrag).
     void mouseDown (const juce::MouseEvent& e) override
     {
-        dragged = e.mods.isPopupMenu() ? -1 : findTarget (e.position);
-
-        if (dragged >= 0)
+        if (const auto* handle = drag.findAt (e.position); handle != nullptr && ! e.mods.isPopupMenu())
         {
-            drag.take ({ &handles[(size_t) dragged] });
-            pressedX = getHandleX (handleFields[(size_t) dragged]);
+            pressedX = getHandleX (handleFields[(size_t) handle->id]);
+            drag.take (*handle);
         }
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        const auto dragged = drag.getDragged().value_or (-1);
+
         if (dragged < 0 || ! drag.isTaken())
             return;
 
@@ -744,12 +735,7 @@ public:
         show (shownPad); // its handles where it is now, for the next press too
     }
 
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        drag.end();
-        dragged = -1;
-        hover (getLocalBounds().toFloat().contains (e.position) ? findTarget (e.position) : -1);
-    }
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
 
 private:
     DrumSamplerEditor& editor;
@@ -763,22 +749,9 @@ private:
     std::array<ParameterHandle, DrumSampler::fieldsPerPad> others; // by field: reverse, tune and fine
     graph::HandleDrag drag { *this };                              // after the handles it moves
     std::array<float, handleFields.size() + 2> drawn {};
-    int dragged = -1, hovered = -1; // the handle dragged, and the one a press under the pointer takes, by their places in handleFields
-    float pressedX = 0.0f;          // where the handle dragged was as the press took it
+    float pressedX = 0.0f; // where the handle dragged was as the press took it
 
     juce::Rectangle<float> getArea() const { return getLocalBounds().toFloat().reduced (2.0f); }
-
-    void hover (int handle)
-    {
-        setMouseCursor (handle >= 0 ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
-        setDescription (handle >= 0 ? describeHandle (handleFields[(size_t) handle]) : soundHint);
-
-        if (handle != hovered)
-        {
-            hovered = handle;
-            repaint();
-        }
-    }
 
     float getValue (Field field) const
     {

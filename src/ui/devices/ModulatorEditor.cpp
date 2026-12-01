@@ -193,7 +193,7 @@ struct ModulatorEditor::Steps : public juce::Component
     void mouseDown (const juce::MouseEvent& e) override
     {
         gesture = std::make_unique<SongGesture> (context, "Change Steps");
-        drag.take ({}); // for Escape, which takes the gesture back
+        drag.take (std::vector<ParameterHandle*>()); // for Escape, which takes the gesture back
         setAt (e.position);
     }
 
@@ -249,12 +249,13 @@ struct ModulatorEditor::Breakpoints : public juce::Component
 
         drag.onCancelled = [this]
         {
-            dragged.reset();
             refresh();
             repaint();
         };
 
         count = getModulatorParameter (context, modulator, "numActivePoints");
+        drag.makeHandles = [this] { return makeHandles(); };
+        drag.handlesMoved = [this] { return getShape() != placed; };
     }
 
     static constexpr int maxPoints = 4;
@@ -269,9 +270,11 @@ struct ModulatorEditor::Breakpoints : public juce::Component
         } kind = point;
 
         int index = 0;
-
-        bool operator== (const Target&) const = default;
     };
+
+    // A target as a handle, by its id, and back.
+    static int getID (Target target) { return 2 * target.index + (target.kind == Target::bend ? 1 : 0); }
+    static Target getTarget (int handleID) { return { handleID % 2 == 1 ? Target::bend : Target::point, handleID / 2 }; }
 
     int getCount() const { return juce::jlimit (1, maxPoints, juce::roundToInt (count.getBaseValue())); }
     float getTime (int i) const { return i == 0 ? 0.0f : juce::jlimit (0.0f, 1.0f, times[(size_t) i].getBaseValue()); }
@@ -304,17 +307,30 @@ struct ModulatorEditor::Breakpoints : public juce::Component
     // How the curve of the line ending at point i changes to bend it up: lower for a rising line, higher for a falling one.
     float getUpward (int i) const { return getLevel (i) >= getLevel (i - 1) ? -1.0f : 1.0f; }
 
+    // What it draws: its count of points, and each point's level, time and curve, as set by hand.
+    using Shape = std::array<float, 1 + 3 * (maxPoints + 1)>;
+
+    Shape getShape() const
+    {
+        Shape now {};
+        now[0] = count.getBaseValue();
+
+        for (int i = 0; i <= maxPoints; ++i)
+        {
+            now[(size_t) (1 + 3 * i)] = getLevel (i);
+            now[(size_t) (2 + 3 * i)] = getTime (i);
+            now[(size_t) (3 + 3 * i)] = i > 0 ? getCurve (i) : 0.0f;
+        }
+
+        return now;
+    }
+
     // Repainted when what it draws moved.
     void refresh()
     {
-        std::vector<float> now { count.getBaseValue() };
-
-        for (int i = 0; i <= maxPoints; ++i)
-            now.insert (now.end(), { getLevel (i), getTime (i), i > 0 ? getCurve (i) : 0.0f });
-
-        if (now != shown)
+        if (const auto now = getShape(); now != shown)
         {
-            shown = std::move (now);
+            shown = now;
             repaint();
         }
     }
@@ -351,7 +367,7 @@ struct ModulatorEditor::Breakpoints : public juce::Component
     // A point filled, a line's handle hollow; larger under the pointer and while dragged.
     void paintHandle (juce::Graphics& g, const Palette& p, Target target, juce::Point<float> at) const
     {
-        const auto radius = target == hovered || target == dragged ? GraphTint::handleRadius * 1.5f : GraphTint::handleRadius;
+        const auto radius = drag.isLit (getID (target)) ? GraphTint::handleRadius * 1.5f : GraphTint::handleRadius;
         const auto dot = juce::Rectangle<float> (2.0f * radius, 2.0f * radius).withCentre (at);
         g.setColour (p.surfaceRaised);
         g.fillEllipse (dot.expanded (1.0f));
@@ -363,30 +379,44 @@ struct ModulatorEditor::Breakpoints : public juce::Component
             g.drawEllipse (dot.reduced (GraphTint::handleOutline / 2.0f), GraphTint::handleOutline);
     }
 
-    // The point or handle nearest the pointer, if one is near enough to take.
-    std::optional<Target> findTarget (juce::Point<float> position) const
+    // The point or handle nearest the pointer, if one is near enough to take (of two as near, the later: a line's handle over
+    // the point before it). Each is a thing the picture drags itself, with no double-click or menu of the graph's grammar. The
+    // start and the lines' handles move up and down only, which the pointer shows; the others both ways.
+    std::vector<graph::Handle> makeHandles()
     {
-        std::optional<Target> nearest;
-        auto nearestDistance = GraphTint::grabDistance;
-
-        const auto consider = [&] (Target target, juce::Point<float> at)
-        {
-            if (const auto distance = at.getDistanceFrom (position); distance <= nearestDistance)
-            {
-                nearest = target;
-                nearestDistance = distance;
-            }
-        };
+        placed = getShape();
+        std::vector<graph::Handle> handles;
+        handles.reserve ((size_t) (2 * maxPoints + 1));
 
         for (int i = 0; i <= getCount(); ++i)
         {
-            consider ({ Target::point, i }, getPointPosition (i));
+            handles.push_back ({ .id = getID ({ Target::point, i }),
+                                 .at = getPointPosition (i),
+                                 .reach = GraphTint::grabDistance,
+                                 .cursor = i == 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::DraggingHandCursor,
+                                 .revertsOnDoubleClick = false });
 
             if (i > 0)
-                consider ({ Target::bend, i }, getBendPosition (i));
+                handles.push_back ({ .id = getID ({ Target::bend, i }),
+                                     .at = getBendPosition (i),
+                                     .reach = GraphTint::grabDistance,
+                                     .cursor = juce::MouseCursor::UpDownResizeCursor,
+                                     .revertsOnDoubleClick = false });
         }
 
-        return nearest;
+        return handles;
+    }
+
+    std::optional<Target> findTarget (juce::Point<float> position) const
+    {
+        const auto* handle = drag.findAt (position);
+        return handle != nullptr ? std::optional<Target> (getTarget (handle->id)) : std::nullopt;
+    }
+
+    std::optional<Target> getDragged() const
+    {
+        const auto id = drag.getDragged();
+        return id.has_value() ? std::optional<Target> (getTarget (*id)) : std::nullopt;
     }
 
     // The line under a place across the picture, by the point it ends at; 0 past the last point, where the level holds.
@@ -399,27 +429,6 @@ struct ModulatorEditor::Breakpoints : public juce::Component
         return 0;
     }
 
-    void setHovered (std::optional<Target> target)
-    {
-        if (target == hovered)
-            return;
-
-        hovered = target;
-
-        // The start and the lines' handles move up and down only.
-        if (! target.has_value())
-            setMouseCursor (juce::MouseCursor::NormalCursor);
-        else if (target->kind == Target::bend || target->index == 0)
-            setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
-        else
-            setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-
-        repaint();
-    }
-
-    void mouseMove (const juce::MouseEvent& e) override { setHovered (findTarget (e.position)); }
-    void mouseExit (const juce::MouseEvent&) override { setHovered ({}); }
-
     void mouseDown (const juce::MouseEvent& e) override
     {
         const auto target = findTarget (e.position);
@@ -427,19 +436,20 @@ struct ModulatorEditor::Breakpoints : public juce::Component
         if (! target.has_value() || e.mods.isPopupMenu())
             return;
 
-        dragged = target;
         const auto i = (size_t) target->index;
 
         // Each from its value set by hand (graph::HandleDrag); a point's level first, whose gesture holds the step, which the
         // time's joins (the start has none).
         if (target->kind == Target::bend)
-            drag.take ({ &curves[i] });
+            drag.take ({ &curves[i] }, getID (*target));
         else
-            drag.take ({ &levels[i], &times[i] });
+            drag.take ({ &levels[i], &times[i] }, getID (*target));
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        const auto dragged = getDragged();
+
         if (! dragged.has_value() || ! drag.isTaken())
             return;
 
@@ -467,16 +477,7 @@ struct ModulatorEditor::Breakpoints : public juce::Component
         refresh();
     }
 
-    void mouseUp (const juce::MouseEvent&) override
-    {
-        drag.end();
-
-        if (dragged.has_value())
-        {
-            dragged.reset();
-            repaint();
-        }
-    }
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
 
     // Straight again: the line under the pointer, or whose handle it is on. A double-click on a point itself does
     // nothing.
@@ -499,8 +500,7 @@ struct ModulatorEditor::Breakpoints : public juce::Component
     std::array<ParameterHandle, maxPoints + 1> levels, times, curves; // the start's time and curve stay empty: it has none
     ParameterHandle count;
     graph::HandleDrag drag { *this }; // after the handles it moves
-    std::vector<float> shown;
-    std::optional<Target> hovered, dragged;
+    Shape shown {}, placed {};        // what it drew last, and what its handles were placed by
 };
 
 //==============================================================================

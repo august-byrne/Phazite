@@ -8,6 +8,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace phazite::ui
@@ -141,16 +142,7 @@ public:
             repaint();
         };
 
-        // The medium and its pitch: the wow, the wheel turning its rate; the band: its nearer end.
-        drag.findHandle = [this] (juce::Point<float> at)
-        {
-            const auto target = findTarget (at);
-
-            if (target == wowTarget)
-                return graph::Handle ({ &wow }, at, &rate);
-
-            return graph::Handle ({ &parameters[(size_t) target] }, at);
-        };
+        drag.makeHandles = [this] { return makeHandles(); };
 
         // What came before the editor opened isn't shown.
         if (auto* age = device.getProcessor<Age>())
@@ -278,13 +270,13 @@ public:
             return;
 
         // Each from its value set by hand, the press changing nothing (graph::HandleDrag).
-        const auto target = findTarget (e.position);
-        draggingBand = target != wowTarget;
+        const auto* handle = drag.findAt (e.position);
 
-        if (draggingBand)
-            draggedCut = target;
+        if (handle == nullptr)
+            return;
 
-        drag.take ({ draggingBand ? &parameters[(size_t) draggedCut] : &wow });
+        draggingBand = handle->id != wowTarget;
+        drag.take (*handle);
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
@@ -309,17 +301,11 @@ public:
         repaint();
     }
 
-    void mouseUp (const juce::MouseEvent& e) override
+    void mouseUp (const juce::MouseEvent&) override
     {
         drag.end();
         draggingBand = false;
-        hover (getLocalBounds().toFloat().contains (e.position) ? findTarget (e.position) : nothing);
     }
-
-    // Over the medium and its pitch, the pointer moves up and down and the medium lights up; over the band, it moves sideways
-    // and the band's nearer end, which a press takes, lights up.
-    void mouseMove (const juce::MouseEvent& e) override { hover (findTarget (e.position)); }
-    void mouseExit (const juce::MouseEvent&) override { hover (nothing); }
 
     juce::String getTooltip() override { return drag.getTooltip(); }
 
@@ -327,7 +313,7 @@ public:
     // with Shift); over the band, it goes on to what is around the picture.
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& details) override
     {
-        if (const auto handle = drag.getHandleAt (e.position); ! handle.has_value() || handle->wheel == nullptr)
+        if (const auto* handle = drag.findAt (e.position); handle == nullptr || handle->wheel == nullptr)
         {
             drag.passWheelOn (e, details);
             return;
@@ -369,44 +355,58 @@ private:
     int readingsTaken = 0, specksMade = 0;
     float shownTurn = 0.0f, shownPitch = 0.0f, lit = 0.0f, broken = 0.0f;
     bool draggingBand = false;
-    int draggedCut = Age::lowCut;
-    int hovered = nothing; // what a press under the pointer takes, lit: the wow or one of the band's ends
+    std::array<float, 2> placedCuts {}; // the band's ends its handles were placed at
     DrawnNumbers drawn;
 
-    void readValues() { ui::readValues (parameters, values); }
+    // The values as they play; where the band's ends moved, their handles with them.
+    void readValues()
+    {
+        ui::readValues (parameters, values);
 
-    // Its title and its hint for the medium it draws.
+        if (const std::array cuts { values[Age::lowCut], values[Age::highCut] }; cuts != placedCuts)
+            drag.handlesChanged();
+    }
+
+    // Its title and its hint for the medium it draws, and what the hint bar says of what a press takes.
     void showMedium()
     {
         setTitle (showsTape() ? "Tape" : "Record");
-        setDescription (describe (hovered, showsTape()));
+        drag.handlesChanged();
+        drag.describeElsewhere (describe (nothing, showsTape()));
     }
 
     graph::FrequencyAxis getBandAxis() const { return { getBandArea().toFloat() }; }
 
-    // In the band, its nearer end, by its parameter; elsewhere, the wow.
-    int findTarget (juce::Point<float> position) const
+    // In the band, its nearer end, by its parameter (of two as near, the low cut); elsewhere, the medium and its pitch: the wow,
+    // the wheel turning its rate. The pointer moves up and down over the medium and its pitch, which light up; sideways over the
+    // band, whose nearer end lights up.
+    std::vector<graph::Handle> makeHandles()
     {
-        if (! getBandArea().toFloat().contains (position))
-            return wowTarget;
-
+        placedCuts = { values[Age::lowCut], values[Age::highCut] };
+        const auto tape = showsTape();
         const auto axis = getBandAxis();
-        const auto lowX = axis.xFor (values[Age::lowCut]), highX = axis.xFor (values[Age::highCut]);
-        return std::abs (position.x - lowX) <= std::abs (position.x - highX) ? Age::lowCut : Age::highCut;
-    }
+        std::vector<graph::Handle> handles;
+        handles.reserve (3);
+        handles.push_back ({ .id = wowTarget,
+                             .parameters = { &wow },
+                             .wheel = &rate,
+                             .shape = graph::Handle::Shape::area,
+                             .fieldAtPointer = true,
+                             .cursor = juce::MouseCursor::UpDownResizeCursor,
+                             .about = [tape] { return describe (wowTarget, tape); } });
 
-    void hover (int target)
-    {
-        setMouseCursor (target == wowTarget ? juce::MouseCursor::UpDownResizeCursor
-                        : target == nothing ? juce::MouseCursor::NormalCursor
-                                            : juce::MouseCursor::LeftRightResizeCursor);
-        setDescription (describe (target, showsTape()));
+        for (const auto cut : { Age::highCut, Age::lowCut })
+            handles.push_back ({ .id = cut,
+                                 .parameters = { &parameters[(size_t) cut] },
+                                 .shape = graph::Handle::Shape::verticalLine,
+                                 .at = { axis.xFor (values[(size_t) cut]), 0.0f },
+                                 .within = getBandArea().toFloat(),
+                                 .rank = 1,
+                                 .fieldAtPointer = true,
+                                 .cursor = juce::MouseCursor::LeftRightResizeCursor,
+                                 .about = [cut, tape] { return describe (cut, tape); } });
 
-        if (target != hovered)
-        {
-            hovered = target;
-            repaint();
-        }
+        return handles;
     }
 
     // The pitch's scale, either way from the middle: a little more than the wow and the flutter reach, 5 cents at least.
@@ -507,7 +507,7 @@ private:
         g.fillEllipse (circle (centre, spindleRadius));
 
         // Ringed while a drag would change its wow.
-        if (hovered == wowTarget)
+        if (drag.isLit (wowTarget))
             paintLitRing (g, p, centre, radius);
 
         // The crackles' specks, turning away with the record and fading.
@@ -595,7 +595,7 @@ private:
                         .withCentre (head.translated (0.0f, 0.5f * (headHeight + GraphTint::curveWidth))));
 
         // Ringed while a drag would change its wow.
-        if (hovered == wowTarget)
+        if (drag.isLit (wowTarget))
         {
             paintLitRing (g, p, reels.left, reels.radius);
             paintLitRing (g, p, reels.right, reels.radius);
@@ -654,7 +654,7 @@ private:
             g.setColour (bandTint);
             g.fillRoundedRectangle (end, 2.0f);
 
-            if (cut == hovered)
+            if (drag.isLit (cut))
                 paintLitRing (g, p, end, 2.0f);
         }
 

@@ -60,7 +60,13 @@ public:
         drag.onCancelled = [this] { repaint(); };
 
         // One handle, all of it: the drive.
-        drag.findHandle = [this] (juce::Point<float> at) { return graph::Handle ({ &drive }, at); };
+        drag.makeHandles = [this]
+        {
+            return std::vector<graph::Handle> { { .parameters = { &drive },
+                                                  .shape = graph::Handle::Shape::area,
+                                                  .fieldAtPointer = true,
+                                                  .cursor = juce::MouseCursor::UpDownResizeCursor } };
+        };
     }
 
     ~CurveView() override
@@ -90,8 +96,8 @@ public:
     // A drag up or down turns the drive from where it is set by hand, as one undo step (graph::HandleDrag).
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (! e.mods.isPopupMenu())
-            drag.take ({ &drive });
+        if (const auto* handle = drag.findAt (e.position); handle != nullptr && ! e.mods.isPopupMenu())
+            drag.take (*handle);
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
@@ -107,32 +113,17 @@ public:
     void mouseUp (const juce::MouseEvent&) override { drag.end(); }
     juce::String getTooltip() override { return drag.getTooltip(); }
 
-    // Under the pointer, what a drag bends lights up: the whole curve.
-    void mouseEnter (const juce::MouseEvent&) override { setHovered (true); }
-    void mouseMove (const juce::MouseEvent&) override { setHovered (true); }
-    void mouseExit (const juce::MouseEvent&) override { setHovered (false); }
-
 private:
     DeviceHandle device;
     ParameterHandle drive, shape, colour;
     graph::HandleDrag drag { *this }; // after the handle it moves
     float reach = 0.0f;
-    bool hovered = false;
     std::vector<float> inputs, outputs; // the newest samples, oldest first
     std::vector<float> lefts, rights;   // pulled from the taps
     DrawnNumbers drawn;
 
     Saturator::Shape getShape() const { return (Saturator::Shape) juce::roundToInt (shape.getValue()); }
     float getDriveGain() const { return juce::Decibels::decibelsToGain (drive.getValue()); }
-
-    void setHovered (bool isHovered)
-    {
-        if (isHovered != hovered)
-        {
-            hovered = isHovered;
-            repaint();
-        }
-    }
 
     // Takes a tap's newest samples into a store of the last ones, both channels averaged.
     void pull (devices::StereoTap& tap, std::vector<float>& store)
@@ -204,7 +195,7 @@ private:
         // reaches.
         constexpr float extent = 1.0f;
         const auto driveGain = getDriveGain();
-        g.setColour (hovered || drive.isInGesture() ? tint : tint.withAlpha (GraphTint::partOff));
+        g.setColour (drag.getLit().has_value() || drive.isInGesture() ? tint : tint.withAlpha (GraphTint::partOff));
         const auto curve = makeShape (getShape(), drive.getValue(), colour.getValue(), inner, extent);
         g.strokePath (curve, juce::PathStrokeType (GraphTint::curveWidth));
 
@@ -419,11 +410,20 @@ public:
             repaint();
         };
 
-        // The nearer edge, anywhere on it.
-        drag.findHandle = [this] (juce::Point<float> at)
+        // The nearer edge, anywhere on it; of two as near, From.
+        drag.makeHandles = [this]
         {
-            const auto edge = findEdge (at);
-            return graph::Handle ({ &parameters[(size_t) edge] }, { getEdgeX (edge == Saturator::bandHigh), at.y });
+            std::vector<graph::Handle> edges;
+            edges.reserve (2);
+
+            for (const auto edge : { Saturator::bandHigh, Saturator::bandLow })
+                edges.push_back ({ .id = edge,
+                                   .parameters = { &parameters[(size_t) edge] },
+                                   .shape = graph::Handle::Shape::verticalLine,
+                                   .at = { getEdgeX (edge == Saturator::bandHigh), 0.0f },
+                                   .cursor = juce::MouseCursor::LeftRightResizeCursor });
+
+            return edges;
         };
     }
 
@@ -468,7 +468,7 @@ public:
             g.setColour (tint);
             g.fillRoundedRectangle (end, cornerRadius);
 
-            if (hovered == (high ? Saturator::bandHigh : Saturator::bandLow))
+            if (drag.isLit (high ? Saturator::bandHigh : Saturator::bandLow))
                 paintLitRing (g, p, end, cornerRadius);
         }
 
@@ -484,11 +484,16 @@ public:
 
         // The edge pressed alone: taking the other too would begin its gesture, which on a track in Touch punches it in while
         // the song plays, though it may never move. Of the other, its value as the press finds it.
-        dragged = findEdge (e.position);
+        const auto* handle = drag.findAt (e.position);
+
+        if (handle == nullptr)
+            return;
+
+        dragged = handle->id;
         const auto other = dragged == Saturator::bandLow ? Saturator::bandHigh : Saturator::bandLow;
         otherAtPress = parameters[(size_t) other].getBaseValue();
         pushed = false;
-        drag.take ({ &parameters[(size_t) dragged] });
+        drag.take (*handle);
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
@@ -542,19 +547,11 @@ public:
         repaint();
     }
 
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        drag.end();
-        hover (getLocalBounds().toFloat().contains (e.position) ? findEdge (e.position) : nothing);
-    }
-
-    // Over the picture, the pointer that moves sideways, and the nearer edge lit, which a press takes.
-    void mouseMove (const juce::MouseEvent& e) override { hover (findEdge (e.position)); }
-    void mouseExit (const juce::MouseEvent&) override { hover (nothing); }
+    // Over the picture, the pointer that moves sideways, and the nearer edge lit, which a press takes (the drag's).
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
     juce::String getTooltip() override { return drag.getTooltip(); }
 
 private:
-    static constexpr int nothing = -1;
     static constexpr float edgeWidth = 4.0f;
     static constexpr const char* about = "The spectrum of what comes in, pale, and of what goes out, with the band lit between From "
                                          "and To: only the band goes into the curve. Drag either edge sideways.";
@@ -568,27 +565,17 @@ private:
     float otherAtPress = 0.0f; // the other edge's value as the press found it
     bool pushed = false;       // From has pushed To in this drag, to pushedTo
     float pushedTo = 0.0f;
-    int hovered = nothing;
     DrawnNumbers drawn;
 
-    void readValues() { ui::readValues (parameters, values); }
-
-    // The edge nearer the pointer, by its parameter.
-    int findEdge (juce::Point<float> position) const
+    // The values as they play; where the band's edges moved, its handles with them.
+    void readValues()
     {
-        return std::abs (position.x - getEdgeX (false)) <= std::abs (position.x - getEdgeX (true)) ? Saturator::bandLow
-                                                                                                   : Saturator::bandHigh;
-    }
+        const auto was = Saturator::getBand (values);
+        ui::readValues (parameters, values);
 
-    void hover (int edge)
-    {
-        setMouseCursor (edge == nothing ? juce::MouseCursor::NormalCursor : juce::MouseCursor::LeftRightResizeCursor);
-
-        if (edge != hovered)
-        {
-            hovered = edge;
-            repaint();
-        }
+        if (const auto now = Saturator::getBand (values);
+            ! juce::exactlyEqual (now.from, was.from) || ! juce::exactlyEqual (now.to, was.to))
+            drag.handlesChanged();
     }
 
     // Shown again: the spectra of the sound now, not of what played while nobody looked.

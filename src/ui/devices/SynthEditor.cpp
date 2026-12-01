@@ -93,6 +93,15 @@ public:
         setTooltip ("Drag right or up to move through the table, left or down to go back; drop a sound on it to make that the table");
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
         drag.onCancelled = [this] { repaint(); };
+
+        // All of it: the position, by a drag alone (no double-click or menu of the grammar's, which its knob has). Under the
+        // pointer, what a drag moves lights up: the frame it plays.
+        drag.makeHandles = []
+        {
+            return std::vector<graph::Handle> {
+                { .shape = graph::Handle::Shape::area, .cursor = juce::MouseCursor::DraggingHandCursor, .revertsOnDoubleClick = false }
+            };
+        };
     }
 
     void setTable (std::shared_ptr<const devices::Wavetable> newTable, const juce::String& name)
@@ -187,7 +196,7 @@ public:
         {
             const auto wave = makePath (getPlayedWave(), getFrameBox (std::clamp (played, 0.0f, 1.0f)));
 
-            if (hovered || drag.isTaken())
+            if (drag.getLit().has_value())
             {
                 g.setColour (palette.text.withAlpha (alpha));
                 g.strokePath (wave, juce::PathStrokeType (WavetableTint::playedWidth + 2.0f * GraphTint::litGap,
@@ -208,8 +217,8 @@ public:
     // From the position set by hand, not where its modulation plays it now (graph::HandleDrag).
     void mouseDown (const juce::MouseEvent& e) override
     {
-        if (! e.mods.isPopupMenu())
-            drag.take ({ &position });
+        if (const auto* handle = drag.findAt (e.position); handle != nullptr && ! e.mods.isPopupMenu())
+            drag.take ({ &position }, handle->id);
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
@@ -221,16 +230,7 @@ public:
         drag.set (0, std::clamp (drag.getStart (0) + moved, 0.0f, 1.0f));
     }
 
-    void mouseUp (const juce::MouseEvent&) override
-    {
-        drag.end();
-        repaint();
-    }
-
-    // Under the pointer, what a drag moves lights up: the frame it plays.
-    void mouseEnter (const juce::MouseEvent&) override { setHovered (true); }
-    void mouseMove (const juce::MouseEvent&) override { setHovered (true); }
-    void mouseExit (const juce::MouseEvent&) override { setHovered (false); }
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
 
     // From the browser: a sound file.
     bool isInterestedInDragSource (const SourceDetails& details) override { return getDraggedFile (details.description).has_value(); }
@@ -266,7 +266,7 @@ private:
     float played = 0.0f;
     Synth::Warp warp = Synth::Warp::none;
     float warpAmount = 0.0f;
-    bool on = true, dropping = false, hovered = false;
+    bool on = true, dropping = false;
 
     // A frame's wave drawn at a place in its cycle, from 0 to 1: its nearest sample.
     static float readDrawn (std::span<const float> samples, float along)
@@ -297,15 +297,6 @@ private:
     {
         dropping = now;
         repaint();
-    }
-
-    void setHovered (bool isHovered)
-    {
-        if (isHovered != hovered)
-        {
-            hovered = isHovered;
-            repaint();
-        }
     }
 
     // Where a frame is drawn: the first at the front, at the bottom left, and the last at the back, at the top right.

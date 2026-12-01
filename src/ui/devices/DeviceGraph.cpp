@@ -482,6 +482,73 @@ namespace
     }
 } // namespace
 
+std::optional<float> Handle::getDistance (juce::Point<float> place) const
+{
+    if (within.has_value() && ! within->contains (place))
+        return std::nullopt;
+
+    auto distance = 0.0f;
+
+    switch (shape)
+    {
+        case Shape::point:
+            distance = place.getDistanceFrom (at);
+            break;
+
+        case Shape::verticalLine:
+            distance = std::abs (place.x - at.x);
+            break;
+
+        case Shape::horizontalLine:
+            distance = std::abs (place.y - at.y);
+            break;
+
+        case Shape::area:
+            if (place.x < across.getStart() || place.x > across.getEnd() || place.y < up.getStart() || place.y > up.getEnd())
+                return std::nullopt;
+
+            break;
+    }
+
+    if (distance > reach)
+        return std::nullopt;
+
+    return distance;
+}
+
+int findHandleIn (const std::vector<Handle>& handles, juce::Point<float> place)
+{
+    auto found = -1, foundRank = 0;
+    auto nearest = 0.0f;
+
+    for (int i = 0; i < (int) handles.size(); ++i)
+    {
+        const auto& handle = handles[(size_t) i];
+
+        if (const auto distance = handle.getDistance (place))
+        {
+            if (found < 0 || handle.rank > foundRank || (handle.rank == foundRank && *distance <= nearest))
+            {
+                found = i;
+                foundRank = handle.rank;
+                nearest = *distance;
+            }
+        }
+    }
+
+    return found;
+}
+
+float justAfter (float value)
+{
+    return std::nextafter (value, std::numeric_limits<float>::max());
+}
+
+float justBefore (float value)
+{
+    return std::nextafter (value, std::numeric_limits<float>::lowest());
+}
+
 juce::String describe (const std::vector<ParameterHandle*>& parameters)
 {
     std::vector<const ParameterHandle*> shown;
@@ -526,12 +593,14 @@ HandleDrag::HandleDrag (juce::Component& g)
 
     // After the graph, which takes its presses and drags first: the double-click, the right-click and the pointer's place.
     graph.addMouseListener (this, false);
+    graph.addComponentListener (this);
     getDrags().push_back (this);
 }
 
 HandleDrag::~HandleDrag()
 {
     std::erase (getDrags(), this);
+    graph.removeComponentListener (this);
     graph.removeMouseListener (this);
 
     valueField = nullptr; // a field left open goes without setting what it says
@@ -568,13 +637,135 @@ juce::Point<float> HandleDrag::getMoved (const juce::MouseEvent& e)
     return movedSoFar;
 }
 
+const std::vector<Handle>& HandleDrag::getHandles() const
+{
+    if (makeHandles == nullptr)
+        return declared;
+
+    if (! stale && handlesMoved != nullptr && handlesMoved())
+        stale = true;
+
+    if (! stale)
+        return declared;
+
+    // The handle lit stays the one it was, found again by its id: what is under the pointer now is found as the pointer moves
+    // (findUnderPointer()), not here, which a paint may reach.
+    stale = false;
+    const auto hoveredID = getID (hovered);
+    declared = makeHandles();
+    const auto* kept = hoveredID.has_value() ? findByID (*hoveredID) : nullptr;
+    hovered = kept != nullptr ? (int) (kept - declared.data()) : -1;
+    named = held && ! taken && pointer.has_value() ? findHandleIn (declared, *pointer) : hovered;
+    return declared;
+}
+
+std::optional<int> HandleDrag::getID (int index) const
+{
+    return juce::isPositiveAndBelow (index, (int) declared.size()) ? std::optional<int> (declared[(size_t) index].id) : std::nullopt;
+}
+
+const Handle* HandleDrag::findByID (int handleID) const
+{
+    for (const auto& handle : declared)
+        if (handle.id == handleID)
+            return &handle;
+
+    return nullptr;
+}
+
+const Handle* HandleDrag::findAt (juce::Point<float> position) const
+{
+    const auto& all = getHandles();
+    const auto found = findHandleIn (all, position);
+    return found >= 0 ? &all[(size_t) found] : nullptr;
+}
+
 std::optional<Handle> HandleDrag::getHandleAt (juce::Point<float> position) const
 {
-    return findHandle != nullptr ? findHandle (position) : std::nullopt;
+    const auto* found = findAt (position);
+
+    if (found == nullptr)
+        return std::nullopt;
+
+    auto handle = *found;
+
+    if (handle.fieldAtPointer)
+        handle.at = position;
+    else if (handle.shape == Handle::Shape::verticalLine)
+        handle.at.y = position.y;
+    else if (handle.shape == Handle::Shape::horizontalLine)
+        handle.at.x = position.x;
+
+    return handle;
+}
+
+std::optional<int> HandleDrag::getHovered() const
+{
+    return getID (hovered);
+}
+
+std::optional<int> HandleDrag::getLit() const
+{
+    return dragged.has_value() ? dragged : getHovered();
+}
+
+const Handle* HandleDrag::getLitHandle() const
+{
+    if (dragged.has_value())
+        return findByID (*dragged);
+
+    return juce::isPositiveAndBelow (hovered, (int) declared.size()) ? &declared[(size_t) hovered] : nullptr;
+}
+
+void HandleDrag::handlesChanged()
+{
+    stale = true;
+
+    // Under a still pointer, what is under it now; with the pointer elsewhere, or a button held, the handles wait to be asked for.
+    if (pointer.has_value() && ! held && ! taken)
+        findUnderPointer();
+}
+
+void HandleDrag::describeElsewhere (const juce::String& words)
+{
+    elsewhere = words;
+    const auto* handle = juce::isPositiveAndBelow (hovered, (int) declared.size()) ? &declared[(size_t) hovered] : nullptr;
+    graph.setDescription (handle != nullptr && handle->about != nullptr ? handle->about() : words);
+}
+
+void HandleDrag::findUnderPointer() const
+{
+    if (makeHandles == nullptr)
+        return;
+
+    const auto& all = getHandles();
+    hover (pointer.has_value() ? findHandleIn (all, *pointer) : -1);
+}
+
+void HandleDrag::hover (int index) const
+{
+    const auto wasID = getID (hovered);
+    const auto* handle = juce::isPositiveAndBelow (index, (int) declared.size()) ? &declared[(size_t) index] : nullptr;
+    hovered = named = handle != nullptr ? index : -1;
+
+    // The pointer at each move, so that it is never one left from before; and the graph's words for what is under it.
+    graph.setMouseCursor (handle != nullptr ? handle->cursor : cursorElsewhere);
+
+    if (elsewhere.has_value())
+        if (const auto words = handle == nullptr          ? *elsewhere
+                               : handle->about != nullptr ? handle->about()
+                                                          : juce::String();
+            words != graph.getDescription())
+            graph.setDescription (words);
+
+    if (getID (hovered) != wasID)
+        graph.repaint();
 }
 
 void HandleDrag::changed()
 {
+    stale = true;
+
     if (onCancelled != nullptr)
         onCancelled();
 
@@ -716,19 +907,22 @@ juce::String HandleDrag::getReadout() const
     if (taken)
         return describe (handles);
 
-    if (! pointer.has_value())
-        return {};
-
-    const auto handle = getHandleAt (*pointer);
-    return handle.has_value() ? describe (getShown (*handle)) : juce::String();
+    return juce::isPositiveAndBelow (named, (int) declared.size()) ? describe (getShown (declared[(size_t) named])) : juce::String();
 }
 
 juce::String HandleDrag::getTooltip() const
 {
-    const auto handle = pointer.has_value() ? getHandleAt (*pointer) : std::nullopt;
+    // Asked for as the pointer rests (the tooltip's window asks, not a paint): what is under it now.
+    if (pointer.has_value() && ! held && ! taken)
+        findUnderPointer();
 
-    if (! handle.has_value())
+    const auto* handle = getLitHandle();
+
+    if (handle == nullptr)
         return {};
+
+    if (handle->tooltip != nullptr)
+        return handle->tooltip();
 
     juce::StringArray names;
 
@@ -762,39 +956,36 @@ juce::String HandleDrag::getTooltip() const
 void HandleDrag::pointAt (std::optional<juce::Point<float>> position)
 {
     pointer = position;
-
-    // The readout follows the pointer from handle to handle.
-    if (findHandle == nullptr)
-        return;
-
-    if (auto readout = getReadout(); readout != shownReadout)
-    {
-        shownReadout = std::move (readout);
-        graph.repaint();
-    }
+    findUnderPointer();
 }
 
 void HandleDrag::mouseEnter (const juce::MouseEvent& e)
 {
-    pointAt (e.position);
+    if (! held)
+        pointAt (e.position);
 }
 
 void HandleDrag::mouseMove (const juce::MouseEvent& e)
 {
-    pointAt (e.position);
+    if (! held)
+        pointAt (e.position);
 }
 
 void HandleDrag::mouseExit (const juce::MouseEvent&)
 {
-    pointAt (std::nullopt);
+    if (held)
+        pointer.reset();
+    else
+        pointAt (std::nullopt);
 }
 
 void HandleDrag::mouseDown (const juce::MouseEvent& e)
 {
     movedFromPress = false;
     pointAt (e.position);
+    held = true;
 
-    if (! e.mods.isPopupMenu() || findHandle == nullptr)
+    if (! e.mods.isPopupMenu() || makeHandles == nullptr)
         return;
 
     // A right-click never acts as a left click: what a graph took for it goes back, and its menu shows.
@@ -807,11 +998,24 @@ void HandleDrag::mouseDown (const juce::MouseEvent& e)
 
 void HandleDrag::mouseDrag (const juce::MouseEvent& e)
 {
-    pointAt (e.position);
+    // While a button is held, what is lit, the pointer's cursor and the graph's words stay as the press left them. A drag that
+    // took nothing names in the readout what it is over, as the pointer goes.
+    pointer = e.position;
+
+    if (taken || makeHandles == nullptr)
+        return;
+
+    const auto was = getID (named); // before the handles may be made again, which finds it anew
+    const auto& all = getHandles();
+    named = findHandleIn (all, e.position);
+
+    if (getID (named) != was)
+        graph.repaint();
 }
 
 void HandleDrag::mouseUp (const juce::MouseEvent& e)
 {
+    held = false;
     pointAt (graph.getLocalBounds().toFloat().contains (e.position) ? std::optional (e.position) : std::nullopt);
 }
 
@@ -820,8 +1024,14 @@ void HandleDrag::mouseDoubleClick (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
         return;
 
-    if (const auto handle = getHandleAt (e.position); handle.has_value() && handle->revertsOnDoubleClick)
+    if (const auto* handle = findAt (e.position); handle != nullptr && handle->revertsOnDoubleClick)
         revert (getReverted (*handle));
+}
+
+void HandleDrag::componentMovedOrResized (juce::Component&, bool, bool wasResized)
+{
+    if (wasResized)
+        handlesChanged();
 }
 
 void HandleDrag::listen (bool shouldListen)
@@ -837,7 +1047,12 @@ void HandleDrag::listen (bool shouldListen)
         window->addKeyListener (this);
 }
 
-void HandleDrag::take (std::vector<ParameterHandle*> taking)
+void HandleDrag::take (const Handle& handle)
+{
+    take (handle.parameters, handle.id);
+}
+
+void HandleDrag::take (std::vector<ParameterHandle*> taking, std::optional<int> handleID)
 {
     end(); // a drag that never let go (a press while another was held) keeps what it did
     movedFromPress = false;
@@ -859,6 +1074,13 @@ void HandleDrag::take (std::vector<ParameterHandle*> taking)
 
     taken = true;
     listen (true);
+
+    // Lit while it is dragged, wherever the pointer goes.
+    if (handleID.has_value())
+    {
+        dragged = handleID;
+        graph.repaint();
+    }
 }
 
 float HandleDrag::getStart (size_t handle) const
@@ -890,6 +1112,15 @@ void HandleDrag::letGo()
     handles.clear();
     taken = false;
     listen (false);
+
+    // What it moved has moved the handles; and the one it dragged is no longer lit for it.
+    stale = true;
+
+    if (dragged.has_value())
+    {
+        dragged.reset();
+        graph.repaint();
+    }
 }
 
 void HandleDrag::end()
@@ -920,6 +1151,12 @@ bool HandleDrag::cancel()
     if (onCancelled != nullptr)
         onCancelled();
 
+    // What is under the pointer is lit at once, the handle taken back no longer; nothing while the pointer is off the graph (a
+    // drag goes anywhere), as when the mouse goes up there.
+    if (pointer.has_value() && ! graph.getLocalBounds().toFloat().contains (*pointer))
+        pointer.reset();
+
+    findUnderPointer();
     return true;
 }
 

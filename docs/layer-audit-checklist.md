@@ -266,9 +266,9 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
     Where: about 50 near-identical lines each in `SynthEditor.cpp` (near 548), `FmEditor.cpp` (near 1577) and `SamplerEditor.cpp` (near 880), and the "copy every parameter value" loop again in `CompressorEditor.cpp` (near 197) and `MultibandEditor.cpp` (near 1260). Done when: `SynthParts` builds the three parts for all three editors, and one function reads a device's values.
 
-- [ ] **M.** A graph's hit-testing, hover and readout live with its drag.
+- [x] **M.** A graph's hit-testing, hover and readout live with its drag.
 
-    Where: `graph::HandleDrag` in `DeviceGraph.h` (near 203 to 323) already gives 19 graphs one drag grammar and offers a readout and tooltip; each graph still writes its own `findTarget`, hover state and `describe` (for one, `MultibandEditor.cpp` near 531 and 795). Why: centralising the drag fixed known bugs 116, 117 and 140; this is the same step for what is left. Done when: a graph declares its handles (points, edges, bands) and the shared code finds, lights and describes them.
+    Where: `graph::HandleDrag` in `DeviceGraph.h` (near 203 to 323) already gives 19 graphs one drag grammar and offers a readout and tooltip; each graph still writes its own `findTarget`, hover state and `describe` (for one, `MultibandEditor.cpp` near 531 and 795). Why: centralising the drag fixed known bugs 116, 117 and 140; this is the same step for what is left. Done when: a graph declares its handles (points, edges, bands) and the shared code finds, lights and describes them. Done (2026-12-01) for 18 of the 19 graphs; the step sequencer keeps its own code, as it is drawn freehand (a drag sets every step it passes) and has no handle to find.
 
 ### 8b. ui/mixer (7,900 lines)
 

@@ -2038,3 +2038,239 @@ TEST_CASE ("A right-click on an EQ band's dot shows its menu at the pointer, not
     mouse.release();
     phazite::test::dispatchPendingMessages();
 }
+
+namespace
+{
+using phazite::ui::graph::Handle;
+
+// A graph of the tests' own, which declares its handles as every graph does and takes the one pressed, counting the times its
+// handles were made.
+struct ToyGraph : public juce::Component
+{
+    ToyGraph()
+    {
+        setSize (200, 100);
+        drag.describeElsewhere ("Empty space");
+        drag.makeHandles = [this]
+        {
+            ++made;
+            return handles;
+        };
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (const auto* handle = drag.findAt (e.position))
+            drag.take (*handle);
+    }
+
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
+
+    std::optional<int> idAt (juce::Point<float> at) const
+    {
+        const auto* handle = drag.findAt (at);
+        return handle != nullptr ? std::optional<int> (handle->id) : std::nullopt;
+    }
+
+    std::vector<Handle> handles;
+    int made = 0;
+    phazite::ui::graph::HandleDrag drag { *this };
+};
+} // namespace
+
+TEST_CASE ("A graph's declared handles: of those within reach the highest rank, then the nearest, then the later; an edge against a "
+           "point; and empty space")
+{
+    ToyGraph graph;
+    using Shape = Handle::Shape;
+    graph.handles = {
+        { .id = 1, .shape = Shape::area, .across = { 100.0f, 200.0f } },
+        { .id = 2, .shape = Shape::verticalLine, .at = { 40.0f, 0.0f }, .reach = 8.0f, .within = juce::Rectangle<float> (200.0f, 50.0f) },
+        { .id = 3, .at = { 44.0f, 20.0f }, .reach = 8.0f },
+        { .id = 4, .at = { 150.0f, 50.0f }, .reach = 10.0f, .rank = 1 },
+        { .id = 5, .at = { 150.0f, 50.0f }, .reach = 10.0f, .rank = 1 },
+        { .id = 6, .at = { 156.0f, 50.0f }, .reach = 4.0f, .rank = 1 }
+    };
+
+    // An edge and a point: the nearer, and of the two as near, the later in the list; the edge only within its area.
+    CHECK (graph.idAt ({ 41.0f, 20.0f }) == 2);
+    CHECK (graph.idAt ({ 44.0f, 20.0f }) == 3);
+    CHECK (graph.idAt ({ 42.0f, 20.0f }) == 3);
+    CHECK (graph.idAt ({ 41.0f, 60.0f }) == std::nullopt);
+    CHECK (graph.idAt ({ 49.0f, 20.0f }) == 3); // out of the edge's reach, in the point's
+    CHECK (graph.idAt ({ 34.0f, 20.0f }) == 2); // in the edge's reach, out of the point's
+
+    // Over the area, a handle of a higher rank within reach takes the press, however near the area is; of two as near and as
+    // high, the later; and the nearer of two as high.
+    CHECK (graph.idAt ({ 150.0f, 50.0f }) == 5);
+    CHECK (graph.idAt ({ 155.0f, 50.0f }) == 6);
+    CHECK (graph.idAt ({ 120.0f, 90.0f }) == 1);
+
+    // Empty space: nothing to take, read, or say.
+    CHECK (graph.idAt ({ 60.0f, 90.0f }) == std::nullopt);
+    CHECK_FALSE (graph.drag.getHandleAt ({ 60.0f, 90.0f }).has_value());
+
+    // Where a value is typed in: a point's place, and on a line where the pointer is along it.
+    CHECK (graph.drag.getHandleAt ({ 44.0f, 22.0f })->at.roundToInt() == juce::Point<int> (44, 20));
+    CHECK (graph.drag.getHandleAt ({ 41.0f, 10.0f })->at.roundToInt() == juce::Point<int> (40, 10));
+
+    // The same through the list alone.
+    CHECK (phazite::ui::graph::findHandleIn (graph.handles, { 42.0f, 20.0f }) == 2);
+    CHECK (phazite::ui::graph::findHandleIn (graph.handles, { 60.0f, 90.0f }) == -1);
+}
+
+TEST_CASE ("A graph's drag lights the handle under the pointer and the one it drags wherever the pointer goes, sets the pointer's "
+           "cursor and words, and makes the handles again only as the graph changes")
+{
+    ToyGraph graph;
+    graph.handles = { { .id = 7,
+                        .at = { 50.0f, 50.0f },
+                        .reach = 8.0f,
+                        .cursor = juce::MouseCursor::UpDownResizeCursor,
+                        .about = [] { return juce::String ("Point 7"); } } };
+    TestWindow window (graph, 200, 100);
+    Mouse mouse (graph);
+    window.takeRepaintedArea();
+
+    // Over it: lit, with its cursor and its words, and repainted.
+    mouse.moveTo ({ 52, 50 });
+    CHECK (graph.drag.getLit() == 7);
+    CHECK (graph.drag.getHovered() == 7);
+    CHECK (graph.getMouseCursor() == juce::MouseCursor (juce::MouseCursor::UpDownResizeCursor));
+    CHECK (graph.getDescription() == juce::String ("Point 7"));
+    CHECK_FALSE (window.takeRepaintedArea().isEmpty());
+
+    // Moving over it: nothing repainted, and the handles not made again.
+    mouse.moveTo ({ 51, 49 });
+    mouse.moveTo ({ 50, 51 });
+    CHECK (window.takeRepaintedArea().isEmpty());
+    CHECK (graph.made == 1);
+
+    // Off it: as it was.
+    mouse.moveTo ({ 150, 80 });
+    CHECK (graph.drag.getLit() == std::nullopt);
+    CHECK (graph.getMouseCursor() == juce::MouseCursor (juce::MouseCursor::NormalCursor));
+    CHECK (graph.getDescription() == juce::String ("Empty space"));
+    CHECK_FALSE (window.takeRepaintedArea().isEmpty());
+
+    // Dragged, lit wherever the pointer goes, until the mouse goes up away from it.
+    mouse.press ({ 50, 50 });
+    mouse.dragTo ({ 150, 80 });
+    CHECK (graph.drag.getDragged() == 7);
+    CHECK (graph.drag.getLit() == 7);
+    mouse.release();
+    CHECK (graph.drag.getLit() == std::nullopt);
+
+    // A press that took nothing, dragged over it: nothing lit and the pointer as it was, while the button is held; let go
+    // there, it lights at once.
+    mouse.press ({ 150, 80 });
+    mouse.dragTo ({ 50, 50 });
+    CHECK (graph.drag.getLit() == std::nullopt);
+    CHECK (graph.getMouseCursor() == juce::MouseCursor (juce::MouseCursor::NormalCursor));
+    CHECK (graph.getDescription() == juce::String ("Empty space"));
+    mouse.release();
+    CHECK (graph.drag.getLit() == 7);
+
+    // Escape in the middle of a drag: what is under the pointer lit at once, the handle taken back no longer.
+    mouse.pause();
+    mouse.press ({ 50, 50 });
+    mouse.dragTo ({ 150, 80 });
+    window.pressKey (escape);
+    CHECK (graph.drag.getLit() == std::nullopt);
+    mouse.release();
+
+    // The graph's values moved it under the pointer: made again, and lit, without the pointer moving.
+    const auto made = graph.made;
+    graph.handles.front().at = { 150.0f, 80.0f };
+    graph.drag.handlesChanged();
+    CHECK (graph.drag.getLit() == 7);
+    CHECK (graph.made == made + 1);
+
+    // Its size changed: made again.
+    graph.setSize (180, 100);
+    CHECK (graph.drag.findAt ({ 150.0f, 80.0f }) != nullptr);
+    CHECK (graph.made == made + 2);
+}
+
+TEST_CASE ("A graph's handle names what its wheel turns now: Motion's chorus, its Sync switched since the pointer was last over it")
+{
+    using phazite::devices::Motion;
+    TestSong song;
+    const auto motion = song.addEffect (song.firstTrack, Motion::typeID);
+    phazite::ui::MotionEditor editor (phazite::getDeviceHandle (song.context, motion));
+    TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& tab = editor.getModeTabs()->getTab ((int) Motion::Mode::chorus);
+    Mouse (tab).click (tab.getLocalBounds().getCentre());
+    REQUIRE (editor.getShownMode() == (int) Motion::Mode::chorus);
+    auto& picture = editor.getPicture();
+    auto& drag = dragOf (picture);
+    Mouse mouse (picture);
+    const auto dot = editor.getDotPosition().roundToInt();
+
+    // Free: the wheel turns the rate.
+    mouse.moveTo (dot);
+    CHECK (drag.getTooltip().endsWith ("Wheel: Rate"));
+    Mouse (tab).moveTo (tab.getLocalBounds().getCentre());
+
+    // In time: its note value, in the tooltip and in the menu, back over the picture.
+    phazite::getParameter (song.context, { motion, "sync" }).setValue (1.0f);
+    mouse.moveTo (dot);
+    CHECK (drag.getTooltip().endsWith ("Wheel: Division"));
+    const auto headers = getHeaders (drag.getMenuAt (dot.toFloat()));
+    CHECK (headers.contains ("Division"));
+    CHECK_FALSE (headers.contains ("Rate"));
+}
+
+TEST_CASE ("A graph's declared handles: an area's edges left out where it says so, and within as juce::Rectangle has it, its right "
+           "and bottom edges out")
+{
+    using phazite::ui::graph::justAfter;
+    using phazite::ui::graph::justBefore;
+    ToyGraph graph;
+    graph.handles = { { .id = 1, .shape = Handle::Shape::area, .across = { justAfter (50.0f), justBefore (100.0f) } },
+                      { .id = 2,
+                        .shape = Handle::Shape::verticalLine,
+                        .at = { 150.0f, 0.0f },
+                        .reach = 100.0f,
+                        .within = juce::Rectangle<float> (120.0f, 20.0f, 60.0f, 40.0f) } };
+
+    // Past its edges, not on them.
+    CHECK (graph.idAt ({ 50.0f, 50.0f }) == std::nullopt);
+    CHECK (graph.idAt ({ 51.0f, 50.0f }) == 1);
+    CHECK (graph.idAt ({ 99.0f, 50.0f }) == 1);
+    CHECK (graph.idAt ({ 100.0f, 50.0f }) == std::nullopt);
+
+    // Its left and top edges in, its right and bottom out.
+    CHECK (graph.idAt ({ 120.0f, 40.0f }) == 2);
+    CHECK (graph.idAt ({ 150.0f, 20.0f }) == 2);
+    CHECK (graph.idAt ({ 180.0f, 40.0f }) == std::nullopt);
+    CHECK (graph.idAt ({ 150.0f, 60.0f }) == std::nullopt);
+}
+
+TEST_CASE ("A graph's drag after Escape with the pointer off the graph lights nothing; and a press that took nothing repaints as "
+           "the handle its readout names changes, though the handles were made again on the way")
+{
+    ToyGraph graph;
+    graph.handles = { { .id = 9, .shape = Handle::Shape::area } }; // all of the graph
+    TestWindow window (graph, 200, 100);
+    Mouse mouse (graph);
+
+    // Escape off the graph: nothing lit, though the handle reaches everywhere.
+    mouse.press ({ 20, 20 });
+    mouse.dragTo ({ 250, 50 });
+    window.pressKey (escape);
+    CHECK (graph.drag.getLit() == std::nullopt);
+    mouse.release();
+    mouse.pause();
+
+    // A press on nothing; the handles made again while it is held, a point coming under the pointer's way.
+    graph.handles = { { .id = 1, .at = { 100.0f, 50.0f }, .reach = 8.0f } };
+    graph.drag.handlesChanged();
+    mouse.press ({ 150, 80 });
+    graph.handles.front().at = { 120.0f, 50.0f };
+    graph.drag.handlesChanged();
+    window.takeRepaintedArea();
+    mouse.dragTo ({ 120, 50 });
+    CHECK_FALSE (window.takeRepaintedArea().isEmpty());
+    mouse.release();
+}

@@ -381,6 +381,7 @@ void CompressorEditor::shownAgain()
 void CompressorEditor::refresh()
 {
     ui::readValues (parameters, values);
+    curvePart->curve.valuesRead();
 
     characters->refresh();
 

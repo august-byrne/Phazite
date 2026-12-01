@@ -156,11 +156,64 @@ DynamicsCurve::DynamicsCurve (const DeviceHandle& handle, const std::vector<floa
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
 
-    drag.onCancelled = [this]
+    drag.onCancelled = [this] { edited(); };
+    drag.makeHandles = [this] { return makeHandles(); };
+}
+
+void DynamicsCurve::valuesRead()
+{
+    const auto curve = std::span (values).subspan ((size_t) first, curves::parameterCount);
+
+    if (! std::equal (curve.begin(), curve.end(), placed.begin(), placed.end()))
+        drag.handlesChanged();
+}
+
+// Its points and the handles in the middle of its lines, each a thing it drags itself (no double-click or menu of the graph's
+// grammar): the nearest within reach, of two as near the later (a line's handle over its point). None while frozen. The pointer
+// shows which way each moves: a point both ways, but the ends of the curve only up and down, as a handle bends its line; and
+// its tooltip, which the hint bar shows, says what it does.
+std::vector<graph::Handle> DynamicsCurve::makeHandles()
+{
+    const auto curve = std::span (values).subspan ((size_t) first, curves::parameterCount);
+    placed.assign (curve.begin(), curve.end());
+    std::vector<graph::Handle> handles;
+    handles.reserve ((size_t) (2 * getCount()));
+
+    if (frozen)
+        return handles;
+
+    for (int i = 0; i < getCount(); ++i)
     {
-        dragged.reset();
-        edited();
-    };
+        const auto isEnd = i == 0 || i == getCount() - 1;
+        handles.push_back ({ .id = getID ({ true, i }),
+                             .at = getPointPosition (i),
+                             .reach = GraphTint::grabDistance,
+                             .cursor = isEnd ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::DraggingHandCursor,
+                             .tooltip = [this, i] { return describeGesture ({ true, i }); },
+                             .revertsOnDoubleClick = false });
+
+        if (const auto handle = getTensionPosition (i))
+            handles.push_back ({ .id = getID ({ false, i }),
+                                 .at = *handle,
+                                 .reach = GraphTint::grabDistance,
+                                 .cursor = juce::MouseCursor::UpDownResizeCursor,
+                                 .tooltip = [this, i] { return describeGesture ({ false, i }); },
+                                 .revertsOnDoubleClick = false });
+    }
+
+    return handles;
+}
+
+std::optional<DynamicsCurve::Target> DynamicsCurve::getHovered() const
+{
+    const auto id = drag.getHovered();
+    return id.has_value() ? std::optional<Target> (getTarget (*id)) : std::nullopt;
+}
+
+std::optional<DynamicsCurve::Target> DynamicsCurve::getDragged() const
+{
+    const auto id = drag.getDragged();
+    return id.has_value() ? std::optional<Target> (getTarget (*id)) : std::nullopt;
 }
 
 DynamicsCurve::~DynamicsCurve()
@@ -215,10 +268,10 @@ juce::String DynamicsCurve::describeRatio (int point) const
 
 std::optional<int> DynamicsCurve::getShownPoint() const
 {
-    if (dragged.has_value())
+    if (const auto dragged = getDragged())
         return dragged->point ? std::optional<int> (dragged->index) : std::nullopt;
 
-    if (hovered.has_value() && hovered->point)
+    if (const auto hovered = getHovered(); hovered.has_value() && hovered->point)
         return hovered->index;
 
     if (chosen >= 0 && chosen < getCount() && hasKeyboardFocus (true))
@@ -478,7 +531,7 @@ void DynamicsCurve::setCurve (int firstParameter, std::optional<juce::Colour> ne
     refusal = {};
     first = firstParameter;
     colour = newColour;
-    hovered.reset();
+    drag.handlesChanged();
     repaint();
 }
 
@@ -495,19 +548,20 @@ float DynamicsCurve::getHeardX() const
 void DynamicsCurve::setFrozen (bool shouldBeFrozen)
 {
     frozen = shouldBeFrozen;
-    hovered.reset();
-    showCursorFor (hovered);
+    drag.handlesChanged();
     repaint();
 }
 
 juce::String DynamicsCurve::getTooltip()
 {
-    if (! hovered.has_value() || hovered->index >= getCount())
-        return {};
+    return drag.getTooltip();
+}
 
-    const auto i = hovered->index;
+juce::String DynamicsCurve::describeGesture (Target target) const
+{
+    const auto i = target.index;
 
-    if (! hovered->point)
+    if (! target.point)
         return "The line before point " + juce::String (i + 1)
                + ": drag up or down to bend it (Ctrl in fine steps), or right-click it to straighten it";
 
@@ -521,15 +575,6 @@ juce::String DynamicsCurve::getTooltip()
     return "Point " + juce::String (i + 1) + " (" + levels
            + "): drag it (Shift keeps it level, Ctrl where it is across); right-click for its line's shape, to type its "
              "levels or to delete it, or Alt-click to delete it";
-}
-
-void DynamicsCurve::showCursorFor (const std::optional<Target>& target)
-{
-    // A point moves both ways, but the ends of the curve only up and down, as a handle bends its line.
-    const auto isEnd = target.has_value() && target->point && (target->index == 0 || target->index == getCount() - 1);
-    setMouseCursor (! target.has_value()       ? juce::MouseCursor::NormalCursor
-                    : target->point && ! isEnd ? juce::MouseCursor::DraggingHandCursor
-                                               : juce::MouseCursor::UpDownResizeCursor);
 }
 
 juce::Rectangle<float> DynamicsCurve::getArea() const
@@ -609,6 +654,7 @@ void DynamicsCurve::edited()
     if (onEdit != nullptr)
         onEdit();
 
+    valuesRead();
     repaint();
 }
 
@@ -817,9 +863,9 @@ void DynamicsCurve::paintHandle (juce::Graphics& g, const Palette& p, juce::Colo
 
     // Under the pointer, dragged, or chosen from the keyboard, lit as the other graphs' handles are: ringed in the text colour
     // from its edge out.
-    const auto isChosen = target.point && target.index == chosen && ! dragged.has_value() && hasKeyboardFocus (true);
+    const auto isChosen = target.point && target.index == chosen && ! drag.getDragged().has_value() && hasKeyboardFocus (true);
 
-    if (target == (dragged.has_value() ? dragged : hovered) || isChosen)
+    if (drag.isLit (getID (target)) || isChosen)
     {
         g.setColour (p.text);
         g.drawEllipse (dot.expanded (GraphTint::litGap), GraphTint::litWidth);
@@ -829,56 +875,16 @@ void DynamicsCurve::paintHandle (juce::Graphics& g, const Palette& p, juce::Colo
 //==============================================================================
 std::optional<DynamicsCurve::Target> DynamicsCurve::findTarget (juce::Point<float> position) const
 {
-    std::optional<Target> nearest;
-    auto nearestDistance = GraphTint::grabDistance;
-
-    const auto consider = [&] (Target target, juce::Point<float> at)
-    {
-        if (const auto distance = at.getDistanceFrom (position); distance <= nearestDistance)
-        {
-            nearest = target;
-            nearestDistance = distance;
-        }
-    };
-
-    for (int i = 0; i < getCount(); ++i)
-    {
-        consider ({ true, i }, getPointPosition (i));
-
-        if (const auto handle = getTensionPosition (i))
-            consider ({ false, i }, *handle);
-    }
-
-    return nearest;
+    const auto* handle = drag.findAt (position);
+    return handle != nullptr ? std::optional<Target> (getTarget (handle->id)) : std::nullopt;
 }
 
-void DynamicsCurve::mouseMove (const juce::MouseEvent& e)
+void DynamicsCurve::mouseMove (const juce::MouseEvent&)
 {
-    // The pointer at each move, so that it is never one left from before (on entering away from a handle, say).
-    const auto target = frozen ? std::optional<Target>() : findTarget (e.position);
-    showCursorFor (target);
-
     // A refusal shows until the next edit or move of the pointer.
     if (refusal.isNotEmpty())
     {
         refusal = {};
-        repaint();
-    }
-
-    if (target != hovered)
-    {
-        hovered = target;
-        repaint();
-    }
-}
-
-void DynamicsCurve::mouseExit (const juce::MouseEvent&)
-{
-    setMouseCursor (juce::MouseCursor::NormalCursor);
-
-    if (hovered.has_value())
-    {
-        hovered.reset();
         repaint();
     }
 }
@@ -917,25 +923,25 @@ void DynamicsCurve::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    dragged = target;
-
     // Each from its value set by hand, the press changing nothing (graph::HandleDrag): a point's place across, whose gesture
     // holds the step, and up; or its line's tension.
     if (target->point)
     {
         firstDragged = getParameterOf (device, getParameter (target->index, curves::pointX), "Move Point");
         secondDragged = getParameterOf (device, getParameter (target->index, curves::pointY));
-        drag.take ({ &firstDragged, &secondDragged });
+        drag.take ({ &firstDragged, &secondDragged }, getID (*target));
     }
     else
     {
         firstDragged = getParameterOf (device, getParameter (target->index, curves::pointTension), "Bend Line");
-        drag.take ({ &firstDragged });
+        drag.take ({ &firstDragged }, getID (*target));
     }
 }
 
 void DynamicsCurve::mouseDrag (const juce::MouseEvent& e)
 {
+    const auto dragged = getDragged();
+
     if (! dragged.has_value() || ! drag.isTaken())
         return;
 
@@ -986,12 +992,6 @@ void DynamicsCurve::mouseDrag (const juce::MouseEvent& e)
 void DynamicsCurve::mouseUp (const juce::MouseEvent&)
 {
     drag.end();
-
-    if (dragged.has_value())
-    {
-        dragged.reset();
-        repaint();
-    }
 }
 
 void DynamicsCurve::showPointMenu (int point, juce::Point<int> at)

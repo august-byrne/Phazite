@@ -192,7 +192,9 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   for a burst of it, as a knob's wheel is (below); a press on the picture ends that step, and the wheel turns nothing
   during a drag.
 - **A graph's gestures are a knob's** (roadmap step S6.9), the same in every picture, built once in `graph::HandleDrag`
-  (`src/ui/devices/DeviceGraph.h`), which each picture tells where its handles are and what each moves:
+  (`src/ui/devices/DeviceGraph.h`), to which each picture declares its handles (what each moves, where it is, how near the
+  pointer must be, which wins where they overlap, what the pointer shows over it), and which finds, lights and describes
+  the one under the pointer:
   1. **A drag** on a handle moves its parameters, as one undo step, which Escape takes back. A picture with one handle
      (the Filter's dot, Motion's, the instruments' filter pictures, the Saturator's curve, Stereo's fan, the Vocoder's
      bands, an LFO's wave) is dragged from anywhere on it, relative to where the handle is: a press beside the dot

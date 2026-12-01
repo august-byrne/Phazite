@@ -68,21 +68,15 @@ public:
 
         drag.onCancelled = [this]
         {
-            dragged = -1;
             readValues();
             repaint();
         };
 
-        // The handle a press takes (findTarget()).
-        drag.findHandle = [this] (juce::Point<float> at) -> std::optional<graph::Handle>
-        {
-            const auto target = findTarget (at);
+        drag.describeElsewhere (about);
+        drag.makeHandles = [this] { return makeHandles(); };
 
-            if (target < 0)
-                return std::nullopt;
-
-            return graph::Handle ({ &parameters[(size_t) target] }, at);
-        };
+        // Its shapes worked out again since (a paint may find the sample rate changed): its handles where they have them now.
+        drag.handlesMoved = [this] { return shapesWorkedOut != placedShapes; };
     }
 
     ~Graph() override
@@ -97,7 +91,12 @@ public:
     {
         ui::readValues (parameters, values);
 
+        // The tail's shape worked out again for new values (or a new sample rate): its handles where the shape has them now.
+        const auto worked = shapesWorkedOut;
         getDecays();
+
+        if (shapesWorkedOut != worked)
+            drag.handlesChanged();
     }
 
     int getShapesWorkedOut() const noexcept { return shapesWorkedOut; }
@@ -257,7 +256,7 @@ public:
 
         // The edges that drag: the decay's end, the pre-delay's gap, the damping's corner, the low cut's floor and the high
         // cut's ceiling; the one a press takes, under the pointer or dragged, lit.
-        const auto lit = dragged >= 0 ? dragged : hovered;
+        const auto lit = drag.getLit().value_or (-1);
         const auto paintLine = [&] (int handle, bool across, float at)
         {
             const auto place = (float) juce::roundToInt (at), thickness = handle == lit ? GraphTint::litWidth : 1.0f;
@@ -321,51 +320,56 @@ public:
         return text;
     }
 
-    // The handle a press takes, by its parameter (-1 for none): the first within reach of the decay's end, the damping's
-    // corner, the pre-delay's gap, the low cut's floor and the high cut's ceiling; anywhere else in the tail, its length.
-    int findTarget (juce::Point<float> at) const
+    // The handles a press takes, by their parameters: within reach of the decay's end, the damping's corner, the pre-delay's
+    // gap, the low cut's floor and the high cut's ceiling, the first of them; anywhere else in the tail, its length. The pointer
+    // says which way each moves, and the hint bar what it does.
+    std::vector<graph::Handle> makeHandles()
     {
-        if (at.getDistanceFrom (getDecayHandle()) < grabDistance)
-            return Reverb::decay;
+        using Shape = graph::Handle::Shape;
+        constexpr auto sideways = juce::MouseCursor::LeftRightResizeCursor, upAndDown = juce::MouseCursor::UpDownResizeCursor;
+        const auto reach = graph::justBefore (grabDistance); // nearer than it
+        const auto handleOf = [this, reach] (int parameter, Shape shape, juce::Point<float> at, int rank, auto shownCursor)
+        {
+            return graph::Handle { .id = parameter,
+                                   .parameters = { &parameters[(size_t) parameter] },
+                                   .shape = shape,
+                                   .at = at,
+                                   .reach = reach,
+                                   .rank = rank,
+                                   .fieldAtPointer = true,
+                                   .cursor = shownCursor,
+                                   .about = [parameter] { return describe (parameter); } };
+        };
 
-        if (at.getDistanceFrom (getDampingHandle()) < grabDistance)
-            return Reverb::damping;
-
-        if (std::abs (at.x - getPredelayHandle().x) < grabDistance)
-            return Reverb::predelay;
-
-        if (std::abs (at.y - getLowCutY()) < grabDistance)
-            return Reverb::lowCut;
-
-        if (std::abs (at.y - getHighCutY()) < grabDistance)
-            return Reverb::highCut;
-
-        if (at.x > getPredelayHandle().x)
-            return Reverb::decay;
-
-        return -1;
+        const auto predelayX = getPredelayHandle().x; // the shapes worked out for the values and the sample rate now
+        placedShapes = shapesWorkedOut;
+        auto tail = handleOf (Reverb::decay, Shape::area, {}, 0, sideways);
+        tail.across = { graph::justAfter (predelayX), std::numeric_limits<float>::max() };
+        return { handleOf (Reverb::decay, Shape::point, getDecayHandle(), 5, sideways),
+                 handleOf (Reverb::damping, Shape::point, getDampingHandle(), 4, upAndDown),
+                 handleOf (Reverb::predelay, Shape::verticalLine, { predelayX, 0.0f }, 3, sideways),
+                 handleOf (Reverb::lowCut, Shape::horizontalLine, { 0.0f, getLowCutY() }, 2, upAndDown),
+                 handleOf (Reverb::highCut, Shape::horizontalLine, { 0.0f, getHighCutY() }, 1, upAndDown),
+                 tail };
     }
 
-    // The pointer says which way the handle a press takes moves, and the handle lights up.
-    void mouseMove (const juce::MouseEvent& e) override { hover (findTarget (e.position)); }
-    void mouseExit (const juce::MouseEvent&) override { hover (-1); }
     juce::String getTooltip() override { return drag.getTooltip(); }
 
     // A press takes the handle and changes nothing; the drag moves it from its value set by hand as far as the pointer goes
     // (graph::HandleDrag), so that a press near a line doesn't move it.
     void mouseDown (const juce::MouseEvent& e) override
     {
-        dragged = e.mods.isPopupMenu() ? -1 : findTarget (e.position);
-
-        if (dragged >= 0)
+        if (const auto* handle = drag.findAt (e.position); handle != nullptr && ! e.mods.isPopupMenu())
         {
-            drag.take ({ &parameters[(size_t) dragged] });
             dragStartSeconds = getShownSeconds(); // the scale stays as it was while dragging
+            drag.take (*handle);
         }
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        const auto dragged = drag.getDragged().value_or (-1);
+
         if (dragged < 0 || ! drag.isTaken())
             return;
 
@@ -385,12 +389,7 @@ public:
         repaint();
     }
 
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        drag.end();
-        dragged = -1;
-        hover (getLocalBounds().toFloat().contains (e.position) ? findTarget (e.position) : -1);
-    }
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
 
 private:
     DeviceHandle device;
@@ -398,26 +397,12 @@ private:
     graph::HandleDrag drag { *this };        // after the handles it moves
     std::vector<float> values;
     mutable int shapesWorkedOut = 0; // the times the decays were worked out again
+    int placedShapes = -1;           // and how many times as its handles were made
     graph::LevelHistory hits;        // what came in, a peak a tick, as a gain
-    int dragged = -1, hovered = -1;  // handles, by their parameters
     double dragStartSeconds = 1.0;
     mutable Decays decays;
     mutable std::int64_t lineUpdates = 0;
     DrawnNumbers drawn;
-
-    void hover (int handle)
-    {
-        setMouseCursor (handle == Reverb::decay || handle == Reverb::predelay ? juce::MouseCursor::LeftRightResizeCursor
-                        : handle >= 0                                         ? juce::MouseCursor::UpDownResizeCursor
-                                                                              : juce::MouseCursor::NormalCursor);
-        setDescription (describe (handle));
-
-        if (handle != hovered)
-        {
-            hovered = handle;
-            repaint();
-        }
-    }
 
     void tick() override
     {

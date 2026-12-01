@@ -92,21 +92,7 @@ public:
             refresh();
         };
 
-        // A marker, or the loop's band (its start and end), keeps every graph's grammar; a slice is a thing, which a double-click
-        // takes away (mouseDoubleClick()).
-        drag.findHandle = [this] (juce::Point<float> at) -> std::optional<graph::Handle>
-        {
-            const auto found = sound != nullptr ? findTarget (at) : Target {};
-
-            if (found.kind == Kind::marker)
-                return graph::Handle ({ &handles[(size_t) found.parameter] }, { getMarkerX (found.parameter), at.y });
-
-            if (found.kind == Kind::loopBand)
-                return graph::Handle ({ &handles[(size_t) Sampler::loopStart], &handles[(size_t) Sampler::loopEnd] }, at);
-
-            return std::nullopt;
-        };
-
+        drag.makeHandles = [this] { return makeHandles(); };
         refresh();
     }
 
@@ -200,6 +186,10 @@ public:
             slicesToClip.setVisible (getMode() == (int) Sampler::Mode::slice);
             repaint();
         }
+
+        // Its markers or its slices moved: their handles with them.
+        if (sound != placedSound || values != placedValues || slices.count != placedSlices.count || slices.bounds != placedSlices.bounds)
+            drag.handlesChanged();
     }
 
     void resized() override
@@ -320,24 +310,21 @@ public:
         if (sound == nullptr || e.mods.isPopupMenu())
             return;
 
-        target = findTarget (e.position);
+        const auto* handle = drag.findAt (e.position);
+        target = handle != nullptr ? getTarget (handle->id) : Target {};
 
         // A marker or the loop from where it is set by hand, the press changing nothing (graph::HandleDrag); a slice moves as
         // the drag ends. Escape takes either back.
         switch (target.kind)
         {
             case Kind::marker:
-                drag.take ({ &handles[(size_t) target.parameter] });
-                startValue = drag.getStart (0);
-                return;
-
             case Kind::loopBand:
-                drag.take ({ &handles[(size_t) Sampler::loopStart], &handles[(size_t) Sampler::loopEnd] });
+                drag.take (*handle);
                 startValue = drag.getStart (0);
                 return;
 
             case Kind::slice:
-                drag.take ({});
+                drag.take (*handle); // nothing, until the drag ends
                 startValue = draggedTo = sliceFraction (target.slice);
                 return;
 
@@ -437,21 +424,14 @@ public:
     // A double-click takes a slice away; on a marker or the loop it is the drag's (their defaults).
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
-        if (const auto found = findTarget (e.position); found.kind == Kind::slice && ! e.mods.isPopupMenu())
-            editor.getDevice().removeSlice (found.slice);
+        if (const auto* handle = drag.findAt (e.position); handle != nullptr && ! e.mods.isPopupMenu())
+            if (const auto found = getTarget (handle->id); found.kind == Kind::slice)
+                editor.getDevice().removeSlice (found.slice);
 
         refresh();
     }
 
     juce::String getTooltip() override { return drag.getTooltip(); }
-
-    void mouseMove (const juce::MouseEvent& e) override
-    {
-        const auto found = findTarget (e.position);
-        setMouseCursor (found.kind == Kind::marker || found.kind == Kind::slice ? juce::MouseCursor::LeftRightResizeCursor
-                        : found.kind == Kind::loopBand                          ? juce::MouseCursor::DraggingHandCursor
-                                                                                : juce::MouseCursor::NormalCursor);
-    }
 
     // From the browser: a sound file.
     bool isInterestedInDragSource (const SourceDetails& details) override { return getDraggedFile (details.description).has_value(); }
@@ -511,6 +491,9 @@ private:
     DrawnNumbers drawn;
     juce::TextButton slicesToClip;
     Target target;
+    const Sampler::Sound* placedSound = nullptr; // what its handles were made for: the sound,
+    std::vector<float> placedValues;             // the values,
+    Sampler::Slices placedSlices;                // and the slices
     float startValue = 0.0f, draggedTo = -1.0f;
     int auditioned = -1;
     bool dropping = false;
@@ -581,49 +564,88 @@ private:
         return found;
     }
 
-    Target findTarget (juce::Point<float> where) const
+    // What its handles are to the press, by their ids: a marker's its parameter's; the loop's band, the strip and each slice's
+    // below 0.
+    static constexpr int loopBandID = -1, stripID = -2, firstSliceID = -10;
+
+    static Target getTarget (int handleID)
     {
-        Target found;
+        if (handleID >= 0)
+            return { Kind::marker, handleID, -1 };
+
+        if (handleID == loopBandID)
+            return { Kind::loopBand, -1, -1 };
+
+        if (handleID == stripID)
+            return { Kind::strip, -1, -1 };
+
+        return { Kind::slice, -1, firstSliceID - handleID };
+    }
+
+    // A marker, or the loop's band (its start and end), keeps every graph's grammar; a slice is a thing, which a double-click
+    // takes away (mouseDoubleClick()), as is the strip under the drawing in Slice mode, where a click adds one. Within reach of
+    // a marker's or a slice's line, the nearest (of two as near, the later); else under the drawing in Slice mode, the strip;
+    // else the loop's band, in its top half. The pointer says which way a press there moves.
+    std::vector<graph::Handle> makeHandles()
+    {
+        placedSound = sound;
+        placedValues = values;
+        placedSlices = slices;
+        std::vector<graph::Handle> shown;
+        shown.reserve ((size_t) slices.count + 6);
 
         if (sound == nullptr)
-            return found;
+            return shown;
 
+        using Shape = graph::Handle::Shape;
         const auto area = getWaveArea();
         const auto playMode = getMode();
-
-        if (playMode == (int) Sampler::Mode::slice && where.y > area.getBottom())
-            found.kind = Kind::strip;
-
-        auto nearest = GraphTint::grabDistance * 0.5f;
-
-        const auto consider = [&] (float x, Kind kind, int parameter, int slice)
+        const auto lineOf = [] (int id, float x, std::vector<ParameterHandle*> moving)
         {
-            if (const auto distance = std::abs (where.x - x); distance <= nearest)
-            {
-                nearest = distance;
-                found = { kind, parameter, slice };
-            }
+            const auto isThing = moving.empty();
+            return graph::Handle { .id = id,
+                                   .parameters = std::move (moving),
+                                   .shape = Shape::verticalLine,
+                                   .at = { x, 0.0f },
+                                   .reach = GraphTint::grabDistance * 0.5f,
+                                   .rank = 1,
+                                   .cursor = juce::MouseCursor::LeftRightResizeCursor,
+                                   .revertsOnDoubleClick = ! isThing };
         };
 
         if (playMode == (int) Sampler::Mode::slice)
-            for (int i = 1; i < slices.count; ++i)
-                consider (xFor (sliceFraction (i)), Kind::slice, -1, i);
+        {
+            shown.push_back ({ .id = stripID,
+                               .shape = Shape::area,
+                               .up = { graph::justAfter (area.getBottom()), std::numeric_limits<float>::max() },
+                               .revertsOnDoubleClick = false });
 
-        consider (xFor (value (Sampler::start)), Kind::marker, Sampler::start, -1);
-        consider (xFor (value (Sampler::end)), Kind::marker, Sampler::end, -1);
+            for (int i = 1; i < slices.count; ++i)
+                shown.push_back (lineOf (firstSliceID - i, xFor (sliceFraction (i)), {}));
+        }
+
+        for (const auto marker : { Sampler::start, Sampler::end })
+            shown.push_back (lineOf (marker, getMarkerX (marker), { &handles[(size_t) marker] }));
 
         if (playMode == (int) Sampler::Mode::classic && value (Sampler::loopOn) > 0.5f)
         {
-            consider (xFor (value (Sampler::loopStart)), Kind::marker, Sampler::loopStart, -1);
-            consider (xFor (value (Sampler::loopEnd)), Kind::marker, Sampler::loopEnd, -1);
+            for (const auto marker : { Sampler::loopStart, Sampler::loopEnd })
+                shown.push_back (lineOf (marker, getMarkerX (marker), { &handles[(size_t) marker] }));
 
-            // The band itself, in its top half, where nothing nearer is.
-            if (found.kind == Kind::none && where.x > xFor (value (Sampler::loopStart)) && where.x < xFor (value (Sampler::loopEnd))
-                && where.y < area.getCentreY())
-                found.kind = Kind::loopBand;
+            // Between its markers, neither on them.
+            if (const auto from = graph::justAfter (getMarkerX (Sampler::loopStart)),
+                to = graph::justBefore (getMarkerX (Sampler::loopEnd));
+                from <= to)
+                shown.push_back ({ .id = loopBandID,
+                                   .parameters = { &handles[(size_t) Sampler::loopStart], &handles[(size_t) Sampler::loopEnd] },
+                                   .shape = Shape::area,
+                                   .across = { from, to },
+                                   .up = { std::numeric_limits<float>::lowest(), graph::justBefore (area.getCentreY()) },
+                                   .fieldAtPointer = true,
+                                   .cursor = juce::MouseCursor::DraggingHandCursor });
         }
 
-        return found;
+        return shown;
     }
 
     void paintMarker (juce::Graphics& g, juce::Colour colour, float x, juce::Rectangle<float> area, bool pointsRight) const
