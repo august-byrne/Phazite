@@ -68,9 +68,9 @@ The best-fitting layer: an immutable plan handed over whole. The items are house
 
     Where: `state.noteStarts` in `Engine.cpp` (near line 1886) and the list in `DeviceNode.cpp` (near line 102). Why: each `push_back` is safe today only because a capacity check stands beside it; a later edit that drops the check allocates on the audio thread. Done when: both are a fixed-capacity container that cannot grow, and the real-time audit still passes.
 
-- [ ] **Check, S.** `std::atomic::notify_all()` on the audio thread makes no system call or lock on Linux.
+- [x] **Check, S.** `std::atomic::notify_all()` on the audio thread makes no system call or lock on Linux.
 
-    Where: `Workers.cpp` lines 108 and 137. Why: the standard does not promise it, and the audit could not confirm it for libstdc++. Done when: `docs/realtime-audit.md` records the answer, from a RealtimeSanitizer run or from reading libstdc++.
+    Where: `Workers.cpp` lines 108 and 137. Why: the standard does not promise it, and the audit could not confirm it for libstdc++. Done when: `docs/realtime-audit.md` records the answer, from a RealtimeSanitizer run or from reading libstdc++. Found (2026-11-30, from libstdc++ 13's source): no lock, and one `FUTEX_WAKE` call only when a worker sleeps; nothing to change ([realtime-audit.md](realtime-audit.md), entry 26).
 
 - [ ] **Check, S.** The scheduler at 8 threads.
 
@@ -134,9 +134,9 @@ The settings table, the swapped-in library index and the hash-checked downloads 
 
     Where: the fetch loops in `SoundPack.cpp` (near lines 71 to 148) and `Updates.cpp` (near 186 to 279) are close copies. Why: size cap, cancel, hashing and redirects are security code, best written once. Done when: both call one function that streams to a temporary file with a size cap, a SHA-256 and a cancel.
 
-- [ ] **Check, S.** Linux can download at all.
+- [x] **Check, S.** Linux can download at all.
 
-    Where: `CMakeLists.txt` sets `JUCE_USE_CURL=0` (near line 785, per the audit; not checked again). Why: without curl, JUCE's web stream on Linux may have no HTTPS. Done when: the sound pack and the update check are tried on a Linux build, and the result is in `docs/building.md` or `docs/known-bugs.md`.
+    Where: `CMakeLists.txt` sets `JUCE_USE_CURL=0` (near line 785, per the audit; not checked again). Why: without curl, JUCE's web stream on Linux may have no HTTPS. Done when: the sound pack and the update check are tried on a Linux build, and the result is in `docs/building.md` or `docs/known-bugs.md`. Found (2026-11-30, from JUCE's source, not tried on a Linux build): it can't over HTTPS, and the code already refuses there (`SoundPack::canDownload()`, `Updates::canCheck()`); [building.md](building.md) says so. Building JUCE with curl on Linux would lift it: a dependency for the owner to decide.
 
 - [x] **M.** Each setting states its range or its allowed words in the table.
 

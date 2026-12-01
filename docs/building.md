@@ -194,7 +194,7 @@ cmake --build --preset linux-release
 build/linux-release/Phazite_artefacts/Release/Phazite
 ```
 
-The presets use the system GCC (Ubuntu 24.04: g++ 13) and need CMake 3.28 or newer. The Linux build finds Linux VST3 plug-ins only (in `~/.vst3`, `/usr/local/lib/vst3` and `/usr/lib/vst3`, plus any folder listed in `VST3_PATH`). To commit, also set up the git hooks as [CONTRIBUTING.md](../CONTRIBUTING.md#the-git-hooks) describes.
+The presets use the system GCC (Ubuntu 24.04: g++ 13) and need CMake 3.28 or newer. The Linux build finds Linux VST3 plug-ins only (in `~/.vst3`, `/usr/local/lib/vst3` and `/usr/lib/vst3`, plus any folder listed in `VST3_PATH`). It downloads nothing over HTTPS: Phazite builds JUCE without curl (`JUCE_USE_CURL=0`), and JUCE's own sockets on Linux have no TLS, so there the Phazite Sounds download opens the release's page in a browser and the update check doesn't run (`SoundPack::canDownload()`, `Updates::canCheck()`). To commit, also set up the git hooks as [CONTRIBUTING.md](../CONTRIBUTING.md#the-git-hooks) describes.
 
 | Preset | Build type | The app |
 |---|---|---|
