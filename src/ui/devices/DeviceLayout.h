@@ -32,6 +32,9 @@ struct TabLook
     TintedIcon* icon = nullptr; // at the pill's right end, inside the inset, the name beside it (the More tab's)
     float iconSize = 0.0f;      // the icon's square
     float iconTextInset = 0.0f; // where there is an icon: between the pill's ends and the icon and the name
+
+    // Its name's font, as paintTab() draws it and a tab measures its name by.
+    juce::Font getFont() const { return juce::Font (juce::FontOptions (textSize)); }
 };
 
 // A tab as the dock's tabs are drawn (LookAndFeel::drawTabButton()): a pill behind it while it is in front (toggled on) or
@@ -128,6 +131,9 @@ public:
 
     // What a part shows, or nullptr if there is no such part.
     juce::Component* getContent (int column, int part) const;
+
+    // What switches a part at its title (Part::titleSwitch), or nullptr.
+    juce::Component* getTitleSwitch (int column, int part) const;
 
     static constexpr int titleHeight = 18, sideTabWidth = 76, pageBarHeight = 22;
 

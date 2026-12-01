@@ -45,9 +45,9 @@ public:
     explicit CurveView (const DeviceHandle& d)
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
           device (d),
-          drive (device.getParameter (getInfo (Saturator::drive).id)),
-          shape (device.getParameter (getInfo (Saturator::shape).id)),
-          colour (device.getParameter (getInfo (Saturator::colour).id)),
+          drive (getParameterOf (device, Saturator::drive)),
+          shape (getParameterOf (device, Saturator::shape)),
+          colour (getParameterOf (device, Saturator::colour)),
           inputs ((size_t) scopeLength, 0.0f),
           outputs ((size_t) scopeLength, 0.0f),
           lefts ((size_t) scopeLength),
@@ -282,7 +282,7 @@ class SaturatorEditor::ShapeButtons : public juce::Component,
 public:
     explicit ShapeButtons (const DeviceHandle& device)
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
-          shape (device.getParameter (getInfo (Saturator::shape).id))
+          shape (getParameterOf (device, Saturator::shape))
     {
         setTitle ("Shape");
         const auto& choices = getInfo (Saturator::shape).choices;
@@ -409,11 +409,8 @@ public:
         setTitle ("Band");
         setDescription (about);
 
-        for (const auto& parameter : Saturator::info.parameters)
-        {
-            parameters.push_back (device.getParameter (parameter.id));
-            values.push_back (parameter.defaultValue);
-        }
+        parameters = getAllParameters (device, Saturator::info);
+        values = getDefaultValues (Saturator::info);
 
         readValues();
         drag.onCancelled = [this]
@@ -574,12 +571,7 @@ private:
     int hovered = nothing;
     DrawnNumbers drawn;
 
-    void readValues()
-    {
-        for (size_t i = 0; i < parameters.size(); ++i)
-            if (parameters[i].isValid())
-                values[i] = parameters[i].getValue();
-    }
+    void readValues() { ui::readValues (parameters, values); }
 
     // The edge nearer the pointer, by its parameter.
     int findEdge (juce::Point<float> position) const
@@ -685,19 +677,17 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
     display = &shown;
     auto& buttons = keep (std::make_unique<ShapeButtons> (device));
     shapes = &buttons;
-    addControl ("shape", buttons);
+    addControl (Saturator::shape, buttons);
 
-    const auto driveControl = makeControlsPart ("Drive", { "drive" }, 1, ParameterControls::Size::large);
-    const auto colour = makeControlsPart ("Colour", { "colour", "tone", "autoGain", "output" }, 4);
+    const auto driveControl = makeControlsPart ("Drive", { Saturator::drive }, 1, ParameterControls::Size::large);
+    const auto colour = makeControlsPart ("Colour", { Saturator::colour, Saturator::tone, Saturator::autoGain, Saturator::output }, 4);
     constexpr int displayWidth = 300;
 
     // The Band, switched at its title's right end, faint while it is off.
     auto& view = keep (std::make_unique<BandView> (device));
     bandView = &view;
-    auto& edges = makeControls ({ "bandLow", "bandHigh" }, 2);
+    auto& edges = makeControls ({ Saturator::bandLow, Saturator::bandHigh }, 2);
 
-    if (auto* to = dynamic_cast<juce::SettableTooltipClient*> (edges.findControl ("bandHigh")))
-        to->setTooltip (to->getTooltip() + ". It plays an octave above From at least, whatever it is set to");
     auto& part = keep (std::make_unique<BandPart> (view, edges));
     bandPart = &part;
     constexpr int pictureHeight = 90, pictureLeast = 48;
@@ -707,9 +697,9 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
                               .height = pictureHeight + Space::xs + part.getControlsHeight(),
                               .minimumHeight = pictureLeast + Space::xs + part.getControlsHeight(),
                               .grows = true };
-    band.titleSwitch = &makePartSwitch ("band", part);
+    band.titleSwitch = &makePartSwitch (Saturator::band, part);
 
-    const auto quality = makeControlsPart ("Quality", { "quality" }, 1);
+    const auto quality = makeControlsPart ("Quality", { Saturator::quality }, 1);
 
     const DeviceLayout::Part saturationPart { .title = "Saturation",
                                               .content = &shown,

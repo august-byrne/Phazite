@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the editors of Phazite's own devices share (docs/design.md, section 9): their parts in a DeviceLayout (columns of
 // titled parts that stack, or show one at a time under tabs, so that the editor is as wide at any height), the controls of
-// their parameters (ParameterControls), found by ID, and the device's colour (DeviceTint), which their knobs and graphs
+// their parameters (ParameterControls), named by the device's enum, and the device's colour (DeviceTint), which their knobs and graphs
 // take. A device's mix and its switch are its row's in the Devices view's column, not its editor's: a window of its own shows
 // the editor, and the row keeps them. What its sidechain listens to is its editor's to choose (SidechainMenus.h).
 #pragma once
@@ -29,8 +29,11 @@ public:
 
     const DeviceHandle& getDevice() const noexcept { return device; }
 
-    // A parameter's control (a Knob, a juce::ComboBox or a juce::ToggleButton), or nullptr.
-    juce::Component* findControl (std::string_view parameterID) const;
+    // A parameter's control, by the device's enum (a Knob, a juce::ComboBox or a juce::ToggleButton), or nullptr.
+    juce::Component* findControl (int parameter) const;
+
+    // The same, by the parameter's ID as projects save it: for tests, which name parameters so. Editors name them by the enum.
+    juce::Component* findControlForTests (std::string_view parameterID) const;
 
     // How its parts are laid out: its mode's, for a device with modes (setModes()).
     DeviceLayout& getLayout() const noexcept { return *layouts[(size_t) shownMode]; }
@@ -62,29 +65,26 @@ protected:
     DeviceHandle device;
 
     // Controls for some parameters, which the editor then places in a part.
-    ParameterControls& makeControls (std::vector<std::string_view> parameterIDs, int columns,
-                                     ParameterControls::Size = ParameterControls::Size::compact, const juce::String& dropFromNames = {},
-                                     const std::vector<juce::String>& shownNames = {});
+    ParameterControls& makeControls (const std::vector<ParameterEntry>& parameters, int columns,
+                                     ParameterControls::Size = ParameterControls::Size::compact, const juce::String& dropFromNames = {});
 
-    // A part of controls, as wide and tall as they are, named as ParameterControls names them, or as given.
-    DeviceLayout::Part makeControlsPart (const juce::String& title, std::vector<std::string_view> parameterIDs, int columns,
-                                         ParameterControls::Size = ParameterControls::Size::compact,
-                                         const std::vector<juce::String>& shownNames = {});
+    // A part of controls, as wide and tall as they are, named as ParameterControls names them, or as their entries say.
+    DeviceLayout::Part makeControlsPart (const juce::String& title, const std::vector<ParameterEntry>& parameters, int columns,
+                                         ParameterControls::Size = ParameterControls::Size::compact);
 
     // A control the editor places itself (a knob in a graph), so that findControl() finds it too.
-    void addControl (std::string_view parameterID, juce::Component&);
+    void addControl (int parameter, juce::Component&);
 
     // A part's on/off switch, for its title's row (DeviceLayout::Part::titleSwitch): a PowerSwitch attached to the parameter
     // that switches the part, which shows the part's content faint while it is off, as Serum greys a section that is off.
-    // findControl() finds it by the parameter's ID.
-    juce::Component& makePartSwitch (std::string_view parameterID, juce::Component& partContent);
+    // findControl() finds it by the parameter.
+    juce::Component& makePartSwitch (int parameter, juce::Component& partContent);
 
     // A part showing a picture over its controls: the picture as tall as given (shrinking to its least, growing with what the
     // column has to spare), the controls under it at their own size.
     DeviceLayout::Part makePicturePart (const juce::String& title, juce::Component& picture, int pictureHeight, int pictureMinimumHeight,
-                                        std::vector<std::string_view> parameterIDs, int columns,
-                                        ParameterControls::Size = ParameterControls::Size::compact,
-                                        const std::vector<juce::String>& shownNames = {});
+                                        const std::vector<ParameterEntry>& parameters, int columns,
+                                        ParameterControls::Size = ParameterControls::Size::compact);
 
     // Takes a component the editor shows in a part (a graph), keeping it for the editor's life.
     template <typename ComponentType>
@@ -106,8 +106,7 @@ protected:
     // and shows its parts; the mode set elsewhere (an undo, automation) shows them as the ticker refreshes the tabs. A part
     // may be in several modes (a graph they share). The editor is as wide and as tall as its widest and tallest mode, so that
     // it keeps its size from mode to mode.
-    void setModes (std::string_view modeParameterID, std::vector<std::vector<DeviceLayout::Column>> modes,
-                   const std::vector<juce::String>& tooltips = {});
+    void setModes (int modeParameter, std::vector<std::vector<DeviceLayout::Column>> modes, const std::vector<juce::String>& tooltips = {});
 
     // Called as a mode's parts show, after they are laid out (and once as setModes() shows the first).
     virtual void modeShown (int) {}
@@ -116,7 +115,7 @@ private:
     std::vector<std::unique_ptr<DeviceLayout>> layouts; // one, or one for each mode
     std::vector<std::unique_ptr<juce::Component>> keptComponents;
     std::vector<ParameterControls*> controls;
-    std::vector<std::pair<std::string_view, juce::Component*>> ownControls;
+    std::vector<std::pair<int, juce::Component*>> ownControls; // by the device's enum
     ChoiceTabs* modeTabs = nullptr;
     int shownMode = 0;
 

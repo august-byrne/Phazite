@@ -404,6 +404,8 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | LA8 | With a few thousand sounds in the library, close and start Phazite, and type into the browser's search at once | Results come at once, before "Still looking through your sounds..." goes; their order doesn't jump when it does | |
 | LA9 | Save a preset from a device's menu, then type its name into the browser's search | It is found at once, with its device and tags | |
 | LA10 | Phazite Sounds on Windows: remove the pack and download it again; then have Phazite look for a newer version (the settings, Updates) | The download shows its progress and installs; the check answers as before | |
+| LA11 | In the Compressor's editor, rest the pointer on Attack, then on the value under it, on the Compress page and on the Duck page; the same for Release; then on the Synth's Phase and the Saturator's To | Each tooltip (and the hint bar) says what the control does before its range: Compress's Attack "how fast the gain goes down...", Duck's Release "the time the sound takes to come back...", Phase "Reset starts every oscillator...", To "it plays an octave above From at least..."; the value under a knob says the same as its knob | |
+| LA12 | Open each device's editor once (all sixteen, the Synth's, the FM synth's and the Sampler's filter, envelope and LFO parts in particular), turn a knob, flip a switch and pick a choice in each | Every control moves the parameter its label names, and the three synths' parts look as they did | |
 
 ## Performance on other machines
 

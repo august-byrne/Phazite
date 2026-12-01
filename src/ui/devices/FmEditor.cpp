@@ -24,16 +24,6 @@ namespace
     constexpr int tabHeight = 20, tabGap = 4, groupGap = 3, groupRowGap = 4;
     constexpr int bendWidth = 32; // a stage's bend, beside its time
 
-    std::string_view getID (int parameter)
-    {
-        return FmSynth::info.parameters[(size_t) parameter].id;
-    }
-
-    std::string_view getID (int op, Field field)
-    {
-        return getID (FmSynth::getParameterIndex (op, field));
-    }
-
     juce::String getParameterName (int parameter)
     {
         const auto name = FmSynth::info.parameters[(size_t) parameter].name;
@@ -381,7 +371,7 @@ namespace
             setPopupDisplayEnabled (false, false, nullptr);
             setMouseDragSensitivity (200);
             showAsParameter (*this, info);
-            attachment.setParameter (device.getParameter (info.id));
+            attachment.setParameter (getParameterOf (device, parameter));
             bipolar = info.minimum < 0.0f && info.maximum > 0.0f;
         }
 
@@ -482,7 +472,7 @@ namespace
     {
     public:
         WaveChoice (const DeviceHandle& device, int op)
-            : wave (device.getParameter (getID (op, Field::wave)))
+            : wave (getParameterOf (device, FmSynth::getParameterIndex (op, Field::wave)))
         {
             setTitle (getParameterName (FmSynth::getParameterIndex (op, Field::wave)));
             setFocusContainerType (FocusContainerType::focusContainer);
@@ -671,14 +661,13 @@ class FmEditor::AlgorithmView : public juce::Component,
 public:
     explicit AlgorithmView (FmEditor& e)
         : editor (e),
-          algorithm (e.getDevice().getParameter (getID (FmSynth::algorithm))),
+          algorithm (getParameterOf (e.getDevice(), FmSynth::algorithm)),
           drawing (std::make_unique<FmSynth::Drawing>())
     {
         setTitle (getParameterName (FmSynth::algorithm));
         setWantsKeyboardFocus (true);
 
-        for (const auto& parameter : FmSynth::info.parameters)
-            parameters.push_back (e.getDevice().getParameter (parameter.id));
+        parameters = getAllParameters (e.getDevice(), FmSynth::info);
 
         for (auto* step : { &previous, &next })
         {
@@ -941,15 +930,15 @@ public:
 
     explicit AlgorithmGrid (FmEditor& e)
         : editor (&e),
-          algorithm (e.getDevice().getParameter (getID (FmSynth::algorithm)))
+          algorithm (getParameterOf (e.getDevice(), FmSynth::algorithm))
     {
         setTitle ("Algorithms");
         setDescription ("The eight algorithms: which operators modulate which, and which are heard. Click one to play it.");
 
         for (int op = 0; op < FmSynth::numOperators; ++op)
         {
-            looks[(size_t) op].on = e.getDevice().getParameter (getID (op, Field::on)).getValue() > 0.5f;
-            looks[(size_t) op].feedback = e.getDevice().getParameter (getID (op, Field::feedback)).getValue();
+            looks[(size_t) op].on = getParameterOf (e.getDevice(), FmSynth::getParameterIndex (op, Field::on)).getValue() > 0.5f;
+            looks[(size_t) op].feedback = getParameterOf (e.getDevice(), FmSynth::getParameterIndex (op, Field::feedback)).getValue();
         }
 
         setSize (columns * cellWidth, (FmSynth::numAlgorithms / columns) * cellHeight);
@@ -1050,21 +1039,21 @@ class FmEditor::OperatorColumn : public juce::Component
 public:
     OperatorColumn (FmEditor& e, int index)
         : op (index),
-          fixed (e.getDevice().getParameter (getID (index, Field::fixed))),
-          on (e.getDevice().getParameter (getID (index, Field::on))),
-          phaseMode (e.getDevice().getParameter (getID (FmSynth::phase)))
+          fixed (getParameterOf (e.getDevice(), FmSynth::getParameterIndex (index, Field::fixed))),
+          on (getParameterOf (e.getDevice(), FmSynth::getParameterIndex (index, Field::on))),
+          phaseMode (getParameterOf (e.getDevice(), FmSynth::phase))
     {
         const auto& handle = e.getDevice();
         const auto make = [this, &handle, &e] (Field field, const juce::String& caption, ParameterStrip::Look look) -> ParameterStrip&
         {
             auto& strip = e.keep (std::make_unique<ParameterStrip> (handle, FmSynth::getParameterIndex (op, field), caption, look));
-            e.addControl (getID (op, field), strip);
+            e.addControl (FmSynth::getParameterIndex (op, field), strip);
             strips.push_back (&strip);
             return strip;
         };
 
         // The head: its switch and its header, then what its switch shows faint while it is off.
-        powerSwitch = &e.makePartSwitch (getID (op, Field::on), content);
+        powerSwitch = &e.makePartSwitch (FmSynth::getParameterIndex (op, Field::on), content);
         addAndMakeVisible (*powerSwitch);
         addAndMakeVisible (header);
         addAndMakeVisible (content);
@@ -1076,11 +1065,13 @@ public:
         };
 
         envelope = &e.keep (std::make_unique<EnvelopeView> (
-            "Operator " + juce::String (op + 1) + " envelope", handle.getParameter (getID (op, Field::attack)),
-            handle.getParameter (getID (op, Field::decay)), handle.getParameter (getID (op, Field::sustain)),
-            handle.getParameter (getID (op, Field::release)), shown));
-        envelope->setCurves (handle.getParameter (getID (op, Field::attackCurve)), handle.getParameter (getID (op, Field::decayCurve)),
-                             handle.getParameter (getID (op, Field::releaseCurve)));
+            "Operator " + juce::String (op + 1) + " envelope", getParameterOf (handle, FmSynth::getParameterIndex (op, Field::attack)),
+            getParameterOf (handle, FmSynth::getParameterIndex (op, Field::decay)),
+            getParameterOf (handle, FmSynth::getParameterIndex (op, Field::sustain)),
+            getParameterOf (handle, FmSynth::getParameterIndex (op, Field::release)), shown));
+        envelope->setCurves (getParameterOf (handle, FmSynth::getParameterIndex (op, Field::attackCurve)),
+                             getParameterOf (handle, FmSynth::getParameterIndex (op, Field::decayCurve)),
+                             getParameterOf (handle, FmSynth::getParameterIndex (op, Field::releaseCurve)));
         content.addAndMakeVisible (*envelope);
 
         level = &make (Field::level, "Level", ParameterStrip::Look::amount);
@@ -1120,12 +1111,12 @@ public:
         keyScale = &make (Field::keyScale, "Key", ParameterStrip::Look::amount);
 
         wave = &e.keep (std::make_unique<WaveChoice> (handle, op));
-        e.addControl (getID (op, Field::wave), *wave);
+        e.addControl (FmSynth::getParameterIndex (op, Field::wave), *wave);
         fixedSwitch = &e.keep (std::make_unique<ParameterSwitch> (
-            handle, getID (op, Field::fixed), "Fixed",
+            handle, FmSynth::getParameterIndex (op, Field::fixed), "Fixed",
             "Plays the operator at a fixed frequency, whatever the note, rather than at a ratio of its pitch: for drums, noise and "
             "metallic sounds"));
-        e.addControl (getID (op, Field::fixed), *fixedSwitch);
+        e.addControl (FmSynth::getParameterIndex (op, Field::fixed), *fixedSwitch);
         feedbackCaption = &e.keep (std::make_unique<GroupCaption> ("Feedback"));
 
         groups[(size_t) Group::envelope].addAndMakeVisible (*attack);
@@ -1525,10 +1516,9 @@ private:
 
 //==============================================================================
 FmEditor::FmEditor (const DeviceHandle& handle)
-    : DeviceEditorBase (handle),
+    : SynthEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
-    const auto parameter = [this] (int index) { return device.getParameter (getID (index)); };
     const auto shown = [this]() -> const FmSynth::Shown*
     {
         auto* synth = device.getProcessor<FmSynth>();
@@ -1538,8 +1528,8 @@ FmEditor::FmEditor (const DeviceHandle& handle)
     // The operators: the algorithm and Timbre, the four columns, and their groups' tabs.
     auto& view = keep (std::make_unique<AlgorithmView> (*this));
     algorithmView = &view;
-    addControl (getID (FmSynth::algorithm), view);
-    auto& timbre = makeControls ({ getID (FmSynth::timbre) }, 1);
+    addControl (FmSynth::algorithm, view);
+    auto& timbre = makeControls ({ FmSynth::timbre }, 1);
 
     for (int op = 0; op < numOperators; ++op)
         columns[(size_t) op] = &keep (std::make_unique<OperatorColumn> (*this, op));
@@ -1571,62 +1561,59 @@ FmEditor::FmEditor (const DeviceHandle& handle)
                                              .grows = false };
 
     // How it plays: its pitch envelope and the envelopes' Key Time, then its voices, Phase and Spread.
-    const auto pitch = makeControlsPart ("Pitch", { "pitchAmount", "pitchDecay", "keyTime" }, 3, ParameterControls::Size::compact,
-                                         { "Amount", "Decay", "Key Time" });
-    const auto voice = makeControlsPart ("Voice", { "voiceMode", "glide", "bendRange", "phase", "spread", "level" }, 3,
-                                         ParameterControls::Size::compact, { "Mode", "Glide", "Bend", "Phase", "Spread", "Level" });
+    const auto pitch = makeControlsPart (
+        "Pitch", { { FmSynth::pitchAmount, "Amount" }, { FmSynth::pitchDecay, "Decay" }, { FmSynth::keyTime, "Key Time" } }, 3);
+    const auto voice = makeControlsPart ("Voice",
+                                         { { FmSynth::voiceMode, "Mode" },
+                                           { FmSynth::glide, "Glide" },
+                                           { FmSynth::bendRange, "Bend" },
+                                           { FmSynth::phase, "Phase" },
+                                           { FmSynth::spread, "Spread" },
+                                           { FmSynth::outputLevel, "Level" } },
+                                         3);
 
     // The filter and the LFO, each switched on at its title.
-    auto all = std::make_shared<std::vector<ParameterHandle>>();
-
-    for (const auto& each : FmSynth::info.parameters)
-        all->push_back (device.getParameter (each.id));
-
-    auto& filterView = keep (std::make_unique<FilterView> (
-        "Filter response", parameter (FmSynth::cutoff), parameter (FmSynth::resonance),
-        [all]
-        {
-            std::vector<float> values;
-
-            for (const auto& each : *all)
-                values.push_back (each.getValue());
-
-            return values;
-        },
-        [this] (const std::vector<float>& values, double cutoffHertz, double frequency)
-        {
-            auto* scope = device.getScope();
-            return FmSynth::getFilterMagnitude (values, cutoffHertz, frequency, scope != nullptr ? scope->getSampleRate() : 48000.0);
-        },
-        [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; }));
-    auto filter =
-        makePicturePart ("Filter", filterView, 70, 40,
-                         { "filterType", "cutoff", "resonance", "keyTracking", "filterSlope", "filterEnvelope", "filterVelocity" }, 4,
-                         ParameterControls::Size::compact, { "Type", "Cutoff", "Resonance", "Key", "Slope", "Envelope", "Velocity" });
-    filter.titleSwitch = &makePartSwitch ("filterOn", *filter.content);
+    const FilterParameters filterParameters { .on = FmSynth::filterOn,
+                                              .type = FmSynth::filterType,
+                                              .cutoff = FmSynth::cutoff,
+                                              .resonance = FmSynth::resonance,
+                                              .keyTracking = FmSynth::keyTracking,
+                                              .slope = FmSynth::filterSlope,
+                                              .more = { { FmSynth::filterEnvelope, "Envelope" },
+                                                        { FmSynth::filterVelocity, "Velocity" } } };
+    auto& filterView = makeFilterView (filterParameters, FmSynth::info, FmSynth::getFilterMagnitude,
+                                       [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; });
+    const auto filter = makeFilterPart (filterParameters, filterView);
 
     // The filter's envelope, as the sampler's editor shows its own: its picture, whose points drag and whose stages bend, over
     // its times, sustain and bends. It shows faint with the filter while that is off (refresh()).
-    auto& filterEnvelopeView = keep (std::make_unique<EnvelopeView> (
-        "Filter envelope", parameter (FmSynth::filterAttack), parameter (FmSynth::filterDecay), parameter (FmSynth::filterSustain),
-        parameter (FmSynth::filterRelease), [shown] { return shown() != nullptr ? shown()->filterEnvelope.get() : 0.0f; }));
-    filterEnvelopeView.setCurves (parameter (FmSynth::filterAttackCurve), parameter (FmSynth::filterDecayCurve),
-                                  parameter (FmSynth::filterReleaseCurve));
-    const auto filterEnvelope = makePicturePart (
-        "Filter Envelope", filterEnvelopeView, 56, 32,
-        { "filterAttack", "filterDecay", "filterSustain", "filterRelease", "filterAttackCurve", "filterDecayCurve", "filterReleaseCurve" },
-        4, ParameterControls::Size::compact, { "Attack", "Decay", "Sustain", "Release", "A Curve", "D Curve", "R Curve" });
+    const auto filterEnvelope =
+        makeEnvelopePart ({ .title = "Filter Envelope",
+                            .pictureTitle = "Filter envelope",
+                            .attack = FmSynth::filterAttack,
+                            .decay = FmSynth::filterDecay,
+                            .sustain = FmSynth::filterSustain,
+                            .release = FmSynth::filterRelease,
+                            .attackCurve = FmSynth::filterAttackCurve,
+                            .decayCurve = FmSynth::filterDecayCurve,
+                            .releaseCurve = FmSynth::filterReleaseCurve,
+                            .level = [shown] { return shown() != nullptr ? shown()->filterEnvelope.get() : 0.0f; } })
+            .part;
     filterEnvelopePart = filterEnvelope.content;
-    filterOn = parameter (FmSynth::filterOn);
+    filterOn = getParameterOf (device, FmSynth::filterOn);
 
-    auto lfoShape = std::make_shared<ParameterHandle> (parameter (FmSynth::lfoShape));
-    auto& lfoView = keep (std::make_unique<LfoView> (
-        "LFO wave", [lfoShape] (float phaseAt) { return getDrawnLfoValue (juce::roundToInt (lfoShape->getValue()), phaseAt); },
-        [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; }));
-    lfoView.setControls (parameter (FmSynth::lfoDepth), parameter (FmSynth::lfoRate));
-    auto lfo = makePicturePart ("LFO", lfoView, 56, 32, { "lfoShape", "lfoRate", "lfoTarget", "lfoDepth" }, 2,
-                                ParameterControls::Size::compact, { "Shape", "Rate", "Target", "Depth" });
-    lfo.titleSwitch = &makePartSwitch ("lfoOn", *lfo.content);
+    const auto lfo = makeLfoPart ({ .title = "LFO",
+                                    .pictureTitle = "LFO wave",
+                                    .shape = FmSynth::lfoShape,
+                                    .rate = FmSynth::lfoRate,
+                                    .controls = { { FmSynth::lfoShape, "Shape" },
+                                                  { FmSynth::lfoRate, "Rate" },
+                                                  { FmSynth::lfoTarget, "Target" },
+                                                  { FmSynth::lfoDepth, "Depth" } },
+                                    .columns = 2,
+                                    .phase = [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; },
+                                    .depth = FmSynth::lfoDepth,
+                                    .partSwitch = FmSynth::lfoOn });
 
     // The operators alone on the first page of the default dock, as wide as the dock; then how it plays, the filter, its
     // envelope and the LFO.

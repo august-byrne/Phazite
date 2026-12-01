@@ -84,7 +84,7 @@ TEST_CASE ("The synth's editor draws each oscillator's table and names it")
     for (const auto& parameter : Synth::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
-        const auto* control = editor.findControl (parameter.id);
+        const auto* control = editor.findControlForTests (parameter.id);
         REQUIRE (control != nullptr);
         CHECK (control->getTitle() == juce::String (parameter.name.data(), parameter.name.size()));
     }
@@ -207,7 +207,7 @@ TEST_CASE ("The synth's editor fits the dock: its parts in pages, the modulation
 
     editor.getLayout().showPage (1);
     CHECK_FALSE (editor.getTableView (0).isShowing());
-    CHECK (editor.findControl ("cutoff")->isShowing());
+    CHECK (editor.findControlForTests ("cutoff")->isShowing());
 
     // Every page's tab fits the dock's bar: no More tab.
     CHECK (editor.getLayout().getNumPagesInBar() == 4);
@@ -288,7 +288,7 @@ TEST_CASE ("The synth's editor shows the unison's stack and drift with its other
         for (const auto* id : ids)
         {
             CAPTURE (id);
-            auto* control = editor.findControl (id);
+            auto* control = editor.findControlForTests (id);
             REQUIRE (control != nullptr);
             CHECK (control->isShowing());
             CHECK (editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds())));
@@ -316,7 +316,7 @@ TEST_CASE ("The synth's editor shows the unison's stack and drift with its other
 
     // The stack is a list of its five ways, off at first, and the drift a knob in cents, at none: each changes its parameter
     // as an undo step the model names.
-    auto* stack = dynamic_cast<juce::ComboBox*> (editor.findControl ("unisonStack"));
+    auto* stack = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("unisonStack"));
     REQUIRE (stack != nullptr);
     CHECK (stack->getTitle() == juce::String ("Unison Stack"));
     CHECK (stack->getText() == juce::String ("Off"));
@@ -327,7 +327,7 @@ TEST_CASE ("The synth's editor shows the unison's stack and drift with its other
     CHECK (screen.getValue ("unisonStack") == doctest::Approx ((float) Synth::Stack::twoOctaves));
     CHECK (screen.describeUndo() == juce::String ("Undo Change Unison Stack"));
 
-    auto* drift = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("unisonDrift"));
+    auto* drift = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("unisonDrift"));
     REQUIRE (drift != nullptr);
     CHECK (drift->getTitle() == juce::String ("Unison Drift"));
     CHECK (drift->getValue() == doctest::Approx (0.0));
@@ -353,18 +353,18 @@ TEST_CASE (
     for (const auto* id : { "lfo1FadeIn", "lfo2FadeIn" })
     {
         CAPTURE (id);
-        auto* fade = dynamic_cast<phazite::ui::Knob*> (editor.findControl (id));
+        auto* fade = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests (id));
         REQUIRE (fade != nullptr);
         CHECK (fade->getValue() == doctest::Approx (0.0));
         CHECK (fade->getMaximum() == doctest::Approx (10000.0));
     }
 
-    auto* fade = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("lfo1FadeIn"));
+    auto* fade = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("lfo1FadeIn"));
     fade->setValue (250.0, juce::sendNotificationSync);
     CHECK (screen.getValue ("lfo1FadeIn") == doctest::Approx (250.0f));
     CHECK (screen.describeUndo() == juce::String ("Undo Change LFO 1 Fade In"));
 
-    auto* glideMode = dynamic_cast<juce::ComboBox*> (editor.findControl ("glideMode"));
+    auto* glideMode = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("glideMode"));
     REQUIRE (glideMode != nullptr);
     REQUIRE (glideMode->getNumItems() == 2);
     CHECK (glideMode->getText() == juce::String ("Always"));
@@ -374,7 +374,7 @@ TEST_CASE (
     CHECK (screen.describeUndo() == juce::String ("Undo Change Glide Mode"));
 
     // Phase a list of Reset and Free, as the FM synth's, at Reset, its tooltip saying what each does.
-    auto* phase = dynamic_cast<juce::ComboBox*> (editor.findControl ("phase"));
+    auto* phase = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("phase"));
     REQUIRE (phase != nullptr);
     CHECK (phase->getTitle() == juce::String ("Phase"));
     REQUIRE (phase->getNumItems() == 2);
@@ -386,14 +386,14 @@ TEST_CASE (
     CHECK (screen.describeUndo() == juce::String ("Undo Change Phase"));
 
     // The matrix's sources end with Drift, its targets with the eight slots' amounts, of which a slot's own can't be chosen.
-    auto* source = dynamic_cast<juce::ComboBox*> (editor.findControl ("mod2Source"));
+    auto* source = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("mod2Source"));
     REQUIRE (source != nullptr);
     CHECK (source->getItemText (source->getNumItems() - 1) == juce::String ("Drift"));
 
     for (int slot = 0; slot < Synth::numModSlots; ++slot)
     {
         CAPTURE (slot);
-        auto* target = dynamic_cast<juce::ComboBox*> (editor.findControl ("mod" + std::to_string (slot + 1) + "Target"));
+        auto* target = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("mod" + std::to_string (slot + 1) + "Target"));
         REQUIRE (target != nullptr);
         REQUIRE (target->getNumItems() == (int) Synth::ModTarget::slot8Amount + 1);
 
@@ -405,7 +405,7 @@ TEST_CASE (
         }
     }
 
-    auto* target = dynamic_cast<juce::ComboBox*> (editor.findControl ("mod1Target"));
+    auto* target = dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("mod1Target"));
     target->setSelectedItemIndex ((int) Synth::ModTarget::slot2Amount, juce::sendNotificationSync);
     CHECK (screen.getValue ("mod1Target") == doctest::Approx ((float) Synth::ModTarget::slot2Amount));
 }
@@ -457,7 +457,7 @@ TEST_CASE ("The synth's pitch knob takes a value typed at its value, exactly, an
     Screen screen;
     auto& editor = *screen.editor;
     auto& s = screen.getSong();
-    auto* knob = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("osc2Pitch"));
+    auto* knob = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("osc2Pitch"));
     REQUIRE (knob != nullptr);
     auto* readout = dynamic_cast<juce::Label*> (knob->getValueReadout());
     REQUIRE (readout != nullptr);
@@ -493,7 +493,7 @@ TEST_CASE ("The synth's filter has its Character as two buttons after its Drive,
 {
     Screen screen;
     auto& editor = *screen.editor;
-    auto* buttons = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControl ("filterCharacter"));
+    auto* buttons = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("filterCharacter"));
     REQUIRE (buttons != nullptr);
     REQUIRE (buttons->getNumButtons() == 2);
     CHECK (buttons->getButton (0).getButtonText() == juce::String ("Clean"));
@@ -501,7 +501,7 @@ TEST_CASE ("The synth's filter has its Character as two buttons after its Drive,
     CHECK (buttons->getButton (0).getToggleState());
 
     // After the Drive: right of it, in its row, each button wider than its word.
-    const auto* drive = editor.findControl ("drive");
+    const auto* drive = editor.findControlForTests ("drive");
     REQUIRE (drive != nullptr);
     REQUIRE (buttons->isShowing());
     CHECK (buttons->getScreenBounds().getX() >= drive->getScreenBounds().getRight());
@@ -649,8 +649,8 @@ TEST_CASE ("A knob the synth's matrix moves shows a dashed ring over the range i
     auto& editor = *screen.editor;
     const auto set = [&screen] (const char* id, float value)
     { phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
-    auto* cutoff = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("cutoff"));
-    auto* resonance = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("resonance"));
+    auto* cutoff = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("cutoff"));
+    auto* resonance = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("resonance"));
     REQUIRE (cutoff != nullptr);
     REQUIRE (resonance != nullptr);
     const auto at = [cutoff] (double hertz) { return (float) cutoff->valueToProportionOfLength (hertz); };
@@ -681,7 +681,7 @@ TEST_CASE ("A knob the synth's matrix moves shows a dashed ring over the range i
     set ("mod3Amount", 0.5f);
     set ("mod1Source", (float) Synth::ModSource::none);
     editor.refresh();
-    auto* pitch = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("osc2Pitch"));
+    auto* pitch = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("osc2Pitch"));
     REQUIRE (pitch != nullptr);
     REQUIRE (pitch->getOwnModulation().has_value());
     CHECK (pitch->getOwnModulation()->low == doctest::Approx (pitch->valueToProportionOfLength (0.0)));
@@ -703,7 +703,7 @@ TEST_CASE ("The synth's matrix ring adds what a slot on another's amount moves, 
     auto& editor = *screen.editor;
     const auto set = [&screen] (const char* id, float value)
     { phazite::setValueSetByHand (screen.getSong(), phazite::ParameterRef { screen.synth, id }, value); };
-    auto* cutoff = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("cutoff"));
+    auto* cutoff = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("cutoff"));
     REQUIRE (cutoff != nullptr);
     const auto at = [cutoff] (double hertz) { return (float) cutoff->valueToProportionOfLength (hertz); };
 
@@ -747,4 +747,14 @@ TEST_CASE ("The synth's matrix ring adds what a slot on another's amount moves, 
     CHECK (cutoff->getOwnModulation()->isOn);
     CHECK (cutoff->getOwnModulation()->now >= cutoff->getOwnModulation()->low);
     CHECK (cutoff->getOwnModulation()->now <= cutoff->getOwnModulation()->high);
+}
+
+TEST_CASE ("The synth's Phase says what its two ways do, before its choices")
+{
+    Screen screen;
+    auto* phase = dynamic_cast<juce::SettableTooltipClient*> (screen.editor->findControlForTests ("phase"));
+    REQUIRE (phase != nullptr);
+    CHECK (phase->getTooltip()
+           == "Phase: Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every "
+              "time; Free lets the oscillators run on from where they were. Reset, Free, Reset at first");
 }

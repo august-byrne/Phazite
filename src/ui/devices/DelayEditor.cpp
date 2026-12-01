@@ -79,16 +79,15 @@ public:
         setTitle ("Echoes");
         setDescription (about);
 
-        for (const auto& parameter : Delay::info.parameters)
-            parameters.push_back (device.getParameter (parameter.id));
+        parameters = getAllParameters (device, Delay::info);
 
         for (auto [knob, attachment, index] : { std::tuple { &lowCutKnob, &lowCutAttachment, (int) Delay::lowCut },
                                                 std::tuple { &highCutKnob, &highCutAttachment, (int) Delay::highCut } })
         {
             *knob = makeKnob (index);
             *attachment = std::make_unique<ParameterAttachment> (**knob);
-            (*attachment)->setParameter (device.getParameter (getInfo (index).id));
-            (*knob)->setTooltip (describeParameter (getInfo (index), device.getParameter (getInfo (index).id)));
+            (*attachment)->setParameter (getParameterOf (device, index));
+            (*knob)->setTooltip (describeParameter (getInfo (index), getParameterOf (device, index)));
             addAndMakeVisible (**knob);
         }
 
@@ -596,19 +595,26 @@ DelayEditor::DelayEditor (const DeviceHandle& handle)
 {
     auto& shown = keep (std::make_unique<Echoes> (device));
     echoes = &shown;
-    addControl ("lowCut", shown.getLowCutKnob());
-    addControl ("highCut", shown.getHighCutKnob());
+    addControl (Delay::lowCut, shown.getLowCutKnob());
+    addControl (Delay::highCut, shown.getHighCutKnob());
 
     // The left's note and time, then Link, which the right's beside it under them follow; its names as given, as the part's
     // title would take "Time" off them.
-    const auto time =
-        makeControlsPart ("Time", { "sync", "note", "time", "transition", "link", "noteRight", "timeRight" }, 4,
-                          ParameterControls::Size::compact, { "Sync", "Note", "Time", "Transition", "Link", "Note Right", "Time Right" });
-    const auto feedback = makeControlsPart ("Feedback", { "feedback", "pingPong", "freeze" }, 3, ParameterControls::Size::large,
-                                            { "Feedback", "Ping-Pong", "Freeze" });
-    const auto character = makeControlsPart ("Character", { "character", "modRate", "modDepth" }, 3, ParameterControls::Size::compact,
-                                             { "Character", "Mod Rate", "Mod Depth" });
-    const auto duck = makeControlsPart ("Duck", { "duck" }, 1, ParameterControls::Size::compact, { "Duck" });
+    const auto time = makeControlsPart ("Time",
+                                        { { Delay::sync, "Sync" },
+                                          { Delay::note, "Note" },
+                                          { Delay::time, "Time" },
+                                          { Delay::transition, "Transition" },
+                                          { Delay::link, "Link" },
+                                          { Delay::noteRight, "Note Right" },
+                                          { Delay::timeRight, "Time Right" } },
+                                        4);
+    const auto feedback =
+        makeControlsPart ("Feedback", { { Delay::feedback, "Feedback" }, { Delay::pingPong, "Ping-Pong" }, { Delay::freeze, "Freeze" } }, 3,
+                          ParameterControls::Size::large);
+    const auto character = makeControlsPart (
+        "Character", { { Delay::character, "Character" }, { Delay::modRate, "Mod Rate" }, { Delay::modDepth, "Mod Depth" } }, 3);
+    const auto duck = makeControlsPart ("Duck", { { Delay::duck, "Duck" } }, 1);
     const DeviceLayout::Part echoesPart { .title = "Echoes",
                                           .content = &shown,
                                           .width = 300,
@@ -660,10 +666,10 @@ juce::String DelayEditor::getReadout() const
 void DelayEditor::refresh()
 {
     // The right's own time does nothing while Link is on: faint.
-    const auto linked = device.getParameter ("link").getValue() > 0.5f;
+    const auto linked = getParameterOf (device, Delay::link).getValue() > 0.5f;
 
-    for (const auto* id : { "noteRight", "timeRight" })
-        if (auto* control = findControl (id))
+    for (const auto parameter : { Delay::noteRight, Delay::timeRight })
+        if (auto* control = findControl (parameter))
             control->setAlpha (linked ? SwitchTint::partOff : 1.0f);
 }
 } // namespace phazite::ui

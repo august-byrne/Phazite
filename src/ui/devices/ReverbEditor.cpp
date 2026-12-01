@@ -61,11 +61,8 @@ public:
         setTitle ("Reverb decay");
         setDescription (about);
 
-        for (const auto& parameter : Reverb::info.parameters)
-        {
-            parameters.push_back (device.getParameter (parameter.id));
-            values.push_back (parameter.defaultValue);
-        }
+        parameters = getAllParameters (device, Reverb::info);
+        values = getDefaultValues (Reverb::info);
 
         readValues();
 
@@ -98,9 +95,7 @@ public:
     // each repaint, which hits drifting in make 30 times a second.
     void readValues()
     {
-        for (size_t i = 0; i < parameters.size(); ++i)
-            if (parameters[i].isValid())
-                values[i] = parameters[i].getValue();
+        ui::readValues (parameters, values);
 
         getDecays();
     }
@@ -473,10 +468,15 @@ ReverbEditor::ReverbEditor (const DeviceHandle& handle)
     auto& shown = keep (std::make_unique<Graph> (device));
     graph = &shown;
 
-    const auto space = makeControlsPart ("Space", { "decay", "size" }, 2, ParameterControls::Size::large);
-    const auto shape = makeControlsPart ("Shape", { "mode", "diffusion", "predelay" }, 3);
-    const auto tone = makeControlsPart ("Tone", { "lowCut", "highCut", "damping", "width", "highCutSlope" }, 3,
-                                        ParameterControls::Size::compact, { "Low Cut", "High Cut", "Damping", "Width", "Slope" });
+    const auto space = makeControlsPart ("Space", { Reverb::decay, Reverb::size }, 2, ParameterControls::Size::large);
+    const auto shape = makeControlsPart ("Shape", { Reverb::mode, Reverb::diffusion, Reverb::predelay }, 3);
+    const auto tone = makeControlsPart ("Tone",
+                                        { { Reverb::lowCut, "Low Cut" },
+                                          { Reverb::highCut, "High Cut" },
+                                          { Reverb::damping, "Damping" },
+                                          { Reverb::width, "Width" },
+                                          { Reverb::highCutSlope, "Slope" } },
+                                        3);
     const DeviceLayout::Part decayPart { .title = "Decay",
                                          .content = &shown,
                                          .width = 300,

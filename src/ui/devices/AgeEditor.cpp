@@ -112,16 +112,13 @@ public:
     explicit Picture (const DeviceHandle& d)
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
           device (d),
-          wow (device.getParameter (getInfo (Age::wow).id)),
-          rate (device.getParameter (getInfo (Age::wowRate).id)),
+          wow (getParameterOf (device, Age::wow)),
+          rate (getParameterOf (device, Age::wowRate)),
           history (historyLength, 0.0f),
           pulled (512)
     {
-        for (const auto& parameter : Age::info.parameters)
-        {
-            parameters.push_back (device.getParameter (parameter.id));
-            values.push_back (parameter.defaultValue);
-        }
+        parameters = getAllParameters (device, Age::info);
+        values = getDefaultValues (Age::info);
 
         addAndMakeVisible (bandControls);
 
@@ -130,8 +127,8 @@ public:
         {
             *knob = makeKnob (index);
             *attachment = std::make_unique<ParameterAttachment> (**knob);
-            (*attachment)->setParameter (device.getParameter (getInfo (index).id));
-            (*knob)->setTooltip (describeParameter (getInfo (index), device.getParameter (getInfo (index).id)));
+            (*attachment)->setParameter (getParameterOf (device, index));
+            (*knob)->setTooltip (describeParameter (getInfo (index), getParameterOf (device, index)));
             bandControls.addAndMakeVisible (**knob);
         }
 
@@ -376,12 +373,7 @@ private:
     int hovered = nothing; // what a press under the pointer takes, lit: the wow or one of the band's ends
     DrawnNumbers drawn;
 
-    void readValues()
-    {
-        for (size_t i = 0; i < parameters.size(); ++i)
-            if (parameters[i].isValid())
-                values[i] = parameters[i].getValue();
-    }
+    void readValues() { ui::readValues (parameters, values); }
 
     // Its title and its hint for the medium it draws.
     void showMedium()
@@ -678,20 +670,20 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
 {
     auto& shown = keep (std::make_unique<Picture> (device));
     picture = &shown;
-    addControl ("lowCut", shown.getLowCutKnob());
-    addControl ("highCut", shown.getHighCutKnob());
-    shown.setBandSwitch (makePartSwitch ("band", shown.getBandControls()));
+    addControl (Age::lowCut, shown.getLowCutKnob());
+    addControl (Age::highCut, shown.getHighCutKnob());
+    shown.setBandSwitch (makePartSwitch (Age::band, shown.getBandControls()));
 
     // A part with its switch at its title's right end.
-    const auto switched = [this] (DeviceLayout::Part part, std::string_view switchID)
+    const auto switched = [this] (DeviceLayout::Part part, int partSwitch)
     {
-        part.titleSwitch = &makePartSwitch (switchID, *part.content);
+        part.titleSwitch = &makePartSwitch (partSwitch, *part.content);
         return part;
     };
 
     // What the two media share: the picture's place, the Wobble and the Stereo, the same components in both.
-    const auto wobblePart = switched (makeControlsPart ("Wobble", { "wow", "wowRate", "flutter" }, 3), "wobble");
-    const auto stereoPart = switched (makeControlsPart ("Stereo", { "width", "bassMono" }, 2), "stereo");
+    const auto wobblePart = switched (makeControlsPart ("Wobble", { Age::wow, Age::wowRate, Age::flutter }, 3), Age::wobble);
+    const auto stereoPart = switched (makeControlsPart ("Stereo", { Age::width, Age::bassMono }, 2), Age::stereo);
 
     // The record: its crackle, and the groove's distortion.
     const DeviceLayout::Part record { .title = "Record",
@@ -701,8 +693,8 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
                                       .minimumHeight = 136,
                                       .grows = true,
                                       .minimumWidth = GraphTint::minimumWidth };
-    const auto recordNoise = switched (makeControlsPart ("Noise", { "hiss", "crackle", "density" }, 3), "noise");
-    const auto recordDrive = switched (makeControlsPart ("Drive", { "distortion" }, 1), "drive");
+    const auto recordNoise = switched (makeControlsPart ("Noise", { Age::hiss, Age::crackle, Age::density }, 3), Age::noise);
+    const auto recordDrive = switched (makeControlsPart ("Drive", { Age::distortion }, 1), Age::drive);
 
     // The tape: its dropouts, its saturation and its head bump.
     const DeviceLayout::Part tape { .title = "Tape",
@@ -712,10 +704,10 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
                                     .minimumHeight = 136,
                                     .grows = true,
                                     .minimumWidth = GraphTint::minimumWidth };
-    const auto tapeNoise = switched (makeControlsPart ("Noise", { "hiss", "dropouts" }, 2), "noise");
-    const auto tapeDrive = switched (makeControlsPart ("Drive", { "distortion", "headBump" }, 2), "drive");
+    const auto tapeNoise = switched (makeControlsPart ("Noise", { Age::hiss, Age::dropouts }, 2), Age::noise);
+    const auto tapeDrive = switched (makeControlsPart ("Drive", { Age::distortion, Age::headBump }, 2), Age::drive);
 
-    setModes (Age::info.parameters[Age::medium].id,
+    setModes (Age::medium,
               { { { record }, { wobblePart, recordNoise }, { recordDrive, stereoPart } },
                 { { tape }, { wobblePart, tapeNoise }, { tapeDrive, stereoPart } } },
               mediumTips);

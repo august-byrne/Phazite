@@ -112,13 +112,13 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     mouse.click (getShownPad (editor, 38).getLocalBounds().getCentre());
     CHECK (editor.getSelectedPad() == 38);
     CHECK (playNext (*sampler) > 0.1f);
-    CHECK (editor.findControl ("pad36Level") == nullptr);
-    REQUIRE (editor.findControl ("pad38Level") != nullptr);
-    CHECK (editor.findControl ("pad38Cutoff") != nullptr);
-    CHECK (editor.findControl ("pad38Solo") != nullptr);
-    CHECK (editor.findControl ("output") != nullptr);
+    CHECK (editor.findControlForTests ("pad36Level") == nullptr);
+    REQUIRE (editor.findControlForTests ("pad38Level") != nullptr);
+    CHECK (editor.findControlForTests ("pad38Cutoff") != nullptr);
+    CHECK (editor.findControlForTests ("pad38Solo") != nullptr);
+    CHECK (editor.findControlForTests ("output") != nullptr);
 
-    auto* level = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("pad38Level"));
+    auto* level = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("pad38Level"));
     REQUIRE (level != nullptr);
     CHECK (level->getTitle() == juce::String ("Pad 38 Level"));
     level->setValue (-12.0, juce::sendNotificationSync);
@@ -126,7 +126,7 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 38 Level"));
 
     // Muted, it shows M, faint, and plays nothing.
-    auto* mute = dynamic_cast<juce::Button*> (editor.findControl ("pad38Mute"));
+    auto* mute = dynamic_cast<juce::Button*> (editor.findControlForTests ("pad38Mute"));
     REQUIRE (mute != nullptr);
     phazite::test::Mouse muteMouse (*mute);
     muteMouse.click (mute->getLocalBounds().getCentre());
@@ -156,8 +156,8 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     CHECK (editor.getLayerSlot (1).getDescription() == juce::String ("Shaker"));
     CHECK (editor.getLayerSlot (0).getDescription() == juce::String ("Snare"));
     CHECK (getShownPad (editor, 38).getDescription() == juce::String ("Snare +1"));
-    CHECK (editor.findControl ("pad38LayerMode") != nullptr);
-    CHECK (editor.findControl ("pad38Layer2Level") != nullptr);
+    CHECK (editor.findControlForTests ("pad38LayerMode") != nullptr);
+    CHECK (editor.findControlForTests ("pad38Layer2Level") != nullptr);
     const auto buttons = phazite::test::findAll<juce::Button> (editor.getLayerSlot (1));
     REQUIRE (buttons.size() == 1);
     auto* clear = buttons.getFirst();
@@ -214,7 +214,7 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     // Selecting a pad out of view shows it.
     editor.selectPad (100);
     CHECK (editor.getPad (100) != nullptr);
-    CHECK (editor.findControl ("pad100Level") != nullptr);
+    CHECK (editor.findControlForTests ("pad100Level") != nullptr);
 }
 
 TEST_CASE ("The drum sampler's editor draws the pad's sound, with its start and envelope to drag, and where it plays")

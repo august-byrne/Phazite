@@ -11,7 +11,6 @@
 
 #include "DeviceGraph.h"
 #include "GraphDot.h"
-#include "devices/core/DeviceInfo.h"
 #include "model/devices/DeviceHandle.h"
 #include "ui/components/DisplayTicker.h"
 
@@ -26,7 +25,8 @@ class SweepPicture : public juce::Component,
                      private DisplayTicker::Display
 {
 public:
-    SweepPicture (const DeviceHandle&, const devices::DeviceInfo&, int stripHeight = 0);
+    // Motion's picture: its values by its enum (devices/motion/Motion.h).
+    SweepPicture (const DeviceHandle&, int stripHeight = 0);
     ~SweepPicture() override;
 
     // Where the response is drawn; the device's strip under it (empty if it has none); and the LFO's strip at the bottom.
@@ -66,17 +66,12 @@ protected:
     void readValues();
     double getLfoPhase() const noexcept { return (double) phase; } // as the device last played, from 0 to 1
 
-    // A parameter's index, by ID.
-    int indexOf (std::string_view parameterID) const;
-
     // The device's response and handles over the spectrum (and its strip); and its LFO's phase as it plays (0 to 1).
     virtual void paintResponse (juce::Graphics&, const Palette&, juce::Colour tint) = 0;
     virtual float readPhase() const = 0;
 
 private:
-    const devices::DeviceInfo& info;
     const int stripHeight;
-    const int shapeIndex, stereoIndex, syncIndex, divisionIndex, rateIndex;
     float phase = 0.0f;
     graph::SpectrumTrace input, output;
     DrawnNumbers drawn;

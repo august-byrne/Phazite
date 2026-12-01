@@ -67,8 +67,13 @@ struct ParameterInfo
     std::span<const std::string_view> choiceIDs {};
 
     // How the knob's travel spreads the range. Every parameter in hertz whose range starts above 0 is logarithmic (isValid()
-    // holds it to that), without a midpoint. Last, after what descriptions give in order.
+    // holds it to that), without a midpoint. After what descriptions give in order.
     Scale scale = Scale::linear;
+
+    // What it does, as its control's tooltip says it after its name: a sentence's worth, without its name and without a full
+    // stop ("how fast the gain goes down: a compressor gripping, a gate closing"); empty where its name says enough. Not
+    // saved. Last, after what descriptions give in order.
+    std::string_view help {};
 };
 
 // Whether a description holds together: a range with the default in it, a midpoint strictly inside it, whole numbers

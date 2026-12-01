@@ -71,7 +71,7 @@ void checkEveryParameterButMixHasAControl (const phazite::ui::DeviceEditorBase& 
     for (const auto& parameter : info.parameters)
     {
         CAPTURE (std::string (parameter.id));
-        CHECK ((editor.findControl (parameter.id) != nullptr) == (parameter.id != phazite::devices::mixParameterID));
+        CHECK ((editor.findControlForTests (parameter.id) != nullptr) == (parameter.id != phazite::devices::mixParameterID));
     }
 }
 } // namespace
@@ -162,12 +162,12 @@ TEST_CASE ("The Filter's Character is two buttons, Clean and Driven, a click pic
     Song song (FilterEffect::typeID);
     phazite::ui::FilterEditor editor (song.getDevice());
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
-    auto* characters = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControl ("character"));
+    auto* characters = dynamic_cast<phazite::ui::ChoiceButtons*> (editor.findControlForTests ("character"));
     REQUIRE (characters != nullptr);
     REQUIRE (characters->getNumButtons() == 2);
     CHECK (characters->getButton (0).getToggleState());
     CHECK (characters->getButton (1).getTitle() == juce::String ("Character: Driven"));
-    CHECK (dynamic_cast<juce::ComboBox*> (editor.findControl ("quality")) != nullptr);
+    CHECK (dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("quality")) != nullptr);
 
     phazite::test::Mouse mouse (characters->getButton (1));
     mouse.click (characters->getButton (1).getLocalBounds().getCentre());
@@ -272,7 +272,7 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
 
     // The Band's switch, at its part's title: off at first, a click turns it on as one undo step.
-    auto* bandSwitch = dynamic_cast<juce::Button*> (editor.findControl ("band"));
+    auto* bandSwitch = dynamic_cast<juce::Button*> (editor.findControlForTests ("band"));
     REQUIRE (bandSwitch != nullptr);
     CHECK_FALSE (bandSwitch->getToggleState());
     phazite::test::Mouse switchMouse (*bandSwitch);
@@ -422,7 +422,7 @@ TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches e
 
     const auto shows = [&editor] (const char* id)
     {
-        const auto* control = editor.findControl (id);
+        const auto* control = editor.findControlForTests (id);
         return control != nullptr && control->isShowing();
     };
 
@@ -473,7 +473,7 @@ TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches e
     for (const auto* id : { "wobble", "noise", "drive", "stereo", "band" })
     {
         CAPTURE (id);
-        auto* control = dynamic_cast<juce::Button*> (editor.findControl (id));
+        auto* control = dynamic_cast<juce::Button*> (editor.findControlForTests (id));
         REQUIRE (control != nullptr);
         CHECK (control->getToggleState());
         CHECK (control->isShowing());
@@ -485,15 +485,15 @@ TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches e
 
     // Each part shows faint while it is off: the band's knobs with it.
     ticker.tickNow();
-    CHECK (editor.findControl ("lowCut")->getParentComponent()->getAlpha() < 1.0f);
-    CHECK (editor.findControl ("wow")->getParentComponent()->getAlpha() < 1.0f);
+    CHECK (editor.findControlForTests ("lowCut")->getParentComponent()->getAlpha() < 1.0f);
+    CHECK (editor.findControlForTests ("wow")->getParentComponent()->getAlpha() < 1.0f);
 
     for (int i = 0; i < 5; ++i)
         phazite::undo (*song.song);
 
     ticker.tickNow();
     CHECK (song.valueOf ("wobble") == doctest::Approx (1.0f));
-    CHECK (editor.findControl ("lowCut")->getParentComponent()->getAlpha() == doctest::Approx (1.0f));
+    CHECK (editor.findControlForTests ("lowCut")->getParentComponent()->getAlpha() == doctest::Approx (1.0f));
 
     // The Tape tab: the medium, as one undo step, and the tape's page: its reels in the record's place, its dropouts and
     // its head bump, no crackle; the editor as large.
@@ -652,7 +652,7 @@ TEST_CASE ("Age's editor shows each medium's page whole in the default dock")
                                 medium == 0 ? "crackle" : "dropouts" })
         {
             CAPTURE (id);
-            auto* control = editor.findControl (id);
+            auto* control = editor.findControlForTests (id);
             REQUIRE (control != nullptr);
 
             // On its page, or under a tab of its column where the dock is short.
@@ -712,8 +712,8 @@ TEST_CASE ("The delay's editor draws each side's echoes at its own time and drag
 
     // Linked, the right's time is the left's, and faint.
     ticker.tickNow();
-    REQUIRE (editor.findControl ("timeRight") != nullptr);
-    CHECK (editor.findControl ("timeRight")->getAlpha() < 1.0f);
+    REQUIRE (editor.findControlForTests ("timeRight") != nullptr);
+    CHECK (editor.findControlForTests ("timeRight")->getAlpha() < 1.0f);
 
     // Link off, 100 ms on the left and 200 on the right: the right's first echo twice as far along as the left's, below the
     // middle line where the left's stands on it; its time no longer faint.
@@ -722,7 +722,7 @@ TEST_CASE ("The delay's editor draws each side's echoes at its own time and drag
     set ("link", 0.0f);
     set ("timeRight", 200.0f);
     ticker.tickNow();
-    CHECK (editor.findControl ("timeRight")->getAlpha() == doctest::Approx (1.0f));
+    CHECK (editor.findControlForTests ("timeRight")->getAlpha() == doctest::Approx (1.0f));
     const auto origin = editor.getEchoPosition (0);
     const auto leftFirst = editor.getEchoPosition (1, 0), rightFirst = editor.getEchoPosition (1, 1);
     CHECK (rightFirst.x - origin.x == doctest::Approx (2.0f * (leftFirst.x - origin.x)).epsilon (0.001));
@@ -977,7 +977,7 @@ TEST_CASE ("Stereo's editor shows its picture and its four parts at once in the 
     for (const auto& parameter : phazite::devices::Stereo::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
-        auto* control = editor.findControl (parameter.id);
+        auto* control = editor.findControlForTests (parameter.id);
         REQUIRE (control != nullptr);
         CHECK (control->isShowing());
         CHECK (control->getTitle().isNotEmpty());
@@ -985,8 +985,8 @@ TEST_CASE ("Stereo's editor shows its picture and its four parts at once in the 
     }
 
     // The new switches by the names the parts give them.
-    CHECK (editor.findControl ("swap")->getTitle() == "Swap Sides");
-    CHECK (editor.findControl ("dcFilter")->getTitle() == "DC Filter");
+    CHECK (editor.findControlForTests ("swap")->getTitle() == "Swap Sides");
+    CHECK (editor.findControlForTests ("dcFilter")->getTitle() == "DC Filter");
 }
 
 TEST_CASE ("The vocoder's editor says what its carrier is, and a drag across its bands moves the formant as one undo step")
@@ -1050,7 +1050,7 @@ TEST_CASE ("The vocoder's carrier track is picked beside its carrier: the track 
     CHECK (picker->isShowing());
     CHECK (picker->getTitle() == juce::String ("Carrier track"));
     CHECK (picker->getButtonText() == juce::String ("None"));
-    auto* list = editor->findControl ("carrier");
+    auto* list = editor->findControlForTests ("carrier");
     REQUIRE (list != nullptr);
     CHECK (std::abs (picker->getScreenBounds().getCentreY() - list->getScreenBounds().getCentreY()) <= 1);
     CHECK (picker->getScreenX() >= list->getScreenBounds().getRight());
@@ -1120,4 +1120,16 @@ TEST_CASE ("A built-in device's editor that doesn't wrap narrows its window only
     for (auto* child : editor->getChildren())
         if (child->isVisible())
             CHECK (editor->getLocalBounds().contains (child->getBounds()));
+}
+
+TEST_CASE ("The saturator's To says that it plays an octave above From at least, before its range")
+{
+    Song song (Saturator::typeID);
+    phazite::ui::SaturatorEditor editor (song.getDevice());
+    auto* to = dynamic_cast<juce::SettableTooltipClient*> (editor.findControlForTests ("bandHigh"));
+    REQUIRE (to != nullptr);
+    CHECK (to->getTooltip()
+           == "To: it plays an octave above From at least, whatever it is set to. From 200.000 to 20000.000, 20000.000 at first. "
+              "Drag up or down, or click it and type a value; double-click for where it started, or right-click to automate or "
+              "modulate it");
 }

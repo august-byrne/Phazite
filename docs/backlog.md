@@ -214,6 +214,9 @@ and nothing is listed in both.
 | The dock's tabs painted by the editors' one tab painter (`paintTab()`): `LookAndFeel::drawTabButton()` is a third near-copy of the pill, with an inset and a font of its own, in a folder the painter's can't be included from, so the painter would move to the theme | `src/ui/theme/LookAndFeel.cpp` | S | — | layer audit, 2026-12-01 |
 | Two graphs that narrow unlike the others, to make alike or to say why: Stereo's Image narrows to 160 px where every other graph stops at 200, and the Saturator's Saturation grows but never narrows | `src/ui/devices/StereoEditor.cpp` | S | — | layer audit, 2026-12-01 |
 | The editor of a device without one of its own builds every control at once (1.3 s in a debug build for the drum sampler's 3,329 parameters, measured); only the tests' devices reach it now. If a device ever ships without an editor, build each page as it first shows | `src/ui/devices/DeviceEditors.cpp` | S | — | layer audit, 2026-12-01 |
+| A device's parameter as a type of its own, so that a number from another enum doesn't compile: editors name parameters by the device's enum now, and a band's or an operator's field passed where a parameter is wanted still builds (the editors' golden, `tests/golden/editors/controls.txt`, is what catches it) | `src/ui/devices/ParameterControls.h` | M | — | layer audit, 2026-12-01 |
+| The readers of switches and choices (`devices::isOn`, `devices::choice`) used outside the devices too: about 60 reads in the editors compare a value with 0.5 or cast it to a choice by hand, a few in the engine and the model | `src/devices/core/Values.h` | S | — | layer audit, 2026-12-01 |
+| The Synth's Phase says what it does from its description (its help is the editor's entry now, as its table's entry is made by a helper that takes no help) | `src/devices/synth/Synth.cpp` | S | — | layer audit, 2026-12-01 |
 
 ### Mixer and controls
 

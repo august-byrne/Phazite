@@ -168,7 +168,7 @@ private:
     float acrossAt (float x) const;
     float upAt (float y) const;
     float getValue (int point, devices::curves::PointField) const;
-    std::string_view getID (int point, devices::curves::PointField) const;
+    int getParameter (int point, devices::curves::PointField) const; // a point's field's, by the device's enum
     std::optional<Target> findTarget (juce::Point<float>) const;
     void setValue (int point, devices::curves::PointField, float value, const juce::String& undoName);
     void addPoint (juce::Point<float>);

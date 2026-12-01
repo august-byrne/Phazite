@@ -56,29 +56,26 @@ namespace
         explicit ParameterEditor (const DeviceHandle& handle)
             : DeviceEditorBase (handle)
         {
-            std::vector<const devices::ParameterInfo*> shown;
+            std::vector<int> shown; // by the device's enum
 
             if (const auto* info = device.getInfo())
-                for (const auto& parameter : info->parameters)
-                    if (parameter.id != devices::mixParameterID)
-                        shown.push_back (&parameter);
+                for (int index = 0; index < (int) info->parameters.size(); ++index)
+                    if (info->parameters[(size_t) index].id != devices::mixParameterID)
+                        shown.push_back (index);
 
             std::vector<DeviceLayout::Column> columns;
 
             for (size_t first = 0; first < shown.size(); first += perPart)
             {
                 const auto count = std::min (perPart, shown.size() - first);
-                std::vector<std::string_view> ids;
-                std::vector<juce::String> names; // whole, as the part's title is no part of them
+                std::vector<ParameterEntry> entries;
 
+                // Each named whole, as the part's title is no part of the names.
                 for (size_t i = first; i < first + count; ++i)
-                {
-                    ids.push_back (shown[i]->id);
-                    names.push_back (toString (shown[i]->name));
-                }
+                    entries.emplace_back (shown[i], toString (device.getInfo()->parameters[(size_t) shown[i]].name));
 
-                columns.push_back ({ makeControlsPart (getPartTitle (first, count, shown.size()), std::move (ids),
-                                                       (int) std::min (count, perRow), ParameterControls::Size::compact, names) });
+                columns.push_back ({ makeControlsPart (getPartTitle (first, count, shown.size()), entries, (int) std::min (count, perRow),
+                                                       ParameterControls::Size::compact) });
             }
 
             setParts (std::move (columns));

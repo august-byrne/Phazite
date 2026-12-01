@@ -2,6 +2,7 @@
 #include "DynamicsCurve.h"
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "ParameterControls.h"
 #include "ui/components/TypedField.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -272,8 +273,8 @@ bool DynamicsCurve::setPointLevels (int point, const juce::String& text)
     endKeyRun();
 
     // One step, named as a drag's: the place across holding it, the place up joining it.
-    auto across = device.getParameter (getID (point, curves::pointX), "Move Point");
-    auto up = device.getParameter (getID (point, curves::pointY), "Move Point");
+    auto across = getParameterOf (device, getParameter (point, curves::pointX), "Move Point");
+    auto up = getParameterOf (device, getParameter (point, curves::pointY), "Move Point");
     across.beginGesture();
 
     if (! isEnd)
@@ -375,8 +376,8 @@ void DynamicsCurve::movePointBy (int point, float inDecibels, float outDecibels)
     if (keyedPoint != point || ! keyedAcross.isInGesture())
     {
         endKeyRun();
-        keyedAcross = device.getParameter (getID (point, curves::pointX), "Move Point");
-        keyedUp = device.getParameter (getID (point, curves::pointY));
+        keyedAcross = getParameterOf (device, getParameter (point, curves::pointX), "Move Point");
+        keyedUp = getParameterOf (device, getParameter (point, curves::pointY));
         keyedAcross.beginGesture();
         keyedPoint = point;
     }
@@ -568,9 +569,9 @@ float DynamicsCurve::getValue (int point, curves::PointField field) const
     return values[(size_t) (first + curves::getPointParameter (point, field))];
 }
 
-std::string_view DynamicsCurve::getID (int point, curves::PointField field) const
+int DynamicsCurve::getParameter (int point, curves::PointField field) const
 {
-    return device.getInfo()->parameters[(size_t) (first + curves::getPointParameter (point, field))].id;
+    return first + curves::getPointParameter (point, field);
 }
 
 std::vector<curves::Point> DynamicsCurve::getPoints() const
@@ -618,7 +619,7 @@ void DynamicsCurve::setPoints (std::vector<curves::Point> points, const juce::St
         return;
 
     points.resize (std::min (points.size(), (size_t) curves::maxPoints));
-    auto holder = device.getParameter (device.getInfo()->parameters[(size_t) first].id, undoName);
+    auto holder = getParameterOf (device, first, undoName);
     holder.beginGesture();
 
     for (int i = 0; i < curves::maxPoints; ++i)
@@ -627,7 +628,7 @@ void DynamicsCurve::setPoints (std::vector<curves::Point> points, const juce::St
 
         for (int field = 0; field < curves::pointFields; ++field)
         {
-            auto handle = device.getParameter (getID (i, (curves::PointField) field));
+            auto handle = getParameterOf (device, getParameter (i, (curves::PointField) field));
 
             if (! juce::approximatelyEqual (handle.getValue(), point[(size_t) field]))
             {
@@ -645,7 +646,7 @@ void DynamicsCurve::setPoints (std::vector<curves::Point> points, const juce::St
 
 void DynamicsCurve::setValue (int point, curves::PointField field, float value, const juce::String& undoName)
 {
-    auto handle = device.getParameter (getID (point, field), undoName);
+    auto handle = getParameterOf (device, getParameter (point, field), undoName);
     handle.setValue (value);
     edited();
 }
@@ -922,13 +923,13 @@ void DynamicsCurve::mouseDown (const juce::MouseEvent& e)
     // holds the step, and up; or its line's tension.
     if (target->point)
     {
-        firstDragged = device.getParameter (getID (target->index, curves::pointX), "Move Point");
-        secondDragged = device.getParameter (getID (target->index, curves::pointY));
+        firstDragged = getParameterOf (device, getParameter (target->index, curves::pointX), "Move Point");
+        secondDragged = getParameterOf (device, getParameter (target->index, curves::pointY));
         drag.take ({ &firstDragged, &secondDragged });
     }
     else
     {
-        firstDragged = device.getParameter (getID (target->index, curves::pointTension), "Bend Line");
+        firstDragged = getParameterOf (device, getParameter (target->index, curves::pointTension), "Bend Line");
         drag.take ({ &firstDragged });
     }
 }

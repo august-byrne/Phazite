@@ -89,7 +89,7 @@ TEST_CASE ("The limiter's editor shows its knobs, meters and history, with the c
 
     // A knob for each parameter: it has no mix, which would let peaks past its ceiling.
     CHECK (phazite::test::findAll<phazite::ui::Knob> (editor).size() == Limiter::info.parameters.size());
-    CHECK (editor.findControl ("mix") == nullptr);
+    CHECK (editor.findControlForTests ("mix") == nullptr);
     phazite::test::checkChildrenApart (editor);
     phazite::test::checkChildrenApart (editor.getDisplay());
 
@@ -104,7 +104,7 @@ TEST_CASE ("The limiter's editor shows its knobs, meters and history, with the c
     CHECK (editor.getDisplay().getHistory().getNewestReduction() == doctest::Approx (13.0f).epsilon (0.03));
 
     // Turning a knob is an undo step the model names.
-    auto* ceilingKnob = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("ceiling"));
+    auto* ceilingKnob = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("ceiling"));
     REQUIRE (ceilingKnob != nullptr);
     ceilingKnob->setValue (-3.0, juce::sendNotificationSync);
     CHECK (ceiling() == doctest::Approx (-3.0f));

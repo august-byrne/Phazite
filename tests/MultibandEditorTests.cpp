@@ -109,7 +109,7 @@ void checkShownWhole (phazite::ui::MultibandEditor& editor, int band, bool sidec
     for (int i = 0; i < (int) Multiband::info.parameters.size(); ++i)
     {
         const auto& parameter = Multiband::info.parameters[(size_t) i];
-        auto* control = editor.findControl (parameter.id);
+        auto* control = editor.findControlForTests (parameter.id);
 
         if (control == nullptr)
             continue;
@@ -153,7 +153,7 @@ TEST_CASE ("The multiband's editor has a control for every parameter but its cur
         // The curves' points are the curve's to edit.
         const auto id = juce::String (parameter.id.data(), parameter.id.size());
         const auto hasNone = isPoint (parameter.id) || id.endsWith ("Points");
-        CHECK ((editor.findControl (parameter.id) != nullptr) == ! hasNone);
+        CHECK ((editor.findControlForTests (parameter.id) != nullptr) == ! hasNone);
     }
 
     CHECK (editor.isMonitorShowing());
@@ -163,19 +163,19 @@ TEST_CASE ("The multiband's editor has a control for every parameter but its cur
 
     // The master's controls show, then the mid band's, picked by its tab; the master has no solo, and Mid Drives is its.
     checkShownWhole (editor, Multiband::master, true);
-    CHECK (editor.findControl ("masterPre")->isShowing());
-    CHECK (editor.findControl ("masterPost")->isShowing());
-    CHECK (editor.findControl ("midDrivesMaster")->isShowing());
-    CHECK_FALSE (editor.findControl ("midPre")->isShowing());
+    CHECK (editor.findControlForTests ("masterPre")->isShowing());
+    CHECK (editor.findControlForTests ("masterPost")->isShowing());
+    CHECK (editor.findControlForTests ("midDrivesMaster")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("midPre")->isShowing());
     phazite::test::Mouse mouse (editor.getBandButton (Multiband::mid));
     mouse.click (editor.getBandButton (Multiband::mid).getLocalBounds().getCentre());
     CHECK (editor.getSelectedBand() == Multiband::mid);
-    CHECK (editor.findControl ("midPre")->isShowing());
-    CHECK (editor.findControl ("midSolo")->isShowing());
-    CHECK (editor.findControl ("midKey")->isShowing());
-    CHECK_FALSE (editor.findControl ("masterPre")->isShowing());
-    CHECK (editor.findControl ("lmhMix")->isShowing());  // the bands' knobs always show
-    CHECK (editor.findControl ("midPost")->isShowing()); // the mid band's level, under the bands' graph
+    CHECK (editor.findControlForTests ("midPre")->isShowing());
+    CHECK (editor.findControlForTests ("midSolo")->isShowing());
+    CHECK (editor.findControlForTests ("midKey")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("masterPre")->isShowing());
+    CHECK (editor.findControlForTests ("lmhMix")->isShowing());  // the bands' knobs always show
+    CHECK (editor.findControlForTests ("midPost")->isShowing()); // the mid band's level, under the bands' graph
     checkShownWhole (editor, Multiband::mid, true);
     phazite::test::checkChildrenApart (editor);
     phazite::test::checkChildrenApart (*editor.getLayout().getContent (1, 0));
@@ -214,7 +214,7 @@ TEST_CASE ("The multiband's editor fits the default dock on one page, its bands'
          { "lowCut", "lowFrequency", "highFrequency", "lowSlope", "highSlope", "lowPost", "midPost", "highPost", "lmhMix", "lmhDelay" })
     {
         CAPTURE (id);
-        auto* control = editor.findControl (id);
+        auto* control = editor.findControlForTests (id);
         REQUIRE (control != nullptr);
         CHECK (control->isShowing());
         CHECK (editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds())));
@@ -239,7 +239,7 @@ TEST_CASE ("The multiband's editor fits the default dock on one page, its bands'
     { mouse.click (editor.getLocalPoint (&c, c.getLocalBounds().getCentre())); };
     clickOn (editor.getSidechainTab());
     CHECK (editor.isSidechainShowing());
-    CHECK (editor.findControl ("keyLowCut")->isShowing());
+    CHECK (editor.findControlForTests ("keyLowCut")->isShowing());
     CHECK (editor.getListenButton().isShowing());
     CHECK_FALSE (editor.getCurve().isShowing());
     CHECK (editor.getBandsGraph().isShowing());
@@ -257,12 +257,12 @@ TEST_CASE ("The multiband's editor fits the default dock on one page, its bands'
     REQUIRE (editor.getMonitorButton().isShowing());
     clickOn (editor.getMonitorButton());
     CHECK (editor.isMonitorShowing());
-    CHECK_FALSE (editor.findControl ("lowPre")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("lowPre")->isShowing());
     CHECK (editor.getCurve().isShowing());
-    CHECK (editor.findControl ("lowFrequency")->isShowing());
+    CHECK (editor.findControlForTests ("lowFrequency")->isShowing());
     clickOn (editor.getMonitorButton());
     CHECK_FALSE (editor.isMonitorShowing());
-    CHECK (editor.findControl ("lowPre")->isShowing());
+    CHECK (editor.findControlForTests ("lowPre")->isShowing());
 }
 
 TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's level up or down, its knob the same, one undo step each")
@@ -296,7 +296,7 @@ TEST_CASE ("The multiband's graph: a crossover drags left or right, a band's lev
     editor.refresh();
 
     // Its knob, under the graph, is the same parameter: turned up, one undo step of the same name.
-    auto* knob = dynamic_cast<juce::Slider*> (editor.findControl ("midPost"));
+    auto* knob = dynamic_cast<juce::Slider*> (editor.findControlForTests ("midPost"));
     REQUIRE (knob != nullptr);
     CHECK (knob->isShowing());
     phazite::test::Mouse knobMouse (*knob);

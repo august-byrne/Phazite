@@ -76,7 +76,7 @@ TEST_CASE ("The FM synth's editor has a titled control for every parameter")
     for (const auto& parameter : FmSynth::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
-        const auto* control = editor.findControl (parameter.id);
+        const auto* control = editor.findControlForTests (parameter.id);
         REQUIRE (control != nullptr);
         CHECK (control->getTitle() == juce::String (parameter.name.data(), parameter.name.size()));
     }
@@ -167,7 +167,7 @@ TEST_CASE ("The FM synth's tabs show one group of every operator's controls at a
     Screen screen;
     screen.dock();
     auto& editor = *screen.editor;
-    const auto showing = [&editor] (const std::string& id) { return editor.findControl (id)->isShowing(); };
+    const auto showing = [&editor] (const std::string& id) { return editor.findControlForTests (id)->isShowing(); };
 
     // Every operator's head: its level and ratio, whatever the group.
     for (const auto* id : { "op1Level", "op2Level", "op3Ratio", "op4Fine" })
@@ -212,7 +212,7 @@ TEST_CASE ("An FM operator's wave and Fixed switch change it as one undo step; w
     editor.showGroup (Group::tone);
 
     // Its wave: the saw, the third.
-    auto& wave = *editor.findControl ("op2Wave");
+    auto& wave = *editor.findControlForTests ("op2Wave");
     REQUIRE (wave.getNumChildComponents() == 4);
     phazite::test::Mouse (*wave.getChildComponent (2)).click (wave.getChildComponent (2)->getLocalBounds().getCentre());
     CHECK (screen.getValue ("op2Wave") == (float) FmSynth::Wave::saw);
@@ -220,17 +220,17 @@ TEST_CASE ("An FM operator's wave and Fixed switch change it as one undo step; w
 
     // Fixed.
     editor.showGroup (Group::pitch);
-    CHECK (editor.findControl ("op1Ratio")->isShowing());
-    CHECK_FALSE (editor.findControl ("op1Frequency")->isShowing());
-    auto* fixed = dynamic_cast<juce::Button*> (editor.findControl ("op1Fixed"));
+    CHECK (editor.findControlForTests ("op1Ratio")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("op1Frequency")->isShowing());
+    auto* fixed = dynamic_cast<juce::Button*> (editor.findControlForTests ("op1Fixed"));
     REQUIRE (fixed != nullptr);
     fixed->triggerClick();
     phazite::test::dispatchPendingMessages();
     CHECK (screen.getValue ("op1Fixed") == 1.0f);
     editor.refresh();
-    CHECK (editor.findControl ("op1Frequency")->isShowing());
-    CHECK_FALSE (editor.findControl ("op1Ratio")->isShowing());
-    CHECK_FALSE (editor.findControl ("op1Fine")->isShowing());
+    CHECK (editor.findControlForTests ("op1Frequency")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("op1Ratio")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("op1Fine")->isShowing());
 }
 
 TEST_CASE ("Dragging an FM operator's strip changes it as one undo step; switched off, its column shows faint")
@@ -238,7 +238,7 @@ TEST_CASE ("Dragging an FM operator's strip changes it as one undo step; switche
     Screen screen;
     screen.dock();
     auto& editor = *screen.editor;
-    auto& level = *editor.findControl ("op2Level");
+    auto& level = *editor.findControlForTests ("op2Level");
     const auto before = screen.getValue ("op2Level");
 
     phazite::test::Mouse mouse (level);
@@ -251,15 +251,15 @@ TEST_CASE ("Dragging an FM operator's strip changes it as one undo step; switche
     CHECK (screen.describeUndo() == juce::String ("Undo Change Op 2 Level"));
 
     // Switched off: its column faint.
-    auto* on = dynamic_cast<juce::Button*> (editor.findControl ("op2On"));
+    auto* on = dynamic_cast<juce::Button*> (editor.findControlForTests ("op2On"));
     REQUIRE (on != nullptr);
     on->triggerClick();
     phazite::test::dispatchPendingMessages();
     editor.refresh();
     CHECK (screen.getValue ("op2On") == 0.0f);
     CHECK (level.getParentComponent()->getAlpha() < 1.0f);
-    CHECK (editor.findControl ("op2Attack")->getParentComponent()->getParentComponent()->getAlpha() < 1.0f);
-    CHECK (editor.findControl ("op1Level")->getParentComponent()->getAlpha() == 1.0f);
+    CHECK (editor.findControlForTests ("op2Attack")->getParentComponent()->getParentComponent()->getAlpha() < 1.0f);
+    CHECK (editor.findControlForTests ("op1Level")->getParentComponent()->getAlpha() == 1.0f);
 }
 
 TEST_CASE ("Each FM operator's Phase is in its Tone group, in degrees, dragged as one undo step, and faint while the phases run free")
@@ -273,7 +273,7 @@ TEST_CASE ("Each FM operator's Phase is in its Tone group, in degrees, dragged a
     for (const auto* id : { "op1Phase", "op2Phase", "op3Phase", "op4Phase" })
     {
         CAPTURE (id);
-        auto* strip = editor.findControl (id);
+        auto* strip = editor.findControlForTests (id);
         REQUIRE (strip != nullptr);
         CHECK (strip->isShowing());
         phazite::test::checkChildrenApart (*strip->getParentComponent());
@@ -283,7 +283,7 @@ TEST_CASE ("Each FM operator's Phase is in its Tone group, in degrees, dragged a
     }
 
     // Its angle as it reads, and a drag up for more of a turn, one undo step.
-    auto* phase = dynamic_cast<juce::Slider*> (editor.findControl ("op3Phase"));
+    auto* phase = dynamic_cast<juce::Slider*> (editor.findControlForTests ("op3Phase"));
     REQUIRE (phase != nullptr);
     CHECK (screen.getValue ("op3Phase") == 0.0f);
     screen.setValue ("op3Phase", 180.0f);
@@ -305,7 +305,7 @@ TEST_CASE ("Each FM operator's Phase is in its Tone group, in degrees, dragged a
     screen.setValue ("phase", (float) FmSynth::Phase::free);
     editor.refresh();
     CHECK (phase->getAlpha() < 1.0f);
-    CHECK (editor.findControl ("op3Feedback")->getAlpha() == 1.0f);
+    CHECK (editor.findControlForTests ("op3Feedback")->getAlpha() == 1.0f);
     screen.setValue ("phase", (float) FmSynth::Phase::reset);
     editor.refresh();
     CHECK (phase->getAlpha() == 1.0f);
@@ -328,7 +328,7 @@ TEST_CASE ("The FM synth's filter has its envelope and velocity as the synth's h
             layout.showPage (page);
             phazite::test::checkChildrenApart (editor);
 
-            if (editor.findControl (id)->isShowing())
+            if (editor.findControlForTests (id)->isShowing())
                 return page;
         }
 
@@ -337,7 +337,7 @@ TEST_CASE ("The FM synth's filter has its envelope and velocity as the synth's h
 
     const auto inside = [&editor] (const char* id)
     {
-        auto* control = editor.findControl (id);
+        auto* control = editor.findControlForTests (id);
         return control->isShowing() && editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds()));
     };
 
@@ -432,5 +432,5 @@ TEST_CASE ("The FM synth's editor fits the default dock: its operators alone on 
 
     editor.getLayout().showPage (1);
     CHECK_FALSE (editor.getAlgorithmView().isShowing());
-    CHECK (editor.findControl ("pitchAmount")->isShowing());
+    CHECK (editor.findControlForTests ("pitchAmount")->isShowing());
 }

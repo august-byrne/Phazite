@@ -60,7 +60,7 @@ public:
         : editor (e),
           curve (e.device, e.values),
           tools (curve),
-          autoMakeup (e.device, getInfo (Compressor::autoMakeup).id, "Auto",
+          autoMakeup (e.device, Compressor::autoMakeup, "Auto",
                       "Auto Makeup: turns the sound up after the curve by half what the curve takes off a 0 dB level, so that "
                       "a curve compresses without getting quieter; Out adds to it")
     {
@@ -189,20 +189,14 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     : DeviceEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this)),
       context (projectContext),
-      threshold (handle.getParameter (getInfo (Compressor::threshold).id)),
+      threshold (getParameterOf (handle, Compressor::threshold)),
       shownLevel (silence),
       pulled ((size_t) devices::LevelTrail::capacity),
       historyLevels ((size_t) devices::LevelTrail::capacity)
 {
-    for (const auto& parameter : Compressor::info.parameters)
-    {
-        parameters.push_back (device.getParameter (parameter.id));
-        values.push_back (parameter.defaultValue);
-    }
-
-    for (size_t i = 0; i < parameters.size(); ++i)
-        if (parameters[i].isValid())
-            values[i] = parameters[i].getValue();
+    parameters = getAllParameters (device, Compressor::info);
+    values = getDefaultValues (Compressor::info);
+    ui::readValues (parameters, values);
 
     // What both pages show: its history, scrolling; each mode shows it its own way (modeShown()).
     auto& shownHistory = keep (std::make_unique<LevelHistoryView> ("Compressor history", historyLowest, meterRange));
@@ -218,60 +212,50 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     // Compress: the characters over the curve, beside the history over the knobs and the key it hears.
     auto& shownCurve = keep (std::make_unique<CurvePart> (*this));
     curvePart = &shownCurve;
-    addControl (getInfo (Compressor::autoMakeup).id, shownCurve.autoMakeup);
-    auto& shownCharacters = keep (
-        std::make_unique<ChoiceButtons> (device, getInfo (Compressor::character).id, ChoiceButtons::Direction::across, characterTips));
+    addControl (Compressor::autoMakeup, shownCurve.autoMakeup);
+    auto& shownCharacters =
+        keep (std::make_unique<ChoiceButtons> (device, Compressor::character, ChoiceButtons::Direction::across, characterTips));
     characters = &shownCharacters;
-    addControl (getInfo (Compressor::character).id, shownCharacters);
+    addControl (Compressor::character, shownCharacters);
 
-    const std::vector<std::string_view> compressIDs { "attack", "release", "levelHold", "lookahead", "inputGain", "drive", "makeup" };
-    auto compressKnobs = makeControlsPart ("Compress", compressIDs, 0, ParameterControls::Size::compact,
-                                           { "Attack", "Release", "Hold", "Look-Ahead", "In", "Drive", "Out" });
-    compressKnobs.minimumWidth = (int) compressIDs.size() * narrowestKnob;
-
-    // A gate drawn on the curve closes as the gain goes down and opens as it comes back: at the Attack and the Release, the
-    // reverse of a gate's own words. Their tooltips here say both.
-    if (auto* knobs = dynamic_cast<ParameterControls*> (compressKnobs.content))
-    {
-        for (const auto& [parameterID, meaning] :
-             { std::pair ("attack", "Attack: how fast the gain goes down: a compressor gripping, a gate closing"),
-               std::pair ("release", "Release: how fast the gain comes back: a compressor letting go, a gate opening") })
-        {
-            if (auto* client = dynamic_cast<juce::SettableTooltipClient*> (knobs->findControl (parameterID)))
-            {
-                const auto rest = client->getTooltip().fromFirstOccurrenceOf (": ", false, false);
-                client->setTooltip (juce::String (meaning) + ". " + rest.substring (0, 1).toUpperCase() + rest.substring (1));
-            }
-        }
-    }
+    const std::vector<ParameterEntry> compressParameters { { Compressor::attack, "Attack" },  { Compressor::release, "Release" },
+                                                           { Compressor::levelHold, "Hold" }, { Compressor::lookahead, "Look-Ahead" },
+                                                           { Compressor::inputGain, "In" },   { Compressor::drive, "Drive" },
+                                                           { Compressor::makeup, "Out" } };
+    auto compressKnobs = makeControlsPart ("Compress", compressParameters, 0);
+    compressKnobs.minimumWidth = (int) compressParameters.size() * narrowestKnob;
 
     const auto characterWidth = std::max (curveWidth, shownCharacters.getPreferredWidth());
     const auto narrowest = std::max (narrowestCurve, shownCurve.getNarrowestWidth());
 
     // Duck: the key over its cuts and Listen, beside the history over the knobs.
-    auto& cuts =
-        makeControls ({ "keyLowCut", "keyHighCut" }, 2, ParameterControls::Size::compact, sidechainLabel, { "Low Cut", "High Cut" });
+    auto& cuts = makeControls ({ { Compressor::keyLowCut, "Low Cut" }, { Compressor::keyHighCut, "High Cut" } }, 2,
+                               ParameterControls::Size::compact, sidechainLabel);
     auto& shownKey =
         keep (std::make_unique<KeyPart> (cuts, context != nullptr ? std::make_unique<SidechainButton> (*context, id) : nullptr));
     keyPart = &shownKey;
     keyPicker = shownKey.picker.get();
-    auto duckKnobs = makeControlsPart ("Duck", { "threshold", "depth", "attack", "hold", "release", "releaseCurve" }, 0,
-                                       ParameterControls::Size::compact, { "Threshold", "Depth", "Attack", "Hold", "Release", "Curve" });
+
+    // What the Attack and the Release say of a gate (their help) is Compress's curve's; Duck takes a millisecond at least to
+    // come back, under the Release's floor, which is the gates': its Release says that instead.
+    auto duckKnobs = makeControlsPart (
+        "Duck",
+        { { Compressor::threshold, "Threshold" },
+          { Compressor::depth, "Depth" },
+          { Compressor::attack, "Attack", juce::String() },
+          { Compressor::hold, "Hold" },
+          { Compressor::release, "Release",
+            "the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate on Compress's page "
+            "may have, comes back over 1 ms here, so that the whole depth doesn't click back)" },
+          { Compressor::releaseCurve, "Curve" } },
+        0);
     duckKnobs.minimumWidth = 6 * narrowestKnob;
 
-    // Duck takes a millisecond at least to come back, under the Release's floor, which is the gates': its tooltip here says so.
-    if (auto* knobs = dynamic_cast<ParameterControls*> (duckKnobs.content))
-        if (auto* client = dynamic_cast<juce::SettableTooltipClient*> (knobs->findControl ("release")))
-            client->setTooltip (
-                "Release: the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate on "
-                "Compress's page may have, comes back over 1 ms here, so that the whole depth doesn't click back). "
-                + client->getTooltip().fromFirstOccurrenceOf (": ", false, false).substring (0, 1).toUpperCase()
-                + client->getTooltip().fromFirstOccurrenceOf (": ", false, false).substring (1));
-
     // Transient: the history, beside its punch and sustain, large, over its speed, makeup and low cut.
-    const auto punchAndSustain = makeControlsPart ("Transient", { "punch", "sustain" }, 0, ParameterControls::Size::large);
-    auto transientKnobs = makeControlsPart ("Ear and Out", { "speed", "keyLowCut", "makeup" }, 0, ParameterControls::Size::compact,
-                                            { "Speed", "Low Cut", "Out" });
+    const auto punchAndSustain =
+        makeControlsPart ("Transient", { Compressor::punch, Compressor::sustain }, 0, ParameterControls::Size::large);
+    auto transientKnobs = makeControlsPart (
+        "Ear and Out", { { Compressor::speed, "Speed" }, { Compressor::keyLowCut, "Low Cut" }, { Compressor::makeup, "Out" } }, 0);
 
     const DeviceLayout::Part charactersPart { .title = "Character",
                                               .content = &shownCharacters,
@@ -292,7 +276,7 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
                                              .width = shownKey.getPreferredWidth(),
                                              .height = keyHeight,
                                              .minimumHeight = keyHeight };
-    setModes (getInfo (Compressor::mode).id,
+    setModes (Compressor::mode,
               { { { charactersPart, curveGraph }, { historyPart, compressKnobs, sidechainPart } },
                 { { sidechainPart }, { historyPart, duckKnobs } },
                 { { historyPart }, { punchAndSustain, transientKnobs } } },
@@ -396,9 +380,7 @@ void CompressorEditor::shownAgain()
 
 void CompressorEditor::refresh()
 {
-    for (size_t i = 0; i < parameters.size(); ++i)
-        if (parameters[i].isValid())
-            values[i] = parameters[i].getValue();
+    ui::readValues (parameters, values);
 
     characters->refresh();
 

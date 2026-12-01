@@ -73,7 +73,7 @@ TEST_CASE ("The sampler's editor names its sound and has a titled control for ev
     for (const auto& parameter : Sampler::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
-        const auto* control = editor.findControl (parameter.id);
+        const auto* control = editor.findControlForTests (parameter.id);
         REQUIRE (control != nullptr);
         CHECK (control->getTitle() == juce::String (parameter.name.data(), parameter.name.size()));
     }
@@ -173,7 +173,7 @@ TEST_CASE ("The sampler's editor shows the controls of the mode it plays in, and
     screen.settle();
     CHECK (editor.getModeControls ((int) Sampler::Mode::slice).isVisible());
     CHECK_FALSE (editor.getModeControls ((int) Sampler::Mode::classic).isVisible());
-    CHECK (editor.findControl ("root")->getAlpha() < 1.0f); // each slice plays at its own pitch
+    CHECK (editor.findControlForTests ("root")->getAlpha() < 1.0f); // each slice plays at its own pitch
 }
 
 TEST_CASE ("In Slice mode, a click under the sampler's drawing adds a slice, and a double-click on one takes it away")
@@ -215,7 +215,7 @@ TEST_CASE ("The sampler's editor fits the default dock: the sound alone on its f
 
     editor.getLayout().showPage (1);
     CHECK_FALSE (editor.getSampleView().isShowing());
-    CHECK (editor.findControl ("transpose")->isShowing());
+    CHECK (editor.findControlForTests ("transpose")->isShowing());
 
     // Every page's controls apart, in the dock and in a window of its own.
     for (int page = 0; page < editor.getLayout().getNumPages(); ++page)
@@ -232,7 +232,7 @@ TEST_CASE ("The sampler's editor shows Start Random beside Start, Key Time with 
     auto& editor = *screen.editor;
     const auto showing = [&editor] (const char* id)
     {
-        const auto* control = editor.findControl (id);
+        const auto* control = editor.findControlForTests (id);
         REQUIRE (control != nullptr);
         return control->isShowing();
     };
@@ -242,11 +242,11 @@ TEST_CASE ("The sampler's editor shows Start Random beside Start, Key Time with 
     const auto& classic = editor.getModeControls ((int) Sampler::Mode::classic);
     CHECK (classic.isShowing());
     const auto* start =
-        dynamic_cast<phazite::ui::ParameterControls&> (editor.getModeControls ((int) Sampler::Mode::classic)).findControl ("start");
-    const auto* random =
-        dynamic_cast<phazite::ui::ParameterControls&> (editor.getModeControls ((int) Sampler::Mode::classic)).findControl ("startRandom");
+        dynamic_cast<phazite::ui::ParameterControls&> (editor.getModeControls ((int) Sampler::Mode::classic)).findControl (Sampler::start);
+    const auto* random = dynamic_cast<phazite::ui::ParameterControls&> (editor.getModeControls ((int) Sampler::Mode::classic))
+                             .findControl (Sampler::startRandom);
     const auto* end =
-        dynamic_cast<phazite::ui::ParameterControls&> (editor.getModeControls ((int) Sampler::Mode::classic)).findControl ("end");
+        dynamic_cast<phazite::ui::ParameterControls&> (editor.getModeControls ((int) Sampler::Mode::classic)).findControl (Sampler::end);
     REQUIRE (start != nullptr);
     REQUIRE (random != nullptr);
     REQUIRE (end != nullptr);
@@ -259,14 +259,14 @@ TEST_CASE ("The sampler's editor shows Start Random beside Start, Key Time with 
     screen.song.setParameter (screen.sampler, "mode", (float) Sampler::Mode::oneShot);
     screen.settle();
     auto& oneShot = dynamic_cast<phazite::ui::ParameterControls&> (editor.getModeControls ((int) Sampler::Mode::oneShot));
-    REQUIRE (oneShot.findControl ("startRandom") != nullptr);
-    CHECK (oneShot.findControl ("startRandom")->isShowing());
+    REQUIRE (oneShot.findControl (Sampler::startRandom) != nullptr);
+    CHECK (oneShot.findControl (Sampler::startRandom)->isShowing());
 
     screen.song.setParameter (screen.sampler, "mode", (float) Sampler::Mode::slice);
     screen.settle();
     auto& slice = dynamic_cast<phazite::ui::ParameterControls&> (editor.getModeControls ((int) Sampler::Mode::slice));
     CHECK (slice.isShowing());
-    CHECK (slice.findControl ("startRandom") == nullptr);
+    CHECK (slice.findControl (Sampler::startRandom) == nullptr);
 
     screen.song.setParameter (screen.sampler, "mode", (float) Sampler::Mode::classic);
     screen.settle();
@@ -275,12 +275,13 @@ TEST_CASE ("The sampler's editor shows Start Random beside Start, Key Time with 
     // one undo step.
     CHECK (showing ("keyTime"));
     CHECK (showing ("filterVelocity"));
-    CHECK (editor.findControl ("keyTime")->getParentComponent() == editor.findControl ("attack")->getParentComponent());
-    CHECK (editor.findControl ("filterVelocity")->getParentComponent() == editor.findControl ("cutoff")->getParentComponent());
-    CHECK (editor.findControl ("keyTime")->getTitle() == juce::String ("Key Time"));
-    CHECK (editor.findControl ("filterVelocity")->getTitle() == juce::String ("Filter Velocity"));
+    CHECK (editor.findControlForTests ("keyTime")->getParentComponent() == editor.findControlForTests ("attack")->getParentComponent());
+    CHECK (editor.findControlForTests ("filterVelocity")->getParentComponent()
+           == editor.findControlForTests ("cutoff")->getParentComponent());
+    CHECK (editor.findControlForTests ("keyTime")->getTitle() == juce::String ("Key Time"));
+    CHECK (editor.findControlForTests ("filterVelocity")->getTitle() == juce::String ("Filter Velocity"));
 
-    auto* keyTime = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("keyTime"));
+    auto* keyTime = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("keyTime"));
     REQUIRE (keyTime != nullptr);
     CHECK (keyTime->getValue() == 0.0);
     keyTime->setValue (1.0, juce::sendNotificationSync);

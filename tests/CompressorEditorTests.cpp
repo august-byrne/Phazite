@@ -115,7 +115,7 @@ juce::Component* findMenuWindow (const juce::Component& window)
 // Whether a parameter's control shows in the editor.
 bool shows (const phazite::ui::CompressorEditor& editor, const char* id)
 {
-    const auto* control = editor.findControl (id);
+    const auto* control = editor.findControlForTests (id);
     return control != nullptr && control->isShowing();
 }
 
@@ -156,7 +156,7 @@ TEST_CASE ("The compressor's editor compresses at first: its characters, its cur
     {
         CAPTURE (id);
         CHECK (shows (editor, id));
-        CHECK (dynamic_cast<const phazite::ui::Knob*> (editor.findControl (id)) != nullptr);
+        CHECK (dynamic_cast<const phazite::ui::Knob*> (editor.findControlForTests (id)) != nullptr);
     }
 
     CHECK (shows (editor, "keyHighCut")); // the cuts of what it hears, its own sound or a key
@@ -168,8 +168,8 @@ TEST_CASE ("The compressor's editor compresses at first: its characters, its cur
         CHECK_FALSE (shows (editor, id));
     }
 
-    CHECK (editor.findControl ("mix") == nullptr);
-    CHECK (editor.findControl ("points") == nullptr);
+    CHECK (editor.findControlForTests ("mix") == nullptr);
+    CHECK (editor.findControlForTests ("points") == nullptr);
     CHECK (editor.getKeyPicker() == nullptr); // without the project
     CHECK (editor.getListenButton().isShowing());
     phazite::test::checkChildrenApart (editor);
@@ -465,8 +465,8 @@ TEST_CASE ("Ducking, the compressor's key is picked over its cuts and Listen: a 
     CHECK (picker->getTitle() == juce::String ("Sidechain"));
     CHECK (picker->getButtonText() == juce::String ("None"));
 
-    for (auto* below :
-         { editor.findControl ("keyLowCut"), editor.findControl ("keyHighCut"), static_cast<juce::Component*> (&editor.getListenButton()) })
+    for (auto* below : { editor.findControlForTests ("keyLowCut"), editor.findControlForTests ("keyHighCut"),
+                         static_cast<juce::Component*> (&editor.getListenButton()) })
     {
         REQUIRE (below != nullptr);
         CHECK (picker->getScreenBounds().getBottom() <= below->getScreenBounds().getY());
@@ -613,7 +613,7 @@ TEST_CASE ("In the default dock each of the compressor's modes shows whole on on
     {
         CAPTURE (id);
         CHECK (shows (editor, id));
-        CHECK (editor.findControl (id)->getWidth() >= phazite::ui::compactKnobSize);
+        CHECK (editor.findControlForTests (id)->getWidth() >= phazite::ui::compactKnobSize);
     }
 
     phazite::test::checkChildrenApart (editor);
@@ -661,11 +661,11 @@ TEST_CASE ("In the default dock each of the compressor's modes shows whole on on
     {
         CAPTURE (id);
         CHECK (shows (editor, id));
-        CHECK (editor.findControl (id)->getWidth() >= phazite::ui::compactKnobSize);
+        CHECK (editor.findControlForTests (id)->getWidth() >= phazite::ui::compactKnobSize);
     }
 
-    CHECK (editor.findControl ("punch")->getWidth() >= phazite::ui::knobSize); // large
-    CHECK (editor.findControl ("sustain")->getWidth() >= phazite::ui::knobSize);
+    CHECK (editor.findControlForTests ("punch")->getWidth() >= phazite::ui::knobSize); // large
+    CHECK (editor.findControlForTests ("sustain")->getWidth() >= phazite::ui::knobSize);
     phazite::test::checkChildrenApart (editor);
 }
 
@@ -946,7 +946,7 @@ TEST_CASE ("Type Values reads a decimal comma where it can't be mistaken, and sa
     CHECK (curve.getRefusal().isEmpty());
 }
 
-TEST_CASE ("On Compress's page the Attack and the Release say what they do to a gate, which closes at one and opens at the other")
+TEST_CASE ("The Attack and the Release say what they do: on Compress's page to a gate, which closes at one and opens at the other")
 {
     Song song;
     phazite::ui::CompressorEditor editor ((song.getDevice()));
@@ -954,15 +954,33 @@ TEST_CASE ("On Compress's page the Attack and the Release say what they do to a 
 
     const auto tooltipOf = [&editor] (const char* id)
     {
-        auto* client = dynamic_cast<juce::SettableTooltipClient*> (editor.findControl (id));
+        auto* client = dynamic_cast<juce::SettableTooltipClient*> (editor.findControlForTests (id));
         REQUIRE (client != nullptr);
         return client->getTooltip();
     };
 
-    CHECK (tooltipOf ("attack").contains ("a gate closing"));
-    CHECK (tooltipOf ("release").contains ("a gate opening"));
+    // Word for word: what each does (the parameter's help) before its range.
+    const juce::String howToTurn ("Drag up or down, or click it and type a value; double-click for where it started, or right-click to "
+                                  "automate or modulate it");
+    CHECK (tooltipOf ("attack")
+           == "Attack: how fast the gain goes down: a compressor gripping, a gate closing. From 0.100 to 200.000, 10.000 at first. "
+                  + howToTurn);
+    CHECK (tooltipOf ("release")
+           == "Release: how fast the gain comes back: a compressor letting go, a gate opening. From 0.100 to 2000.000, 120.000 at "
+              "first. "
+                  + howToTurn);
     const auto menu = editor.getCurve().isShowing() ? phazite::ui::DynamicsCurveTools (editor.getCurve()).getMenu() : juce::PopupMenu();
     CHECK (phazite::test::findMenuItem (menu, { "Shapes", "Gates: the Attack closes them, the Release opens them" }) != nullptr);
+
+    // Ducking, the gate isn't drawn: the Attack says its range alone, and the Release what Duck does with a short one.
+    clickMode (editor, Compressor::Mode::duck);
+    REQUIRE (editor.isDucking());
+    CHECK (tooltipOf ("attack") == "Attack: from 0.100 to 200.000, 10.000 at first. " + howToTurn);
+    CHECK (tooltipOf ("release")
+           == "Release: the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate on Compress's "
+              "page may have, comes back over 1 ms here, so that the whole depth doesn't click back). From 0.100 to 2000.000, "
+              "120.000 at first. "
+                  + howToTurn);
 }
 
 TEST_CASE ("Five notches of the wheel on the Look-Ahead are one undo step and one new plan, after the burst ends (known bug 201)")
@@ -971,7 +989,7 @@ TEST_CASE ("Five notches of the wheel on the Look-Ahead are one undo step and on
     Song song;
     phazite::ui::CompressorEditor editor ((song.getDevice()));
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
-    auto* knob = dynamic_cast<phazite::ui::Knob*> (editor.findControl ("lookahead"));
+    auto* knob = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("lookahead"));
     REQUIRE (knob != nullptr);
     REQUIRE (knob->isShowing());
 

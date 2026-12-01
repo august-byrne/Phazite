@@ -254,15 +254,15 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
     Where: `DeviceLayout.cpp` (near 76 to 106) and `ParameterControls.cpp` (near 476 to 498) paint tabs almost alike; `ChoiceButtons` and `ChoiceTabs` share a click handler word for word (near 365 and 525). Done when: each exists once.
 
-- [ ] **M.** Editors name parameters by the device's enum, with each shown name beside its ID.
+- [x] **M.** Editors name parameters by the device's enum, with each shown name beside its ID.
 
     Where: `StereoEditor.cpp` lines 339 to 344 pass `{ "balance", "mono", "swap", ... }` and, separately, `{ "Balance", "Mono", "Swap", ... }`; the same in `FmEditor.cpp` (near 1574) and `MultibandEditor.cpp` (near 1348). `LimiterEditor.cpp` already uses the enum. Why: a wrong string is found only by a test, and two lists out of step mislabel a knob with nothing failing. Done when: `makeControlsPart()` takes entries of `{ parameter, shown name }` by enum, and no editor passes a parameter's ID as text.
 
-- [ ] **M.** A parameter's description carries its help text.
+- [x] **M.** A parameter's description carries its help text.
 
     Where: `ParameterInfo` in `src/devices/core/DeviceInfo.h` has no such field, so `CompressorEditor.cpp` (near lines 228 to 263) cuts up and rewrites the generated tooltips. Why: a tooltip is a fact about the parameter. Done when: the field exists, tooltips come from it, and the string surgery is gone. It adds a field in `src/devices`.
 
-- [ ] **M.** One builder for the synths' filter, envelope and LFO parts.
+- [x] **M.** One builder for the synths' filter, envelope and LFO parts.
 
     Where: about 50 near-identical lines each in `SynthEditor.cpp` (near 548), `FmEditor.cpp` (near 1577) and `SamplerEditor.cpp` (near 880), and the "copy every parameter value" loop again in `CompressorEditor.cpp` (near 197) and `MultibandEditor.cpp` (near 1260). Done when: `SynthParts` builds the three parts for all three editors, and one function reads a device's values.
 

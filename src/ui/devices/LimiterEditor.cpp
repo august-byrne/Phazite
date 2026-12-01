@@ -74,14 +74,14 @@ LimiterEditor::LimiterEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
-    auto& shown = keep (std::make_unique<LimiterDisplay> (device.getParameter (Limiter::info.parameters[Limiter::ceiling].id)));
+    auto& shown = keep (std::make_unique<LimiterDisplay> (getParameterOf (device, Limiter::ceiling)));
     display = &shown;
 
     // The meters' first readings would show what played before the editor opened.
     shownAgain();
 
-    const auto gain = makeControlsPart ("Gain", { "gain" }, 1, ParameterControls::Size::large);
-    const auto limit = makeControlsPart ("Limit", { "release", "ceiling" }, 2);
+    const auto gain = makeControlsPart ("Gain", { Limiter::gain }, 1, ParameterControls::Size::large);
+    const auto limit = makeControlsPart ("Limit", { Limiter::release, Limiter::ceiling }, 2);
     const DeviceLayout::Part historyPart { .title = "History",
                                            .content = &shown,
                                            .width = 280 + LimiterDisplay::getMetersWidth(),

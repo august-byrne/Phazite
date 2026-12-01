@@ -632,4 +632,95 @@ void FilterView::paint (juce::Graphics& g)
 
     graph::paintReadout (g, p, area, getReadout(), juce::Justification::topLeft);
 }
+
+//==============================================================================
+SynthEditorBase::SynthEditorBase (const DeviceHandle& handle)
+    : DeviceEditorBase (handle)
+{
+}
+
+FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, const devices::DeviceInfo& info, Magnitude magnitude,
+                                             std::function<float()> playing)
+{
+    // The device's values, read through their handles once for each drawing.
+    struct Values
+    {
+        std::vector<ParameterHandle> parameters;
+        std::vector<float> values;
+    };
+
+    auto read = std::make_shared<Values> (Values { getAllParameters (device, info), getDefaultValues (info) });
+
+    return keep (std::make_unique<FilterView> (
+        "Filter response", getParameterOf (device, filter.cutoff), getParameterOf (device, filter.resonance),
+        [read]
+        {
+            readValues (read->parameters, read->values);
+            return read->values;
+        },
+        [this, magnitude] (const std::vector<float>& values, double cutoffHertz, double frequency)
+        {
+            auto* scope = device.getScope();
+            return magnitude (values, cutoffHertz, frequency, scope != nullptr ? scope->getSampleRate() : 48000.0);
+        },
+        std::move (playing)));
+}
+
+std::vector<ParameterEntry> SynthEditorBase::getFilterControls (const FilterParameters& filter)
+{
+    std::vector<ParameterEntry> shown { { filter.type, "Type" },
+                                        { filter.cutoff, "Cutoff" },
+                                        { filter.resonance, "Resonance" },
+                                        { filter.keyTracking, "Key" },
+                                        { filter.slope, "Slope" } };
+    shown.insert (shown.end(), filter.more.begin(), filter.more.end());
+    return shown;
+}
+
+DeviceLayout::Part SynthEditorBase::makeFilterPart (const FilterParameters& filter, FilterView& view)
+{
+    auto part = makePicturePart ("Filter", view, 70, 40, getFilterControls (filter), 4);
+    part.titleSwitch = &makePartSwitch (filter.on, *part.content);
+    return part;
+}
+
+SynthEditorBase::MadeEnvelope SynthEditorBase::makeEnvelopePart (const EnvelopePart& envelope)
+{
+    auto& view = keep (std::make_unique<EnvelopeView> (envelope.pictureTitle, getParameterOf (device, envelope.attack),
+                                                       getParameterOf (device, envelope.decay), getParameterOf (device, envelope.sustain),
+                                                       getParameterOf (device, envelope.release), envelope.level));
+    view.setCurves (getParameterOf (device, envelope.attackCurve), getParameterOf (device, envelope.decayCurve),
+                    getParameterOf (device, envelope.releaseCurve));
+
+    std::vector<ParameterEntry> shown { { envelope.attack, "Attack" },       { envelope.decay, "Decay" },
+                                        { envelope.sustain, "Sustain" },     { envelope.release, "Release" },
+                                        { envelope.attackCurve, "A Curve" }, { envelope.decayCurve, "D Curve" },
+                                        { envelope.releaseCurve, "R Curve" } };
+    shown.insert (shown.end(), envelope.more.begin(), envelope.more.end());
+
+    auto part = makePicturePart (envelope.title, view, envelope.pictureHeight, envelope.pictureMinimumHeight, shown, 4);
+
+    if (envelope.partSwitch >= 0)
+        part.titleSwitch = &makePartSwitch (envelope.partSwitch, *part.content);
+
+    return { part, view };
+}
+
+DeviceLayout::Part SynthEditorBase::makeLfoPart (const LfoPart& lfo)
+{
+    auto shape = std::make_shared<ParameterHandle> (getParameterOf (device, lfo.shape));
+    auto& view = keep (std::make_unique<LfoView> (
+        lfo.pictureTitle, [shape] (float phase) { return getDrawnLfoValue (juce::roundToInt (shape->getValue()), phase); }, lfo.phase));
+
+    // An empty handle for what it hasn't.
+    const auto handleOf = [this] (int parameter) { return parameter >= 0 ? getParameterOf (device, parameter) : ParameterHandle(); };
+    view.setControls (handleOf (lfo.depth), handleOf (lfo.rate), handleOf (lfo.sync), handleOf (lfo.division));
+
+    auto part = makePicturePart (lfo.title, view, lfo.pictureHeight, lfo.pictureMinimumHeight, lfo.controls, lfo.columns);
+
+    if (lfo.partSwitch >= 0)
+        part.titleSwitch = &makePartSwitch (lfo.partSwitch, *part.content);
+
+    return part;
+}
 } // namespace phazite::ui

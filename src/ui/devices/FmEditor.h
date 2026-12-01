@@ -25,7 +25,7 @@
 
 namespace phazite::ui
 {
-class FmEditor : public DeviceEditorBase,
+class FmEditor : public SynthEditorBase,
                  private DisplayTicker::Display
 {
 public:

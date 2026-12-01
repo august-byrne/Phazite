@@ -28,10 +28,10 @@ public:
     explicit Image (const DeviceHandle& d)
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
           device (d),
-          width (device.getParameter ("width")),
-          balance (device.getParameter ("balance")),
-          mono (device.getParameter ("mono")),
-          swap (device.getParameter ("swap")),
+          width (getParameterOf (device, Stereo::width)),
+          balance (getParameterOf (device, Stereo::balance)),
+          mono (getParameterOf (device, Stereo::mono)),
+          swap (getParameterOf (device, Stereo::swap)),
           lefts ((size_t) maxDots),
           rights ((size_t) maxDots)
     {
@@ -336,12 +336,17 @@ StereoEditor::StereoEditor (const DeviceHandle& handle)
 
     // In the order the sound goes through them: four side by side are wider than the dock, so Bass under Width and Output
     // under Sides.
-    const auto widthPart = makeControlsPart ("Width", { "width", "spread" }, 2, ParameterControls::Size::large);
-    auto bass = makeControlsPart ("Bass", { "bassMonoFrequency" }, 1, ParameterControls::Size::compact, { "Frequency" });
-    bass.titleSwitch = &makePartSwitch ("bassMono", *bass.content); // Bass Mono switches the part, at its title
-    const auto sides = makeControlsPart ("Sides", { "balance", "mono", "swap", "invertLeft", "invertRight" }, 3,
-                                         ParameterControls::Size::compact, { "Balance", "Mono", "Swap", "Flip Left", "Flip Right" });
-    const auto output = makeControlsPart ("Output", { "dcFilter", "gain" }, 2, ParameterControls::Size::compact, { "DC Filter", "Gain" });
+    const auto widthPart = makeControlsPart ("Width", { Stereo::width, Stereo::spread }, 2, ParameterControls::Size::large);
+    auto bass = makeControlsPart ("Bass", { { Stereo::bassMonoFrequency, "Frequency" } }, 1);
+    bass.titleSwitch = &makePartSwitch (Stereo::bassMono, *bass.content); // Bass Mono switches the part, at its title
+    const auto sides = makeControlsPart ("Sides",
+                                         { { Stereo::balance, "Balance" },
+                                           { Stereo::mono, "Mono" },
+                                           { Stereo::swap, "Swap" },
+                                           { Stereo::invertLeft, "Flip Left" },
+                                           { Stereo::invertRight, "Flip Right" } },
+                                         3);
+    const auto output = makeControlsPart ("Output", { { Stereo::dcFilter, "DC Filter" }, { Stereo::gain, "Gain" } }, 2);
     const DeviceLayout::Part imagePart { .title = "Image",
                                          .content = &shown,
                                          .width = 240,

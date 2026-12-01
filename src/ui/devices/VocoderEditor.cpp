@@ -36,7 +36,7 @@ public:
     explicit Bands (const DeviceHandle& d)
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
           device (d),
-          formant (device.getParameter ("formant"))
+          formant (getParameterOf (device, Vocoder::formant))
     {
         setTitle ("Vocoder bands");
         setDescription ("The voice's level in each band, a column of lights where the carrier plays the band, over a mark where it "
@@ -47,11 +47,8 @@ public:
         setTooltip ("Drag sideways to move the carrier's bands up or down (Formant): a smaller or larger voice; with Shift in fine "
                     "steps; double-click for its default; right-click for its menu");
 
-        for (const auto& parameter : Vocoder::info.parameters)
-        {
-            parameters.push_back (device.getParameter (parameter.id));
-            values.push_back (parameter.defaultValue);
-        }
+        parameters = getAllParameters (device, Vocoder::info);
+        values = getDefaultValues (Vocoder::info);
 
         readValues();
 
@@ -248,12 +245,7 @@ private:
         return scope != nullptr ? scope->getSampleRate() : 48000.0;
     }
 
-    void readValues()
-    {
-        for (size_t i = 0; i < parameters.size(); ++i)
-            if (parameters[i].isValid())
-                values[i] = parameters[i].getValue();
-    }
+    void readValues() { ui::readValues (parameters, values); }
 
     void tick() override
     {
@@ -361,7 +353,8 @@ VocoderEditor::VocoderEditor (const DeviceHandle& handle, ProjectContext* contex
     auto& shown = keep (std::make_unique<Bands> (device));
     bands = &shown;
 
-    auto& carrierControls = makeControls ({ "carrier", "pitch" }, 2, ParameterControls::Size::compact, "Carrier", { "Carrier", "Pitch" });
+    auto& carrierControls =
+        makeControls ({ { Vocoder::carrier, "Carrier" }, { Vocoder::pitch, "Pitch" } }, 2, ParameterControls::Size::compact, "Carrier");
     auto& shownCarrier = keep (std::make_unique<CarrierPart> (carrierControls, device, context, id));
     trackPicker = shownCarrier.picker.get();
     const DeviceLayout::Part carrier { .title = "Carrier",
@@ -369,11 +362,20 @@ VocoderEditor::VocoderEditor (const DeviceHandle& handle, ProjectContext* contex
                                        .width = shownCarrier.getPreferredWidth(),
                                        .height = shownCarrier.getPreferredHeight(),
                                        .minimumHeight = shownCarrier.getPreferredHeight() };
-    const auto voice = makeControlsPart ("Voice", { "formant", "unvoiced" }, 2, ParameterControls::Size::large);
-    const auto range = makeControlsPart ("Range", { "bands", "lowFrequency", "highFrequency", "bandWidth" }, 4,
-                                         ParameterControls::Size::compact, { "Bands", "Low", "High", "Width" });
-    const auto response = makeControlsPart ("Response", { "attack", "release", "brightness", "stereo", "output" }, 5,
-                                            ParameterControls::Size::compact, { "Attack", "Release", "Bright", "Stereo", "Output" });
+    const auto voice = makeControlsPart ("Voice", { Vocoder::formant, Vocoder::unvoiced }, 2, ParameterControls::Size::large);
+    const auto range = makeControlsPart ("Range",
+                                         { { Vocoder::bands, "Bands" },
+                                           { Vocoder::lowFrequency, "Low" },
+                                           { Vocoder::highFrequency, "High" },
+                                           { Vocoder::bandWidth, "Width" } },
+                                         4);
+    const auto response = makeControlsPart ("Response",
+                                            { { Vocoder::attack, "Attack" },
+                                              { Vocoder::release, "Release" },
+                                              { Vocoder::brightness, "Bright" },
+                                              { Vocoder::stereo, "Stereo" },
+                                              { Vocoder::output, "Output" } },
+                                            5);
     const DeviceLayout::Part bandsPart { .title = "Bands",
                                          .content = &shown,
                                          .width = 340,

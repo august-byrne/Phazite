@@ -172,7 +172,7 @@ void clickMode (phazite::ui::MotionEditor& editor, Motion::Mode mode)
 
 bool shows (const phazite::ui::MotionEditor& editor, const char* id)
 {
-    const auto* control = editor.findControl (id);
+    const auto* control = editor.findControlForTests (id);
     return control != nullptr && control->isShowing();
 }
 
@@ -978,7 +978,7 @@ TEST_CASE ("Motion's editor: a tab for each mode, whose click sets the mode as o
     for (const auto& parameter : Motion::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
-        const auto* control = editor.findControl (parameter.id);
+        const auto* control = editor.findControlForTests (parameter.id);
         CHECK ((control != nullptr) == (parameter.id != devices::mixParameterID));
 
         if (control != nullptr)
@@ -1128,7 +1128,7 @@ TEST_CASE ("Motion's Chorus page shows how far each copy lags, three a side as a
     CHECK (song.valueOf ("rate") > 0.5f);
 
     // The chorus's Feedback knob has 0 in the middle, as the others' do.
-    auto* feedback = dynamic_cast<juce::Slider*> (editor.findControl ("feedback"));
+    auto* feedback = dynamic_cast<juce::Slider*> (editor.findControlForTests ("feedback"));
     REQUIRE (feedback != nullptr);
     CHECK (feedback->isShowing());
     CHECK (feedback->getMinimum() == doctest::Approx (-1.0));
@@ -1149,27 +1149,27 @@ TEST_CASE ("Motion's Chorus page shows each voice in its part of the sweep, and 
                                      { "shimmer", "Shimmer" } })
     {
         CAPTURE (id);
-        auto* control = editor.findControl (id);
+        auto* control = editor.findControlForTests (id);
         REQUIRE (control != nullptr);
         CHECK (control->isShowing());
         CHECK (control->getTitle() == juce::String (title));
     }
 
-    CHECK (dynamic_cast<juce::ComboBox*> (editor.findControl ("voices")) != nullptr);
-    CHECK (dynamic_cast<juce::Slider*> (editor.findControl ("spread")) != nullptr);
+    CHECK (dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("voices")) != nullptr);
+    CHECK (dynamic_cast<juce::Slider*> (editor.findControlForTests ("spread")) != nullptr);
 
     // One voice a side has no other to keep a phase from or to share the sweep with: those two faint, the others not.
     ticker.tickNow();
-    CHECK (editor.findControl ("voicePhase")->getAlpha() < 0.9f);
-    CHECK (editor.findControl ("spread")->getAlpha() < 0.9f);
-    CHECK (editor.findControl ("shimmer")->getAlpha() == doctest::Approx (1.0f));
-    CHECK (editor.findControl ("voices")->getAlpha() == doctest::Approx (1.0f));
+    CHECK (editor.findControlForTests ("voicePhase")->getAlpha() < 0.9f);
+    CHECK (editor.findControlForTests ("spread")->getAlpha() < 0.9f);
+    CHECK (editor.findControlForTests ("shimmer")->getAlpha() == doctest::Approx (1.0f));
+    CHECK (editor.findControlForTests ("voices")->getAlpha() == doctest::Approx (1.0f));
 
     // Four voices a side: Phase and Spread lit, four copies shown each side, all on one line while they share the sweep.
     song.set ("voices", 3.0f);
     ticker.tickNow();
-    CHECK (editor.findControl ("voicePhase")->getAlpha() == doctest::Approx (1.0f));
-    CHECK (editor.findControl ("spread")->getAlpha() == doctest::Approx (1.0f));
+    CHECK (editor.findControlForTests ("voicePhase")->getAlpha() == doctest::Approx (1.0f));
+    CHECK (editor.findControlForTests ("spread")->getAlpha() == doctest::Approx (1.0f));
     CHECK (editor.getShownVoices() == 4);
     CHECK (editor.getHeadPosition (0, 0).y == doctest::Approx (editor.getHeadPosition (0, 3).y));
 

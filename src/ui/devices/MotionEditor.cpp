@@ -90,12 +90,12 @@ class MotionEditor::ChorusPicture : public SweepPicture
 {
 public:
     explicit ChorusPicture (const DeviceHandle& d)
-        : SweepPicture (d, Motion::info, tapeHeight),
-          delay (device.getParameter ("delay")),
-          depth (device.getParameter ("depth")),
-          sync (device.getParameter ("sync")),
-          division (device.getParameter ("division")),
-          rate (device.getParameter ("rate"))
+        : SweepPicture (d, tapeHeight),
+          delay (getParameterOf (device, Motion::delay)),
+          depth (getParameterOf (device, Motion::depth)),
+          sync (getParameterOf (device, Motion::sync)),
+          division (getParameterOf (device, Motion::division)),
+          rate (getParameterOf (device, Motion::rate))
     {
         setTitle ("Chorus copies");
         setDescription ("The comb its copies make with the sound now, over the spectrum of what it plays, and under it how far each "
@@ -307,10 +307,10 @@ class MotionEditor::FlangerPicture : public SweepPicture
 {
 public:
     explicit FlangerPicture (const DeviceHandle& d)
-        : SweepPicture (d, Motion::info, tapeHeight),
-          delay (device.getParameter ("delay")),
-          feedback (device.getParameter ("feedback")),
-          depth (device.getParameter ("depth"))
+        : SweepPicture (d, tapeHeight),
+          delay (getParameterOf (device, Motion::delay)),
+          feedback (getParameterOf (device, Motion::feedback)),
+          depth (getParameterOf (device, Motion::depth))
     {
         setTitle ("Flanger comb");
         setDescription ("Its comb of notches now, over the spectrum of what it plays, and under it how far the copy lags each side, "
@@ -470,10 +470,10 @@ class MotionEditor::PhaserPicture : public SweepPicture
 {
 public:
     explicit PhaserPicture (const DeviceHandle& d)
-        : SweepPicture (d, Motion::info),
-          frequency (device.getParameter ("frequency")),
-          feedback (device.getParameter ("feedback")),
-          depth (device.getParameter ("depth"))
+        : SweepPicture (d),
+          frequency (getParameterOf (device, Motion::frequency)),
+          feedback (getParameterOf (device, Motion::feedback)),
+          depth (getParameterOf (device, Motion::depth))
     {
         setTitle ("Phaser notches");
         setDescription ("Where its notches are now, over the spectrum of what it plays, and how far the sweep reaches. Drag "
@@ -594,9 +594,9 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
     phaser = &keep (std::make_unique<PhaserPicture> (device));
 
     // What the three modes share: the LFO, and the Stereo and Bass part, the same controls in each.
-    const auto lfo = makeControlsPart ("LFO", { "sync", "division", "rate", "shape" }, 4, ParameterControls::Size::compact,
-                                       { "Sync", "Note", "Rate", "Shape" });
-    const auto space = makeControlsPart ("Stereo and Bass", { "stereo", "safeBass" }, 2);
+    const auto lfo = makeControlsPart (
+        "LFO", { { Motion::sync, "Sync" }, { Motion::division, "Note" }, { Motion::rate, "Rate" }, { Motion::shape, "Shape" } }, 4);
+    const auto space = makeControlsPart ("Stereo and Bass", { Motion::stereo, Motion::safeBass }, 2);
 
     // Chorus: its copies, swept by its delay and depth, its voices, its tone.
     const DeviceLayout::Part chorusPart { .title = "Comb",
@@ -606,10 +606,11 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
                                           .minimumHeight = 166,
                                           .grows = true,
                                           .minimumWidth = GraphTint::minimumWidth };
-    const auto delaySweep = makeControlsPart ("Sweep", { "delay", "depth" }, 2, ParameterControls::Size::large);
-    const auto voices = makeControlsPart ("Voices", { "voices", "voicePhase", "spread", "shimmer" }, 4, ParameterControls::Size::compact,
-                                          { "Voices", "Phase", "Spread", "Shimmer" });
-    const auto chorusTone = makeControlsPart ("Tone", { "feedback", "highCut" }, 2);
+    const auto delaySweep = makeControlsPart ("Sweep", { Motion::delay, Motion::depth }, 2, ParameterControls::Size::large);
+    const auto voices = makeControlsPart (
+        "Voices",
+        { { Motion::voices, "Voices" }, { Motion::voicePhase, "Phase" }, { Motion::spread, "Spread" }, { Motion::shimmer, "Shimmer" } }, 4);
+    const auto chorusTone = makeControlsPart ("Tone", { Motion::feedback, Motion::highCut }, 2);
 
     // Flanger: its comb, swept by its delay and depth, its feedback.
     const DeviceLayout::Part flangerPart { .title = "Comb",
@@ -619,7 +620,7 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
                                            .minimumHeight = 166,
                                            .grows = true,
                                            .minimumWidth = GraphTint::minimumWidth };
-    const auto flangerTone = makeControlsPart ("Tone", { "feedback" }, 1);
+    const auto flangerTone = makeControlsPart ("Tone", { Motion::feedback }, 1);
 
     // Phaser: its notches, swept around its frequency by its depth, their number, feedback and spacing.
     const DeviceLayout::Part phaserPart { .title = "Notches",
@@ -629,10 +630,10 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
                                           .minimumHeight = 140,
                                           .grows = true,
                                           .minimumWidth = GraphTint::minimumWidth };
-    const auto frequencySweep = makeControlsPart ("Sweep", { "frequency", "depth" }, 2, ParameterControls::Size::large);
-    const auto phaserTone = makeControlsPart ("Tone", { "notches", "feedback", "spacing" }, 3);
+    const auto frequencySweep = makeControlsPart ("Sweep", { Motion::frequency, Motion::depth }, 2, ParameterControls::Size::large);
+    const auto phaserTone = makeControlsPart ("Tone", { Motion::notches, Motion::feedback, Motion::spacing }, 3);
 
-    setModes (Motion::info.parameters[Motion::mode].id,
+    setModes (Motion::mode,
               { { { chorusPart }, { delaySweep, lfo }, { voices, chorusTone, space } },
                 { { flangerPart }, { delaySweep, lfo }, { flangerTone, space } },
                 { { phaserPart }, { frequencySweep, lfo }, { phaserTone, space } } },
@@ -690,10 +691,10 @@ float MotionEditor::getShownTeeth() const
 void MotionEditor::refresh()
 {
     // One voice a side has no others to be a phase from, or to share the sweep with: those two controls faint.
-    const auto severalVoices = juce::roundToInt (device.getParameter ("voices").getValue()) > 0;
+    const auto severalVoices = juce::roundToInt (getParameterOf (device, Motion::voices).getValue()) > 0;
 
-    for (const auto* id : { "voicePhase", "spread" })
-        if (auto* control = findControl (id))
+    for (const auto parameter : { Motion::voicePhase, Motion::spread })
+        if (auto* control = findControl (parameter))
             control->setAlpha (severalVoices ? 1.0f : SwitchTint::partOff);
 }
 } // namespace phazite::ui

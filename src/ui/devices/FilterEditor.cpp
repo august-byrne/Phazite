@@ -32,19 +32,16 @@ public:
     explicit Graph (const DeviceHandle& d)
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
           device (d),
-          cutoff (device.getParameter (getInfo (FilterEffect::cutoff).id)),
-          resonance (device.getParameter (getInfo (FilterEffect::resonance).id)),
-          drive (device.getParameter (getInfo (FilterEffect::drive).id))
+          cutoff (getParameterOf (device, FilterEffect::cutoff)),
+          resonance (getParameterOf (device, FilterEffect::resonance)),
+          drive (getParameterOf (device, FilterEffect::drive))
     {
         setTitle ("Filter response");
         setDescription ("How the filter shapes the sound, over the spectrum of what it plays. Drag anywhere to move the dot: "
                         "sideways for the cutoff, up or down for the resonance. The wheel turns the drive.");
 
-        for (const auto& parameter : FilterEffect::info.parameters)
-        {
-            parameters.push_back (device.getParameter (parameter.id));
-            values.push_back (parameter.defaultValue);
-        }
+        parameters = getAllParameters (device, FilterEffect::info);
+        values = getDefaultValues (FilterEffect::info);
 
         readValues();
 
@@ -159,12 +156,7 @@ private:
         return scope != nullptr ? scope->getSampleRate() : 48000.0;
     }
 
-    void readValues()
-    {
-        for (size_t i = 0; i < parameters.size(); ++i)
-            if (parameters[i].isValid())
-                values[i] = parameters[i].getValue();
-    }
+    void readValues() { ui::readValues (parameters, values); }
 
     // Shown again: the spectra of the sound now, not of what played while nobody looked.
     void shownAgain() override
@@ -240,23 +232,23 @@ FilterEditor::FilterEditor (const DeviceHandle& handle)
     auto& shown = keep (std::make_unique<Graph> (device));
     graph = &shown;
 
-    const auto sweep = makeControlsPart ("Sweep", { "cutoff", "resonance" }, 2, ParameterControls::Size::large);
+    const auto sweep = makeControlsPart ("Sweep", { FilterEffect::cutoff, FilterEffect::resonance }, 2, ParameterControls::Size::large);
 
     auto& characters = keep (std::make_unique<ChoiceButtons> (
-        device, getInfo (FilterEffect::character).id, ChoiceButtons::Direction::across,
+        device, FilterEffect::character, ChoiceButtons::Direction::across,
         std::vector<juce::String> {
             "Clean: the filter is linear, and the drive saturates what goes into it, giving back the gain it adds",
             "Driven: the drive pushes the sound into the filter's loop, where its resonance saturates: louder and thicker as it is "
             "driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)" }));
-    addControl (getInfo (FilterEffect::character).id, characters);
-    auto& knobs = makeControls ({ "filterType", "filterSlope", "drive" }, 3);
+    addControl (FilterEffect::character, characters);
+    auto& knobs = makeControls ({ FilterEffect::filterType, FilterEffect::filterSlope, FilterEffect::drive }, 3);
     auto& shownCharacter = keep (std::make_unique<CharacterPart> (characters, knobs));
     const DeviceLayout::Part character { .title = "Character",
                                          .content = &shownCharacter,
                                          .width = shownCharacter.getPreferredWidth(),
                                          .height = shownCharacter.getPreferredHeight(),
                                          .minimumHeight = shownCharacter.getPreferredHeight() };
-    const auto quality = makeControlsPart ("Quality", { "quality" }, 1);
+    const auto quality = makeControlsPart ("Quality", { FilterEffect::quality }, 1);
     const DeviceLayout::Part responsePart { .title = "Response",
                                             .content = &shown,
                                             .width = 320,

@@ -20,7 +20,7 @@ DeviceEditorBase::DeviceEditorBase (const DeviceHandle& d)
 
 DeviceEditorBase::~DeviceEditorBase() = default;
 
-juce::Component* DeviceEditorBase::findControl (std::string_view parameterID) const
+juce::Component* DeviceEditorBase::findControl (int parameter) const
 {
     // Where several show it (in each of a device's modes), the one that shows now.
     const auto isShown = [this] (const juce::Component& control)
@@ -40,32 +40,40 @@ juce::Component* DeviceEditorBase::findControl (std::string_view parameterID) co
     };
 
     for (auto* each : controls)
-        consider (each->findControl (parameterID));
+        consider (each->findControl (parameter));
 
-    for (const auto& [id, control] : ownControls)
-        if (id == parameterID)
+    for (const auto& [index, control] : ownControls)
+        if (index == parameter)
             consider (control);
 
     return found;
 }
 
-void DeviceEditorBase::addControl (std::string_view parameterID, juce::Component& control)
+juce::Component* DeviceEditorBase::findControlForTests (std::string_view parameterID) const
 {
-    ownControls.emplace_back (parameterID, &control);
+    const auto* info = device.getInfo();
+    const auto index = info != nullptr ? devices::findParameter (*info, parameterID) : -1;
+    return index >= 0 ? findControl (index) : nullptr;
 }
 
-ParameterControls& DeviceEditorBase::makeControls (std::vector<std::string_view> parameterIDs, int columns, ParameterControls::Size size,
-                                                   const juce::String& dropFromNames, const std::vector<juce::String>& shownNames)
+void DeviceEditorBase::addControl (int parameter, juce::Component& control)
 {
-    auto& made = keep (std::make_unique<ParameterControls> (device, std::move (parameterIDs), columns, size, dropFromNames, shownNames));
+    jassert (findParameterInfo (device, parameter) != nullptr); // the device has no such parameter
+    ownControls.emplace_back (parameter, &control);
+}
+
+ParameterControls& DeviceEditorBase::makeControls (const std::vector<ParameterEntry>& parameters, int columns, ParameterControls::Size size,
+                                                   const juce::String& dropFromNames)
+{
+    auto& made = keep (std::make_unique<ParameterControls> (device, parameters, columns, size, dropFromNames));
     controls.push_back (&made);
     return made;
 }
 
-DeviceLayout::Part DeviceEditorBase::makeControlsPart (const juce::String& title, std::vector<std::string_view> parameterIDs, int columns,
-                                                       ParameterControls::Size size, const std::vector<juce::String>& shownNames)
+DeviceLayout::Part DeviceEditorBase::makeControlsPart (const juce::String& title, const std::vector<ParameterEntry>& parameters,
+                                                       int columns, ParameterControls::Size size)
 {
-    auto& made = makeControls (std::move (parameterIDs), columns, size, title, shownNames);
+    auto& made = makeControls (parameters, columns, size, title);
     return { .title = title,
              .content = &made,
              .width = made.getPreferredWidth(),
@@ -80,13 +88,13 @@ namespace
                        private DisplayTicker::Display
     {
     public:
-        PartSwitch (const DeviceHandle& device, std::string_view parameterID, juce::Component& content)
-            : PowerSwitch (getParameterName (device, parameterID)),
+        PartSwitch (const DeviceHandle& device, int parameter, juce::Component& content)
+            : PowerSwitch (getParameterName (device, parameter)),
               DisplayTicker::Display (static_cast<juce::Component&> (*this)),
               part (&content)
         {
             setTooltip ("Switches it on or off: off, it does nothing to the sound, and shows faint");
-            attachment.setParameter (device.getParameter (parameterID));
+            attachment.setParameter (getParameterOf (device, parameter));
             attachment.onSwitched = [this] { showState(); }; // as it switches, not at a right-click, which shows its menu
             showState();
         }
@@ -95,11 +103,10 @@ namespace
         ToggleAttachment attachment { *this };
         juce::Component::SafePointer<juce::Component> part;
 
-        static juce::String getParameterName (const DeviceHandle& device, std::string_view parameterID)
+        static juce::String getParameterName (const DeviceHandle& device, int parameter)
         {
-            if (const auto* info = device.getInfo())
-                if (const auto index = devices::findParameter (*info, parameterID); index >= 0)
-                    return { info->parameters[(size_t) index].name.data(), info->parameters[(size_t) index].name.size() };
+            if (const auto* info = findParameterInfo (device, parameter))
+                return { info->name.data(), info->name.size() };
 
             return "On";
         }
@@ -141,18 +148,18 @@ namespace
     };
 } // namespace
 
-juce::Component& DeviceEditorBase::makePartSwitch (std::string_view parameterID, juce::Component& partContent)
+juce::Component& DeviceEditorBase::makePartSwitch (int parameter, juce::Component& partContent)
 {
-    auto& made = keep (std::make_unique<PartSwitch> (device, parameterID, partContent));
-    addControl (parameterID, made);
+    auto& made = keep (std::make_unique<PartSwitch> (device, parameter, partContent));
+    addControl (parameter, made);
     return made;
 }
 
 DeviceLayout::Part DeviceEditorBase::makePicturePart (const juce::String& title, juce::Component& picture, int pictureHeight,
-                                                      int pictureMinimumHeight, std::vector<std::string_view> parameterIDs, int columns,
-                                                      ParameterControls::Size size, const std::vector<juce::String>& shownNames)
+                                                      int pictureMinimumHeight, const std::vector<ParameterEntry>& parameters, int columns,
+                                                      ParameterControls::Size size)
 {
-    auto& made = makeControls (std::move (parameterIDs), columns, size, title, shownNames);
+    auto& made = makeControls (parameters, columns, size, title);
     auto& part = keep (std::make_unique<PictureAndControls> (picture, made));
     const auto below = Space::xs + made.getPreferredHeight();
     return { .title = title,
@@ -176,12 +183,12 @@ void DeviceEditorBase::setParts (std::vector<DeviceLayout::Column> columns, std:
     setSize (width, getHeightForWidth (width));
 }
 
-void DeviceEditorBase::setModes (std::string_view modeParameterID, std::vector<std::vector<DeviceLayout::Column>> modes,
+void DeviceEditorBase::setModes (int modeParameter, std::vector<std::vector<DeviceLayout::Column>> modes,
                                  const std::vector<juce::String>& tooltips)
 {
-    auto& tabs = keep (std::make_unique<ChoiceTabs> (device, modeParameterID, tooltips));
+    auto& tabs = keep (std::make_unique<ChoiceTabs> (device, modeParameter, tooltips));
     modeTabs = &tabs;
-    addControl (modeParameterID, tabs);
+    addControl (modeParameter, tabs);
     addAndMakeVisible (tabs);
 
     for (auto& columns : modes)

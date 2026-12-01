@@ -22,7 +22,7 @@
 
 namespace phazite::ui
 {
-class SamplerEditor : public DeviceEditorBase,
+class SamplerEditor : public SynthEditorBase,
                       private DisplayTicker::Display
 {
 public:

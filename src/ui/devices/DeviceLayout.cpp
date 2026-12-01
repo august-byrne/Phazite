@@ -49,7 +49,7 @@ namespace
         int getIdealWidth() const
         {
             const auto textWidth =
-                getButtonText().isEmpty() ? 0 : juce::roundToInt (juce::GlyphArrangement::getStringWidth (getFont(), getButtonText()));
+                getButtonText().isEmpty() ? 0 : juce::roundToInt (juce::GlyphArrangement::getStringWidth (look.getFont(), getButtonText()));
             const auto iconWidth = more ? juce::roundToInt (TabTint::pageMoreIcon) + (textWidth > 0 ? Space::xs : 0) : 0;
             return textWidth + iconWidth + 2 * TabTint::pageTextInset;
         }
@@ -75,20 +75,21 @@ namespace
 
         void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
         {
-            paintTab (g, *this, isMouseOver, isMouseDown,
-                      { .pillHeight = TabTint::pagePillHeight,
-                        .textSize = TextSize::small,
-                        .ellipsis = true,
-                        .icon = more ? &icon : nullptr,
-                        .iconSize = TabTint::pageMoreIcon,
-                        .iconTextInset = (float) TabTint::pageTextInset });
+            auto shown = look;
+            shown.icon = more ? &icon : nullptr;
+            paintTab (g, *this, isMouseOver, isMouseDown, shown);
         }
 
     private:
         bool more;
         TintedIcon icon { Icon::moreActions }; // as a view's tools' More button (ToolRow.h)
 
-        static juce::Font getFont() { return juce::Font (juce::FontOptions (TextSize::small)); } // as paintTab() draws it
+        // How it looks but for its icon, which only the More tab has.
+        static constexpr TabLook look { .pillHeight = TabTint::pagePillHeight,
+                                        .textSize = TextSize::small,
+                                        .ellipsis = true,
+                                        .iconSize = TabTint::pageMoreIcon,
+                                        .iconTextInset = (float) TabTint::pageTextInset };
     };
 
     // A part's tab, where its column shows its parts one at a time: a button of a row or a list, as a choice's. A part that can
@@ -199,7 +200,7 @@ void paintTab (juce::Graphics& g, juce::Button& tab, bool isMouseOver, bool isMo
     }
 
     g.setColour (ink);
-    g.setFont (juce::Font (juce::FontOptions (look.textSize)));
+    g.setFont (look.getFont());
     g.drawText (tab.getButtonText(), nameArea, juce::Justification::centred, look.ellipsis);
 }
 
@@ -317,6 +318,15 @@ juce::Component* DeviceLayout::getContent (int column, int part) const
         return nullptr;
 
     return columns[(size_t) column][(size_t) part].content;
+}
+
+juce::Component* DeviceLayout::getTitleSwitch (int column, int part) const
+{
+    if (! juce::isPositiveAndBelow (column, (int) columns.size())
+        || ! juce::isPositiveAndBelow (part, (int) columns[(size_t) column].size()))
+        return nullptr;
+
+    return columns[(size_t) column][(size_t) part].titleSwitch;
 }
 
 int DeviceLayout::getWidthOf (size_t column) const

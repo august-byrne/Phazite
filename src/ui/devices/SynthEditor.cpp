@@ -24,16 +24,6 @@ namespace
     constexpr int pointsPerWave = 72;               // where each frame's wave is drawn through
     constexpr int playedPoints = 4 * pointsPerWave; // and the one it plays, through its warp (sync's repeats among them)
 
-    std::string_view getParameterID (int index)
-    {
-        return Synth::info.parameters[(size_t) index].id;
-    }
-
-    std::string_view getParameterID (int osc, Synth::OscillatorField field)
-    {
-        return getParameterID (Synth::getParameter (osc, field));
-    }
-
     juce::String getOscillatorName (int osc)
     {
         return "Osc " + juce::String (osc + 1);
@@ -81,7 +71,7 @@ namespace
         // Where the buttons start in the controls: after the Drive's cell.
         int getButtonsLeft() const
         {
-            const auto* drive = controls.findControl ("drive");
+            const auto* drive = controls.findControl (Synth::drive);
             return drive != nullptr ? drive->getRight() + Space::xs : 0;
         }
     };
@@ -376,7 +366,7 @@ class SynthEditor::Oscillator : public juce::Component
 {
 public:
     Oscillator (SynthEditor& editor, int osc)
-        : view (editor, osc, editor.getDevice().getParameter (getParameterID (osc, Synth::oscPosition)))
+        : view (editor, osc, getParameterOf (editor.getDevice(), Synth::getParameter (osc, Synth::oscPosition)))
     {
         setTitle (getOscillatorName (osc) + " table");
         button.setTitle (getOscillatorName (osc) + " Wavetable Choice");
@@ -413,20 +403,19 @@ public:
         for (int slot = 0; slot < Synth::numModSlots; ++slot)
         {
             auto& row = rows.emplace_back (std::make_unique<Row>());
-            const auto id = [slot] (Synth::ModField field) { return getParameterID (Synth::getModParameter (slot, field)); };
             const auto& amount = Synth::info.parameters[(size_t) Synth::getModParameter (slot, Synth::modAmount)];
 
             row->source.setTitle ("Mod " + juce::String (slot + 1) + " Source");
             row->target.setTitle ("Mod " + juce::String (slot + 1) + " Target");
-            row->sourceAttachment.setParameter (device.getParameter (id (Synth::modSource)));
-            row->targetAttachment.setParameter (device.getParameter (id (Synth::modTarget)));
+            row->sourceAttachment.setParameter (getParameterOf (device, Synth::getModParameter (slot, Synth::modSource)));
+            row->targetAttachment.setParameter (getParameterOf (device, Synth::getModParameter (slot, Synth::modTarget)));
 
             // A slot can't move its own amount: shown in its list, but not to be chosen (the item IDs are the choices from 1).
             row->target.setItemEnabled ((int) Synth::getAmountTarget (slot) + 1, false);
             row->amount = std::make_unique<Knob> (juce::String (amount.name.data(), amount.name.size()), amount.defaultValue);
             showAsParameter (*row->amount, amount);
             row->amountAttachment = std::make_unique<ParameterAttachment> (*row->amount);
-            row->amountAttachment->setParameter (device.getParameter (amount.id));
+            row->amountAttachment->setParameter (getParameterOf (device, Synth::getModParameter (slot, Synth::modAmount)));
             row->number.setText (juce::String (slot + 1), juce::dontSendNotification);
             row->number.setFont (juce::FontOptions (TextSize::small));
             setThemeColour (row->number, juce::Label::textColourId, &Palette::textMuted);
@@ -438,19 +427,19 @@ public:
         tick();
     }
 
-    juce::Component* findControl (std::string_view parameterID)
+    juce::Component* findControl (int parameter)
     {
         for (int slot = 0; slot < Synth::numModSlots; ++slot)
         {
             auto& row = *rows[(size_t) slot];
 
-            if (parameterID == getParameterID (Synth::getModParameter (slot, Synth::modSource)))
+            if (parameter == Synth::getModParameter (slot, Synth::modSource))
                 return &row.source;
 
-            if (parameterID == getParameterID (Synth::getModParameter (slot, Synth::modTarget)))
+            if (parameter == Synth::getModParameter (slot, Synth::modTarget))
                 return &row.target;
 
-            if (parameterID == getParameterID (Synth::getModParameter (slot, Synth::modAmount)))
+            if (parameter == Synth::getModParameter (slot, Synth::modAmount))
                 return row.amount.get();
         }
 
@@ -503,10 +492,9 @@ private:
 
 //==============================================================================
 SynthEditor::SynthEditor (const DeviceHandle& handle)
-    : DeviceEditorBase (handle),
+    : SynthEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
-    const auto parameter = [this] (int index) { return device.getParameter (getParameterID (index)); };
     const auto shown = [this]() -> const Synth::Shown*
     {
         auto* synth = device.getProcessor<Synth>();
@@ -522,51 +510,46 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
         views[(size_t) osc] = &picture.view;
         tableButtons[(size_t) osc] = &picture.button;
 
-        std::vector<std::string_view> ids;
-
-        for (const auto field :
-             { Synth::oscPosition, Synth::oscPitch, Synth::oscFine, Synth::oscLevel, Synth::oscWarp, Synth::oscWarpAmount })
-            ids.push_back (getParameterID (osc, field));
+        const auto field = [osc] (Synth::OscillatorField f) { return Synth::getParameter (osc, f); };
 
         // Its switch at its title's right end, as every part that switches on and off has.
-        auto part = makePicturePart (getOscillatorName (osc), picture, WavetableTint::height, WavetableTint::minimumHeight, ids, 3,
-                                     ParameterControls::Size::compact, { "Position", "Pitch", "Fine", "Level", "Warp", "Amount" });
-        part.titleSwitch = &makePartSwitch (getParameterID (osc, Synth::oscOn), *part.content);
+        auto part = makePicturePart (getOscillatorName (osc), picture, WavetableTint::height, WavetableTint::minimumHeight,
+                                     { { field (Synth::oscPosition), "Position" },
+                                       { field (Synth::oscPitch), "Pitch" },
+                                       { field (Synth::oscFine), "Fine" },
+                                       { field (Synth::oscLevel), "Level" },
+                                       { field (Synth::oscWarp), "Warp" },
+                                       { field (Synth::oscWarpAmount), "Amount" } },
+                                     3);
+        part.titleSwitch = &makePartSwitch (field (Synth::oscOn), *part.content);
         oscillatorParts.push_back (part);
     }
 
-    const auto subAndNoise = makeControlsPart ("Sub and Noise", { "subLevel", "subOctave", "subShape", "noiseLevel" }, 4,
-                                               ParameterControls::Size::compact, { "Sub", "Octave", "Shape", "Noise" });
+    const auto subAndNoise = makeControlsPart (
+        "Sub and Noise",
+        { { Synth::subLevel, "Sub" }, { Synth::subOctave, "Octave" }, { Synth::subShape, "Shape" }, { Synth::noiseLevel, "Noise" } }, 4);
 
     // The unison: how many copies, how far apart in pitch and across the stereo field; then where they stack, how far each
     // wanders, and how far apart in the table: the two lists one under the other.
-    const auto unison =
-        makeControlsPart ("Unison", { "unisonVoices", "unisonDetune", "unisonSpread", "unisonStack", "unisonDrift", "unisonPosition" }, 3,
-                          ParameterControls::Size::compact, { "Voices", "Detune", "Spread", "Stack", "Drift", "Position" });
+    const auto unison = makeControlsPart ("Unison",
+                                          { { Synth::unisonVoices, "Voices" },
+                                            { Synth::unisonDetune, "Detune" },
+                                            { Synth::unisonSpread, "Spread" },
+                                            { Synth::unisonStack, "Stack" },
+                                            { Synth::unisonDrift, "Drift" },
+                                            { Synth::unisonPosition, "Position" } },
+                                          3);
 
     // The filter: its response, then its controls.
-    auto all = std::make_shared<std::vector<ParameterHandle>>();
-
-    for (const auto& each : Synth::info.parameters)
-        all->push_back (device.getParameter (each.id));
-
-    auto& filterView = keep (std::make_unique<FilterView> (
-        "Filter response", parameter (Synth::cutoff), parameter (Synth::resonance),
-        [all]
-        {
-            std::vector<float> values;
-
-            for (const auto& each : *all)
-                values.push_back (each.getValue());
-
-            return values;
-        },
-        [this] (const std::vector<float>& values, double cutoffHertz, double frequency)
-        {
-            auto* scope = device.getScope();
-            return Synth::getFilterMagnitude (values, cutoffHertz, frequency, scope != nullptr ? scope->getSampleRate() : 48000.0);
-        },
-        [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; }));
+    const FilterParameters filterParameters { .on = Synth::filterOn,
+                                              .type = Synth::filterType,
+                                              .cutoff = Synth::cutoff,
+                                              .resonance = Synth::resonance,
+                                              .keyTracking = Synth::keyTracking,
+                                              .slope = Synth::filterSlope,
+                                              .more = { { Synth::drive, "Drive" } } };
+    auto& filterView = makeFilterView (filterParameters, Synth::info, Synth::getFilterMagnitude,
+                                       [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; });
     filter = &filterView;
     filterView.setReadoutWord (
         [] (const std::vector<float>& values)
@@ -574,16 +557,14 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
 
     // Its controls, the key's tracking with the cutoff and resonance it moves, then the slope and the drive, and after the
     // drive its Character.
-    auto& filterControls =
-        makeControls ({ "filterType", "cutoff", "resonance", "keyTracking", "filterSlope", "drive" }, 4, ParameterControls::Size::compact,
-                      "Filter", { "Type", "Cutoff", "Resonance", "Key", "Slope", "Drive" });
+    auto& filterControls = makeControls (getFilterControls (filterParameters), 4, ParameterControls::Size::compact, "Filter");
     auto& characters = keep (std::make_unique<ChoiceButtons> (
-        device, "filterCharacter", ChoiceButtons::Direction::across,
+        device, Synth::filterCharacter, ChoiceButtons::Direction::across,
         std::vector<juce::String> {
             "Clean: the filter is linear, and the drive saturates what goes into it, giving back the gain it adds",
             "Driven: the drive pushes the sound into the filter's loop, where its resonance saturates: louder and thicker as it is "
             "driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)" }));
-    addControl ("filterCharacter", characters);
+    addControl (Synth::filterCharacter, characters);
     auto& shownFilter = keep (std::make_unique<FilterPart> (filterView, filterControls, characters));
     DeviceLayout::Part filterPart { .title = "Filter",
                                     .content = &shownFilter,
@@ -591,7 +572,7 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
                                     .height = 80 + shownFilter.getBelowPicture(),
                                     .minimumHeight = 40 + shownFilter.getBelowPicture(),
                                     .grows = true };
-    filterPart.titleSwitch = &makePartSwitch ("filterOn", shownFilter);
+    filterPart.titleSwitch = &makePartSwitch (filterParameters.on, shownFilter);
 
     // The modulation: the envelopes, the LFOs, the matrix and how it plays.
     std::vector<DeviceLayout::Part> modulation;
@@ -599,65 +580,70 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
     for (int envelope = 0; envelope < 3; ++envelope)
     {
         const auto field = [envelope] (Synth::EnvelopeField f) { return Synth::getEnvelopeParameter (envelope, f); };
-        auto& view = keep (std::make_unique<EnvelopeView> (
-            "Envelope " + juce::String (envelope + 1), parameter (field (Synth::envAttack)), parameter (field (Synth::envDecay)),
-            parameter (field (Synth::envSustain)), parameter (field (Synth::envRelease)),
-            [shown, envelope] { return shown() != nullptr ? shown()->envelopes[(size_t) envelope].get() : 0.0f; }));
-        view.setCurves (parameter (field (Synth::envAttackCurve)), parameter (field (Synth::envDecayCurve)),
-                        parameter (field (Synth::envReleaseCurve)));
-        envelopes[(size_t) envelope] = &view;
-        const auto name = envelope == 0 ? juce::String ("Amp") : "Envelope " + juce::String (envelope + 1);
-        modulation.push_back (makePicturePart (
-            name, view, 64, 36,
-            { getParameterID (field (Synth::envAttack)), getParameterID (field (Synth::envDecay)),
-              getParameterID (field (Synth::envSustain)), getParameterID (field (Synth::envRelease)),
-              getParameterID (field (Synth::envAttackCurve)), getParameterID (field (Synth::envDecayCurve)),
-              getParameterID (field (Synth::envReleaseCurve)) },
-            4, ParameterControls::Size::compact, { "Attack", "Decay", "Sustain", "Release", "A Curve", "D Curve", "R Curve" }));
+        const auto made = makeEnvelopePart (
+            { .title = envelope == 0 ? juce::String ("Amp") : "Envelope " + juce::String (envelope + 1),
+              .pictureTitle = "Envelope " + juce::String (envelope + 1),
+              .attack = field (Synth::envAttack),
+              .decay = field (Synth::envDecay),
+              .sustain = field (Synth::envSustain),
+              .release = field (Synth::envRelease),
+              .attackCurve = field (Synth::envAttackCurve),
+              .decayCurve = field (Synth::envDecayCurve),
+              .releaseCurve = field (Synth::envReleaseCurve),
+              .level = [shown, envelope] { return shown() != nullptr ? shown()->envelopes[(size_t) envelope].get() : 0.0f; },
+              .pictureHeight = 64,
+              .pictureMinimumHeight = 36 });
+        envelopes[(size_t) envelope] = &made.view;
+        modulation.push_back (made.part);
     }
 
     for (int lfo = 0; lfo < 2; ++lfo)
     {
-        auto lfoShape = std::make_shared<ParameterHandle> (parameter (Synth::getLfoParameter (lfo, Synth::lfoShape)));
-        auto& view = keep (std::make_unique<LfoView> (
-            "LFO " + juce::String (lfo + 1),
-            [lfoShape] (float phase) { return getDrawnLfoValue (juce::roundToInt (lfoShape->getValue()), phase); },
-            [shown, lfo] { return shown() != nullptr ? shown()->lfoPhases[(size_t) lfo].get() : -1.0f; }));
-
         // The wheel for its rate, or its note value while synced; it has no depth of its own (the matrix's slots have).
-        view.setControls ({}, parameter (Synth::getLfoParameter (lfo, Synth::lfoRate)),
-                          parameter (Synth::getLfoParameter (lfo, Synth::lfoSync)),
-                          parameter (Synth::getLfoParameter (lfo, Synth::lfoDivision)));
-
-        std::vector<std::string_view> ids;
-
-        for (const auto field :
-             { Synth::lfoShape, Synth::lfoRate, Synth::lfoSync, Synth::lfoDivision, Synth::lfoRetrigger, Synth::lfoFadeIn })
-            ids.push_back (getParameterID (Synth::getLfoParameter (lfo, field)));
-
-        modulation.push_back (makePicturePart ("LFO " + juce::String (lfo + 1), view, 64, 36, ids, 3, ParameterControls::Size::compact,
-                                               { "Shape", "Rate", "Sync", "Division", "Retrigger", "Fade In" }));
+        const auto field = [lfo] (Synth::LfoField f) { return Synth::getLfoParameter (lfo, f); };
+        modulation.push_back (
+            makeLfoPart ({ .title = "LFO " + juce::String (lfo + 1),
+                           .pictureTitle = "LFO " + juce::String (lfo + 1),
+                           .shape = field (Synth::lfoShape),
+                           .rate = field (Synth::lfoRate),
+                           .controls = { { field (Synth::lfoShape), "Shape" },
+                                         { field (Synth::lfoRate), "Rate" },
+                                         { field (Synth::lfoSync), "Sync" },
+                                         { field (Synth::lfoDivision), "Division" },
+                                         { field (Synth::lfoRetrigger), "Retrigger" },
+                                         { field (Synth::lfoFadeIn), "Fade In" } },
+                           .columns = 3,
+                           .phase = [shown, lfo] { return shown() != nullptr ? shown()->lfoPhases[(size_t) lfo].get() : -1.0f; },
+                           .sync = field (Synth::lfoSync),
+                           .division = field (Synth::lfoDivision),
+                           .pictureHeight = 64,
+                           .pictureMinimumHeight = 36 }));
     }
 
     auto& matrix = keep (std::make_unique<Matrix> (device));
 
     for (int slot = 0; slot < Synth::numModSlots; ++slot)
         for (const auto field : { Synth::modSource, Synth::modTarget, Synth::modAmount })
-            if (auto* control = matrix.findControl (getParameterID (Synth::getModParameter (slot, field))))
-                addControl (getParameterID (Synth::getModParameter (slot, field)), *control);
+            if (auto* control = matrix.findControl (Synth::getModParameter (slot, field)))
+                addControl (Synth::getModParameter (slot, field), *control);
 
     modulation.push_back ({ .title = "Matrix",
                             .content = &matrix,
                             .width = Matrix::getPreferredWidth(),
                             .height = Matrix::getPreferredHeight(),
                             .minimumHeight = Matrix::getPreferredHeight() });
-    modulation.push_back (makeControlsPart (
-        "Voice", { "voiceMode", "glide", "glideMode", "phase", "bendRange", "velocity", "quality", "level" }, 8,
-        ParameterControls::Size::compact, { "Mode", "Glide", "Glide Mode", "Phase", "Bend", "Velocity", "Quality", "Level" }));
-
-    if (auto* phase = dynamic_cast<juce::SettableTooltipClient*> (findControl ("phase")))
-        phase->setTooltip ("Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every "
-                           "time; Free lets the oscillators run on from where they were");
+    modulation.push_back (makeControlsPart ("Voice",
+                                            { { Synth::voiceMode, "Mode" },
+                                              { Synth::glide, "Glide" },
+                                              { Synth::glideMode, "Glide Mode" },
+                                              { Synth::phase, "Phase",
+                                                "Reset starts every oscillator at the start of its wave at each note, so that a note "
+                                                "sounds the same every time; Free lets the oscillators run on from where they were" },
+                                              { Synth::bendRange, "Bend" },
+                                              { Synth::velocity, "Velocity" },
+                                              { Synth::quality, "Quality" },
+                                              { Synth::level, "Level" } },
+                                            8));
 
     // A part to a column, as tall as the dock is short, so that only the list has tabs: in the dock, side by side on each
     // page: the oscillators; the filter and the amp's envelope; the sub and noise over how it plays (a row of seven, with its
@@ -750,15 +736,15 @@ void SynthEditor::refresh()
         tableButtons[(size_t) osc]->setButtonText (name);
         views[(size_t) osc]->setTable (device.getWavetable (osc), name);
 
-        const auto on = device.getParameter (getParameterID (osc, Synth::oscOn)).getValue() > 0.5f;
-        const auto position =
-            synth != nullptr ? synth->getPlayedPosition (osc) : device.getParameter (getParameterID (osc, Synth::oscPosition)).getValue();
+        const auto on = getParameterOf (device, Synth::getParameter (osc, Synth::oscOn)).getValue() > 0.5f;
+        const auto position = synth != nullptr ? synth->getPlayedPosition (osc)
+                                               : getParameterOf (device, Synth::getParameter (osc, Synth::oscPosition)).getValue();
 
         // Its warp at the knob's amount, or while a note plays at the amount the newest note plays it at (its modulation's).
-        const auto warp = (Synth::Warp) juce::roundToInt (device.getParameter (getParameterID (osc, Synth::oscWarp)).getValue());
+        const auto warp = (Synth::Warp) juce::roundToInt (getParameterOf (device, Synth::getParameter (osc, Synth::oscWarp)).getValue());
         const auto amount = synth != nullptr && synth->getActiveVoices() > 0
                                 ? synth->getShown().warpAmounts[(size_t) osc].get()
-                                : device.getParameter (getParameterID (osc, Synth::oscWarpAmount)).getValue();
+                                : getParameterOf (device, Synth::getParameter (osc, Synth::oscWarpAmount)).getValue();
         views[(size_t) osc]->setPlayed (position, on, warp, amount);
     }
 
@@ -818,34 +804,34 @@ namespace
     struct RingTarget
     {
         Synth::ModTarget target;
-        std::string_view parameterID;
+        int parameter; // its knob's, by the synth's enum
         Moves moves;
     };
 
     // Every target with a knob of its own (Pan has none); Pitch moves both oscillators' Pitch knobs, with theirs.
     constexpr RingTarget ringTargets[] = {
-        { Synth::ModTarget::osc1Position, "osc1Position", Moves::plainly },
-        { Synth::ModTarget::osc1Warp, "osc1WarpAmount", Moves::plainly },
-        { Synth::ModTarget::osc1Pitch, "osc1Pitch", Moves::semitones },
-        { Synth::ModTarget::osc1Level, "osc1Level", Moves::plainly },
-        { Synth::ModTarget::osc2Position, "osc2Position", Moves::plainly },
-        { Synth::ModTarget::osc2Warp, "osc2WarpAmount", Moves::plainly },
-        { Synth::ModTarget::osc2Pitch, "osc2Pitch", Moves::semitones },
-        { Synth::ModTarget::osc2Level, "osc2Level", Moves::plainly },
-        { Synth::ModTarget::subLevel, "subLevel", Moves::plainly },
-        { Synth::ModTarget::noiseLevel, "noiseLevel", Moves::plainly },
-        { Synth::ModTarget::cutoff, "cutoff", Moves::cutoff },
-        { Synth::ModTarget::resonance, "resonance", Moves::plainly },
-        { Synth::ModTarget::volume, "level", Moves::volume },
-        { Synth::ModTarget::unisonDetune, "unisonDetune", Moves::cents },
-        { Synth::ModTarget::slot1Amount, "mod1Amount", Moves::plainly },
-        { Synth::ModTarget::slot2Amount, "mod2Amount", Moves::plainly },
-        { Synth::ModTarget::slot3Amount, "mod3Amount", Moves::plainly },
-        { Synth::ModTarget::slot4Amount, "mod4Amount", Moves::plainly },
-        { Synth::ModTarget::slot5Amount, "mod5Amount", Moves::plainly },
-        { Synth::ModTarget::slot6Amount, "mod6Amount", Moves::plainly },
-        { Synth::ModTarget::slot7Amount, "mod7Amount", Moves::plainly },
-        { Synth::ModTarget::slot8Amount, "mod8Amount", Moves::plainly },
+        { Synth::ModTarget::osc1Position, Synth::getParameter (0, Synth::oscPosition), Moves::plainly },
+        { Synth::ModTarget::osc1Warp, Synth::getParameter (0, Synth::oscWarpAmount), Moves::plainly },
+        { Synth::ModTarget::osc1Pitch, Synth::getParameter (0, Synth::oscPitch), Moves::semitones },
+        { Synth::ModTarget::osc1Level, Synth::getParameter (0, Synth::oscLevel), Moves::plainly },
+        { Synth::ModTarget::osc2Position, Synth::getParameter (1, Synth::oscPosition), Moves::plainly },
+        { Synth::ModTarget::osc2Warp, Synth::getParameter (1, Synth::oscWarpAmount), Moves::plainly },
+        { Synth::ModTarget::osc2Pitch, Synth::getParameter (1, Synth::oscPitch), Moves::semitones },
+        { Synth::ModTarget::osc2Level, Synth::getParameter (1, Synth::oscLevel), Moves::plainly },
+        { Synth::ModTarget::subLevel, Synth::subLevel, Moves::plainly },
+        { Synth::ModTarget::noiseLevel, Synth::noiseLevel, Moves::plainly },
+        { Synth::ModTarget::cutoff, Synth::cutoff, Moves::cutoff },
+        { Synth::ModTarget::resonance, Synth::resonance, Moves::plainly },
+        { Synth::ModTarget::volume, Synth::level, Moves::volume },
+        { Synth::ModTarget::unisonDetune, Synth::unisonDetune, Moves::cents },
+        { Synth::ModTarget::slot1Amount, Synth::getModParameter (0, Synth::modAmount), Moves::plainly },
+        { Synth::ModTarget::slot2Amount, Synth::getModParameter (1, Synth::modAmount), Moves::plainly },
+        { Synth::ModTarget::slot3Amount, Synth::getModParameter (2, Synth::modAmount), Moves::plainly },
+        { Synth::ModTarget::slot4Amount, Synth::getModParameter (3, Synth::modAmount), Moves::plainly },
+        { Synth::ModTarget::slot5Amount, Synth::getModParameter (4, Synth::modAmount), Moves::plainly },
+        { Synth::ModTarget::slot6Amount, Synth::getModParameter (5, Synth::modAmount), Moves::plainly },
+        { Synth::ModTarget::slot7Amount, Synth::getModParameter (6, Synth::modAmount), Moves::plainly },
+        { Synth::ModTarget::slot8Amount, Synth::getModParameter (7, Synth::modAmount), Moves::plainly },
     };
 
     // A knob's value moved by a slot's move.
@@ -884,11 +870,11 @@ void SynthEditor::showOwnModulation()
     if (ringKnobs.empty())
     {
         for (const auto& each : ringTargets)
-            ringKnobs.push_back (dynamic_cast<Knob*> (findControl (each.parameterID)));
+            ringKnobs.push_back (dynamic_cast<Knob*> (findControl (each.parameter)));
 
         for (int slot = 0; slot < Synth::numModSlots; ++slot)
             for (const auto field : { Synth::modSource, Synth::modTarget, Synth::modAmount })
-                slotParameters.push_back (device.getParameter (getParameterID (Synth::getModParameter (slot, field))));
+                slotParameters.push_back (getParameterOf (device, Synth::getModParameter (slot, field)));
 
         ringInputs.resize (slotParameters.size() + ringKnobs.size() + 7);
     }
@@ -1023,7 +1009,7 @@ void SynthEditor::showOwnModulation()
     for (size_t index = 0; index < ringKnobs.size(); ++index)
     {
         auto* knob = ringKnobs[index];
-        const auto& [target, parameterID, moves] = ringTargets[index];
+        const auto& [target, parameter, moves] = ringTargets[index];
 
         if (knob == nullptr)
             continue;

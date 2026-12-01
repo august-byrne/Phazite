@@ -2,9 +2,11 @@
 // Displays that Phazite's synths share (docs/design.md, section 9): an envelope's shape, with how far the newest note has
 // got; an LFO's wave, with where it is in its cycle; and a filter's response, which moves with the note as its envelope and
 // LFO open and close it, with a dot at the cutoff (as high as the resonance) to drag. Their editors give them their
-// parameters' handles and what the synth plays (functions read once a refresh); each refreshes from the DisplayTicker.
+// parameters' handles and what the synth plays (functions read once a refresh); each refreshes from the DisplayTicker. And
+// the parts the synths' editors build of them alike (SynthEditorBase).
 #pragma once
 
+#include "DeviceEditorBase.h"
 #include "DeviceGraph.h"
 #include "GraphDot.h"
 #include "model/devices/ParameterHandle.h"
@@ -14,6 +16,7 @@
 
 #include <functional>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace phazite::ui
@@ -183,5 +186,72 @@ private:
 
     graph::FrequencyAxis getFrequencies() const;
     void tick() override;
+};
+
+//==============================================================================
+// What the editors of the synths (the Synth's, the FM synth's and the Sampler's) build alike: the filter's response over its
+// controls, an envelope's picture over its controls and an LFO's wave over its controls, each from which of the device's
+// parameters they are, by its enum, and what differs from synth to synth.
+class SynthEditorBase : public DeviceEditorBase
+{
+protected:
+    explicit SynthEditorBase (const DeviceHandle&);
+
+    // A filter's parameters: its switch, its type, cutoff, resonance, key tracking and slope; and the controls after the slope
+    // (the FM synth's and the Sampler's envelope and velocity, the Synth's drive).
+    struct FilterParameters
+    {
+        int on, type, cutoff, resonance, keyTracking, slope;
+        std::vector<ParameterEntry> more {};
+    };
+
+    // Its response, "Filter response", drawn for the device's values (in its description's order) as they are now by the synth's
+    // own magnitude at the rate it plays at, and fainter where the newest note plays it now (playing: its cutoff, 0 for none).
+    using Magnitude = double (*) (std::span<const float> values, double cutoff, double frequency, double sampleRate);
+    FilterView& makeFilterView (const FilterParameters&, const devices::DeviceInfo&, Magnitude, std::function<float()> playing);
+
+    // Its controls: the type, cutoff, resonance, key tracking and slope, then the others.
+    static std::vector<ParameterEntry> getFilterControls (const FilterParameters&);
+
+    // The Filter part: its response over its controls, four to a row, switched at its title.
+    DeviceLayout::Part makeFilterPart (const FilterParameters&, FilterView&);
+
+    // An envelope's part: its picture, whose points drag and whose stages bend (EnvelopeView), over its times, sustain and
+    // bends and the controls given after them, four to a row; switched at its title where it has a switch. level: the newest
+    // note's envelope now, from 0 to 1.
+    struct EnvelopePart
+    {
+        juce::String title, pictureTitle;
+        int attack, decay, sustain, release, attackCurve, decayCurve, releaseCurve;
+        std::function<float()> level;
+        std::vector<ParameterEntry> more {};
+        int partSwitch = -1; // none
+        int pictureHeight = 56, pictureMinimumHeight = 32;
+    };
+
+    struct MadeEnvelope
+    {
+        DeviceLayout::Part part;
+        EnvelopeView& view;
+    };
+
+    MadeEnvelope makeEnvelopePart (const EnvelopePart&);
+
+    // An LFO's part: its wave (LfoView) from its shape, with where it is now (phase: from 0 to 1, below 0 for nowhere), over
+    // its controls; a drag on the wave sets its depth, where it has one, and the wheel its rate, or the note value while it
+    // keeps time with the song, where it can; switched at its title where it has a switch.
+    struct LfoPart
+    {
+        juce::String title, pictureTitle;
+        int shape, rate;
+        std::vector<ParameterEntry> controls;
+        int columns;
+        std::function<float()> phase;
+        int depth = -1, sync = -1, division = -1; // none
+        int partSwitch = -1;
+        int pictureHeight = 56, pictureMinimumHeight = 32;
+    };
+
+    DeviceLayout::Part makeLfoPart (const LfoPart&);
 };
 } // namespace phazite::ui

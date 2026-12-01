@@ -154,7 +154,7 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
     for (const auto& parameter : Equalizer::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
-        auto* control = base->findControl (parameter.id);
+        auto* control = base->findControlForTests (parameter.id);
 
         if (parameter.id == phazite::devices::mixParameterID)
         {
@@ -173,13 +173,13 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
             CHECK (dynamic_cast<phazite::ui::Knob*> (control) != nullptr);
     }
 
-    auto* frequency = dynamic_cast<phazite::ui::Knob*> (base->findControl ("band1Frequency"));
+    auto* frequency = dynamic_cast<phazite::ui::Knob*> (base->findControlForTests ("band1Frequency"));
     REQUIRE (frequency != nullptr);
     CHECK (frequency->getTextFromValue (frequency->getValue()) == juce::String ("30.0 Hz"));
     CHECK (frequency->getValueFromText ("1.2k") == doctest::Approx (1200.0));
 
     // Turning a knob changes its parameter, as an undo step the model names.
-    auto* gain = dynamic_cast<phazite::ui::Knob*> (base->findControl ("band3Gain"));
+    auto* gain = dynamic_cast<phazite::ui::Knob*> (base->findControlForTests ("band3Gain"));
     REQUIRE (gain != nullptr);
     gain->setValue (6.0, juce::sendNotificationSync);
     CHECK (phazite::getValueSetByHand (*song, phazite::ParameterRef { eq, "band3Gain" }) == doctest::Approx (6.0f));
@@ -201,6 +201,65 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
     CHECK (phazite::ui::createParameterEditor (phazite::DeviceHandle()) == nullptr);
 }
 
+TEST_CASE ("Editors reach a device's parameters by its enum: a parameter's description and handle, and its values as one list")
+{
+    using phazite::devices::Compressor;
+    SongWithDevice song (Compressor::typeID);
+    const auto device = phazite::makeDeviceHandle (*song.song, song.id);
+
+    // By its place among the device's parameters; nothing for a place it hasn't.
+    CHECK (phazite::ui::findParameterInfo (device, Compressor::attack) == &Compressor::info.parameters[Compressor::attack]);
+    CHECK (phazite::ui::findParameterInfo (device, -1) == nullptr);
+    CHECK (phazite::ui::findParameterInfo (device, (int) Compressor::info.parameters.size()) == nullptr);
+    REQUIRE (phazite::ui::getParameterOf (device, Compressor::release).isValid());
+    CHECK (phazite::ui::getParameterOf (device, Compressor::release).getInfo()->id == "release");
+    CHECK_FALSE (phazite::ui::getParameterOf (phazite::DeviceHandle(), Compressor::release).isValid()); // gone: none, silently
+
+    // Every value in the device's order, its defaults until read; read again, as the song holds them now.
+    const auto handles = phazite::ui::getAllParameters (device, Compressor::info);
+    auto values = phazite::ui::getDefaultValues (Compressor::info);
+    REQUIRE (handles.size() == Compressor::info.parameters.size());
+    REQUIRE (values.size() == handles.size());
+    CHECK (values[Compressor::attack] == doctest::Approx (Compressor::info.parameters[Compressor::attack].defaultValue));
+    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.id, "attack" }, 20.0f);
+    phazite::ui::readValues (handles, values);
+    CHECK (values[Compressor::attack] == doctest::Approx (20.0f));
+
+    // Of a device that isn't there, as many handles, each of nothing, and the values kept as they were.
+    const auto gone = phazite::ui::getAllParameters (phazite::DeviceHandle(), Compressor::info);
+    REQUIRE (gone.size() == Compressor::info.parameters.size());
+    CHECK_FALSE (gone[Compressor::attack].isValid());
+    phazite::ui::readValues (gone, values);
+    CHECK (values[Compressor::attack] == doctest::Approx (20.0f));
+}
+
+TEST_CASE ("A control's tooltip says what its parameter does before its range, or what its editor says it does there")
+{
+    using phazite::devices::Compressor;
+    SongWithDevice song (Compressor::typeID);
+    const auto device = phazite::makeDeviceHandle (*song.song, song.id);
+    const auto& attack = Compressor::info.parameters[Compressor::attack];
+    const auto handle = phazite::ui::getParameterOf (device, Compressor::attack);
+
+    // Without help, its name and its range; with its description's help, that first, as a sentence of its own.
+    const auto range = phazite::ui::describeParameter (attack, handle, juce::String()).fromFirstOccurrenceOf ("Attack: ", false, false);
+    REQUIRE (range.startsWith ("from "));
+    CHECK (phazite::ui::describeParameter (attack, handle)
+           == "Attack: how fast the gain goes down: a compressor gripping, a gate closing. F" + range.substring (1));
+
+    // Help given stands in for the description's.
+    CHECK (phazite::ui::describeParameter (attack, handle, juce::String ("what it does here"))
+           == "Attack: what it does here. F" + range.substring (1));
+
+    // A switch's too.
+    const auto& autoMakeup = Compressor::info.parameters[Compressor::autoMakeup];
+    CHECK (phazite::ui::describeParameter (autoMakeup, phazite::ui::getParameterOf (device, Compressor::autoMakeup))
+           == "Auto Makeup: on or off, off at first");
+    CHECK (phazite::ui::describeParameter (autoMakeup, phazite::ui::getParameterOf (device, Compressor::autoMakeup),
+                                           juce::String ("keeps the level"))
+           == "Auto Makeup: keeps the level. On or off, off at first");
+}
+
 TEST_CASE ("A device without an editor of its own gets one part named after it, or none without parameters")
 {
     phazite::test::registerTestDevices();
@@ -220,8 +279,8 @@ TEST_CASE ("A device without an editor of its own gets one part named after it, 
     REQUIRE (base != nullptr);
     REQUIRE (base->getLayout().getNumColumns() == 1);
     CHECK (base->getLayout().getTitle (0, 0) == "Test Gain");
-    CHECK (dynamic_cast<phazite::ui::Knob*> (base->findControl ("gain")) != nullptr);
-    CHECK (dynamic_cast<juce::ComboBox*> (base->findControl ("mode")) != nullptr);
+    CHECK (dynamic_cast<phazite::ui::Knob*> (base->findControlForTests ("gain")) != nullptr);
+    CHECK (dynamic_cast<juce::ComboBox*> (base->findControlForTests ("mode")) != nullptr);
 
     // A device without parameters: an editor with nothing in it.
     SongWithDevice place (phazite::test::TestPlace::typeID);
@@ -287,7 +346,7 @@ TEST_CASE ("Every device's editor rests while nothing it shows moves, and shows 
                                              [base] (const auto& parameter)
                                              {
                                                  return parameter.id != phazite::devices::mixParameterID
-                                                        && (base == nullptr || base->findControl (parameter.id) != nullptr);
+                                                        && (base == nullptr || base->findControlForTests (parameter.id) != nullptr);
                                              });
             REQUIRE (shown != info->parameters.end());
             const phazite::ParameterRef parameter { song.id, juce::String (shown->id.data(), shown->id.size()) };
@@ -564,7 +623,7 @@ TEST_CASE ("A part's switch shows in its tab where its column shows its parts un
     phazite::test::checkChildrenApart (*editor);
 
     auto* tab = layout.getPartTab (column, band);
-    auto* partSwitch = base->findControl ("band");
+    auto* partSwitch = base->findControlForTests ("band");
     REQUIRE (tab != nullptr);
     REQUIRE (partSwitch != nullptr);
     CHECK (partSwitch->getParentComponent() == tab);
@@ -708,11 +767,11 @@ TEST_CASE ("A right-click on a switch, a list, a choice's button or tab, or a pa
     knob.setBounds (200, 10, 40, 40);
     phazite::test::TestWindow holderWindow (holder, 260, 60);
 
-    auto* characters = dynamic_cast<phazite::ui::ChoiceButtons*> (compressorEditor.findControl ("character"));
+    auto* characters = dynamic_cast<phazite::ui::ChoiceButtons*> (compressorEditor.findControlForTests ("character"));
     REQUIRE (characters != nullptr);
-    auto* partSwitch = saturatorBase->findControl ("band");
+    auto* partSwitch = saturatorBase->findControlForTests ("band");
     REQUIRE (partSwitch != nullptr);
-    auto* autoMakeup = compressorEditor.findControl ("autoMakeup");
+    auto* autoMakeup = compressorEditor.findControlForTests ("autoMakeup");
     REQUIRE (autoMakeup != nullptr);
 
     struct Kind
@@ -848,7 +907,7 @@ TEST_CASE ("A switch that a lane moves shows the lane's value as the song plays,
     phazite::test::TestWindow window (*editor, editor->getWidth(), editor->getHeight());
     auto* base = dynamic_cast<phazite::ui::DeviceEditorBase*> (editor.get());
     REQUIRE (base != nullptr);
-    auto* partSwitch = dynamic_cast<juce::Button*> (base->findControl ("band"));
+    auto* partSwitch = dynamic_cast<juce::Button*> (base->findControlForTests ("band"));
     REQUIRE (partSwitch != nullptr);
     REQUIRE (partSwitch->isShowing());
     juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;

@@ -46,16 +46,6 @@ namespace
         return Multiband::info.parameters[(size_t) index];
     }
 
-    std::string_view idOf (int index)
-    {
-        return getInfo (index).id;
-    }
-
-    std::string_view idOf (int band, Multiband::BandField field)
-    {
-        return idOf (Multiband::getBandParameter (band, field));
-    }
-
     int getLabelHeight()
     {
         return juce::roundToInt (TextSize::small) + Space::xs; // a control's name, as ParameterControls shows it
@@ -503,7 +493,7 @@ public:
         for (const auto target : { Target { Target::Kind::lowCut, 0 }, Target { Target::Kind::crossover, 0 },
                                    Target { Target::Kind::crossover, 1 }, Target { Target::Kind::level, Multiband::low },
                                    Target { Target::Kind::level, Multiband::mid }, Target { Target::Kind::level, Multiband::high } })
-            handles[(size_t) indexOf (target)] = editor.device.getParameter (idOf (getParameter (target)));
+            handles[(size_t) indexOf (target)] = getParameterOf (editor.device, getParameter (target));
 
         drag.findHandle = [this] (juce::Point<float> at) -> std::optional<graph::Handle>
         {
@@ -1257,15 +1247,9 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
     : DeviceEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
-    for (const auto& parameter : Multiband::info.parameters)
-    {
-        parameters.push_back (device.getParameter (parameter.id));
-        values.push_back (parameter.defaultValue);
-    }
-
-    for (size_t i = 0; i < parameters.size(); ++i)
-        if (parameters[i].isValid())
-            values[i] = parameters[i].getValue();
+    parameters = getAllParameters (device, Multiband::info);
+    values = getDefaultValues (Multiband::info);
+    ui::readValues (parameters, values);
 
     constexpr auto compact = ParameterControls::Size::compact;
 
@@ -1281,38 +1265,40 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
     const auto makeSlope = [this] (int index, const juce::String& which) -> ChoiceButtons&
     {
         auto& slope = keep (std::make_unique<ChoiceButtons> (
-            device, idOf (index), ChoiceButtons::Direction::across,
+            device, index, ChoiceButtons::Direction::across,
             std::vector<juce::String> { "The " + which + " crossover's slope: 12 dB per octave, gentler",
                                         "The " + which + " crossover's slope: 24 dB per octave, the bands kept further apart" },
             std::vector<juce::String> { "12", "24" }));
-        addControl (idOf (index), slope);
+        addControl (index, slope);
         return slope;
     };
 
     auto& shownGraph =
         keep (std::make_unique<BandsGraph> (*this, makeSlope (Multiband::lowSlope, "low"), makeSlope (Multiband::highSlope, "high")));
     bandsGraph = &shownGraph;
-    auto& bandKnobs =
-        makeControls ({ idOf (Multiband::lowCut), idOf (Multiband::lowFrequency), idOf (Multiband::highFrequency),
-                        idOf (Multiband::lmhDelay), idOf (Multiband::low, Multiband::post), idOf (Multiband::mid, Multiband::post),
-                        idOf (Multiband::high, Multiband::post), idOf (Multiband::lmhMix) },
-                      4, compact, {}, { "Low Cut", "Low Freq", "High Freq", "LMH Delay", "Low", "Mid", "High", "LMH Mix" });
+    auto& bandKnobs = makeControls ({ { Multiband::lowCut, "Low Cut" },
+                                      { Multiband::lowFrequency, "Low Freq" },
+                                      { Multiband::highFrequency, "High Freq" },
+                                      { Multiband::lmhDelay, "LMH Delay" },
+                                      { Multiband::getBandParameter (Multiband::low, Multiband::post), "Low" },
+                                      { Multiband::getBandParameter (Multiband::mid, Multiband::post), "Mid" },
+                                      { Multiband::getBandParameter (Multiband::high, Multiband::post), "High" },
+                                      { Multiband::lmhMix, "LMH Mix" } },
+                                    4);
     auto& bandsPart = keep (std::make_unique<BandsPart> (shownGraph, bandKnobs));
 
     // The Sidechain part.
-    auto& cuts =
-        makeControls ({ idOf (Multiband::keyLowCut), idOf (Multiband::keyHighCut) }, 2, compact, sidechainLabel, { "Low Cut", "High Cut" });
+    auto& cuts = makeControls ({ { Multiband::keyLowCut, "Low Cut" }, { Multiband::keyHighCut, "High Cut" } }, 2, compact, sidechainLabel);
     sidechain = &keep (std::make_unique<SidechainPart> (*this, cuts, context, id));
 
-    // The band's part, and each band's controls in it, by their parameters' IDs, named as Maximus names them.
+    // The band's part, and each band's controls in it, by their parameters, named as Maximus names them.
     auto& panel = keep (std::make_unique<BandPanel> (*this, shownCurve, monitorPart, *sidechain));
     bandPanel = &panel;
 
-    const auto makeSwitch = [this] (std::string_view parameterID, const juce::String& text,
-                                    const juce::String& tooltip) -> juce::TextButton&
+    const auto makeSwitch = [this] (int parameter, const juce::String& text, const juce::String& tooltip) -> juce::TextButton&
     {
-        auto& made = keep (std::make_unique<ParameterSwitch> (device, parameterID, text, tooltip));
-        addControl (parameterID, made);
+        auto& made = keep (std::make_unique<ParameterSwitch> (device, parameter, text, tooltip));
+        addControl (parameter, made);
         return made;
     };
 
@@ -1322,7 +1308,8 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
     for (int band = 0; band < Multiband::numBands; ++band)
     {
         BandPanel::Band shown;
-        auto& mode = keep (std::make_unique<ChoiceButtons> (device, idOf (band, Multiband::mode), ChoiceButtons::Direction::twoAcross,
+        const auto field = [band] (Multiband::BandField f) { return Multiband::getBandParameter (band, f); };
+        auto& mode = keep (std::make_unique<ChoiceButtons> (device, field (Multiband::mode), ChoiceButtons::Direction::twoAcross,
                                                             std::vector<juce::String> {
                                                                 "The band is on",
                                                                 "The band's compressor is off; its gains, saturation and stereo still work",
@@ -1331,36 +1318,40 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
                                                                     ? "The band passes as it comes in"
                                                                     : "The band is off: the mid band takes its room",
                                                             }));
-        addControl (idOf (band, Multiband::mode), mode);
+        addControl (field (Multiband::mode), mode);
         shown.mode = &mode;
 
         if (band == Multiband::master)
-            shown.switches = { &makeSwitch (idOf (band, Multiband::key), sidechainLabel, keyTip),
-                               &makeSwitch (idOf (Multiband::midDrivesMaster), "Mid Drives",
+            shown.switches = { &makeSwitch (field (Multiband::key), sidechainLabel, keyTip),
+                               &makeSwitch (Multiband::midDrivesMaster, "Mid Drives",
                                             "Mid Drives Master: the master's compressor hears the mid band in place of what it "
                                             "plays, the low and high bands' compression off meanwhile, as Maximus's Master Mid "
                                             "mode ducks, gates and de-esses") };
         else
-            shown.switches = { &makeSwitch (idOf (Multiband::getSoloParameter (band)), "Solo",
+            shown.switches = { &makeSwitch (Multiband::getSoloParameter (band), "Solo",
                                             "Solo: only the soloed bands play, and the master band after them"),
-                               &makeSwitch (idOf (band, Multiband::key), sidechainLabel, keyTip) };
+                               &makeSwitch (field (Multiband::key), sidechainLabel, keyTip) };
 
-        shown.knobs = &makeControls ({ idOf (band, Multiband::pre), idOf (band, Multiband::stereo), idOf (band, Multiband::saturation),
-                                       idOf (band, Multiband::ceiling), idOf (band, Multiband::attack), idOf (band, Multiband::release),
-                                       idOf (band, Multiband::sustain), idOf (band, Multiband::release2) },
-                                     4, compact, {}, { "Pre", "Stereo", "Sat", "Ceiling", "Attack", "Release", "Sustain", "Release 2" });
-        shown.boxes = &makeControls ({ idOf (band, Multiband::curve), idOf (band, Multiband::releaseCurve) }, 2, compact, {},
-                                     { "Curve", "Rel Curve" });
+        shown.knobs = &makeControls ({ { field (Multiband::pre), "Pre" },
+                                       { field (Multiband::stereo), "Stereo" },
+                                       { field (Multiband::saturation), "Sat" },
+                                       { field (Multiband::ceiling), "Ceiling" },
+                                       { field (Multiband::attack), "Attack" },
+                                       { field (Multiband::release), "Release" },
+                                       { field (Multiband::sustain), "Sustain" },
+                                       { field (Multiband::release2), "Release 2" } },
+                                     4);
+        shown.boxes = &makeControls ({ { field (Multiband::curve), "Curve" }, { field (Multiband::releaseCurve), "Rel Curve" } }, 2);
 
         auto& detection = keep (std::make_unique<ChoiceButtons> (
-            device, idOf (band, Multiband::detection), ChoiceButtons::Direction::down,
+            device, field (Multiband::detection), ChoiceButtons::Direction::down,
             std::vector<juce::String> { "Peak: the compressor hears each peak, held for the sustain: the fastest",
                                         "RMS: the compressor hears the average over the sustain, so transients pass" }));
-        addControl (idOf (band, Multiband::detection), detection);
+        addControl (field (Multiband::detection), detection);
         shown.detection = &keep (std::make_unique<NamedControl> (detection, "Detection"));
 
         if (band == Multiband::master)
-            shown.post = &makeControls ({ idOf (band, Multiband::post) }, 1, compact, {}, { "Post" });
+            shown.post = &makeControls ({ { field (Multiband::post), "Post" } }, 1);
 
         panel.addBand (band, shown);
     }
@@ -1546,9 +1537,7 @@ juce::String MultibandEditor::describeListeners() const
 
 void MultibandEditor::refresh()
 {
-    for (size_t i = 0; i < parameters.size(); ++i)
-        if (parameters[i].isValid())
-            values[i] = parameters[i].getValue();
+    ui::readValues (parameters, values);
 
     // The meters into Monitor's newest column, and what the curve's light reaches; Listen, while it is on and shows.
     if (auto* multiband = device.getProcessor<Multiband>())

@@ -27,11 +27,6 @@ namespace
     constexpr float lightFall = 0.08f; // of a pad's full light, per refresh: about 0.4 s to go out
     constexpr std::array handleFields { Field::start, Field::attack, Field::hold, Field::decay };
 
-    std::string_view getID (int pad, Field field)
-    {
-        return DrumSampler::info.parameters[(size_t) DrumSampler::getParameterIndex (pad, field)].id;
-    }
-
     // A pad as titles name it: "Pad 36 (C2)", its note and the note's name.
     juce::String getPadTitle (int pad)
     {
@@ -398,9 +393,9 @@ public:
         for (int i = 0; i < shownPads; ++i)
         {
             pads[(size_t) i]->setPad (first + i);
-            chokes[(size_t) i] = editor.device.getParameter (getID (first + i, Field::choke));
-            mutes[(size_t) i] = editor.device.getParameter (getID (first + i, Field::mute));
-            solos[(size_t) i] = editor.device.getParameter (getID (first + i, Field::solo));
+            chokes[(size_t) i] = getParameterOf (editor.device, DrumSampler::getParameterIndex (first + i, Field::choke));
+            mutes[(size_t) i] = getParameterOf (editor.device, DrumSampler::getParameterIndex (first + i, Field::mute));
+            solos[(size_t) i] = getParameterOf (editor.device, DrumSampler::getParameterIndex (first + i, Field::solo));
         }
 
         map.repaint();
@@ -525,10 +520,10 @@ public:
             shownPad = pad;
 
             for (size_t i = 0; i < handleFields.size(); ++i)
-                handles[i] = editor.device.getParameter (getID (pad, handleFields[i]));
+                handles[i] = getParameterOf (editor.device, DrumSampler::getParameterIndex (pad, handleFields[i]));
 
             for (const auto field : { Field::reverse, Field::tune, Field::fine })
-                others[(size_t) field] = editor.device.getParameter (getID (pad, field));
+                others[(size_t) field] = getParameterOf (editor.device, DrumSampler::getParameterIndex (pad, field));
 
             drawn = {};
             repaint();
@@ -925,7 +920,7 @@ public:
 
     void showPad (int pad)
     {
-        reverseAttachment.setParameter (editor.device.getParameter (getID (pad, Field::reverse)));
+        reverseAttachment.setParameter (getParameterOf (editor.device, DrumSampler::getParameterIndex (pad, Field::reverse)));
         reverseButton.setTitle ("Pad " + juce::String (pad) + " Reverse");
     }
 
@@ -1228,8 +1223,7 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
         makePadPart ("Pitch", { Field::tune, Field::fine, Field::sweep, Field::sweepTime }, 4, { "Tune", "Fine", "Sweep", "Sweep Time" });
     const auto filter = makePadPart ("Filter", { Field::filter, Field::cutoff, Field::resonance, Field::velocityToCutoff }, 4,
                                      { "Type", "Cutoff", "Resonance", "Velocity" });
-    auto& outputLevel = makeControls ({ DrumSampler::info.parameters[(size_t) DrumSampler::outputParameter].id }, 1,
-                                      ParameterControls::Size::compact, {}, { "Level" });
+    auto& outputLevel = makeControls ({ { DrumSampler::outputParameter, "Level" } }, 1);
     outputPart = &keep (std::make_unique<OutputPart> (*this, outputLevel));
     const DeviceLayout::Part output { .title = "Output",
                                       .content = outputPart,
@@ -1262,12 +1256,12 @@ DrumSamplerEditor::~DrumSamplerEditor() = default;
 
 ParameterControls& DrumSamplerEditor::makePadControls (std::vector<Field> fields, int numColumns, const std::vector<juce::String>& names)
 {
-    std::vector<std::string_view> ids;
+    std::vector<ParameterEntry> entries;
 
-    for (const auto field : fields)
-        ids.push_back (getID (selectedPad, field));
+    for (size_t i = 0; i < fields.size(); ++i)
+        entries.emplace_back (DrumSampler::getParameterIndex (selectedPad, fields[i]), i < names.size() ? names[i] : juce::String());
 
-    auto& made = makeControls (std::move (ids), numColumns, ParameterControls::Size::compact, {}, names);
+    auto& made = makeControls (entries, numColumns);
     padControls.emplace_back (&made, std::move (fields));
     return made;
 }
@@ -1319,12 +1313,12 @@ void DrumSamplerEditor::selectPad (int pad)
 
     for (const auto& [shown, fields] : padControls)
     {
-        std::vector<std::string_view> ids;
+        std::vector<int> parameters;
 
         for (const auto field : fields)
-            ids.push_back (getID (selectedPad, field));
+            parameters.push_back (DrumSampler::getParameterIndex (selectedPad, field));
 
-        shown->showParameters (device, ids);
+        shown->showParameters (device, parameters);
     }
 
     soundPart->showPad (selectedPad);

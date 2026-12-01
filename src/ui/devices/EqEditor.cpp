@@ -232,7 +232,7 @@ public:
         for (int band = 0; band < Eq::numBands; ++band)
         {
             const auto handleOf = [this, band] (Eq::Field field, const juce::String& stepName)
-            { return editor.device.getParameter (getInfo (indexOf (band, field)).id, stepName); };
+            { return getParameterOf (editor.device, indexOf (band, field), stepName); };
             const auto number = juce::String (band + 1);
             bandFrequencies[(size_t) band] = handleOf (Eq::frequency, "Move Band " + number);
             gains[(size_t) band] = handleOf (Eq::gain, {});
@@ -785,7 +785,7 @@ private:
             return act (
                 [field, value, band] (EqEditor& owner)
                 {
-                    auto parameter = owner.device.getParameter (getInfo (indexOf (band, field)).id);
+                    auto parameter = getParameterOf (owner.device, indexOf (band, field));
                     parameter.setValue (value);
                 });
         };
@@ -826,11 +826,8 @@ EqEditor::EqEditor (const DeviceHandle& handle)
       device (handle)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    for (const auto& parameter : Eq::info.parameters)
-    {
-        parameters.push_back (device.getParameter (parameter.id));
-        values.push_back (parameter.defaultValue);
-    }
+    parameters = getAllParameters (device, Eq::info);
+    values = getDefaultValues (Eq::info);
 
     playing = values;
     graph = std::make_unique<Graph> (*this);
@@ -871,12 +868,12 @@ EqEditor::EqEditor (const DeviceHandle& handle)
     }
 
     showAsParameter (outputKnob, getInfo (Eq::outputParameter));
-    outputAttachment.setParameter (device.getParameter (getInfo (Eq::outputParameter).id));
-    outputKnob.setTooltip (describeParameter (getInfo (Eq::outputParameter), device.getParameter (getInfo (Eq::outputParameter).id)));
+    outputAttachment.setParameter (getParameterOf (device, Eq::outputParameter));
+    outputKnob.setTooltip (describeParameter (getInfo (Eq::outputParameter), getParameterOf (device, Eq::outputParameter)));
 
     // The Phase, and the latency Linear plays at beside it.
     phaseButtons = std::make_unique<ChoiceButtons> (
-        device, getInfo (Eq::phaseParameter).id, ChoiceButtons::Direction::across,
+        device, Eq::phaseParameter, ChoiceButtons::Direction::across,
         std::vector<juce::String> { "Minimum phase: no latency; each band turns the phase as an analog filter does",
                                     "Linear phase: every frequency as late as every other, at a latency; a ring before sharp sounds" });
     addAndMakeVisible (*phaseButtons);
@@ -934,7 +931,7 @@ std::optional<juce::Point<float>> EqEditor::getDynamicHandlePosition (int band) 
 void EqEditor::makeDynamic (int band)
 {
     constexpr float madeDynamic = -6.0f;
-    auto dynamic = device.getParameter (getInfo (indexOf (band, Eq::dynamic)).id, "Make Band " + juce::String (band + 1) + " Dynamic");
+    auto dynamic = getParameterOf (device, indexOf (band, Eq::dynamic), "Make Band " + juce::String (band + 1) + " Dynamic");
     dynamic.setValue (madeDynamic);
     refresh();
 }
@@ -1002,7 +999,7 @@ void EqEditor::selectBand (int band)
     selectedBand = juce::jlimit (0, Eq::numBands - 1, band);
     bandButtons[selectedBand]->setToggleState (true, juce::dontSendNotification);
 
-    const auto handleOf = [this] (Eq::Field field) { return device.getParameter (getInfo (indexOf (selectedBand, field)).id); };
+    const auto handleOf = [this] (Eq::Field field) { return getParameterOf (device, indexOf (selectedBand, field)); };
 
     // Each control says in the hint bar what the band's parameter is, as the grids' controls do.
     for (auto [control, field] : { std::pair<juce::SettableTooltipClient*, Eq::Field> { &onButton, Eq::on },
@@ -1049,9 +1046,7 @@ void EqEditor::shownAgain()
 
 void EqEditor::refresh()
 {
-    for (size_t i = 0; i < parameters.size(); ++i)
-        if (parameters[i].isValid())
-            values[i] = parameters[i].getValue();
+    ui::readValues (parameters, values);
 
     // The curves show each dynamic band's gain as it plays now (in steps too small to see, so that a gain at rest draws
     // nothing new).

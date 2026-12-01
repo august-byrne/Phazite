@@ -31,11 +31,6 @@ namespace
         return juce::String (text.data(), text.size());
     }
 
-    std::string_view getID (int parameter)
-    {
-        return Sampler::info.parameters[(size_t) parameter].id;
-    }
-
     // The sounds that come with the sampler in a menu: those made to play across the keys (the 808 bass, the sounds made
     // from their spectra), one by one, then each drum kit's sixteen under the kit's name.
     struct FactoryKit
@@ -81,10 +76,8 @@ public:
                         "hear it. Shift drags in fine steps, a double-click puts a marker back and a right-click shows its menu. Drop "
                         "a sound on it to play that instead.");
 
-        for (const auto& each : Sampler::info.parameters)
-            handles.push_back (editor.getDevice().getParameter (each.id));
-
-        values.resize (handles.size());
+        handles = getAllParameters (editor.getDevice(), Sampler::info);
+        values = getDefaultValues (Sampler::info);
         slicesToClip.setButtonText ("Slices to Clip");
         slicesToClip.setTooltip ("Writes the slices as notes into a new clip on this track, at the play start, so that the clip plays "
                                  "the sound as it was, in time with the song");
@@ -178,8 +171,7 @@ public:
         tempo = sampler != nullptr ? (double) sampler->getShown().tempo.get() : 120.0;
         barLength = sampler != nullptr ? (double) sampler->getShown().barLength.get() : 4.0;
 
-        for (size_t i = 0; i < handles.size(); ++i)
-            values[i] = handles[i].getValue();
+        ui::readValues (handles, values);
 
         slices = sound != nullptr ? Sampler::getSlices (*sound, &manual, values, tempo, barLength) : Sampler::Slices();
 
@@ -789,10 +781,9 @@ private:
 
 //==============================================================================
 SamplerEditor::SamplerEditor (const DeviceHandle& handle)
-    : DeviceEditorBase (handle),
+    : SynthEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
-    const auto parameter = [this] (int index) { return device.getParameter (getID (index)); };
     const auto shown = [this]() -> const Sampler::Shown*
     {
         auto* sampler = device.getProcessor<Sampler>();
@@ -803,54 +794,58 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
     auto& view = keep (std::make_unique<SampleView> (*this));
     sampleView = &view;
     auto& modes = keep (std::make_unique<ChoiceButtons> (
-        device, getID (Sampler::mode), ChoiceButtons::Direction::across,
+        device, Sampler::mode, ChoiceButtons::Direction::across,
         std::vector<juce::String> { "Plays the sound across the keys, for as long as a note is held, with its loop",
                                     "Plays the sound to its end at each note, however short the note, as a drum pad does",
                                     "Cuts the sound into slices, each on a key of its own from C2 up" }));
-    addControl (getID (Sampler::mode), modes);
+    addControl (Sampler::mode, modes);
 
     // Each mode's controls in one row: Classic's markers and loop, One-Shot's markers, playback and fades (each with how far
     // a note's start is random, beside its Start), and Slice's way to
     // slice, with the knob that way has (none by hand), its playback, fades, choke and play-through.
-    const auto row = [this] (std::vector<std::string_view> ids, std::vector<juce::String> names) -> ParameterControls&
-    {
-        const auto count = (int) ids.size();
-        return makeControls (std::move (ids), count, ParameterControls::Size::compact, {}, names);
-    };
+    const auto row = [this] (const std::vector<ParameterEntry>& parameters) -> ParameterControls&
+    { return makeControls (parameters, (int) parameters.size()); };
 
-    const std::vector<std::string_view> sliceStart { "sliceBy" }, sliceEnd { "playback", "fadeIn", "fadeOut", "choke", "playThrough" };
-    const std::vector<juce::String> sliceEndNames { "Playback", "Fade In", "Fade Out", "Choke", "Through" };
-    const auto sliceRow = [&] (std::optional<std::pair<std::string_view, juce::String>> knob) -> ParameterControls&
+    const std::vector<ParameterEntry> sliceEnd { { Sampler::playback, "Playback" },
+                                                 { Sampler::fadeIn, "Fade In" },
+                                                 { Sampler::fadeOut, "Fade Out" },
+                                                 { Sampler::choke, "Choke" },
+                                                 { Sampler::playThrough, "Through" } };
+    const auto sliceRow = [&] (std::optional<ParameterEntry> knob) -> ParameterControls&
     {
-        auto ids = sliceStart;
-        std::vector<juce::String> names { "Slice By" };
+        std::vector<ParameterEntry> parameters { { Sampler::sliceBy, "Slice By" } };
 
         if (knob.has_value())
-        {
-            ids.push_back (knob->first);
-            names.push_back (knob->second);
-        }
+            parameters.push_back (*knob);
 
-        ids.insert (ids.end(), sliceEnd.begin(), sliceEnd.end());
-        names.insert (names.end(), sliceEndNames.begin(), sliceEndNames.end());
-        return row (ids, names);
+        parameters.insert (parameters.end(), sliceEnd.begin(), sliceEnd.end());
+        return row (parameters);
     };
 
     std::array<ParameterControls*, SamplePart::numControls> rows {
-        &row ({ "start", "startRandom", "end", "loopOn", "loopStart", "loopEnd", "loopCrossfade" },
-              { "Start", "Random", "End", "Loop", "Loop Start", "Loop End", "Crossfade" }),
-        &row ({ "start", "startRandom", "end", "playback", "fadeIn", "fadeOut" },
-              { "Start", "Random", "End", "Playback", "Fade In", "Fade Out" }),
-        &sliceRow (std::pair<std::string_view, juce::String> { "sensitivity", "Sensitivity" }),
-        &sliceRow (std::pair<std::string_view, juce::String> { "sliceDivision", "Division" }),
-        &sliceRow (std::pair<std::string_view, juce::String> { "sliceCount", "Slices" }),
-        &sliceRow ({}),
+        &row ({ { Sampler::start, "Start" },
+                { Sampler::startRandom, "Random" },
+                { Sampler::end, "End" },
+                { Sampler::loopOn, "Loop" },
+                { Sampler::loopStart, "Loop Start" },
+                { Sampler::loopEnd, "Loop End" },
+                { Sampler::loopCrossfade, "Crossfade" } }),
+        &row ({ { Sampler::start, "Start" },
+                { Sampler::startRandom, "Random" },
+                { Sampler::end, "End" },
+                { Sampler::playback, "Playback" },
+                { Sampler::fadeIn, "Fade In" },
+                { Sampler::fadeOut, "Fade Out" } }),
+        &sliceRow (ParameterEntry { Sampler::sensitivity, "Sensitivity" }),
+        &sliceRow (ParameterEntry { Sampler::sliceDivision, "Division" }),
+        &sliceRow (ParameterEntry { Sampler::sliceCount, "Slices" }),
+        &sliceRow (std::nullopt),
     };
 
-    auto& reverse = keep (std::make_unique<ParameterSwitch> (device, getID (Sampler::reverse), "Reverse",
+    auto& reverse = keep (std::make_unique<ParameterSwitch> (device, Sampler::reverse, "Reverse",
                                                              "Plays the sound backward, from its end marker to its start; in Slice mode, "
                                                              "each slice backward"));
-    addControl (getID (Sampler::reverse), reverse);
+    addControl (Sampler::reverse, reverse);
 
     auto& part = keep (std::make_unique<SamplePart> (*this, modes, view, reverse, rows));
     samplePart = &part;
@@ -863,68 +858,68 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                 .minimumWidth = std::max (smallestSampleWidth, part.getPreferredWidth()) };
 
     // How it plays: its pitch, and its voices.
-    const auto pitch = makeControlsPart ("Pitch", { "root", "transpose", "fine" }, 3);
-    const auto voice = makeControlsPart ("Voice", { "voiceMode", "glide", "bendRange", "velocity", "level" }, 5,
-                                         ParameterControls::Size::compact, { "Mode", "Glide", "Bend", "Velocity", "Level" });
+    const auto pitch = makeControlsPart ("Pitch", { Sampler::root, Sampler::transpose, Sampler::fine }, 3);
+    const auto voice = makeControlsPart ("Voice",
+                                         { { Sampler::voiceMode, "Mode" },
+                                           { Sampler::glide, "Glide" },
+                                           { Sampler::bendRange, "Bend" },
+                                           { Sampler::velocity, "Velocity" },
+                                           { Sampler::level, "Level" } },
+                                         5);
 
     // The amp envelope, Classic's.
-    auto& ampView = keep (std::make_unique<EnvelopeView> ("Amp envelope", parameter (Sampler::attack), parameter (Sampler::decay),
-                                                          parameter (Sampler::sustain), parameter (Sampler::release),
-                                                          [shown] { return shown() != nullptr ? shown()->amp.get() : 0.0f; }));
-    ampView.setCurves (parameter (Sampler::attackCurve), parameter (Sampler::decayCurve), parameter (Sampler::releaseCurve));
-    const auto amp = makePicturePart (
-        "Amp", ampView, 56, 32, { "attack", "decay", "sustain", "release", "attackCurve", "decayCurve", "releaseCurve", "keyTime" }, 4,
-        ParameterControls::Size::compact, { "Attack", "Decay", "Sustain", "Release", "A Curve", "D Curve", "R Curve", "Key Time" });
+    const auto amp = makeEnvelopePart ({ .title = "Amp",
+                                         .pictureTitle = "Amp envelope",
+                                         .attack = Sampler::attack,
+                                         .decay = Sampler::decay,
+                                         .sustain = Sampler::sustain,
+                                         .release = Sampler::release,
+                                         .attackCurve = Sampler::attackCurve,
+                                         .decayCurve = Sampler::decayCurve,
+                                         .releaseCurve = Sampler::releaseCurve,
+                                         .level = [shown] { return shown() != nullptr ? shown()->amp.get() : 0.0f; },
+                                         .more = { { Sampler::keyTime, "Key Time" } } })
+                         .part;
     ampContent = amp.content;
 
     // The filter, its envelope and the LFO, each switched on at its title.
-    auto all = std::make_shared<std::vector<ParameterHandle>>();
+    const FilterParameters filterParameters { .on = Sampler::filterOn,
+                                              .type = Sampler::filterType,
+                                              .cutoff = Sampler::cutoff,
+                                              .resonance = Sampler::resonance,
+                                              .keyTracking = Sampler::keyTracking,
+                                              .slope = Sampler::filterSlope,
+                                              .more = { { Sampler::filterEnvelope, "Envelope" },
+                                                        { Sampler::filterVelocity, "Velocity" } } };
+    auto& filterView = makeFilterView (filterParameters, Sampler::info, Sampler::getFilterMagnitude,
+                                       [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; });
+    const auto filter = makeFilterPart (filterParameters, filterView);
 
-    for (const auto& each : Sampler::info.parameters)
-        all->push_back (device.getParameter (each.id));
+    const auto filterEnvelope = makeEnvelopePart ({ .title = "Filter Envelope",
+                                                    .pictureTitle = "Filter envelope",
+                                                    .attack = Sampler::filterAttack,
+                                                    .decay = Sampler::filterDecay,
+                                                    .sustain = Sampler::filterSustain,
+                                                    .release = Sampler::filterRelease,
+                                                    .attackCurve = Sampler::filterAttackCurve,
+                                                    .decayCurve = Sampler::filterDecayCurve,
+                                                    .releaseCurve = Sampler::filterReleaseCurve,
+                                                    .level = [shown] { return shown() != nullptr ? shown()->filterEnvelope.get() : 0.0f; },
+                                                    .partSwitch = Sampler::filterEnvelopeOn })
+                                    .part;
 
-    auto& filterView = keep (std::make_unique<FilterView> (
-        "Filter response", parameter (Sampler::cutoff), parameter (Sampler::resonance),
-        [all]
-        {
-            std::vector<float> values;
-
-            for (const auto& each : *all)
-                values.push_back (each.getValue());
-
-            return values;
-        },
-        [this] (const std::vector<float>& values, double cutoffHertz, double frequency)
-        {
-            auto* scope = device.getScope();
-            return Sampler::getFilterMagnitude (values, cutoffHertz, frequency, scope != nullptr ? scope->getSampleRate() : 48000.0);
-        },
-        [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; }));
-    auto filter =
-        makePicturePart ("Filter", filterView, 70, 40,
-                         { "filterType", "cutoff", "resonance", "keyTracking", "filterSlope", "filterEnvelope", "filterVelocity" }, 4,
-                         ParameterControls::Size::compact, { "Type", "Cutoff", "Resonance", "Key", "Slope", "Envelope", "Velocity" });
-    filter.titleSwitch = &makePartSwitch ("filterOn", *filter.content);
-
-    auto& filterEnvelopeView = keep (std::make_unique<EnvelopeView> (
-        "Filter envelope", parameter (Sampler::filterAttack), parameter (Sampler::filterDecay), parameter (Sampler::filterSustain),
-        parameter (Sampler::filterRelease), [shown] { return shown() != nullptr ? shown()->filterEnvelope.get() : 0.0f; }));
-    filterEnvelopeView.setCurves (parameter (Sampler::filterAttackCurve), parameter (Sampler::filterDecayCurve),
-                                  parameter (Sampler::filterReleaseCurve));
-    auto filterEnvelope = makePicturePart (
-        "Filter Envelope", filterEnvelopeView, 56, 32,
-        { "filterAttack", "filterDecay", "filterSustain", "filterRelease", "filterAttackCurve", "filterDecayCurve", "filterReleaseCurve" },
-        4, ParameterControls::Size::compact, { "Attack", "Decay", "Sustain", "Release", "A Curve", "D Curve", "R Curve" });
-    filterEnvelope.titleSwitch = &makePartSwitch ("filterEnvelopeOn", *filterEnvelope.content);
-
-    auto lfoShape = std::make_shared<ParameterHandle> (parameter (Sampler::lfoShape));
-    auto& lfoView = keep (std::make_unique<LfoView> (
-        "LFO wave", [lfoShape] (float phase) { return getDrawnLfoValue (juce::roundToInt (lfoShape->getValue()), phase); },
-        [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; }));
-    lfoView.setControls (parameter (Sampler::lfoDepth), parameter (Sampler::lfoRate));
-    auto lfo = makePicturePart ("LFO", lfoView, 56, 32, { "lfoShape", "lfoRate", "lfoTarget", "lfoDepth" }, 2,
-                                ParameterControls::Size::compact, { "Shape", "Rate", "Target", "Depth" });
-    lfo.titleSwitch = &makePartSwitch ("lfoOn", *lfo.content);
+    const auto lfo = makeLfoPart ({ .title = "LFO",
+                                    .pictureTitle = "LFO wave",
+                                    .shape = Sampler::lfoShape,
+                                    .rate = Sampler::lfoRate,
+                                    .controls = { { Sampler::lfoShape, "Shape" },
+                                                  { Sampler::lfoRate, "Rate" },
+                                                  { Sampler::lfoTarget, "Target" },
+                                                  { Sampler::lfoDepth, "Depth" } },
+                                    .columns = 2,
+                                    .phase = [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; },
+                                    .depth = Sampler::lfoDepth,
+                                    .partSwitch = Sampler::lfoOn });
 
     // The sound alone on the first page of the default dock, as wide as the dock; then how it plays and the amp; then the filter
     // and its envelope, and the LFO.
@@ -946,7 +941,7 @@ juce::Button& SamplerEditor::getSoundButton() const
 
 juce::Component& SamplerEditor::getModeControls (int mode) const
 {
-    const auto sliceBy = juce::roundToInt (device.getParameter (getID (Sampler::sliceBy)).getValue());
+    const auto sliceBy = juce::roundToInt (getParameterOf (device, Sampler::sliceBy).getValue());
     return samplePart->getControls (SamplePart::getShown (mode, sliceBy));
 }
 
@@ -1035,9 +1030,9 @@ void SamplerEditor::refresh()
 {
     // The sound's name, the mode's controls, and the parts the mode doesn't use faint: the amp envelope outside Classic, the
     // root key and the voices' mode and glide in Slice mode, where each slice plays at its own pitch and choke cuts them.
-    const auto playMode = juce::roundToInt (device.getParameter (getID (Sampler::mode)).getValue());
+    const auto playMode = juce::roundToInt (getParameterOf (device, Sampler::mode).getValue());
     samplePart->showSound (device.getSampleName());
-    samplePart->show (SamplePart::getShown (playMode, juce::roundToInt (device.getParameter (getID (Sampler::sliceBy)).getValue())));
+    samplePart->show (SamplePart::getShown (playMode, juce::roundToInt (getParameterOf (device, Sampler::sliceBy).getValue())));
     sampleView->refresh();
 
     const auto faintUnless = [] (juce::Component* control, bool used)
@@ -1047,8 +1042,8 @@ void SamplerEditor::refresh()
     };
 
     faintUnless (ampContent, playMode == (int) Sampler::Mode::classic);
-    faintUnless (findControl (getID (Sampler::root)), playMode != (int) Sampler::Mode::slice);
-    faintUnless (findControl (getID (Sampler::voiceMode)), playMode != (int) Sampler::Mode::slice);
-    faintUnless (findControl (getID (Sampler::glide)), playMode != (int) Sampler::Mode::slice);
+    faintUnless (findControl (Sampler::root), playMode != (int) Sampler::Mode::slice);
+    faintUnless (findControl (Sampler::voiceMode), playMode != (int) Sampler::Mode::slice);
+    faintUnless (findControl (Sampler::glide), playMode != (int) Sampler::Mode::slice);
 }
 } // namespace phazite::ui

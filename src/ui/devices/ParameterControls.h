@@ -16,11 +16,49 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
 namespace phazite::ui
 {
+// Editors name a device's parameters by the device's enum: a parameter's place among its description's parameters
+// (devices/core/DeviceInfo.h), or what the device's own function gives for one it computes (an EQ band's, a pad's).
+
+// The parameter at that place among the device's, and its description; nullptr for a place it hasn't.
+const devices::ParameterInfo* findParameterInfo (const DeviceHandle&, int parameter);
+
+// A handle to the parameter at that place among the device's; its changes are undo steps named "Change" and its name, or
+// undoName. None for a device that isn't there, and none, asserting, for a place the device hasn't.
+ParameterHandle getParameterOf (const DeviceHandle&, int parameter, const juce::String& undoName = {});
+
+// Handles to every one of a device's parameters, in its description's order, so that the device's enum indexes them (as many
+// with the device gone, each then of nothing); and their values, each its default until readValues() reads it.
+std::vector<ParameterHandle> getAllParameters (const DeviceHandle&, const devices::DeviceInfo&);
+std::vector<float> getDefaultValues (const devices::DeviceInfo&);
+
+// Each parameter's value as it is now (with its modulation) into values, in the same order: a device's values as one list,
+// read once a refresh, which a picture reads by the device's enum. One whose parameter isn't there (its device gone) keeps
+// the value it had.
+void readValues (const std::vector<ParameterHandle>&, std::vector<float>& values);
+
+// A parameter in a grid of controls: by the device's enum; the name shown under its control, where not its own (less the
+// part's title, getShownName()); and what it does there, where not what its description says (ParameterInfo::help), as a
+// sentence's worth without its name or a full stop (empty: nothing).
+struct ParameterEntry
+{
+    ParameterEntry (int parameterIndex, juce::String nameShown = {}, std::optional<juce::String> helpThere = {})
+        : parameter (parameterIndex),
+          shownName (std::move (nameShown)),
+          help (std::move (helpThere))
+    {
+    }
+
+    int parameter;
+    juce::String shownName;
+    std::optional<juce::String> help;
+};
+
 class ParameterControls : public juce::Component,
                           private DisplayTicker::Display
 {
@@ -31,22 +69,22 @@ public:
         large
     };
 
-    // The parameters by ID, in a grid of columns (0 for one row of all of them). A name starting with dropFromNames drops it,
-    // unless shownNames gives the name to show under each control instead (in the same order).
-    ParameterControls (const DeviceHandle&, std::vector<std::string_view> parameterIDs, int columns = 0, Size = Size::compact,
-                       const juce::String& dropFromNames = {}, const std::vector<juce::String>& shownNames = {});
+    // The parameters, in a grid of columns (0 for one row of all of them). A name starting with dropFromNames drops it,
+    // unless its entry gives the name to show under its control.
+    ParameterControls (const DeviceHandle&, const std::vector<ParameterEntry>& parameters, int columns = 0, Size = Size::compact,
+                       const juce::String& dropFromNames = {});
     ~ParameterControls() override;
 
     // The size it takes: its grid's.
     int getPreferredWidth() const noexcept { return preferredWidth; }
     int getPreferredHeight() const noexcept { return preferredHeight; }
 
-    // A parameter's control: a Knob, a juce::ComboBox or a juce::ToggleButton; nullptr if it has none.
-    juce::Component* findControl (std::string_view parameterID) const;
+    // A parameter's control, by the device's enum: a Knob, a juce::ComboBox or a juce::ToggleButton; nullptr if it has none.
+    juce::Component* findControl (int parameter) const;
 
     // Shows other parameters of the device in the same controls, in the same order, each of the same kind as the one it
     // replaces (the drum sampler's pad shown, say): each control then changes its new parameter, titled after it.
-    void showParameters (const DeviceHandle&, const std::vector<std::string_view>& parameterIDs);
+    void showParameters (const DeviceHandle&, const std::vector<int>& parameters);
 
     // Shows the values as they are now; the ticker does it.
     void refresh();
@@ -71,9 +109,11 @@ private:
 // A parameter's name without the words before it that its part's title has already said.
 juce::String getShownName (const juce::String& name, const juce::String& partTitle);
 
-// What a parameter's control says in the hint bar (its tooltip): what it ranges over and where it starts, and for a knob how
-// to work it. Every control of a device's parameter says it, the grid's and those an editor places itself.
-juce::String describeParameter (const devices::ParameterInfo&, const ParameterHandle&);
+// What a parameter's control says in the hint bar (its tooltip): what it does, what it ranges over and where it starts, and
+// for a knob how to work it. Every control of a device's parameter says it, the grid's and those an editor places itself.
+// What it does is its description's help, or the help given, which stands in for it there (empty: nothing).
+juce::String describeParameter (const devices::ParameterInfo&, const ParameterHandle&,
+                                const std::optional<juce::String>& help = std::nullopt);
 
 //==============================================================================
 // A switch as a button with its text, down while the switch is on, for a row of a part's own controls (an FM operator's
@@ -83,7 +123,7 @@ class ParameterSwitch : public juce::TextButton,
                         private DisplayTicker::Display
 {
 public:
-    ParameterSwitch (const DeviceHandle&, std::string_view parameterID, const juce::String& buttonText, const juce::String& tooltip);
+    ParameterSwitch (const DeviceHandle&, int parameter, const juce::String& buttonText, const juce::String& tooltip);
     ~ParameterSwitch() override;
 
     int getPreferredWidth();
@@ -112,8 +152,8 @@ public:
 
     // Each option's tooltip, in the choice's order, when given; and the text each button shows, where shorter than its
     // choice's name (a slope's "24" for "24 dB"), which the buttons' titles keep.
-    ChoiceButtons (const DeviceHandle&, std::string_view parameterID, Direction = Direction::across,
-                   const std::vector<juce::String>& tooltips = {}, const std::vector<juce::String>& shownTexts = {});
+    ChoiceButtons (const DeviceHandle&, int parameter, Direction = Direction::across, const std::vector<juce::String>& tooltips = {},
+                   const std::vector<juce::String>& shownTexts = {});
     ~ChoiceButtons() override;
 
     juce::Button& getButton (int index) { return *buttons[index]; }
@@ -147,7 +187,7 @@ class ChoiceTabs : public juce::Component,
                    private DisplayTicker::Display
 {
 public:
-    ChoiceTabs (const DeviceHandle&, std::string_view parameterID, const std::vector<juce::String>& tooltips = {});
+    ChoiceTabs (const DeviceHandle&, int parameter, const std::vector<juce::String>& tooltips = {});
     ~ChoiceTabs() override;
 
     juce::Button& getTab (int index) { return *tabs[index]; }

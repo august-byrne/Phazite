@@ -1,38 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SweepPicture.h"
 #include "DeviceTint.h"
+#include "ParameterControls.h"
 #include "devices/dsp/NoteValues.h"
 #include "devices/dsp/SyncedLfo.h"
+#include "devices/motion/Motion.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace phazite::ui
 {
 namespace
 {
+    using devices::Motion;
     using Lfo = devices::dsp::SyncedLfo;
 
     constexpr float lfoDotRadius = 4.0f;
 } // namespace
 
-SweepPicture::SweepPicture (const DeviceHandle& d, const devices::DeviceInfo& deviceInfo, int strip)
+SweepPicture::SweepPicture (const DeviceHandle& d, int strip)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
       device (d),
-      info (deviceInfo),
-      stripHeight (strip),
-      shapeIndex (devices::findParameter (deviceInfo, "shape")),
-      stereoIndex (devices::findParameter (deviceInfo, "stereo")),
-      syncIndex (devices::findParameter (deviceInfo, "sync")),
-      divisionIndex (devices::findParameter (deviceInfo, "division")),
-      rateIndex (devices::findParameter (deviceInfo, "rate"))
+      parameters (getAllParameters (d, Motion::info)),
+      values (getDefaultValues (Motion::info)),
+      stripHeight (strip)
 {
-    jassert (shapeIndex >= 0 && stereoIndex >= 0 && syncIndex >= 0 && divisionIndex >= 0 && rateIndex >= 0);
-
-    for (const auto& parameter : info.parameters)
-    {
-        parameters.push_back (device.getParameter (parameter.id));
-        values.push_back (parameter.defaultValue);
-    }
-
     readValues();
 }
 
@@ -75,12 +66,12 @@ float SweepPicture::getLfoValue (int channel) const
 
 double SweepPicture::getVoicePhase (int channel, int) const
 {
-    return (double) phase + (channel == 1 ? 0.5 * (double) values[(size_t) stereoIndex] : 0.0);
+    return (double) phase + (channel == 1 ? 0.5 * (double) values[Motion::stereo] : 0.0);
 }
 
 float SweepPicture::getSweepValue (double at) const
 {
-    return Lfo::getValue (values[(size_t) shapeIndex] > 0.5f ? Lfo::Shape::triangle : Lfo::Shape::sine, at);
+    return Lfo::getValue (values[Motion::shape] > 0.5f ? Lfo::Shape::triangle : Lfo::Shape::sine, at);
 }
 
 double SweepPicture::getSampleRate() const
@@ -91,14 +82,7 @@ double SweepPicture::getSampleRate() const
 
 void SweepPicture::readValues()
 {
-    for (size_t i = 0; i < parameters.size(); ++i)
-        if (parameters[i].isValid())
-            values[i] = parameters[i].getValue();
-}
-
-int SweepPicture::indexOf (std::string_view parameterID) const
-{
-    return devices::findParameter (info, parameterID);
+    ui::readValues (parameters, values);
 }
 
 void SweepPicture::paint (juce::Graphics& g)
@@ -156,15 +140,15 @@ void SweepPicture::paintLfo (juce::Graphics& g, const Palette& p, juce::Colour t
 
 juce::String SweepPicture::getRateText() const
 {
-    if (values[(size_t) syncIndex] > 0.5f)
+    if (values[Motion::sync] > 0.5f)
     {
         const auto index =
-            juce::jlimit (0, (int) std::size (devices::dsp::noteValueNames) - 1, juce::roundToInt (values[(size_t) divisionIndex]));
+            juce::jlimit (0, (int) std::size (devices::dsp::noteValueNames) - 1, juce::roundToInt (values[Motion::division]));
         const auto name = devices::dsp::noteValueNames[(size_t) index];
         return juce::String (name.data(), name.size());
     }
 
-    return juce::String (values[(size_t) rateIndex], 2) + " Hz";
+    return juce::String (values[Motion::rate], 2) + " Hz";
 }
 
 void SweepPicture::shownAgain()

@@ -1490,6 +1490,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/Fuzzer.cpp
         tests/Fuzzer.h
         tests/FreezeTests.cpp
+        tests/GoldenEditorTests.cpp
         tests/GoldenFiles.cpp
         tests/GoldenFiles.h
         tests/GoldenFormatTests.cpp
