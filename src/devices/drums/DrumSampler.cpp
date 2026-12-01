@@ -2,7 +2,9 @@
 #include "DrumSampler.h"
 #include "FactoryDrums.h"
 #include "devices/core/Clock.h"
+#include "devices/core/ParameterTable.h"
 #include "devices/core/ParameterTexts.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <algorithm>
@@ -72,18 +74,18 @@ namespace
         return pad == 42 || pad == 44 || pad == 46; // closed, pedal and open, on their General MIDI notes
     }
 
-    constexpr auto makeParameters()
+    consteval auto makeParameters()
     {
-        std::array<ParameterInfo, DrumSampler::outputParameter + 1> made {};
+        ParameterTable<DrumSampler::numParameters> made;
 
         for (int pad = 0; pad < numPads; ++pad)
         {
             const auto set = [&made, pad] (Field field, ParameterInfo parameter)
             {
-                const auto index = (size_t) DrumSampler::getParameterIndex (pad, field);
-                parameter.id = ids[index].view();
-                parameter.name = names[index].view();
-                made[index] = parameter;
+                const auto index = DrumSampler::getParameterIndex (pad, field);
+                parameter.id = ids[(size_t) index].view();
+                parameter.name = names[(size_t) index].view();
+                made.set (index, parameter);
             };
 
             set (Field::level, { .minimum = -48.0f, .maximum = 12.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
@@ -126,13 +128,9 @@ namespace
             set (Field::cutItself, { .maximum = 1.0f, .unit = Unit::toggle });
         }
 
-        made[DrumSampler::outputParameter] = { .id = "output",
-                                               .name = "Output",
-                                               .minimum = -24.0f,
-                                               .maximum = 6.0f,
-                                               .defaultValue = 0.0f,
-                                               .unit = Unit::decibels };
-        return made;
+        made.set (DrumSampler::outputParameter,
+                  { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 6.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
+        return made.make();
     }
 
     constexpr auto parameters = makeParameters();
@@ -168,7 +166,7 @@ namespace
     bool isSoloing (std::span<const float> values)
     {
         for (int pad = 0; pad < numPads; ++pad)
-            if (values[(size_t) DrumSampler::getParameterIndex (pad, Field::solo)] > 0.5f)
+            if (isOn (values, DrumSampler::getParameterIndex (pad, Field::solo)))
                 return true;
 
         return false;
@@ -176,8 +174,8 @@ namespace
 
     bool isSilenced (std::span<const float> values, int pad, bool soloing)
     {
-        return values[(size_t) DrumSampler::getParameterIndex (pad, Field::mute)] > 0.5f
-               || (soloing && values[(size_t) DrumSampler::getParameterIndex (pad, Field::solo)] < 0.5f);
+        return isOn (values, DrumSampler::getParameterIndex (pad, Field::mute))
+               || (soloing && ! isOn (values, DrumSampler::getParameterIndex (pad, Field::solo)));
     }
 } // namespace
 
@@ -314,8 +312,6 @@ void DrumSampler::findLongestSound()
 
 void DrumSampler::hit (int pad, float hitVelocity, std::span<const float> values)
 {
-    const auto at = [&values, pad] (Field field) { return values[(size_t) getParameterIndex (pad, field)]; };
-
     // Its layers that have a sound, in their order.
     std::array<int, numLayers> layers {};
     std::array<const Sound*, numLayers> layerSounds {};
@@ -335,20 +331,19 @@ void DrumSampler::hit (int pad, float hitVelocity, std::span<const float> values
 
     // Its choke group stops the others in it; and a pad that cuts itself stops its own earlier hits, as an 808 pad's should
     // (each of a drum machine's voices is one circuit, which a new hit starts again), where a ride's or a crash's ring on.
-    const auto group = (int) std::lround (at (Field::choke));
-    const auto cutsItself = at (Field::cutItself) > 0.5f;
+    const auto group = choice<int> (values, getParameterIndex (pad, Field::choke));
+    const auto cutsItself = isOn (values, getParameterIndex (pad, Field::cutItself));
 
     for (auto& voice : voices)
         if (voice.pad >= 0
-            && (voice.pad == pad ? cutsItself
-                                 : group > 0 && (int) std::lround (values[(size_t) getParameterIndex (voice.pad, Field::choke)]) == group))
+            && (voice.pad == pad ? cutsItself : group > 0 && choice<int> (values, getParameterIndex (voice.pad, Field::choke)) == group))
             voice.fadeStep = std::max (voice.fadeStep, (float) (1.0 / (fadeSeconds * sampleRate)));
 
     // Its layers share the hit as its mode says: all at once, or one of them.
     hitVelocity = std::clamp (hitVelocity, 0.0f, 1.0f);
     auto chosen = 0;
 
-    switch ((LayerMode) std::clamp ((int) std::lround (at (Field::layerMode)), 0, (int) LayerMode::random))
+    switch (choice<LayerMode> (values, getParameterIndex (pad, Field::layerMode), (int) LayerMode::random + 1))
     {
         case LayerMode::stack:
             for (int each = 0; each < found; ++each)
@@ -416,7 +411,7 @@ void DrumSampler::startVoice (int pad, int layer, const Sound& sound, float hitV
     voice.layer = layer;
     voice.sound = &sound;
     voice.velocity = hitVelocity;
-    voice.reversed = at (Field::reverse) > 0.5f;
+    voice.reversed = isOn (values, getParameterIndex (pad, Field::reverse));
     voice.position = std::floor ((double) at (Field::start) * sound.audio.getNumSamples());
     voice.step = sound.sampleRate / sampleRate * std::exp2 (((double) at (Field::tune) + at (Field::fine) / 100.0) / 12.0);
     voice.played = 0;
@@ -464,7 +459,7 @@ void DrumSampler::applyValues (Voice& voice, std::span<const float> values)
 
     // Its filter, its cutoff closed by as many semitones as velocity takes off it; a filter switched on as it plays starts
     // from silence.
-    const auto type = (FilterType) std::clamp ((int) std::lround (at (Field::filter)), 0, (int) FilterType::bandPass);
+    const auto type = choice<FilterType> (values, getParameterIndex (voice.pad, Field::filter), (int) FilterType::bandPass + 1);
 
     if (type != voice.filterType)
     {
@@ -683,7 +678,7 @@ void DrumSampler::process (const ProcessContext& block)
                 hit (pad, event.value, values);
 
             if (event.type == NoteEvent::Type::noteOff && juce::isPositiveAndBelow (pad, numPads)
-                && (Mode) std::lround (values[(size_t) getParameterIndex (pad, Field::mode)]) == Mode::gate)
+                && choice<Mode> (values, getParameterIndex (pad, Field::mode)) == Mode::gate)
                 release (pad);
 
             // Every note lets go (Processor.h): a gated pad decays as at its note's end, which Stop and a jump send no note-off
@@ -692,7 +687,7 @@ void DrumSampler::process (const ProcessContext& block)
             if (event.type == NoteEvent::Type::allNotesOff)
             {
                 for (auto& voice : voices)
-                    if (voice.pad >= 0 && (Mode) std::lround (values[(size_t) getParameterIndex (voice.pad, Field::mode)]) == Mode::gate)
+                    if (voice.pad >= 0 && choice<Mode> (values, getParameterIndex (voice.pad, Field::mode)) == Mode::gate)
                         voice.released = voice.decaying = true;
 
                 if (! block.isPlaying)

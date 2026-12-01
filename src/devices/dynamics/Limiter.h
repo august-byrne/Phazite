@@ -29,7 +29,8 @@ public:
     {
         gain,
         ceiling,
-        release // no mix: below 100 % it would let peaks past the ceiling
+        release, // no mix: below 100 % it would let peaks past the ceiling
+        numParameters
     };
 
     static const DeviceInfo info;

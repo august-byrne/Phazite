@@ -54,7 +54,8 @@ public:
         transition, // Repitch or Fade
         lowCut,
         highCut,
-        mix // applied by its runner (DeviceInfo.h, mixParameterID)
+        mix, // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
     };
 
     enum class Character

@@ -78,6 +78,7 @@ public:
     static constexpr int outputParameter = numBands * fieldsPerBand;
     static constexpr int phaseParameter = outputParameter + 1; // Phase
     static constexpr int mixParameter = outputParameter + 2;   // applied by its runner (DeviceInfo.h, mixParameterID)
+    static constexpr int numParameters = outputParameter + 3;
     static constexpr int getParameterIndex (int band, Field field) noexcept { return band * fieldsPerBand + (int) field; }
 
     // How far above its Threshold the sound in a dynamic band must be for its gain to move by the whole Dynamic: from none

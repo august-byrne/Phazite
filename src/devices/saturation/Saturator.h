@@ -51,7 +51,8 @@ public:
         bandLow,  // From: the band's low end; at its lowest, none
         bandHigh, // To: the band's high end, at least an octave above From; at its highest, none
         quality,  // a Quality: how many times the sound's rate the curve plays at
-        mix       // applied by its runner (DeviceInfo.h, mixParameterID)
+        mix,      // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
     };
 
     enum class Shape

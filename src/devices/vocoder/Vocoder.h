@@ -51,7 +51,8 @@ public:
         brightness,
         stereo, // the bands sent left and right in turn
         output, // decibels
-        mix     // applied by its runner (DeviceInfo.h, mixParameterID)
+        mix,    // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
     };
 
     enum class Carrier

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Modulators.h"
 #include "Modulation.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <span>
 
 namespace phazite::devices
 {
@@ -58,88 +62,10 @@ namespace
     constexpr std::string_view followsChoices[] = { "Pitch", "Velocity" };
     constexpr std::string_view modeChoices[] = { "Absolute", "Relative" };
 
-    // What several kinds share: how a cycle is timed, and its rate, in hertz or in lengths of the song (getBars(),
-    // getNoteBeats()).
-    constexpr ParameterInfo syncParameter { "syncType", "Sync", 0.0f, 2.0f, 0.0f, Unit::choice, {}, syncChoices };
-    constexpr ParameterInfo rateParameter { .id = "rate",
-                                            .name = "Rate",
-                                            .minimum = 0.01f,
-                                            .maximum = 50.0f,
-                                            .defaultValue = 1.0f,
-                                            .unit = Unit::hertz,
-                                            .scale = Scale::logarithmic };
-    constexpr ParameterInfo rateTypeParameter { "rateType", "Rate Type", 0.0f, 21.0f, 3.0f, Unit::choice, {}, rateTypeChoices };
-    constexpr ParameterInfo polarityParameter { "bipolar", "Polarity", 0.0f, 1.0f, 0.0f, Unit::choice, {}, polarityChoices };
-
-    // clang-format off
-    constexpr ParameterInfo lfoParameters[] = {
-        { "wave", "Wave", 0.0f, 10.0f, 0.0f, Unit::choice, {}, waveChoices },
-        syncParameter, rateParameter, rateTypeParameter,
-        { "depth", "Depth", 0.0f, 1.0f, 1.0f },
-        polarityParameter,
-        { "phase", "Phase", 0.0f, 1.0f, 0.0f },
-        { "offset", "Offset", 0.0f, 1.0f, 0.0f }
-    };
-    constexpr ParameterInfo followerParameters[] = {
-        { "gainDb", "Gain", -20.0f, 20.0f, 0.0f, Unit::decibels, {}, {}, 0.001f },
-        { "attack", "Attack", 1.0f, 5000.0f, 100.0f, Unit::milliseconds, 50.0f },
-        { "hold", "Hold", 0.0f, 5000.0f, 0.0f, Unit::milliseconds, 50.0f },
-        { "release", "Release", 1.0f, 5000.0f, 500.0f, Unit::milliseconds, 50.0f },
-        { "depth", "Depth", -1.0f, 1.0f, 1.0f },
-        { "offset", "Offset", 0.0f, 1.0f, 0.0f },
-        { "lowPassEnabled", "Low Pass", 0.0f, 1.0f, 0.0f, Unit::toggle },
-        { "highPassEnabled", "High Pass", 0.0f, 1.0f, 0.0f, Unit::toggle },
-        { .id = "lowPassFrequency", .name = "Low Pass Frequency", .minimum = 20.0f, .maximum = 20000.0f, .defaultValue = 2000.0f,
-          .unit = Unit::hertz, .scale = Scale::logarithmic },
-        { .id = "highPassFrequency", .name = "High Pass Frequency", .minimum = 20.0f, .maximum = 20000.0f, .defaultValue = 500.0f,
-          .unit = Unit::hertz, .scale = Scale::logarithmic }
-    };
-    constexpr ParameterInfo stepsParameters[] = {
-        syncParameter,
-        { "numSteps", "Steps", 2.0f, 64.0f, 16.0f, Unit::none, 31.0f, {}, 1.0f },
-        rateParameter, rateTypeParameter,
-        { "depth", "Depth", -1.0f, 1.0f, 1.0f }
-    };
-    constexpr ParameterInfo randomParameters[] = {
-        { "type", "Type", 0.0f, 1.0f, 0.0f, Unit::choice, {}, randomTypeChoices },
-        { "shape", "Shape", 0.0f, 1.0f, 0.0f },
-        syncParameter, rateParameter, rateTypeParameter,
-        { "depth", "Depth", 0.0f, 1.0f, 1.0f },
-        { "stepDepth", "Step Depth", 0.0f, 1.0f, 1.0f },
-        { "smooth", "Smooth", 0.0f, 1.0f, 0.0f },
-        polarityParameter
-    };
-    constexpr ParameterInfo breakpointParameters[] = {
-        { "numActivePoints", "Points", 1.0f, 4.0f, 4.0f, Unit::none, {}, {}, 1.0f },
-        syncParameter, rateParameter, rateTypeParameter,
-        { "depth", "Depth", 0.0f, 1.0f, 1.0f },
-        polarityParameter,
-        { "stageZeroValue", "Start Level", 0.0f, 1.0f, 0.0f },
-        { "stageOneValue", "Point 1 Level", 0.0f, 1.0f, 1.0f },
-        { "stageOneTime", "Point 1 Time", 0.0f, 1.0f, 0.25f },
-        { "stageOneCurve", "Point 1 Curve", -0.5f, 0.5f, 0.0f },
-        { "stageTwoValue", "Point 2 Level", 0.0f, 1.0f, 0.5f },
-        { "stageTwoTime", "Point 2 Time", 0.0f, 1.0f, 0.5f },
-        { "stageTwoCurve", "Point 2 Curve", -0.5f, 0.5f, 0.0f },
-        { "stageThreeValue", "Point 3 Level", 0.0f, 1.0f, 0.5f },
-        { "stageThreeTime", "Point 3 Time", 0.0f, 1.0f, 0.75f },
-        { "stageThreeCurve", "Point 3 Curve", -0.5f, 0.5f, 0.0f },
-        { "stageFourValue", "Point 4 Level", 0.0f, 1.0f, 0.0f },
-        { "stageFourTime", "Point 4 Time", 0.0f, 1.0f, 1.0f },
-        { "stageFourCurve", "Point 4 Curve", -0.5f, 0.5f, 0.0f }
-    };
-    constexpr ParameterInfo noteFollowerParameters[] = {
-        { "type", "Follows", 0.0f, 1.0f, 0.0f, Unit::choice, {}, followsChoices },
-        { "mode", "Mode", 0.0f, 1.0f, 0.0f, Unit::choice, {}, modeChoices },
-        { "relativeRoot", "Root", 1.0f, 127.0f, 60.0f, Unit::none, 63.5f, {}, 1.0f },
-        { "relativeSpread", "Spread", 1.0f, 64.0f, 12.0f, Unit::none, 32.0f, {}, 1.0f }
-    };
-    // clang-format on
-
-    // Each kind's parameters by their places in the lists above.
+    // Each kind's parameters, by their places in its table (each enum's count after its last).
     namespace lfo
     {
-        enum
+        enum Parameter
         {
             wave,
             syncType,
@@ -148,13 +74,14 @@ namespace
             depth,
             bipolar,
             phase,
-            offset
+            offset,
+            numParameters
         };
     } // namespace lfo
 
     namespace follower
     {
-        enum
+        enum Parameter
         {
             gainDb,
             attack,
@@ -165,25 +92,27 @@ namespace
             lowPassEnabled,
             highPassEnabled,
             lowPassFrequency,
-            highPassFrequency
+            highPassFrequency,
+            numParameters
         };
     } // namespace follower
 
     namespace steps
     {
-        enum
+        enum Parameter
         {
             syncType,
             numSteps,
             rate,
             rateType,
-            depth
+            depth,
+            numParameters
         };
     } // namespace steps
 
     namespace randomSource
     {
-        enum
+        enum Parameter
         {
             type,
             shape,
@@ -193,13 +122,15 @@ namespace
             depth,
             stepDepth,
             smooth,
-            bipolar
+            bipolar,
+            numParameters
         };
     } // namespace randomSource
 
     namespace breakpoints
     {
-        enum
+        // The start's level, then each point's level, time and curve, which the envelope reads in turn from the start's on.
+        enum Parameter
         {
             numActivePoints,
             syncType,
@@ -207,20 +138,212 @@ namespace
             rateType,
             depth,
             bipolar,
-            stageZeroValue
+            stageZeroValue,
+            stageOneValue,
+            stageOneTime,
+            stageOneCurve,
+            stageTwoValue,
+            stageTwoTime,
+            stageTwoCurve,
+            stageThreeValue,
+            stageThreeTime,
+            stageThreeCurve,
+            stageFourValue,
+            stageFourTime,
+            stageFourCurve,
+            numParameters
         };
     } // namespace breakpoints
 
     namespace noteFollower
     {
-        enum
+        enum Parameter
         {
             type,
             mode,
             relativeRoot,
-            relativeSpread
+            relativeSpread,
+            numParameters
         };
     } // namespace noteFollower
+
+    // What several kinds share: how a cycle is timed, and its rate, in hertz or in lengths of the song (getBars(),
+    // getNoteBeats()).
+    constexpr ParameterInfo syncParameter { .id = "syncType",
+                                            .name = "Sync",
+                                            .minimum = 0.0f,
+                                            .maximum = 2.0f,
+                                            .defaultValue = 0.0f,
+                                            .unit = Unit::choice,
+                                            .choices = syncChoices };
+    constexpr ParameterInfo rateParameter { .id = "rate",
+                                            .name = "Rate",
+                                            .minimum = 0.01f,
+                                            .maximum = 50.0f,
+                                            .defaultValue = 1.0f,
+                                            .unit = Unit::hertz,
+                                            .scale = Scale::logarithmic };
+    constexpr ParameterInfo rateTypeParameter { .id = "rateType",
+                                                .name = "Rate Type",
+                                                .minimum = 0.0f,
+                                                .maximum = 21.0f,
+                                                .defaultValue = 3.0f,
+                                                .unit = Unit::choice,
+                                                .choices = rateTypeChoices };
+    constexpr ParameterInfo polarityParameter { .id = "bipolar",
+                                                .name = "Polarity",
+                                                .minimum = 0.0f,
+                                                .maximum = 1.0f,
+                                                .defaultValue = 0.0f,
+                                                .unit = Unit::choice,
+                                                .choices = polarityChoices };
+
+    // A plain number from 0 to 1 (or from minimum), as the depths, the levels and the times along an envelope are.
+    constexpr ParameterInfo makeAmount (std::string_view id, std::string_view name, float defaultValue, float minimum = 0.0f,
+                                        float maximum = 1.0f)
+    {
+        return { .id = id, .name = name, .minimum = minimum, .maximum = maximum, .defaultValue = defaultValue };
+    }
+
+    // An envelope follower's time, in milliseconds, with 50 ms halfway along its knob.
+    constexpr ParameterInfo makeFollowerTime (std::string_view id, std::string_view name, float minimum, float defaultValue)
+    {
+        return { .id = id,
+                 .name = name,
+                 .minimum = minimum,
+                 .maximum = 5000.0f,
+                 .defaultValue = defaultValue,
+                 .unit = Unit::milliseconds,
+                 .midpoint = 50.0f };
+    }
+
+    constexpr ParameterInfo makeToggle (std::string_view id, std::string_view name)
+    {
+        return { .id = id, .name = name, .minimum = 0.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle };
+    }
+
+    constexpr ParameterInfo makeChoice (std::string_view id, std::string_view name, std::span<const std::string_view> choices,
+                                        float defaultValue)
+    {
+        return { .id = id,
+                 .name = name,
+                 .minimum = 0.0f,
+                 .maximum = (float) choices.size() - 1.0f,
+                 .defaultValue = defaultValue,
+                 .unit = Unit::choice,
+                 .choices = choices };
+    }
+
+    // A whole number from minimum to maximum, with its midpoint (if any) halfway along its knob.
+    constexpr ParameterInfo makeCount (std::string_view id, std::string_view name, float minimum, float maximum, float defaultValue,
+                                       std::optional<float> midpoint = {})
+    {
+        return { .id = id,
+                 .name = name,
+                 .minimum = minimum,
+                 .maximum = maximum,
+                 .defaultValue = defaultValue,
+                 .unit = Unit::none,
+                 .midpoint = midpoint,
+                 .step = 1.0f };
+    }
+
+    constexpr auto lfoParameters = makeParameterTable<lfo::numParameters> ({
+        { lfo::wave, makeChoice ("wave", "Wave", waveChoices, 0.0f) },
+        { lfo::syncType, syncParameter },
+        { lfo::rate, rateParameter },
+        { lfo::rateType, rateTypeParameter },
+        { lfo::depth, makeAmount ("depth", "Depth", 1.0f) },
+        { lfo::bipolar, polarityParameter },
+        { lfo::phase, makeAmount ("phase", "Phase", 0.0f) },
+        { lfo::offset, makeAmount ("offset", "Offset", 0.0f) },
+    });
+
+    constexpr auto followerParameters = makeParameterTable<follower::numParameters> ({
+        { follower::gainDb,
+          { .id = "gainDb",
+            .name = "Gain",
+            .minimum = -20.0f,
+            .maximum = 20.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::decibels,
+            .step = 0.001f } },
+        { follower::attack, makeFollowerTime ("attack", "Attack", 1.0f, 100.0f) },
+        { follower::hold, makeFollowerTime ("hold", "Hold", 0.0f, 0.0f) },
+        { follower::release, makeFollowerTime ("release", "Release", 1.0f, 500.0f) },
+        { follower::depth, makeAmount ("depth", "Depth", 1.0f, -1.0f) },
+        { follower::offset, makeAmount ("offset", "Offset", 0.0f) },
+        { follower::lowPassEnabled, makeToggle ("lowPassEnabled", "Low Pass") },
+        { follower::highPassEnabled, makeToggle ("highPassEnabled", "High Pass") },
+        { follower::lowPassFrequency,
+          { .id = "lowPassFrequency",
+            .name = "Low Pass Frequency",
+            .minimum = 20.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 2000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { follower::highPassFrequency,
+          { .id = "highPassFrequency",
+            .name = "High Pass Frequency",
+            .minimum = 20.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 500.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+    });
+
+    constexpr auto stepsParameters = makeParameterTable<steps::numParameters> ({
+        { steps::syncType, syncParameter },
+        { steps::numSteps, makeCount ("numSteps", "Steps", 2.0f, 64.0f, 16.0f, 31.0f) },
+        { steps::rate, rateParameter },
+        { steps::rateType, rateTypeParameter },
+        { steps::depth, makeAmount ("depth", "Depth", 1.0f, -1.0f) },
+    });
+
+    constexpr auto randomParameters = makeParameterTable<randomSource::numParameters> ({
+        { randomSource::type, makeChoice ("type", "Type", randomTypeChoices, 0.0f) },
+        { randomSource::shape, makeAmount ("shape", "Shape", 0.0f) },
+        { randomSource::syncType, syncParameter },
+        { randomSource::rate, rateParameter },
+        { randomSource::rateType, rateTypeParameter },
+        { randomSource::depth, makeAmount ("depth", "Depth", 1.0f) },
+        { randomSource::stepDepth, makeAmount ("stepDepth", "Step Depth", 1.0f) },
+        { randomSource::smooth, makeAmount ("smooth", "Smooth", 0.0f) },
+        { randomSource::bipolar, polarityParameter },
+    });
+
+    constexpr auto breakpointParameters = makeParameterTable<breakpoints::numParameters> ({
+        { breakpoints::numActivePoints, makeCount ("numActivePoints", "Points", 1.0f, 4.0f, 4.0f) },
+        { breakpoints::syncType, syncParameter },
+        { breakpoints::rate, rateParameter },
+        { breakpoints::rateType, rateTypeParameter },
+        { breakpoints::depth, makeAmount ("depth", "Depth", 1.0f) },
+        { breakpoints::bipolar, polarityParameter },
+        { breakpoints::stageZeroValue, makeAmount ("stageZeroValue", "Start Level", 0.0f) },
+        { breakpoints::stageOneValue, makeAmount ("stageOneValue", "Point 1 Level", 1.0f) },
+        { breakpoints::stageOneTime, makeAmount ("stageOneTime", "Point 1 Time", 0.25f) },
+        { breakpoints::stageOneCurve, makeAmount ("stageOneCurve", "Point 1 Curve", 0.0f, -0.5f, 0.5f) },
+        { breakpoints::stageTwoValue, makeAmount ("stageTwoValue", "Point 2 Level", 0.5f) },
+        { breakpoints::stageTwoTime, makeAmount ("stageTwoTime", "Point 2 Time", 0.5f) },
+        { breakpoints::stageTwoCurve, makeAmount ("stageTwoCurve", "Point 2 Curve", 0.0f, -0.5f, 0.5f) },
+        { breakpoints::stageThreeValue, makeAmount ("stageThreeValue", "Point 3 Level", 0.5f) },
+        { breakpoints::stageThreeTime, makeAmount ("stageThreeTime", "Point 3 Time", 0.75f) },
+        { breakpoints::stageThreeCurve, makeAmount ("stageThreeCurve", "Point 3 Curve", 0.0f, -0.5f, 0.5f) },
+        { breakpoints::stageFourValue, makeAmount ("stageFourValue", "Point 4 Level", 0.0f) },
+        { breakpoints::stageFourTime, makeAmount ("stageFourTime", "Point 4 Time", 1.0f) },
+        { breakpoints::stageFourCurve, makeAmount ("stageFourCurve", "Point 4 Curve", 0.0f, -0.5f, 0.5f) },
+    });
+
+    // Each point's level, time and curve in turn after the start's level, as the envelope reads them.
+    static_assert (breakpoints::stageFourCurve == breakpoints::stageZeroValue + 3 * 4);
+
+    constexpr auto noteFollowerParameters = makeParameterTable<noteFollower::numParameters> ({
+        { noteFollower::type, makeChoice ("type", "Follows", followsChoices, 0.0f) },
+        { noteFollower::mode, makeChoice ("mode", "Mode", modeChoices, 0.0f) },
+        { noteFollower::relativeRoot, makeCount ("relativeRoot", "Root", 1.0f, 127.0f, 60.0f, 63.5f) },
+        { noteFollower::relativeSpread, makeCount ("relativeSpread", "Spread", 1.0f, 64.0f, 12.0f, 32.0f) },
+    });
 
     // The parameters that time a cycle, by kind.
     struct Timing
@@ -349,7 +472,7 @@ void Modulator::listen (const float* const* channels, int numChannels, int numSa
     const auto releaseStep = getStep (parameters[follower::release]);
     const auto holdSamples = (int) std::lround (parameters[follower::hold] * 0.001 * sampleRate);
     const auto gain = dsp::decibelsToGain (parameters[follower::gainDb]);
-    const auto lowPassOn = parameters[follower::lowPassEnabled] >= 0.5f, highPassOn = parameters[follower::highPassEnabled] >= 0.5f;
+    const auto lowPassOn = isOn (parameters, follower::lowPassEnabled), highPassOn = isOn (parameters, follower::highPassEnabled);
 
     if (! juce::exactlyEqual (lowPassFrequency, parameters[follower::lowPassFrequency]))
     {
@@ -401,8 +524,8 @@ void Modulator::listen (const float* const* channels, int numChannels, int numSa
 double Modulator::movePhase (std::span<const float> parameters, double units, const SongPlace& place, double seconds) noexcept
 {
     const auto timing = getTiming (kind);
-    const auto sync = juce::roundToInt (parameters[(size_t) timing.syncType]);
-    const auto rateType = juce::roundToInt (parameters[(size_t) timing.rateType]);
+    const auto sync = choice<Sync> (parameters, timing.syncType, (int) std::size (syncChoices));
+    const auto rateType = choice<int> (parameters, timing.rateType, (int) std::size (rateTypeChoices));
     const auto rate = std::max (0.01, (double) parameters[(size_t) timing.rate]);
     const auto inBars = isInBars (rateType), inNotes = isNoteValue (rateType);
 
@@ -442,18 +565,19 @@ float Modulator::getLfoValue (std::span<const float> parameters, float point) no
     }
 
     lastPoint = point;
-    const auto wave = (LfoWave) juce::jlimit (0, (int) LfoWave::noise, juce::roundToInt (parameters[lfo::wave]));
+    const auto wave = choice<LfoWave> (parameters, lfo::wave, (int) LfoWave::noise + 1);
     const auto value = wave == LfoWave::random  ? toRandom
                        : wave == LfoWave::noise ? fromRandom + (toRandom - fromRandom) * easeInOut (point)
                                                 : getWaveValue (wave, point);
-    return toOutput (value * parameters[lfo::depth] + parameters[lfo::offset], parameters[lfo::bipolar] >= 0.5f);
+    return toOutput (value * parameters[lfo::depth] + parameters[lfo::offset],
+                     choice<int> (parameters, lfo::bipolar, (int) std::size (polarityChoices)) == 1);
 }
 
 float Modulator::getRandomValue (std::span<const float> parameters, float point) noexcept
 {
     // Each cycle that starts picks a target: somewhere within its step depth of the last (a part of the whole range),
     // inside the range, from -1 or 0 to 1.
-    const auto bipolar = parameters[randomSource::bipolar] >= 0.5f;
+    const auto bipolar = choice<int> (parameters, randomSource::bipolar, (int) std::size (polarityChoices)) == 1;
     const auto lowest = bipolar ? -1.0f : 0.0f;
 
     if (point < lastPoint)
@@ -505,7 +629,8 @@ float Modulator::getBreakpointValue (std::span<const float> parameters, float po
         value = endValue;
     }
 
-    return toOutput (value * parameters[breakpoints::depth], parameters[breakpoints::bipolar] >= 0.5f);
+    return toOutput (value * parameters[breakpoints::depth],
+                     choice<int> (parameters, breakpoints::bipolar, (int) std::size (polarityChoices)) == 1);
 }
 
 float Modulator::next (std::span<const float> parameters, std::span<const float> stepValues, const SongPlace& place,
@@ -546,9 +671,11 @@ float Modulator::next (std::span<const float> parameters, std::span<const float>
         {
             // The last note's pitch or velocity: from a root, a spread above it reaching 1; or across the whole range, from
             // -1 at 0 to 1 at 127.
-            if (const auto heard = parameters[noteFollower::type] >= 0.5f ? lastVelocity : lastNote; lastNote >= 0)
+            if (const auto heard =
+                    choice<int> (parameters, noteFollower::type, (int) std::size (followsChoices)) == 1 ? lastVelocity : lastNote;
+                lastNote >= 0)
             {
-                const auto relative = parameters[noteFollower::mode] >= 0.5f;
+                const auto relative = choice<int> (parameters, noteFollower::mode, (int) std::size (modeChoices)) == 1;
                 noteValue = relative ? ((float) heard - parameters[noteFollower::relativeRoot])
                                            / std::max (1.0f, parameters[noteFollower::relativeSpread])
                                      : (float) heard / 63.5f - 1.0f;

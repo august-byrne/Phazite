@@ -55,6 +55,14 @@ constexpr int getPointParameter (int point, PointField field) noexcept
     return 1 + point * pointFields + field;
 }
 
+// Where a point's field is among a device's parameters (or a part's), by the device's enum, whose curve starts at points (its
+// count of points): for the device's table (devices/core/ParameterTable.h).
+template <typename Place>
+constexpr Place getPointPlace (Place points, int point, PointField field) noexcept
+{
+    return (Place) (points + getPointParameter (point, field));
+}
+
 // The axes' ends, in decibels.
 inline constexpr float bottomDecibels = -60.0f;
 inline constexpr float topDecibels = 12.0411998f; // 20 log10 4

@@ -2,7 +2,9 @@
 // How devices describe themselves and their parameters, without any engine (src/devices/core/DeviceInfo.h).
 #include "TestHelpers.h"
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/ParameterTable.h"
 #include "devices/core/ParameterTexts.h"
+#include "devices/core/Values.h"
 
 #include <array>
 #include <limits>
@@ -53,6 +55,84 @@ constexpr std::string_view padFields[] = { "Level", "VelocityToCutoff" };
 constexpr auto padIDs = devices::makePartTexts<128> ("pad", 0, "", padFields);
 static_assert (padIDs[0].view() == "pad0Level" && padIDs[20].view() == "pad10Level" && padIDs[72].view() == "pad36Level");
 static_assert (padIDs[255].view() == "pad127VelocityToCutoff");
+
+// A device's table (devices/core/ParameterTable.h), each parameter at the place its enum names, in any order; a part's fields
+// by the part's own enum, from where the part starts. Only a complete table is made: the compiler refuses the others, which
+// these predicates show (a place left out: not complete; a place set twice, one outside the table, a parameter without an
+// ID: not valid).
+enum TableParameter
+{
+    tableGain,
+    tableBand,
+    numTableParameters = tableBand + 2
+};
+
+enum TableBandField
+{
+    tableBandOn,
+    tableBandGain
+};
+
+constexpr devices::ParameterInfo described (std::string_view id)
+{
+    return { .id = id, .name = id };
+}
+
+template <typename Fill>
+constexpr devices::ParameterTable<numTableParameters> fillTable (Fill&& filler)
+{
+    devices::ParameterTable<numTableParameters> table;
+    filler (table);
+    return table;
+}
+
+constexpr auto tableComplete = fillTable (
+    [] (auto& table)
+    {
+        table.template set<TableBandField> ({ { tableBandGain, described ("bandGain") }, { tableBandOn, described ("bandOn") } },
+                                            tableBand);
+        table.set ({ { tableGain, described ("gain") } });
+    });
+static_assert (tableComplete.isValid() && tableComplete.isComplete());
+static_assert (tableComplete.make()[tableGain].id == "gain" && tableComplete.make()[tableBand].id == "bandOn"
+               && tableComplete.make()[tableBand + (int) tableBandGain].id == "bandGain");
+
+constexpr auto tableWithHole =
+    fillTable ([] (auto& table) { table.set ({ { tableGain, described ("gain") }, { tableBand, described ("bandOn") } }); });
+static_assert (tableWithHole.isValid() && ! tableWithHole.isComplete());
+
+constexpr auto tableSetTwice = fillTable (
+    [] (auto& table)
+    {
+        table.set ({ { tableGain, described ("gain") }, { tableBand, described ("bandOn") }, { tableBand, described ("bandGain") } });
+        table.set (tableBand + (int) tableBandGain, described ("bandGain"));
+    });
+static_assert (! tableSetTwice.isValid() && ! tableSetTwice.isComplete());
+
+constexpr auto tableOutside = fillTable (
+    [] (auto& table)
+    {
+        table.set ({ { tableGain, described ("gain") }, { numTableParameters, described ("beyond") } });
+        table.template set<TableBandField> ({ { tableBandOn, described ("bandOn") }, { tableBandGain, described ("bandGain") } },
+                                            tableBand);
+    });
+static_assert (! tableOutside.isValid());
+
+constexpr auto tableWithoutID = fillTable (
+    [] (auto& table)
+    {
+        table.set ({ { tableGain, described ({}) } });
+        table.template set<TableBandField> ({ { tableBandOn, described ("bandOn") }, { tableBandGain, described ("bandGain") } },
+                                            tableBand);
+    });
+static_assert (! tableWithoutID.isValid() && ! tableWithoutID.isComplete());
+
+constexpr auto tableMade =
+    devices::makeParameterTable<numTableParameters> ({ { tableBand, described ("bandOn") },
+                                                       { tableGain, described ("gain") },
+                                                       { TableParameter (tableBand + (int) tableBandGain), described ("bandGain") } });
+static_assert (tableMade.size() == numTableParameters && tableMade[tableGain].id == "gain"
+               && tableMade[tableBand + (int) tableBandGain].id == "bandGain");
 } // namespace
 
 TEST_CASE ("A frequency's knob travels logarithmically, a time's is skewed around its midpoint, and a choice's is whole")
@@ -166,4 +246,45 @@ TEST_CASE ("A device finds its parameters by ID, and their IDs must be unique")
     device.parameters = parameters;
     device.typeID = {};
     CHECK_FALSE (devices::isValid (device));
+}
+
+TEST_CASE ("A switch reads as on or off and a choice as its enum, kept within its choices where asked")
+{
+    enum class Shape
+    {
+        sine,
+        saw,
+        square
+    };
+
+    const std::array values { 0.0f, 1.0f, 2.0f, 7.0f, -1.0f };
+    CHECK_FALSE (devices::isOn (values, 0));
+    CHECK (devices::isOn (values, 1));
+    CHECK (devices::choice<Shape> (values, 0) == Shape::sine);
+    CHECK (devices::choice<Shape> (values, 2) == Shape::square);
+    CHECK (devices::choice<int> (values, 3) == 7);
+    CHECK (devices::choice<Shape> (values, 3, 3) == Shape::square);
+    CHECK (devices::choice<Shape> (values, 4, 3) == Shape::sine);
+
+    // What its runner hands it is whole, but a value between two choices reads as the nearer.
+    const std::array between { 0.4f, 1.6f };
+    CHECK (devices::choice<Shape> (between, 0) == Shape::sine);
+    CHECK (devices::choice<Shape> (between, 1) == Shape::square);
+
+    // A value its runner didn't constrain (one an editor holds) reads, with the count, as one of the choices whatever it is:
+    // the nearest, the last above them, the first below them or for no number at all. A switch is on above a half.
+    constexpr auto infinity = std::numeric_limits<float>::infinity();
+    const std::array unconstrained { 1.5f, 7.0f, -3.0f, std::numeric_limits<float>::quiet_NaN(), infinity, -infinity, 1.0e30f, 0.5f };
+    const auto read = [&unconstrained] (int place) { return devices::choice<Shape> (unconstrained, place, 3); };
+    CHECK (read (0) == Shape::square); // 1.5 rounds away from 0, to the third
+    CHECK (read (1) == Shape::square);
+    CHECK (read (2) == Shape::sine);
+    CHECK (read (3) == Shape::sine);
+    CHECK (read (4) == Shape::square);
+    CHECK (read (5) == Shape::sine);
+    CHECK (read (6) == Shape::square);
+    CHECK (devices::choice<int> (unconstrained, 0, 2) == 1);
+    CHECK (devices::isOn (unconstrained, 0));
+    CHECK_FALSE (devices::isOn (unconstrained, 3));
+    CHECK_FALSE (devices::isOn (unconstrained, 7));
 }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Synth.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 #include "devices/dsp/NoteValues.h"
 #include "devices/dsp/Saturation.h"
@@ -104,121 +106,126 @@ namespace
     constexpr float sawPosition = 2.0f / 3.0f; // the saw in the first factory table, Basic Shapes
     constexpr float quarterNote = dsp::quarterNoteValue;
 
-    // In the order of Synth::Parameter. The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        makeToggle ("osc1On", "Osc 1 On", 1.0f),
-        makePercent ("osc1Position", "Osc 1 Position", sawPosition),
-        makePitch ("osc1Pitch", "Osc 1 Pitch"),
-        makeFine ("osc1Fine", "Osc 1 Fine"),
-        makePercent ("osc1Level", "Osc 1 Level", 0.75f),
-        makeChoice ("osc1Warp", "Osc 1 Warp", warps, 0.0f),
-        makePercent ("osc1WarpAmount", "Osc 1 Warp Amount", 0.0f),
-        makeToggle ("osc2On", "Osc 2 On", 0.0f),
-        makePercent ("osc2Position", "Osc 2 Position", sawPosition),
-        makePitch ("osc2Pitch", "Osc 2 Pitch"),
-        makeFine ("osc2Fine", "Osc 2 Fine"),
-        makePercent ("osc2Level", "Osc 2 Level", 0.75f),
-        makeChoice ("osc2Warp", "Osc 2 Warp", warps, 0.0f),
-        makePercent ("osc2WarpAmount", "Osc 2 Warp Amount", 0.0f),
-        makePercent ("subLevel", "Sub Level", 0.0f),
-        makeChoice ("subOctave", "Sub Octave", subOctaves, 0.0f),
-        makeChoice ("subShape", "Sub Shape", subShapes, 0.0f),
-        makePercent ("noiseLevel", "Noise Level", 0.0f),
-        makeChoice ("unisonVoices", "Unison Voices", unisonCounts, 0.0f),
-        { .id = "unisonDetune", .name = "Unison Detune", .maximum = 100.0f, .defaultValue = 20.0f, .unit = Unit::cents },
-        makePercent ("unisonSpread", "Unison Spread", 0.8f),
-        makePercent ("unisonPosition", "Unison Position Spread", 0.0f),
-        makeChoice ("unisonStack", "Unison Stack", unisonStacks, 0.0f),
-        { .id = "unisonDrift", .name = "Unison Drift", .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents },
-        makeToggle ("filterOn", "Filter On", 1.0f),
-        makeChoice ("filterType", "Filter Type", dsp::filterModeNames, 0.0f),
-        { .id = "cutoff",
-          .name = "Filter Cutoff",
-          .minimum = 20.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 2500.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        makePercent ("resonance", "Filter Resonance", 0.1f),
-        makeChoice ("filterSlope", "Filter Slope", dsp::filterSlopeNames, 1.0f),
-        { .id = "drive", .name = "Filter Drive", .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels },
-        makeChoice ("filterCharacter", "Filter Character", characters, 0.0f),
-        makePercent ("keyTracking", "Filter Key Tracking", 0.5f),
-        makeTime ("env1Attack", "Envelope 1 Attack", 0.5f, 2.0f), // never instant, so a note doesn't click
-        makeTime ("env1Decay", "Envelope 1 Decay", 0.0f, 300.0f),
-        makePercent ("env1Sustain", "Envelope 1 Sustain", 0.8f),
-        makeTime ("env1Release", "Envelope 1 Release", 0.5f, 200.0f),
-        makeCurve ("env1AttackCurve", "Envelope 1 Attack Curve", dsp::Adsr::analogAttackCurve),
-        makeCurve ("env1DecayCurve", "Envelope 1 Decay Curve", dsp::Adsr::analogSettleCurve),
-        makeCurve ("env1ReleaseCurve", "Envelope 1 Release Curve", dsp::Adsr::analogSettleCurve),
-        makeTime ("env2Attack", "Envelope 2 Attack", 0.0f, 1.0f),
-        makeTime ("env2Decay", "Envelope 2 Decay", 0.0f, 400.0f),
-        makePercent ("env2Sustain", "Envelope 2 Sustain", 0.2f),
-        makeTime ("env2Release", "Envelope 2 Release", 0.0f, 300.0f),
-        makeCurve ("env2AttackCurve", "Envelope 2 Attack Curve", dsp::Adsr::analogAttackCurve),
-        makeCurve ("env2DecayCurve", "Envelope 2 Decay Curve", dsp::Adsr::analogSettleCurve),
-        makeCurve ("env2ReleaseCurve", "Envelope 2 Release Curve", dsp::Adsr::analogSettleCurve),
-        makeTime ("env3Attack", "Envelope 3 Attack", 0.0f, 1.0f),
-        makeTime ("env3Decay", "Envelope 3 Decay", 0.0f, 800.0f),
-        makePercent ("env3Sustain", "Envelope 3 Sustain", 0.0f),
-        makeTime ("env3Release", "Envelope 3 Release", 0.0f, 300.0f),
-        makeCurve ("env3AttackCurve", "Envelope 3 Attack Curve", dsp::Adsr::analogAttackCurve),
-        makeCurve ("env3DecayCurve", "Envelope 3 Decay Curve", dsp::Adsr::analogSettleCurve),
-        makeCurve ("env3ReleaseCurve", "Envelope 3 Release Curve", dsp::Adsr::analogSettleCurve),
-        makeChoice ("lfo1Shape", "LFO 1 Shape", lfoShapes, 0.0f),
-        makeRate ("lfo1Rate", "LFO 1 Rate", 2.0f),
-        makeToggle ("lfo1Sync", "LFO 1 Sync", 0.0f),
-        makeChoice ("lfo1Division", "LFO 1 Division", divisions, quarterNote),
-        makeToggle ("lfo1Retrigger", "LFO 1 Retrigger", 1.0f),
-        makeTime ("lfo1FadeIn", "LFO 1 Fade In", 0.0f, 0.0f),
-        makeChoice ("lfo2Shape", "LFO 2 Shape", lfoShapes, 1.0f),
-        makeRate ("lfo2Rate", "LFO 2 Rate", 0.5f),
-        makeToggle ("lfo2Sync", "LFO 2 Sync", 0.0f),
-        makeChoice ("lfo2Division", "LFO 2 Division", divisions, quarterNote),
-        makeToggle ("lfo2Retrigger", "LFO 2 Retrigger", 0.0f),
-        makeTime ("lfo2FadeIn", "LFO 2 Fade In", 0.0f, 0.0f),
+    // Each at its place in Synth::Parameter. The IDs are saved in projects.
+    constexpr auto parameters = makeParameterTable<Synth::numParameters> ({
+        { Synth::osc1On, makeToggle ("osc1On", "Osc 1 On", 1.0f) },
+        { Synth::osc1Position, makePercent ("osc1Position", "Osc 1 Position", sawPosition) },
+        { Synth::osc1Pitch, makePitch ("osc1Pitch", "Osc 1 Pitch") },
+        { Synth::osc1Fine, makeFine ("osc1Fine", "Osc 1 Fine") },
+        { Synth::osc1Level, makePercent ("osc1Level", "Osc 1 Level", 0.75f) },
+        { Synth::osc1Warp, makeChoice ("osc1Warp", "Osc 1 Warp", warps, 0.0f) },
+        { Synth::osc1WarpAmount, makePercent ("osc1WarpAmount", "Osc 1 Warp Amount", 0.0f) },
+        { Synth::osc2On, makeToggle ("osc2On", "Osc 2 On", 0.0f) },
+        { Synth::osc2Position, makePercent ("osc2Position", "Osc 2 Position", sawPosition) },
+        { Synth::osc2Pitch, makePitch ("osc2Pitch", "Osc 2 Pitch") },
+        { Synth::osc2Fine, makeFine ("osc2Fine", "Osc 2 Fine") },
+        { Synth::osc2Level, makePercent ("osc2Level", "Osc 2 Level", 0.75f) },
+        { Synth::osc2Warp, makeChoice ("osc2Warp", "Osc 2 Warp", warps, 0.0f) },
+        { Synth::osc2WarpAmount, makePercent ("osc2WarpAmount", "Osc 2 Warp Amount", 0.0f) },
+        { Synth::subLevel, makePercent ("subLevel", "Sub Level", 0.0f) },
+        { Synth::subOctave, makeChoice ("subOctave", "Sub Octave", subOctaves, 0.0f) },
+        { Synth::subShape, makeChoice ("subShape", "Sub Shape", subShapes, 0.0f) },
+        { Synth::noiseLevel, makePercent ("noiseLevel", "Noise Level", 0.0f) },
+        { Synth::unisonVoices, makeChoice ("unisonVoices", "Unison Voices", unisonCounts, 0.0f) },
+        { Synth::unisonDetune,
+          { .id = "unisonDetune", .name = "Unison Detune", .maximum = 100.0f, .defaultValue = 20.0f, .unit = Unit::cents } },
+        { Synth::unisonSpread, makePercent ("unisonSpread", "Unison Spread", 0.8f) },
+        { Synth::unisonPosition, makePercent ("unisonPosition", "Unison Position Spread", 0.0f) },
+        { Synth::unisonStack, makeChoice ("unisonStack", "Unison Stack", unisonStacks, 0.0f) },
+        { Synth::unisonDrift,
+          { .id = "unisonDrift", .name = "Unison Drift", .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents } },
+        { Synth::filterOn, makeToggle ("filterOn", "Filter On", 1.0f) },
+        { Synth::filterType, makeChoice ("filterType", "Filter Type", dsp::filterModeNames, 0.0f) },
+        { Synth::cutoff,
+          { .id = "cutoff",
+            .name = "Filter Cutoff",
+            .minimum = 20.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 2500.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Synth::resonance, makePercent ("resonance", "Filter Resonance", 0.1f) },
+        { Synth::filterSlope, makeChoice ("filterSlope", "Filter Slope", dsp::filterSlopeNames, 1.0f) },
+        { Synth::drive, { .id = "drive", .name = "Filter Drive", .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+        { Synth::filterCharacter, makeChoice ("filterCharacter", "Filter Character", characters, 0.0f) },
+        { Synth::keyTracking, makePercent ("keyTracking", "Filter Key Tracking", 0.5f) },
+        { Synth::env1Attack, makeTime ("env1Attack", "Envelope 1 Attack", 0.5f, 2.0f) }, // never instant, so a note doesn't click
+        { Synth::env1Decay, makeTime ("env1Decay", "Envelope 1 Decay", 0.0f, 300.0f) },
+        { Synth::env1Sustain, makePercent ("env1Sustain", "Envelope 1 Sustain", 0.8f) },
+        { Synth::env1Release, makeTime ("env1Release", "Envelope 1 Release", 0.5f, 200.0f) },
+        { Synth::env1AttackCurve, makeCurve ("env1AttackCurve", "Envelope 1 Attack Curve", dsp::Adsr::analogAttackCurve) },
+        { Synth::env1DecayCurve, makeCurve ("env1DecayCurve", "Envelope 1 Decay Curve", dsp::Adsr::analogSettleCurve) },
+        { Synth::env1ReleaseCurve, makeCurve ("env1ReleaseCurve", "Envelope 1 Release Curve", dsp::Adsr::analogSettleCurve) },
+        { Synth::env2Attack, makeTime ("env2Attack", "Envelope 2 Attack", 0.0f, 1.0f) },
+        { Synth::env2Decay, makeTime ("env2Decay", "Envelope 2 Decay", 0.0f, 400.0f) },
+        { Synth::env2Sustain, makePercent ("env2Sustain", "Envelope 2 Sustain", 0.2f) },
+        { Synth::env2Release, makeTime ("env2Release", "Envelope 2 Release", 0.0f, 300.0f) },
+        { Synth::env2AttackCurve, makeCurve ("env2AttackCurve", "Envelope 2 Attack Curve", dsp::Adsr::analogAttackCurve) },
+        { Synth::env2DecayCurve, makeCurve ("env2DecayCurve", "Envelope 2 Decay Curve", dsp::Adsr::analogSettleCurve) },
+        { Synth::env2ReleaseCurve, makeCurve ("env2ReleaseCurve", "Envelope 2 Release Curve", dsp::Adsr::analogSettleCurve) },
+        { Synth::env3Attack, makeTime ("env3Attack", "Envelope 3 Attack", 0.0f, 1.0f) },
+        { Synth::env3Decay, makeTime ("env3Decay", "Envelope 3 Decay", 0.0f, 800.0f) },
+        { Synth::env3Sustain, makePercent ("env3Sustain", "Envelope 3 Sustain", 0.0f) },
+        { Synth::env3Release, makeTime ("env3Release", "Envelope 3 Release", 0.0f, 300.0f) },
+        { Synth::env3AttackCurve, makeCurve ("env3AttackCurve", "Envelope 3 Attack Curve", dsp::Adsr::analogAttackCurve) },
+        { Synth::env3DecayCurve, makeCurve ("env3DecayCurve", "Envelope 3 Decay Curve", dsp::Adsr::analogSettleCurve) },
+        { Synth::env3ReleaseCurve, makeCurve ("env3ReleaseCurve", "Envelope 3 Release Curve", dsp::Adsr::analogSettleCurve) },
+        { Synth::lfo1Shape, makeChoice ("lfo1Shape", "LFO 1 Shape", lfoShapes, 0.0f) },
+        { Synth::lfo1Rate, makeRate ("lfo1Rate", "LFO 1 Rate", 2.0f) },
+        { Synth::lfo1Sync, makeToggle ("lfo1Sync", "LFO 1 Sync", 0.0f) },
+        { Synth::lfo1Division, makeChoice ("lfo1Division", "LFO 1 Division", divisions, quarterNote) },
+        { Synth::lfo1Retrigger, makeToggle ("lfo1Retrigger", "LFO 1 Retrigger", 1.0f) },
+        { Synth::lfo1FadeIn, makeTime ("lfo1FadeIn", "LFO 1 Fade In", 0.0f, 0.0f) },
+        { Synth::lfo2Shape, makeChoice ("lfo2Shape", "LFO 2 Shape", lfoShapes, 1.0f) },
+        { Synth::lfo2Rate, makeRate ("lfo2Rate", "LFO 2 Rate", 0.5f) },
+        { Synth::lfo2Sync, makeToggle ("lfo2Sync", "LFO 2 Sync", 0.0f) },
+        { Synth::lfo2Division, makeChoice ("lfo2Division", "LFO 2 Division", divisions, quarterNote) },
+        { Synth::lfo2Retrigger, makeToggle ("lfo2Retrigger", "LFO 2 Retrigger", 0.0f) },
+        { Synth::lfo2FadeIn, makeTime ("lfo2FadeIn", "LFO 2 Fade In", 0.0f, 0.0f) },
         // A new synth's first slot opens its filter with each note, as a pluck does.
-        makeChoice ("mod1Source", "Mod 1 Source", modSources, (float) Synth::ModSource::envelope2),
-        makeChoice ("mod1Target", "Mod 1 Target", modTargets, (float) Synth::ModTarget::cutoff),
-        makePercent ("mod1Amount", "Mod 1 Amount", 0.25f, -1.0f),
-        makeChoice ("mod2Source", "Mod 2 Source", modSources, 0.0f),
-        makeChoice ("mod2Target", "Mod 2 Target", modTargets, 0.0f),
-        makePercent ("mod2Amount", "Mod 2 Amount", 0.0f, -1.0f),
-        makeChoice ("mod3Source", "Mod 3 Source", modSources, 0.0f),
-        makeChoice ("mod3Target", "Mod 3 Target", modTargets, 0.0f),
-        makePercent ("mod3Amount", "Mod 3 Amount", 0.0f, -1.0f),
-        makeChoice ("mod4Source", "Mod 4 Source", modSources, 0.0f),
-        makeChoice ("mod4Target", "Mod 4 Target", modTargets, 0.0f),
-        makePercent ("mod4Amount", "Mod 4 Amount", 0.0f, -1.0f),
-        makeChoice ("mod5Source", "Mod 5 Source", modSources, 0.0f),
-        makeChoice ("mod5Target", "Mod 5 Target", modTargets, 0.0f),
-        makePercent ("mod5Amount", "Mod 5 Amount", 0.0f, -1.0f),
-        makeChoice ("mod6Source", "Mod 6 Source", modSources, 0.0f),
-        makeChoice ("mod6Target", "Mod 6 Target", modTargets, 0.0f),
-        makePercent ("mod6Amount", "Mod 6 Amount", 0.0f, -1.0f),
-        makeChoice ("mod7Source", "Mod 7 Source", modSources, 0.0f),
-        makeChoice ("mod7Target", "Mod 7 Target", modTargets, 0.0f),
-        makePercent ("mod7Amount", "Mod 7 Amount", 0.0f, -1.0f),
-        makeChoice ("mod8Source", "Mod 8 Source", modSources, 0.0f),
-        makeChoice ("mod8Target", "Mod 8 Target", modTargets, 0.0f),
-        makePercent ("mod8Amount", "Mod 8 Amount", 0.0f, -1.0f),
-        makeChoice ("voiceMode", "Voices", voiceModes, 0.0f),
-        { .id = "glide",
-          .name = "Glide",
-          .minimum = 0.0f,
-          .maximum = 2000.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 200.0f },
-        makeChoice ("glideMode", "Glide Mode", glideModes, 0.0f),
-        makeChoice ("phase", "Phase", phases, 0.0f),
-        { .id = "bendRange", .name = "Bend Range", .minimum = 0.0f, .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones },
-        makePercent ("velocity", "Velocity", 0.6f),
-        { .id = "level", .name = "Level", .minimum = -36.0f, .maximum = 6.0f, .defaultValue = -6.0f, .unit = Unit::decibels },
-        makeChoice ("quality", "Quality", qualities, 0.0f),
-    };
+        { Synth::mod1Source, makeChoice ("mod1Source", "Mod 1 Source", modSources, (float) Synth::ModSource::envelope2) },
+        { Synth::mod1Target, makeChoice ("mod1Target", "Mod 1 Target", modTargets, (float) Synth::ModTarget::cutoff) },
+        { Synth::mod1Amount, makePercent ("mod1Amount", "Mod 1 Amount", 0.25f, -1.0f) },
+        { Synth::mod2Source, makeChoice ("mod2Source", "Mod 2 Source", modSources, 0.0f) },
+        { Synth::mod2Target, makeChoice ("mod2Target", "Mod 2 Target", modTargets, 0.0f) },
+        { Synth::mod2Amount, makePercent ("mod2Amount", "Mod 2 Amount", 0.0f, -1.0f) },
+        { Synth::mod3Source, makeChoice ("mod3Source", "Mod 3 Source", modSources, 0.0f) },
+        { Synth::mod3Target, makeChoice ("mod3Target", "Mod 3 Target", modTargets, 0.0f) },
+        { Synth::mod3Amount, makePercent ("mod3Amount", "Mod 3 Amount", 0.0f, -1.0f) },
+        { Synth::mod4Source, makeChoice ("mod4Source", "Mod 4 Source", modSources, 0.0f) },
+        { Synth::mod4Target, makeChoice ("mod4Target", "Mod 4 Target", modTargets, 0.0f) },
+        { Synth::mod4Amount, makePercent ("mod4Amount", "Mod 4 Amount", 0.0f, -1.0f) },
+        { Synth::mod5Source, makeChoice ("mod5Source", "Mod 5 Source", modSources, 0.0f) },
+        { Synth::mod5Target, makeChoice ("mod5Target", "Mod 5 Target", modTargets, 0.0f) },
+        { Synth::mod5Amount, makePercent ("mod5Amount", "Mod 5 Amount", 0.0f, -1.0f) },
+        { Synth::mod6Source, makeChoice ("mod6Source", "Mod 6 Source", modSources, 0.0f) },
+        { Synth::mod6Target, makeChoice ("mod6Target", "Mod 6 Target", modTargets, 0.0f) },
+        { Synth::mod6Amount, makePercent ("mod6Amount", "Mod 6 Amount", 0.0f, -1.0f) },
+        { Synth::mod7Source, makeChoice ("mod7Source", "Mod 7 Source", modSources, 0.0f) },
+        { Synth::mod7Target, makeChoice ("mod7Target", "Mod 7 Target", modTargets, 0.0f) },
+        { Synth::mod7Amount, makePercent ("mod7Amount", "Mod 7 Amount", 0.0f, -1.0f) },
+        { Synth::mod8Source, makeChoice ("mod8Source", "Mod 8 Source", modSources, 0.0f) },
+        { Synth::mod8Target, makeChoice ("mod8Target", "Mod 8 Target", modTargets, 0.0f) },
+        { Synth::mod8Amount, makePercent ("mod8Amount", "Mod 8 Amount", 0.0f, -1.0f) },
+        { Synth::voiceMode, makeChoice ("voiceMode", "Voices", voiceModes, 0.0f) },
+        { Synth::glide,
+          { .id = "glide",
+            .name = "Glide",
+            .minimum = 0.0f,
+            .maximum = 2000.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 200.0f } },
+        { Synth::glideMode, makeChoice ("glideMode", "Glide Mode", glideModes, 0.0f) },
+        { Synth::phase, makeChoice ("phase", "Phase", phases, 0.0f) },
+        { Synth::bendRange,
+          { .id = "bendRange", .name = "Bend Range", .minimum = 0.0f, .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones } },
+        { Synth::velocity, makePercent ("velocity", "Velocity", 0.6f) },
+        { Synth::level,
+          { .id = "level", .name = "Level", .minimum = -36.0f, .maximum = 6.0f, .defaultValue = -6.0f, .unit = Unit::decibels } },
+        { Synth::quality, makeChoice ("quality", "Quality", qualities, 0.0f) },
+    });
 
-    static_assert (std::size (parameters) == (size_t) Synth::quality + 1);
     static_assert (std::size (qualities) == (size_t) Synth::numQualities);
     static_assert (std::size (characters) == (size_t) Synth::FilterCharacter::driven + 1);
     static_assert (Synth::getParameter (1, Synth::oscWarpAmount) == Synth::osc2WarpAmount);
@@ -265,12 +272,6 @@ namespace
     constexpr float detuneRange = 100.0f; // cents
 
     constexpr double lowestCutoff = 20.0; // where modulation can take the filter, at the lowest
-
-    template <typename Enum>
-    Enum choiceOf (float value)
-    {
-        return static_cast<Enum> (std::lround (value));
-    }
 
     // How many times faster than the note a warp reads its wave at most, for the level that keeps it from aliasing.
     float getWarpSpeed (Synth::Warp warp, float amount, float otherRatio) noexcept
@@ -340,7 +341,8 @@ float Synth::getWarpShape (Warp warp, float amount) noexcept
 
 bool Synth::isDriven (std::span<const float> values) noexcept
 {
-    return values[filterCharacter] > 0.5f && hasDriven (dsp::toFilterMode (values[filterType]));
+    return choice<FilterCharacter> (values, filterCharacter, (int) FilterCharacter::driven + 1) == FilterCharacter::driven
+           && hasDriven (dsp::toFilterMode (values[filterType]));
 }
 
 void Synth::place (const Wavetable& table, Reader& reader, float frame) noexcept
@@ -654,8 +656,8 @@ namespace
         for (int osc = 0; osc < Synth::numOscillators; ++osc)
         {
             const auto value = [values, osc] (Synth::OscillatorField field) { return values[(size_t) Synth::getParameter (osc, field)]; };
-            settings.on[(size_t) osc] = value (Synth::oscOn) > 0.5f;
-            settings.warp[(size_t) osc] = choiceOf<Synth::Warp> (value (Synth::oscWarp));
+            settings.on[(size_t) osc] = isOn (values, Synth::getParameter (osc, Synth::oscOn));
+            settings.warp[(size_t) osc] = choice<Synth::Warp> (values, Synth::getParameter (osc, Synth::oscWarp));
             settings.position[(size_t) osc] = value (Synth::oscPosition);
             settings.pitch[(size_t) osc] = value (Synth::oscPitch) + 0.01f * value (Synth::oscFine);
             settings.level[(size_t) osc] = value (Synth::oscLevel);
@@ -663,16 +665,16 @@ namespace
         }
 
         settings.subLevel = values[Synth::subLevel];
-        settings.subOctaves = choiceOf<int> (values[Synth::subOctave]) + 1;
-        settings.subWave = choiceOf<dsp::Waveform> (values[Synth::subShape]);
+        settings.subOctaves = choice<int> (values, Synth::subOctave) + 1;
+        settings.subWave = choice<dsp::Waveform> (values, Synth::subShape);
         settings.noiseLevel = values[Synth::noiseLevel];
 
         // Unison: each voice's place from one side to the other, which sets its detune and its level on each side, at a
         // level that keeps the note as loud (each the square root of their number down).
-        settings.unison = std::clamp (choiceOf<int> (values[Synth::unisonVoices]) + 1, 1, Synth::maxUnison);
+        settings.unison = std::clamp (choice<int> (values, Synth::unisonVoices) + 1, 1, Synth::maxUnison);
         settings.detune = values[Synth::unisonDetune];
         settings.positionSpread = values[Synth::unisonPosition];
-        settings.stack = Synth::getStackSteps (choiceOf<Synth::Stack> (values[Synth::unisonStack]));
+        settings.stack = Synth::getStackSteps (choice<Synth::Stack> (values, Synth::unisonStack));
         settings.drift = values[Synth::unisonDrift];
         settings.stereo = settings.unison > 1 && hasRight;
         const auto norm = 1.0f / std::sqrt ((float) settings.unison);
@@ -686,27 +688,27 @@ namespace
             settings.rights[(size_t) u] = settings.stereo ? norm * 1.41421356f * std::sin (angle) : norm;
         }
 
-        settings.filterOn = values[Synth::filterOn] > 0.5f;
+        settings.filterOn = isOn (values, Synth::filterOn);
         settings.filterMode = dsp::toFilterMode (values[Synth::filterType]);
         settings.steep = dsp::isSteep (values[Synth::filterSlope]);
         settings.cutoff = values[Synth::cutoff];
         settings.resonance = values[Synth::resonance];
         settings.driveGain = dsp::decibelsToGain (values[Synth::drive]);
-        settings.driven = values[Synth::filterCharacter] > 0.5f;
+        settings.driven = choice<Synth::FilterCharacter> (values, Synth::filterCharacter) == Synth::FilterCharacter::driven;
         settings.keyTracking = values[Synth::keyTracking];
 
         for (int lfo = 0; lfo < 2; ++lfo)
         {
-            settings.lfoShapes[(size_t) lfo] = choiceOf<dsp::LfoShape> (values[(size_t) Synth::getLfoParameter (lfo, Synth::lfoShape)]);
-            settings.lfoRetrigger[(size_t) lfo] = values[(size_t) Synth::getLfoParameter (lfo, Synth::lfoRetrigger)] > 0.5f;
+            settings.lfoShapes[(size_t) lfo] = choice<dsp::LfoShape> (values, Synth::getLfoParameter (lfo, Synth::lfoShape));
+            settings.lfoRetrigger[(size_t) lfo] = isOn (values, Synth::getLfoParameter (lfo, Synth::lfoRetrigger));
             settings.lfoFades[(size_t) lfo] =
                 (float) (values[(size_t) Synth::getLfoParameter (lfo, Synth::lfoFadeIn)] * 0.001 * sampleRate);
         }
 
         for (int slot = 0; slot < Synth::numModSlots; ++slot)
         {
-            const auto source = choiceOf<Synth::ModSource> (values[(size_t) Synth::getModParameter (slot, Synth::modSource)]);
-            const auto target = choiceOf<Synth::ModTarget> (values[(size_t) Synth::getModParameter (slot, Synth::modTarget)]);
+            const auto source = choice<Synth::ModSource> (values, Synth::getModParameter (slot, Synth::modSource));
+            const auto target = choice<Synth::ModTarget> (values, Synth::getModParameter (slot, Synth::modTarget));
             settings.sources[(size_t) slot] = source;
             settings.targets[(size_t) slot] = target;
             settings.amounts[(size_t) slot] = values[(size_t) Synth::getModParameter (slot, Synth::modAmount)];
@@ -768,7 +770,7 @@ double Synth::getFilterMagnitude (std::span<const float> values, double cutoffHe
 {
     // As render() sets its voices' filters up, before modulation, at the rate its Quality plays them at: Driven, its
     // response to a quiet sound.
-    const auto played = rate * getFactor ((Quality) std::clamp ((int) std::lround (values[quality]), 0, numQualities - 1));
+    const auto played = rate * getFactor (choice<Quality> (values, quality, numQualities));
     const dsp::FilterSettings settings { .mode = dsp::toFilterMode (values[filterType]),
                                          .frequency = cutoffHertz,
                                          .resonance = values[resonance],
@@ -1245,11 +1247,11 @@ void Synth::startNote (int note, float velocityValue, std::span<const float> val
     const auto sensitivity = values[velocity];
     const auto gain = 1.0f - sensitivity + sensitivity * velocityValue * velocityValue;
     const auto glidesIn = portamento && lastNote >= 0.0f;
-    const auto resets = choiceOf<Phase> (values[phase]) == Phase::reset;
+    const auto resets = choice<Phase> (values, phase) == Phase::reset;
 
     // Glide from the note before: always, or only for a note played over a held one (legato), as a TB-303 slides.
-    const auto glides = values[glide] > 0.0f && lastNote >= 0.0f
-                        && (choiceOf<GlideMode> (values[glideMode]) == GlideMode::always || isAnotherKeyHeld (note));
+    const auto glides =
+        values[glide] > 0.0f && lastNote >= 0.0f && (choice<GlideMode> (values, glideMode) == GlideMode::always || isAnotherKeyHeld (note));
     const auto from = glidesIn || glides ? lastNote : (float) note;
     lastNote = (float) note;
 
@@ -1258,7 +1260,7 @@ void Synth::startNote (int note, float velocityValue, std::span<const float> val
     const auto slideFrom = [&] (float pitch)
     { return glidesIn ? std::abs ((float) note - pitch) / (float) std::max (1.0, seconds * sampleRate) : 0.0f; };
 
-    if (choiceOf<int> (values[voiceMode]) == 1)
+    if (choice<int> (values, voiceMode) == 1)
     {
         // Mono: the key goes on top of those held; with one held already, the voice glides to it without starting again.
         auto kept = 0;
@@ -1334,7 +1336,7 @@ void Synth::startNote (int note, float velocityValue, std::span<const float> val
 
 void Synth::stopNote (int note, std::span<const float> values)
 {
-    if (choiceOf<int> (values[voiceMode]) == 1)
+    if (choice<int> (values, voiceMode) == 1)
     {
         auto kept = 0;
 
@@ -2394,7 +2396,7 @@ void Synth::process (const ProcessContext& block)
     songPlaying = block.isPlaying;
 
     // A switch between poly and mono lets go of every note, so that none is left hanging.
-    const auto mode = choiceOf<int> (values[voiceMode]);
+    const auto mode = choice<int> (values, voiceMode);
 
     if (mode != shownMode)
     {
@@ -2420,9 +2422,8 @@ void Synth::process (const ProcessContext& block)
     for (size_t i = 0; i < rates.size(); ++i)
     {
         const auto lfo = (int) i;
-        const auto synced = values[(size_t) getLfoParameter (lfo, lfoSync)] > 0.5f;
-        const auto division =
-            std::clamp (choiceOf<int> (values[(size_t) getLfoParameter (lfo, lfoDivision)]), 0, (int) std::size (divisionLengths) - 1);
+        const auto synced = isOn (values, getLfoParameter (lfo, lfoSync));
+        const auto division = choice<int> (values, getLfoParameter (lfo, lfoDivision), (int) std::size (divisionLengths));
         rates[i] = synced ? block.tempo / 60.0 / divisionLengths[(size_t) division].inBeats (block.barLength)
                           : (double) values[(size_t) getLfoParameter (lfo, lfoRate)];
         lfoRates[i] = rates[i];
@@ -2451,7 +2452,7 @@ void Synth::process (const ProcessContext& block)
     // A change of Quality: made at once while nothing sounds. Otherwise what sounds can't go on at another rate: the voices
     // fade out as a voice taken for another note does, at the rate they play at, and the change waits for the fade and for
     // what the half-band filters and the wait still hold of them; the events that come meanwhile wait with it (hold()).
-    if (const auto wanted = std::clamp (choiceOf<int> (values[quality]), 0, numQualities - 1);
+    if (const auto wanted = choice<int> (values, quality, numQualities);
         switchingTo < 0 && wanted != playingQuality.load (std::memory_order_relaxed))
     {
         if (soundedBefore)
@@ -2532,10 +2533,10 @@ void Synth::process (const ProcessContext& block)
 
     for (int osc = 0; osc < numOscillators; ++osc)
     {
-        const auto warp = choiceOf<Warp> (values[(size_t) getParameter (osc, oscWarp)]);
-        wanted = wanted || (values[(size_t) getParameter (osc, oscOn)] > 0.5f && (warp == Warp::fm || warp == Warp::ringMod));
+        const auto warp = choice<Warp> (values, getParameter (osc, oscWarp));
+        wanted = wanted || (isOn (values, getParameter (osc, oscOn)) && (warp == Warp::fm || warp == Warp::ringMod));
     }
-    wanted = wanted || (values[filterOn] > 0.5f && values[drive] > 0.0f);
+    wanted = wanted || (isOn (values, filterOn) && values[drive] > 0.0f);
     const auto quiet = stoppedPlaying && ! soundedBefore && ! sounding();
 
     for (size_t side = 0; side < (right != nullptr ? 2u : 1u); ++side)
@@ -2574,7 +2575,7 @@ void Synth::process (const ProcessContext& block)
 
     for (size_t i = 0; i < freeLfos.size(); ++i)
     {
-        const auto retriggered = values[(size_t) getLfoParameter ((int) i, lfoRetrigger)] > 0.5f;
+        const auto retriggered = isOn (values, getLfoParameter ((int) i, lfoRetrigger));
         shown.lfoPhases[i].set (retriggered ? (newest != nullptr ? newest->lfos[i].getPhase() : -1.0f) : freeLfos[i].getPhase());
     }
 

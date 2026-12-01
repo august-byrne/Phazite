@@ -110,7 +110,8 @@ public:
         glide,
         bendRange,
         velocity,
-        level
+        level,
+        numParameters
     };
 
     enum class Mode

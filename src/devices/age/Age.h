@@ -102,7 +102,8 @@ public:
         band,       // the Band part's switch
         lowCut,     // the band, from
         highCut,    // and to
-        mix         // applied by its runner (DeviceInfo.h, mixParameterID)
+        mix,        // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
     };
 
     enum class Medium
@@ -115,9 +116,6 @@ public:
 
     // The medium the values pick.
     static Medium getMedium (std::span<const float> parameters) noexcept;
-
-    // Whether a part's switch is on, by its parameter (wobble, noise, drive, stereo or band).
-    static bool isOn (std::span<const float> parameters, Parameter) noexcept;
 
     // Whether a level parameter (Hiss, Crackle) or Bass Mono is at its lowest, which turns it off.
     static bool isOff (std::span<const float> parameters, Parameter);

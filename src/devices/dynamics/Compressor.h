@@ -95,8 +95,9 @@ public:
         speed,        // Transient's, in milliseconds: how long an attack is taken to last
         keyLowCut,
         keyHighCut,
-        points,                               // Compress's curve (DynamicsCurve.h): how many points it has, then its points
-        mix = points + curves::parameterCount // applied by its runner (DeviceInfo.h, mixParameterID)
+        points,                                // Compress's curve (DynamicsCurve.h): how many points it has, then its points
+        mix = points + curves::parameterCount, // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
     };
 
     enum class Mode

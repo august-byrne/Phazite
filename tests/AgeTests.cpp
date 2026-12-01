@@ -9,6 +9,7 @@
 #include "DspProbe.h"
 #include "TestHelpers.h"
 #include "devices/age/Age.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Filters.h"
 #include "engine/nodes/DeviceRunner.h"
 
@@ -286,7 +287,7 @@ TEST_CASE ("Age describes itself: an effect with a medium, its parts each with a
         const auto index = devices::findParameter (Age::info, id);
         REQUIRE (index >= 0);
         CHECK (Age::info.parameters[(size_t) index].unit == devices::Unit::toggle);
-        CHECK (Age::isOn (getDefaults(), (Age::Parameter) index));
+        CHECK (devices::isOn (getDefaults(), index));
     }
 
     CHECK (getDefaults()[Age::dropouts] == doctest::Approx (0.0f));

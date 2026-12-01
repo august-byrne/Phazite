@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "FmSynth.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/ParameterTexts.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -40,36 +43,18 @@ namespace
         { { 0,      0,      0,      0 }, 0b1111 }, // 4 | 3 | 2 | 1: four side by side, organs, additive
     };
 
-    // Each operator's parameters' IDs, saved in projects, and names.
-    constexpr std::string_view operatorIDs[numOperators][FmSynth::fieldsPerOperator] = {
-        { "op1On", "op1Wave", "op1Feedback", "op1Phase", "op1Ratio", "op1Fine", "op1Detune", "op1Fixed", "op1Frequency", "op1Level",
-          "op1Velocity", "op1KeyScale", "op1Attack", "op1Decay", "op1Sustain", "op1Release", "op1AttackCurve", "op1DecayCurve",
-          "op1ReleaseCurve" },
-        { "op2On", "op2Wave", "op2Feedback", "op2Phase", "op2Ratio", "op2Fine", "op2Detune", "op2Fixed", "op2Frequency", "op2Level",
-          "op2Velocity", "op2KeyScale", "op2Attack", "op2Decay", "op2Sustain", "op2Release", "op2AttackCurve", "op2DecayCurve",
-          "op2ReleaseCurve" },
-        { "op3On", "op3Wave", "op3Feedback", "op3Phase", "op3Ratio", "op3Fine", "op3Detune", "op3Fixed", "op3Frequency", "op3Level",
-          "op3Velocity", "op3KeyScale", "op3Attack", "op3Decay", "op3Sustain", "op3Release", "op3AttackCurve", "op3DecayCurve",
-          "op3ReleaseCurve" },
-        { "op4On", "op4Wave", "op4Feedback", "op4Phase", "op4Ratio", "op4Fine", "op4Detune", "op4Fixed", "op4Frequency", "op4Level",
-          "op4Velocity", "op4KeyScale", "op4Attack", "op4Decay", "op4Sustain", "op4Release", "op4AttackCurve", "op4DecayCurve",
-          "op4ReleaseCurve" },
-    };
+    // Each field of an operator, in FmSynth::Field's order, after its number from 1: saved in projects ("op1On") and shown
+    // ("Op 1 On").
+    constexpr std::string_view fieldIDs[] = { "On",     "Wave",  "Feedback", "Phase",   "Ratio",       "Fine",       "Detune",
+                                              "Fixed",  "Frequency", "Level", "Velocity", "KeyScale", "Attack", "Decay",
+                                              "Sustain", "Release", "AttackCurve", "DecayCurve", "ReleaseCurve" };
+    constexpr std::string_view fieldNames[] = { "On",      "Wave",    "Feedback",     "Phase",       "Ratio",        "Fine",     "Detune",
+                                                "Fixed",   "Frequency", "Level",     "Velocity",    "Key Scale",    "Attack",   "Decay",
+                                                "Sustain", "Release", "Attack Curve", "Decay Curve", "Release Curve" };
+    static_assert (std::size (fieldIDs) == FmSynth::fieldsPerOperator && std::size (fieldNames) == FmSynth::fieldsPerOperator);
 
-    constexpr std::string_view operatorNames[numOperators][FmSynth::fieldsPerOperator] = {
-        { "Op 1 On", "Op 1 Wave", "Op 1 Feedback", "Op 1 Phase", "Op 1 Ratio", "Op 1 Fine", "Op 1 Detune", "Op 1 Fixed", "Op 1 Frequency",
-          "Op 1 Level", "Op 1 Velocity", "Op 1 Key Scale", "Op 1 Attack", "Op 1 Decay", "Op 1 Sustain", "Op 1 Release",
-          "Op 1 Attack Curve", "Op 1 Decay Curve", "Op 1 Release Curve" },
-        { "Op 2 On", "Op 2 Wave", "Op 2 Feedback", "Op 2 Phase", "Op 2 Ratio", "Op 2 Fine", "Op 2 Detune", "Op 2 Fixed", "Op 2 Frequency",
-          "Op 2 Level", "Op 2 Velocity", "Op 2 Key Scale", "Op 2 Attack", "Op 2 Decay", "Op 2 Sustain", "Op 2 Release",
-          "Op 2 Attack Curve", "Op 2 Decay Curve", "Op 2 Release Curve" },
-        { "Op 3 On", "Op 3 Wave", "Op 3 Feedback", "Op 3 Phase", "Op 3 Ratio", "Op 3 Fine", "Op 3 Detune", "Op 3 Fixed", "Op 3 Frequency",
-          "Op 3 Level", "Op 3 Velocity", "Op 3 Key Scale", "Op 3 Attack", "Op 3 Decay", "Op 3 Sustain", "Op 3 Release",
-          "Op 3 Attack Curve", "Op 3 Decay Curve", "Op 3 Release Curve" },
-        { "Op 4 On", "Op 4 Wave", "Op 4 Feedback", "Op 4 Phase", "Op 4 Ratio", "Op 4 Fine", "Op 4 Detune", "Op 4 Fixed", "Op 4 Frequency",
-          "Op 4 Level", "Op 4 Velocity", "Op 4 Key Scale", "Op 4 Attack", "Op 4 Decay", "Op 4 Sustain", "Op 4 Release",
-          "Op 4 Attack Curve", "Op 4 Decay Curve", "Op 4 Release Curve" },
-    };
+    constexpr auto operatorIDs = makePartTexts<numOperators> ("op", 1, "", fieldIDs);
+    constexpr auto operatorNames = makePartTexts<numOperators> ("Op ", 1, " ", fieldNames);
 
     // A new synth's operators (finished rather than blank): a soft electric piano in two pairs, as the DX7's E.PIANO 1 is
     // built. Operators 1 and 3 are its carriers, a few cents apart, so that they beat as a tine piano's tines do; operator 2,
@@ -128,148 +113,119 @@ namespace
         return { .id = id, .name = name, .minimum = -1.0f, .maximum = 1.0f, .defaultValue = defaultValue, .unit = Unit::percent };
     }
 
-    constexpr auto makeParameters()
+    consteval auto makeParameters()
     {
-        std::array<ParameterInfo, (size_t) FmSynth::outputLevel + 1> made {};
-        made[FmSynth::algorithm] = makeChoice ("algorithm", "Algorithm", algorithmNames, 4.0f); // two pairs, the piano's
-        made[FmSynth::timbre] = makePercent ("timbre", "Timbre", 1.0f, 0.0f, 2.0f);
+        ParameterTable<FmSynth::numParameters> made;
+        made.set (FmSynth::algorithm, makeChoice ("algorithm", "Algorithm", algorithmNames, 4.0f)); // two pairs, the piano's
+        made.set (FmSynth::timbre, makePercent ("timbre", "Timbre", 1.0f, 0.0f, 2.0f));
 
         for (int op = 0; op < numOperators; ++op)
         {
-            const auto& ids = operatorIDs[op];
-            const auto& names = operatorNames[op];
             const auto& defaults = operatorDefaults[op];
-            const auto at = [op] (Field field) { return (size_t) FmSynth::getParameterIndex (op, field); };
-            made[at (Field::on)] = makeToggle (ids[Field::on], names[Field::on], 1.0f);
-            made[at (Field::wave)] = makeChoice (ids[Field::wave], names[Field::wave], waves, 0.0f);
-            made[at (Field::feedback)] = makePercent (ids[Field::feedback], names[Field::feedback], defaults.feedback, -1.0f, 1.0f);
+            const auto set = [&made, op] (Field field, ParameterInfo parameter)
+            {
+                const auto text = (size_t) (op * FmSynth::fieldsPerOperator + field);
+                parameter.id = operatorIDs[text].view();
+                parameter.name = operatorNames[text].view();
+                made.set (FmSynth::getParameterIndex (op, field), parameter);
+            };
+
+            set (Field::on, makeToggle ({}, {}, 1.0f));
+            set (Field::wave, makeChoice ({}, {}, waves, 0.0f));
+            set (Field::feedback, makePercent ({}, {}, defaults.feedback, -1.0f, 1.0f));
 
             // Where in its wave it starts each note while the phases reset: a whole turn is the start again.
-            made[at (Field::startPhase)] = { .id = ids[Field::startPhase],
-                                             .name = names[Field::startPhase],
-                                             .minimum = 0.0f,
-                                             .maximum = 360.0f,
-                                             .defaultValue = 0.0f,
-                                             .unit = Unit::degrees };
+            set (Field::startPhase, { .minimum = 0.0f, .maximum = 360.0f, .defaultValue = 0.0f, .unit = Unit::degrees });
 
             // Whole ratios and halves, the harmonics and the octave below, which keep a sound in tune; Fine between them.
-            made[at (Field::ratio)] = { .id = ids[Field::ratio],
-                                        .name = names[Field::ratio],
-                                        .minimum = 0.5f,
-                                        .maximum = 32.0f,
-                                        .defaultValue = defaults.ratio,
-                                        .unit = Unit::none,
-                                        .midpoint = 4.0f,
-                                        .step = 0.5f };
-            made[at (Field::fine)] = { .id = ids[Field::fine],
-                                       .name = names[Field::fine],
-                                       .minimum = 0.0f,
-                                       .maximum = 0.49f,
-                                       .defaultValue = 0.0f,
-                                       .unit = Unit::none,
-                                       .step = 0.01f };
-            made[at (Field::detune)] = { .id = ids[Field::detune],
-                                         .name = names[Field::detune],
-                                         .minimum = -50.0f,
-                                         .maximum = 50.0f,
-                                         .defaultValue = defaults.detune,
-                                         .unit = Unit::cents };
-            made[at (Field::fixed)] = makeToggle (ids[Field::fixed], names[Field::fixed], 0.0f);
-            made[at (Field::frequency)] = { .id = ids[Field::frequency],
-                                            .name = names[Field::frequency],
-                                            .minimum = 1.0f,
-                                            .maximum = 10000.0f,
-                                            .defaultValue = 440.0f,
-                                            .unit = Unit::hertz,
-                                            .scale = Scale::logarithmic };
-            made[at (Field::level)] = makePercent (ids[Field::level], names[Field::level], defaults.level);
-            made[at (Field::velocity)] = makePercent (ids[Field::velocity], names[Field::velocity], defaults.velocity);
-            made[at (Field::keyScale)] = makePercent (ids[Field::keyScale], names[Field::keyScale], defaults.keyScale, -1.0f, 1.0f);
-            made[at (Field::attack)] = makeTime (ids[Field::attack], names[Field::attack], 0.5f, defaults.attack);
-            made[at (Field::decay)] = makeTime (ids[Field::decay], names[Field::decay], 0.0f, defaults.decay);
-            made[at (Field::sustain)] = makePercent (ids[Field::sustain], names[Field::sustain], defaults.sustain);
-            made[at (Field::release)] = makeTime (ids[Field::release], names[Field::release], 0.5f, defaults.release);
-            made[at (Field::attackCurve)] = makeCurve (ids[Field::attackCurve], names[Field::attackCurve], dsp::Adsr::analogAttackCurve);
-            made[at (Field::decayCurve)] = makeCurve (ids[Field::decayCurve], names[Field::decayCurve], dsp::Adsr::analogSettleCurve);
-            made[at (Field::releaseCurve)] = makeCurve (ids[Field::releaseCurve], names[Field::releaseCurve], dsp::Adsr::analogSettleCurve);
+            set (Field::ratio,
+                 { .minimum = 0.5f, .maximum = 32.0f, .defaultValue = defaults.ratio, .unit = Unit::none, .midpoint = 4.0f, .step = 0.5f });
+            set (Field::fine, { .minimum = 0.0f, .maximum = 0.49f, .defaultValue = 0.0f, .unit = Unit::none, .step = 0.01f });
+            set (Field::detune, { .minimum = -50.0f, .maximum = 50.0f, .defaultValue = defaults.detune, .unit = Unit::cents });
+            set (Field::fixed, makeToggle ({}, {}, 0.0f));
+            set (Field::frequency,
+                 { .minimum = 1.0f, .maximum = 10000.0f, .defaultValue = 440.0f, .unit = Unit::hertz, .scale = Scale::logarithmic });
+            set (Field::level, makePercent ({}, {}, defaults.level));
+            set (Field::velocity, makePercent ({}, {}, defaults.velocity));
+            set (Field::keyScale, makePercent ({}, {}, defaults.keyScale, -1.0f, 1.0f));
+            set (Field::attack, makeTime ({}, {}, 0.5f, defaults.attack));
+            set (Field::decay, makeTime ({}, {}, 0.0f, defaults.decay));
+            set (Field::sustain, makePercent ({}, {}, defaults.sustain));
+            set (Field::release, makeTime ({}, {}, 0.5f, defaults.release));
+            set (Field::attackCurve, makeCurve ({}, {}, dsp::Adsr::analogAttackCurve));
+            set (Field::decayCurve, makeCurve ({}, {}, dsp::Adsr::analogSettleCurve));
+            set (Field::releaseCurve, makeCurve ({}, {}, dsp::Adsr::analogSettleCurve));
         }
 
-        made[FmSynth::pitchAmount] = { .id = "pitchAmount",
-                                       .name = "Pitch Amount",
-                                       .minimum = -48.0f,
-                                       .maximum = 48.0f,
-                                       .defaultValue = 0.0f,
-                                       .unit = Unit::semitones };
-        made[FmSynth::pitchDecay] = { .id = "pitchDecay",
-                                      .name = "Pitch Decay",
-                                      .minimum = 1.0f,
-                                      .maximum = 2000.0f,
-                                      .defaultValue = 60.0f,
-                                      .unit = Unit::milliseconds,
-                                      .midpoint = 100.0f };
-        made[FmSynth::keyTime] = makePercent ("keyTime", "Key Time", 0.25f);
-        made[FmSynth::phase] = makeChoice ("phase", "Phase", phases, 0.0f);
-        made[FmSynth::filterOn] = makeToggle ("filterOn", "Filter On", 0.0f);
-        made[FmSynth::filterType] = makeChoice ("filterType", "Filter Type", dsp::filterModeNames, 0.0f);
-        made[FmSynth::cutoff] = { .id = "cutoff",
-                                  .name = "Cutoff",
-                                  .minimum = 20.0f,
-                                  .maximum = 20000.0f,
-                                  .defaultValue = 5000.0f,
-                                  .unit = Unit::hertz,
-                                  .scale = Scale::logarithmic };
-        made[FmSynth::resonance] = makePercent ("resonance", "Resonance", 0.1f);
-        made[FmSynth::filterSlope] = makeChoice ("filterSlope", "Filter Slope", dsp::filterSlopeNames, 1.0f);
-
-        // The filter's envelope as the Synth's Envelope 2 is and its velocity as the sampler's, but for an amount of none at
-        // first: the filter stays where its cutoff is until its envelope is turned up.
-        made[FmSynth::filterEnvelope] = { .id = "filterEnvelope",
-                                          .name = "Filter Envelope",
+        made.set (FmSynth::pitchAmount, { .id = "pitchAmount",
+                                          .name = "Pitch Amount",
                                           .minimum = -48.0f,
                                           .maximum = 48.0f,
                                           .defaultValue = 0.0f,
-                                          .unit = Unit::semitones };
-        made[FmSynth::keyTracking] = makePercent ("keyTracking", "Key Tracking", 0.5f);
-        made[FmSynth::filterVelocity] = makePercent ("filterVelocity", "Filter Velocity", 0.0f);
-        made[FmSynth::filterAttack] = makeTime ("filterAttack", "Filter Attack", 0.0f, 1.0f);
-        made[FmSynth::filterDecay] = makeTime ("filterDecay", "Filter Decay", 0.0f, 400.0f);
-        made[FmSynth::filterSustain] = makePercent ("filterSustain", "Filter Sustain", 0.2f);
-        made[FmSynth::filterRelease] = makeTime ("filterRelease", "Filter Release", 0.0f, 300.0f);
-        made[FmSynth::filterAttackCurve] = makeCurve ("filterAttackCurve", "Filter Attack Curve", dsp::Adsr::analogAttackCurve);
-        made[FmSynth::filterDecayCurve] = makeCurve ("filterDecayCurve", "Filter Decay Curve", dsp::Adsr::analogSettleCurve);
-        made[FmSynth::filterReleaseCurve] = makeCurve ("filterReleaseCurve", "Filter Release Curve", dsp::Adsr::analogSettleCurve);
-        made[FmSynth::lfoOn] = makeToggle ("lfoOn", "LFO On", 0.0f);
-        made[FmSynth::lfoShape] = makeChoice ("lfoShape", "LFO Shape", lfoShapes, 0.0f);
-        made[FmSynth::lfoTarget] = makeChoice ("lfoTarget", "LFO Target", lfoTargets, 0.0f);
-        made[FmSynth::lfoRate] = { .id = "lfoRate",
-                                   .name = "LFO Rate",
-                                   .minimum = 0.05f,
-                                   .maximum = 20.0f,
-                                   .defaultValue = 5.0f,
-                                   .unit = Unit::hertz,
-                                   .scale = Scale::logarithmic };
-        made[FmSynth::lfoDepth] = makePercent ("lfoDepth", "LFO Depth", 0.25f);
-        made[FmSynth::voiceMode] = makeChoice ("voiceMode", "Voices", voiceModes, 0.0f);
-        made[FmSynth::glide] = { .id = "glide",
-                                 .name = "Glide",
-                                 .minimum = 0.0f,
-                                 .maximum = 2000.0f,
-                                 .defaultValue = 0.0f,
-                                 .unit = Unit::milliseconds,
-                                 .midpoint = 200.0f };
-        made[FmSynth::bendRange] = { .id = "bendRange",
-                                     .name = "Bend Range",
-                                     .maximum = 24.0f,
-                                     .defaultValue = 2.0f,
-                                     .unit = Unit::semitones };
-        made[FmSynth::spread] = { .id = "spread", .name = "Spread", .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents };
-        made[FmSynth::outputLevel] = { .id = "level",
-                                       .name = "Level",
-                                       .minimum = -36.0f,
-                                       .maximum = 6.0f,
-                                       .defaultValue = -6.0f,
-                                       .unit = Unit::decibels };
-        return made;
+                                          .unit = Unit::semitones });
+        made.set (FmSynth::pitchDecay, { .id = "pitchDecay",
+                                         .name = "Pitch Decay",
+                                         .minimum = 1.0f,
+                                         .maximum = 2000.0f,
+                                         .defaultValue = 60.0f,
+                                         .unit = Unit::milliseconds,
+                                         .midpoint = 100.0f });
+        made.set (FmSynth::keyTime, makePercent ("keyTime", "Key Time", 0.25f));
+        made.set (FmSynth::phase, makeChoice ("phase", "Phase", phases, 0.0f));
+        made.set (FmSynth::filterOn, makeToggle ("filterOn", "Filter On", 0.0f));
+        made.set (FmSynth::filterType, makeChoice ("filterType", "Filter Type", dsp::filterModeNames, 0.0f));
+        made.set (FmSynth::cutoff, { .id = "cutoff",
+                                     .name = "Cutoff",
+                                     .minimum = 20.0f,
+                                     .maximum = 20000.0f,
+                                     .defaultValue = 5000.0f,
+                                     .unit = Unit::hertz,
+                                     .scale = Scale::logarithmic });
+        made.set (FmSynth::resonance, makePercent ("resonance", "Resonance", 0.1f));
+        made.set (FmSynth::filterSlope, makeChoice ("filterSlope", "Filter Slope", dsp::filterSlopeNames, 1.0f));
+
+        // The filter's envelope as the Synth's Envelope 2 is and its velocity as the sampler's, but for an amount of none at
+        // first: the filter stays where its cutoff is until its envelope is turned up.
+        made.set (FmSynth::filterEnvelope, { .id = "filterEnvelope",
+                                             .name = "Filter Envelope",
+                                             .minimum = -48.0f,
+                                             .maximum = 48.0f,
+                                             .defaultValue = 0.0f,
+                                             .unit = Unit::semitones });
+        made.set (FmSynth::keyTracking, makePercent ("keyTracking", "Key Tracking", 0.5f));
+        made.set (FmSynth::filterVelocity, makePercent ("filterVelocity", "Filter Velocity", 0.0f));
+        made.set (FmSynth::filterAttack, makeTime ("filterAttack", "Filter Attack", 0.0f, 1.0f));
+        made.set (FmSynth::filterDecay, makeTime ("filterDecay", "Filter Decay", 0.0f, 400.0f));
+        made.set (FmSynth::filterSustain, makePercent ("filterSustain", "Filter Sustain", 0.2f));
+        made.set (FmSynth::filterRelease, makeTime ("filterRelease", "Filter Release", 0.0f, 300.0f));
+        made.set (FmSynth::filterAttackCurve, makeCurve ("filterAttackCurve", "Filter Attack Curve", dsp::Adsr::analogAttackCurve));
+        made.set (FmSynth::filterDecayCurve, makeCurve ("filterDecayCurve", "Filter Decay Curve", dsp::Adsr::analogSettleCurve));
+        made.set (FmSynth::filterReleaseCurve, makeCurve ("filterReleaseCurve", "Filter Release Curve", dsp::Adsr::analogSettleCurve));
+        made.set (FmSynth::lfoOn, makeToggle ("lfoOn", "LFO On", 0.0f));
+        made.set (FmSynth::lfoShape, makeChoice ("lfoShape", "LFO Shape", lfoShapes, 0.0f));
+        made.set (FmSynth::lfoTarget, makeChoice ("lfoTarget", "LFO Target", lfoTargets, 0.0f));
+        made.set (FmSynth::lfoRate, { .id = "lfoRate",
+                                      .name = "LFO Rate",
+                                      .minimum = 0.05f,
+                                      .maximum = 20.0f,
+                                      .defaultValue = 5.0f,
+                                      .unit = Unit::hertz,
+                                      .scale = Scale::logarithmic });
+        made.set (FmSynth::lfoDepth, makePercent ("lfoDepth", "LFO Depth", 0.25f));
+        made.set (FmSynth::voiceMode, makeChoice ("voiceMode", "Voices", voiceModes, 0.0f));
+        made.set (FmSynth::glide, { .id = "glide",
+                                    .name = "Glide",
+                                    .minimum = 0.0f,
+                                    .maximum = 2000.0f,
+                                    .defaultValue = 0.0f,
+                                    .unit = Unit::milliseconds,
+                                    .midpoint = 200.0f });
+        made.set (FmSynth::bendRange,
+                  { .id = "bendRange", .name = "Bend Range", .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones });
+        made.set (FmSynth::spread, { .id = "spread", .name = "Spread", .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents });
+        made.set (FmSynth::outputLevel,
+                  { .id = "level", .name = "Level", .minimum = -36.0f, .maximum = 6.0f, .defaultValue = -6.0f, .unit = Unit::decibels });
+        return made.make();
     }
 
     constexpr auto parameters = makeParameters();
@@ -285,12 +241,6 @@ namespace
     // What the carriers' sum is turned down by, 5 dB, so that a new FM synth plays its chords about as loud as a new synth
     // does and under full scale: its electric piano's two carriers start in phase and add up.
     constexpr float carrierHeadroom = 0.56234133f;
-
-    template <typename Enum>
-    Enum choiceOf (float value)
-    {
-        return static_cast<Enum> (std::lround (value));
-    }
 
     // Where an operator starts each note while the phases reset, in cycles, from 0 up to 1: its Phase's degrees, a whole
     // turn the start again.
@@ -328,9 +278,9 @@ namespace
 
         for (int i = 0; i < numOperators; ++i)
         {
-            roles.isOn[(size_t) i] = values[(size_t) FmSynth::getParameterIndex (i, Field::on)] > 0.5f;
+            roles.isOn[(size_t) i] = isOn (values, FmSynth::getParameterIndex (i, Field::on));
             roles.carries[(size_t) i] = ((shape.carriers >> i) & 1) != 0;
-            roles.shapes[(size_t) i] = choiceOf<FmSynth::Wave> (values[(size_t) FmSynth::getParameterIndex (i, Field::wave)]);
+            roles.shapes[(size_t) i] = choice<FmSynth::Wave> (values, FmSynth::getParameterIndex (i, Field::wave), (int) std::size (waves));
             roles.numCarriers += roles.carries[(size_t) i] ? 1 : 0;
         }
 
@@ -609,7 +559,7 @@ void FmSynth::beginNote (Voice& voice, int note, float velocityValue, std::span<
 
     // Two lanes while it is spread, for the note's whole life; in each, every operator from its own place in its wave (the
     // wave's start, unless its Phase says otherwise), unless the phases run free.
-    const auto resets = choiceOf<Phase> (values[phase]) == Phase::reset;
+    const auto resets = choice<Phase> (values, phase) == Phase::reset;
     voice.numLanes = values[spread] > 0.0f ? maxLanes : 1;
 
     for (auto& lane : voice.lanes)
@@ -671,7 +621,7 @@ void FmSynth::startNote (int note, float velocityValue, std::span<const float> v
     const auto slideFrom = [&] (float pitch)
     { return glidesIn ? std::abs ((float) note - pitch) / (float) std::max (1.0, seconds * sampleRate) : 0.0f; };
 
-    if (choiceOf<int> (values[voiceMode]) == 1)
+    if (choice<int> (values, voiceMode) == 1)
     {
         // Mono: the key goes on top of those held; with one held already, the voice glides to it without starting again.
         auto kept = 0;
@@ -724,7 +674,7 @@ void FmSynth::startNote (int note, float velocityValue, std::span<const float> v
 
 void FmSynth::stopNote (int note, std::span<const float> values)
 {
-    if (choiceOf<int> (values[voiceMode]) == 1)
+    if (choice<int> (values, voiceMode) == 1)
     {
         auto kept = 0;
 
@@ -858,18 +808,18 @@ double FmSynth::getFilterMagnitude (std::span<const float> values, double cutoff
 
 void FmSynth::render (float* left, float* right, int numSamples, std::span<const float> values, bool playing, std::int64_t songSample)
 {
-    const auto algorithmIndex = choiceOf<int> (values[algorithm]);
+    const auto algorithmIndex = choice<int> (values, algorithm);
     const auto& shape = getAlgorithm (algorithmIndex);
     const auto filterMode = dsp::toFilterMode (values[filterType]);
     const auto steep = dsp::isSteep (values[filterSlope]);
     const auto q = dsp::getResonanceQ (values[resonance]);
     const auto outputGain = dsp::decibelsToGain (values[outputLevel]);
-    const auto lfoAim = choiceOf<LfoTarget> (values[lfoTarget]);
-    const auto depth = values[lfoOn] > 0.5f ? std::clamp (values[lfoDepth] + modWheel, 0.0f, 1.0f) : 0.0f;
-    const auto filtered = values[filterOn] > 0.5f;
+    const auto lfoAim = choice<LfoTarget> (values, lfoTarget);
+    const auto depth = isOn (values, lfoOn) ? std::clamp (values[lfoDepth] + modWheel, 0.0f, 1.0f) : 0.0f;
+    const auto filtered = isOn (values, filterOn);
     const auto envelopeAmount = values[filterEnvelope];
     const auto velocityRange = values[filterVelocity] * dsp::filterVelocityRange;
-    const auto lfoWave = choiceOf<dsp::LfoShape> (values[lfoShape]);
+    const auto lfoWave = choice<dsp::LfoShape> (values, lfoShape);
     const auto glideSamples = (double) values[glide] * 0.001 * sampleRate;
     const auto bent = bend * values[bendRange];
     const auto nyquistLimit = 0.45 * sampleRate;
@@ -939,8 +889,9 @@ void FmSynth::render (float* left, float* right, int numSamples, std::span<const
                     levels.depth =
                         roles.carries[(size_t) i] ? levels.gain : levels.noteGain * getModulationIndex (at (Field::level)) * timbreNow;
                     levels.feedback = std::clamp (at (Field::feedback) * timbreNow, -1.0f, 1.0f) * strongestFeedback;
-                    const auto tuned = at (Field::fixed) > 0.5f ? (double) at (Field::frequency)
-                                                                : noteFrequency * (double) (at (Field::ratio) + at (Field::fine));
+                    const auto tuned = isOn (values, getParameterIndex (i, Field::fixed))
+                                           ? (double) at (Field::frequency)
+                                           : noteFrequency * (double) (at (Field::ratio) + at (Field::fine));
 
                     for (int l = 0; l < voice.numLanes; ++l)
                     {
@@ -1088,7 +1039,7 @@ void FmSynth::process (const ProcessContext& block)
     songPlaying = block.isPlaying;
 
     // A switch between poly and mono lets go of every note, so that none is left hanging.
-    const auto modeNow = choiceOf<int> (values[voiceMode]);
+    const auto modeNow = choice<int> (values, voiceMode);
 
     if (modeNow != shownMode)
     {
@@ -1146,7 +1097,7 @@ void FmSynth::process (const ProcessContext& block)
         shown.envelopes[o].set (newest != nullptr ? newest->envelopes[o].getLevel() : 0.0f);
 
     shown.filterEnvelope.set (newest != nullptr ? newest->filterEnvelope.getLevel() : 0.0f);
-    shown.cutoff.set (newest != nullptr && newest->filterIsSet && values[filterOn] > 0.5f ? (float) newest->filterSettings.frequency
+    shown.cutoff.set (newest != nullptr && newest->filterIsSet && isOn (values, filterOn) ? (float) newest->filterSettings.frequency
                                                                                           : 0.0f);
     shown.lfoPhase.set (lfo.getPhase());
 }
@@ -1156,9 +1107,9 @@ void FmSynth::draw (std::span<const float> values, std::span<const float, numOpe
     // A note at middle C as render() plays it, at drawnPerCycle samples a cycle of its pitch rather than at twice the sample
     // rate, each operator's envelope held where given, and each from its own place in its wave while the phases reset; two
     // cycles first, so that what is fed back settles (an operator at a whole or a half ratio is back at its place by then).
-    const auto& shape = getAlgorithm (choiceOf<int> (values[algorithm]));
+    const auto& shape = getAlgorithm (choice<int> (values, algorithm, numAlgorithms));
     const auto roles = getRoles (shape, values);
-    const auto resets = choiceOf<Phase> (values[phase]) == Phase::reset;
+    const auto resets = choice<Phase> (values, phase, (int) std::size (phases)) == Phase::reset;
     const auto noteFrequency = dsp::noteToFrequency (60.0);
     const auto rate = noteFrequency * (double) drawnPerCycle;
     constexpr double limit = 0.45; // the highest an operator plays, as a part of the rate
@@ -1175,8 +1126,9 @@ void FmSynth::draw (std::span<const float> values, std::span<const float, numOpe
         level.gain = getCarrierGain (at (Field::level));
         level.depth = roles.carries[(size_t) i] ? level.gain : getModulationIndex (at (Field::level)) * values[timbre];
         level.feedback = std::clamp (at (Field::feedback) * values[timbre], -1.0f, 1.0f) * strongestFeedback;
-        const auto tuned =
-            at (Field::fixed) > 0.5f ? (double) at (Field::frequency) : noteFrequency * (double) (at (Field::ratio) + at (Field::fine));
+        const auto tuned = isOn (values, getParameterIndex (i, Field::fixed))
+                               ? (double) at (Field::frequency)
+                               : noteFrequency * (double) (at (Field::ratio) + at (Field::fine));
         const auto increment = std::max (0.0, tuned * std::exp2 ((double) at (Field::detune) / 1200.0)) / rate;
         auto& op = ops[(size_t) i];
         op.phase = resets ? getStartPhase (values, i) : 0.0f;

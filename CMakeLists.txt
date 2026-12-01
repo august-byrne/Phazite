@@ -133,12 +133,14 @@ target_sources(phazite_core PRIVATE
     src/devices/core/LevelTrail.h
     src/devices/core/LiveValue.h
     src/devices/core/MeterValue.h
+    src/devices/core/ParameterTable.h
     src/devices/core/ParameterTexts.h
     src/devices/core/Processor.h
     src/devices/core/Retiring.h
     src/devices/core/SampleTap.h
     src/devices/core/Spectrum.cpp
     src/devices/core/Spectrum.h
+    src/devices/core/Values.h
     src/devices/delay/Delay.cpp
     src/devices/delay/Delay.h
     src/devices/drums/DrumMachines.cpp

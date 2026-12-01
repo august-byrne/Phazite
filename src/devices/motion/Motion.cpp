@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Motion.h"
 #include "SafeBass.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Crossover.h"
 #include "devices/dsp/NoteValues.h"
 
@@ -23,67 +25,77 @@ namespace
     static_assert (std::size (voiceCounts) == (size_t) Chorus::mostVoices);
 
     // The IDs are saved in projects. The defaults are the chorus's, so that a new Motion plays what a new Chorus played.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "mode", .name = "Mode", .maximum = 2.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = modes },
-        { .id = "delay",
-          .name = "Delay",
-          .minimum = 0.2f,
-          .maximum = 25.0f,
-          .defaultValue = 3.5f,
-          .unit = Unit::milliseconds,
-          .midpoint = 4.0f },
-        { .id = "frequency",
-          .name = "Frequency",
-          .minimum = 50.0f,
-          .maximum = 10000.0f,
-          .defaultValue = 800.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "depth", .name = "Depth", .defaultValue = 0.5f, .unit = Unit::percent },
-        { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "division",
-          .name = "Division",
-          .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
-          .defaultValue = dsp::barNoteValue,
-          .unit = Unit::choice,
-          .choices = dsp::noteValueNames },
-        { .id = "rate",
-          .name = "Rate",
-          .minimum = 0.05f,
-          .maximum = 20.0f,
-          .defaultValue = 0.5f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = shapes },
-        { .id = "feedback", .name = "Feedback", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "notches", .name = "Notches", .maximum = 5.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = notchCounts },
-        { .id = "spacing", .name = "Spacing", .defaultValue = 0.5f, .unit = Unit::percent },
-        { .id = "highCut",
-          .name = "High Cut",
-          .minimum = 1000.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 20000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "voices",
-          .name = "Voices",
-          .maximum = (float) Chorus::mostVoices - 1.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::choice,
-          .choices = voiceCounts },
-        { .id = "voicePhase", .name = "Voice Phase", .defaultValue = 1.0f, .unit = Unit::percent },
-        { .id = "spread", .name = "Spread", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "shimmer", .name = "Shimmer", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "stereo", .name = "Stereo", .defaultValue = 1.0f, .unit = Unit::percent },
-        { .id = "safeBass",
-          .name = "Safe Bass",
-          .minimum = 20.0f,
-          .maximum = 1000.0f,
-          .defaultValue = 20.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 0.5f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<Motion::numParameters> ({
+        { Motion::mode, { .id = "mode", .name = "Mode", .maximum = 2.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = modes } },
+        { Motion::delay,
+          { .id = "delay",
+            .name = "Delay",
+            .minimum = 0.2f,
+            .maximum = 25.0f,
+            .defaultValue = 3.5f,
+            .unit = Unit::milliseconds,
+            .midpoint = 4.0f } },
+        { Motion::frequency,
+          { .id = "frequency",
+            .name = "Frequency",
+            .minimum = 50.0f,
+            .maximum = 10000.0f,
+            .defaultValue = 800.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Motion::depth, { .id = "depth", .name = "Depth", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Motion::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Motion::division,
+          { .id = "division",
+            .name = "Division",
+            .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
+            .defaultValue = dsp::barNoteValue,
+            .unit = Unit::choice,
+            .choices = dsp::noteValueNames } },
+        { Motion::rate,
+          { .id = "rate",
+            .name = "Rate",
+            .minimum = 0.05f,
+            .maximum = 20.0f,
+            .defaultValue = 0.5f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Motion::shape,
+          { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = shapes } },
+        { Motion::feedback,
+          { .id = "feedback", .name = "Feedback", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Motion::notches,
+          { .id = "notches", .name = "Notches", .maximum = 5.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = notchCounts } },
+        { Motion::spacing, { .id = "spacing", .name = "Spacing", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Motion::highCut,
+          { .id = "highCut",
+            .name = "High Cut",
+            .minimum = 1000.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 20000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Motion::voices,
+          { .id = "voices",
+            .name = "Voices",
+            .maximum = (float) Chorus::mostVoices - 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = voiceCounts } },
+        { Motion::voicePhase, { .id = "voicePhase", .name = "Voice Phase", .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Motion::spread, { .id = "spread", .name = "Spread", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Motion::shimmer, { .id = "shimmer", .name = "Shimmer", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Motion::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Motion::safeBass,
+          { .id = "safeBass",
+            .name = "Safe Bass",
+            .minimum = 20.0f,
+            .maximum = 1000.0f,
+            .defaultValue = 20.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Motion::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 0.5f, .unit = Unit::percent } },
+    });
 
     constexpr double fadeSeconds = 0.01; // a mode fading out, then the next in
     constexpr int leastCapacity = 512;   // as its runner's stretches (engine/nodes/DeviceRunner.cpp)
@@ -115,20 +127,12 @@ const DeviceInfo Motion::info { .typeID = typeID, .name = "Motion", .kind = Devi
 
 Motion::Mode Motion::getMode (std::span<const float> values)
 {
-    switch (std::clamp ((int) std::lround (values[mode]), 0, 2))
-    {
-        case 1:
-            return Mode::flanger;
-        case 2:
-            return Mode::phaser;
-        default:
-            return Mode::chorus;
-    }
+    return choice<Mode> (values, mode, (int) Mode::phaser + 1);
 }
 
-std::array<float, Chorus::mix + 1> Motion::getChorusValues (std::span<const float> values)
+std::array<float, Chorus::numParameters> Motion::getChorusValues (std::span<const float> values)
 {
-    std::array<float, Chorus::mix + 1> engine {};
+    std::array<float, Chorus::numParameters> engine {};
     engine[Chorus::voices] = values[voices];
     engine[Chorus::delay] = values[delay];
     engine[Chorus::depth] = values[depth];
@@ -147,9 +151,9 @@ std::array<float, Chorus::mix + 1> Motion::getChorusValues (std::span<const floa
     return engine;
 }
 
-std::array<float, Flanger::mix + 1> Motion::getFlangerValues (std::span<const float> values)
+std::array<float, Flanger::numParameters> Motion::getFlangerValues (std::span<const float> values)
 {
-    std::array<float, Flanger::mix + 1> engine {};
+    std::array<float, Flanger::numParameters> engine {};
     engine[Flanger::delay] = values[delay];
     engine[Flanger::depth] = values[depth];
     engine[Flanger::sync] = values[sync];
@@ -163,9 +167,9 @@ std::array<float, Flanger::mix + 1> Motion::getFlangerValues (std::span<const fl
     return engine;
 }
 
-std::array<float, Phaser::mix + 1> Motion::getPhaserValues (std::span<const float> values)
+std::array<float, Phaser::numParameters> Motion::getPhaserValues (std::span<const float> values)
 {
-    std::array<float, Phaser::mix + 1> engine {};
+    std::array<float, Phaser::numParameters> engine {};
     engine[Phaser::notches] = values[notches];
     engine[Phaser::frequency] = values[frequency];
     engine[Phaser::depth] = values[depth];

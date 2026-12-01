@@ -77,6 +77,7 @@ public:
 
     static constexpr int fieldsPerPad = 26;
     static constexpr int outputParameter = numPads * fieldsPerPad;
+    static constexpr int numParameters = outputParameter + 1;
     static constexpr int getParameterIndex (int pad, Field field) noexcept { return pad * fieldsPerPad + (int) field; }
 
     enum class Mode

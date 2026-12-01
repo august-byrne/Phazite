@@ -107,7 +107,7 @@ juce::AudioBuffer<float> makeStartupSound (double sampleRate)
     // apart at any rate, as they do at 48 kHz, where the sound was tuned: an echo between samples comes back a little duller
     // on every pass.
     juce::AudioBuffer<float> echoes (sound);
-    std::array<float, devices::Delay::mix + 1> echo {};
+    std::array<float, devices::Delay::numParameters> echo {};
     echo[devices::Delay::sync] = 0.0f;
     echo[devices::Delay::time] = (float) (std::round (echoMilliseconds * 0.001 * sampleRate) / sampleRate * 1000.0);
     echo[devices::Delay::link] = 1.0f;

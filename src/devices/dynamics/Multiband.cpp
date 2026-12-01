@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Multiband.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -54,89 +56,120 @@ namespace
         return { .id = id, .name = name, .maximum = 1.0f, .unit = Unit::toggle };
     }
 
-    // A point of a band's curve, from its band's prefix: at first the curve is a limiter at 0 dB, as Maximus's default is: up
-    // the diagonal to 0 dB (curves::axisForDecibels (0.0f)), then level to the end.
+    // A point of a band's curve, at its place among the band's fields (Multiband::BandField), from its band's prefix: at
+    // first the curve is a limiter at 0 dB, as Maximus's default is: up the diagonal to 0 dB (curves::axisForDecibels (0.0f)),
+    // then level to the end.
     constexpr float zeroDecibels = -curves::bottomDecibels / (curves::topDecibels - curves::bottomDecibels);
 #define PHAZITE_MULTIBAND_POINT(band, Band, n, x, y)                                                                                       \
-    { .id = band "Point" #n "X", .name = Band " Point " #n " X", .defaultValue = x, .unit = Unit::percent },                               \
-        { .id = band "Point" #n "Y", .name = Band " Point " #n " Y", .defaultValue = y, .unit = Unit::percent },                           \
-        makeBipolar (band "Point" #n "Tension", Band " Point " #n " Tension"),                                                             \
-        makeChoice (band "Point" #n "Type", Band " Point " #n " Type", curves::pointTypeNames, 0.0f)
+    { curves::getPointPlace (Multiband::points, n - 1, curves::pointX),                                                                    \
+      { .id = band "Point" #n "X", .name = Band " Point " #n " X", .defaultValue = x, .unit = Unit::percent } },                           \
+        { curves::getPointPlace (Multiband::points, n - 1, curves::pointY),                                                                \
+          { .id = band "Point" #n "Y", .name = Band " Point " #n " Y", .defaultValue = y, .unit = Unit::percent } },                       \
+        { curves::getPointPlace (Multiband::points, n - 1, curves::pointTension),                                                          \
+          makeBipolar (band "Point" #n "Tension", Band " Point " #n " Tension") },                                                         \
+    {                                                                                                                                      \
+        curves::getPointPlace (Multiband::points, n - 1, curves::pointType),                                                               \
+            makeChoice (band "Point" #n "Type", Band " Point " #n " Type", curves::pointTypeNames, 0.0f)                                   \
+    }
 
-    // A band's parameters, in the order of Multiband::BandField. The master looks ahead by its attack, so it starts quicker.
+    // A band's parameters, each at its place among the band's fields (Multiband::BandField). The master looks ahead by its
+    // attack, so it starts quicker.
 #define PHAZITE_MULTIBAND_BAND(band, Band, attackDefault)                                                                                  \
-    makeChoice (band "Mode", Band " Mode", modes, 0.0f), makeBipolar (band "Stereo", Band " Stereo"),                                      \
-        makeDecibels (band "Pre", Band " Pre", -24.0f, 24.0f), makeDecibels (band "Post", Band " Post", -24.0f, 24.0f),                    \
-        makeTime (band "Attack", Band " Attack", 500.0f, attackDefault, 20.0f),                                                            \
-        makeTime (band "Release", Band " Release", 2000.0f, 0.0f, 200.0f),                                                                 \
-        makeTime (band "Release2", Band " Release 2", 2000.0f, 100.0f, 200.0f),                                                            \
-        makeTime (band "Sustain", Band " Sustain", 1000.0f, 20.0f, 100.0f), makeChoice (band "Curve", Band " Curve", curveShapes, 1.0f),   \
-        makeChoice (band "ReleaseCurve", Band " Release Curve", curveShapes, 2.0f),                                                        \
-        makeChoice (band "Detection", Band " Detection", detections, 0.0f), makeBipolar (band "Saturation", Band " Saturation"),           \
-        makeDecibels (band "Ceiling", Band " Ceiling", -24.0f, 6.0f), makeToggle (band "Key", Band " Sidechain"),                          \
-        { .id = band "Points", .name = Band " Points", .minimum = 2.0f, .maximum = 8.0f, .defaultValue = 3.0f },                           \
-        PHAZITE_MULTIBAND_POINT (band, Band, 1, 0.0f, 0.0f), PHAZITE_MULTIBAND_POINT (band, Band, 2, zeroDecibels, zeroDecibels),          \
-        PHAZITE_MULTIBAND_POINT (band, Band, 3, 1.0f, zeroDecibels), PHAZITE_MULTIBAND_POINT (band, Band, 4, 1.0f, zeroDecibels),          \
-        PHAZITE_MULTIBAND_POINT (band, Band, 5, 1.0f, zeroDecibels), PHAZITE_MULTIBAND_POINT (band, Band, 6, 1.0f, zeroDecibels),          \
-        PHAZITE_MULTIBAND_POINT (band, Band, 7, 1.0f, zeroDecibels), PHAZITE_MULTIBAND_POINT (band, Band, 8, 1.0f, zeroDecibels)
+    { { Multiband::mode, makeChoice (band "Mode", Band " Mode", modes, 0.0f) },                                                            \
+      { Multiband::stereo, makeBipolar (band "Stereo", Band " Stereo") },                                                                  \
+      { Multiband::pre, makeDecibels (band "Pre", Band " Pre", -24.0f, 24.0f) },                                                           \
+      { Multiband::post, makeDecibels (band "Post", Band " Post", -24.0f, 24.0f) },                                                        \
+      { Multiband::attack, makeTime (band "Attack", Band " Attack", 500.0f, attackDefault, 20.0f) },                                       \
+      { Multiband::release, makeTime (band "Release", Band " Release", 2000.0f, 0.0f, 200.0f) },                                           \
+      { Multiband::release2, makeTime (band "Release2", Band " Release 2", 2000.0f, 100.0f, 200.0f) },                                     \
+      { Multiband::sustain, makeTime (band "Sustain", Band " Sustain", 1000.0f, 20.0f, 100.0f) },                                          \
+      { Multiband::curve, makeChoice (band "Curve", Band " Curve", curveShapes, 1.0f) },                                                   \
+      { Multiband::releaseCurve, makeChoice (band "ReleaseCurve", Band " Release Curve", curveShapes, 2.0f) },                             \
+      { Multiband::detection, makeChoice (band "Detection", Band " Detection", detections, 0.0f) },                                        \
+      { Multiband::saturation, makeBipolar (band "Saturation", Band " Saturation") },                                                      \
+      { Multiband::ceiling, makeDecibels (band "Ceiling", Band " Ceiling", -24.0f, 6.0f) },                                                \
+      { Multiband::key, makeToggle (band "Key", Band " Sidechain") },                                                                      \
+      { Multiband::points, { .id = band "Points", .name = Band " Points", .minimum = 2.0f, .maximum = 8.0f, .defaultValue = 3.0f } },      \
+      PHAZITE_MULTIBAND_POINT (band, Band, 1, 0.0f, 0.0f),                                                                                 \
+      PHAZITE_MULTIBAND_POINT (band, Band, 2, zeroDecibels, zeroDecibels),                                                                 \
+      PHAZITE_MULTIBAND_POINT (band, Band, 3, 1.0f, zeroDecibels),                                                                         \
+      PHAZITE_MULTIBAND_POINT (band, Band, 4, 1.0f, zeroDecibels),                                                                         \
+      PHAZITE_MULTIBAND_POINT (band, Band, 5, 1.0f, zeroDecibels),                                                                         \
+      PHAZITE_MULTIBAND_POINT (band, Band, 6, 1.0f, zeroDecibels),                                                                         \
+      PHAZITE_MULTIBAND_POINT (band, Band, 7, 1.0f, zeroDecibels),                                                                         \
+      PHAZITE_MULTIBAND_POINT (band, Band, 8, 1.0f, zeroDecibels) }
 
-    // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "lowCut",
-          .name = "Low Cut",
-          .minimum = 10.0f,
-          .maximum = 500.0f,
-          .defaultValue = 20.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "lowFrequency",
-          .name = "Low Frequency",
-          .minimum = 20.0f,
-          .maximum = 2000.0f,
-          .defaultValue = 120.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "highFrequency",
-          .name = "High Frequency",
-          .minimum = 500.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 5000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        makeChoice ("lowSlope", "Low Slope", slopes, 1.0f),
-        makeChoice ("highSlope", "High Slope", slopes, 1.0f),
-        { .id = "lmhDelay", .name = "LMH Delay", .maximum = 5.0f, .defaultValue = 2.0f, .unit = Unit::milliseconds },
-        { .id = "lmhMix", .name = "LMH Mix", .defaultValue = 1.0f, .unit = Unit::percent },
-        makeToggle ("midDrivesMaster", "Mid Drives Master"),
-        makeToggle ("lowSolo", "Low Solo"),
-        makeToggle ("midSolo", "Mid Solo"),
-        makeToggle ("highSolo", "High Solo"),
-        { .id = "keyLowCut",
-          .name = "Sidechain Low Cut",
-          .minimum = 20.0f,
-          .maximum = 500.0f,
-          .defaultValue = 20.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "keyHighCut",
-          .name = "Sidechain High Cut",
-          .minimum = 100.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 20000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        PHAZITE_MULTIBAND_BAND ("low", "Low", 10.0f),
-        PHAZITE_MULTIBAND_BAND ("mid", "Mid", 10.0f),
-        PHAZITE_MULTIBAND_BAND ("high", "High", 10.0f),
-        PHAZITE_MULTIBAND_BAND ("master", "Master", 2.0f),
-    };
+    // The global parameters, then each band's from where it starts. The IDs are saved in projects.
+    consteval auto makeParameters()
+    {
+        ParameterTable<Multiband::numParameters> table;
+        table.set<Multiband::Global> ({
+            { Multiband::lowCut,
+              { .id = "lowCut",
+                .name = "Low Cut",
+                .minimum = 10.0f,
+                .maximum = 500.0f,
+                .defaultValue = 20.0f,
+                .unit = Unit::hertz,
+                .scale = Scale::logarithmic } },
+            { Multiband::lowFrequency,
+              { .id = "lowFrequency",
+                .name = "Low Frequency",
+                .minimum = 20.0f,
+                .maximum = 2000.0f,
+                .defaultValue = 120.0f,
+                .unit = Unit::hertz,
+                .scale = Scale::logarithmic } },
+            { Multiband::highFrequency,
+              { .id = "highFrequency",
+                .name = "High Frequency",
+                .minimum = 500.0f,
+                .maximum = 20000.0f,
+                .defaultValue = 5000.0f,
+                .unit = Unit::hertz,
+                .scale = Scale::logarithmic } },
+            { Multiband::lowSlope, makeChoice ("lowSlope", "Low Slope", slopes, 1.0f) },
+            { Multiband::highSlope, makeChoice ("highSlope", "High Slope", slopes, 1.0f) },
+            { Multiband::lmhDelay,
+              { .id = "lmhDelay", .name = "LMH Delay", .maximum = 5.0f, .defaultValue = 2.0f, .unit = Unit::milliseconds } },
+            { Multiband::lmhMix, { .id = "lmhMix", .name = "LMH Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+            { Multiband::midDrivesMaster, makeToggle ("midDrivesMaster", "Mid Drives Master") },
+            { Multiband::lowSolo, makeToggle ("lowSolo", "Low Solo") },
+            { Multiband::midSolo, makeToggle ("midSolo", "Mid Solo") },
+            { Multiband::highSolo, makeToggle ("highSolo", "High Solo") },
+            { Multiband::keyLowCut,
+              { .id = "keyLowCut",
+                .name = "Sidechain Low Cut",
+                .minimum = 20.0f,
+                .maximum = 500.0f,
+                .defaultValue = 20.0f,
+                .unit = Unit::hertz,
+                .scale = Scale::logarithmic } },
+            { Multiband::keyHighCut,
+              { .id = "keyHighCut",
+                .name = "Sidechain High Cut",
+                .minimum = 100.0f,
+                .maximum = 20000.0f,
+                .defaultValue = 20000.0f,
+                .unit = Unit::hertz,
+                .scale = Scale::logarithmic } },
+        });
+
+        const auto bandStart = [] (Multiband::Band band) { return Multiband::getBandParameter (band, Multiband::mode); };
+        table.set<Multiband::BandField> (PHAZITE_MULTIBAND_BAND ("low", "Low", 10.0f), bandStart (Multiband::low));
+        table.set<Multiband::BandField> (PHAZITE_MULTIBAND_BAND ("mid", "Mid", 10.0f), bandStart (Multiband::mid));
+        table.set<Multiband::BandField> (PHAZITE_MULTIBAND_BAND ("high", "High", 10.0f), bandStart (Multiband::high));
+        table.set<Multiband::BandField> (PHAZITE_MULTIBAND_BAND ("master", "Master", 2.0f), bandStart (Multiband::master));
+        return table.make();
+    }
 
 #undef PHAZITE_MULTIBAND_BAND
 #undef PHAZITE_MULTIBAND_POINT
 
-    static_assert (std::size (parameters) == (size_t) Multiband::getBandParameter (Multiband::numBands, Multiband::mode));
+    constexpr auto parameters = makeParameters();
+
     static_assert (Multiband::getPointParameter (Multiband::master, curves::maxPoints - 1, curves::pointType) + 1
-                   == (int) std::size (parameters));
+                   == Multiband::numParameters);
     static_assert (Multiband::getSoloParameter (Multiband::high) == Multiband::highSolo);
 
     constexpr double gainSeconds = 0.02;              // how long a change of a band's pre or post gain takes, about
@@ -145,11 +178,6 @@ namespace
     constexpr double saturationFadeSeconds = 0.00145; // between a plain delay and the saturations, either way: 64 samples at 44.1 kHz
     constexpr int saturationWarmUp = 256;             // samples the saturations play, from silence, before they are faded in (as the
                                                       // compressor's drive: what their filters start with has rung out by then)
-
-    int roundToChoice (float value, int count) noexcept
-    {
-        return juce::jlimit (0, count - 1, (int) std::lround (value));
-    }
 
     // A band's stereo separation, from mono (-1) through as it is (0) to twice as wide (1), through its middle and sides.
     void separate (float& left, float& right, float amount) noexcept
@@ -330,7 +358,7 @@ float Multiband::compress (Compressor& c, std::span<const float> values, int ban
     // The attack: through as many smoothing stages as the curve box says, the attack's time shared among them, so that a
     // higher number starts more roundly. The first release: speeding up from where it began, reaching the gain wanted as its
     // time is up, its curve box how much it speeds up. The second release: on the way up, through the same stages, slowing.
-    const auto stages = roundToChoice (value (curve), 8) + 1;
+    const auto stages = choice<int> (values, getBandParameter (band, curve), 8) + 1;
     const auto attackShare = getCoefficient (value (attack) * 0.001 / stages, sampleRate);
 
     if (wanted < c.ramp)
@@ -355,7 +383,7 @@ float Multiband::compress (Compressor& c, std::span<const float> values, int ban
         }
 
         const auto releaseSamples = value (release) * 0.001f * (float) sampleRate;
-        const auto power = 1.0f + 0.5f * (float) roundToChoice (value (releaseCurve), 8);
+        const auto power = 1.0f + 0.5f * (float) choice<int> (values, getBandParameter (band, releaseCurve), 8);
 
         if (releaseSamples < 1.0f || c.releasedFor >= (int) releaseSamples)
             c.ramp = wanted;
@@ -410,7 +438,7 @@ void Multiband::process (const ProcessContext& block)
 
     const auto global = [&values] (Global g) { return values[(size_t) g]; };
     const auto bandValue = [&values] (int band, BandField field) { return values[(size_t) getBandParameter (band, field)]; };
-    const auto bandMode = [&] (int band) { return (Mode) roundToChoice (bandValue (band, mode), (int) std::size (modes)); };
+    const auto bandMode = [&values] (int band) { return choice<Mode> (values, getBandParameter (band, mode), (int) std::size (modes)); };
 
     for (int band = 0; band < numBands; ++band)
         compressors[(size_t) band].gains.update (getCurve (values, band));
@@ -421,7 +449,7 @@ void Multiband::process (const ProcessContext& block)
     const auto lowSplit = std::min ((double) global (Global::lowFrequency), 0.45 * sampleRate);
     const auto highSplit = juce::jlimit (lowSplit, 0.45 * sampleRate, (double) global (Global::highFrequency));
     const std::array frequencies { lowSplit, highSplit };
-    const std::array steep { roundToChoice (global (lowSlope), 2) == 1, roundToChoice (global (highSlope), 2) == 1 };
+    const std::array steep { choice<int> (values, lowSlope, 2) == 1, choice<int> (values, highSlope, 2) == 1 };
     std::array<std::array<dsp::FilterCoefficients, 2>, 2> lowPass {}, highPass {};
     std::array<dsp::FilterCoefficients, 2> allPass {};
     std::array<float, 2> firstOrder {};
@@ -440,7 +468,7 @@ void Multiband::process (const ProcessContext& block)
     // half, by delaying what their compressors hear less than the sound.
     const auto bandAhead = juce::jlimit (0, lookahead, (int) std::lround (global (lmhDelay) * 0.001 * sampleRate));
     const auto masterAhead = juce::jlimit (0, lookahead, (int) std::lround (bandValue (master, attack) * 0.001 * sampleRate));
-    const auto midDrives = global (midDrivesMaster) > 0.5f;
+    const auto midDrives = isOn (values, midDrivesMaster);
     const auto lmh = global (lmhMix);
 
     std::array<Mode, numBands> bandModes {};
@@ -461,14 +489,14 @@ void Multiband::process (const ProcessContext& block)
         widths[b] = bandValue (band, stereo);
         holdSamples[b] = (int) std::lround (bandValue (band, sustain) * 0.001 * sampleRate);
         rmsShare[b] = getCoefficient (std::max (0.001, bandValue (band, sustain) * 0.001), sampleRate);
-        averages[b] = roundToChoice (bandValue (band, detection), 2) == 1;
+        averages[b] = choice<int> (values, getBandParameter (band, detection), 2) == 1;
         compresses[b] = bandModes[b] == Mode::on && ! (midDrives && (band == low || band == high));
-        hearsKey[b] = bandValue (band, key) > 0.5f;
+        hearsKey[b] = isOn (values, getBandParameter (band, key));
         anyHearsKey = anyHearsKey || hearsKey[b];
 
         if (band != master)
         {
-            solos[b] = values[(size_t) getSoloParameter (band)] > 0.5f;
+            solos[b] = isOn (values, getSoloParameter (band));
             soloed = soloed || (solos[b] && bandModes[b] != Mode::off);
         }
     }

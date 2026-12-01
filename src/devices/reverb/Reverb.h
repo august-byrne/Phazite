@@ -63,7 +63,8 @@ public:
         highCut,
         highCutSlope,
         width,
-        mix // applied by its runner (DeviceInfo.h, mixParameterID)
+        mix, // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
     };
 
     // The Mode's choices, in their order.

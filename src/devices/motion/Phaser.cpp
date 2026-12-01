@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Phaser.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/NoteValues.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -16,50 +18,57 @@ namespace
     constexpr std::string_view shapes[] = { "Sine", "Triangle" };
 
     // Its values, as Motion's map to them (Motion.h), which are what projects save.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "notches", .name = "Notches", .maximum = 5.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = notchCounts },
-        { .id = "frequency",
-          .name = "Frequency",
-          .minimum = 50.0f,
-          .maximum = 10000.0f,
-          .defaultValue = 800.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "depth", .name = "Depth", .defaultValue = 0.6f, .unit = Unit::percent },
-        { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "division",
-          .name = "Division",
-          .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
-          .defaultValue = dsp::barNoteValue,
-          .unit = Unit::choice,
-          .choices = dsp::noteValueNames },
-        { .id = "rate",
-          .name = "Rate",
-          .minimum = 0.05f,
-          .maximum = 20.0f,
-          .defaultValue = 0.5f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = shapes },
-        { .id = "feedback", .name = "Feedback", .minimum = -0.85f, .maximum = 0.85f, .defaultValue = 0.3f, .unit = Unit::percent },
-        { .id = "spacing", .name = "Spacing", .defaultValue = 0.5f, .unit = Unit::percent },
-        { .id = "stereo", .name = "Stereo", .defaultValue = 0.5f, .unit = Unit::percent },
-        { .id = "safeBass",
-          .name = "Safe Bass",
-          .minimum = 20.0f,
-          .maximum = 1000.0f,
-          .defaultValue = 20.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<Phaser::numParameters> ({
+        { Phaser::notches,
+          { .id = "notches", .name = "Notches", .maximum = 5.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = notchCounts } },
+        { Phaser::frequency,
+          { .id = "frequency",
+            .name = "Frequency",
+            .minimum = 50.0f,
+            .maximum = 10000.0f,
+            .defaultValue = 800.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Phaser::depth, { .id = "depth", .name = "Depth", .defaultValue = 0.6f, .unit = Unit::percent } },
+        { Phaser::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Phaser::division,
+          { .id = "division",
+            .name = "Division",
+            .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
+            .defaultValue = dsp::barNoteValue,
+            .unit = Unit::choice,
+            .choices = dsp::noteValueNames } },
+        { Phaser::rate,
+          { .id = "rate",
+            .name = "Rate",
+            .minimum = 0.05f,
+            .maximum = 20.0f,
+            .defaultValue = 0.5f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Phaser::shape,
+          { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = shapes } },
+        { Phaser::feedback,
+          { .id = "feedback", .name = "Feedback", .minimum = -0.85f, .maximum = 0.85f, .defaultValue = 0.3f, .unit = Unit::percent } },
+        { Phaser::spacing, { .id = "spacing", .name = "Spacing", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Phaser::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Phaser::safeBass,
+          { .id = "safeBass",
+            .name = "Safe Bass",
+            .minimum = 20.0f,
+            .maximum = 1000.0f,
+            .defaultValue = 20.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Phaser::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+    });
 
     constexpr float lowestCentre = 20.0f;
     constexpr float sweepOctaves = 2.0f; // each way, at full depth
 
     int getNotches (std::span<const float> values)
     {
-        return std::clamp ((int) std::lround (values[Phaser::notches]) + 1, 1, Phaser::maxNotches);
+        return std::clamp (choice<int> (values, Phaser::notches) + 1, 1, Phaser::maxNotches);
     }
 
     // Each all-pass section's Q: at 50 % spacing a half (two first-order stages alike, the classic), wider apart or closer
@@ -150,12 +159,12 @@ void Phaser::process (const ProcessContext& block)
     const auto numSections = getNotches (values);
     const auto q = getQ (values);
     const auto g = values[feedback];
-    const auto lfoShape = values[shape] > 0.5f ? dsp::SyncedLfo::Shape::triangle : dsp::SyncedLfo::Shape::sine;
+    const auto lfoShape = choice<dsp::SyncedLfo::Shape> (values, shape, (int) std::size (shapes));
     const auto offset = 0.5 * (double) values[stereo]; // up to half a cycle, the sides opposite
     shownFeedback.store (g, std::memory_order_relaxed);
     bassSplit.startBlock (values[safeBass]);
 
-    lfo.startBlock (values[sync] > 0.5f, values[rate], dsp::getNoteLength (values[division]), block.tempo, block.barLength, block.isPlaying,
+    lfo.startBlock (isOn (values, sync), values[rate], dsp::getNoteLength (values[division]), block.tempo, block.barLength, block.isPlaying,
                     block.beat, block.bars);
 
     // Where its notches are as the block starts, for its editor.

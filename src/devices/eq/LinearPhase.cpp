@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LinearPhase.h"
 #include "Equalizer.h"
+#include "devices/core/Values.h"
 
 #include <algorithm>
 #include <cmath>
@@ -59,11 +60,6 @@ namespace
     bool isShelfOrBell (int type)
     {
         return type == (int) BandType::lowShelf || type == (int) BandType::bell || type == (int) BandType::highShelf;
-    }
-
-    int toPlacement (float value)
-    {
-        return std::clamp ((int) std::lround (value), (int) Placement::stereo, (int) Placement::right);
     }
 } // namespace
 
@@ -293,9 +289,9 @@ void LinearPhase::startDesign (const Compared& compared, std::span<const float> 
     {
         auto& band = bands[(size_t) index];
         const auto shape = Equalizer::getBandShape (values, index, sampleRate);
-        const auto type = (int) std::lround (values[(size_t) Equalizer::getParameterIndex (index, Equalizer::type)]);
+        const auto type = choice<int> (values, Equalizer::getParameterIndex (index, Equalizer::type), (int) BandType::highCut + 1);
         const auto gain = values[(size_t) Equalizer::getParameterIndex (index, Equalizer::gain)];
-        band.placement = toPlacement (values[(size_t) Equalizer::getParameterIndex (index, Equalizer::placement)]);
+        band.placement = choice<int> (values, Equalizer::getParameterIndex (index, Equalizer::placement), (int) Placement::right + 1);
         band.numSections = shape.numSections;
         band.sections = shape.sections;
         band.played = shape.numSections > 0 && ! (isShelfOrBell (type) && std::abs (gain) < 0.001f);

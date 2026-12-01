@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "FilterEffect.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -16,42 +18,47 @@ namespace
     constexpr std::string_view qualities[] = { "2x", "4x", "8x" };
 
     // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "filterType",
-          .name = "Type",
-          .maximum = (float) std::size (dsp::filterModeNames) - 1.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::choice,
-          .choices = dsp::filterModeNames },
-        { .id = "cutoff",
-          .name = "Cutoff",
-          .minimum = lowestCutoff,
-          .maximum = highestCutoff,
-          .defaultValue = highestCutoff,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "resonance", .name = "Resonance", .defaultValue = 0.1f, .unit = Unit::percent },
-        { .id = "filterSlope",
-          .name = "Slope",
-          .maximum = 1.0f,
-          .defaultValue = 1.0f,
-          .unit = Unit::choice,
-          .choices = dsp::filterSlopeNames },
-        { .id = "character",
-          .name = "Character",
-          .maximum = (float) std::size (characters) - 1.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::choice,
-          .choices = characters },
-        { .id = "drive", .name = "Drive", .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels },
-        { .id = "quality",
-          .name = "Quality",
-          .maximum = (float) std::size (qualities) - 1.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::choice,
-          .choices = qualities },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<FilterEffect::numParameters> ({
+        { FilterEffect::filterType,
+          { .id = "filterType",
+            .name = "Type",
+            .maximum = (float) std::size (dsp::filterModeNames) - 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = dsp::filterModeNames } },
+        { FilterEffect::cutoff,
+          { .id = "cutoff",
+            .name = "Cutoff",
+            .minimum = lowestCutoff,
+            .maximum = highestCutoff,
+            .defaultValue = highestCutoff,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { FilterEffect::resonance, { .id = "resonance", .name = "Resonance", .defaultValue = 0.1f, .unit = Unit::percent } },
+        { FilterEffect::filterSlope,
+          { .id = "filterSlope",
+            .name = "Slope",
+            .maximum = 1.0f,
+            .defaultValue = 1.0f,
+            .unit = Unit::choice,
+            .choices = dsp::filterSlopeNames } },
+        { FilterEffect::character,
+          { .id = "character",
+            .name = "Character",
+            .maximum = (float) std::size (characters) - 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = characters } },
+        { FilterEffect::drive, { .id = "drive", .name = "Drive", .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+        { FilterEffect::quality,
+          { .id = "quality",
+            .name = "Quality",
+            .maximum = (float) std::size (qualities) - 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = qualities } },
+        { FilterEffect::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+    });
 
     constexpr double glideSeconds = 0.01; // how long the cutoff takes to follow a change, about
     constexpr double driveSeconds = 0.02;
@@ -90,9 +97,9 @@ namespace
         return (double) lowestCutoff * std::pow (2.0, (double) octavesAbove20);
     }
 
-    int getQualityIndex (float value) noexcept
+    int getQualityIndex (std::span<const float> values) noexcept
     {
-        return juce::jlimit (0, (int) std::size (qualities) - 1, (int) std::lround (value));
+        return choice<int> (values, FilterEffect::quality, (int) std::size (qualities));
     }
 
     bool hasDriven (dsp::FilterMode mode) noexcept
@@ -151,7 +158,8 @@ const DeviceInfo FilterEffect::info { .typeID = typeID, .name = "Filter", .kind 
 
 bool FilterEffect::isDriven (std::span<const float> values) noexcept
 {
-    return values[character] > 0.5f && hasDriven (dsp::toFilterMode (values[filterType]));
+    return choice<Character> (values, character, (int) Character::driven + 1) == Character::driven
+           && hasDriven (dsp::toFilterMode (values[filterType]));
 }
 
 double FilterEffect::getMagnitude (std::span<const float> values, double frequency, double sampleRate)
@@ -167,7 +175,7 @@ std::optional<std::complex<double>> FilterEffect::getResponse (std::span<const f
     // Driven: the loop at its rate, the sound in it times the drive's gain and the square root of that given back after it.
     if (isDriven (values))
     {
-        const auto rate = sampleRate * (2 << getQualityIndex (values[quality]));
+        const auto rate = sampleRate * (2 << getQualityIndex (values));
         const auto gain = std::sqrt ((double) dsp::decibelsToGain (values[drive]));
         return gain * dsp::getResponse (dsp::makeDriven (makeSettings (values, values[cutoff]), rate), frequency, rate);
     }
@@ -328,7 +336,7 @@ void FilterEffect::process (const ProcessContext& block)
         isFirstBlock = false;
         octaves = toOctaves (values[cutoff]);
         const auto targetDrive = dsp::decibelsToGain (values[drive]);
-        active = getQualityIndex (values[quality]) + (isDriven (values) ? numQualities : 0);
+        active = getQualityIndex (values) + (isDriven (values) ? numQualities : 0);
         auto& path = paths[(size_t) (active % numQualities)];
         path.clean.driveGain = targetDrive;
         path.driven.driveGain = targetDrive;
@@ -534,7 +542,7 @@ int FilterEffect::play (const ProcessContext& block, int start, int most, bool u
     const auto& values = block.parameters;
     const auto numChannels = std::min (block.numChannels, 2);
     const auto targetDrive = dsp::decibelsToGain (values[drive]);
-    const auto wanted = getQualityIndex (values[quality]) + (isDriven (values) ? numQualities : 0);
+    const auto wanted = getQualityIndex (values) + (isDriven (values) ? numQualities : 0);
 
     // Another Character or Quality: it starts beside the way playing, unheard, and the sound fades to it; another change
     // meanwhile waits for the fade's end.

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Age.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -15,70 +17,79 @@ namespace
     constexpr std::string_view media[] = { "Record", "Tape" };
 
     // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "medium", .name = "Medium", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = media },
-        { .id = "wobble", .name = "Wobble", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "wow", .name = "Wow", .maximum = 25.0f, .defaultValue = 4.0f, .unit = Unit::cents, .midpoint = 6.0f },
-        { .id = "wowRate",
-          .name = "Wow Rate",
-          .minimum = 0.25f,
-          .maximum = 4.0f,
-          .defaultValue = 0.5555556f, // 33 1/3 rpm
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "flutter", .name = "Flutter", .maximum = 10.0f, .defaultValue = 0.0f, .unit = Unit::cents, .midpoint = 2.5f },
-        { .id = "noise", .name = "Noise", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "hiss",
-          .name = "Hiss",
-          .minimum = -96.0f,
-          .maximum = -30.0f,
-          .defaultValue = -64.0f,
-          .unit = Unit::decibels,
-          .midpoint = -60.0f },
-        { .id = "crackle",
-          .name = "Crackle",
-          .minimum = -96.0f,
-          .maximum = -6.0f,
-          .defaultValue = -30.0f,
-          .unit = Unit::decibels,
-          .midpoint = -36.0f },
-        { .id = "density",
-          .name = "Density",
-          .minimum = 0.5f,
-          .maximum = 500.0f,
-          .defaultValue = 5.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "dropouts", .name = "Dropouts", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "drive", .name = "Drive", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "distortion", .name = "Distortion", .defaultValue = 0.15f, .unit = Unit::percent },
-        { .id = "headBump", .name = "Head Bump", .maximum = 6.0f, .defaultValue = 0.0f, .unit = Unit::decibels },
-        { .id = "stereo", .name = "Stereo", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "width", .name = "Width", .defaultValue = 0.9f, .unit = Unit::percent },
-        { .id = "bassMono",
-          .name = "Bass Mono",
-          .minimum = 20.0f,
-          .maximum = 500.0f,
-          .defaultValue = 100.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "band", .name = "Band", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "lowCut",
-          .name = "Low Cut",
-          .minimum = 20.0f,
-          .maximum = 1000.0f,
-          .defaultValue = 30.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "highCut",
-          .name = "High Cut",
-          .minimum = 1000.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 14000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<Age::numParameters> ({
+        { Age::medium,
+          { .id = "medium", .name = "Medium", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = media } },
+        { Age::wobble, { .id = "wobble", .name = "Wobble", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Age::wow, { .id = "wow", .name = "Wow", .maximum = 25.0f, .defaultValue = 4.0f, .unit = Unit::cents, .midpoint = 6.0f } },
+        { Age::wowRate,
+          { .id = "wowRate",
+            .name = "Wow Rate",
+            .minimum = 0.25f,
+            .maximum = 4.0f,
+            .defaultValue = 0.5555556f, // 33 1/3 rpm
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Age::flutter,
+          { .id = "flutter", .name = "Flutter", .maximum = 10.0f, .defaultValue = 0.0f, .unit = Unit::cents, .midpoint = 2.5f } },
+        { Age::noise, { .id = "noise", .name = "Noise", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Age::hiss,
+          { .id = "hiss",
+            .name = "Hiss",
+            .minimum = -96.0f,
+            .maximum = -30.0f,
+            .defaultValue = -64.0f,
+            .unit = Unit::decibels,
+            .midpoint = -60.0f } },
+        { Age::crackle,
+          { .id = "crackle",
+            .name = "Crackle",
+            .minimum = -96.0f,
+            .maximum = -6.0f,
+            .defaultValue = -30.0f,
+            .unit = Unit::decibels,
+            .midpoint = -36.0f } },
+        { Age::density,
+          { .id = "density",
+            .name = "Density",
+            .minimum = 0.5f,
+            .maximum = 500.0f,
+            .defaultValue = 5.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Age::dropouts, { .id = "dropouts", .name = "Dropouts", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Age::drive, { .id = "drive", .name = "Drive", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Age::distortion, { .id = "distortion", .name = "Distortion", .defaultValue = 0.15f, .unit = Unit::percent } },
+        { Age::headBump, { .id = "headBump", .name = "Head Bump", .maximum = 6.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+        { Age::stereo, { .id = "stereo", .name = "Stereo", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Age::width, { .id = "width", .name = "Width", .defaultValue = 0.9f, .unit = Unit::percent } },
+        { Age::bassMono,
+          { .id = "bassMono",
+            .name = "Bass Mono",
+            .minimum = 20.0f,
+            .maximum = 500.0f,
+            .defaultValue = 100.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Age::band, { .id = "band", .name = "Band", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Age::lowCut,
+          { .id = "lowCut",
+            .name = "Low Cut",
+            .minimum = 20.0f,
+            .maximum = 1000.0f,
+            .defaultValue = 30.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Age::highCut,
+          { .id = "highCut",
+            .name = "High Cut",
+            .minimum = 1000.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 14000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Age::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+    });
 
     constexpr double twoPi = juce::MathConstants<double>::twoPi;
     constexpr double butterworthQ = 0.70710678;
@@ -225,12 +236,7 @@ const DeviceInfo Age::info { .typeID = typeID, .name = "Age", .kind = DeviceKind
 
 Age::Medium Age::getMedium (std::span<const float> values) noexcept
 {
-    return values[medium] > 0.5f ? Medium::tape : Medium::record;
-}
-
-bool Age::isOn (std::span<const float> values, Parameter part) noexcept
-{
-    return values[(size_t) part] > 0.5f;
+    return choice<Medium> (values, medium, (int) Medium::tape + 1);
 }
 
 bool Age::isOff (std::span<const float> values, Parameter which)

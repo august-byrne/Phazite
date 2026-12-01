@@ -155,7 +155,8 @@ public:
         bendRange,
         velocity,
         level,
-        quality // a Quality: how many times the device's rate the whole synth plays at
+        quality, // a Quality: how many times the device's rate the whole synth plays at
+        numParameters
     };
 
     // An oscillator's parameters, from osc1On or osc2On; an envelope's from env1Attack; an LFO's from lfo1Shape; a

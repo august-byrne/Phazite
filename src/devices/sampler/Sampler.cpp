@@ -2,6 +2,8 @@
 #include "Sampler.h"
 #include "FactorySamples.h"
 #include "devices/core/Clock.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 #include "devices/dsp/NoteValues.h"
 
@@ -65,116 +67,124 @@ namespace
         return { .id = id, .name = name, .minimum = -1.0f, .maximum = 1.0f, .defaultValue = defaultValue, .unit = Unit::percent };
     }
 
-    // In the order of Sampler::Parameter. The IDs are saved in projects. The filter's envelope takes the
+    // Each at its place in Sampler::Parameter. The IDs are saved in projects. The filter's envelope takes the
     // synths' values (the Synth's Envelope 2, the FM synth's filter envelope) and the LFO the FM synth's, so each is heard at
     // once as it is switched on.
-    constexpr ParameterInfo parameters[] = {
-        makeChoice ("mode", "Mode", modes, 0.0f),
-        { .id = "root", .name = "Root", .minimum = 0.0f, .maximum = 127.0f, .defaultValue = defaultRoot, .unit = Unit::note, .step = 1.0f },
-        { .id = "transpose",
-          .name = "Transpose",
-          .minimum = -48.0f,
-          .maximum = 48.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::semitones,
-          .step = 1.0f },
-        { .id = "fine", .name = "Fine", .minimum = -50.0f, .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents },
-        makePercent ("start", "Start", 0.0f),
-        makePercent ("startRandom", "Start Random", 0.0f), // every note from the start marker, until turned up
-        makePercent ("end", "End", 1.0f),
-        makeToggle ("reverse", "Reverse", 0.0f),
-        makeToggle ("loopOn", "Loop On", 0.0f),
-        makePercent ("loopStart", "Loop Start", 2.0f / 3.0f), // the last third, a held note's sustain, until a file says
-        makePercent ("loopEnd", "Loop End", 1.0f),
-        makePercent ("loopCrossfade", "Crossfade", 0.1f, 0.5f),
-        makeChoice ("playback", "Playback", playbacks, 0.0f),
-        makeTime ("fadeIn", "Fade In", 0.0f, 0.0f, 1000.0f, 50.0f),
-        makeTime ("fadeOut", "Fade Out", 0.0f, 10.0f, 1000.0f, 50.0f),
-        makeChoice ("sliceBy", "Slice By", sliceMethods, 0.0f),
-        makePercent ("sensitivity", "Sensitivity", 0.5f),
-        makeChoice ("sliceDivision", "Division", dsp::noteValueNames, 2.0f), // a sixteenth note
-        { .id = "sliceCount",
-          .name = "Slices",
-          .minimum = 2.0f,
-          .maximum = (float) Sampler::maxSlices,
-          .defaultValue = 8.0f,
-          .unit = Unit::none,
-          .midpoint = 16.0f,
-          .step = 1.0f },
-        makeToggle ("playThrough", "Play Through", 0.0f),
-        makeToggle ("choke", "Choke", 1.0f),
-        makeTime ("attack", "Attack", 0.5f, 1.0f), // never instant, so that a note doesn't click
-        makeTime ("decay", "Decay", 0.0f, 300.0f),
-        makePercent ("sustain", "Sustain", 1.0f), // the sound as it is, for as long as the note is held
-        makeTime ("release", "Release", 0.5f, 50.0f),
-        makeCurve ("attackCurve", "Attack Curve", dsp::Adsr::analogAttackCurve),
-        makeCurve ("decayCurve", "Decay Curve", dsp::Adsr::analogSettleCurve),
-        makeCurve ("releaseCurve", "Release Curve", dsp::Adsr::analogSettleCurve),
-        makePercent ("keyTime", "Key Time", 0.0f),  // the times as set on every key, until turned up
-        makeToggle ("filterOn", "Filter On", 0.0f), // the sound as it is, until switched on
-        makeChoice ("filterType", "Filter Type", dsp::filterModeNames, 0.0f),
-        { .id = "cutoff",
-          .name = "Cutoff",
-          .minimum = 20.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 3000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        makePercent ("resonance", "Resonance", 0.15f),
-        makeChoice ("filterSlope", "Filter Slope", dsp::filterSlopeNames, 0.0f),
-        makePercent ("keyTracking", "Key Tracking", 0.5f),
-        makePercent ("filterVelocity", "Filter Velocity", 0.0f),
-        { .id = "filterEnvelope",
-          .name = "Filter Envelope",
-          .minimum = -48.0f,
-          .maximum = 48.0f,
-          .defaultValue = 24.0f,
-          .unit = Unit::semitones },
-        makeToggle ("filterEnvelopeOn", "Filter Envelope On", 0.0f),
-        makeTime ("filterAttack", "Filter Attack", 0.0f, 1.0f),
-        makeTime ("filterDecay", "Filter Decay", 0.0f, 400.0f),
-        makePercent ("filterSustain", "Filter Sustain", 0.2f),
-        makeTime ("filterRelease", "Filter Release", 0.0f, 300.0f),
-        makeCurve ("filterAttackCurve", "Filter Attack Curve", dsp::Adsr::analogAttackCurve),
-        makeCurve ("filterDecayCurve", "Filter Decay Curve", dsp::Adsr::analogSettleCurve),
-        makeCurve ("filterReleaseCurve", "Filter Release Curve", dsp::Adsr::analogSettleCurve),
-        makeToggle ("lfoOn", "LFO On", 0.0f),
-        makeChoice ("lfoShape", "LFO Shape", lfoShapes, 0.0f),
-        makeChoice ("lfoTarget", "LFO Target", lfoTargets, 0.0f),
-        { .id = "lfoRate",
-          .name = "LFO Rate",
-          .minimum = 0.05f,
-          .maximum = 20.0f,
-          .defaultValue = 5.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        makePercent ("lfoDepth", "LFO Depth", 0.25f), // heard at once, as the LFO is switched on
-        makeChoice ("voiceMode", "Voices", voiceModes, 0.0f),
-        { .id = "glide",
-          .name = "Glide",
-          .minimum = 0.0f,
-          .maximum = 2000.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 200.0f },
-        { .id = "bendRange", .name = "Bend Range", .minimum = 0.0f, .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones },
-        makePercent ("velocity", "Velocity", 0.6f),
-        { .id = "level", .name = "Level", .minimum = -36.0f, .maximum = 6.0f, .defaultValue = -6.0f, .unit = Unit::decibels },
-    };
-
-    static_assert (std::size (parameters) == (size_t) Sampler::level + 1);
+    constexpr auto parameters = makeParameterTable<Sampler::numParameters> ({
+        { Sampler::mode, makeChoice ("mode", "Mode", modes, 0.0f) },
+        { Sampler::root,
+          { .id = "root",
+            .name = "Root",
+            .minimum = 0.0f,
+            .maximum = 127.0f,
+            .defaultValue = defaultRoot,
+            .unit = Unit::note,
+            .step = 1.0f } },
+        { Sampler::transpose,
+          { .id = "transpose",
+            .name = "Transpose",
+            .minimum = -48.0f,
+            .maximum = 48.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::semitones,
+            .step = 1.0f } },
+        { Sampler::fine, { .id = "fine", .name = "Fine", .minimum = -50.0f, .maximum = 50.0f, .defaultValue = 0.0f, .unit = Unit::cents } },
+        { Sampler::start, makePercent ("start", "Start", 0.0f) },
+        { Sampler::startRandom, makePercent ("startRandom", "Start Random", 0.0f) }, // every note from the start marker, until turned up
+        { Sampler::end, makePercent ("end", "End", 1.0f) },
+        { Sampler::reverse, makeToggle ("reverse", "Reverse", 0.0f) },
+        { Sampler::loopOn, makeToggle ("loopOn", "Loop On", 0.0f) },
+        { Sampler::loopStart,
+          makePercent ("loopStart", "Loop Start", 2.0f / 3.0f) }, // the last third, a held note's sustain, until a file says
+        { Sampler::loopEnd, makePercent ("loopEnd", "Loop End", 1.0f) },
+        { Sampler::loopCrossfade, makePercent ("loopCrossfade", "Crossfade", 0.1f, 0.5f) },
+        { Sampler::playback, makeChoice ("playback", "Playback", playbacks, 0.0f) },
+        { Sampler::fadeIn, makeTime ("fadeIn", "Fade In", 0.0f, 0.0f, 1000.0f, 50.0f) },
+        { Sampler::fadeOut, makeTime ("fadeOut", "Fade Out", 0.0f, 10.0f, 1000.0f, 50.0f) },
+        { Sampler::sliceBy, makeChoice ("sliceBy", "Slice By", sliceMethods, 0.0f) },
+        { Sampler::sensitivity, makePercent ("sensitivity", "Sensitivity", 0.5f) },
+        { Sampler::sliceDivision, makeChoice ("sliceDivision", "Division", dsp::noteValueNames, 2.0f) }, // a sixteenth note
+        { Sampler::sliceCount,
+          { .id = "sliceCount",
+            .name = "Slices",
+            .minimum = 2.0f,
+            .maximum = (float) Sampler::maxSlices,
+            .defaultValue = 8.0f,
+            .unit = Unit::none,
+            .midpoint = 16.0f,
+            .step = 1.0f } },
+        { Sampler::playThrough, makeToggle ("playThrough", "Play Through", 0.0f) },
+        { Sampler::choke, makeToggle ("choke", "Choke", 1.0f) },
+        { Sampler::attack, makeTime ("attack", "Attack", 0.5f, 1.0f) }, // never instant, so that a note doesn't click
+        { Sampler::decay, makeTime ("decay", "Decay", 0.0f, 300.0f) },
+        { Sampler::sustain, makePercent ("sustain", "Sustain", 1.0f) }, // the sound as it is, for as long as the note is held
+        { Sampler::release, makeTime ("release", "Release", 0.5f, 50.0f) },
+        { Sampler::attackCurve, makeCurve ("attackCurve", "Attack Curve", dsp::Adsr::analogAttackCurve) },
+        { Sampler::decayCurve, makeCurve ("decayCurve", "Decay Curve", dsp::Adsr::analogSettleCurve) },
+        { Sampler::releaseCurve, makeCurve ("releaseCurve", "Release Curve", dsp::Adsr::analogSettleCurve) },
+        { Sampler::keyTime, makePercent ("keyTime", "Key Time", 0.0f) },   // the times as set on every key, until turned up
+        { Sampler::filterOn, makeToggle ("filterOn", "Filter On", 0.0f) }, // the sound as it is, until switched on
+        { Sampler::filterType, makeChoice ("filterType", "Filter Type", dsp::filterModeNames, 0.0f) },
+        { Sampler::cutoff,
+          { .id = "cutoff",
+            .name = "Cutoff",
+            .minimum = 20.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 3000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Sampler::resonance, makePercent ("resonance", "Resonance", 0.15f) },
+        { Sampler::filterSlope, makeChoice ("filterSlope", "Filter Slope", dsp::filterSlopeNames, 0.0f) },
+        { Sampler::keyTracking, makePercent ("keyTracking", "Key Tracking", 0.5f) },
+        { Sampler::filterVelocity, makePercent ("filterVelocity", "Filter Velocity", 0.0f) },
+        { Sampler::filterEnvelope,
+          { .id = "filterEnvelope",
+            .name = "Filter Envelope",
+            .minimum = -48.0f,
+            .maximum = 48.0f,
+            .defaultValue = 24.0f,
+            .unit = Unit::semitones } },
+        { Sampler::filterEnvelopeOn, makeToggle ("filterEnvelopeOn", "Filter Envelope On", 0.0f) },
+        { Sampler::filterAttack, makeTime ("filterAttack", "Filter Attack", 0.0f, 1.0f) },
+        { Sampler::filterDecay, makeTime ("filterDecay", "Filter Decay", 0.0f, 400.0f) },
+        { Sampler::filterSustain, makePercent ("filterSustain", "Filter Sustain", 0.2f) },
+        { Sampler::filterRelease, makeTime ("filterRelease", "Filter Release", 0.0f, 300.0f) },
+        { Sampler::filterAttackCurve, makeCurve ("filterAttackCurve", "Filter Attack Curve", dsp::Adsr::analogAttackCurve) },
+        { Sampler::filterDecayCurve, makeCurve ("filterDecayCurve", "Filter Decay Curve", dsp::Adsr::analogSettleCurve) },
+        { Sampler::filterReleaseCurve, makeCurve ("filterReleaseCurve", "Filter Release Curve", dsp::Adsr::analogSettleCurve) },
+        { Sampler::lfoOn, makeToggle ("lfoOn", "LFO On", 0.0f) },
+        { Sampler::lfoShape, makeChoice ("lfoShape", "LFO Shape", lfoShapes, 0.0f) },
+        { Sampler::lfoTarget, makeChoice ("lfoTarget", "LFO Target", lfoTargets, 0.0f) },
+        { Sampler::lfoRate,
+          { .id = "lfoRate",
+            .name = "LFO Rate",
+            .minimum = 0.05f,
+            .maximum = 20.0f,
+            .defaultValue = 5.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Sampler::lfoDepth, makePercent ("lfoDepth", "LFO Depth", 0.25f) }, // heard at once, as the LFO is switched on
+        { Sampler::voiceMode, makeChoice ("voiceMode", "Voices", voiceModes, 0.0f) },
+        { Sampler::glide,
+          { .id = "glide",
+            .name = "Glide",
+            .minimum = 0.0f,
+            .maximum = 2000.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 200.0f } },
+        { Sampler::bendRange,
+          { .id = "bendRange", .name = "Bend Range", .minimum = 0.0f, .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones } },
+        { Sampler::velocity, makePercent ("velocity", "Velocity", 0.6f) },
+        { Sampler::level,
+          { .id = "level", .name = "Level", .minimum = -36.0f, .maximum = 6.0f, .defaultValue = -6.0f, .unit = Unit::decibels } },
+    });
 
     constexpr int sustainPedal = 64; // the MIDI controller
     constexpr double lowestCutoff = 20.0;
     constexpr float shortestTimeScale = 0.125f, longestTimeScale = 8.0f; // what Key Time makes of the times, as the FM synth's
     constexpr std::uint32_t startSeed = 0x57a127u;
     constexpr int mostCandidates = 4 * Sampler::maxSlices; // slices found, before those put by hand join them
-
-    template <typename Enum>
-    Enum choiceOf (float value)
-    {
-        return static_cast<Enum> (std::lround (value));
-    }
 
     // What the markers mark out, in a sound's samples: from the start to the end (the other way round when they cross), at
     // least samplesApart long where the sound is.
@@ -222,7 +232,7 @@ Sampler::Slices Sampler::getSlices (const Sound& sound, const ManualSlices* manu
             found[(size_t) numFound++] = at;
     };
 
-    switch (choiceOf<SliceBy> (values[sliceBy]))
+    switch (choice<SliceBy> (values, sliceBy, (int) std::size (sliceMethods)))
     {
         case SliceBy::transients:
             for (const auto& onset : sound.onsets)
@@ -501,7 +511,7 @@ void Sampler::placeVoice (Voice& voice, const Sound& playing, int from, int to, 
     // Counted the way it plays: reversed, from the end back, so that what it plays always runs from regionStart up.
     const auto frames = playing.audio.getNumSamples();
     voice.sound = &playing;
-    voice.reversed = values[reverse] > 0.5f;
+    voice.reversed = isOn (values, reverse);
     voice.regionStart = voice.reversed ? (double) (frames - to) : (double) from;
     voice.regionEnd = voice.reversed ? (double) (frames - from) : (double) to;
     voice.position = voice.startAt = voice.regionStart;
@@ -593,7 +603,7 @@ void Sampler::startNote (int note, float velocityValue, std::span<const float> v
     if (playing == nullptr || playing->audio.getNumSamples() == 0)
         return;
 
-    const auto playMode = choiceOf<Mode> (values[mode]);
+    const auto playMode = choice<Mode> (values, mode);
 
     if (playMode == Mode::slice)
     {
@@ -611,7 +621,7 @@ void Sampler::startNote (int note, float velocityValue, std::span<const float> v
     { return glidesIn ? std::abs ((float) note - pitch) / (float) std::max (1.0, seconds * sampleRate) : 0.0f; };
 
     const auto region = getRegion (playing->audio.getNumSamples(), values[start], values[end]);
-    const auto loops = playMode == Mode::classic && values[loopOn] > 0.5f;
+    const auto loops = playMode == Mode::classic && isOn (values, loopOn);
     const auto oneShot = playMode == Mode::oneShot;
 
     // Key Time: the amp envelope's times halve with each octave above the root, at full, and double below it, as far as the
@@ -627,13 +637,13 @@ void Sampler::startNote (int note, float velocityValue, std::span<const float> v
         moveStart (voice, values);
         voice.timeScale = timeScale;
         voice.fades = oneShot;
-        voice.oneShot = oneShot && choiceOf<int> (values[playback]) == 0;
+        voice.oneShot = oneShot && choice<int> (values, playback) == 0;
         voice.slice = -1;
         voice.pitch = pitchFrom;
         startVoice (voice, velocityValue, values);
     };
 
-    if (choiceOf<int> (values[voiceMode]) == 1)
+    if (choice<int> (values, voiceMode) == 1)
     {
         // Mono: the key goes on top of those held; with one held already, the voice glides to it, playing on, as an 808
         // played as a bass line glides.
@@ -690,7 +700,7 @@ void Sampler::startSlice (int note, float velocityValue, std::span<const float> 
 
     // With choke, a slice cuts off the one playing, as a chopped break's slices do, its own too; without, it plays on under
     // the next, as a key played again rings on.
-    if (values[choke] > 0.5f)
+    if (isOn (values, choke))
         for (size_t i = 0; i < (size_t) maxVoices; ++i)
             if (auto& other = voices[i]; other.amp.isActive() && other.slice >= 0)
                 stealVoice (other);
@@ -701,12 +711,12 @@ void Sampler::startSlice (int note, float velocityValue, std::span<const float> 
     if (voice.amp.isActive())
         stealVoice (voice);
 
-    const auto through = values[playThrough] > 0.5f;
+    const auto through = isOn (values, playThrough);
     placeVoice (voice, *playing, slices.bounds[(size_t) index],
                 through ? slices.bounds[(size_t) slices.count] : slices.bounds[(size_t) index + 1], values, false);
     voice.fades = true;
     voice.timeScale = 1.0f;
-    voice.oneShot = choiceOf<int> (values[playback]) == 0;
+    voice.oneShot = choice<int> (values, playback) == 0;
     voice.slice = index;
     voice.note = note;
     voice.held = true;
@@ -718,7 +728,7 @@ void Sampler::startSlice (int note, float velocityValue, std::span<const float> 
 
 void Sampler::stopNote (int note, std::span<const float> values)
 {
-    const auto legatoMode = choiceOf<int> (values[voiceMode]) == 1 && choiceOf<Mode> (values[mode]) == Mode::classic;
+    const auto legatoMode = choice<int> (values, voiceMode) == 1 && choice<Mode> (values, mode) == Mode::classic;
 
     if (legatoMode)
     {
@@ -966,12 +976,12 @@ void Sampler::render (float* left, float* right, int numSamples, std::span<const
     const auto steep = dsp::isSteep (values[filterSlope]);
     const auto q = dsp::getResonanceQ (values[resonance]);
     const auto outputGain = dsp::decibelsToGain (values[level]);
-    const auto lfoAim = choiceOf<LfoTarget> (values[lfoTarget]);
-    const auto depth = values[lfoOn] > 0.5f ? values[lfoDepth] : 0.0f;
-    const auto envelopeAmount = values[filterEnvelopeOn] > 0.5f ? values[filterEnvelope] : 0.0f;
-    const auto filtered = values[filterOn] > 0.5f;
+    const auto lfoAim = choice<LfoTarget> (values, lfoTarget);
+    const auto depth = isOn (values, lfoOn) ? values[lfoDepth] : 0.0f;
+    const auto envelopeAmount = isOn (values, filterEnvelopeOn) ? values[filterEnvelope] : 0.0f;
+    const auto filtered = isOn (values, filterOn);
     const auto velocityRange = values[filterVelocity] * dsp::filterVelocityRange; // as every synth's Filter Velocity
-    const auto lfoWave = choiceOf<dsp::LfoShape> (values[lfoShape]);
+    const auto lfoWave = choice<dsp::LfoShape> (values, lfoShape);
     const auto glideSamples = (double) values[glide] * 0.001 * sampleRate;
     const auto bent = bend * values[bendRange];
     const auto offset = values[transpose] + values[fine] * 0.01f;
@@ -1184,7 +1194,7 @@ void Sampler::process (const ProcessContext& block)
             voice.fadeStep = std::max (voice.fadeStep, swapStep);
 
     // A switch of mode, or between poly and mono, lets go of every note, so that none is left hanging.
-    const auto modeKey = choiceOf<int> (values[mode]) * 2 + choiceOf<int> (values[voiceMode]);
+    const auto modeKey = choice<int> (values, mode) * 2 + choice<int> (values, voiceMode);
 
     if (modeKey != shownMode)
     {
@@ -1218,8 +1228,8 @@ void Sampler::process (const ProcessContext& block)
 
     // How long it rings on after its notes end: its release (the lowest notes', at its longest, where Key Time stretches it),
     // or a sound played to its end, at most an octave down.
-    const auto playMode = choiceOf<Mode> (values[mode]);
-    const auto playsToEnd = playMode != Mode::classic && choiceOf<int> (values[playback]) == 0;
+    const auto playMode = choice<Mode> (values, mode);
+    const auto playsToEnd = playMode != Mode::classic && choice<int> (values, playback) == 0;
     const auto soundSeconds = playing != nullptr ? playing->audio.getNumSamples() / std::max (1.0, playing->sampleRate) : 0.0;
     const auto letGo = playMode == Mode::classic ? values[release] * (values[keyTime] > 0.0f ? longestTimeScale : 1.0f) : values[fadeOut];
     tailSeconds.store ((float) std::max ((double) letGo * 0.001, playsToEnd ? std::min (60.0, 2.0 * soundSeconds) : 0.0),
@@ -1315,7 +1325,7 @@ void Sampler::process (const ProcessContext& block)
 
     shown.amp.set (newest != nullptr ? newest->amp.getLevel() : 0.0f);
     shown.filterEnvelope.set (newest != nullptr ? newest->filterEnvelopeLevel : 0.0f);
-    shown.cutoff.set (newest != nullptr && newest->filterIsSet && values[filterOn] > 0.5f ? (float) newest->filterSettings.frequency
+    shown.cutoff.set (newest != nullptr && newest->filterIsSet && isOn (values, filterOn) ? (float) newest->filterSettings.frequency
                                                                                           : 0.0f);
     shown.slice.set (newest != nullptr ? (float) newest->slice : -1.0f);
     shown.lfoPhase.set (lfo.getPhase());

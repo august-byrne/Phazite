@@ -4,7 +4,9 @@
 // Phazite's own devices' parameters, with the
 // names their choices are saved by (devices.json); and test vectors: a small song's pieces in a pack (song.pack) and what
 // they hold, as tools/read-versions.pl lists them (song.txt), which CI checks that reader against; and the control
-// channel's messages between Phazite and a helper (control-messages.txt), which change only with protocolVersion.
+// channel's messages between Phazite and a helper (control-messages.txt), which change only with protocolVersion. And,
+// for Phazite's own code rather than another tool, every field of every description of its devices, of Motion's engines
+// and of its modulators (tests/golden/devices/descriptions.txt), so that a change to a parameter table shows.
 #include "ControlMessages.h"
 #include "GoldenFiles.h"
 #include "TestClips.h"
@@ -12,6 +14,10 @@
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "devices/eq/Equalizer.h"
+#include "devices/modulation/Modulators.h"
+#include "devices/motion/Chorus.h"
+#include "devices/motion/Flanger.h"
+#include "devices/motion/Phaser.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/Schema.h"
@@ -23,6 +29,13 @@
 #include "model/versions/internal/VersionStore.h"
 
 #include <juce_cryptography/juce_cryptography.h>
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <span>
+#include <string>
+#include <vector>
 
 namespace
 {
@@ -134,10 +147,92 @@ juce::String listPieces (const phazite::PieceStore& pieces)
 
     return listing;
 }
+
+// A float in the fewest digits that read back as it.
+std::string writeExactly (float value)
+{
+    std::array<char, 32> text {};
+    const auto written = std::to_chars (text.data(), text.data() + text.size(), value);
+    return { text.data(), written.ptr };
+}
+
+std::string writeTexts (std::span<const std::string_view> texts)
+{
+    std::string written = "[";
+
+    for (size_t i = 0; i < texts.size(); ++i)
+        written += (i > 0 ? "|" : "") + std::string (texts[i]);
+
+    return written + "]";
+}
+
+// Every field of each parameter of a description, a line each, in its place's order.
+std::string describeParameters (std::span<const phazite::devices::ParameterInfo> parameters, int (*findByID) (std::string_view))
+{
+    std::string described;
+
+    for (size_t i = 0; i < parameters.size(); ++i)
+    {
+        const auto& p = parameters[i];
+        described += std::to_string (i) + " id=" + std::string (p.id) + " name=\"" + std::string (p.name)
+                     + "\" unit=" + getUnitName (p.unit) + " min=" + writeExactly (p.minimum) + " max=" + writeExactly (p.maximum)
+                     + " default=" + writeExactly (p.defaultValue) + " midpoint=" + (p.midpoint ? writeExactly (*p.midpoint) : "-")
+                     + " step=" + (p.step ? writeExactly (*p.step) : "-")
+                     + " scale=" + (p.scale == phazite::devices::Scale::logarithmic ? "logarithmic" : "linear")
+                     + " choices=" + writeTexts (p.choices) + " choiceIDs=" + writeTexts (p.choiceIDs);
+
+        if (findByID != nullptr)
+            described += " foundAt=" + std::to_string (findByID (p.id));
+
+        described += "\n";
+    }
+
+    return described;
+}
+
+// Phazite's own devices (and the engines Motion plays, which are no devices of their own), then its modulators, each with
+// every field of its description.
+std::string describeEverything()
+{
+    using namespace phazite::devices;
+    std::vector<const DeviceInfo*> infos (phazite::getOwnDevices().begin(), phazite::getOwnDevices().end());
+
+    for (const auto* engine : { &Chorus::info, &Flanger::info, &Phaser::info })
+        if (std::find (infos.begin(), infos.end(), engine) == infos.end())
+            infos.push_back (engine);
+
+    std::string described;
+
+    for (const auto* info : infos)
+    {
+        described += "device " + std::string (info->typeID) + " name=\"" + std::string (info->name)
+                     + "\" kind=" + (info->kind == DeviceKind::instrument ? "instrument" : "effect")
+                     + " sidechain=" + (info->hasSidechain ? "yes" : "no") + " findByID=" + (info->findByID != nullptr ? "yes" : "no")
+                     + " parameters=" + std::to_string (info->parameters.size()) + "\n";
+        described += describeParameters (info->parameters, info->findByID);
+    }
+
+    for (const auto& [kind, name] :
+         { std::pair { ModulatorKind::lfo, "lfo" }, std::pair { ModulatorKind::envelopeFollower, "envelopeFollower" },
+           std::pair { ModulatorKind::steps, "steps" }, std::pair { ModulatorKind::random, "random" },
+           std::pair { ModulatorKind::breakpoints, "breakpoints" }, std::pair { ModulatorKind::noteFollower, "noteFollower" } })
+    {
+        const auto parameters = getModulatorParameters (kind);
+        described += std::string ("modulator ") + name + " parameters=" + std::to_string (parameters.size()) + "\n";
+        described += describeParameters (parameters, nullptr);
+    }
+
+    return described;
+}
 } // namespace
 
 TEST_SUITE ("golden")
 {
+    TEST_CASE ("Golden format: every description of Phazite's own devices, Motion's engines and the modulators, in full")
+    {
+        checkGoldenText ("devices/descriptions.txt", juce::String::fromUTF8 (describeEverything().c_str()), compareTexts);
+    }
+
     TEST_CASE ("Golden format: the song's rules as data")
     {
         checkGoldenText ("format/song-rules.json", juce::JSON::toString (phazite::schema::describeSongRules()) + "\n", compareTexts);

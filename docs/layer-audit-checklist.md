@@ -190,7 +190,7 @@ The contract is right: a device is only sound code, and the engine's wrapper doe
 
     Where: the two lists that must match in `src/model/devices/Devices.cpp` (near lines 30 and 53). Why: a new device added to one list alone compiles. Done when: one table gives both.
 
-- [ ] **M.** Every parameter is written at its enum's place, and the compiler checks that none is missing.
+- [x] **M.** Every parameter is written at its enum's place, and the compiler checks that none is missing.
 
     Where: nine devices keep the enum and the table as two parallel lists with no check (Age, Delay, Limiter, Filter, Motion, Reverb, Saturator, Stereo, Vocoder); four check only the count (`static_assert (std::size (parameters) == ...)` in `Compressor.cpp` line 134, `Sampler.cpp` line 165, and the like). In `Stereo.cpp` (line 16) swapping `invertLeft` and `invertRight` still compiles. Why: a parameter's ID is saved in projects, so a swap is a silent wrong sound. Done when: each table is filled by index, as the EQ and the drum sampler already fill theirs, with a compile-time check that every slot is set.
 
@@ -198,7 +198,7 @@ The contract is right: a device is only sound code, and the engine's wrapper doe
 
     Where: `DrumSampler.cpp` (near lines 60 to 109) builds its pads' IDs and names at compile time; `Equalizer.cpp` (near 22 to 57) types out 18 arrays for 8 bands by hand. Why: the next device with repeated parts (bands, operators, zones) needs the same. Done when: both use one helper in `src/devices/core/`, and the saved IDs are unchanged in the golden project.
 
-- [ ] **M.** Typed readers of a parameter's value.
+- [x] **M.** Typed readers of a parameter's value.
 
     Where: the audit counted 83 `> 0.5f` tests for a switch and 57 casts to read a choice, across the devices. Why: the description already says which parameters are switches and choices; the reads repeat it untyped. Done when: `isOn (values, p)` and `choice<E> (values, p)` in `core/` replace them.
 

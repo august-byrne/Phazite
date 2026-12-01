@@ -108,7 +108,8 @@ public:
         glide,
         bendRange,
         spread, // in cents: above 0, each note plays twice, that far apart, the lower on the left and the higher on the right
-        outputLevel
+        outputLevel,
+        numParameters
     };
 
     enum class Wave

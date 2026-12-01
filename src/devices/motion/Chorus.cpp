@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Chorus.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/NoteValues.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -20,57 +22,65 @@ namespace
     static_assert (std::size (voiceCounts) == (size_t) Chorus::mostVoices);
 
     // Its values, as Motion's map to them (Motion.h), which are what projects save.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "voices",
-          .name = "Voices",
-          .maximum = (float) Chorus::mostVoices - 1.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::choice,
-          .choices = voiceCounts },
-        { .id = "delay",
-          .name = "Delay",
-          .minimum = 0.2f,
-          .maximum = 25.0f,
-          .defaultValue = 3.5f,
-          .unit = Unit::milliseconds,
-          .midpoint = 4.0f },
-        { .id = "depth", .name = "Depth", .defaultValue = 0.5f, .unit = Unit::percent },
-        { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "division",
-          .name = "Division",
-          .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
-          .defaultValue = dsp::barNoteValue,
-          .unit = Unit::choice,
-          .choices = dsp::noteValueNames },
-        { .id = "rate",
-          .name = "Rate",
-          .minimum = 0.05f,
-          .maximum = 20.0f,
-          .defaultValue = 0.5f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = shapes },
-        { .id = "shimmer", .name = "Shimmer", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "voicePhase", .name = "Voice Phase", .defaultValue = 1.0f, .unit = Unit::percent },
-        { .id = "spread", .name = "Spread", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "feedback", .name = "Feedback", .minimum = -0.9f, .maximum = 0.9f, .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "stereo", .name = "Stereo", .defaultValue = 1.0f, .unit = Unit::percent },
-        { .id = "highCut",
-          .name = "High Cut",
-          .minimum = 1000.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 20000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "safeBass",
-          .name = "Safe Bass",
-          .minimum = 20.0f,
-          .maximum = 1000.0f,
-          .defaultValue = 20.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 0.5f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<Chorus::numParameters> ({
+        { Chorus::voices,
+          { .id = "voices",
+            .name = "Voices",
+            .maximum = (float) Chorus::mostVoices - 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = voiceCounts } },
+        { Chorus::delay,
+          { .id = "delay",
+            .name = "Delay",
+            .minimum = 0.2f,
+            .maximum = 25.0f,
+            .defaultValue = 3.5f,
+            .unit = Unit::milliseconds,
+            .midpoint = 4.0f } },
+        { Chorus::depth, { .id = "depth", .name = "Depth", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Chorus::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Chorus::division,
+          { .id = "division",
+            .name = "Division",
+            .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
+            .defaultValue = dsp::barNoteValue,
+            .unit = Unit::choice,
+            .choices = dsp::noteValueNames } },
+        { Chorus::rate,
+          { .id = "rate",
+            .name = "Rate",
+            .minimum = 0.05f,
+            .maximum = 20.0f,
+            .defaultValue = 0.5f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Chorus::shape,
+          { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = shapes } },
+        { Chorus::shimmer, { .id = "shimmer", .name = "Shimmer", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Chorus::voicePhase, { .id = "voicePhase", .name = "Voice Phase", .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Chorus::spread, { .id = "spread", .name = "Spread", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Chorus::feedback,
+          { .id = "feedback", .name = "Feedback", .minimum = -0.9f, .maximum = 0.9f, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Chorus::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Chorus::highCut,
+          { .id = "highCut",
+            .name = "High Cut",
+            .minimum = 1000.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 20000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Chorus::safeBass,
+          { .id = "safeBass",
+            .name = "Safe Bass",
+            .minimum = 20.0f,
+            .maximum = 1000.0f,
+            .defaultValue = 20.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Chorus::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 0.5f, .unit = Unit::percent } },
+    });
 
     // Shimmer's fast sine: ten times the rate, a whole number of times, so that it goes on smoothly as the slow LFO's cycle
     // starts again; and at its most a tenth as deep, so that it wavers the pitch about as much as the slow one does.
@@ -84,7 +94,7 @@ namespace
 
     int getCount (std::span<const float> values)
     {
-        return std::clamp ((int) std::lround (values[Chorus::voices]) + 1, 1, Chorus::mostVoices);
+        return std::clamp (choice<int> (values, Chorus::voices) + 1, 1, Chorus::mostVoices);
     }
 
     // How far apart in the LFO's cycle neighbouring copies are, of so many a side. At the most (Voice Phase at 100 %) the
@@ -179,7 +189,7 @@ double Chorus::getVoicePhase (std::span<const float> values, double lfoPhase, in
 
 float Chorus::getSweep (std::span<const float> values, double phase)
 {
-    const auto slow = Lfo::getValue (values[shape] > 0.5f ? Lfo::Shape::triangle : Lfo::Shape::sine, phase);
+    const auto slow = Lfo::getValue (choice<Lfo::Shape> (values, shape, (int) std::size (shapes)), phase);
     const auto share = wobbleShare * std::clamp (values[shimmer], 0.0f, 1.0f);
 
     if (share <= 0.0f)
@@ -369,7 +379,7 @@ void Chorus::process (const ProcessContext& block)
     const auto rounds = fedBack > 0.001 ? 3.0 / std::log10 (1.0 / fedBack) : 0.0;
     tailSeconds.store (longest * (1.0 + rounds) + 0.01, std::memory_order_relaxed);
 
-    lfo.startBlock (values[sync] > 0.5f, values[rate], dsp::getNoteLength (values[division]), block.tempo, block.barLength, block.isPlaying,
+    lfo.startBlock (isOn (values, sync), values[rate], dsp::getNoteLength (values[division]), block.tempo, block.barLength, block.isPlaying,
                     block.beat, block.bars);
     const auto phaseAtStart = lfo.getPhase(); // what its editor is shown
 

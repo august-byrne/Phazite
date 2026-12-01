@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Equalizer.h"
+#include "devices/core/ParameterTable.h"
 #include "devices/core/ParameterTexts.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -40,88 +42,49 @@ namespace
                                           { BandType::bell, 2500.0f, 1.0f, true },        { BandType::bell, 6000.0f, 1.0f, true },
                                           { BandType::highShelf, 10000.0f, 0.71f, true }, { BandType::highCut, 18000.0f, 0.71f, false } };
 
-    constexpr auto makeParameters()
+    consteval auto makeParameters()
     {
-        std::array<ParameterInfo, Equalizer::mixParameter + 1> made {};
+        ParameterTable<Equalizer::numParameters> made;
 
         for (int band = 0; band < Equalizer::numBands; ++band)
         {
             const auto& d = defaults[band];
-            const auto at = [band] (Equalizer::Field field) { return (size_t) Equalizer::getParameterIndex (band, field); };
+            const auto set = [&made, band] (Equalizer::Field field, ParameterInfo parameter)
+            {
+                const auto index = Equalizer::getParameterIndex (band, field);
+                parameter.id = ids[(size_t) index].view();
+                parameter.name = names[(size_t) index].view();
+                made.set (index, parameter);
+            };
 
-            made[at (Equalizer::on)] = { .id = ids[at (Equalizer::on)].view(),
-                                         .name = names[at (Equalizer::on)].view(),
-                                         .defaultValue = d.on ? 1.0f : 0.0f,
-                                         .unit = Unit::toggle };
-            made[at (Equalizer::type)] = { .id = ids[at (Equalizer::type)].view(),
-                                           .name = names[at (Equalizer::type)].view(),
-                                           .minimum = 0.0f,
-                                           .maximum = 5.0f,
-                                           .defaultValue = (float) d.type,
-                                           .unit = Unit::choice,
-                                           .choices = bandTypes };
-            made[at (Equalizer::frequency)] = { .id = ids[at (Equalizer::frequency)].view(),
-                                                .name = names[at (Equalizer::frequency)].view(),
-                                                .minimum = 20.0f,
-                                                .maximum = 20000.0f,
-                                                .defaultValue = d.frequency,
-                                                .unit = Unit::hertz,
-                                                .scale = Scale::logarithmic };
-            made[at (Equalizer::gain)] = { .id = ids[at (Equalizer::gain)].view(),
-                                           .name = names[at (Equalizer::gain)].view(),
-                                           .minimum = -24.0f,
-                                           .maximum = 24.0f,
-                                           .defaultValue = 0.0f,
-                                           .unit = Unit::decibels };
-            made[at (Equalizer::q)] = { .id = ids[at (Equalizer::q)].view(),
-                                        .name = names[at (Equalizer::q)].view(),
-                                        .minimum = 0.1f,
-                                        .maximum = 18.0f,
-                                        .defaultValue = d.q,
-                                        .midpoint = 1.0f };
-            made[at (Equalizer::slope)] = { .id = ids[at (Equalizer::slope)].view(),
-                                            .name = names[at (Equalizer::slope)].view(),
-                                            .minimum = 0.0f,
-                                            .maximum = 3.0f,
-                                            .defaultValue = 1.0f,
-                                            .unit = Unit::choice,
-                                            .choices = slopes };
-            made[at (Equalizer::placement)] = { .id = ids[at (Equalizer::placement)].view(),
-                                                .name = names[at (Equalizer::placement)].view(),
-                                                .minimum = 0.0f,
-                                                .maximum = 4.0f,
-                                                .defaultValue = (float) Equalizer::Placement::stereo,
-                                                .unit = Unit::choice,
-                                                .choices = placements };
-            made[at (Equalizer::dynamic)] = { .id = ids[at (Equalizer::dynamic)].view(),
-                                              .name = names[at (Equalizer::dynamic)].view(),
-                                              .minimum = -24.0f,
-                                              .maximum = 24.0f,
-                                              .defaultValue = 0.0f,
-                                              .unit = Unit::decibels };
-            made[at (Equalizer::threshold)] = { .id = ids[at (Equalizer::threshold)].view(),
-                                                .name = names[at (Equalizer::threshold)].view(),
-                                                .minimum = -60.0f,
-                                                .maximum = 0.0f,
-                                                .defaultValue = -24.0f,
-                                                .unit = Unit::decibels };
+            set (Equalizer::on, { .defaultValue = d.on ? 1.0f : 0.0f, .unit = Unit::toggle });
+            set (Equalizer::type,
+                 { .minimum = 0.0f, .maximum = 5.0f, .defaultValue = (float) d.type, .unit = Unit::choice, .choices = bandTypes });
+            set (Equalizer::frequency,
+                 { .minimum = 20.0f, .maximum = 20000.0f, .defaultValue = d.frequency, .unit = Unit::hertz, .scale = Scale::logarithmic });
+            set (Equalizer::gain, { .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
+            set (Equalizer::q, { .minimum = 0.1f, .maximum = 18.0f, .defaultValue = d.q, .midpoint = 1.0f });
+            set (Equalizer::slope, { .minimum = 0.0f, .maximum = 3.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = slopes });
+            set (Equalizer::placement, { .minimum = 0.0f,
+                                         .maximum = 4.0f,
+                                         .defaultValue = (float) Equalizer::Placement::stereo,
+                                         .unit = Unit::choice,
+                                         .choices = placements });
+            set (Equalizer::dynamic, { .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
+            set (Equalizer::threshold, { .minimum = -60.0f, .maximum = 0.0f, .defaultValue = -24.0f, .unit = Unit::decibels });
         }
 
-        made[Equalizer::outputParameter] = { .id = "output",
-                                             .name = "Output",
-                                             .minimum = -24.0f,
-                                             .maximum = 24.0f,
-                                             .defaultValue = 0.0f,
-                                             .unit = Unit::decibels };
-        made[Equalizer::phaseParameter] = { .id = "phase",
-                                            .name = "Phase",
-                                            .minimum = 0.0f,
-                                            .maximum = 1.0f,
-                                            .defaultValue = (float) Equalizer::Phase::minimum,
-                                            .unit = Unit::choice,
-                                            .choices = phases };
-        made[Equalizer::mixParameter] = { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent };
-        return made;
+        made.set (Equalizer::outputParameter,
+                  { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels });
+        made.set (Equalizer::phaseParameter, { .id = "phase",
+                                               .name = "Phase",
+                                               .minimum = 0.0f,
+                                               .maximum = 1.0f,
+                                               .defaultValue = (float) Equalizer::Phase::minimum,
+                                               .unit = Unit::choice,
+                                               .choices = phases });
+        made.set (Equalizer::mixParameter, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent });
+        return made.make();
     }
 
     constexpr auto parameters = makeParameters();
@@ -187,10 +150,8 @@ namespace
         return std::abs (a - b) <= tolerance;
     }
 
-    int toPlacement (float value)
-    {
-        return std::clamp ((int) std::lround (value), (int) Equalizer::Placement::stereo, (int) Equalizer::Placement::right);
-    }
+    constexpr int numPlacements = (int) Equalizer::Placement::right + 1;
+    constexpr int numPhases = (int) std::size (phases);
 
     // What a dynamic band hears of the sound: a bell's band, at least an octave or so wide (a Q of 1 or more), or what a
     // shelf raises or lowers, 12 dB an octave beyond its frequency.
@@ -237,7 +198,7 @@ std::complex<double> Equalizer::getResponse (std::span<const float> values, doub
     std::complex<double> response ((double) dsp::decibelsToGain (values[outputParameter]), 0.0);
 
     for (int band = 0; band < numBands; ++band)
-        if (actsOn ((Placement) toPlacement (values[(size_t) getParameterIndex (band, placement)]), way))
+        if (actsOn (choice<Placement> (values, getParameterIndex (band, placement), numPlacements), way))
             response *= getBandShape (values, band, sampleRate).getResponse (frequency, sampleRate);
 
     return response;
@@ -247,7 +208,7 @@ double Equalizer::heard (std::complex<double> response, std::span<const float> v
 {
     const auto wet = (double) std::clamp (values[mixParameter], 0.0f, 1.0f);
 
-    if (values[phaseParameter] >= 0.5f)
+    if (choice<Phase> (values, phaseParameter, numPhases) == Phase::linear)
         return (1.0 - wet) + wet * std::abs (response);
 
     return std::abs ((1.0 - wet) + wet * response);
@@ -263,16 +224,17 @@ Equalizer::BandShape Equalizer::getBandShape (std::span<const float> values, int
     const auto at = [&values, band] (Field field) { return values[(size_t) getParameterIndex (band, field)]; };
     BandShape shape;
 
-    if (at (on) >= 0.5f)
-        shape.numSections = makeSections ((int) std::lround (at (type)), (int) std::lround (at (slope)), at (Field::frequency), at (gain),
-                                          at (q), sampleRate, shape.sections);
+    if (isOn (values, getParameterIndex (band, on)))
+        shape.numSections = makeSections (choice<int> (values, getParameterIndex (band, type), (int) std::size (bandTypes)),
+                                          choice<int> (values, getParameterIndex (band, slope), (int) std::size (slopes)),
+                                          at (Field::frequency), at (gain), at (q), sampleRate, shape.sections);
 
     return shape;
 }
 
 double Equalizer::getBandMagnitude (std::span<const float> values, int band, double frequency, double sampleRate, Placement way)
 {
-    if (! actsOn ((Placement) toPlacement (values[(size_t) getParameterIndex (band, placement)]), way))
+    if (! actsOn (choice<Placement> (values, getParameterIndex (band, placement), numPlacements), way))
         return 1.0;
 
     return getBandShape (values, band, sampleRate).getMagnitude (frequency, sampleRate);
@@ -298,7 +260,8 @@ void Equalizer::prepare (double newSampleRate, int)
     samplesPerPeak = std::max (1, (int) std::lround (sampleRate * 0.001));
 
     // Linear phase as it was set by hand, its kernels designed whole for the values then; Minimum holds none.
-    linear = valuesBeforePrepare.size() == info.parameters.size() && valuesBeforePrepare[(size_t) phaseParameter] >= 0.5f;
+    linear = valuesBeforePrepare.size() == info.parameters.size()
+             && choice<Phase> (valuesBeforePrepare, phaseParameter, numPhases) == Phase::linear;
 
     if (linear)
         linearPhase.prepare (sampleRate, valuesBeforePrepare);
@@ -310,7 +273,9 @@ void Equalizer::prepare (double newSampleRate, int)
 
 int Equalizer::getLatencySamplesFor (std::span<const float> values) const
 {
-    return values.size() > (size_t) phaseParameter && values[(size_t) phaseParameter] >= 0.5f ? LinearPhase::getLatencyFor (sampleRate) : 0;
+    return values.size() > (size_t) phaseParameter && choice<Phase> (values, phaseParameter, numPhases) == Phase::linear
+               ? LinearPhase::getLatencyFor (sampleRate)
+               : 0;
 }
 
 void Equalizer::takeValuesBeforePrepare (std::span<const float> values)
@@ -340,9 +305,10 @@ void Equalizer::reset()
 void Equalizer::update (Band& band, int index, std::span<const float> values, bool jump)
 {
     const auto at = [&values, index] (Field field) { return values[(size_t) getParameterIndex (index, field)]; };
-    const auto newOn = at (on) > 0.5f;
-    const auto newType = (int) std::lround (at (type)), newSlope = (int) std::lround (at (slope));
-    const auto newPlacement = toPlacement (at (placement));
+    const auto newOn = isOn (values, getParameterIndex (index, on));
+    const auto newType = choice<int> (values, getParameterIndex (index, type)),
+               newSlope = choice<int> (values, getParameterIndex (index, slope));
+    const auto newPlacement = choice<int> (values, getParameterIndex (index, placement), numPlacements);
     const auto targetFrequency = at (Field::frequency), targetGain = at (gain), targetQ = at (q);
     const auto targetDynamic = isShelfOrBell (newType) ? at (dynamic) : 0.0f, targetThreshold = at (threshold);
 

@@ -38,7 +38,8 @@ public:
         feedback,
         stereo,
         safeBass,
-        mix // applied by its runner (DeviceInfo.h, mixParameterID)
+        mix, // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
     };
 
     // Its values' layout, in the order and ranges Motion's values map to (Motion.h), for its runner and its tests, under a

@@ -53,7 +53,8 @@ public:
         character, // a Character
         drive,
         quality, // a Quality: how many times the sound's rate the drive and the Driven filter play at
-        mix      // applied by its runner (DeviceInfo.h, mixParameterID)
+        mix,     // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
     };
 
     enum class Character

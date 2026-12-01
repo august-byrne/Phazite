@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Vocoder.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -17,46 +19,57 @@ namespace
     constexpr int bandCountValues[] = { 8, 12, 16, 24, 32, 40 };
 
     // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "carrier", .name = "Carrier", .maximum = 3.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = carriers },
-        { .id = "pitch", .name = "Pitch", .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::semitones },
-        { .id = "bands", .name = "Bands", .maximum = 5.0f, .defaultValue = 2.0f, .unit = Unit::choice, .choices = bandCounts },
-        { .id = "lowFrequency",
-          .name = "Low Frequency",
-          .minimum = 40.0f,
-          .maximum = 1000.0f,
-          .defaultValue = 100.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "highFrequency",
-          .name = "High Frequency",
-          .minimum = 2000.0f,
-          .maximum = 18000.0f,
-          .defaultValue = 10000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "bandWidth", .name = "Band Width", .minimum = 0.25f, .maximum = 2.0f, .defaultValue = 1.0f, .unit = Unit::percent },
-        { .id = "formant", .name = "Formant", .minimum = -12.0f, .maximum = 12.0f, .defaultValue = 0.0f, .unit = Unit::semitones },
-        { .id = "attack",
-          .name = "Attack",
-          .minimum = 0.5f,
-          .maximum = 50.0f,
-          .defaultValue = 2.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 5.0f },
-        { .id = "release",
-          .name = "Release",
-          .minimum = 5.0f,
-          .maximum = 500.0f,
-          .defaultValue = 20.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 50.0f },
-        { .id = "unvoiced", .name = "Unvoiced", .defaultValue = 0.5f, .unit = Unit::percent },
-        { .id = "brightness", .name = "Brightness", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "stereo", .name = "Stereo", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<Vocoder::numParameters> ({
+        { Vocoder::carrier,
+          { .id = "carrier", .name = "Carrier", .maximum = 3.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = carriers } },
+        { Vocoder::pitch,
+          { .id = "pitch", .name = "Pitch", .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::semitones } },
+        { Vocoder::bands,
+          { .id = "bands", .name = "Bands", .maximum = 5.0f, .defaultValue = 2.0f, .unit = Unit::choice, .choices = bandCounts } },
+        { Vocoder::lowFrequency,
+          { .id = "lowFrequency",
+            .name = "Low Frequency",
+            .minimum = 40.0f,
+            .maximum = 1000.0f,
+            .defaultValue = 100.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Vocoder::highFrequency,
+          { .id = "highFrequency",
+            .name = "High Frequency",
+            .minimum = 2000.0f,
+            .maximum = 18000.0f,
+            .defaultValue = 10000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Vocoder::bandWidth,
+          { .id = "bandWidth", .name = "Band Width", .minimum = 0.25f, .maximum = 2.0f, .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Vocoder::formant,
+          { .id = "formant", .name = "Formant", .minimum = -12.0f, .maximum = 12.0f, .defaultValue = 0.0f, .unit = Unit::semitones } },
+        { Vocoder::attack,
+          { .id = "attack",
+            .name = "Attack",
+            .minimum = 0.5f,
+            .maximum = 50.0f,
+            .defaultValue = 2.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 5.0f } },
+        { Vocoder::release,
+          { .id = "release",
+            .name = "Release",
+            .minimum = 5.0f,
+            .maximum = 500.0f,
+            .defaultValue = 20.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 50.0f } },
+        { Vocoder::unvoiced, { .id = "unvoiced", .name = "Unvoiced", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Vocoder::brightness,
+          { .id = "brightness", .name = "Brightness", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Vocoder::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Vocoder::output,
+          { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+        { Vocoder::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+    });
 
     constexpr double buzzHertz = 130.8127826502993; // C3
     constexpr double sectionShare = 0.6435942529;   // each band's two sections' Q, of the band's: sqrt (sqrt (2) - 1)
@@ -95,7 +108,7 @@ const DeviceInfo Vocoder::info { .typeID = typeID,
 
 int Vocoder::getNumBands (std::span<const float> values)
 {
-    return bandCountValues[(size_t) std::clamp ((int) std::lround (values[bands]), 0, (int) std::size (bandCountValues) - 1)];
+    return bandCountValues[choice<size_t> (values, bands, (int) std::size (bandCountValues))];
 }
 
 double Vocoder::getBandFrequency (std::span<const float> values, int band)
@@ -113,7 +126,7 @@ double Vocoder::getCarrierBandFrequency (std::span<const float> values, int band
 
 Vocoder::Carrier Vocoder::getCarrier (std::span<const float> values)
 {
-    return (Carrier) std::clamp ((int) std::lround (values[carrier]), 0, (int) Carrier::track);
+    return choice<Carrier> (values, carrier, (int) Carrier::track + 1);
 }
 
 void Vocoder::prepare (double newSampleRate, int)

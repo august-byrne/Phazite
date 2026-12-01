@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Flanger.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/NoteValues.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -15,41 +17,47 @@ namespace
     constexpr std::string_view shapes[] = { "Sine", "Triangle" }; // as the phaser's
 
     // Its values, as Motion's map to them (Motion.h), which are what projects save.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "delay",
-          .name = "Delay",
-          .minimum = 0.2f,
-          .maximum = 25.0f,
-          .defaultValue = 3.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 2.0f },
-        { .id = "depth", .name = "Depth", .defaultValue = 0.7f, .unit = Unit::percent },
-        { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "division",
-          .name = "Division",
-          .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
-          .defaultValue = dsp::twoBarsNoteValue,
-          .unit = Unit::choice,
-          .choices = dsp::noteValueNames },
-        { .id = "rate",
-          .name = "Rate",
-          .minimum = 0.05f,
-          .maximum = 20.0f,
-          .defaultValue = 0.25f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = shapes },
-        { .id = "feedback", .name = "Feedback", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.3f, .unit = Unit::percent },
-        { .id = "stereo", .name = "Stereo", .defaultValue = 0.5f, .unit = Unit::percent },
-        { .id = "safeBass",
-          .name = "Safe Bass",
-          .minimum = 20.0f,
-          .maximum = 1000.0f,
-          .defaultValue = 20.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<Flanger::numParameters> ({
+        { Flanger::delay,
+          { .id = "delay",
+            .name = "Delay",
+            .minimum = 0.2f,
+            .maximum = 25.0f,
+            .defaultValue = 3.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 2.0f } },
+        { Flanger::depth, { .id = "depth", .name = "Depth", .defaultValue = 0.7f, .unit = Unit::percent } },
+        { Flanger::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Flanger::division,
+          { .id = "division",
+            .name = "Division",
+            .maximum = (float) std::size (dsp::noteValueNames) - 1.0f,
+            .defaultValue = dsp::twoBarsNoteValue,
+            .unit = Unit::choice,
+            .choices = dsp::noteValueNames } },
+        { Flanger::rate,
+          { .id = "rate",
+            .name = "Rate",
+            .minimum = 0.05f,
+            .maximum = 20.0f,
+            .defaultValue = 0.25f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Flanger::shape,
+          { .id = "shape", .name = "Shape", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = shapes } },
+        { Flanger::feedback,
+          { .id = "feedback", .name = "Feedback", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.3f, .unit = Unit::percent } },
+        { Flanger::stereo, { .id = "stereo", .name = "Stereo", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Flanger::safeBass,
+          { .id = "safeBass",
+            .name = "Safe Bass",
+            .minimum = 20.0f,
+            .maximum = 1000.0f,
+            .defaultValue = 20.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Flanger::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+    });
 
     constexpr double leastLoss = 0.02;           // what the loop loses each time round at full feedback: 2 %
     constexpr double signGlideSeconds = 0.01;    // the feedback's sign, turning from one side to the other
@@ -137,7 +145,7 @@ void Flanger::process (const ProcessContext& block)
     if (numChannels <= 0)
         return;
 
-    const auto lfoShape = values[shape] > 0.5f ? dsp::SyncedLfo::Shape::triangle : dsp::SyncedLfo::Shape::sine;
+    const auto lfoShape = choice<dsp::SyncedLfo::Shape> (values, shape, (int) std::size (shapes));
     const auto offset = 0.5 * (double) values[stereo]; // up to half a cycle, the sides opposite
     const auto targetSign = values[feedback] < 0.0f ? -1.0f : 1.0f;
     bassSplit.startBlock (values[safeBass]);
@@ -146,7 +154,7 @@ void Flanger::process (const ProcessContext& block)
     tailSeconds.store (dsp::getRingSeconds (makeComb (values, values[delay], targetSign, sampleRate), sampleRate) + 0.01,
                        std::memory_order_relaxed);
 
-    lfo.startBlock (values[sync] > 0.5f, values[rate], dsp::getNoteLength (values[division]), block.tempo, block.barLength, block.isPlaying,
+    lfo.startBlock (isOn (values, sync), values[rate], dsp::getNoteLength (values[division]), block.tempo, block.barLength, block.isPlaying,
                     block.beat, block.bars);
 
     // How far the copy lags as the block starts, for its editor.

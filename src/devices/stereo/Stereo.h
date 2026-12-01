@@ -39,7 +39,8 @@ public:
         invertLeft,
         invertRight,
         dcFilter,
-        gain
+        gain,
+        numParameters
     };
 
     static const DeviceInfo info;

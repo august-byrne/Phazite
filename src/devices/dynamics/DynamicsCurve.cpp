@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DynamicsCurve.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_core/juce_core.h>
@@ -111,7 +112,7 @@ float getAt (std::span<const float> curve, float place) noexcept
         if (place <= x)
         {
             const auto s = x > lastX ? (place - lastX) / (x - lastX) : 1.0f;
-            const auto type = (PointType) juce::jlimit (0, (int) std::size (pointTypeNames) - 1, (int) std::lround (value (i, pointType)));
+            const auto type = choice<PointType> (curve, getPointParameter (i, pointType), (int) std::size (pointTypeNames));
             return getLine (type, value (i, pointTension), s, lastY, y);
         }
 

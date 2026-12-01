@@ -106,6 +106,7 @@ public:
         off // the band passes as it came in; a low or high band off goes into the mid band
     };
 
+    static constexpr int numParameters = numGlobals + (int) numBands * bandFields;
     static constexpr int getBandParameter (int band, BandField field) noexcept { return numGlobals + band * bandFields + field; }
     static constexpr int getPointParameter (int band, int point, curves::PointField field) noexcept
     {

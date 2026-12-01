@@ -58,7 +58,8 @@ public:
         shimmer,
         stereo,
         safeBass,
-        mix // applied by its runner (DeviceInfo.h, mixParameterID)
+        mix, // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
     };
 
     enum class Mode
@@ -82,9 +83,9 @@ public:
     // Mix (getFlangerMagnitude(), getPhaserMagnitude()); the engine's mix is for an engine run alone through a runner, as the
     // tests run it to compare with Motion, which then plays the Mix of the device it was. The chorus's picture reads the
     // chorus's mix, which is Motion's (Chorus::getMagnitude()).
-    static std::array<float, Chorus::mix + 1> getChorusValues (std::span<const float> parameters);
-    static std::array<float, Flanger::mix + 1> getFlangerValues (std::span<const float> parameters);
-    static std::array<float, Phaser::mix + 1> getPhaserValues (std::span<const float> parameters);
+    static std::array<float, Chorus::numParameters> getChorusValues (std::span<const float> parameters);
+    static std::array<float, Flanger::numParameters> getFlangerValues (std::span<const float> parameters);
+    static std::array<float, Phaser::numParameters> getPhaserValues (std::span<const float> parameters);
 
     // What its runner plays of the sound at a frequency, as a gain, in Flanger or Phaser mode at its values, the Mix among
     // them: the engine's response H (Flanger::getResponse() with the copy lagging so many milliseconds, Phaser::getResponse()
@@ -113,9 +114,9 @@ private:
     Chorus chorus;
     Flanger flanger;
     Phaser phaser;
-    std::array<float, Chorus::mix + 1> chorusValues {};
-    std::array<float, Flanger::mix + 1> flangerValues {};
-    std::array<float, Phaser::mix + 1> phaserValues {};
+    std::array<float, Chorus::numParameters> chorusValues {};
+    std::array<float, Flanger::numParameters> flangerValues {};
+    std::array<float, Phaser::numParameters> phaserValues {};
 
     double sampleRate = 48000.0;
     int capacity = 0; // the longest stretch it plays at once: its scratch buffers' length

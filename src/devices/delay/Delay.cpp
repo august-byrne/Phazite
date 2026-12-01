@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Delay.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 #include "devices/dsp/NoteValues.h"
 
@@ -21,65 +23,79 @@ namespace
     constexpr std::string_view transitions[] = { "Repitch", "Fade" };
 
     // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "note",
-          .name = "Note",
-          .maximum = (float) numNoteValues - 1.0f,
-          .defaultValue = 6.0f, // a dotted eighth
-          .unit = Unit::choice,
-          .choices = noteValues },
-        { .id = "time",
-          .name = "Time",
-          .minimum = 1.0f,
-          .maximum = 2000.0f,
-          .defaultValue = 375.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 250.0f },
-        { .id = "link", .name = "Link", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "noteRight",
-          .name = "Note Right",
-          .maximum = (float) numNoteValues - 1.0f,
-          .defaultValue = 6.0f,
-          .unit = Unit::choice,
-          .choices = noteValues },
-        { .id = "timeRight",
-          .name = "Time Right",
-          .minimum = 1.0f,
-          .maximum = 2000.0f,
-          .defaultValue = 375.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 250.0f },
-        { .id = "feedback", .name = "Feedback", .maximum = 1.1f, .defaultValue = 0.35f, .unit = Unit::percent },
-        { .id = "pingPong", .name = "Ping-Pong", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "character", .name = "Character", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = characters },
-        { .id = "modRate",
-          .name = "Mod Rate",
-          .minimum = 0.05f,
-          .maximum = 10.0f,
-          .defaultValue = 0.5f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "modDepth", .name = "Mod Depth", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "duck", .name = "Duck", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "freeze", .name = "Freeze", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "transition", .name = "Transition", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = transitions },
-        { .id = "lowCut",
-          .name = "Low Cut",
-          .minimum = 20.0f,
-          .maximum = 2000.0f,
-          .defaultValue = 100.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "highCut",
-          .name = "High Cut",
-          .minimum = 1000.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 8000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 0.25f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<Delay::numParameters> ({
+        { Delay::sync, { .id = "sync", .name = "Sync", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Delay::note,
+          { .id = "note",
+            .name = "Note",
+            .maximum = (float) numNoteValues - 1.0f,
+            .defaultValue = 6.0f, // a dotted eighth
+            .unit = Unit::choice,
+            .choices = noteValues } },
+        { Delay::time,
+          { .id = "time",
+            .name = "Time",
+            .minimum = 1.0f,
+            .maximum = 2000.0f,
+            .defaultValue = 375.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 250.0f } },
+        { Delay::link, { .id = "link", .name = "Link", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Delay::noteRight,
+          { .id = "noteRight",
+            .name = "Note Right",
+            .maximum = (float) numNoteValues - 1.0f,
+            .defaultValue = 6.0f,
+            .unit = Unit::choice,
+            .choices = noteValues } },
+        { Delay::timeRight,
+          { .id = "timeRight",
+            .name = "Time Right",
+            .minimum = 1.0f,
+            .maximum = 2000.0f,
+            .defaultValue = 375.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 250.0f } },
+        { Delay::feedback, { .id = "feedback", .name = "Feedback", .maximum = 1.1f, .defaultValue = 0.35f, .unit = Unit::percent } },
+        { Delay::pingPong, { .id = "pingPong", .name = "Ping-Pong", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Delay::character,
+          { .id = "character", .name = "Character", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = characters } },
+        { Delay::modRate,
+          { .id = "modRate",
+            .name = "Mod Rate",
+            .minimum = 0.05f,
+            .maximum = 10.0f,
+            .defaultValue = 0.5f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Delay::modDepth, { .id = "modDepth", .name = "Mod Depth", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Delay::duck, { .id = "duck", .name = "Duck", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Delay::freeze, { .id = "freeze", .name = "Freeze", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Delay::transition,
+          { .id = "transition",
+            .name = "Transition",
+            .maximum = 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = transitions } },
+        { Delay::lowCut,
+          { .id = "lowCut",
+            .name = "Low Cut",
+            .minimum = 20.0f,
+            .maximum = 2000.0f,
+            .defaultValue = 100.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Delay::highCut,
+          { .id = "highCut",
+            .name = "High Cut",
+            .minimum = 1000.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 8000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Delay::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 0.25f, .unit = Unit::percent } },
+    });
 
     constexpr double glideSeconds = 0.05;      // how long a change of time takes to glide (Repitch), about
     constexpr double fadeSeconds = 0.05;       // and to fade (Fade)
@@ -123,12 +139,12 @@ const DeviceInfo Delay::info { .typeID = typeID, .name = "Delay", .kind = Device
 
 double Delay::getDelaySeconds (std::span<const float> values, double tempo, double barLength, int side)
 {
-    const auto own = side != 0 && values[link] < 0.5f;
+    const auto own = side != 0 && ! isOn (values, link);
     auto seconds = (double) values[own ? timeRight : time] * 0.001;
 
-    if (values[sync] > 0.5f)
+    if (isOn (values, sync))
     {
-        const auto index = (size_t) juce::jlimit (0, numNoteValues - 1, (int) std::lround (values[own ? noteRight : note]));
+        const auto index = choice<size_t> (values, own ? noteRight : note, numNoteValues);
         seconds = dsp::noteValueLengths[index].inBeats (barLength) * 60.0 / std::max (tempo, 1.0);
     }
 
@@ -389,10 +405,10 @@ void Delay::process (const ProcessContext& block)
                               (float) juce::jlimit (1.0, longest, secondsRight * sampleRate) };
 
     const auto amount = values[feedback];
-    const auto bounce = values[pingPong] > 0.5f && numChannels == 2;
-    const auto onTape = values[character] < 0.5f;
-    const auto frozen = values[freeze] > 0.5f;
-    const auto fades = values[transition] > 0.5f;
+    const auto bounce = isOn (values, pingPong) && numChannels == 2;
+    const auto onTape = choice<Character> (values, character) == Character::tape;
+    const auto frozen = isOn (values, freeze);
+    const auto fades = choice<Transition> (values, transition) == Transition::fade;
     const auto depthTarget = (float) ((double) std::clamp (values[modDepth], 0.0f, 1.0f) * mostModulationSeconds * sampleRate);
     const auto duckAmount = std::clamp (values[duck], 0.0f, 1.0f);
     const auto lowCutFilter = dsp::makeFilter (dsp::FilterShape::highPass, values[lowCut], sampleRate, butterworthQ);

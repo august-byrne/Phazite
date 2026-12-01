@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Compressor.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -18,106 +20,135 @@ namespace
     // A point of its curve. At first it compresses 4:1 over -18 dB (curves::makeCompression(), as a test checks): level in
     // level out to -18 dB, then a straight line to the axes' end.
 #define PHAZITE_COMPRESSOR_POINT(n, x, y, t)                                                                                               \
-    { .id = "point" #n "X", .name = "Point " #n " X", .defaultValue = x, .unit = Unit::percent },                                          \
-        { .id = "point" #n "Y", .name = "Point " #n " Y", .defaultValue = y, .unit = Unit::percent },                                      \
-        { .id = "point" #n "Tension",                                                                                                      \
-          .name = "Point " #n " Tension",                                                                                                  \
-          .minimum = -1.0f,                                                                                                                \
-          .maximum = 1.0f,                                                                                                                 \
-          .defaultValue = t,                                                                                                               \
-          .unit = Unit::percent },                                                                                                         \
+    { curves::getPointPlace (Compressor::points, n - 1, curves::pointX),                                                                   \
+      { .id = "point" #n "X", .name = "Point " #n " X", .defaultValue = x, .unit = Unit::percent } },                                      \
+        { curves::getPointPlace (Compressor::points, n - 1, curves::pointY),                                                               \
+          { .id = "point" #n "Y", .name = "Point " #n " Y", .defaultValue = y, .unit = Unit::percent } },                                  \
+        { curves::getPointPlace (Compressor::points, n - 1, curves::pointTension),                                                         \
+          { .id = "point" #n "Tension",                                                                                                    \
+            .name = "Point " #n " Tension",                                                                                                \
+            .minimum = -1.0f,                                                                                                              \
+            .maximum = 1.0f,                                                                                                               \
+            .defaultValue = t,                                                                                                             \
+            .unit = Unit::percent } },                                                                                                     \
     {                                                                                                                                      \
-        .id = "point" #n "Type", .name = "Point " #n " Type", .maximum = (float) std::size (curves::pointTypeNames) - 1.0f,                \
-        .unit = Unit::choice, .choices = curves::pointTypeNames                                                                            \
+        curves::getPointPlace (Compressor::points, n - 1, curves::pointType),                                                              \
+        {                                                                                                                                  \
+            .id = "point" #n "Type", .name = "Point " #n " Type", .maximum = (float) std::size (curves::pointTypeNames) - 1.0f,            \
+            .unit = Unit::choice, .choices = curves::pointTypeNames                                                                        \
+        }                                                                                                                                  \
     }
 
-    // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "mode",
-          .name = "Mode",
-          .maximum = (float) std::size (modes) - 1.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::choice,
-          .choices = modes },
-        { .id = "character",
-          .name = "Character",
-          .maximum = (float) std::size (characters) - 1.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::choice,
-          .choices = characters },
-        { .id = "inputGain", .name = "Input Gain", .minimum = -24.0f, .maximum = 24.0f, .unit = Unit::decibels },
-        { .id = "lookahead",
-          .name = "Look-Ahead",
-          .minimum = 0.0f,
-          .maximum = Compressor::mostLookaheadMilliseconds,
-          .defaultValue = 0.0f,
-          .unit = Unit::milliseconds },
-        { .id = "threshold", .name = "Threshold", .minimum = -60.0f, .maximum = 0.0f, .defaultValue = -24.0f, .unit = Unit::decibels },
-        { .id = "depth",
-          .name = "Depth",
-          .minimum = 0.0f,
-          .maximum = 60.0f,
-          .defaultValue = 12.0f,
-          .unit = Unit::decibels,
-          .midpoint = 15.0f },
-        { .id = "attack",
-          .name = "Attack",
-          .minimum = 0.1f,
-          .maximum = 200.0f,
-          .defaultValue = 10.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 10.0f },
-        { .id = "hold",
-          .name = "Hold",
-          .minimum = 0.0f,
-          .maximum = 1000.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 100.0f },
-        { .id = "levelHold",
-          .name = "Level Hold",
-          .minimum = 0.0f,
-          .maximum = (float) Compressor::mostLevelHoldMilliseconds,
-          .defaultValue = 0.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 60.0f },
+    // Each at its place in Compressor::Parameter. The IDs are saved in projects.
+    constexpr auto parameters = makeParameterTable<Compressor::numParameters> ({
+        { Compressor::mode,
+          { .id = "mode",
+            .name = "Mode",
+            .maximum = (float) std::size (modes) - 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = modes } },
+        { Compressor::character,
+          { .id = "character",
+            .name = "Character",
+            .maximum = (float) std::size (characters) - 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = characters } },
+        { Compressor::inputGain, { .id = "inputGain", .name = "Input Gain", .minimum = -24.0f, .maximum = 24.0f, .unit = Unit::decibels } },
+        { Compressor::lookahead,
+          { .id = "lookahead",
+            .name = "Look-Ahead",
+            .minimum = 0.0f,
+            .maximum = Compressor::mostLookaheadMilliseconds,
+            .defaultValue = 0.0f,
+            .unit = Unit::milliseconds } },
+        { Compressor::threshold,
+          { .id = "threshold", .name = "Threshold", .minimum = -60.0f, .maximum = 0.0f, .defaultValue = -24.0f, .unit = Unit::decibels } },
+        { Compressor::depth,
+          { .id = "depth",
+            .name = "Depth",
+            .minimum = 0.0f,
+            .maximum = 60.0f,
+            .defaultValue = 12.0f,
+            .unit = Unit::decibels,
+            .midpoint = 15.0f } },
+        { Compressor::attack,
+          { .id = "attack",
+            .name = "Attack",
+            .minimum = 0.1f,
+            .maximum = 200.0f,
+            .defaultValue = 10.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 10.0f } },
+        { Compressor::hold,
+          { .id = "hold",
+            .name = "Hold",
+            .minimum = 0.0f,
+            .maximum = 1000.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 100.0f } },
+        { Compressor::levelHold,
+          { .id = "levelHold",
+            .name = "Level Hold",
+            .minimum = 0.0f,
+            .maximum = (float) Compressor::mostLevelHoldMilliseconds,
+            .defaultValue = 0.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 60.0f } },
         // From a tenth of a millisecond, as the Attack, so that a gate drawn on the curve opens at once (it opens at the Release);
         // its midpoint where it was, so that the settings from about 50 ms up sit where they sat on the knob's travel.
-        { .id = "release",
-          .name = "Release",
-          .minimum = 0.1f,
-          .maximum = 2000.0f,
-          .defaultValue = 120.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 100.0f },
-        { .id = "releaseCurve", .name = "Release Curve", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "makeup", .name = "Makeup", .minimum = -12.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels },
-        { .id = "autoMakeup", .name = "Auto Makeup", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "drive", .name = "Drive", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "punch", .name = "Punch", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "sustain", .name = "Sustain", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "speed",
-          .name = "Speed",
-          .minimum = 1.0f,
-          .maximum = 50.0f,
-          .defaultValue = 10.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 10.0f },
-        { .id = "keyLowCut",
-          .name = "Sidechain Low Cut",
-          .minimum = 20.0f,
-          .maximum = 500.0f,
-          .defaultValue = 20.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "keyHighCut",
-          .name = "Sidechain High Cut",
-          .minimum = 100.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 20000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "points", .name = "Points", .minimum = 2.0f, .maximum = (float) curves::maxPoints, .defaultValue = 3.0f },
+        { Compressor::release,
+          { .id = "release",
+            .name = "Release",
+            .minimum = 0.1f,
+            .maximum = 2000.0f,
+            .defaultValue = 120.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 100.0f } },
+        { Compressor::releaseCurve,
+          { .id = "releaseCurve",
+            .name = "Release Curve",
+            .minimum = -1.0f,
+            .maximum = 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::percent } },
+        { Compressor::makeup,
+          { .id = "makeup", .name = "Makeup", .minimum = -12.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+        { Compressor::autoMakeup,
+          { .id = "autoMakeup", .name = "Auto Makeup", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Compressor::drive, { .id = "drive", .name = "Drive", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Compressor::punch,
+          { .id = "punch", .name = "Punch", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Compressor::sustain,
+          { .id = "sustain", .name = "Sustain", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Compressor::speed,
+          { .id = "speed",
+            .name = "Speed",
+            .minimum = 1.0f,
+            .maximum = 50.0f,
+            .defaultValue = 10.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 10.0f } },
+        { Compressor::keyLowCut,
+          { .id = "keyLowCut",
+            .name = "Sidechain Low Cut",
+            .minimum = 20.0f,
+            .maximum = 500.0f,
+            .defaultValue = 20.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Compressor::keyHighCut,
+          { .id = "keyHighCut",
+            .name = "Sidechain High Cut",
+            .minimum = 100.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 20000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Compressor::points,
+          { .id = "points", .name = "Points", .minimum = 2.0f, .maximum = (float) curves::maxPoints, .defaultValue = 3.0f } },
         PHAZITE_COMPRESSOR_POINT (1, 0.0f, 0.0f, 0.0f),
         PHAZITE_COMPRESSOR_POINT (2, 0.58299973f, 0.58299973f, 0.0f),
         PHAZITE_COMPRESSOR_POINT (3, 1.0f, 0.6872498f, 0.0f),
@@ -126,12 +157,11 @@ namespace
         PHAZITE_COMPRESSOR_POINT (6, 1.0f, 0.6872498f, 0.0f),
         PHAZITE_COMPRESSOR_POINT (7, 1.0f, 0.6872498f, 0.0f),
         PHAZITE_COMPRESSOR_POINT (8, 1.0f, 0.6872498f, 0.0f),
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent },
-    };
+        { Compressor::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+    });
 
 #undef PHAZITE_COMPRESSOR_POINT
 
-    static_assert (std::size (parameters) == (size_t) Compressor::mix + 1);
     static_assert (std::size (modes) == (size_t) Compressor::Mode::transient + 1);
     static_assert (std::size (characters) == (size_t) Compressor::Character::tube + 1);
 
@@ -189,11 +219,6 @@ namespace
     constexpr float changeSlew = 0.25f;         // decibels a sample, about a change of mode: 12 dB a millisecond
     constexpr float duckShortestRelease = 1.0f; // milliseconds
     constexpr double transientGlideSeconds = 0.001;
-
-    Compressor::Character getCharacter (float value) noexcept
-    {
-        return (Compressor::Character) juce::jlimit (0, (int) std::size (characters) - 1, (int) std::lround (value));
-    }
 
     // Drive's curve, the odd harmonics' tanh with some of the even harmonics' tanh squared: f (x) = tanh x + e tanh^2 x, and
     // its antiderivative, F (x) = ln cosh x + e (x - tanh x), written so that cosh never overflows (dsp/Saturation.h plays a
@@ -667,7 +692,7 @@ void Compressor::process (const ProcessContext& block)
     {
         gains.update (getCurve (values));
         startGlides (values,
-                     values[makeup] + (shownMode == Mode::compress && values[autoMakeup] >= 0.5f ? getAutoMakeupDecibels (gains) : 0.0f));
+                     values[makeup] + (shownMode == Mode::compress && isOn (values, autoMakeup) ? getAutoMakeupDecibels (gains) : 0.0f));
     }
 
     if (! playedYet)
@@ -766,8 +791,10 @@ void Compressor::workOutTail (Mode shownMode, std::span<const float> values) noe
     {
         case Mode::compress:
         {
-            const auto slowRelease =
-                values[release] * (getCharacter (values[character]) == Character::opto ? opticalSlowdown + opticalMemorySlowdown : 1.0f);
+            const auto slowRelease = values[release]
+                                     * (choice<Character> (values, character, (int) std::size (characters)) == Character::opto
+                                            ? opticalSlowdown + opticalMemorySlowdown
+                                            : 1.0f);
             const auto slowest = 0.001f * std::max (values[attack], slowRelease);
             seconds = 0.001f * (values[levelHold] + values[lookahead]) + (float) rmsSeconds + settle (slowest, gains.getSpan());
             break;
@@ -788,7 +815,7 @@ void Compressor::compress (const ProcessContext& block)
 {
     const auto& values = block.parameters;
     const auto numChannels = std::min (block.numChannels, 2);
-    const auto type = getCharacter (values[character]);
+    const auto type = choice<Character> (values, character, (int) std::size (characters));
 
     // What the detector hears: the track its sidechain listens to (its key), as it comes in, while one feeds it, as a keyed
     // compressor hears; else the sound itself as it comes in, after the input gain, which doesn't drive a key. Through the
@@ -807,7 +834,7 @@ void Compressor::compress (const ProcessContext& block)
     if (gains.update (getCurve (values)))
         lastLevel = -1.0f;
 
-    const auto targetMakeup = values[makeup] + (values[autoMakeup] >= 0.5f ? getAutoMakeupDecibels (gains) : 0.0f);
+    const auto targetMakeup = values[makeup] + (isOn (values, autoMakeup) ? getAutoMakeupDecibels (gains) : 0.0f);
     const auto targetInput = values[inputGain];
     const auto hearsAverage = type == Character::vca || type == Character::opto || type == Character::tube;
     const auto lowCut = dsp::makeFilter (dsp::FilterShape::highPass, values[keyLowCut], sampleRate, 0.70710678);

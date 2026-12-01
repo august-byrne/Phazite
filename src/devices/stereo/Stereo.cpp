@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Stereo.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 #include "devices/dsp/Random.h"
 
@@ -13,25 +15,29 @@ namespace phazite::devices
 namespace
 {
     // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "width", .name = "Width", .maximum = 2.0f, .defaultValue = 1.0f, .unit = Unit::percent },
-        { .id = "spread", .name = "Spread", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "balance", .name = "Balance", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::pan },
-        { .id = "mono", .name = "Mono", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "swap", .name = "Swap Sides", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "bassMono", .name = "Bass Mono", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "bassMonoFrequency",
-          .name = "Bass Mono Frequency",
-          .minimum = 40.0f,
-          .maximum = 500.0f,
-          .defaultValue = 120.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "invertLeft", .name = "Invert Left", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "invertRight", .name = "Invert Right", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "dcFilter", .name = "DC Filter", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "gain", .name = "Gain", .minimum = -36.0f, .maximum = 36.0f, .defaultValue = 0.0f, .unit = Unit::decibels },
-    };
+    constexpr auto parameters = makeParameterTable<Stereo::numParameters> ({
+        { Stereo::width, { .id = "width", .name = "Width", .maximum = 2.0f, .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Stereo::spread, { .id = "spread", .name = "Spread", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Stereo::balance,
+          { .id = "balance", .name = "Balance", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::pan } },
+        { Stereo::mono, { .id = "mono", .name = "Mono", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::swap, { .id = "swap", .name = "Swap Sides", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::bassMono, { .id = "bassMono", .name = "Bass Mono", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::bassMonoFrequency,
+          { .id = "bassMonoFrequency",
+            .name = "Bass Mono Frequency",
+            .minimum = 40.0f,
+            .maximum = 500.0f,
+            .defaultValue = 120.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Stereo::invertLeft, { .id = "invertLeft", .name = "Invert Left", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::invertRight,
+          { .id = "invertRight", .name = "Invert Right", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::dcFilter, { .id = "dcFilter", .name = "DC Filter", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Stereo::gain,
+          { .id = "gain", .name = "Gain", .minimum = -36.0f, .maximum = 36.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+    });
 
     constexpr double smoothingSeconds = 0.02;  // how long a change takes, about
     constexpr double averageSeconds = 0.5;     // the correlation's averaging, as hardware meters take about 600 ms
@@ -142,13 +148,13 @@ void Stereo::process (const ProcessContext& block)
 
     // Each side's polarity, first, so that what follows works on the sound put right; then the swap, mid and side, Mono and
     // the balance; the DC filter; the gain, last.
-    const auto targetLeft = values[invertLeft] > 0.5f ? -1.0f : 1.0f;
-    const auto targetRight = values[invertRight] > 0.5f ? -1.0f : 1.0f;
+    const auto targetLeft = isOn (values, invertLeft) ? -1.0f : 1.0f;
+    const auto targetRight = isOn (values, invertRight) ? -1.0f : 1.0f;
     const auto targetLevel = dsp::decibelsToGain (values[gain]);
     const auto targetSide = values[width], targetSpread = values[spread];
-    const auto targetBass = values[bassMono] > 0.5f ? 1.0f : 0.0f;
-    const auto targetSwap = values[swap] > 0.5f ? 1.0f : 0.0f;
-    const auto targetMono = values[mono] > 0.5f ? 1.0f : 0.0f;
+    const auto targetBass = isOn (values, bassMono) ? 1.0f : 0.0f;
+    const auto targetSwap = isOn (values, swap) ? 1.0f : 0.0f;
+    const auto targetMono = isOn (values, mono) ? 1.0f : 0.0f;
     const auto targetLeftBalance = getBalanceGain (values[balance], 0);
     const auto targetRightBalance = getBalanceGain (values[balance], 1);
 
@@ -244,7 +250,7 @@ void Stereo::process (const ProcessContext& block)
 
     // The DC filter, a side each, only while it is on or fading out (dsp/DcBlocker.h): it turns the phase of the lows, so
     // that switched off, the sound passes as it was, bit for bit.
-    const auto filtered = values[dcFilter] > 0.5f;
+    const auto filtered = isOn (values, dcFilter);
 
     for (size_t side = 0; side < (right != nullptr ? 2u : 1u); ++side)
         dcBlockers[side].process (side == 0 ? left : right, block.numSamples, filtered, false);

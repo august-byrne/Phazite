@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Reverb.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Oscillators.h"
 #include "devices/dsp/Random.h"
 
@@ -20,49 +22,60 @@ namespace
     constexpr std::string_view slopes[] = { "6 dB", "12 dB" }; // an octave
 
     // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "mode", .name = "Mode", .maximum = 2.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = modes },
-        { .id = "size", .name = "Size", .defaultValue = 0.5f, .unit = Unit::percent },
-        { .id = "decay",
-          .name = "Decay",
-          .minimum = 0.2f,
-          .maximum = 20.0f,
-          .defaultValue = 2.0f,
-          .unit = Unit::seconds,
-          .midpoint = 2.0f },
-        { .id = "predelay",
-          .name = "Pre-Delay",
-          .minimum = 0.0f,
-          .maximum = 250.0f,
-          .defaultValue = 10.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 40.0f },
-        { .id = "diffusion", .name = "Diffusion", .defaultValue = 0.5f, .unit = Unit::percent },
-        { .id = "damping",
-          .name = "Damping",
-          .minimum = 1000.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 6000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "lowCut",
-          .name = "Low Cut",
-          .minimum = 20.0f,
-          .maximum = 1000.0f,
-          .defaultValue = 100.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "highCut",
-          .name = "High Cut",
-          .minimum = 1000.0f,
-          .maximum = 20000.0f,
-          .defaultValue = 20000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "highCutSlope", .name = "High Cut Slope", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::choice, .choices = slopes },
-        { .id = "width", .name = "Width", .defaultValue = 1.0f, .unit = Unit::percent },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 0.25f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<Reverb::numParameters> ({
+        { Reverb::mode, { .id = "mode", .name = "Mode", .maximum = 2.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = modes } },
+        { Reverb::size, { .id = "size", .name = "Size", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Reverb::decay,
+          { .id = "decay",
+            .name = "Decay",
+            .minimum = 0.2f,
+            .maximum = 20.0f,
+            .defaultValue = 2.0f,
+            .unit = Unit::seconds,
+            .midpoint = 2.0f } },
+        { Reverb::predelay,
+          { .id = "predelay",
+            .name = "Pre-Delay",
+            .minimum = 0.0f,
+            .maximum = 250.0f,
+            .defaultValue = 10.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 40.0f } },
+        { Reverb::diffusion, { .id = "diffusion", .name = "Diffusion", .defaultValue = 0.5f, .unit = Unit::percent } },
+        { Reverb::damping,
+          { .id = "damping",
+            .name = "Damping",
+            .minimum = 1000.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 6000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Reverb::lowCut,
+          { .id = "lowCut",
+            .name = "Low Cut",
+            .minimum = 20.0f,
+            .maximum = 1000.0f,
+            .defaultValue = 100.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Reverb::highCut,
+          { .id = "highCut",
+            .name = "High Cut",
+            .minimum = 1000.0f,
+            .maximum = 20000.0f,
+            .defaultValue = 20000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Reverb::highCutSlope,
+          { .id = "highCutSlope",
+            .name = "High Cut Slope",
+            .maximum = 1.0f,
+            .defaultValue = 1.0f,
+            .unit = Unit::choice,
+            .choices = slopes } },
+        { Reverb::width, { .id = "width", .name = "Width", .defaultValue = 1.0f, .unit = Unit::percent } },
+        { Reverb::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 0.25f, .unit = Unit::percent } },
+    });
 
     // The room's lines' lengths at the largest size, in milliseconds: spread apart, and sharing no common period.
     constexpr double lineMilliseconds[Reverb::numLines] = { 44.3, 49.8, 57.1, 63.4, 69.7, 74.3, 82.9, 89.5 };
@@ -405,7 +418,7 @@ const DeviceInfo Reverb::info { .typeID = typeID, .name = "Reverb", .kind = Devi
 
 Reverb::Mode Reverb::getMode (std::span<const float> values)
 {
-    return static_cast<Mode> (std::clamp ((int) std::lround (values[mode]), (int) room, (int) hall));
+    return choice<Mode> (values, mode, (int) hall + 1);
 }
 
 Reverb::PlateSetting Reverb::getPlateSetting (std::span<const float> values)
@@ -852,7 +865,7 @@ Reverb::Output Reverb::makeOutput (std::span<const float> values) const
     output.lowCut = dsp::makeFilter (dsp::FilterShape::highPass, values[lowCut], sampleRate, 0.70710678);
     output.cutsHigh = values[highCut] < highCutOff;
     output.highCut = dsp::makeFilter (dsp::FilterShape::lowPass, values[highCut], sampleRate, 0.70710678);
-    output.isGentle = values[highCutSlope] < 0.5f;
+    output.isGentle = choice<int> (values, highCutSlope) == 0;
     output.gentle = (float) getDampingCoefficient (values[highCut], sampleRate);
     output.spread = values[width];
     return output;
@@ -904,7 +917,7 @@ void Reverb::process (const ProcessContext& block)
     tailSeconds.store (values[decay] + values[predelay] * 0.001f, std::memory_order_relaxed);
 
     if (gentleShare < 0.0f)
-        gentleShare = values[highCutSlope] < 0.5f ? 1.0f : 0.0f; // the slope it starts with, at once
+        gentleShare = choice<int> (values, highCutSlope) == 0 ? 1.0f : 0.0f; // the slope it starts with, at once
 
     // The mode that plays: the one asked for, once the one before it has faded out; it starts empty.
     const auto wanted = (int) getMode (values);

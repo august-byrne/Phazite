@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Limiter.h"
+#include "devices/core/ParameterTable.h"
 #include "devices/dsp/Math.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -12,17 +13,20 @@ namespace phazite::devices
 namespace
 {
     // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "gain", .name = "Gain", .minimum = 0.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels },
-        { .id = "ceiling", .name = "Ceiling", .minimum = -12.0f, .maximum = 0.0f, .defaultValue = -1.0f, .unit = Unit::decibels },
-        { .id = "release",
-          .name = "Release",
-          .minimum = 1.0f,
-          .maximum = 1000.0f,
-          .defaultValue = 100.0f,
-          .unit = Unit::milliseconds,
-          .midpoint = 50.0f },
-    };
+    constexpr auto parameters = makeParameterTable<Limiter::numParameters> ({
+        { Limiter::gain,
+          { .id = "gain", .name = "Gain", .minimum = 0.0f, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+        { Limiter::ceiling,
+          { .id = "ceiling", .name = "Ceiling", .minimum = -12.0f, .maximum = 0.0f, .defaultValue = -1.0f, .unit = Unit::decibels } },
+        { Limiter::release,
+          { .id = "release",
+            .name = "Release",
+            .minimum = 1.0f,
+            .maximum = 1000.0f,
+            .defaultValue = 100.0f,
+            .unit = Unit::milliseconds,
+            .midpoint = 50.0f } },
+    });
 
     constexpr double gainSeconds = 0.02; // how long a change of the gain takes, about
 } // namespace

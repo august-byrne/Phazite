@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Saturator.h"
+#include "devices/core/ParameterTable.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 
 #include <algorithm>
@@ -16,41 +18,48 @@ namespace
     constexpr float lowestFrom = 20.0f, highestTo = 20000.0f; // From's lowest and To's highest: no edge there
 
     // The IDs are saved in projects.
-    constexpr ParameterInfo parameters[] = {
-        { .id = "drive", .name = "Drive", .minimum = -24.0f, .maximum = 36.0f, .defaultValue = 6.0f, .unit = Unit::decibels },
-        { .id = "shape",
-          .name = "Shape",
-          .maximum = (float) std::size (shapes) - 1.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::choice,
-          .choices = shapes },
-        { .id = "colour", .name = "Colour", .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "tone", .name = "Tone", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent },
-        { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 12.0f, .defaultValue = 0.0f, .unit = Unit::decibels },
-        { .id = "autoGain", .name = "Auto Gain", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle },
-        { .id = "band", .name = "Band", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle },
-        { .id = "bandLow",
-          .name = "From",
-          .minimum = lowestFrom,
-          .maximum = 10000.0f,
-          .defaultValue = 3000.0f,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "bandHigh",
-          .name = "To",
-          .minimum = 200.0f,
-          .maximum = highestTo,
-          .defaultValue = highestTo,
-          .unit = Unit::hertz,
-          .scale = Scale::logarithmic },
-        { .id = "quality",
-          .name = "Quality",
-          .maximum = (float) std::size (qualities) - 1.0f,
-          .defaultValue = 0.0f,
-          .unit = Unit::choice,
-          .choices = qualities },
-        { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent },
-    };
+    constexpr auto parameters = makeParameterTable<Saturator::numParameters> ({
+        { Saturator::drive,
+          { .id = "drive", .name = "Drive", .minimum = -24.0f, .maximum = 36.0f, .defaultValue = 6.0f, .unit = Unit::decibels } },
+        { Saturator::shape,
+          { .id = "shape",
+            .name = "Shape",
+            .maximum = (float) std::size (shapes) - 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = shapes } },
+        { Saturator::colour, { .id = "colour", .name = "Colour", .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Saturator::tone,
+          { .id = "tone", .name = "Tone", .minimum = -1.0f, .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::percent } },
+        { Saturator::output,
+          { .id = "output", .name = "Output", .minimum = -24.0f, .maximum = 12.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
+        { Saturator::autoGain, { .id = "autoGain", .name = "Auto Gain", .maximum = 1.0f, .defaultValue = 1.0f, .unit = Unit::toggle } },
+        { Saturator::band, { .id = "band", .name = "Band", .maximum = 1.0f, .defaultValue = 0.0f, .unit = Unit::toggle } },
+        { Saturator::bandLow,
+          { .id = "bandLow",
+            .name = "From",
+            .minimum = lowestFrom,
+            .maximum = 10000.0f,
+            .defaultValue = 3000.0f,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Saturator::bandHigh,
+          { .id = "bandHigh",
+            .name = "To",
+            .minimum = 200.0f,
+            .maximum = highestTo,
+            .defaultValue = highestTo,
+            .unit = Unit::hertz,
+            .scale = Scale::logarithmic } },
+        { Saturator::quality,
+          { .id = "quality",
+            .name = "Quality",
+            .maximum = (float) std::size (qualities) - 1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::choice,
+            .choices = qualities } },
+        { Saturator::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 1.0f, .unit = Unit::percent } },
+    });
 
     constexpr double glideSeconds = 0.01;       // each of a glide's two steps (the drive, Auto Gain, the colour, the output, the
                                                 // tone): about 20 ms in all
@@ -145,14 +154,14 @@ namespace
         return curve.process (x, dsp::SoftCurve {});
     }
 
-    Saturator::Shape getShape (float value) noexcept
+    Saturator::Shape getShape (std::span<const float> values) noexcept
     {
-        return (Saturator::Shape) juce::jlimit (0, (int) std::size (shapes) - 1, (int) std::lround (value));
+        return choice<Saturator::Shape> (values, Saturator::shape, (int) std::size (shapes));
     }
 
-    int getQualityIndex (float value) noexcept
+    int getQualityIndex (std::span<const float> values) noexcept
     {
-        return juce::jlimit (0, (int) std::size (qualities) - 1, (int) std::lround (value));
+        return choice<int> (values, Saturator::quality, (int) std::size (qualities));
     }
 } // namespace
 
@@ -629,9 +638,9 @@ void Saturator::process (const ProcessContext& block)
 
 int Saturator::play (float* const* channels, float* const* dry, int numChannels, int most, std::span<const float> values, bool usesDry)
 {
-    const auto wantedShape = getShape (values[shape]);
+    const auto wantedShape = getShape (values);
     const auto targetBias = wantedShape == Shape::crush ? 0.0f : mostBias * std::clamp (values[colour], 0.0f, 1.0f);
-    const auto wantsBand = values[band] > 0.5f;
+    const auto wantsBand = isOn (values, band);
     const auto edges = getBand (values);
     low.on = edges.hasLow;
     low.target = edges.hasLow ? edges.from : low.off;
@@ -650,7 +659,7 @@ int Saturator::play (float* const* channels, float* const* dry, int numChannels,
         isFirstBlock = false;
         driveDecibels.snap (values[drive]);
         driveGain = dsp::decibelsToGain (driveDecibels.value);
-        autoShare.snap (values[autoGain] > 0.5f ? 1.0f : 0.0f);
+        autoShare.snap (isOn (values, autoGain) ? 1.0f : 0.0f);
         outputGain.snap (dsp::decibelsToGain (values[output]));
         bias.snap (targetBias);
         tilt.snap (std::clamp (values[tone], -1.0f, 1.0f));
@@ -661,7 +670,7 @@ int Saturator::play (float* const* channels, float* const* dry, int numChannels,
         listenShare = 0.0f;
         low.snap();
         high.snap();
-        active = getQualityIndex (values[quality]);
+        active = getQualityIndex (values);
         auto& path = paths[(size_t) active];
         path.reset();
         path.startSlot (slot, wantedShape, bias.value);
@@ -717,7 +726,7 @@ int Saturator::play (float* const* channels, float* const* dry, int numChannels,
 
     // Another Quality: it starts beside the one playing, plays unheard while its filters settle (the band's, from rest, as
     // long as the lowest takes), takes the DC blockers of the one playing as they are then, and the sound fades to it.
-    if (const auto wanted = getQualityIndex (values[quality]); next < 0 && wanted != active)
+    if (const auto wanted = getQualityIndex (values); next < 0 && wanted != active)
     {
         next = wanted;
         warmed = 0;
@@ -819,13 +828,13 @@ bool Saturator::canSwapSlots (float targetBias) const noexcept
 
 int Saturator::workOutControls (int length, std::span<const float> values)
 {
-    const auto wantedShape = getShape (values[shape]);
+    const auto wantedShape = getShape (values);
     const auto targetDecibels = values[drive];
-    const auto targetAuto = values[autoGain] > 0.5f ? 1.0f : 0.0f;
+    const auto targetAuto = isOn (values, autoGain) ? 1.0f : 0.0f;
     const auto targetOutput = dsp::decibelsToGain (values[output]);
     const auto targetBias = wantedShape == Shape::crush ? 0.0f : mostBias * std::clamp (values[colour], 0.0f, 1.0f);
     const auto targetTilt = std::clamp (values[tone], -1.0f, 1.0f);
-    const auto wantedBand = values[band] > 0.5f ? 1.0f : 0.0f;
+    const auto wantedBand = isOn (values, band) ? 1.0f : 0.0f;
     const auto wantedListen = isPlayingBand() ? 1.0f : 0.0f;
     const std::array<bool, 2> lopsided { isLopsided (0, targetBias), isLopsided (1, targetBias) };
     numSteps = 0;
