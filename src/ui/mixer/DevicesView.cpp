@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DevicesView.h"
 #include "ContainerEditor.h"
+#include "DeviceLists.h"
 #include "StripParts.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/SongSelection.h"
@@ -25,6 +26,38 @@ namespace phazite::ui
 {
 using namespace strip;
 
+//==============================================================================
+// What shows a device beside the column, or beside its container's macros, and what the view (and a container's frame
+// around it) asks of it: one of Phazite's own devices' editor, a plug-in's key knobs, a word in a device's place, a
+// container's chains, or that frame, around one of them.
+struct DevicesView::Body
+{
+    virtual ~Body() = default;
+
+    virtual juce::Component& getComponent() = 0;
+
+    // How it takes the room it is given: as tall as it needs at the width there (and as tall as the room, at least), a few
+    // lines at most (a word), or at the size it gave itself.
+    enum class Fit
+    {
+        toWidth,
+        word,
+        ownSize
+    };
+
+    virtual Fit getFit() const = 0;
+    virtual int getHeightAtWidth (int) const { return 0; } // the least it needs, with Fit::toWidth
+
+    virtual void refresh() {}                       // the song changed: its names and its chains, as they are now
+    virtual void updateValues() {}                  // at the view's ticks: its knobs' values
+    virtual void showSelection() {}                 // the selection changed: a container's chains show it
+    virtual void showChain (DeviceID) {}            // a container's chain's card scrolled into view
+    virtual bool isChains() const { return false; } // a container's chains, which take the top beside the container's name
+
+    // What shows the device itself (getShownBody()): all of it, but the device in a container's frame.
+    virtual juce::Component& getDeviceShown() { return getComponent(); }
+};
+
 namespace
 {
     constexpr int columnWidth = 168;            // the channel's name, its devices and its modulators
@@ -38,10 +71,10 @@ namespace
     constexpr int areaMargin = Space::xs;                                     // around what shows beside the column, as the dock is short
     constexpr int macroWidth = 64, macroKnobSize = 32, macroLabelHeight = 16; // a container's macros, in four rows of two
     constexpr int macroHeight = macroKnobSize + macroLabelHeight, macroGap = 2;
-    constexpr int dragThreshold = 5;                     // pixels a press on a name moves before it carries the device
     constexpr int pathHeight = controlHeight + Space::s; // where a container's device is, along its top, with a line under it
     constexpr int separatorWidth = 14;                   // between its steps: "›"
     constexpr int openingChecksPerSecond = 10;           // how often a plug-in's window button looks whether it has opened
+    constexpr int noteHeight = 80;                       // a word in a device's place, at most
 
     //==============================================================================
     // A plug-in's window button: it opens the plug-in's own window, shows while the window is opening that it is (known
@@ -101,7 +134,8 @@ namespace
     // A plug-in's key knobs, which the model offers, each named (its mix is in its slot): its own controls are in its window.
     // And, for one that can listen to another track, what it listens to (SidechainMenus.h), above them, as Phazite's own
     // devices show theirs in their editors here: also for a plug-in without a window of its own, which has no other place.
-    struct KeyKnobs : public juce::Component
+    struct KeyKnobs : public juce::Component,
+                      public DevicesView::Body
     {
         KeyKnobs (ProjectContext& context, const DeviceSlot& device)
         {
@@ -134,7 +168,10 @@ namespace
                      getKnobsTop() + rows * (knobSize + labelHeight + Space::s) + Space::l);
         }
 
-        void updateValues()
+        juce::Component& getComponent() override { return *this; }
+        Fit getFit() const override { return Fit::ownSize; }
+
+        void updateValues() override
         {
             for (auto* attachment : attachments)
                 attachment->update();
@@ -232,15 +269,73 @@ namespace
     };
 
     //==============================================================================
-    // A word in place of a device beside the column: why nothing shows, or what to do.
-    std::unique_ptr<juce::Label> makeNote (const juce::String& text)
+    // A word in place of a device beside the column: why nothing shows, or what to do. In the muted text colour of the
+    // palette it shows in (given as it is made, before it is in the window).
+    struct WordBody : public juce::Label,
+                      public DevicesView::Body
     {
-        auto note = std::make_unique<juce::Label> (text, text);
-        note->setJustificationType (juce::Justification::topLeft);
-        note->setFont (juce::FontOptions (TextSize::body));
-        note->setSize (360, 60);
-        return note;
-    }
+        WordBody (const juce::String& text, const Palette& palette)
+            : juce::Label (text, text)
+        {
+            setJustificationType (juce::Justification::topLeft);
+            setFont (juce::FontOptions (TextSize::body));
+            setColour (textColourId, palette.textMuted);
+            setSize (360, 60);
+        }
+
+        juce::Component& getComponent() override { return *this; }
+        Fit getFit() const override { return Fit::word; }
+
+        void lookAndFeelChanged() override
+        {
+            juce::Label::lookAndFeelChanged();
+            setColour (textColourId, getPalette (*this).textMuted); // another theme's
+        }
+    };
+
+    //==============================================================================
+    // One of Phazite's own devices' editor (ui/devices/DeviceEditors.h), as tall as it needs at the width beside the column
+    // where it narrows (FlexibleHeight), else as it made itself. A drum sampler's Swap tries the browser's sounds on a pad,
+    // through swap, where it is set. The editor comes as a plain component: what it can do is found once, here.
+    struct EditorBody : public DevicesView::Body
+    {
+        EditorBody (std::unique_ptr<juce::Component> made, std::function<void (int pad)> swap)
+            : editor (std::move (made)),
+              flexible (dynamic_cast<const FlexibleHeight*> (editor.get()))
+        {
+            if (auto* drums = dynamic_cast<DrumSamplerEditor*> (editor.get()); drums != nullptr && swap != nullptr)
+                drums->onSwap = std::move (swap);
+        }
+
+        juce::Component& getComponent() override { return *editor; }
+        Fit getFit() const override { return flexible != nullptr ? Fit::toWidth : Fit::ownSize; }
+        int getHeightAtWidth (int width) const override { return flexible != nullptr ? flexible->getMinimumHeightAtWidth (width) : 0; }
+
+        const std::unique_ptr<juce::Component> editor;
+        const FlexibleHeight* const flexible;
+    };
+
+    //==============================================================================
+    // A container's chains (ContainerEditor.h), from the top beside the container's name, as tall as they need at the width
+    // beside its macros.
+    struct ChainsBody : public DevicesView::Body
+    {
+        ChainsBody (ProjectContext& context, CommandBridge& commands, DeviceID container)
+            : chains (context, commands, container)
+        {
+        }
+
+        juce::Component& getComponent() override { return chains; }
+        Fit getFit() const override { return Fit::toWidth; }
+        int getHeightAtWidth (int width) const override { return chains.getMinimumHeightAtWidth (width); }
+        void refresh() override { chains.refresh(); }
+        void updateValues() override { chains.updateValues(); }
+        void showSelection() override { chains.repaint(); }
+        void showChain (DeviceID chain) override { chains.showChain (chain); }
+        bool isChains() const override { return true; }
+
+        ContainerEditor chains;
+    };
 
     //==============================================================================
     // A step of the path along the top of a container's device: the container's name or its chain's, which leads back to the
@@ -288,24 +383,21 @@ struct DevicesView::DeviceList : public juce::Component,
 {
     DeviceList (DevicesView&, TrackID channelTrack);
 
-    void refresh(); // slots for the devices as they are now: new ones if they changed, else shown again
+    void refresh(); // a slot for each device as it is now, kept while its device is here, and each shown again
     void updateValues();
     int getPreferredHeight() const;
     void resized() override;
-
-    Slot* findSlot (DeviceID) const;
 
     bool isInterestedInDragSource (const SourceDetails&) override;
     void itemDragMove (const SourceDetails&) override;
     void itemDragExit (const SourceDetails&) override;
     void itemDropped (const SourceDetails&) override;
     void paintOverChildren (juce::Graphics&) override;
-    int getDropIndex (juce::Point<int>) const; // the slot a drop there goes before
+    int dropIndexAt (juce::Point<int>) const; // the slot a drop there goes before
 
     DevicesView& view;
     const TrackID track;
-    juce::OwnedArray<Slot> slots;
-    std::vector<DeviceID> order;
+    DeviceItems<Slot> slots;
     bool refreshed = false; // once: then a device that appears is one just added, and shows
     juce::TextButton addButton { "+ Effect" };
     int dropIndex = -1;
@@ -332,7 +424,7 @@ struct DevicesView::Slot : public juce::Component
 
         nameButton.onClickedWith = [this] (const juce::ModifierKeys& mods)
         {
-            if (std::exchange (dragged, false)) // a drag that moved it, let go over its name
+            if (nameDrag != nullptr && nameDrag->endsDrag()) // a drag that moved it, let go over its name
                 return;
 
             if (mods.isPopupMenu())
@@ -341,11 +433,13 @@ struct DevicesView::Slot : public juce::Component
                 view.select (shown, mods);
         };
 
-        // An effect's switch, and a drag on its name moves it; an instrument has neither (its track's switch mutes it).
+        // An effect's switch, and a drag on its name moves it (DeviceList::itemDropped()); an instrument has neither (its
+        // track's switch mutes it).
         if (place != DevicePlace::instrument)
         {
             addAndMakeVisible (power);
-            nameButton.addMouseListener (this, false);
+            nameDrag =
+                std::make_unique<EffectNameDrag> (nameButton, [this] { return shown.frozen ? std::nullopt : std::optional (shown.id); });
         }
 
         // Every device's mix, in one place: its line, as FL Studio's mixer slots have it.
@@ -502,34 +596,13 @@ struct DevicesView::Slot : public juce::Component
         }
     }
 
-    // A drag on its name, past a few pixels, carries it to another place among its neighbours (DeviceList::itemDropped()).
-    void mouseDrag (const juce::MouseEvent& e) override
-    {
-        if (e.eventComponent != &nameButton || dragged || ! e.mods.isLeftButtonDown() || shown.frozen
-            || e.getDistanceFromDragStart() < dragThreshold)
-            return;
-
-        if (auto* dragContainer = juce::DragAndDropContainer::findParentDragContainerFor (this))
-        {
-            dragged = true;
-            dragContainer->startDragging (describeEffectDrag (shown.id), &nameButton);
-        }
-    }
-
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        // Let go away from its name, the button hears no click to forget.
-        if (e.eventComponent == &nameButton && ! nameButton.getLocalBounds().contains (e.getPosition()))
-            dragged = false;
-    }
-
     DevicesView& view;
     const DevicePlace place;
     const TrackID track;
     DeviceSlot shown;
-    bool dragged = false; // its name dragged since the mouse went down: the click that ends it isn't one
-    PowerSwitch power;    // an effect's
+    PowerSwitch power; // an effect's
     FlatName nameButton;
+    std::unique_ptr<EffectNameDrag> nameDrag; // an effect's, moved by its name
     juce::OwnedArray<Knob> mixKnob;
     std::unique_ptr<MixAttachment> mixAttachment;
     std::unique_ptr<juce::TextButton> presetsButton; // a device's, not a container's
@@ -551,33 +624,25 @@ DevicesView::DeviceList::DeviceList (DevicesView& v, TrackID channelTrack)
 
 void DevicesView::DeviceList::refresh()
 {
-    const auto devices = getEffects (view.context, track);
+    // A device that wasn't here before, once the list has shown its devices, was just added: it shows (one of Phazite's own,
+    // or a container: a plug-in's controls are in its window).
+    std::optional<DeviceID> added;
 
-    if (getIDs (devices) != order)
-    {
-        // A device that wasn't here before, once the list has shown its devices, was just added: it shows (one of Phazite's
-        // own, or a container: a plug-in's controls are in its window).
-        std::optional<DeviceID> added;
+    slots.show (
+        getEffects (view.context, track),
+        [this, &added] (const DeviceSlot& device)
+        {
+            if (refreshed && ! device.opensWindow)
+                added = device.id;
 
-        if (refreshed)
-            for (const auto& device : devices)
-                if (std::find (order.begin(), order.end(), device.id) == order.end() && ! device.opensWindow)
-                    added = device.id;
+            auto slot = std::make_unique<Slot> (view, device, DevicePlace::effect, track);
+            addAndMakeVisible (*slot);
+            return slot;
+        },
+        [] (Slot& slot, const DeviceSlot& device) { slot.show (device); });
 
-        slots.clear();
-        order = getIDs (devices);
-
-        for (const auto& device : devices)
-            addAndMakeVisible (slots.add (new Slot (view, device, DevicePlace::effect, track)));
-
-        if (added.has_value())
-            view.rememberShown (*added, Page::effects);
-    }
-    else
-    {
-        for (size_t i = 0; i < devices.size(); ++i)
-            slots[(int) i]->show (devices[i]);
-    }
+    if (added.has_value())
+        view.rememberShown (*added, Page::effects);
 
     refreshed = true;
     addButton.setEnabled (view.context.hasProject());
@@ -588,15 +653,6 @@ void DevicesView::DeviceList::updateValues()
 {
     for (auto* slot : slots)
         slot->updateValues();
-}
-
-DevicesView::Slot* DevicesView::DeviceList::findSlot (DeviceID id) const
-{
-    for (auto* slot : slots)
-        if (slot->shown.id == id)
-            return slot;
-
-    return nullptr;
 }
 
 int DevicesView::DeviceList::getPreferredHeight() const
@@ -626,21 +682,17 @@ void DevicesView::DeviceList::resized()
 bool DevicesView::DeviceList::isInterestedInDragSource (const SourceDetails& details)
 {
     const auto effect = getDraggedEffect (details.description);
-    return effect.has_value() && std::find (order.begin(), order.end(), *effect) != order.end();
+    return effect.has_value() && slots.find (*effect) != nullptr;
 }
 
-int DevicesView::DeviceList::getDropIndex (juce::Point<int> position) const
+int DevicesView::DeviceList::dropIndexAt (juce::Point<int> position) const
 {
-    for (int i = 0; i < slots.size(); ++i)
-        if (position.y < slots[i]->getY() + slotHeight / 2)
-            return i;
-
-    return slots.size();
+    return getDropIndex (getItemBounds (slots), position.y, slotHeight); // by the middle of each one's line
 }
 
 void DevicesView::DeviceList::itemDragMove (const SourceDetails& details)
 {
-    if (const auto index = getDropIndex (details.localPosition); index != dropIndex)
+    if (const auto index = dropIndexAt (details.localPosition); index != dropIndex)
     {
         dropIndex = index;
         repaint();
@@ -655,12 +707,12 @@ void DevicesView::DeviceList::itemDragExit (const SourceDetails&)
 
 void DevicesView::DeviceList::itemDropped (const SourceDetails& details)
 {
-    const auto index = getDropIndex (details.localPosition);
+    const auto index = dropIndexAt (details.localPosition);
     dropIndex = -1;
     repaint();
 
     if (const auto effect = getDraggedEffect (details.description))
-        if (const auto places = getPlacesMoved (order, *effect, index); places != 0)
+        if (const auto places = getPlacesMoved (slots.getOrder(), *effect, index); places != 0)
         {
             moveEffect (view.context, *effect, places);
             view.songChanged ({ .devices = true }); // at once, before the song's change comes
@@ -670,12 +722,9 @@ void DevicesView::DeviceList::itemDropped (const SourceDetails& details)
 void DevicesView::DeviceList::paintOverChildren (juce::Graphics& g)
 {
     // Where a dragged effect would go: a line between the slots.
-    if (dropIndex < 0 || slots.isEmpty())
-        return;
-
-    const auto y = dropIndex < slots.size() ? slots[dropIndex]->getY() - slotGap / 2 : slots.getLast()->getBottom() + slotGap / 2;
-    g.setColour (getPalette (*this).accent);
-    g.fillRect (0, y - 1, getWidth(), 2);
+    if (dropIndex >= 0)
+        if (const auto y = getDropLineY (getItemBounds (slots), dropIndex, slotGap))
+            drawDropLine (g, *this, *y);
 }
 
 //==============================================================================
@@ -735,7 +784,7 @@ struct DevicesView::Column : public juce::Component
         view.showInstrumentButton();
 
         devicesHeader.set (onInstrumentPage ? "Instrument" : "Effects", {},
-                           onInstrumentPage || effects == nullptr ? 0 : (int) effects->order.size());
+                           onInstrumentPage || effects == nullptr ? 0 : effects->slots.size());
         devicesHeader.setTitle (onInstrumentPage ? "Instrument" : "Effects");
         devicesHeader.setTooltip (onInstrumentPage ? "Folds the instrument, or shows it again" : "Folds the effects, or shows them again");
         modulatorsHeader.set ("Modulators", {}, (int) getModulators (view.context, getModulatorTrack()).size());
@@ -835,9 +884,10 @@ struct DevicesView::Column : public juce::Component
 // owner, 2026-11-09: so that "you can also see that you are modifying an effect inside of a container/chain"). Under it, the
 // container's eight macros, which a grip drags onto a knob of its devices or its chains, as Ableton's racks show theirs;
 // beside them, the container's chains (ContainerEditor.h), or the device of it that shows.
-struct DevicesView::ContainerFrame : public juce::Component
+struct DevicesView::ContainerFrame : public juce::Component,
+                                     public DevicesView::Body
 {
-    ContainerFrame (DevicesView& v, DeviceID id, std::optional<DeviceSlot> shownDevice, std::unique_ptr<juce::Component> shownInside)
+    ContainerFrame (DevicesView& v, DeviceID id, std::optional<DeviceSlot> shownDevice, std::unique_ptr<Body> shownInside)
         : view (v),
           context (v.context),
           container (id),
@@ -863,10 +913,13 @@ struct DevicesView::ContainerFrame : public juce::Component
             addAndMakeVisible (macros.add (new Macro (context, macro)));
 
         if (inner != nullptr)
-            addAndMakeVisible (*inner);
+            addAndMakeVisible (inner->getComponent());
 
         refresh();
     }
+
+    juce::Component& getComponent() override { return *this; }
+    Fit getFit() const override { return Fit::toWidth; }
 
     // For a device in it: the way back to the container's chains, and the device's own buttons.
     void addPath()
@@ -883,9 +936,8 @@ struct DevicesView::ContainerFrame : public juce::Component
                 owner.context.getSongSelection().selectOnly (id);
                 owner.setOpen (id, true);
 
-                if (auto* frame = dynamic_cast<ContainerFrame*> (owner.body.get()))
-                    if (auto* chains = dynamic_cast<ContainerEditor*> (frame->inner.get()))
-                        chains->showChain (chain);
+                if (owner.body != nullptr)
+                    owner.body->showChain (chain);
             };
 
             addAndMakeVisible (crumb);
@@ -938,7 +990,7 @@ struct DevicesView::ContainerFrame : public juce::Component
             addAndMakeVisible (*windowButton);
     }
 
-    void refresh()
+    void refresh() override
     {
         // Where it is, as the song names it now.
         const auto containerName = getContainerName (context, container);
@@ -968,8 +1020,8 @@ struct DevicesView::ContainerFrame : public juce::Component
             macros[(int) i]->show (infos[i].name);
 
         // The container itself: its chains, as they are now.
-        if (auto* chains = dynamic_cast<ContainerEditor*> (inner.get()))
-            chains->refresh();
+        if (inner != nullptr)
+            inner->refresh();
 
         resized();
     }
@@ -977,7 +1029,9 @@ struct DevicesView::ContainerFrame : public juce::Component
     // A frozen track's: its macros and what shows beside them are off, faint; the way back to the chains isn't.
     void setFrozen (bool frozen)
     {
-        for (auto* part : std::initializer_list<juce::Component*> { inner.get(), presetsButton.get(), windowButton.get() })
+        auto* innerComponent = inner != nullptr ? &inner->getComponent() : nullptr;
+
+        for (auto* part : std::initializer_list<juce::Component*> { innerComponent, presetsButton.get(), windowButton.get() })
             if (part != nullptr)
                 part->setEnabled (! frozen);
 
@@ -987,25 +1041,43 @@ struct DevicesView::ContainerFrame : public juce::Component
             macro->setAlpha (frozen ? FrozenTint::frozenDevice : 1.0f);
         }
 
-        if (inner != nullptr)
-            inner->setAlpha (frozen ? FrozenTint::frozenDevice : 1.0f);
+        if (innerComponent != nullptr)
+            innerComponent->setAlpha (frozen ? FrozenTint::frozenDevice : 1.0f);
     }
 
-    void updateValues()
+    void updateValues() override
     {
         for (auto* macro : macros)
             macro->attachment.update();
 
-        if (auto* knobs = dynamic_cast<KeyKnobs*> (inner.get()))
-            knobs->updateValues();
-        else if (auto* chains = dynamic_cast<ContainerEditor*> (inner.get()))
-            chains->updateValues();
+        if (inner != nullptr)
+            inner->updateValues();
     }
 
-    bool showsWord() const { return dynamic_cast<juce::Label*> (inner.get()) != nullptr; }
+    void showSelection() override
+    {
+        if (inner != nullptr)
+            inner->showSelection();
+    }
+
+    void showChain (DeviceID chain) override
+    {
+        if (inner != nullptr)
+            inner->showChain (chain);
+    }
+
+    // The device of it beside the macros; the frame itself, with the container's chains or a word in the device's place.
+    juce::Component& getDeviceShown() override
+    {
+        return inner != nullptr && ! showsWord() && ! showsChains() ? inner->getComponent() : *this;
+    }
+
+    int getHeightAtWidth (int width) const override { return getNeededHeight (width); }
+
+    bool showsWord() const { return inner != nullptr && inner->getFit() == Fit::word; }
 
     // The container itself: its chains, whose own top line is beside its name, over its macros.
-    bool showsChains() const { return dynamic_cast<ContainerEditor*> (inner.get()) != nullptr; }
+    bool showsChains() const { return inner != nullptr && inner->isChains(); }
 
     // The macros in two columns beside a device of it or its chains, in four beside a word.
     int getMacroColumns() const { return showsWord() ? 4 : 2; }
@@ -1088,12 +1160,20 @@ struct DevicesView::ContainerFrame : public juce::Component
         if (showsChains())
             area = area.withTop (0);
 
-        if (auto* flexible = dynamic_cast<const FlexibleHeight*> (inner.get()))
-            inner->setBounds (area.withHeight (std::max (area.getHeight(), flexible->getMinimumHeightAtWidth (area.getWidth()))));
-        else if (showsWord())
-            inner->setBounds (area.reduced (Space::s).withHeight (std::min (area.getHeight(), 80)));
-        else
-            inner->setTopLeftPosition (area.getTopLeft());
+        auto& shown = inner->getComponent();
+
+        switch (inner->getFit())
+        {
+            case Fit::toWidth:
+                shown.setBounds (area.withHeight (std::max (area.getHeight(), inner->getHeightAtWidth (area.getWidth()))));
+                break;
+            case Fit::word:
+                shown.setBounds (area.reduced (Space::s).withHeight (std::min (area.getHeight(), noteHeight)));
+                break;
+            case Fit::ownSize:
+                shown.setTopLeftPosition (area.getTopLeft());
+                break;
+        }
     }
 
     // As tall as where it is with the macros under it, and the device under it needs at the width it has (the chains, from
@@ -1103,10 +1183,18 @@ struct DevicesView::ContainerFrame : public juce::Component
         auto needed = pathHeight + getMacrosHeight();
         const auto innerTop = showsChains() ? 0 : pathHeight;
 
-        if (auto* flexible = dynamic_cast<const FlexibleHeight*> (inner.get()))
-            needed = std::max (needed, innerTop + flexible->getMinimumHeightAtWidth (width - getMacrosWidth() - Space::s));
-        else if (inner != nullptr && ! showsWord())
-            needed = std::max (needed, innerTop + inner->getHeight());
+        if (inner == nullptr)
+            return needed;
+
+        switch (inner->getFit())
+        {
+            case Fit::toWidth:
+                return std::max (needed, innerTop + inner->getHeightAtWidth (width - getMacrosWidth() - Space::s));
+            case Fit::ownSize:
+                return std::max (needed, innerTop + inner->getComponent().getHeight());
+            case Fit::word:
+                break;
+        }
 
         return needed;
     }
@@ -1121,7 +1209,7 @@ struct DevicesView::ContainerFrame : public juce::Component
     std::unique_ptr<juce::TextButton> presetsButton;
     std::unique_ptr<IconButton> windowButton;
     juce::OwnedArray<Macro> macros;
-    std::unique_ptr<juce::Component> inner;
+    std::unique_ptr<Body> inner;
 };
 
 //==============================================================================
@@ -1175,9 +1263,6 @@ void DevicesView::lookAndFeelChanged()
     kindLabel.setColour (juce::Label::textColourId, p.textMuted);
     hint.setColour (juce::Label::textColourId, p.textMuted);
 
-    if (auto* note = dynamic_cast<juce::Label*> (body.get()))
-        note->setColour (juce::Label::textColourId, p.textMuted);
-
     if (column != nullptr)
         showInstrumentButton(); // its tint, while the track asks for an instrument
 }
@@ -1189,7 +1274,7 @@ juce::Component* DevicesView::findPanel (DeviceID id) const
     if (page == Page::instrument)
         return column->instrument != nullptr && column->instrument->shown.id == id ? column->instrument.get() : nullptr;
 
-    return column->effects != nullptr ? column->effects->findSlot (id) : nullptr;
+    return column->effects != nullptr ? column->effects->slots.find (id) : nullptr;
 }
 
 std::optional<DeviceSlot> DevicesView::findDeviceSlot (DeviceID id) const
@@ -1212,12 +1297,7 @@ std::optional<DeviceSlot> DevicesView::findDeviceSlot (DeviceID id) const
 juce::Component* DevicesView::getShownBody() const
 {
     // A device of a container, beside the container's macros; or the container itself, its macros and its chains.
-    if (auto* frame = dynamic_cast<ContainerFrame*> (body.get()))
-        return frame->inner != nullptr && ! frame->showsWord() && dynamic_cast<ContainerEditor*> (frame->inner.get()) == nullptr
-                   ? frame->inner.get()
-                   : frame;
-
-    return body.get();
+    return body != nullptr ? &body->getDeviceShown() : nullptr;
 }
 
 DevicesView::Page DevicesView::getPageOf (DeviceID id) const
@@ -1380,12 +1460,12 @@ void DevicesView::popOut (const DeviceSlot& device)
 
 void DevicesView::showMenu (Slot& slot)
 {
-    // Its place among its neighbours, for the menu's moves.
+    // Its place among its neighbours, for the menu's moves: an effect's in the column's list, an instrument alone.
     auto index = 0, count = 1;
 
-    if (auto* list = dynamic_cast<DeviceList*> (slot.getParentComponent()))
+    if (slot.place == DevicePlace::effect && column->effects != nullptr)
     {
-        const auto& order = list->order;
+        const auto& order = column->effects->slots.getOrder();
         index = (int) (std::find (order.begin(), order.end(), slot.shown.id) - order.begin());
         count = (int) order.size();
     }
@@ -1514,9 +1594,7 @@ void DevicesView::showBody()
     // which may have changed.
     if (body != nullptr && id == bodyDevice && container == bodyContainer && inWindow == bodyInWindow && frozen == bodyFrozen)
     {
-        if (auto* frame = dynamic_cast<ContainerFrame*> (body.get()))
-            frame->refresh();
-
+        body->refresh();
         layOutBody();
         return;
     }
@@ -1533,39 +1611,36 @@ void DevicesView::showBody()
         // What shows it: one of Phazite's own devices' editor (in its window, a word that says so), a plug-in's key knobs;
         // with its container's macros beside it, and where it is along their top, if it is in one; a container alone, its
         // chains beside its macros.
-        std::unique_ptr<juce::Component> shown;
-        const auto& p = getPalette (*this);
+        std::unique_ptr<Body> shown;
 
         if (device->isContainer)
         {
             // A device's name clicked in a chain shows it here, as a click in the column does; an edit there shows at once.
-            auto chains = std::make_unique<ContainerEditor> (context, commands, device->id);
-            chains->onDeviceClicked = [this] (const DeviceSlot& clicked, const juce::ModifierKeys& mods) { select (clicked, mods); };
-            chains->onChanged = [this] { songChanged ({ .devices = true }); };
+            auto chains = std::make_unique<ChainsBody> (context, commands, device->id);
+            chains->chains.onDeviceClicked = [this] (const DeviceSlot& clicked, const juce::ModifierKeys& mods) { select (clicked, mods); };
+            chains->chains.onChanged = [this] { songChanged ({ .devices = true }); };
             shown = std::move (chains);
         }
         else if (device->windowOpen)
         {
-            shown = makeNote ("It shows in a window of its own: its button brings the window to the front.");
+            shown = std::make_unique<WordBody> ("It shows in a window of its own: its button brings the window to the front.",
+                                                getPalette (*this));
         }
         else if (! device->opensWindow)
         {
-            shown = createDeviceEditor (context, device->id);
-        }
-
-        // A drum sampler's Swap tries the browser's sounds on a pad (onSwap: the app's browser).
-        if (auto* drums = dynamic_cast<DrumSamplerEditor*> (shown.get()); drums != nullptr && onSwap != nullptr)
-            drums->onSwap = [this, sampler = device->id] (int pad)
+            // A drum sampler's Swap tries the browser's sounds on a pad (onSwap: the app's browser).
+            const auto swap = onSwap == nullptr ? std::function<void (int)>() : [this, sampler = device->id] (int pad)
             {
                 if (onSwap != nullptr)
                     onSwap (sampler, pad);
             };
 
+            if (auto editor = createDeviceEditor (context, device->id))
+                shown = std::make_unique<EditorBody> (std::move (editor), swap);
+        }
+
         if (shown == nullptr)
             shown = std::make_unique<KeyKnobs> (context, *device);
-
-        if (auto* note = dynamic_cast<juce::Label*> (shown.get()))
-            note->setColour (juce::Label::textColourId, p.textMuted);
 
         // A frozen device's controls are off until its track is unfrozen; in a container, the way back to its chains isn't.
         if (container.isValid())
@@ -1578,12 +1653,12 @@ void DevicesView::showBody()
         else
         {
             body = std::move (shown);
-            body->setEnabled (! frozen);
-            body->setAlpha (frozen ? FrozenTint::frozenDevice : 1.0f);
+            body->getComponent().setEnabled (! frozen);
+            body->getComponent().setAlpha (frozen ? FrozenTint::frozenDevice : 1.0f);
         }
     }
 
-    bodyView.setViewedComponent (body.get(), false);
+    bodyView.setViewedComponent (body != nullptr ? &body->getComponent() : nullptr, false);
 
     // Nothing to show: why, or what to do.
     const auto trackChannel = channel.has_value() && channel->isValid() ? phazite::getChannel (context, *channel) : std::nullopt;
@@ -1614,22 +1689,21 @@ void DevicesView::layOutBody()
     // narrower), scrolled up and down only where the dock is shorter than that.
     const auto width = bodyView.getWidth(), height = bodyView.getHeight();
     const auto thickness = bodyView.getScrollBarThickness();
+    auto& shown = body->getComponent();
 
-    if (auto* frame = dynamic_cast<ContainerFrame*> (body.get()))
+    switch (body->getFit())
     {
-        const auto needed = frame->getNeededHeight (width);
-        const auto w = width - (needed > height ? thickness : 0);
-        frame->setSize (w, std::max (height, frame->getNeededHeight (w)));
-        frame->resized();
-    }
-    else if (auto* flexible = dynamic_cast<const FlexibleHeight*> (body.get()))
-    {
-        const auto w = width - (flexible->getMinimumHeightAtWidth (width) > height ? thickness : 0);
-        body->setSize (w, std::max (height, flexible->getMinimumHeightAtWidth (w)));
-    }
-    else if (dynamic_cast<juce::Label*> (body.get()) != nullptr)
-    {
-        body->setSize (width, std::min (height, 80));
+        case Body::Fit::toWidth:
+        {
+            const auto w = width - (body->getHeightAtWidth (width) > height ? thickness : 0);
+            shown.setSize (w, std::max (height, body->getHeightAtWidth (w)));
+            break;
+        }
+        case Body::Fit::word:
+            shown.setSize (width, std::min (height, noteHeight));
+            break;
+        case Body::Fit::ownSize:
+            break;
     }
 }
 
@@ -1654,12 +1728,7 @@ void DevicesView::showChannelName()
     nameLabel.setText (shown.has_value() ? shown->name : juce::String(), juce::dontSendNotification);
     nameLabel.setTooltip (nameLabel.getText()); // whole, where it ends in "..."
 
-    const auto kind = ! shown.has_value()                       ? juce::String()
-                      : shown->kind == ChannelKind::bus         ? juce::String ("Folder: mixes its tracks")
-                      : shown->kind == ChannelKind::plainFolder ? juce::String ("Folder")
-                      : shown->kind == ChannelKind::returnTrack ? juce::String ("Return")
-                                                                : juce::String ("Track");
-    kindLabel.setText (kind, juce::dontSendNotification);
+    kindLabel.setText (shown.has_value() ? describeKind (shown->kind) : juce::String(), juce::dontSendNotification);
     repaint();
 }
 
@@ -1778,8 +1847,8 @@ void DevicesView::changeListenerCallback (juce::ChangeBroadcaster*)
         if (list != nullptr)
             list->repaint();
 
-    if (auto* frame = dynamic_cast<ContainerFrame*> (body.get()); frame != nullptr && dynamic_cast<ContainerEditor*> (frame->inner.get()))
-        frame->inner->repaint();
+    if (body != nullptr)
+        body->showSelection();
 }
 
 void DevicesView::timerCallback()
@@ -1789,10 +1858,8 @@ void DevicesView::timerCallback()
 
     column->updateValues();
 
-    if (auto* knobs = dynamic_cast<KeyKnobs*> (body.get()))
-        knobs->updateValues();
-    else if (auto* frame = dynamic_cast<ContainerFrame*> (body.get()))
-        frame->updateValues();
+    if (body != nullptr)
+        body->updateValues();
 
     // A device's window closed (by its own close button, say): its slot shows it, and its editor beside the column.
     if (windowsChanged())

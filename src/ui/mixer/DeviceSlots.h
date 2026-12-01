@@ -4,6 +4,7 @@
 // the device, a right-click its menu, and a drag moves an effect among its neighbours.
 #pragma once
 
+#include "DeviceLists.h"
 #include "model/mixer/MixerModel.h"
 #include "ui/components/Controls.h"
 
@@ -70,28 +71,20 @@ private:
     CommandBridge& commands;
     TrackID track;
     bool master = false;
-    juce::OwnedArray<Slot> slots;
+    DeviceItems<Slot> slots;
     juce::TextButton addButton;
-    std::vector<DeviceID> shownDevices; // the devices the slots show
-    int shownNeed = -1;                 // whether the add button asks for an instrument, as it shows now
-    int dropIndex = -1;                 // where a dragged effect would go: before that slot, or after the last; -1 for none
+    int shownNeed = -1; // whether the add button asks for an instrument, as it shows now
+    int dropIndex = -1; // where a dragged effect would go: before that slot, or after the last; -1 for none
 
     TrackID getEffectsChannel() const noexcept { return master ? TrackID() : track; } // the master's, by an empty ID
-    void rebuild (const std::vector<DeviceSlot>&);
+    void showAnew();                                                                  // another channel's devices
     void updateAddButton();
     void showAddMenu();
     void showSlotMenu (const DeviceSlot&);
     void select (const DeviceSlot&, const juce::ModifierKeys&);      // a click with Ctrl or Shift: in or out of the selection
-    int getDropIndex (juce::Point<int>) const;                       // the slot a drop there goes before
+    int dropIndexAt (juce::Point<int>) const;                        // the slot a drop there goes before
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection changed
 };
-
-// What an effect dragged by its name carries, from a mixer slot or a row of the Devices view's stack, which a drop among its
-// neighbours moves it to; and how many places a drop moves it, from where it is in an order to before the device at an
-// insertion index (the order's size: after the last), 0 for none.
-juce::var describeEffectDrag (DeviceID);
-std::optional<DeviceID> getDraggedEffect (const juce::var& description);
-int getPlacesMoved (const std::vector<DeviceID>& order, DeviceID, int insertionIndex);
 
 // Where a device is, for its menu.
 enum class DevicePlace

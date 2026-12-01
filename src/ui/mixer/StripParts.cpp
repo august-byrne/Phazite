@@ -2,6 +2,7 @@
 #include "StripParts.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/ModulatorDrag.h"
+#include "ui/devices/DeviceMenus.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -59,6 +60,147 @@ namespace strip
             return "No sound of its own";
 
         return "Out: " + (channel->outputBus.isNotEmpty() ? channel->outputBus : juce::String ("Master"));
+    }
+
+    juce::String describeKind (ChannelKind kind)
+    {
+        switch (kind)
+        {
+            case ChannelKind::bus:
+                return "Bus: mixes its tracks";
+            case ChannelKind::plainFolder:
+                return "Folder: scales its tracks";
+            case ChannelKind::returnTrack:
+                return "Return: shares its effects";
+            case ChannelKind::track:
+                break;
+        }
+
+        return "Track";
+    }
+
+    //==============================================================================
+    SendControl::SendControl (ProjectContext& projectContext, TrackID from, const SendTarget& target, Style style)
+        : context (projectContext),
+          level (style == Style::slot
+                     ? std::unique_ptr<ValueSlider> (std::make_unique<Knob> ("Send level", decibelsToFaderPosition (0.0f)))
+                     : std::make_unique<Fader> (Fader::Direction::horizontal, "Send level", decibelsToFaderPosition (0.0f))),
+          attachment (*level)
+    {
+        level->setTooltip ("How much of a copy of this track goes to the return: off until you turn it. The track itself still plays "
+                           "through its Out. Click it and type a level, or double-click for 0 dB");
+        showAsDecibels (*level);
+        attachment.setParameter (getSendLevelTo (context, from, target.returnTrack));
+
+        prePost.setTooltip ("Pre: the send takes the sound before the fader, so the fader doesn't change it. Post: after the fader");
+        prePost.onClick = [this]
+        {
+            if (shown.send.has_value())
+                setPreFader (context, shown.send->id, ! shown.send->preFader);
+        };
+
+        if (style == Style::slot)
+        {
+            nameButton = std::make_unique<MenuButton>();
+            nameButton->setTooltip ("Turn the knob to send a copy of this track to this return, whose effect then plays alongside it: "
+                                    "the track itself still goes to its Out. Right-click to remove the send");
+            nameButton->onClicked = [this] (bool isMenuClick)
+            {
+                if (isMenuClick)
+                    showMenu();
+            };
+
+            addAndMakeVisible (*nameButton);
+        }
+
+        addAndMakeVisible (*level);
+        addAndMakeVisible (prePost);
+
+        if (style == Style::row)
+        {
+            remove = std::make_unique<juce::TextButton> (juce::String (juce::CharPointer_UTF8 ("\xc3\x97")));
+            remove->setTooltip ("Removes the send");
+            remove->onClick = [this]
+            {
+                if (shown.send.has_value())
+                    removeSend (context, shown.send->id);
+            };
+
+            addAndMakeVisible (*remove);
+        }
+
+        show (target);
+    }
+
+    void SendControl::show (const SendTarget& target)
+    {
+        shown = target;
+        level->setTitle ("Send to " + target.name);
+        prePost.setButtonText (target.send.has_value() && target.send->preFader ? "Pre" : "Post");
+
+        // A send that isn't there has nothing to switch or remove.
+        prePost.setVisible (target.send.has_value());
+
+        if (remove != nullptr)
+            remove->setVisible (target.send.has_value());
+
+        if (nameButton != nullptr)
+        {
+            nameButton->setButtonText (juce::String (juce::CharPointer_UTF8 ("\xe2\x86\x92 ")) + target.name);
+            nameButton->setTitle (target.name + " return");
+        }
+    }
+
+    void SendControl::update()
+    {
+        attachment.update();
+    }
+
+    void SendControl::showMenu()
+    {
+        if (! shown.send.has_value())
+            return;
+
+        juce::PopupMenu menu;
+        menu.addItem ("Remove Send", [&projectContext = context, id = shown.send->id] { removeSend (projectContext, id); });
+        menu.showMenuAsync (juce::PopupMenu::Options());
+    }
+
+    void SendControl::resized()
+    {
+        auto area = getLocalBounds();
+
+        // A slot: the name, then a knob as tall as the slot, then Pre or Post at its right end.
+        if (nameButton != nullptr)
+        {
+            prePost.setBounds (area.removeFromRight (36));
+            level->setBounds (area.removeFromRight (sendHeight));
+            nameButton->setBounds (area.withTrimmedRight (2));
+            return;
+        }
+
+        // A row: the fader, Pre or Post, then the button that removes it.
+        remove->setBounds (area.removeFromRight (controlHeight));
+        area.removeFromRight (Space::xs);
+        prePost.setBounds (area.removeFromRight (44));
+        area.removeFromRight (Space::xs);
+        level->setBounds (area);
+    }
+
+    void showNewSendMenu (ProjectContext& context, TrackID from, juce::Component& button)
+    {
+        juce::PopupMenu menu;
+        auto& projectContext = context;
+        menu.addSectionHeader ("A new return track, for an effect that tracks share");
+        menu.addItem ("With an Effect...",
+                      [&projectContext, from, safeButton = juce::Component::SafePointer<juce::Component> (&button)]
+                      {
+                          if (safeButton != nullptr)
+                              showNewReturnMenu (projectContext, from, *safeButton);
+                      });
+
+        menu.addItem ("Empty", [&projectContext, from] { addSendToNewReturn (projectContext, from); });
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&button));
     }
 
     //==============================================================================

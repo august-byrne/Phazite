@@ -1082,6 +1082,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/mixer/ChannelStrip.h
     src/ui/mixer/ContainerEditor.cpp
     src/ui/mixer/ContainerEditor.h
+    src/ui/mixer/DeviceLists.cpp
+    src/ui/mixer/DeviceLists.h
     src/ui/mixer/DeviceSlots.cpp
     src/ui/mixer/DeviceSlots.h
     src/ui/mixer/DevicesView.cpp
@@ -1471,6 +1473,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/DeviceConformanceTests.cpp
         tests/DeviceEditorTests.cpp
         tests/DeviceInfoTests.cpp
+        tests/DeviceListsTests.cpp
         tests/DeviceReadersTests.cpp
         tests/DeviceStatesTests.cpp
         tests/DeviceStoreValueTests.cpp

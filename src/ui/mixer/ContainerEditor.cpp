@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ContainerEditor.h"
+#include "DeviceLists.h"
 #include "DeviceSlots.h"
 #include "StripParts.h"
 #include "model/arrangement/SongSelection.h"
@@ -31,8 +32,7 @@ namespace
     constexpr int lineHeight = 24, lineGap = 2;                                // a device's line
     constexpr int mixSize = 20;                                                // an effect's mix, a small knob at its line's end
     constexpr int splitLabelWidth = 40, splitWidth = 180, addWidth = 96;       // the split's choice, and + Chain
-    constexpr int dragThreshold = 5;     // pixels a press on a name moves before it carries the device
-    constexpr float silentAlpha = 0.55f; // a chain that isn't heard, muted or soloed out
+    constexpr float silentAlpha = 0.55f;                                       // a chain that isn't heard, muted or soloed out
 
     constexpr devices::ParameterInfo keyInfo { .id = "key",
                                                .name = "Key",
@@ -301,7 +301,7 @@ struct ContainerEditor::DeviceLine : public juce::Component
 
         name.onClickedWith = [this] (const juce::ModifierKeys& mods)
         {
-            if (std::exchange (dragged, false)) // a drag that moved it, let go over its name
+            if (nameDrag != nullptr && nameDrag->endsDrag()) // a drag that moved it, let go over its name
                 return;
 
             // Shown, it takes the chains' place, and this line with them: what that needs is copied first.
@@ -319,11 +319,12 @@ struct ContainerEditor::DeviceLine : public juce::Component
             }
         };
 
-        // An effect's switch, and a drag on its name moves it; the chain's instrument has neither.
+        // An effect's switch, and a drag on its name moves it, in its chain or into another (ChainCard::itemDropped()); the
+        // chain's instrument has neither.
         if (! isChainInstrument)
         {
             addAndMakeVisible (power);
-            name.addMouseListener (this, false);
+            nameDrag = std::make_unique<EffectNameDrag> (name, [this] { return shown.frozen ? std::nullopt : std::optional (shown.id); });
         }
 
         if (device.hasMix)
@@ -401,33 +402,12 @@ struct ContainerEditor::DeviceLine : public juce::Component
         name.setBounds (line);
     }
 
-    // A drag on its name, past a few pixels, carries it to another place in its chain or another (ChainCard::itemDropped()).
-    void mouseDrag (const juce::MouseEvent& e) override
-    {
-        if (e.eventComponent != &name || dragged || ! e.mods.isLeftButtonDown() || shown.frozen
-            || e.getDistanceFromDragStart() < dragThreshold)
-            return;
-
-        if (auto* dragContainer = juce::DragAndDropContainer::findParentDragContainerFor (this))
-        {
-            dragged = true;
-            dragContainer->startDragging (describeEffectDrag (shown.id), &name);
-        }
-    }
-
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        // Let go away from its name, the button hears no click to forget.
-        if (e.eventComponent == &name && ! name.getLocalBounds().contains (e.getPosition()))
-            dragged = false;
-    }
-
     ContainerEditor& editor;
     const bool isChainInstrument;
     DeviceSlot shown;
-    bool dragged = false; // its name dragged since the mouse went down: the click that ends it isn't one
     PowerSwitch power;
     FlatName name;
+    std::unique_ptr<EffectNameDrag> nameDrag; // an effect's, moved by its name
     juce::OwnedArray<Knob> mixKnob;
     std::unique_ptr<MixAttachment> mixAttachment;
 };
@@ -533,19 +513,16 @@ struct ContainerEditor::ChainCard : public juce::Component,
         if (chooseButton != nullptr)
             chooseButton->setVisible (! hasInstrument);
 
-        if (getIDs (info.devices) != order)
-        {
-            lines.clear();
-            order = getIDs (info.devices);
-
-            for (size_t i = 0; i < info.devices.size(); ++i)
-                addAndMakeVisible (lines.add (new DeviceLine (editor, info.devices[i], hasInstrument && i == 0)));
-        }
-        else
-        {
-            for (size_t i = 0; i < info.devices.size(); ++i)
-                lines[(int) i]->show (info.devices[i]);
-        }
+        // A line for each device, kept while it is in the chain; the chain's instrument first, where it has one.
+        lines.show (
+            info.devices,
+            [this, &info] (const DeviceSlot& device)
+            {
+                auto line = std::make_unique<DeviceLine> (editor, device, hasInstrument && device.id == info.devices.front().id);
+                addAndMakeVisible (*line);
+                return line;
+            },
+            [] (DeviceLine& line, const DeviceSlot& device) { line.show (device); });
 
         if (heard != info.heard)
         {
@@ -630,15 +607,9 @@ struct ContainerEditor::ChainCard : public juce::Component,
 
     void paintOverChildren (juce::Graphics& g) override
     {
-        // Where a dragged effect would go: a line between the devices.
-        if (dropIndex < 0)
-            return;
-
-        const auto y = dropIndex < lines.size() ? lines[dropIndex]->getY() - lineGap / 2
-                       : lines.isEmpty()        ? devicesTop
-                                                : lines.getLast()->getBottom() + lineGap / 2;
-        g.setColour (getPalette (*this).accent);
-        g.fillRect (cardPadding, y - 1, getWidth() - 2 * cardPadding, 2);
+        // Where a dragged effect would go: a line between the devices, or where they start in a chain of none.
+        if (dropIndex >= 0)
+            drawDropLine (g, *this, getDropLineY (getItemBounds (lines), dropIndex, lineGap).value_or (devicesTop), cardPadding);
     }
 
     void resized() override
@@ -717,20 +688,14 @@ struct ContainerEditor::ChainCard : public juce::Component,
         return effect.has_value() && getContainerOf (context, *effect) == editor.container;
     }
 
-    int getDropIndex (juce::Point<int> position) const
+    int dropIndexAt (juce::Point<int> position) const
     {
-        const auto first = hasInstrument ? 1 : 0;
-
-        for (int i = 0; i < lines.size(); ++i)
-            if (position.y < lines[i]->getY() + lineHeight / 2)
-                return std::max (i, first);
-
-        return lines.size();
+        return getDropIndex (getItemBounds (lines), position.y, lineHeight, hasInstrument ? 1 : 0);
     }
 
     void itemDragMove (const SourceDetails& details) override
     {
-        if (const auto index = getDropIndex (details.localPosition); index != dropIndex)
+        if (const auto index = dropIndexAt (details.localPosition); index != dropIndex)
         {
             dropIndex = index;
             repaint();
@@ -745,7 +710,7 @@ struct ContainerEditor::ChainCard : public juce::Component,
 
     void itemDropped (const SourceDetails& details) override
     {
-        const auto index = getDropIndex (details.localPosition);
+        const auto index = dropIndexAt (details.localPosition);
         dropIndex = -1;
         repaint();
 
@@ -770,8 +735,7 @@ struct ContainerEditor::ChainCard : public juce::Component,
     std::unique_ptr<RangeBar> keys, velocities; // an instrument container's chain's
     juce::Label keysLabel { {}, "Keys" }, velocitiesLabel { {}, "Velocity" };
     std::unique_ptr<juce::TextButton> chooseButton; // an instrument container's chain's, while it has no instrument
-    juce::OwnedArray<DeviceLine> lines;
-    std::vector<DeviceID> order;
+    DeviceItems<DeviceLine> lines;
     juce::TextButton addEffectButton { "+ Effect" };
     const bool showsPart;            // its container splits the sound into parts, which its chains play
     const bool showsCrossoverColumn; // the first band's, in a container split into bands

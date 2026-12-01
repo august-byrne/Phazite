@@ -452,6 +452,66 @@ TEST_CASE ("A strip's effects have their switches in one column, whatever their 
     setSong (context, nullptr);
 }
 
+TEST_CASE ("A slot made before its device plays gets its meter of how far the device turns the sound down once it plays")
+{
+    // A device's slot can be made before what plays the song plays the device (the song not yet played; a device replaced
+    // from its slot's menu, whose slots are shown again at once, before the song's next plan): the slot, kept as the strip
+    // shows its channel again later, gets its meter then.
+    auto song = phazite::createSong();
+    const auto track = phazite::ensureTracks (*song, 1)[0];
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    setSong (context, song.get());
+    const auto eq = phazite::test::addOwnDevice (*song, track, phazite::devices::Equalizer::typeID);
+    phazite::test::addOwnDevice (*song, track, phazite::devices::Compressor::typeID);
+    phazite::CommandRegistry registry;
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::ChannelStrip strip { commands, context };
+    phazite::test::TestWindow window { strip, phazite::ui::ChannelStrip::width, 700 };
+    strip.setTrack (track);
+    phazite::test::dispatchPendingMessages();
+
+    auto* effects = phazite::test::findComponentWithTitle (strip, "Effects");
+    REQUIRE (effects != nullptr);
+    auto* compressorName = phazite::test::findComponentWithTitle (*effects, "Compressor");
+    REQUIRE (compressorName != nullptr);
+    auto* compressorSlot = compressorName->getParentComponent();
+    REQUIRE (phazite::test::findComponentWithTitle (*effects, "Gain reduction") == nullptr); // nothing plays it yet
+
+    // Played; then the channel shown again, for an edit of its own.
+    phazite::test::EnginePlayback playback;
+    playback.play (0.05);
+    phazite::setDeviceOn (context, eq, false);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (phazite::test::runTimersUntil ([&strip] { return ! strip.isRefreshDue(); }));
+
+    REQUIRE (phazite::test::findComponentWithTitle (*effects, "Compressor") == compressorName); // the same slot
+    auto* meter = phazite::test::findComponentWithTitle (*effects, "Gain reduction");
+    REQUIRE (meter != nullptr);
+    CHECK (meter->getParentComponent() == compressorSlot);
+    CHECK (meter->isVisible());
+    CHECK_FALSE (meter->getBounds().isEmpty());
+
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("A return's strip says which tracks send to it, or that none does yet")
+{
+    MixerScreen screen;
+    auto& song = *screen.song;
+    const auto track = phazite::ensureTracks (song, 1)[0];
+    phazite::setTrackName (song, track, "Lead");
+    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+    REQUIRE (reverb.isValid());
+    screen.open();
+    auto& returnStrip = screen.stripOf (reverb);
+    CHECK (anyLabelContains (returnStrip, "Return: nothing sends to it yet"));
+
+    REQUIRE (phazite::addSend (song, track, reverb, false).isValid());
+    screen.showAll();
+    CHECK (anyLabelContains (returnStrip, "Return, from Lead"));
+    CHECK_FALSE (anyLabelContains (returnStrip, "nothing sends"));
+}
+
 TEST_CASE ("A device's Replace opens what can take its place as a submenu, as Automate does, and choosing one there replaces it")
 {
     // The owner, 2026-11-19: "the replace... item for the effect or instrument menu should be a hover to expand the options (like

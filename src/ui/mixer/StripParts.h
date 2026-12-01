@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the mixer's strips share (ChannelStrip.h, MasterStrip.h, DeviceSlots.h): the sizes of their parts, a heading
-// over a group of controls, a button that tells a right-click from a click, knobs for a device's parameters, and a grip
-// to drag a modulator by.
+// What the mixer's strips share (ChannelStrip.h, MasterStrip.h, DeviceSlots.h), and with the inspector and the Devices view:
+// the sizes of their parts, a heading over a group of controls, a button that tells a right-click from a click, a channel's
+// kind in words, its send to a return and the menu that adds one, knobs for a device's parameters, and a grip to drag a
+// modulator by.
 #pragma once
 
 #include "model/base/IDs.h"
@@ -75,6 +76,46 @@ namespace strip
 
     // "Out: Master", or the bus's name; a plain folder has no sound of its own.
     juce::String describeOutput (const std::optional<Channel>&);
+
+    // What kind of channel it is, in the words a strip, the inspector and the Devices view show it in: "Track", "Bus: mixes its
+    // tracks", "Folder: scales its tracks" or "Return: shares its effects", each whole in the Devices view's column. (A strip says what feeds a return in its place,
+    // and what feeds a track.)
+    juce::String describeKind (ChannelKind);
+
+    // A channel's send to a return (MixerModel.h: SendTarget): its level, off until first turned, which makes the send
+    // (question 13), and whether it takes the sound before or after the fader. In a strip, a slot: the return's name (a
+    // right-click on it removes the send), a knob, and Pre or Post. In the inspector, a row whose name is the return's: a
+    // fader, Pre or Post, and a button that removes the send.
+    class SendControl : public juce::Component
+    {
+    public:
+        enum class Style
+        {
+            slot, // a strip's
+            row   // the inspector's
+        };
+
+        SendControl (ProjectContext&, TrackID from, const SendTarget&, Style);
+
+        void show (const SendTarget&); // the send as it is now
+        void update();                 // its level as it is now, unless it is being dragged: at its owner's ticks
+        void resized() override;
+
+    private:
+        ProjectContext& context;
+        SendTarget shown;
+        std::unique_ptr<MenuButton> nameButton; // a slot's
+        std::unique_ptr<ValueSlider> level;     // a slot's knob, a row's fader
+        ParameterAttachment attachment;
+        juce::TextButton prePost;
+        std::unique_ptr<juce::TextButton> remove; // a row's
+
+        void showMenu(); // a slot's name right-clicked
+    };
+
+    // The menu of the button that adds a send from a channel (a track or a return), under the controls of the returns there are:
+    // a new return, with an effect (as Studio One makes one in one step) or empty, which the channel sends to.
+    void showNewSendMenu (ProjectContext&, TrackID from, juce::Component& button);
 
     // A slim bar along a strip's bottom: how much of each block's time its devices take (MixerModel.h: getCpuLoad()), in
     // the warning color above half, with the share in its tooltip.

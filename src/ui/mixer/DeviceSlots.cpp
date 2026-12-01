@@ -11,6 +11,7 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace phazite::ui
@@ -60,15 +61,11 @@ struct DeviceSlots::Slot : public juce::Component
         : owner (o),
           shown (device)
     {
-        if (auto handle = getDeviceHandle (owner.context, device.id); ReductionMeter::isShownFor (handle))
-        {
-            reductionMeter = std::make_unique<ReductionMeter> (std::move (handle));
-            addAndMakeVisible (*reductionMeter);
-        }
+        showReductionMeter();
 
         nameButton.onClickedWith = [this] (const juce::ModifierKeys& mods)
         {
-            if (std::exchange (dragged, false)) // a drag that moved it, let go over its name
+            if (nameDrag != nullptr && nameDrag->endsDrag()) // a drag that moved it, let go over its name
                 return;
 
             if (mods.isPopupMenu())
@@ -86,7 +83,8 @@ struct DeviceSlots::Slot : public juce::Component
 
         // An effect moves by a drag on its name, up or down among the channel's effects.
         if (owner.kind == Kind::effects)
-            nameButton.addMouseListener (this, false);
+            nameDrag =
+                std::make_unique<EffectNameDrag> (nameButton, [this] { return shown.frozen ? std::nullopt : std::optional (shown.id); });
 
         addAndMakeVisible (nameButton);
 
@@ -95,26 +93,6 @@ struct DeviceSlots::Slot : public juce::Component
             addAndMakeVisible (power);
 
         show (device);
-    }
-
-    void mouseDrag (const juce::MouseEvent& e) override
-    {
-        if (e.eventComponent != &nameButton || dragged || ! e.mods.isLeftButtonDown() || shown.frozen
-            || e.getDistanceFromDragStart() < dragThreshold)
-            return;
-
-        if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this))
-        {
-            dragged = true;
-            container->startDragging (describeEffectDrag (shown.id), &nameButton);
-        }
-    }
-
-    void mouseUp (const juce::MouseEvent& e) override
-    {
-        // Let go away from its name, the button hears no click to forget.
-        if (e.eventComponent == &nameButton && ! nameButton.getLocalBounds().contains (e.getPosition()))
-            dragged = false;
     }
 
     // Its name and switch, as they are now.
@@ -174,6 +152,22 @@ struct DeviceSlots::Slot : public juce::Component
         repaint();
     }
 
+    // How far its device turns the sound down, if it does: known once what plays the song plays the device, so a slot made
+    // before that (its device just added, the song not yet played) gets its meter as it is shown again later. A device keeps
+    // its type, and so the meter it has.
+    void showReductionMeter()
+    {
+        if (reductionMeter != nullptr)
+            return;
+
+        if (auto handle = getDeviceHandle (owner.context, shown.id); ReductionMeter::isShownFor (handle))
+        {
+            reductionMeter = std::make_unique<ReductionMeter> (std::move (handle));
+            addAndMakeVisible (*reductionMeter);
+            resized();
+        }
+    }
+
     // The theme's colours, for a device that crashed or still loads: shown again only as its device changes otherwise.
     void lookAndFeelChanged() override { show (shown); }
 
@@ -208,12 +202,10 @@ struct DeviceSlots::Slot : public juce::Component
         nameButton.setBounds (area.withTrimmedRight (2));
     }
 
-    static constexpr int dragThreshold = 5; // pixels a press on its name moves before it carries the device
-
     DeviceSlots& owner;
     DeviceSlot shown;
-    bool dragged = false; // its name dragged since the mouse went down: the click that ends it isn't one
     MenuButton nameButton;
+    std::unique_ptr<EffectNameDrag> nameDrag;       // an effect's, moved by its name
     PowerSwitch power;                              // an effect's
     std::unique_ptr<ReductionMeter> reductionMeter; // a device's that turns the sound down
 };
@@ -240,14 +232,24 @@ void DeviceSlots::setTrack (TrackID newTrack)
 {
     track = newTrack;
     master = false;
-    rebuild (getChannelDevices());
+    showAnew();
 }
 
 void DeviceSlots::setMaster()
 {
     track = {};
     master = true;
-    rebuild (getChannelDevices());
+    showAnew();
+}
+
+void DeviceSlots::showAnew()
+{
+    // Another channel's devices, or another project's, whose IDs may be the same: every slot made again.
+    slots.clear();
+    shownNeed = -1;
+
+    if (! show (getChannelDevices()))
+        resized();
 }
 
 std::vector<DeviceSlot> DeviceSlots::getChannelDevices() const
@@ -271,39 +273,40 @@ void DeviceSlots::refresh()
 
 bool DeviceSlots::show (const std::vector<DeviceSlot>& devices)
 {
-    // The devices changed (added, removed or moved here or elsewhere, or by undo): new slots.
-    if (getIDs (devices) != shownDevices)
-    {
-        rebuild (devices);
-        return true;
-    }
+    // A slot for each device (added, removed or moved here or elsewhere, or by undo), kept while its device is here. A kept
+    // slot shows its device again where it differs, or where its switch turned itself as it was clicked, before the song
+    // told of it.
+    const auto changed = slots.show (
+        devices,
+        [this] (const DeviceSlot& device)
+        {
+            auto slot = std::make_unique<Slot> (*this, device);
+            addAndMakeVisible (*slot);
+            return slot;
+        },
+        [] (Slot& slot, const DeviceSlot& device)
+        {
+            if (slot.shown != device || slot.power.getToggleState() != device.isOn)
+                slot.show (device);
 
-    // A slot's switch turns itself as it is clicked, before the song tells of it.
-    for (size_t i = 0; i < devices.size(); ++i)
-        if (auto* slot = slots[(int) i]; slot->shown != devices[i] || slot->power.getToggleState() != devices[i].isOn)
-            slot->show (devices[i]);
+            slot.showReductionMeter();
+        });
+
+    if (changed)
+        shownNeed = -1;
 
     updateAddButton();
-    return false;
+
+    if (changed)
+        resized();
+
+    return changed;
 }
 
 void DeviceSlots::refreshNeed()
 {
     if (kind == Kind::instrument && slots.isEmpty())
         updateAddButton();
-}
-
-void DeviceSlots::rebuild (const std::vector<DeviceSlot>& devices)
-{
-    slots.clear();
-    shownDevices = getIDs (devices);
-
-    for (const auto& device : devices)
-        addAndMakeVisible (slots.add (new Slot (*this, device)));
-
-    shownNeed = -1;
-    updateAddButton();
-    resized();
 }
 
 void DeviceSlots::updateAddButton()
@@ -362,33 +365,25 @@ void DeviceSlots::resized()
 void DeviceSlots::paintOverChildren (juce::Graphics& g)
 {
     // Where a dragged effect would go: a line between the slots.
-    if (dropIndex < 0 || slots.isEmpty())
-        return;
-
-    const auto y = dropIndex < slots.size() ? slots[dropIndex]->getY() - Space::xs / 2 : slots.getLast()->getBottom() + Space::xs / 2;
-    g.setColour (getPalette (*this).accent);
-    g.fillRect (0, y - 1, getWidth(), 2);
+    if (dropIndex >= 0)
+        if (const auto y = getDropLineY (getItemBounds (slots), dropIndex, Space::xs))
+            drawDropLine (g, *this, *y);
 }
 
 bool DeviceSlots::isInterestedInDragSource (const SourceDetails& details)
 {
     const auto effect = getDraggedEffect (details.description);
-    return kind == Kind::effects && effect.has_value()
-           && std::find (shownDevices.begin(), shownDevices.end(), *effect) != shownDevices.end();
+    return kind == Kind::effects && effect.has_value() && slots.find (*effect) != nullptr;
 }
 
-int DeviceSlots::getDropIndex (juce::Point<int> position) const
+int DeviceSlots::dropIndexAt (juce::Point<int> position) const
 {
-    for (int i = 0; i < slots.size(); ++i)
-        if (position.y < slots[i]->getBounds().getCentreY())
-            return i;
-
-    return slots.size();
+    return getDropIndex (getItemBounds (slots), position.y, 0); // by each slot's middle
 }
 
 void DeviceSlots::itemDragMove (const SourceDetails& details)
 {
-    if (const auto index = getDropIndex (details.localPosition); index != dropIndex)
+    if (const auto index = dropIndexAt (details.localPosition); index != dropIndex)
     {
         dropIndex = index;
         repaint();
@@ -403,12 +398,12 @@ void DeviceSlots::itemDragExit (const SourceDetails&)
 
 void DeviceSlots::itemDropped (const SourceDetails& details)
 {
-    const auto index = getDropIndex (details.localPosition);
+    const auto index = dropIndexAt (details.localPosition);
     dropIndex = -1;
     repaint();
 
     if (const auto effect = getDraggedEffect (details.description))
-        if (const auto places = getPlacesMoved (shownDevices, *effect, index); places != 0)
+        if (const auto places = getPlacesMoved (slots.getOrder(), *effect, index); places != 0)
         {
             moveEffect (context, *effect, places);
             refresh(); // at once, before the song's change comes
@@ -441,45 +436,17 @@ void DeviceSlots::changeListenerCallback (juce::ChangeBroadcaster*)
 
 void DeviceSlots::showSlotMenu (const DeviceSlot& device)
 {
-    const auto index = (int) (std::find (shownDevices.begin(), shownDevices.end(), device.id) - shownDevices.begin());
+    const auto& order = slots.getOrder();
+    const auto index = (int) (std::find (order.begin(), order.end(), device.id) - order.begin());
     const juce::Component::SafePointer<DeviceSlots> safeThis (this);
 
     showDeviceMenu (context, commands, device, kind == Kind::instrument ? DevicePlace::instrument : DevicePlace::effect, track, index,
-                    (int) shownDevices.size(), false, *this,
+                    (int) order.size(), false, *this,
                     [safeThis]
                     {
                         if (safeThis != nullptr)
                             safeThis->refresh();
                     });
-}
-
-//==============================================================================
-juce::var describeEffectDrag (DeviceID device)
-{
-    return "phazite-effect:" + juce::String ((juce::int64) device.getRaw());
-}
-
-std::optional<DeviceID> getDraggedEffect (const juce::var& description)
-{
-    const auto text = description.toString();
-
-    if (! text.startsWith ("phazite-effect:"))
-        return {};
-
-    const auto raw = text.fromFirstOccurrenceOf (":", false, false).getLargeIntValue();
-    return raw > 0 ? std::optional (DeviceID::fromRaw ((std::uint64_t) raw)) : std::nullopt;
-}
-
-int getPlacesMoved (const std::vector<DeviceID>& order, DeviceID device, int insertionIndex)
-{
-    const auto from = (int) (std::find (order.begin(), order.end(), device) - order.begin());
-
-    if (from == (int) order.size())
-        return 0;
-
-    // Before a device after it: the device leaves its place first, so it lands one before.
-    const auto to = juce::jlimit (0, (int) order.size() - 1, insertionIndex > from ? insertionIndex - 1 : insertionIndex);
-    return to - from;
 }
 
 //==============================================================================

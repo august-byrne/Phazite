@@ -97,6 +97,7 @@ public:
     struct Slot;
     struct DeviceList;
     struct Column;
+    struct Body;
     struct ContainerFrame;
 
 private:
@@ -111,7 +112,7 @@ private:
     juce::Viewport columnView;        // the column's devices and modulators, scrolled up and down when they don't fit
     std::unique_ptr<Column> column;
     juce::Viewport bodyView; // the device that shows, beside the column
-    std::unique_ptr<juce::Component> body;
+    std::unique_ptr<Body> body;
     DeviceID bodyDevice;       // whose it is
     DeviceID bodyContainer;    // the container it showed it in (around it), or none
     bool bodyInWindow = false; // what it showed: that the device is in its window,

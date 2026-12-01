@@ -85,8 +85,6 @@ public:
     void itemDropped (const SourceDetails&) override;
 
 private:
-    struct SendSlot;
-
     CommandBridge& commands;
     ProjectContext& context;
     TrackID track;
@@ -100,7 +98,7 @@ private:
     juce::TextButton busButton { "Bus" }; // a folder's: whether it mixes its tracks, or only scales them
     StripHeading instrumentHeading { "Instrument" }, effectsHeading { "Effects" }, sendsHeading { "Sends" };
     DeviceSlots instrument, effects;
-    juce::OwnedArray<SendSlot> sendSlots;
+    juce::OwnedArray<strip::SendControl> sendSlots;
     juce::TextButton addSendButton { "+ Send" };
     std::vector<TrackID> shownReturns; // the returns the send slots are for, one for each the channel can send to
     juce::Component slotHolder;        // the instrument, effects and sends, scrolling when they don't fit

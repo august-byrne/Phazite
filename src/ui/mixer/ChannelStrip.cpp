@@ -3,7 +3,6 @@
 #include "model/presets/PresetModel.h"
 #include "model/transport/RecordingModel.h"
 #include "model/transport/TransportModel.h"
-#include "ui/devices/DeviceMenus.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
@@ -11,79 +10,6 @@
 namespace phazite::ui
 {
 using namespace strip;
-
-//==============================================================================
-// A send to a return: its name, its level, and whether it takes the sound before or after the fader. Every return has
-// one on every strip that can send to it, off until its knob is first turned, which makes the send (question 13).
-struct ChannelStrip::SendSlot : public juce::Component
-{
-    SendSlot (ProjectContext& projectContext, TrackID fromTrack, const SendTarget& target)
-        : context (projectContext),
-          from (fromTrack)
-    {
-        nameButton.setTooltip ("Turn the knob to send a copy of this track to this return, whose effect then plays alongside it: the "
-                               "track itself still goes to its Out. Right-click to remove the send");
-        nameButton.onClicked = [this] (bool isMenuClick)
-        {
-            if (isMenuClick)
-                showMenu();
-        };
-
-        level.setTooltip ("How much of a copy of this track goes to the return: off until you turn it. The track itself still plays "
-                          "through its Out. Click it and type a level, or double-click for 0 dB");
-        showAsDecibels (level);
-        attachment.setParameter (getSendLevelTo (context, from, target.returnTrack));
-
-        // The slot shows the switch when the song changes, right after this (ChannelStrip::songChanged()).
-        prePost.setTooltip ("Pre: the send takes the sound before the fader, so the fader doesn't change it. Post: after the fader");
-        prePost.onClick = [this]
-        {
-            if (shown.send.has_value())
-                setPreFader (context, shown.send->id, ! shown.send->preFader);
-        };
-
-        for (auto* c : std::initializer_list<juce::Component*> { &nameButton, &level, &prePost })
-            addAndMakeVisible (c);
-
-        show (target);
-    }
-
-    void show (const SendTarget& target)
-    {
-        shown = target;
-        nameButton.setButtonText (juce::String (juce::CharPointer_UTF8 ("\xe2\x86\x92 ")) + target.name);
-        nameButton.setTitle (target.name + " return");
-        level.setTitle ("Send to " + target.name);
-        prePost.setVisible (target.send.has_value()); // a send that isn't there has nothing to switch
-        prePost.setButtonText (target.send.has_value() && target.send->preFader ? "Pre" : "Post");
-    }
-
-    void showMenu()
-    {
-        if (! shown.send.has_value())
-            return;
-
-        juce::PopupMenu menu;
-        menu.addItem ("Remove Send", [&projectContext = context, id = shown.send->id] { removeSend (projectContext, id); });
-        menu.showMenuAsync (juce::PopupMenu::Options());
-    }
-
-    void resized() override
-    {
-        auto area = getLocalBounds();
-        prePost.setBounds (area.removeFromRight (36));
-        level.setBounds (area.removeFromRight (sendHeight));
-        nameButton.setBounds (area.withTrimmedRight (2));
-    }
-
-    ProjectContext& context;
-    const TrackID from;
-    SendTarget shown;
-    MenuButton nameButton;
-    Knob level { "Send level", decibelsToFaderPosition (0.0f) };
-    ParameterAttachment attachment { level };
-    juce::TextButton prePost;
-};
 
 //==============================================================================
 ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContext, TrackID firstTrack)
@@ -351,30 +277,15 @@ void ChannelStrip::refreshSends()
     shownReturns = returns;
 
     for (const auto& target : targets)
-        slotHolder.addAndMakeVisible (sendSlots.add (new SendSlot (context, track, target)));
+        slotHolder.addAndMakeVisible (sendSlots.add (new SendControl (context, track, target, SendControl::Style::slot)));
 }
 
 void ChannelStrip::showSendMenu()
 {
     const auto& channel = shown.channel;
 
-    if (! channel.has_value() || (channel->kind != ChannelKind::track && channel->kind != ChannelKind::returnTrack))
-        return;
-
-    // The returns there are have their knobs above: a new one, with an effect, as Studio One makes it in one step, or empty.
-    juce::PopupMenu menu;
-    auto& projectContext = context;
-    const auto from = track;
-    menu.addSectionHeader ("A new return track, for an effect that tracks share");
-    menu.addItem ("With an Effect...",
-                  [&projectContext, from, safeButton = juce::Component::SafePointer<juce::Component> (&addSendButton)]
-                  {
-                      if (safeButton != nullptr)
-                          showNewReturnMenu (projectContext, from, *safeButton);
-                  });
-
-    menu.addItem ("Empty", [&projectContext, from] { addSendToNewReturn (projectContext, from); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&addSendButton));
+    if (channel.has_value() && (channel->kind == ChannelKind::track || channel->kind == ChannelKind::returnTrack))
+        showNewSendMenu (context, track, addSendButton);
 }
 
 juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel) const
@@ -385,9 +296,8 @@ juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel)
     switch (channel->kind)
     {
         case ChannelKind::bus:
-            return "Bus: mixes its tracks";
         case ChannelKind::plainFolder:
-            return "Folder: scales its tracks";
+            return describeKind (channel->kind);
         case ChannelKind::returnTrack: // a return says which tracks send to it
             return channel->senders.isEmpty() ? juce::String ("Return: nothing sends to it yet")
                                               : "Return, from " + channel->senders.joinIntoString (", ");
@@ -419,7 +329,7 @@ void ChannelStrip::timerCallback()
     panAttachment.update();
 
     for (auto* slot : sendSlots)
-        slot->attachment.update();
+        slot->update();
 
     cpuBar.setLoad (getCpuLoad (context, track));
 }

@@ -18,6 +18,7 @@
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/modulation/ModulationModel.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
@@ -41,6 +42,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
+#include <functional>
 #include <set>
 #include <string>
 #include <vector>
@@ -1540,4 +1542,206 @@ TEST_CASE ("The Devices view makes nothing while its panel is hidden, and shows 
     CHECK (view.findPanel (secondSynth->id) != nullptr);
     CHECK (view.isOpen (secondSynth->id));
     CHECK (countEditors<phazite::ui::SynthEditor> (view) == 1);
+}
+
+namespace
+{
+// Whether devices' items sit one under another in the order given.
+bool isInOrder (const std::vector<juce::Component*>& items)
+{
+    for (size_t i = 1; i < items.size(); ++i)
+        if (items[i - 1] == nullptr || items[i] == nullptr || items[i - 1]->getY() >= items[i]->getY())
+            return false;
+
+    return true;
+}
+
+// A device's switch in its item clicked off, as the user clicks it: whether that device alone is off then, of those listed
+// (devices()), each switched on again after.
+bool switchesOnlyItsOwn (phazite::ProjectContext& context, juce::Component& item, DeviceID device,
+                         const std::function<std::vector<phazite::DeviceSlot>()>& devices)
+{
+    auto* power = phazite::test::findAll<phazite::ui::PowerSwitch> (item).getFirst();
+
+    if (power == nullptr || power->onClick == nullptr)
+        return false;
+
+    power->setToggleState (false, juce::dontSendNotification);
+    power->onClick();
+    const auto listed = devices();
+    const auto onlyItsOwn =
+        std::all_of (listed.begin(), listed.end(), [device] (const phazite::DeviceSlot& each) { return each.isOn == (each.id != device); });
+    phazite::setDeviceOn (context, device, true);
+    return onlyItsOwn && listed.size() > 1;
+}
+} // namespace
+
+TEST_CASE ("A device's slot in a strip and its line in the Devices view's column stay the same as devices move, come and go before it")
+{
+    // Each list keeps a device's item by its ID (ui/mixer/DeviceLists.h): moved, or with another device added or removed before
+    // it, the device keeps its item, which goes where the device now is and still acts on it.
+    Screen screen;
+    auto& context = screen.context;
+    const auto track = screen.track (1); // with its reverb
+    phazite::addEffect (context, track, screen.find ("phaziteEq"));
+    phazite::addEffect (context, track, screen.find ("phaziteCompressor"));
+    auto ids = screen.effects (1);
+    REQUIRE (ids.size() == 3);
+    const auto reverb = ids[0], eq = ids[1], compressor = ids[2];
+
+    context.getSongSelection().selectOnly (track);
+    phazite::ui::ChannelStrip strip { screen.commands, context };
+    phazite::test::TestWindow stripWindow { strip, phazite::ui::ChannelStrip::width, 900 };
+    strip.setTrack (track);
+    phazite::test::dispatchPendingMessages();
+    auto* slots = phazite::test::findComponentWithTitle (strip, "Effects");
+    REQUIRE (slots != nullptr);
+    REQUIRE (screen.view.getChannel() == std::optional (track));
+
+    // A device's slot in the strip (its name's parent), and its line in the column.
+    const auto slotOf = [slots] (const char* name)
+    {
+        auto* button = findNameButton (*slots, name);
+        return button != nullptr ? button->getParentComponent() : nullptr;
+    };
+
+    const auto lineOf = [&screen] (DeviceID id) { return screen.view.findPanel (id); };
+
+    // The song's change shown: by the strip at its next tick, by the view as it is told.
+    const auto showChange = [&strip]
+    {
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (phazite::test::runTimersUntil ([&strip] { return ! strip.isRefreshDue(); }));
+    };
+
+    auto* eqSlot = slotOf ("EQ");
+    auto* eqLine = lineOf (eq);
+    REQUIRE (eqSlot != nullptr);
+    REQUIRE (eqLine != nullptr);
+
+    // Moved after the compressor.
+    phazite::moveEffect (context, eq, 1);
+    showChange();
+    CHECK (slotOf ("EQ") == eqSlot);
+    CHECK (lineOf (eq) == eqLine);
+    CHECK (isInOrder ({ slotOf ("Reverb"), slotOf ("Compressor"), slotOf ("EQ") }));
+    CHECK (isInOrder ({ lineOf (reverb), lineOf (compressor), lineOf (eq) }));
+
+    // Another added before them all.
+    phazite::addEffect (context, track, screen.find ("phaziteDelay"));
+    ids = screen.effects (1);
+    REQUIRE (ids.size() == 4);
+    const auto delay = ids.back();
+    phazite::moveEffect (context, delay, -3);
+    showChange();
+    CHECK (slotOf ("EQ") == eqSlot);
+    CHECK (lineOf (eq) == eqLine);
+    CHECK (isInOrder ({ slotOf ("Delay"), slotOf ("Reverb"), slotOf ("Compressor"), slotOf ("EQ") }));
+    CHECK (isInOrder ({ lineOf (delay), lineOf (reverb), lineOf (compressor), lineOf (eq) }));
+
+    // One before it removed.
+    phazite::removeDevice (context, reverb);
+    showChange();
+    CHECK (slotOf ("EQ") == eqSlot);
+    CHECK (lineOf (eq) == eqLine);
+    CHECK (slotOf ("Reverb") == nullptr);
+    CHECK (lineOf (reverb) == nullptr);
+    CHECK (isInOrder ({ slotOf ("Delay"), slotOf ("Compressor"), slotOf ("EQ") }));
+    CHECK (isInOrder ({ lineOf (delay), lineOf (compressor), lineOf (eq) }));
+
+    // Its switch, in either, switches the EQ alone.
+    const auto effects = [&context, track] { return phazite::getEffects (context, track); };
+    CHECK (switchesOnlyItsOwn (context, *eqSlot, eq, effects));
+    CHECK (switchesOnlyItsOwn (context, *eqLine, eq, effects));
+}
+
+TEST_CASE ("A device's line in a container's chain stays the same as devices move, come and go before it in the chain")
+{
+    Screen screen;
+    auto& view = screen.view;
+    auto& context = screen.context;
+    const auto track = screen.track (1);
+    phazite::addEffect (context, track, screen.find ("phaziteEq"));
+    phazite::addEffect (context, track, screen.find ("phaziteCompressor"));
+    auto ids = screen.effects (1);
+    REQUIRE (ids.size() == 3);
+    const auto reverb = ids[0], eq = ids[1], compressor = ids[2];
+    const auto container = phazite::groupIntoContainer (context, { reverb, eq, compressor });
+    REQUIRE (container.isValid());
+    const auto chain = phazite::getChainOf (context, eq);
+    context.getSongSelection().selectOnly (container);
+    view.showDevice (container);
+
+    const auto lineOf = [&view] (DeviceID id) -> juce::Component*
+    {
+        auto* chains = findChains (view);
+        return chains != nullptr ? chains->findDevice (id) : nullptr;
+    };
+
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return lineOf (eq) != nullptr; }));
+    auto* eqLine = lineOf (eq);
+
+    // Moved after the compressor.
+    phazite::moveEffect (context, eq, 1);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lineOf (eq) == eqLine);
+    CHECK (isInOrder ({ lineOf (reverb), lineOf (compressor), lineOf (eq) }));
+
+    // Another added to the chain, moved before them all.
+    phazite::addEffectToChain (context, chain, screen.find ("phaziteDelay"));
+    const auto inChain = phazite::getContainerDevices (context, container);
+    REQUIRE (inChain.size() == 4);
+    const auto delay = inChain.back().id;
+    phazite::moveEffect (context, delay, -3);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (phazite::getContainerDevices (context, container).front().id == delay);
+    CHECK (lineOf (eq) == eqLine);
+    CHECK (isInOrder ({ lineOf (delay), lineOf (reverb), lineOf (compressor), lineOf (eq) }));
+
+    // One before it removed.
+    phazite::removeDevice (context, reverb);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lineOf (eq) == eqLine);
+    CHECK (lineOf (reverb) == nullptr);
+    CHECK (isInOrder ({ lineOf (delay), lineOf (compressor), lineOf (eq) }));
+
+    // Its switch switches the EQ alone.
+    CHECK (switchesOnlyItsOwn (context, *eqLine, eq, [&context, container] { return phazite::getContainerDevices (context, container); }));
+}
+
+TEST_CASE ("The Devices view's column says what kind of channel it shows, whole, at its width")
+{
+    // Under the channel's name, as the strips and the inspector word it (ui/mixer/StripParts.h: describeKind()), measured in
+    // the label's font against the room the label has for its text, which is the same however wide the dock is.
+    Screen screen;
+    auto& context = screen.context;
+    auto& song = *screen.song;
+    const auto track = screen.track (0), other = screen.track (1);
+    const auto bus = phazite::groupIntoFolder (song, { track }, nullptr);
+    const auto folder = phazite::groupIntoFolder (song, { other }, nullptr);
+    phazite::setMixedAsBus (context, folder, false);
+    const auto returnTrack = phazite::addReturnTrack (song, "Reverb", nullptr);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (phazite::getChannel (context, folder)->kind == phazite::ChannelKind::plainFolder);
+
+    for (const auto channel : { track, bus, folder, returnTrack })
+    {
+        context.getSongSelection().selectOnly (channel);
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (screen.view.getChannel() == std::optional (channel));
+        const auto kind = phazite::ui::strip::describeKind (phazite::getChannel (context, channel)->kind);
+        CAPTURE (kind);
+        juce::Label* label = nullptr;
+
+        for (auto* each : phazite::test::findAll<juce::Label> (screen.view))
+            if (each->getText() == kind)
+                label = each;
+
+        REQUIRE (label != nullptr);
+        const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds()).getWidth();
+        const auto width = juce::GlyphArrangement::getStringWidth (label->getFont(), kind);
+        CAPTURE (room);
+        CAPTURE (width);
+        CHECK (width <= (float) room);
+    }
 }

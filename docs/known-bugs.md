@@ -395,17 +395,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   a second try copied it (`phazite::test::copyProjectFolder()`, `tests/TestSong.cpp`). To fix: at the next sighting,
   read that line. A file gone names its writer by its folder; a file held and copied at the second try with nothing
   of Phazite's writing it points outside Phazite, and the test then copies with a retry.
-- **257. `PerformanceGateTests`: the piano roll's gate failed once after other test files in the same process**
-  (2026-12-01, "a note added in a clip the piano roll doesn't show repaints nothing there": a strip of 1166 by 48 pixels
-  at (10, 444) was repainted, with no notes read and nothing asked of the song). It ran in one process after the time
-  line's, the playlist's, the mixer's and the scrolling tests (many `-sf` patterns at once), beside two other builds;
-  six more runs of the same list passed, as does the file alone, and ctest, which runs each file in a process of its
-  own, never showed it. The editor's own timer was ruled out by reading. Probably something an earlier case leaves
-  in the process (the mouse source's last place over a strip that washes under the pointer, a fade still running, a
-  message posted from another thread). To fix, if it shows again: capture in that case the mouse source's place, the
-  desktop's scale and the count of `songChanged()` calls inside each count, and make the case set what it needs at
-  its start (the pointer away, no fade running).
-
+- **257. `PerformanceGateTests`: the piano roll's gate fails now and then inside a long run of several test files in
+  one process**, never alone (2026-12-01: 2 of 5 runs of the same list of 13 files; ctest, which runs each file in a
+  process of its own, never showed it). "A note added in a clip the piano roll doesn't show repaints nothing there"
+  then finds a repaint of the piano roll's rows' overlay scroll bar (at x 1166, y 48, 10 by 444 pixels), with no notes
+  read and nothing asked of the song. It doesn't follow from the order of the cases (the same order passed and
+  failed), from time passing before the counts (waits of 0 to 4 s), nor from the pointer's place (a pointer left over
+  the bar with a forced move; the real pointer put there). What repaints exactly that bar: `ScrollBarFade`'s timer
+  (`bar.setAlpha()`) after a mouse event reached the editor, `PianoRoll::resized()`'s `verticalScrollBar.toFront()`
+  after a child was added in front of it, or the bar's own showing and hiding. To find it: record the caller's stack
+  in `HeadlessPeer::repaint()` (`tests/UiTestHelpers.cpp`) while the gate counts, and run the long list until it fails.
 - **258. `PerformanceGateTests`: a save's gate counted two texts written where it expects one, once, in CI's Windows
   release build** (2026-12-01, `1143e569`, "a save, a save in the background, an autosave, a copy saved and the names
   written as a project closes make no tree": `countSongTextsWritten().all - texts` was 2). Which of its steps it was

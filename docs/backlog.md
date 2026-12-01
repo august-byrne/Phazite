@@ -235,6 +235,8 @@ and nothing is listed in both.
 | Small ones: a theme colour that goes stale, a menu action that holds its component by a bare pointer, the system's settings for less motion and transparency followed | `src/ui/mixer/DeviceSlots.cpp` | — | — | ui-core-mixer-app 13 |
 | Numbers written one way everywhere, and checked by a test: a true minus sign, a thin space before the unit, an en dash in a range, and a fixed count of decimals for each unit | `src/ui/components/ValueText.cpp` | S | 5 | comparison with another DAW, 2026-11-17 |
 | Right-click menus in one grammar: a first row that names the object, groups in a fixed order with the clipboard's commands always in the same order, and what deletes last | `src/ui/components/Controls.cpp` | M | 5 | comparison with another DAW, 2026-11-17 |
+| The strip's and the inspector's last differences in what they call the same things: the "+ Send" button's tooltip, and the Output button's text ("Out: Master" in the strip, "Master" in the inspector) | `src/ui/mixer/ChannelStrip.cpp` | S | — | layer audit, 2026-12-01 |
+| The send controls kept by their return (`ui::KeptComponents`) in one place: the compare-and-rebuild by the list of returns is written in `ChannelStrip::refreshSends()` and again in the inspector's `TrackPage::refreshSends()` | `src/ui/mixer/Inspector.cpp` | S | — | layer audit, 2026-12-01 |
 
 ### Shell
 

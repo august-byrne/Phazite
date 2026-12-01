@@ -563,66 +563,6 @@ struct Inspector::Page : public juce::Component
 namespace
 {
     //==============================================================================
-    // A track's send to a return: its level, off until first turned, which makes the send (question 13), and whether it
-    // takes the sound before or after the fader.
-    struct SendRow : public juce::Component
-    {
-        SendRow (ProjectContext& c, TrackID from, const SendTarget& target)
-            : context (c)
-        {
-            showAsDecibels (level);
-            level.setTooltip ("How much of this track the send feeds the return: off until you turn it. Click it and type a level, or "
-                              "double-click for 0 dB");
-            attachment.setParameter (getSendLevelTo (context, from, target.returnTrack));
-            prePost.setTooltip ("Pre: the send takes the sound before the fader, so the fader doesn't change it. Post: after the fader");
-            prePost.onClick = [this]
-            {
-                if (shown.send.has_value())
-                    setPreFader (context, shown.send->id, ! shown.send->preFader);
-            };
-
-            remove.setTooltip ("Removes the send");
-            remove.onClick = [this]
-            {
-                if (shown.send.has_value())
-                    removeSend (context, shown.send->id);
-            };
-
-            addAndMakeVisible (level);
-            addAndMakeVisible (prePost);
-            addAndMakeVisible (remove);
-            show (target);
-        }
-
-        void show (const SendTarget& target)
-        {
-            shown = target;
-            level.setTitle ("Send to " + target.name);
-            prePost.setButtonText (target.send.has_value() && target.send->preFader ? "Pre" : "Post");
-
-            // A send that isn't there has nothing to switch or remove.
-            prePost.setVisible (target.send.has_value());
-            remove.setVisible (target.send.has_value());
-        }
-
-        void resized() override
-        {
-            auto area = getLocalBounds();
-            remove.setBounds (area.removeFromRight (controlHeight));
-            area.removeFromRight (Space::xs);
-            prePost.setBounds (area.removeFromRight (44));
-            area.removeFromRight (Space::xs);
-            level.setBounds (area);
-        }
-
-        ProjectContext& context;
-        SendTarget shown;
-        Fader level { Fader::Direction::horizontal, "Send level", decibelsToFaderPosition (0.0f) };
-        ParameterAttachment attachment { level };
-        juce::TextButton prePost, remove { juce::String (juce::CharPointer_UTF8 ("\xc3\x97")) };
-    };
-
-    //==============================================================================
     // A track's name, color, level, routing, devices and automation.
     struct TrackPage : public Inspector::Page
     {
@@ -672,7 +612,7 @@ namespace
 
             addSendButton.setTooltip ("Sends some of this track to a return track, which holds an effect that several tracks "
                                       "share, such as a reverb");
-            addSendButton.onClick = [this] { showSendMenu(); };
+            addSendButton.onClick = [this] { showNewSendMenu (context, track, addSendButton); }; // the returns there are have rows
 
             for (const auto mode : { AutomationMode::read, AutomationMode::touch, AutomationMode::latch, AutomationMode::write })
                 modeBox.addItem (getModeName (mode), (int) mode + 1);
@@ -725,11 +665,7 @@ namespace
             if (! nameEditor.hasKeyboardFocus (true))
                 nameEditor.setText (channel->name, juce::dontSendNotification);
 
-            kindLabel.setText (channel->kind == ChannelKind::bus           ? "Folder: mixes its tracks"
-                               : channel->kind == ChannelKind::plainFolder ? "Folder: scales its tracks' volumes"
-                               : channel->kind == ChannelKind::returnTrack ? "Return: holds effects tracks share"
-                                                                           : "Track",
-                               juce::dontSendNotification);
+            kindLabel.setText (describeKind (channel->kind), juce::dontSendNotification);
             outputButton.setButtonText (channel->kind == ChannelKind::plainFolder ? juce::String ("No sound of its own")
                                         : channel->outputBus.isNotEmpty()         ? channel->outputBus
                                                                                   : juce::String ("Master"));
@@ -797,7 +733,7 @@ namespace
                 addRow ("Sends", nullptr);
 
                 for (const auto& target : targets)
-                    addRow ("To " + target.name, sendRows.add (new SendRow (context, track, target)));
+                    addRow ("To " + target.name, sendRows.add (new SendControl (context, track, target, SendControl::Style::row)));
 
                 addRow ({}, &addSendButton);
             }
@@ -817,7 +753,7 @@ namespace
             muteSolo.update();
 
             for (auto* send : sendRows)
-                send->attachment.update();
+                send->update();
         }
 
         void instrumentClicked()
@@ -826,25 +762,6 @@ namespace
                 showDevice (context, commands, *instrument);
             else
                 showInstrumentMenu (context, track, instrumentButton);
-        }
-
-        void showSendMenu()
-        {
-            // The returns there are have their rows above: a new one, with an effect, as Studio One makes it in one step,
-            // or empty.
-            juce::PopupMenu menu;
-            auto& projectContext = context;
-            const auto from = track;
-            menu.addSectionHeader ("A new return track, for an effect that tracks share");
-            menu.addItem ("With an Effect...",
-                          [&projectContext, from, safeButton = juce::Component::SafePointer<juce::Component> (&addSendButton)]
-                          {
-                              if (safeButton != nullptr)
-                                  showNewReturnMenu (projectContext, from, *safeButton);
-                          });
-
-            menu.addItem ("Empty", [&projectContext, from] { addSendToNewReturn (projectContext, from); });
-            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&addSendButton));
         }
 
         CommandBridge& commands;
@@ -861,7 +778,7 @@ namespace
         SwitchRow muteSolo;
         juce::TextButton instrumentButton, effectsButton, lanesButton, addSendButton { "+ Send" };
         juce::ComboBox modeBox;
-        juce::OwnedArray<SendRow> sendRows;
+        juce::OwnedArray<SendControl> sendRows;
         std::vector<TrackID> shownReturns; // the returns the send rows are for
         int sendsHeadingIndex = 0;
     };

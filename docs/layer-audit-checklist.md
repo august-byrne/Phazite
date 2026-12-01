@@ -272,15 +272,15 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
 ### 8b. ui/mixer (7,900 lines)
 
-- [ ] **S.** One send control, one send menu, one wording for a channel's kind.
+- [x] **S.** One send control, one send menu, one wording for a channel's kind.
 
     Where: a send row in `Inspector.cpp` (near 568) and a send slot in `ChannelStrip.cpp` (near 18) with identical tooltips; `showSendMenu` in both (near 831 and 303); a channel's kind worded three ways (`ChannelStrip.cpp` near 329, `DevicesView.cpp` near 1657, `Inspector.cpp` near 728). Done when: each exists once in `StripParts`.
 
-- [ ] **S.** The Devices view's bodies share a small interface.
+- [x] **S.** The Devices view's bodies share a small interface.
 
     Where: nine `dynamic_cast`s in `DevicesView.cpp` (near 1517 to 1630 and 1781 to 1795) tell its possible bodies apart. Done when: the bodies implement one interface and the casts are gone.
 
-- [ ] **M.** One device list for the strip and the Devices view.
+- [x] **M.** One device list for the strip and the Devices view.
 
     Where: "compare the ID list, rebuild all if it differs, else update each" in `DeviceSlots.cpp` (near 264) and `DevicesView.cpp` (near 552), and the drop handling in both (near 353 and 626). Done when: both views use one list component or one shared helper.
 
