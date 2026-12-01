@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A helper process as Phazite holds it: the program started with the name of a pipe of Phazite's (JUCE's
+// A helper process as Phazite holds it: the program started (HelperProcess.h) with the name of a pipe of Phazite's (JUCE's
 // InterprocessConnection), the requests sent to it, each answered within a time limit or not at all, and what it tells
-// unasked. A thread of its own watches the process, a fifth of a second at a time (JUCE's pipe, on Windows, waits for
-// another to connect when the helper goes, rather than saying so): a helper that crashes is lost then, and the pipe
+// unasked. A thread of its own watches the process, waiting on its end (JUCE's pipe, on Windows, waits for another to
+// connect when the helper goes, rather than saying so): a helper that crashes is lost the moment it goes, and the pipe
 // closed, which wakes a write waiting for it to connect. One that hangs is ended (kill()), so that nothing of Phazite's
-// waits for it: by the watching thread, when it hasn't answered as it starts within the time start() gives it, or when its
-// message thread hasn't answered the heartbeat it sends each second for a while, but while a request waits for its own
-// answer (a plug-in loading, its state asked or given, each for as long as its asker allows); or when an audio thread of its has kept a block too long, which the engine tells
-// it without waiting (reportHung()). The pipe's thread delivers the answers and the notices, the watching thread the
-// loss; requests may come from any other. JUCE workaround W5 (docs/juce-workarounds.md), for the crashes. Built from JUCE's
-// ChildProcess and InterprocessConnection rather than its ChildProcessCoordinator, which can't end a helper that hangs:
-// JUCE workaround W28 (docs/juce-workarounds.md).
+// waits for it: by the watching thread, which looks at the clock a fifth of a second at a time for it, when it hasn't
+// answered as it starts within the time start() gives it, or when its message thread hasn't answered the heartbeat it
+// sends each second for a while, but while a request waits for its own answer (a plug-in loading, its state asked or
+// given, each for as long as its asker allows); or when an audio thread of its has kept a block too long, which the engine
+// tells it without waiting (reportHung()). The pipe's thread delivers the answers and the notices, the watching thread the
+// loss; requests may come from any other. JUCE workaround W5 (docs/juce-workarounds.md), for the crashes. Its own process
+// and JUCE's InterprocessConnection rather than JUCE's ChildProcessCoordinator, which can't end a helper that hangs: JUCE
+// workaround W28 (docs/juce-workarounds.md).
 #pragma once
 
+#include "HelperProcess.h"
 #include "sandbox/core/Protocol.h"
 
 #include <juce_events/juce_events.h>
@@ -40,18 +42,14 @@ public:
 
     bool isRunning() const noexcept { return running.load(); }
 
-    // Whether its process has ended, asked of the system now (any thread but the pipe's), rather than as the watching
-    // thread last found it: a helper that crashed a moment ago still counts as running until that thread's next look.
-    bool hasProcessEnded() { return ! isProcessRunning(); }
+    // Whether its process has ended, asked of the system now (any thread), rather than as the watching thread last told
+    // it: a helper that crashed a moment ago counts as running until that thread has told its loss.
+    bool hasProcessEnded() { return ! process.isRunning(); }
 
-    // The helper's process's ID, as it told it once started (0 before). On Windows it is then in a job of Phazite's that
-    // ends it as Phazite ends, however that is (not what it starts); on Linux and macOS it watches for Phazite to go
+    // The helper's process's ID, as Phazite started it (0 before). On Windows it is in a job of Phazite's that ends it as
+    // Phazite ends, however that is (not what it starts), from the start; on Linux and macOS it watches for Phazite to go
     // itself (host/core/Host.h).
-    std::int64_t getProcessID() const noexcept { return processID.load(); }
-
-    // Whether a process ID is a child of this process's running a program: the only ID a helper's hello is taken for (0
-    // stays its ID otherwise: it isn't put in the job, and watches for Phazite to go itself).
-    static bool isOwnChild (std::int64_t told, const juce::File& started);
+    std::int64_t getProcessID() const noexcept { return process.getID(); }
 
     // A number no other request or instance of this helper's has.
     std::int64_t makeNumber() noexcept { return nextRequest++; }
@@ -139,8 +137,7 @@ private:
     class Watch;
 
     const juce::File program;
-    juce::ChildProcess process;
-    std::atomic<std::int64_t> processID { 0 };
+    HelperProcess process; // which any thread may use at once (HelperProcess.h)
     std::unique_ptr<Pipe> pipe;
     std::unique_ptr<Watch> watch; // stopped before the process and the pipe go
     std::atomic<bool> running { false }, lost { false }, hung { false }, endedForHanging { false };
@@ -157,8 +154,8 @@ private:
     bool isWaiting (double now);                    // for an answer still wanted that holds off the hang now (lock held)
     void finish (Reply&, const juce::MemoryBlock&); // done, with the reply (lock held)
 
-    // The process is looked at by the watching thread while others end it or wait for it, and JUCE's ChildProcess isn't safe
-    // to share (finding it gone forgets it): every use of it holds this (linux-tsan found the race, 2026-11-11).
+    // Held while the process starts and while kill() keeps it from starting (stopped), so that a kill() from another thread
+    // either comes before the start, which then doesn't start it, or after it, and ends what it started.
     juce::CriticalSection processLock;
 
     std::shared_ptr<Reply> sendMessage (std::int64_t number, const juce::MemoryBlock&, bool holdsOffHang);
@@ -168,8 +165,6 @@ private:
     void helperLost();
     void closePipe(); // as the helper is lost, and before the watching thread is stopped
     void stopWaiting();
-    bool isProcessRunning();
-    void killProcess();
 };
 
 // A request's answer as its asker keeps it (Helper::send()): the answer to come (Helper::Reply, through ->), read only as

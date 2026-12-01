@@ -18,7 +18,7 @@ namespace phazite::sandbox
 // have: raised whenever a byte on the wire changes.
 inline constexpr const char* helperProcessID = "PhaziteSandbox";
 inline constexpr const char* helperErrorsID = "PhaziteSandboxErrors";
-inline constexpr std::int32_t protocolVersion = 11;
+inline constexpr std::int32_t protocolVersion = 12;
 
 // Each message's fields are its struct's (Protocol.h).
 enum class MessageType : std::int32_t

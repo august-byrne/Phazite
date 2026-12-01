@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the helper process asks of the operating system (Host.h): to end quietly when a plug-in crashes it, to run at full
-// speed without a window, to end with Phazite, its errors in a build with a sanitizer, its ID, and its CPU time and memory,
+// speed without a window, to end with Phazite, its errors in a build with a sanitizer, and its CPU time and memory,
 // which the sandbox's benchmarks read (MessageType::stats).
 #include "Host.h"
 
@@ -48,15 +48,6 @@ void keepFullSpeed()
         state.StateMask = 0; // off
         SetProcessInformation (GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof (state));
     }
-#endif
-}
-
-std::int64_t getProcessID()
-{
-#if defined(_WIN32)
-    return (std::int64_t) GetCurrentProcessId();
-#else
-    return (std::int64_t) getpid();
 #endif
 }
 

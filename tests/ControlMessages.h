@@ -60,7 +60,7 @@ inline std::vector<juce::MemoryBlock> makeControlMessageExamples()
 
     std::vector<juce::MemoryBlock> examples {
         encode (messages::Hello { protocolVersion }, 1),
-        encode (messages::Hello::Reply { protocolVersion, 4242 }, 1),
+        encode (messages::Hello::Reply { protocolVersion }, 1),
         encode (messages::Heartbeat {}, 2),
         encode (messages::Done {}, 2),
         encode (messages::OpenInstance { 3, "c0123456789abc", limits, 48000.0, description, state }, 3),

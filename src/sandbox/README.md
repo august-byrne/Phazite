@@ -24,5 +24,6 @@ Phazite's side.
 
 | File | What it holds |
 |---|---|
-| `Helper.h` | A helper process, started with the name of a pipe of Phazite's, its requests answered within a time limit (or sent without waiting, their answers taken as they come), watched by a thread of its own; on Windows in a job that ends it as Phazite ends; the process ID it tells taken only as that of the child Phazite started, running the helper program. |
+| `Helper.h` | A helper process, started with the name of a pipe of Phazite's, its requests answered within a time limit (or sent without waiting, their answers taken as they come), watched by a thread of its own, which is told of its end the moment it comes. |
+| `HelperProcess.h` | A helper's process as Phazite starts and holds it: started with its arguments, its output going nowhere, held by its handle (Windows) or a pidfd (Linux) so that a wait ends as it ends or as another thread wakes it, ended, and reaped once; on Windows in a job that ends it as Phazite ends, before it runs. One file for each operating system (`HelperProcess_windows.cpp`, `HelperProcess_linux.cpp`). |
 | `RemoteInstance.h` | A plug-in instance in a helper: what Phazite asks of it, each asked without waiting and read from its answer as it comes. |

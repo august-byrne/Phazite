@@ -653,6 +653,7 @@ target_sources(phazite_core PRIVATE
     # sandbox: what Phazite and the helpers that host plug-ins share, engine-neutral
     src/sandbox/client/Helper.cpp
     src/sandbox/client/Helper.h
+    src/sandbox/client/HelperProcess.h
     src/sandbox/client/RemoteInstance.cpp
     src/sandbox/client/RemoteInstance.h
     src/sandbox/core/BlockChannel.cpp
@@ -681,6 +682,14 @@ target_sources(phazite_core PRIVATE
     src/services/SoundPack.h
     src/services/Updates.cpp
     src/services/Updates.h)
+
+# What each operating system has a file of its own for: a helper's process (src/sandbox/client/HelperProcess.h).
+# macOS has none yet (Phazite doesn't build there), so a build there fails to link it.
+if(WIN32)
+    target_sources(phazite_core PRIVATE src/sandbox/client/HelperProcess_windows.cpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(phazite_core PRIVATE src/sandbox/client/HelperProcess_linux.cpp)
+endif()
 
 # Small data files compiled into the program (PhaziteData.h, namespace PhaziteData). Fonts don't go
 # here: CLAUDE.md requires them as separate files next to the app.

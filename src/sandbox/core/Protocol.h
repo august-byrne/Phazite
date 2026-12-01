@@ -105,12 +105,11 @@ namespace messages
         {
             static constexpr MessageType type = MessageType::reply;
             std::int32_t version = 0;
-            std::int64_t processID = 0; // its process's, by which Phazite ends it as it ends (JUCE keeps its own to itself)
 
             template <typename Self, typename Fields>
             static void fields (Self& self, Fields& f)
             {
-                f (self.version, self.processID);
+                f (self.version);
             }
         };
     };

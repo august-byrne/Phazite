@@ -50,7 +50,7 @@ The real-time half (shared memory, the block's round trip, the wake-ups) is righ
 
     Where: `src/sandbox/core/Messages.h` (the comment at lines 22 to 66 is the only full list); the writers and readers are in `RemoteInstance.cpp`, `src/host/core/Host.cpp`, `Instance.cpp` and the model's `PluginScanner.cpp`. Why: a message's fields are written out three times (comment, writer, reader), and reading past the end returns zeros on purpose, so a mismatch is silent; `protocolVersion` is raised by hand. Done when: every message is a struct with one `fields()` function used for writing and reading, each request names its answer's type, and changing one side alone fails to compile. No new dependency: `PluginInfo.cpp` already keeps its write and read side by side.
 
-- [ ] **L.** Phazite starts the helper process itself and holds its handle.
+- [x] **L.** Phazite starts the helper process itself and holds its handle.
 
     Where: `src/sandbox/client/Helper.cpp` (the process ID check near lines 107 to 162 and 345 to 354, the watch thread near 200 to 264). Why: `juce::ChildProcess` keeps its handle to itself, which is the reason for JUCE workarounds W5, W28, W31 and W32: the helper reports its own process ID, Phazite verifies it through a process snapshot, and until then the helper runs outside the Windows job. Done when: on Windows the helper starts suspended, joins the job, then runs; on Linux it starts with `posix_spawn` and is watched through a pidfd; a crash is noticed from the handle, not by polling; and the workarounds that no longer apply leave `docs/juce-workarounds.md`. JUCE's pipe can stay.
 

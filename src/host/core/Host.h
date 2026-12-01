@@ -77,8 +77,7 @@ private:
 };
 
 // The helper process ends at once when a plug-in crashes it, rather than with the operating system's dialog. Its CPU
-// time so far, in seconds, and its memory: what of it is in memory and no other process's, in bytes. Its ID, which it
-// tells Phazite as it starts.
+// time so far, in seconds, and its memory: what of it is in memory and no other process's, in bytes.
 void endQuietlyOnCrashes();
 
 // On Windows, the helper process kept out of Windows' power throttling, which it would otherwise be in while none of its
@@ -89,14 +88,13 @@ void keepFullSpeed();
 
 double getProcessCpuSeconds();
 std::int64_t getProcessMemoryBytes();
-std::int64_t getProcessID();
 
 // The helper ends as Phazite does, however Phazite ends (a crash, or ended from outside), whatever its own message
 // thread is doing (the pipe's loss quits it through that thread, which a plug-in may keep). On Windows Phazite has put it
-// in a job that ends it (sandbox/client/Helper.cpp): nothing to do. On Linux and macOS a thread watches for its parent to
-// go (its parent's ID changes as it is orphaned), four times a second, and ends the process a second after unless it has
-// quit by then (Linux's PR_SET_PDEATHSIG would end it as the thread that started it ends, which needn't be Phazite's
-// end). Kept while connected: what is returned stops the watching as it goes.
+// in a job that ends it before it ran (sandbox/client/HelperProcess_windows.cpp): nothing to do. On Linux and macOS a
+// thread watches for its parent to go (its parent's ID changes as it is orphaned), four times a second, and ends the
+// process a second after unless it has quit by then (Linux's PR_SET_PDEATHSIG would end it as the thread that started it
+// ends, which needn't be Phazite's end). Kept while connected: what is returned stops the watching as it goes.
 std::shared_ptr<void> endWithPhazite();
 
 // Built with a sanitizer on Linux and macOS: what the helper writes to stderr goes to the copy of Phazite's that its

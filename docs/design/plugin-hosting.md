@@ -85,8 +85,8 @@ helper with it, and Phazite, the song and the other plug-ins go on.
 
 ## Crashes and hangs
 
-- **A crash:** a thread of Phazite's watches each helper's process. When the helper goes, its plug-in's instances
-  are crashed, and nothing else is.
+- **A crash:** a thread of Phazite's waits on each helper's process, which Phazite starts and holds itself. The moment
+  the helper goes, its plug-in's instances are crashed, and nothing else is.
 - **A hang:** a helper whose message thread has not answered its heartbeat for 10 seconds, or whose audio thread has
   kept a block for 5 seconds, is ended, and its instances are crashed as a crashed helper's are. Nothing of Phazite's
   waits for it. While a plug-in is given a state or a program, its helper's message thread isn't taken for hung for not
@@ -101,8 +101,8 @@ helper with it, and Phazite, the song and the other plug-ins go on.
   so that it can't take time from every project that holds it. The settings keep that list.
 - **A missing plug-in** (not installed on this computer) stays in the song as it was saved, silent, until scanning
   finds it.
-- **Nothing is left behind by a crash of Phazite's own:** on Windows the helpers are in a job of Phazite's that ends
-  them as Phazite ends, however it ends (what a plug-in starts, such as a browser for its manual or a licence manager,
+- **Nothing is left behind by a crash of Phazite's own:** on Windows the helpers are in a job of Phazite's, from
+  before they run, that ends them as Phazite ends, however it ends (what a plug-in starts, such as a browser for its manual or a licence manager,
   is left out of the job and lives on, as it would beside a plug-in in any host); on Linux and macOS each helper watches for
   Phazite to go and ends a second after, if the pipe's loss hasn't quit it by then (its message thread may be a plug-in's
   hostage). A channel's shared memory goes with its last user: Windows keeps a mapping only while a process has it, and
@@ -267,8 +267,8 @@ one (an older version's bounce) gets plug-in instances of its own.
   more than its message holds (a scan's 8,192 plug-ins from a file at most, what is past that said
   in the plug-in list's window), the values and gestures a helper tells between two turns of the message loop the last
   of each parameter (a gesture begun and ended meanwhile begins and ends, each begin paired with its end), its editor's
-  keys a thousand at most, and the process ID its hello tells taken only if it is the child Phazite started, running the
-  helper program. A plug-in may tell nonsense; nothing past the helper's messages sees it.
+  keys a thousand at most. Its process is known by what Phazite started, never by what the helper tells. A plug-in may
+  tell nonsense; nothing past the helper's messages sees it.
 
 ## Plug-in windows
 

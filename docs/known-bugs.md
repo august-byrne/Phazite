@@ -360,7 +360,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   plug-in host didn't start." after about 20 s confirms the start. To tell a child that never became the helper
   from a helper slow to start: at a start that timed out on Linux, read `/proc/<child>/exe` (still the program
   that started it: it never did `exec`). To fix then: start the helper on Linux with `posix_spawn`, which allocates
-  nothing in the child, as a JUCE workaround.
+  nothing in the child, as a JUCE workaround. Since 2026-12-01 Phazite starts a helper on Linux itself, with `posix_spawn` (`sandbox::HelperProcess`), which is the fix this entry names: remove the entry once CI's `linux-asan` has stayed clean of it.
 - **213. Linux: a plug-in asked for just after its helper's process was ended can still be kept off as one that
   crashed as it loaded** (2026-11-19, CI's Clang job on `e5a255c3`, the first run of the test of known bug 191's
   fix there: `SandboxedPluginTests`, "A plug-in asked for just after its helper crashed opens in a fresh helper...",
@@ -373,7 +373,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   its `Running` deleted on the endings' thread, a signal sent to a process number: `Helper::kill()`). To find it:
   run the test on Linux with the plug-in's status and error said at each step (`TestSong::describePlugin()` shows
   how), and which of the two helpers the failed load was sent to (`getHelper()`'s second try in
-  `src/model/plugins/PluginHost.cpp`).
+  `src/model/plugins/PluginHost.cpp`). Since 2026-12-01 one place alone reaps a helper's process, once, under a lock that every signal to it takes too (`src/sandbox/client/HelperProcess_linux.cpp`), so the first of the two explanations can't happen any more; the second stands, and the test is still not run on Linux.
 - **251. `AppTests` on Windows: the copy of an open project's folder failed, once** (2026-11-29, CI's `windows-debug`
   on `f3a94005`, in "A project file that won't open offers its branch's last commit...", the subcase of a quit during
   the read: `REQUIRE( folder.copyDirectoryTo (copy) )` in `makeDamagedProject()`, after a commit and the tests' waits

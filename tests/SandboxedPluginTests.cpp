@@ -4220,7 +4220,7 @@ TEST_CASE ("A song's plug-ins in one helper open one at a time; one taken away f
 namespace
 {
 // Ends a helper's process from outside, as a crash ends it, and waits until it has ended: its watching thread may not have
-// looked since, so that Phazite still takes the helper for running (sandbox/client/Helper.h).
+// told its loss yet, so that Phazite may still take the helper for running (sandbox/client/Helper.h).
 void endAsACrash (phazite::sandbox::Helper& helper)
 {
     const auto id = helper.getProcessID();

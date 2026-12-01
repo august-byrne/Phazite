@@ -189,9 +189,7 @@ void Host::timerCallback()
 
 messages::Hello::Reply Host::hello (const messages::Hello&)
 {
-    // Its version, and its process's ID, by which Phazite ends it as it ends (JUCE's ChildProcess keeps its handle of the
-    // process to itself). JUCE workaround W32 (docs/juce-workarounds.md).
-    return { sandbox::protocolVersion, getProcessID() };
+    return { sandbox::protocolVersion };
 }
 
 messages::Done Host::heartbeat (const messages::Heartbeat&)

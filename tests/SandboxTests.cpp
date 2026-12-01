@@ -6,20 +6,24 @@
 // samples, values set by hand and the plug-in's own changes and gestures, its state, an instrument's notes, latency, a
 // sidechain, the text of a value, another sample rate, two instances side by side, a pipe kept up while quiet, a
 // plug-in that hangs and one that crashes, a helper ended, and one that never connects to its pipe as it starts, which a
-// plug-in scan cancelled meanwhile ends at once.
+// plug-in scan cancelled meanwhile ends at once; and a helper's process as Phazite holds it (one that can't start, a wait
+// ended by its end or a wake, the job on Windows, nothing left of many), and a helper ended from outside.
 #include "ControlMessages.h"
 #include "SandboxedPlugins.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "host/SandboxTestHelpers.h"
 #include "model/engine/internal/PluginScanner.h"
+#include "sandbox/client/HelperProcess.h"
 #include "sandbox/core/BlockChannel.h"
 #include "sandbox/core/Protocol.h"
 
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 #include <limits>
+#include <memory>
 #include <set>
 #include <thread>
 #include <type_traits>
@@ -36,6 +40,7 @@
  #include <windows.h>
 #else
  #include <csignal>
+ #include <dirent.h>
  #include <sys/types.h>
 #endif
 
@@ -545,20 +550,6 @@ TEST_CASE ("A plug-in's state in a message arrives byte for byte as it was sent,
     }
 }
 
-TEST_CASE ("A helper's process ID is taken only as that of the child Phazite started, running its program")
-{
-    // Known bug 181's review: the ID a helper told in its hello was put in the job that ends its processes with Phazite's,
-    // whatever process it named.
-    TestHelper helper;
-    const auto id = helper.get().getProcessID();
-    CHECK (id != 0);
-    CHECK (sandbox::Helper::isOwnChild (id, phazite::test::getTestHost()));
-    CHECK_FALSE (sandbox::Helper::isOwnChild (id, phazite::test::getTestHost().getSiblingFile ("NotTheHelper.exe")));
-    CHECK_FALSE (sandbox::Helper::isOwnChild (0, phazite::test::getTestHost()));
-    CHECK_FALSE (sandbox::Helper::isOwnChild (-1, phazite::test::getTestHost()));
-    CHECK_FALSE (sandbox::Helper::isOwnChild (std::numeric_limits<std::int64_t>::max(), phazite::test::getTestHost()));
-}
-
 TEST_CASE ("A plug-in opens in a helper from its description, with its parameters by their own IDs, and plays a block")
 {
     TestHelper helper;
@@ -972,7 +963,176 @@ void endProcess (std::int64_t id)
     ::kill ((pid_t) id, SIGKILL);
 #endif
 }
+
+using sandbox::HelperProcess;
+using Waited = HelperProcess::Waited;
+
+// A program that ends at once, on an argument it doesn't know.
+juce::StringArray getEndingProgram()
+{
+#if JUCE_WINDOWS
+    return { juce::File::getSpecialLocation (juce::File::windowsSystemDirectory).getChildFile ("whoami.exe").getFullPathName(),
+             "/no-such-option" };
+#else
+    return { "/bin/false" };
+#endif
+}
+
+// How many handles (Windows) or file descriptors (Linux) this process has open.
+int countHandles()
+{
+#if JUCE_WINDOWS
+    DWORD count = 0;
+    GetProcessHandleCount (GetCurrentProcess(), &count);
+    return (int) count;
+#else
+    auto count = 0;
+
+    if (auto* folder = opendir ("/proc/self/fd"); folder != nullptr)
+    {
+        while (readdir (folder) != nullptr)
+            ++count;
+
+        closedir (folder);
+    }
+
+    return count;
+#endif
+}
 } // namespace
+
+TEST_CASE ("A helper's process that can't be started fails cleanly: no such file, or a file that is no program")
+{
+    const auto missing =
+        juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("PhaziteNoSuchProgram", ".exe");
+    const juce::TemporaryFile text (".exe");
+    REQUIRE (text.getFile().replaceWithText ("No program."));
+#if ! JUCE_WINDOWS
+    REQUIRE (text.getFile().setExecutePermission (true));
+#endif
+
+    for (const auto& program : { missing, text.getFile() })
+    {
+        CAPTURE (program.getFullPathName());
+        HelperProcess process;
+        CHECK_FALSE (process.start ({ program.getFullPathName() }));
+        CHECK_FALSE (process.isRunning());
+        CHECK (process.getID() == 0);
+        CHECK (process.wait (0) == Waited::ended); // nothing to wait for
+        CHECK (process.waitForEnd (0));
+        CHECK_FALSE (process.endsWithThisProcess());
+        process.kill(); // nothing to end
+    }
+
+    // A helper of such a program says it didn't start.
+    sandbox::Helper helper (text.getFile());
+    CHECK_FALSE (helper.start (phazite::test::hangTimeout));
+    CHECK_FALSE (helper.isRunning());
+}
+
+TEST_CASE ("A helper's process ended from outside ends a wait at once, as a wake does, rather than at the wait's time")
+{
+    // The tests' helper, started without a pipe, lasts a minute as it hangs as it starts.
+    const EnvironmentVariable hangs ("PHAZITE_TEST_HOST_HANGS_AT_START", "1");
+    HelperProcess process;
+    REQUIRE (process.start ({ phazite::test::getTestHost().getFullPathName() }));
+    CHECK (process.isRunning());
+    CHECK (process.getID() > 0);
+
+    // A wake ends one wait, the next if none waits yet; and from another thread.
+    process.wake();
+    CHECK (process.wait (phazite::test::hangTimeout) == Waited::woken);
+    CHECK (process.wait (0) == Waited::timedOut);
+
+    std::atomic<bool> woke { false };
+    JoinedThread waker (woke, [&process] { process.wake(); });
+    CHECK (process.wait (phazite::test::hangTimeout) == Waited::woken);
+    waker.join();
+    CHECK (process.isRunning());
+
+    // Ended from outside, as a crash ends it: the wait ends as it goes, not once its time (a hang's limit) is up.
+    endProcess (process.getID());
+    const auto from = juce::Time::getMillisecondCounterHiRes();
+    CHECK (process.wait (phazite::test::hangTimeout) == Waited::ended);
+    CHECK (juce::Time::getMillisecondCounterHiRes() - from < phazite::test::hangTimeout);
+    CHECK_FALSE (process.isRunning());
+    CHECK (process.waitForEnd (0));
+    process.kill(); // ended: nothing, never another process that has its number now
+}
+
+TEST_CASE ("A helper's process is in the helpers' job before it runs (Windows): one that ends at once is too")
+{
+    HelperProcess process;
+    REQUIRE (process.start (getEndingProgram()));
+    CHECK (process.waitForEnd (phazite::test::hangTimeout));
+
+#if JUCE_WINDOWS
+    // Put there after it had run, it would have ended first, and stayed out.
+    CHECK (process.endsWithThisProcess());
+#else
+    CHECK_FALSE (process.endsWithThisProcess()); // the helper watches for Phazite to go itself
+#endif
+}
+
+TEST_CASE ("Nothing is left of a hundred helpers' processes started and ended: no process, and no handle")
+{
+    const EnvironmentVariable hangs ("PHAZITE_TEST_HOST_HANGS_AT_START", "1"); // for those that last until ended
+    const auto before = countHandles();
+    std::vector<std::int64_t> ids;
+
+    for (int i = 0; i < 100; ++i)
+    {
+        HelperProcess process;
+
+        // Each tenth lasts until it is ended; of the others, half are ended as they end by themselves.
+        if (i % 10 == 0)
+        {
+            REQUIRE (process.start ({ phazite::test::getTestHost().getFullPathName() }));
+            process.kill();
+        }
+        else
+        {
+            REQUIRE (process.start (getEndingProgram()));
+
+            if (i % 2 == 0)
+                process.kill();
+        }
+
+        ids.push_back (process.getID());
+        CHECK (process.waitForEnd (phazite::test::hangTimeout));
+    }
+
+    // A few made meanwhile by the tests' other threads at most: a handle left by each process would be a hundred.
+    CHECK (countHandles() - before < 50);
+
+#if ! JUCE_WINDOWS
+    // Reaped, not left as zombies (on Windows a process's number is free as its last handle goes: the count above tells).
+    for (const auto id : ids)
+        CHECK_FALSE (isProcessRunning (id));
+#endif
+}
+
+TEST_CASE ("A helper ended from outside is lost at once, and one whose process has gone is let go of without waiting")
+{
+    {
+        TestHelper helper;
+        endProcess (helper.get().getProcessID());
+        REQUIRE (waitFor ([&] { return helper.getLosses() > 0; }));
+        CHECK (helper.get().hasProcessEnded());
+        CHECK_FALSE (helper.get().isRunning());
+        CHECK (helper.getLosses() == 1);
+    }
+
+    // Its process gone, whether its loss has been told yet or not: the helper goes without its time to quit (a hang's
+    // limit here, which a wait for it would take whole).
+    auto helper = std::make_unique<sandbox::Helper> (phazite::test::getTestHost());
+    helper->setQuitMilliseconds (phazite::test::hangTimeout);
+    REQUIRE (helper->start (phazite::test::hangTimeout));
+    endProcess (helper->getProcessID());
+    const auto from = juce::Time::getMillisecondCounterHiRes();
+    helper = nullptr;
+    CHECK (juce::Time::getMillisecondCounterHiRes() - from < phazite::test::hangTimeout);
+}
 
 // Phazite's side of a helper, for the case after this one, which runs it in a process of its own: a helper started, a
 // plug-in opened in it (its channel's shared memory made), and the helper's message thread stopped for good (the hang
