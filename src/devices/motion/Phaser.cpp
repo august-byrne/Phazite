@@ -146,7 +146,7 @@ double Phaser::getTailSeconds() const
     return 0.05 + 1.0 * std::abs ((double) shownFeedback.load (std::memory_order_relaxed));
 }
 
-void Phaser::process (const ProcessContext& block)
+Played Phaser::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -154,7 +154,7 @@ void Phaser::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels <= 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     const auto numSections = getNotches (values);
     const auto q = getQ (values);
@@ -244,5 +244,7 @@ void Phaser::process (const ProcessContext& block)
 
     if (numChannels < 2)
         centres[1].set (centres[0].get());
+
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

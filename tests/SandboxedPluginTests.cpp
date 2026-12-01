@@ -1697,13 +1697,44 @@ TEST_CASE ("A late, busy or crashed effect fades to silence as late as it plays,
         CHECK (fadedIn.getSample (0, i) == doctest::Approx (sine.getSample (0, i)).epsilon (1.0e-4));
 }
 
+TEST_CASE ("A plug-in's description says it takes its blocks whole and each channel's notes apart, an instrument early; it never rests")
+{
+    // What its runner and the engine read of it (devices::DeviceTraits), set as its processor is made; and what it says after
+    // a block: a plug-in may play with nothing coming in (an arpeggiator's own pattern, a drone), so it is never let rest.
+    SandboxedPlugins sandboxed;
+    juce::AudioBuffer<float> audio (2, 256);
+    audio.clear();
+
+    for (const auto kind : { phazite::test::TestPlugins::Kind::synth, phazite::test::TestPlugins::Kind::effect })
+    {
+        Played played (kind);
+        const auto& info = played.processor->getInfo();
+        const auto isInstrument = kind == phazite::test::TestPlugins::Kind::synth;
+        CAPTURE (isInstrument);
+        CHECK (phazite::devices::isValid (info));
+        CHECK ((info.kind == phazite::devices::DeviceKind::instrument) == isInstrument);
+        CHECK (info.traits.takesWholeBlocks);
+        CHECK (info.traits.playsChannelsApart);
+        CHECK (info.traits.startsEarly == isInstrument);
+        CHECK_FALSE (info.traits.delaysDry);
+
+        float* channels[] = { audio.getWritePointer (0), audio.getWritePointer (1) };
+        phazite::devices::ProcessContext context;
+        context.channels = channels;
+        context.numChannels = 2;
+        context.numSamples = 256;
+        context.isRendering = true;
+        CHECK (played.processor->process (context).rest == phazite::devices::Played::Rest::never);
+    }
+}
+
 TEST_CASE ("A block whose channels the helper's side of the memory says otherwise of is as one it didn't play, read no further")
 {
     // The audit of 2026-11-13: Phazite read as many channels back as the helper's side of the shared memory said, which a
     // helper gone wrong could leave anything in: reading and writing out of bounds on the audio thread.
     SandboxedPlugins sandboxed;
     Played played (phazite::test::TestPlugins::Kind::synth);
-    REQUIRE (played.processor->startsEarly());
+    REQUIRE (played.processor->getInfo().traits.startsEarly);
 
     // Two channels handed over, and a third beside them that isn't the block's.
     juce::AudioBuffer<float> buffer (3, 256);

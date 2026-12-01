@@ -166,7 +166,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo Saturator::info { .typeID = typeID, .name = "Saturator", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Saturator::info { .typeID = typeID,
+                                   .name = "Saturator",
+                                   .kind = DeviceKind::effect,
+                                   .parameters = parameters,
+                                   .traits = { .delaysDry = true } }; // its copy for the mix through its half-band filters
 
 float Saturator::playCurve (Shape curveShape, float input, float driveDecibels, float colourValue) noexcept
 {
@@ -597,7 +601,7 @@ int Saturator::getBandSettling() const noexcept
     return lowest < std::numeric_limits<float>::max() ? (int) std::lround (bandSettlingCycles / lowest * sampleRate) : 0;
 }
 
-void Saturator::process (const ProcessContext& block)
+Played Saturator::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -605,7 +609,7 @@ void Saturator::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (paths[0].filters == nullptr || numChannels <= 0 || block.numSamples <= 0)
-        return;
+        return restsOnceQuiet;
 
     // What came in, for the mix: only while the mix uses it (it starts from silence then, as the mix leaves 100 %); with the
     // mix all the saturator's own sound, nothing reads it.
@@ -628,6 +632,8 @@ void Saturator::process (const ProcessContext& block)
 
         done += play (channels, dry, numChannels, length, values, usesDry);
     }
+
+    return restsOnceQuiet;
 }
 
 int Saturator::play (float* const* channels, float* const* dry, int numChannels, int most, std::span<const float> values, bool usesDry)

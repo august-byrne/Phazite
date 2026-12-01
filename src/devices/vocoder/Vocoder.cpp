@@ -250,7 +250,7 @@ float Vocoder::getCarrierSample (Carrier kind, float voice, const ProcessContext
     return 0.0f;
 }
 
-void Vocoder::process (const ProcessContext& block)
+Played Vocoder::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -258,7 +258,7 @@ void Vocoder::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels <= 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     // The bands, made again when what they depend on changes; when their number changes, the sound fades out first.
     decltype (madeFrom) wanted;
@@ -375,5 +375,6 @@ void Vocoder::process (const ProcessContext& block)
 
     shownCarrierLevel.set (carrierLevel.getValue() * meanToRms);
     shownConsonant.set (loudestConsonant);
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

@@ -104,7 +104,7 @@ void Engine::findEarlyStarts (Plan& plan)
         auto& strip = plan.strips[i];
         strip.startsEarly = strip.hasInstrument && ! strip.devices.empty() && strip.devices.front().sidechain < 0
                             && strip.devices.front().parts.empty() && (strip.containers.empty() || strip.containers.front().first > 0)
-                            && strip.devices.front().node->getRunner().getProcessor().startsEarly();
+                            && strip.devices.front().node->getRunner().getDeviceInfo().traits.startsEarly;
 
         if (strip.startsEarly)
             plan.earlyStrips.push_back ((int) i);

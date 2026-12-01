@@ -130,7 +130,7 @@ void Stereo::setFrequency (float hertz) noexcept
     highPass = dsp::makeFilter (dsp::FilterShape::highPass, hertz, sampleRate, 0.70710678);
 }
 
-void Stereo::process (const ProcessContext& block)
+Played Stereo::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -138,7 +138,7 @@ void Stereo::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels <= 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     // Each side's polarity, first, so that what follows works on the sound put right; then the swap, mid and side, Mono and
     // the balance; the DC filter; the gain, last.
@@ -260,5 +260,6 @@ void Stereo::process (const ProcessContext& block)
 
     inputCorrelation.set (inputAverage.get());
     outputCorrelation.set (outputAverage.get());
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

@@ -54,8 +54,9 @@
 //
 // Its editor reads the turn (the record's, or the tape's reels'), the pitch now and its history, the clicks as they come and
 // the dropouts. Real-time safe: nothing is allocated after prepare(), and while the song is stopped and nothing comes in it
-// rests, after its delay line has emptied, until sound or the song comes again; its runner puts it to sleep only while the
-// song is stopped, and wakes it as the song plays (playsWithTheSong()), so that its noise starts at a silent song's start.
+// rests, after its delay line has emptied, until sound or the song comes again; it lets its runner put it to sleep only while
+// the song is stopped, and asks to be woken as the song plays (what process() returns: Played), so that its noise starts at a
+// silent song's start.
 #pragma once
 
 #include "SurfaceNoise.h"
@@ -151,11 +152,9 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override;
-    void process (const ProcessContext&) override;
+    Played process (const ProcessContext&) override;
     int getLatencySamples() const override { return latency; }
-    bool delaysDry() const noexcept override { return true; }
     double getTailSeconds() const override;
-    bool playsWithTheSong() const noexcept override { return true; } // its noise must start with the song, sound or none
 
     static constexpr double pitchReadingsPerSecond = 100.0;
     static constexpr double holdSeconds = 2.0; // the noise plays on for this long after the sound coming in stops
@@ -276,6 +275,10 @@ private:
     void restBand() noexcept;
     void restDry() noexcept;
     void rest (int numSamples) noexcept;
+
+    // What it says after a block: never let rest while the song plays, as its noise must start with the song, sound or none;
+    // stopped, let rest once quiet after its tail, and woken as the song plays.
+    Played sayWhatItPlayed (const ProcessContext&) const noexcept;
     void turnBy (double samples) noexcept;
     float getTurnNow() const noexcept; // 0 to 1
     void setSplit (double frequency) noexcept;

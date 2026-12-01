@@ -154,7 +154,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo FilterEffect::info { .typeID = typeID, .name = "Filter", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo FilterEffect::info { .typeID = typeID,
+                                      .name = "Filter",
+                                      .kind = DeviceKind::effect,
+                                      .parameters = parameters,
+                                      .traits = { .delaysDry = true } }; // its copy for the mix through its rate and back
 
 bool FilterEffect::isDriven (std::span<const float> values) noexcept
 {
@@ -313,12 +317,14 @@ double FilterEffect::getTailSeconds() const
     return (double) tailSeconds.load (std::memory_order_relaxed);
 }
 
-bool FilterEffect::sleepsOnSilence() const noexcept
+Played FilterEffect::sayWhatItPlayed() const noexcept
 {
-    return ! playedDriven.load (std::memory_order_relaxed);
+    return { .rest = playedDriven ? Played::Rest::never : Played::Rest::onceQuiet,
+             .wakesWhenValuesChange = true,
+             .tailSeconds = getTailSeconds() };
 }
 
-void FilterEffect::process (const ProcessContext& block)
+Played FilterEffect::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -326,9 +332,9 @@ void FilterEffect::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (paths[0].clean.filters == nullptr || numChannels <= 0 || block.numSamples <= 0)
-        return;
+        return sayWhatItPlayed();
 
-    playedDriven.store (isDriven (values), std::memory_order_relaxed);
+    playedDriven = isDriven (values);
 
     // The first block since a reset (its cutoff not yet aimed): the way it plays from the start, from rest, its cutoff and its
     // drive where they are set.
@@ -378,6 +384,7 @@ void FilterEffect::process (const ProcessContext& block)
     }
 
     tailSeconds.store ((float) tail, std::memory_order_relaxed);
+    return sayWhatItPlayed();
 }
 
 int FilterEffect::workOutFades (int most) noexcept

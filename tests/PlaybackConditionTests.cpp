@@ -243,7 +243,7 @@ public:
     void prepare (double, int) override { events.reserve (4096); }
     void reset() override { held = 0; }
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         using Type = dev::NoteEvent::Type;
 
@@ -269,6 +269,7 @@ public:
         }
 
         fill (context, done, context.numSamples);
+        return dev::restsOnceQuiet;
     }
 
 private:

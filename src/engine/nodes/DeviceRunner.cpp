@@ -63,7 +63,7 @@ DeviceRunner::DeviceRunner (const devices::DeviceInfo& deviceInfo, std::unique_p
         mixIndex = devices::findParameter (info, devices::mixParameterID);
 
     // Room for whole blocks' changes, made now.
-    if (processor->takesWholeBlocks())
+    if (info.traits.takesWholeBlocks)
     {
         for (auto* list : { &movedNow, &movedBefore, &stretchParameters })
             list->reserve (info.parameters.size());
@@ -73,7 +73,7 @@ DeviceRunner::DeviceRunner (const devices::DeviceInfo& deviceInfo, std::unique_p
         changes.allocate ((size_t) maximumChanges);
     }
 
-    if (isInstrument() && ! processor->playsChannelsApart())
+    if (isInstrument() && ! info.traits.playsChannelsApart)
         merged.resize ((size_t) maximumEvents);
 }
 
@@ -93,8 +93,11 @@ void DeviceRunner::prepare (double rate, int maximumBlockSize)
     letGoOfNotes();
     hasPreviousValues = false;
     startedEarly = false;
-    sleptValues.assign (processor->wakesWhenValuesChange() ? currentValues.size() : 0, 0.0f);
-    valuesNow.assign (sleptValues.size(), 0.0f);
+    played = {};
+
+    // Whether a change of its values wakes it is said only once it plays: room for its values is made now, for any device.
+    sleptValues.assign (currentValues.size(), 0.0f);
+    valuesNow.assign (currentValues.size(), 0.0f);
 
     if (mixIndex >= 0)
     {
@@ -114,6 +117,7 @@ void DeviceRunner::reset()
     heard = false;
     letGoOfNotes();
     hasPreviousValues = false;
+    played = {};
 
     for (auto& delay : dryDelays)
         delay.reset();
@@ -321,14 +325,14 @@ DeviceRunner::Begun DeviceRunner::begin (juce::AudioBuffer<float>& buffer, int s
                     && (isSynth || isQuiet (buffer, start, numSamples, 0, std::min (2, buffer.getNumChannels()), silence))
                     && (! begun.hasSidechain || isQuiet (buffer, start, numSamples, 2, 2, silence));
 
-    // Asleep, it sleeps on while nothing comes in; but one that plays with the song wakes as the song plays. In the engine,
-    // Play resets every runner (Engine::flushStrip()), which is what wakes it there; this is the backstop for a runner played
-    // without that reset (a test's, or another engine's).
-    auto sleeps = asleep && begun.quietIn && ! in.isRendering && ! (in.isPlaying && processor->playsWithTheSong());
+    // Asleep, it sleeps on while nothing comes in; but one that said the song starting wakes it wakes as the song plays. In
+    // the engine, Play resets every runner (Engine::flushStrip()), which is what wakes it there; this is the backstop for a
+    // runner played without that reset (a test's, or another engine's).
+    auto sleeps = asleep && begun.quietIn && ! in.isRendering && ! (in.isPlaying && played.wakesAsTheSongPlays);
 
-    // One that a change of its values alone can make sound wakes for a change since it fell asleep, and stays awake from
+    // One that said a change of its values alone can wake it wakes for a change since it fell asleep, and stays awake from
     // there as it would for sound come in (nothing moved since the last block, settled, is no change).
-    if (sleeps && ! begun.settled && ! sleptValues.empty() && valuesMovedInSleep (in, numSamples))
+    if (sleeps && ! begun.settled && played.wakesWhenValuesChange && valuesMovedInSleep (in, numSamples))
     {
         sleeps = false;
         silentSamples = 0;
@@ -373,7 +377,7 @@ DeviceRunner::Begun DeviceRunner::begin (juce::AudioBuffer<float>& buffer, int s
     blocksWorked.store (blocksWorked.load (std::memory_order_relaxed) + 1, std::memory_order_relaxed);
 
     // Taken whole, it gets the values of what moves as changes: those it moves now, and those it moved in the last block.
-    if (processor->takesWholeBlocks())
+    if (info.traits.takesWholeBlocks)
         startWholeBlock (in, begun.isMixMoved);
 
     // What comes in, for the editor's displays: an effect's sound (an instrument's channels were cleared for it to play into).
@@ -398,20 +402,20 @@ void DeviceRunner::end (juce::AudioBuffer<float>& buffer, int start, int numSamp
         keepValues();
 
     // Silent in and out long enough, its parts' own outputs too (a pad on a track of its own rings on after the sampler's
-    // own sound has ended): asleep from the next block. Long enough is as long as the tail it reports, as it is now, too:
-    // a delay is silent between its echoes, and asleep it would never play the next; but not, while the song is stopped, for
-    // one that has heard nothing since it was prepared or reset, which holds nothing to ring with.
+    // own sound has ended), and said it may rest once quiet: asleep from the next block. Long enough is as long as the tail
+    // it said, as it is now, too: a delay is silent between its echoes, and asleep it would never play the next; but not,
+    // while the song is stopped, for one that has heard nothing since it was prepared or reset, which holds nothing to ring
+    // with.
     if (begun.quietIn && isQuiet (buffer, start, numSamples, 0, std::min (2, buffer.getNumChannels()), silence)
         && arePartsQuiet (in.partOutputs, in.outputOffset, numSamples, silence))
     {
         silentSamples = (int) std::min<std::int64_t> ((std::int64_t) silentSamples + numSamples, maximumSilentSamples);
-        asleep = silentSamples >= sleepAfterSamples && ! in.isRendering && processor->sleepsOnSilence()
-                 && ! (in.isPlaying && processor->playsWithTheSong())
-                 && ((! heard && ! in.isPlaying) || (double) silentSamples >= processor->getTailSeconds() * sampleRate) && numHeld == 0
+        asleep = silentSamples >= sleepAfterSamples && ! in.isRendering && played.rest == devices::Played::Rest::onceQuiet
+                 && ((! heard && ! in.isPlaying) || (double) silentSamples >= played.tailSeconds * sampleRate) && numHeld == 0
                  && pedalsDown == 0;
 
-        // Falling asleep, the values it was given last, which a device that wakes when they change is woken for.
-        if (asleep && ! sleptValues.empty())
+        // Falling asleep, the values it was given last, which a device that said they wake it is woken for.
+        if (asleep && played.wakesWhenValuesChange)
             std::copy (currentValues.begin(), currentValues.end(), sleptValues.begin());
     }
     else
@@ -446,7 +450,7 @@ void DeviceRunner::start (juce::AudioBuffer<float>& buffer, int start, int numSa
 {
     // An instrument that takes its block whole in one call, on its own two channels, without a sidechain: the block as
     // process() would hand it over, which then only takes what it played.
-    startedEarly = processor->startsEarly() && isInstrument() && buffer.getNumChannels() >= 2 && ! in.hasSidechain
+    startedEarly = info.traits.startsEarly && isInstrument() && buffer.getNumChannels() >= 2 && ! in.hasSidechain
                    && numSamples <= stereo.getNumSamples();
 
     if (! startedEarly)
@@ -489,7 +493,7 @@ void DeviceRunner::process (juce::AudioBuffer<float>& buffer, int start, int num
         block.numSamples = numSamples;
         block.events = getEventsBefore (early.events, numSamples);
         block.changes = changes;
-        processor->process (block);
+        played = processor->process (block);
         end (buffer, start, numSamples, in, early);
         return;
     }
@@ -499,7 +503,7 @@ void DeviceRunner::process (juce::AudioBuffer<float>& buffer, int start, int num
     if (begun.slept)
         return;
 
-    const auto whole = processor->takesWholeBlocks();
+    const auto whole = info.traits.takesWholeBlocks;
     const auto isMono = buffer.getNumChannels() < 2;
     const auto events = begun.events;
     const auto numEvents = (int) events.size();
@@ -593,7 +597,7 @@ void DeviceRunner::process (juce::AudioBuffer<float>& buffer, int start, int num
             sidechain[1] = buffer.getReadPointer (3, start + done);
         }
 
-        processor->process (block);
+        played = processor->process (block); // what the last stretch says is what the block says
 
         // Its mix, unless it plays something else for now (a compressor's key, to listen to); modulated, as it is now (taken
         // whole, as it was in each stretch).
@@ -848,8 +852,8 @@ int DeviceRunner::gatherChanges (const Block& in, bool automationMoves, bool isM
 void DeviceRunner::mixWithDry (float* const* wet, int dryStart, int length, float targetMix, int ramp)
 {
     // The dry sound, delayed as much as the effect delays its own, so that the two line up; unless the effect has delayed it
-    // itself, through the filters that delay its own (devices::Processor::delaysDry()).
-    if (latencySamples > 0 && ! processor->delaysDry())
+    // itself, through the filters that delay its own (devices::DeviceTraits::delaysDry).
+    if (latencySamples > 0 && ! info.traits.delaysDry)
     {
         for (int channel = 0; channel < 2; ++channel)
         {

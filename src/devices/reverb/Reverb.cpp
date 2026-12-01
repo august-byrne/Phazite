@@ -904,7 +904,7 @@ inline void Reverb::putOut (float& left, float& right, const Output& output, flo
     }
 }
 
-void Reverb::process (const ProcessContext& block)
+Played Reverb::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -912,7 +912,7 @@ void Reverb::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels == 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     tailSeconds.store (values[decay] + values[predelay] * 0.001f, std::memory_order_relaxed);
 
@@ -965,6 +965,8 @@ void Reverb::process (const ProcessContext& block)
                 block.channels[channel][i] *= gain;
         }
     }
+
+    return { .tailSeconds = getTailSeconds() };
 }
 
 void Reverb::processRoom (const ProcessContext& block, int numChannels)

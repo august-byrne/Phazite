@@ -244,14 +244,14 @@ void Motion::reset()
     faded = fadeLength;
 }
 
-void Motion::process (const ProcessContext& block)
+Played Motion::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels <= 0 || block.numSamples <= 0 || capacity <= 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     const auto& values = block.parameters;
     chorusValues = getChorusValues (values);
@@ -287,6 +287,8 @@ void Motion::process (const ProcessContext& block)
         processStretch (block, start, length, numChannels, fadesOut);
         start += length;
     }
+
+    return { .tailSeconds = getTailSeconds() }; // the tail of the mode that plays now
 }
 
 void Motion::processStretch (const ProcessContext& block, int start, int length, int numChannels, bool fadesOut)

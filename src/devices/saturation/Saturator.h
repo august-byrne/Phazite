@@ -104,10 +104,9 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override;
-    void process (const ProcessContext&) override;
+    Played process (const ProcessContext&) override;
 
     int getLatencySamples() const override { return latency; }
-    bool delaysDry() const noexcept override { return true; }
 
 private:
     static constexpr int numQualities = 3;

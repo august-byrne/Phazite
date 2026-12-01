@@ -3054,13 +3054,13 @@ TEST_SUITE ("realtime-audit")
         void prepare (double, int) override {}
         void reset() override {}
 
-        void process (const phazite::devices::ProcessContext&) override
+        phazite::devices::Played process (const phazite::devices::ProcessContext&) override
         {
             if (blocksToAssertion.fetch_sub (1) == 0)
                 jassertfalse; // on purpose
-        }
 
-        bool sleepsOnSilence() const noexcept override { return false; }
+            return phazite::devices::neverRests;
+        }
     };
 
     TEST_CASE ("Real-time audit: an assertion on the audio thread is the test's failure, by its place, and none of playback's allocations")

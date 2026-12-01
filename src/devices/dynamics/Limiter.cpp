@@ -112,7 +112,7 @@ float Limiter::average (float value) noexcept
     return (float) (averagedSum / lookahead);
 }
 
-void Limiter::process (const ProcessContext& block)
+Played Limiter::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -164,5 +164,6 @@ void Limiter::process (const ProcessContext& block)
     reductionMeter.raise (-dsp::gainToDecibels (least));
     gainReduction.push (-dsp::gainToDecibels (least));
     outputMeter.raise (dsp::gainToDecibels (loudestOut));
+    return restsOnceQuiet;
 }
 } // namespace phazite::devices

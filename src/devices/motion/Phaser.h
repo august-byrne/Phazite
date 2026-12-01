@@ -68,7 +68,7 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override;
-    void process (const ProcessContext&) override;
+    Played process (const ProcessContext&) override;
     double getTailSeconds() const override;
 
 private:

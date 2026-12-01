@@ -323,7 +323,8 @@ const DeviceInfo Compressor::info { .typeID = typeID,
                                     .name = "Compressor",
                                     .kind = DeviceKind::effect,
                                     .parameters = parameters,
-                                    .hasSidechain = true };
+                                    .hasSidechain = true,
+                                    .traits = { .delaysDry = true } }; // its copy for the mix as late, turned as its drive turns it
 
 void Compressor::prepare (double newSampleRate, int maximumBlockSize)
 {
@@ -674,7 +675,7 @@ void Compressor::handOver (Mode to, std::span<const float> values) noexcept
     }
 }
 
-void Compressor::process (const ProcessContext& block)
+Played Compressor::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -735,6 +736,7 @@ void Compressor::process (const ProcessContext& block)
     endTrail (block);
     workOutTail (shownMode, values);
     isFresh = false;
+    return { .tailSeconds = getTailSeconds() };
 }
 
 void Compressor::startTrail (const ProcessContext& block) noexcept

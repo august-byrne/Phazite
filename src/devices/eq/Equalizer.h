@@ -150,7 +150,7 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override;
-    void process (const ProcessContext&) override;
+    Played process (const ProcessContext&) override;
 
     // While any band is dynamic, as long as its level takes to fall from earHeadroom over full scale to the floor under the
     // lowest Threshold of them, where it is none (so that its runner lets it sleep only then, and a song played live plays as

@@ -145,7 +145,7 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override;
-    void process (const ProcessContext&) override;
+    Played process (const ProcessContext&) override;
     int getLatencySamples() const override { return 2 * lookahead + 2 * saturationLatency; }
     const FallingValue* getGainReduction() const noexcept override { return &gainReduction; } // the master's
 

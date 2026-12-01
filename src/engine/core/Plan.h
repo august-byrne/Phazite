@@ -190,7 +190,7 @@ struct Plan
 
         std::vector<Tap> taps;
 
-        // Whether its instrument is handed its blocks early (devices::Processor::startsEarly(), without a sidechain), its
+        // Whether its instrument is handed its blocks early (devices::DeviceTraits::startsEarly, without a sidechain), its
         // notes and modulators taken first: the engine's, as it is given the plan.
         bool startsEarly = false;
     };

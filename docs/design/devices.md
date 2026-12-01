@@ -36,8 +36,9 @@ file that any project can take in.
 
 Each of Phazite's own devices is DSP that knows nothing of the song or of the engine that plays it (`src/devices/`).
 It describes itself in a `DeviceInfo` (`src/devices/core/DeviceInfo.h`): a type ID, a name, whether it is an
-instrument or an effect, whether it listens to a sidechain, and its parameters, each with an ID, a name, a range, a
-default and a unit. The type ID and the parameter IDs are what projects and presets save; a choice is saved by its
+instrument or an effect, whether it listens to a sidechain, its parameters, each with an ID, a name, a range, a
+default and a unit, and how it is played where that never changes (its traits: an effect that delays its own copy
+for the Mix says so there; a plug-in takes its blocks whole). The type ID and the parameter IDs are what projects and presets save; a choice is saved by its
 name. The test vector `tests/golden/format/devices.json` lists every device's parameters.
 
 Phazite's engine plays a device through its runner (`src/engine/nodes/DeviceRunner.h`), which hands it the audio, the
@@ -48,7 +49,9 @@ notes and its parameters' values, and does four things for every device alike:
 - it reports the device's latency, which the engine makes up for on the other tracks ([engine.md](engine.md));
 - it lets the device sleep once what comes in and what it plays have been silent for a quarter of a second, for
   longer than its latency and for as long as the tail it reports (while the song is stopped, not the tail of one that has
-  heard nothing since it was reset; Age only while it is stopped: [engine.md](engine.md)). A render never sleeps.
+  heard nothing since it was reset; Age only while it is stopped: [engine.md](engine.md)). A render never sleeps. The
+  device says after each block whether it may rest, its tail then and what else wakes it (`devices::Played`, what
+  `process()` returns: a device without a tail returns `restsOnceQuiet`), and the runner decides from that.
 
 Parameters move smoothly, so that turning a knob does not click. Automation, modulators and macros move a device's
 parameters ([automation-and-modulation.md](automation-and-modulation.md)). Each device has a guarded scenario in the

@@ -429,7 +429,7 @@ float Multiband::compress (Compressor& c, std::span<const float> values, int ban
     return c.linearGain;
 }
 
-void Multiband::process (const ProcessContext& block)
+Played Multiband::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -437,7 +437,7 @@ void Multiband::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels <= 0 || block.numSamples <= 0)
-        return;
+        return restsOnceQuiet;
 
     const auto global = [&values] (Global g) { return values[(size_t) g]; };
     const auto bandValue = [&values] (int band, BandField field) { return values[(size_t) getBandParameter (band, field)]; };
@@ -892,5 +892,6 @@ void Multiband::process (const ProcessContext& block)
 
     mainInputMeter.raise (dsp::gainToDecibels (loudestMain));
     gainReduction.push (std::max (0.0f, most[(size_t) master]));
+    return restsOnceQuiet;
 }
 } // namespace phazite::devices

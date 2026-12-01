@@ -1124,10 +1124,12 @@ public:
     void prepare (double, int) override {}
     void reset() override {}
 
-    void process (const devices::ProcessContext& context) override
+    devices::Played process (const devices::ProcessContext& context) override
     {
         for (int channel = 0; channel < context.numChannels; ++channel)
             juce::FloatVectorOperations::fill (context.channels[channel], 0.5f, context.numSamples);
+
+        return devices::restsOnceQuiet;
     }
 };
 

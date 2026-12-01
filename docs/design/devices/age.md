@@ -163,8 +163,9 @@ copy it had): it keeps only the copy's way into its delay line, at twice the rat
 it makes the way back again from the line's last 128 samples, the same work at any rate (a few 32-sample calls' worth),
 so that the copy comes in without a click.
 
-Because its noise must start with the song whether sound comes in or not, its runner puts Age to sleep only while the
-song is stopped, and wakes it as the song plays (`Processor::playsWithTheSong()`). It rests on its own as well while the
+Because its noise must start with the song whether sound comes in or not, Age tells its runner after each block that it
+may never rest while the song plays, and, stopped, that the song starting wakes it (`devices::Played`, what its
+`process()` returns): its runner puts it to sleep only while the song is stopped, and wakes it as the song plays. It rests on its own as well while the
 song is stopped, nothing comes in and its delay line has emptied.
 
 ## Its editor

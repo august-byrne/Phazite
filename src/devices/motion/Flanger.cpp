@@ -135,7 +135,7 @@ void Flanger::reset()
     grid.reset();
 }
 
-void Flanger::process (const ProcessContext& block)
+Played Flanger::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -143,7 +143,7 @@ void Flanger::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels <= 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     const auto lfoShape = choice<dsp::SyncedLfo::Shape> (values, shape, (int) std::size (shapes));
     const auto offset = 0.5 * (double) values[stereo]; // up to half a cycle, the sides opposite
@@ -219,5 +219,7 @@ void Flanger::process (const ProcessContext& block)
 
     if (numChannels < 2)
         delays[1].set (delays[0].get());
+
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

@@ -191,6 +191,10 @@ bool isValid (const DeviceInfo& device)
     if (device.typeID.empty() || device.name.empty())
         return false;
 
+    if (const auto& traits = device.traits; (traits.startsEarly && (! traits.takesWholeBlocks || device.kind != DeviceKind::instrument))
+                                            || (traits.delaysDry && device.kind != DeviceKind::effect))
+        return false;
+
     // Each parameter is valid, with an ID of its own, which a device that finds its parameters itself finds it by.
     std::vector<std::string_view> ids;
     ids.reserve (device.parameters.size());

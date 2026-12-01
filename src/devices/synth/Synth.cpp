@@ -2332,13 +2332,13 @@ void Synth::hold (const NoteEvent& event) noexcept
     waiting[(size_t) numWaiting++] = event;
 }
 
-void Synth::process (const ProcessContext& block)
+Played Synth::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     const auto& values = block.parameters;
 
     if (block.numChannels == 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     songPlaying = block.isPlaying;
 
@@ -2525,5 +2525,6 @@ void Synth::process (const ProcessContext& block)
     }
 
     activeVoices.store (active, std::memory_order_relaxed);
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

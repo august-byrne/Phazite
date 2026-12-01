@@ -46,7 +46,7 @@ struct TestGain final : devices::Processor
     void prepare (double, int) override { prepared = true; }
     void reset() override {}
 
-    void process (const devices::ProcessContext& block) override
+    devices::Played process (const devices::ProcessContext& block) override
     {
         const auto gain = juce::Decibels::decibelsToGain (block.parameters[0]) * (block.parameters[1] > 0.5f ? -1.0f : 1.0f);
 
@@ -58,14 +58,14 @@ struct TestGain final : devices::Processor
         lastNumChannels = block.numChannels;
         beats[(size_t) processed % beats.size()] = block.beat;
         ++processed;
+        return { .wakesWhenValuesChange = wakesOnValues, .tailSeconds = getTailSeconds() };
     }
 
     int getLatencySamples() const override { return 64; }
     double getTailSeconds() const override { return 1.5; }
-    bool wakesWhenValuesChange() const noexcept override { return wakesOnValues; }
 
     bool prepared = false;
-    bool wakesOnValues = false; // whether its runner wakes it for a change of its values (set before it is prepared)
+    bool wakesOnValues = false; // whether it asks its runner to wake it for a change of its values
     std::vector<float> lastValues;
     int lastNumChannels = 0;
     int processed = 0;               // stretches
@@ -87,13 +87,15 @@ struct TestKeyedGain final : devices::Processor
     void prepare (double, int) override {}
     void reset() override {}
 
-    void process (const devices::ProcessContext& block) override
+    devices::Played process (const devices::ProcessContext& block) override
     {
         const auto gain = juce::Decibels::decibelsToGain (block.parameters[0]) * (block.parameters[1] > 0.5f ? -1.0f : 1.0f);
 
         for (int channel = 0; channel < block.numChannels; ++channel)
             for (int i = 0; i < block.numSamples; ++i)
                 block.channels[channel][i] *= gain;
+
+        return { .tailSeconds = getTailSeconds() };
     }
 
     int getLatencySamples() const override { return 64; }
@@ -116,7 +118,7 @@ struct TestTone final : devices::Processor
     void prepare (double, int) override {}
     void reset() override { held = 0.0f; }
 
-    void process (const devices::ProcessContext& block) override
+    devices::Played process (const devices::ProcessContext& block) override
     {
         ++processed;
         received.insert (received.end(), block.events.begin(), block.events.end());
@@ -137,6 +139,8 @@ struct TestTone final : devices::Processor
             block.channels[0][i] += held;
             block.channels[1][i] += held;
         }
+
+        return devices::restsOnceQuiet;
     }
 
     float held = 0.0f;
@@ -167,16 +171,16 @@ struct TestFrequency final : devices::Processor
     void prepare (double, int) override {}
     void reset() override {}
 
-    void process (const devices::ProcessContext& block) override
+    devices::Played process (const devices::ProcessContext& block) override
     {
         const auto level = block.parameters[0] / 20000.0f;
 
         for (int channel = 0; channel < std::min (2, block.numChannels); ++channel)
             for (int i = 0; i < block.numSamples; ++i)
                 block.channels[channel][i] += level;
-    }
 
-    bool sleepsOnSilence() const noexcept override { return false; }
+        return devices::neverRests;
+    }
 };
 
 inline constexpr devices::ParameterInfo testDelayParameters[] = {
@@ -205,7 +209,7 @@ struct TestDelay final : devices::Processor
             line.reset();
     }
 
-    void process (const devices::ProcessContext& block) override
+    devices::Played process (const devices::ProcessContext& block) override
     {
         for (int channel = 0; channel < block.numChannels; ++channel)
         {
@@ -215,6 +219,8 @@ struct TestDelay final : devices::Processor
                 block.channels[channel][i] = -lines[(size_t) channel].read (latency);
             }
         }
+
+        return devices::restsOnceQuiet;
     }
 
     int getLatencySamples() const override { return latency; }
@@ -250,10 +256,10 @@ struct TestLatency final : devices::Processor
             line.reset();
     }
 
-    void process (const devices::ProcessContext& block) override
+    devices::Played process (const devices::ProcessContext& block) override
     {
         if (latency == 0)
-            return;
+            return devices::neverRests;
 
         for (int channel = 0; channel < block.numChannels; ++channel)
         {
@@ -263,11 +269,12 @@ struct TestLatency final : devices::Processor
                 block.channels[channel][i] = lines[(size_t) channel].read (latency);
             }
         }
+
+        return devices::neverRests;
     }
 
     int getLatencySamples() const override { return latency; }
     int getLatencySamplesFor (std::span<const float> values) const override { return values.empty() ? 0 : (int) values[0]; }
-    bool sleepsOnSilence() const noexcept override { return false; }
 
     int latency = 0;
     std::array<devices::dsp::DelayLine, 2> lines;
@@ -284,14 +291,14 @@ struct TestPlace final : devices::Processor
     void prepare (double, int) override {}
     void reset() override {}
 
-    void process (const devices::ProcessContext& block) override
+    devices::Played process (const devices::ProcessContext& block) override
     {
         for (int channel = 0; channel < std::min (2, block.numChannels); ++channel)
             for (int i = 0; i < block.numSamples; ++i)
                 block.channels[channel][i] = block.isPlaying ? (float) (block.songSample + i) / 65536.0f : 0.0f;
-    }
 
-    bool sleepsOnSilence() const noexcept override { return false; }
+        return devices::neverRests;
+    }
 };
 
 // Puts out its sidechain's sound in place of what comes in (silence without one), so a render shows what reaches it.
@@ -306,11 +313,13 @@ struct TestSidechain final : devices::Processor
     void prepare (double, int) override {}
     void reset() override {}
 
-    void process (const devices::ProcessContext& block) override
+    devices::Played process (const devices::ProcessContext& block) override
     {
         for (int channel = 0; channel < block.numChannels; ++channel)
             for (int i = 0; i < block.numSamples; ++i)
                 block.channels[channel][i] = channel < block.numSidechainChannels ? block.sidechain[channel][i] : 0.0f;
+
+        return devices::restsOnceQuiet;
     }
 };
 
@@ -327,21 +336,21 @@ struct TestBusy final : devices::Processor
     void prepare (double rate, int) override { sampleRate = rate; }
     void reset() override {}
 
-    void process (const devices::ProcessContext& block) override
+    devices::Played process (const devices::ProcessContext& block) override
     {
         const auto blockSeconds = block.numSamples / sampleRate;
 
         if (devices::Clock::advance (share * blockSeconds * 1000.0)) // held: moved on, by as long as it would take
-            return;
+            return devices::neverRests;
 
         const auto until = juce::Time::getHighResolutionTicks() + juce::Time::secondsToHighResolutionTicks (share * blockSeconds);
 
         while (juce::Time::getHighResolutionTicks() < until)
         {
         }
-    }
 
-    bool sleepsOnSilence() const noexcept override { return false; }
+        return devices::neverRests;
+    }
 
     double sampleRate = 44100.0;
 };

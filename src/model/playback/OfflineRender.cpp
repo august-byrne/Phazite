@@ -27,7 +27,7 @@ namespace
 
         for (const auto& strip : plan.strips)
             for (const auto& device : strip.devices)
-                if (const auto& runner = device.node->getRunner(); runner.getProcessor().takesWholeBlocks() == ofPlugins)
+                if (const auto& runner = device.node->getRunner(); runner.getDeviceInfo().traits.takesWholeBlocks == ofPlugins)
                     longest = std::max (longest, runner.getTailSeconds());
 
         return longest;

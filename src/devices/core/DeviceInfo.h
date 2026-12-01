@@ -118,6 +118,31 @@ enum class DeviceKind
     effect      // changes the sound that comes in
 };
 
+// How a kind of device is played, which never changes while it lives, read by what plays it (engine/nodes/DeviceRunner.h,
+// engine/core/Engine.cpp) without asking the device: none of them for most devices, which leave these as they are.
+struct DeviceTraits
+{
+    // It takes a block whole, with its moved parameters' values as changes at their samples (ProcessContext::changes),
+    // rather than a stretch at a time with their values: a plug-in in a helper process, to which each call is a round trip.
+    bool takesWholeBlocks = false;
+
+    // An instrument that takes its blocks whole may be handed a block early, before the engine plays the tracks, so that it
+    // plays meanwhile beside the others (a plug-in instrument, in its helper process): Processor::start() takes the block as
+    // process() would, and the next process(), of the same block, only takes what it played into its channels.
+    bool startsEarly = false;
+
+    // An instrument plays each MIDI channel's notes apart (a plug-in), rather than take every channel as one (Phazite's own,
+    // which let go of a pitch at its first note-off): its runner hands one of those a note-off only where no other channel
+    // still holds the pitch.
+    bool playsChannelsApart = false;
+
+    // An effect delays the copy of what came in for its mix (ProcessContext::dry) itself, as much as it delays its own
+    // sound, rather than leave that to its runner: an effect that plays at twice the rate, whose filters there and back turn
+    // the phase of the top octave as they delay the sound, passes the copy through the same filters, so that the two meet
+    // in phase at any mix (merely delayed, the copy cancelled the highs: 10 dB down at 18 kHz, half and half).
+    bool delaysDry = false;
+};
+
 struct DeviceInfo
 {
     std::string_view typeID; // saved in projects as the device's type
@@ -132,6 +157,9 @@ struct DeviceInfo
     // For a device with many parameters, such as the drum sampler's thousands: how it finds one by its ID at once, rather than
     // by a search through them all (findParameter()); -1 for none. Nothing for the others.
     int (*findByID) (std::string_view id) = nullptr;
+
+    // How it is played (DeviceTraits): last, so that a device without any writes nothing.
+    DeviceTraits traits {};
 };
 
 // An effect's parameter with this ID is its mix: how much of what it puts out is its effect, from 0 (only what comes
@@ -141,6 +169,9 @@ inline constexpr std::string_view mixParameterID = "mix";
 // The index of the parameter with that ID among the device's parameters, or -1.
 int findParameter (const DeviceInfo&, std::string_view id);
 
-// Whether the device has a type ID and a name, and parameters that are valid, with IDs that are unique and not empty.
+// Whether the device has a type ID and a name, and parameters that are valid, with IDs that are unique and not empty; and
+// traits that hold together as its runner and the engine take them: one that starts early takes its blocks whole (what it
+// is handed early is a whole block's changes) and is an instrument (the engine hands its blocks early only to a track's
+// instrument); one that delays its copy for the mix is an effect (an instrument has no mix).
 bool isValid (const DeviceInfo&);
 } // namespace phazite::devices

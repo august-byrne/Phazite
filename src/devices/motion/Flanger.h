@@ -65,7 +65,7 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override;
-    void process (const ProcessContext&) override;
+    Played process (const ProcessContext&) override;
     double getTailSeconds() const override { return tailSeconds.load (std::memory_order_relaxed); }
 
     static constexpr float sweepOctaves = 5.0f; // how much shorter the copy lags at the bottom of a full sweep

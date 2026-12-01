@@ -381,7 +381,29 @@ TEST_CASE ("Age's runner mixes what came in back as late as Age plays it, and le
     runner.prepare (rate, blockSize);
     const auto latency = runner.getLatencySamples();
     REQUIRE (latency > 0);
-    CHECK (runner.getProcessor().playsWithTheSong()); // its noise starts with the song
+
+    // Its noise starts with the song, sound or none coming in: it says it may never rest while the song plays, and, stopped,
+    // that it may rest once quiet after its tail and that the song starting wakes it.
+    {
+        Age age;
+        age.prepare (rate, blockSize);
+        const auto defaults = getDefaults();
+        juce::AudioBuffer<float> silence (2, blockSize);
+        silence.clear();
+        devices::ProcessContext context;
+        context.channels = silence.getArrayOfWritePointers();
+        context.numChannels = 2;
+        context.numSamples = blockSize;
+        context.parameters = defaults;
+        context.isPlaying = true;
+        CHECK (age.process (context).rest == devices::Played::Rest::never);
+        context.isPlaying = false;
+        const auto stopped = age.process (context);
+        CHECK (stopped.rest == devices::Played::Rest::onceQuiet);
+        CHECK (stopped.wakesAsTheSongPlays);
+        CHECK_FALSE (stopped.wakesWhenValuesChange);
+        CHECK (stopped.tailSeconds == doctest::Approx (age.getTailSeconds()));
+    }
 
     // At no mix: the sound as Age's linear way leaves it (its oversampling turns the top octave's phase), as late as the
     // age plays it: what came in, that late, to within what that turn makes of a sound below a sixteenth of the rate, with Bass

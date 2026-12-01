@@ -43,7 +43,10 @@ public:
 
     // What the engine knows of it: an instrument or an effect as the plug-in's description says, which the song files it by
     // (whatever buses it has: an instrument may take sound in too); the plug-in's parameters, each from 0 to 1, then an
-    // effect's mix. It lives as long as the processor.
+    // effect's mix; and how it is played (devices::DeviceTraits): each block whole, a round trip to its helper; each MIDI
+    // message on its channel; and, an instrument, handed its block as the engine's block starts, so that the plug-in
+    // instruments of every track play side by side in their helpers (docs/archive/performance-audit.md, section 10). It
+    // lives as long as the processor.
     const devices::DeviceInfo& getInfo() const noexcept { return info; }
     SandboxedInstance& getInstance() const noexcept { return instance; }
 
@@ -52,16 +55,11 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override; // the helper resets the plug-in as it is handed its next block
-    void process (const devices::ProcessContext&) override;
+
+    // Never let rest: a plug-in may play with nothing coming in (an arpeggiator's own pattern, a drone).
+    devices::Played process (const devices::ProcessContext&) override;
     int getLatencySamples() const override;
     double getTailSeconds() const override;
-    bool sleepsOnSilence() const noexcept override { return false; }
-    bool takesWholeBlocks() const noexcept override { return true; }
-    bool playsChannelsApart() const noexcept override { return true; } // each message on its channel
-
-    // An instrument is handed its block as the engine's block starts, so that the plug-in instruments of every track play
-    // side by side in their helpers (docs/archive/performance-audit.md, section 10).
-    bool startsEarly() const noexcept override { return info.kind == devices::DeviceKind::instrument; }
     void start (const devices::ProcessContext&) override;
 
     // For the render that plays it (any thread): whether a block of the render's wasn't played because the plug-in's helper
@@ -155,8 +153,7 @@ public:
 
     void prepare (double, int) override {}
     void reset() override {}
-    void process (const devices::ProcessContext&) override;
-    bool sleepsOnSilence() const noexcept override { return false; }
+    devices::Played process (const devices::ProcessContext&) override; // never let rest, as the plug-in in its place
 
 private:
     devices::DeviceInfo info;

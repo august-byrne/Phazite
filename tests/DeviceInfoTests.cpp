@@ -248,6 +248,26 @@ TEST_CASE ("A device finds its parameters by ID, and their IDs must be unique")
     CHECK_FALSE (devices::isValid (device));
 }
 
+TEST_CASE ("A device's traits must hold together: one that starts early is an instrument that takes its blocks whole")
+{
+    // As the runner and the engine take them (engine/nodes/DeviceRunner.cpp: start(); engine/core/Engine.cpp): what an
+    // instrument is handed early is a whole block's changes, and only a track's instrument is; only an effect has a mix,
+    // whose copy one may delay itself.
+    using Kind = devices::DeviceKind;
+    const auto valid = [] (Kind kind, devices::DeviceTraits traits)
+    { return devices::isValid (devices::DeviceInfo { .typeID = "phaziteTest", .name = "Test", .kind = kind, .traits = traits }); };
+
+    CHECK (valid (Kind::effect, {}));
+    CHECK (valid (Kind::instrument, {}));
+    CHECK (valid (Kind::instrument, { .takesWholeBlocks = true, .startsEarly = true, .playsChannelsApart = true }));
+    CHECK (valid (Kind::effect, { .takesWholeBlocks = true, .playsChannelsApart = true }));
+    CHECK (valid (Kind::effect, { .delaysDry = true }));
+
+    CHECK_FALSE (valid (Kind::instrument, { .startsEarly = true }));
+    CHECK_FALSE (valid (Kind::effect, { .takesWholeBlocks = true, .startsEarly = true }));
+    CHECK_FALSE (valid (Kind::instrument, { .delaysDry = true }));
+}
+
 TEST_CASE ("A switch reads as on or off and a choice as its enum, kept within its choices where asked")
 {
     enum class Shape

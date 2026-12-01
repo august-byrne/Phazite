@@ -179,7 +179,6 @@ public:
     static int getDriveLatency();
 
     int getLatencySamples() const override { return latency; }
-    bool delaysDry() const noexcept override { return true; }
 
     // How long its gain goes on moving after what comes in has stopped, in seconds, so that its runner lets it finish before
     // it lets it sleep: asleep, its gain would stand still, and the next phrase would come turned as it was as it slept, live
@@ -194,7 +193,7 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override;
-    void process (const ProcessContext&) override;
+    Played process (const ProcessContext&) override;
 
 private:
     // The loudest of a level over its last few milliseconds, a millisecond at a time: each finished millisecond's loudest

@@ -80,7 +80,7 @@ public:
     static std::optional<std::complex<double>> getResponse (std::span<const float> parameters, double frequency, double sampleRate);
 
     // What is heard at a frequency, its Mix among the values: its runner mixes what came in back in with what it plays,
-    // through the same filters to its rate and back (delaysDry()), so that |(1 - m) + m H|, H its response. Sample & Hold,
+    // through the same filters to its rate and back (DeviceTraits::delaysDry), so that |(1 - m) + m H|, H its response. Sample & Hold,
     // which has none, as getMagnitude() gives it. For its editor's curve and tests.
     static double getHeardMagnitude (std::span<const float> parameters, double frequency, double sampleRate);
 
@@ -92,19 +92,14 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override;
-    void process (const ProcessContext&) override;
+    // Never let rest while the values it played last were Driven's (Character on Driven, a type that has it): a Driven filter
+    // at rest can start to sing as its Resonance rises, which a sleeping one wouldn't hear. And a Clean filter asleep that its
+    // values make Driven at a Resonance that sings would sing from silence: it asks to be woken when its values change, for
+    // values that make it Driven, and for no others (a Clean filter makes no sound of its own, whatever moves).
+    Played process (const ProcessContext&) override;
+    bool wakesFor (std::span<const float> values) const noexcept override { return isDriven (values); }
     double getTailSeconds() const override; // a comb's ring, and the Driven filter's
     int getLatencySamples() const override { return latency; }
-    bool delaysDry() const noexcept override { return true; }
-
-    // Not while the values it played last were Driven's (Character on Driven, a type that has it): a Driven filter at rest
-    // can start to sing as its Resonance rises, which a sleeping one wouldn't hear. Any thread.
-    bool sleepsOnSilence() const noexcept override;
-
-    // A Clean filter asleep that its values make Driven at a Resonance that sings would sing from silence: woken for them,
-    // and for no others (a Clean filter makes no sound of its own, whatever moves).
-    bool wakesWhenValuesChange() const noexcept override { return true; }
-    bool wakesFor (std::span<const float> values) const noexcept override { return isDriven (values); }
 
 private:
     static constexpr int numQualities = 3;
@@ -201,9 +196,10 @@ private:
     float fade = 0.0f;
     std::vector<float> fades; // eased, at each sample of the stretch
     std::atomic<float> tailSeconds { 0.0f };
-    std::atomic<bool> playedDriven { false }; // whether the values of its last block were Driven's
+    bool playedDriven = false; // the audio thread's: whether the values of its last block were Driven's
 
     static bool isDrivenWay (int way) noexcept { return way >= numQualities; }
+    Played sayWhatItPlayed() const noexcept; // process()'s answer, from playedDriven and the tail
 
     // Plays a stretch from a block's sample `start`, at most `most` long, ending where a fade ends; returns how long.
     int play (const ProcessContext&, int start, int most, bool usesDry);

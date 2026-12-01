@@ -1112,13 +1112,13 @@ void Sampler::render (float* left, float* right, int numSamples, std::span<const
     }
 }
 
-void Sampler::process (const ProcessContext& block)
+Played Sampler::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     const auto& values = block.parameters;
 
     if (block.numChannels == 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     songPlaying = block.isPlaying;
     songTempo = block.tempo > 0.0 ? block.tempo : 120.0;
@@ -1281,5 +1281,7 @@ void Sampler::process (const ProcessContext& block)
 
     if (clear)
         clearBlocks.fetch_add (1);
+
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

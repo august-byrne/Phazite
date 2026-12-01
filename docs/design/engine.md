@@ -298,9 +298,12 @@ surroundings:
 - it applies an effect's mix, with the sound coming in delayed as much as the effect delays its own;
 - it plays a mono channel in stereo;
 - it lets a device sleep on silence, but never an instrument while it holds a note or its sustain pedal; asleep, its
-  parameters still play their modulation, so that what shows them moves. A device sleeps once what comes in and what
-  it plays have been silent for a quarter of a second and for as long as the tail it reports: a reverb rings out its
-  decay, a delay its echoes, and a sampler or the drum sampler, while it plays a sound to its end, as long as that sound
+  parameters still play their modulation, so that what shows them moves. The device decides none of this: after each
+  block it plays it says whether it may rest (never, for a plug-in, Age while the song plays and the Filter after a
+  Driven block; otherwise once quiet), the tail it has then, and what besides sound and notes wakes it once it rests (`devices::Played`, what `Processor::process()`
+  returns), and its runner decides from what the last block said and what only the runner sees. A device sleeps once
+  what comes in and what it plays have been silent for a quarter of a second and for as long as the tail it said: a
+  reverb rings out its decay, a delay its echoes, and a sampler or the drum sampler, while it plays a sound to its end, as long as that sound
   lasts at its pitch (tuned down, its silences last longer). While the song is stopped, one that has heard nothing since it was last reset or made ready
   (a project just opened, a device added or switched on) has nothing to ring with, and sleeps after the quarter of a
   second alone; only what can sound counts as heard (a note's start, sound coming in, a pad its editor played), not an
@@ -313,10 +316,10 @@ surroundings:
   came in since, and writes none of them. While the song plays, every device
   waits for its tail, so that one whose sound starts within it plays as a render does (a render never sleeps, and a
   reverb's sway runs on through silence). A muted track's devices sleep the same way. Age, whose noise
-  plays with the song whatever comes in, sleeps only while the song is stopped, and wakes as it plays. Asleep, a device
-  wakes for sound, a note's start or what waits in it to play (a pad its editor played); and a device that a change of
+  plays with the song whatever comes in, says it may rest only while the song is stopped, and asks to be woken as it
+  plays. Asleep, a device wakes for sound, a note's start or what waits in it to play (a pad its editor played); and a device that a change of
   its values alone can make sound (the Filter, which a lane can switch to Driven at a Resonance that sings) asks to be
-  woken when they change (`Processor::wakesWhenValuesChange()`): its runner compares the values it would give it in each
+  woken when they change (`Played::wakesWhenValuesChange`): its runner compares the values it would give it in each
   block, on each of the block's control points, automation and modulation applied, with those it gave it last before it
   fell asleep, and, where they differ and the device says it would sound for the new ones (`Processor::wakesFor()`: the Filter, only
   for values that make it Driven, so that an LFO on a Clean filter's cutoff doesn't keep it at work on a silent track),

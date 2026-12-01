@@ -388,7 +388,7 @@ void Delay::restDuck() noexcept
     duckRests = true;
 }
 
-void Delay::process (const ProcessContext& block)
+Played Delay::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -396,7 +396,7 @@ void Delay::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels <= 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     const auto seconds = getDelaySeconds (values, block.tempo, block.barLength, 0);
     const auto secondsRight = getDelaySeconds (values, block.tempo, block.barLength, 1);
@@ -537,5 +537,6 @@ void Delay::process (const ProcessContext& block)
     }
 
     shownDuck.set (-dsp::gainToDecibels (duckGain));
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

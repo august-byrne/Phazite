@@ -358,7 +358,7 @@ void Chorus::startStep (std::span<const float> values, int numChannels, int want
     fresh = false;
 }
 
-void Chorus::process (const ProcessContext& block)
+Played Chorus::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -366,7 +366,7 @@ void Chorus::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels <= 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     const auto wantedCount = getCount (values);
     const auto cutting = cutsHighs (values);
@@ -475,5 +475,7 @@ void Chorus::process (const ProcessContext& block)
     if (numChannels < 2)
         for (size_t voice = 0; voice < (size_t) mostVoices; ++voice)
             delays[1][voice].set (delays[0][voice].get());
+
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

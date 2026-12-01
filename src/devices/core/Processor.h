@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 
 namespace phazite::devices
 {
@@ -56,7 +57,7 @@ struct NoteEvent
 
 static_assert (sizeof (NoteEvent) == 16);
 
-// A parameter's value from a sample of the block on, for a device that takes its blocks whole (takesWholeBlocks()).
+// A parameter's value from a sample of the block on, for a device that takes its blocks whole (DeviceTraits::takesWholeBlocks).
 struct ParameterChange
 {
     int parameter = 0;  // its index in the device's DeviceInfo
@@ -84,7 +85,7 @@ struct ProcessContext
     // For an effect whose runner mixes what came in back in with what it plays (its mix, DeviceInfo.h): a copy of what came
     // in, on as many channels, which an effect that turns the phase of its whole sound turns the same, in place, so that the
     // two stay in phase at any mix (Safe Bass's split, whose bands add up to an all-pass: devices/motion/SafeBass.h); one
-    // whose filters delay the sound as they turn it delays the copy as much with them (Processor::delaysDry()); most leave
+    // whose filters delay the sound as they turn it delays the copy as much with them (DeviceTraits::delaysDry); most leave
     // it alone. None where nothing mixes it back in.
     float* const* dry = nullptr;
 
@@ -118,6 +119,41 @@ struct ProcessContext
     bool isRendering = false; // a render, offline, which waits for what it plays rather than keep to real time
 };
 
+// What a device says of itself after each block (or stretch) it plays: whether its runner may let it rest, and on what
+// terms. Its runner keeps what the last one said and decides from that alone, with what only the runner knows (silence
+// coming in and going out, notes held and pedals down, a render, the latency): engine/nodes/DeviceRunner.h. A device asleep
+// isn't played, so it can say nothing more until it wakes: what wakes it is sound or a note the runner sees, or what the
+// device said here as it fell asleep. A block of no samples calls no process(), so what the runner holds then is what the
+// block before said (the engine sends none). A few bytes, trivially copied by value on the audio thread: real-time safe.
+struct Played
+{
+    enum class Rest : std::uint8_t
+    {
+        onceQuiet, // once what comes in and what it plays have been silent long enough: as long as its tail, at least
+        never      // it may sound with nothing coming in (a plug-in's arpeggiator or drone; Age's noise while the song plays)
+    };
+
+    Rest rest = Rest::onceQuiet;
+
+    // Once it rests, what wakes it besides sound and a note's start: a change of its values, which the runner then compares
+    // block by block, waking it where the device would sound for the new ones (Processor::wakesFor(): the Filter, which a lane
+    // can switch to Driven at a Resonance that sings); and the song starting to play (Age, whose noise starts with the song).
+    bool wakesWhenValuesChange = false;
+    bool wakesAsTheSongPlays = false;
+
+    // How long its sound goes on after what comes in stops, in seconds, with its values as they are now (a reverb's decay, a
+    // delay's echoes): the runner waits for so long a silence before it lets it rest (Processor::getTailSeconds()).
+    double tailSeconds = 0.0;
+};
+
+static_assert (std::is_trivially_copyable_v<Played>);
+
+// What a device without a tail returns that rests once it is quiet, with nothing else to wake it.
+inline constexpr Played restsOnceQuiet {};
+
+// What a device returns that may sound with nothing coming in, so is never let rest.
+inline constexpr Played neverRests { .rest = Played::Rest::never };
+
 class Processor
 {
 public:
@@ -129,8 +165,9 @@ public:
     // Silences what is sounding: voices, tails, delay lines. Real-time safe.
     virtual void reset() = 0;
 
-    // Real-time safe: no allocation, no locks, no waiting, no I/O.
-    virtual void process (const ProcessContext&) = 0;
+    // Plays a block (or a stretch of one), and says whether it may rest now (Played). Real-time safe: no allocation, no locks,
+    // no waiting, no I/O.
+    virtual Played process (const ProcessContext&) = 0;
 
     // How long the device delays its sound, in samples (a limiter's look-ahead), so that the engine can delay the other
     // tracks to match. Known once prepared.
@@ -143,8 +180,10 @@ public:
     virtual int getLatencySamplesFor (std::span<const float> /* valuesSetByHand */) const { return -1; }
     virtual void takeValuesBeforePrepare (std::span<const float> /* valuesSetByHand */) {}
 
-    // How long its sound goes on after its input stops, in seconds (a reverb's tail), with its values as they are now.
-    // Any thread, the audio thread too (its runner asks before it lets it sleep): no allocation, no lock.
+    // How long its sound goes on after its input stops, in seconds (a reverb's tail), with its values as they are now, for
+    // who asks between blocks: a render, for how long it plays on past the song's end (model/playback/OfflineRender.cpp).
+    // Its runner doesn't ask: it takes the tail each block's process() returns (Played::tailSeconds), which a device with a
+    // tail gives from this function, so that the two never differ. Any thread: no allocation, no lock.
     virtual double getTailSeconds() const { return 0.0; }
 
     // Message thread, called regularly by what owns the device (its song's playback session, 30 times a second): what
@@ -152,52 +191,25 @@ public:
     // that it doesn't wait for the next thing given. Most devices hold nothing such.
     virtual void releaseUnused() {}
 
-    // Whether its runner may let it sleep once what comes in and what it plays have been silent a while: not a plug-in,
-    // which may play with nothing coming in (an arpeggiator's own pattern, a drone).
-    virtual bool sleepsOnSilence() const noexcept { return true; }
-
-    // Whether a change of its values alone can make it sound, from silence (a Clean filter that a lane switches to Driven at
-    // a Resonance that sings): its runner, asleep on silence, then compares each block's values with those it gave it last
-    // and wakes it for a change, if it would sound for the new ones: wakesFor(), which says yes to any unless a device knows
-    // better (the Filter: only for values that make it Driven, so that an LFO on a sleeping Clean filter's cutoff doesn't
-    // keep it awake on a silent track). Real-time safe.
-    virtual bool wakesWhenValuesChange() const noexcept { return false; }
+    // Asked only of a device asleep that said, as it fell asleep, that a change of its values wakes it
+    // (Played::wakesWhenValuesChange): whether it would sound for these values, from silence. Its runner wakes it for a change
+    // only where it says yes, which it says to any unless a device knows better (the Filter: only for values that make it
+    // Driven, so that an LFO on a sleeping Clean filter's cutoff doesn't keep it awake on a silent track). Real-time safe.
     virtual bool wakesFor (std::span<const float> /* values */) const noexcept { return true; }
 
-    // Whether, while the song plays, it plays with nothing coming in, and only then (Age's noise, which starts
-    // with the song): its runner lets it sleep on silence only while the song is stopped, and wakes it as the song plays.
-    virtual bool playsWithTheSong() const noexcept { return false; }
-
-    // Whether it takes a block whole, with its moved parameters' values as changes at their samples (ProcessContext::
-    // changes), rather than a stretch at a time with their values: a plug-in in a helper process, to which each call is a
-    // round trip.
-    virtual bool takesWholeBlocks() const noexcept { return false; }
-
-    // Whether an instrument that takes its blocks whole may be handed a block early, before the engine plays the tracks,
-    // so that it plays meanwhile beside the others (a plug-in instrument, in its helper process): start() takes the block
-    // as process() would, and the next process(), of the same block, only takes what it played into its channels.
-    // Real-time safe.
-    virtual bool startsEarly() const noexcept { return false; }
+    // For an instrument that starts early (DeviceTraits::startsEarly): takes the block as process() would, and the next
+    // process(), of the same block, only takes what it played into its channels. Real-time safe.
     virtual void start (const ProcessContext&) {}
 
-    // Whether an instrument plays each MIDI channel's notes apart (a plug-in), rather than take every channel as one (Phazite's
-    // own, which let go of a pitch at its first note-off): its runner hands one of those a note-off only where no other channel
-    // still holds the pitch.
-    virtual bool playsChannelsApart() const noexcept { return false; }
-
     // Whether something came in other than as a note or sound and waits for its next block, such as a pad its editor
-    // played: its runner, asleep on silence, wakes for it. Real-time safe.
+    // played: asked as each block starts, before the device plays it, as what it returned last can't say what came since
+    // (a device asleep has returned nothing since it fell asleep): its runner, asleep on silence, wakes for it, and counts it
+    // as heard. Real-time safe.
     virtual bool isWaitingToPlay() const noexcept { return false; }
 
     // Whether it plays something other than its effect now, such as a compressor letting its key be heard: its runner
     // then passes what it plays on whole, whatever its mix. Real-time safe.
     virtual bool overridesMix() const noexcept { return false; }
-
-    // Whether it delays the copy of what came in for its mix (ProcessContext::dry) itself, as much as it delays its own
-    // sound, rather than leave that to its runner: an effect that plays at twice the rate, whose filters there and back
-    // turn the phase of the top octave as they delay the sound, passes the copy through the same filters, so that the two
-    // meet in phase at any mix (merely delayed, the copy cancelled the highs: 10 dB down at 18 kHz, half and half).
-    virtual bool delaysDry() const noexcept { return false; }
 
     // How far it turns the sound down now, in decibels (0 or more), for what shows it besides its editor, such as its slot
     // in the mixer (FallingValue.h: any number of readers); nullptr for a device that doesn't turn the sound down.

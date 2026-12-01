@@ -86,9 +86,9 @@ public:
     devices::DeviceScope& getScope() noexcept { return scope; }
 
     bool isInstrument() const noexcept { return info.kind == devices::DeviceKind::instrument; }
-    int getLatencySamples() const noexcept { return latencySamples; } // once prepared
-    double getSampleRate() const noexcept { return sampleRate; }      // once prepared
-    double getTailSeconds() const { return processor->getTailSeconds(); }
+    int getLatencySamples() const noexcept { return latencySamples; }     // once prepared
+    double getSampleRate() const noexcept { return sampleRate; }          // once prepared
+    double getTailSeconds() const { return processor->getTailSeconds(); } // for who asks between blocks: a render's end
 
     // Before playback starts, off the audio thread: it may allocate. Also where an effect's mix starts from.
     void prepare (double sampleRate, int maximumBlockSize);
@@ -143,7 +143,7 @@ public:
     // played in stereo), any after them cleared. Real-time safe: no locks, no allocation.
     void process (juce::AudioBuffer<float>&, int startSample, int numSamples, const Block&);
 
-    // Starts a block early, for an instrument that is handed its blocks so (devices::Processor::startsEarly()), without a
+    // Starts a block early, for an instrument that is handed its blocks so (devices::DeviceTraits::startsEarly), without a
     // sidechain: as process() would hand it over, before what comes before it in the engine has played, so that it plays
     // meanwhile. The next process(), of the same block, then only takes what it played into its channels. Real-time safe.
     void start (juce::AudioBuffer<float>&, int startSample, int numSamples, const Block&);
@@ -159,6 +159,9 @@ public:
     // How many blocks it has played since it was made, those it slept through not counted (any thread): what a test counts
     // to see it rest.
     std::uint64_t getBlocksWorked() const noexcept { return blocksWorked.load (std::memory_order_relaxed); }
+
+    // What the device said after the last block it played, which its sleep is decided from (the audio thread's).
+    const devices::Played& getPlayed() const noexcept { return played; }
 
 private:
     const devices::DeviceInfo& info;
@@ -179,7 +182,7 @@ private:
     void setStretchValues (const Block&, bool automationMoves, int controlPoint, int stretch, int done, int length, int numSamples,
                            const std::vector<int>* only = nullptr); // those alone, or every parameter
 
-    // For a processor that takes its blocks whole (devices::Processor::takesWholeBlocks(), which a plug-in can have
+    // For a processor that takes its blocks whole (devices::DeviceTraits::takesWholeBlocks, which a plug-in can have
     // thousands of parameters for): the parameters automation or modulation moves in this block and in the last, by their
     // indices, with the block each was last moved in; those it works out the stretches' values of (with the mix, if that
     // moves); the values it last sent; and a chunk's changes, with each of its stretches' mix.
@@ -222,7 +225,7 @@ private:
     double sampleRate = 44100.0;
 
     // An effect's mix (DeviceInfo.h, mixParameterID): what came in, turned as the effect turns its phase, then delayed as
-    // much as the effect delays its sound, unless the effect delays and turns it itself (Processor::delaysDry()).
+    // much as the effect delays its sound, unless the effect delays and turns it itself (devices::DeviceTraits::delaysDry).
     int mixIndex = -1;
     float appliedMix = 1.0f; // where the last stretch's ramp ended, or reached where a block's end cut it
     juce::AudioBuffer<float> dry;
@@ -231,37 +234,40 @@ private:
     // `length` (a stretch a block's end cuts goes on ramping in the next block), so that it plays the same in any blocks.
     void mixWithDry (float* const* wet, int dryStart, int length, float targetMix, int ramp);
 
-    // Asleep: once what comes in and what it plays have been silent for sleepAfterSeconds (and longer than its latency,
-    // and as long as the tail it reports then: devices::Processor::getTailSeconds()), with nothing to play, it skips its
-    // work until sound, a note or an event comes in, or something waits in the device to play
-    // (devices::Processor::isWaitingToPlay(): a pad its editor played); or, for a device that a change of its values alone
-    // can make sound (devices::Processor::wakesWhenValuesChange(): the Filter), until the values it would be given in a
-    // block, on any of its control points, automation and modulation applied, differ from those it was given last before it
-    // fell asleep and the device would sound for them (sleptValues, devices::Processor::wakesFor(); known bug 203 until
-    // 2026-11-18): woken so, for the whole block, it stays awake as long as the
-    // rules here say, as if sound had come in. A device that doesn't ask is never compared. Never in a render, nor an
-    // instrument while it holds
-    // a note or its sustain pedal is down: a held note can be silent for a while and sound again (a slow LFO on its filter,
-    // a sample with a gap), and asleep it would stay silent (known bug 37 until 2026-11-14). While the song is stopped, its
-    // tail is waited for only once something that can sound has come in since it was prepared or reset (heard: a note's
-    // start, sound, or what waits in it to play; not an all-notes-off, a note's end, a bend, a slide, pressure or a
-    // controller alone): until then it
-    // holds nothing to ring with (a device given nothing plays nothing, stopped or playing, from prepare() or a reset(): the
-    // conformance suite's rule), so a reverb that hasn't heard anything rests after sleepAfterSeconds rather than its decay:
-    // as a project opens, or a device is added or switched on while the song is stopped. A device is reset by Play, by a
-    // jump while the song plays (Engine::flushStrip()), by being switched on (DeviceNode), and prepared by prepare(); a jump
-    // while the song is stopped resets nothing, so a tail ringing before it rings on, and is waited for. While
-    // the song plays, it waits for its tail all the same, so that a device whose sound starts within that tail plays it as a
-    // render does (a render never sleeps): its inner motion, which runs on through silence (a reverb's lines' sway), would
-    // stand still asleep, and a send to a reverb that begins a second in would sound otherwise live (the golden mix). One
-    // that plays with the song (devices::Processor::playsWithTheSong(): Age's noise) sleeps only while it is stopped,
-    // and wakes as it plays.
+    // Asleep: the device decides nothing here but says, after each block it plays, whether it may rest and on what terms
+    // (devices::Played, what process() returns, kept in `played`); this decides from what the last block said alone, with
+    // what only it knows. It may rest once what comes in and what it plays have been silent for sleepAfterSeconds (and
+    // longer than its latency, and as long as the tail it said then: Played::tailSeconds), if it said it may rest once
+    // quiet (not a plug-in, which may play with nothing coming in, nor Age while the song plays, whose noise starts with the
+    // song); with nothing to play, it then skips its work until sound, a note or an event comes in, or something waits in
+    // the device to play (devices::Processor::isWaitingToPlay(): a pad its editor played); or, for a device that said a
+    // change of its values alone can wake it (Played::wakesWhenValuesChange: the Filter), until the values it would be
+    // given in a block, on any of its control points, automation and modulation applied, differ from those it was given
+    // last before it fell asleep and the device would sound for them (sleptValues, devices::Processor::wakesFor(); known bug
+    // 203 until 2026-11-18): woken so, for the whole block, it stays awake as long as the rules here say, as if sound had
+    // come in. A device that didn't say so is never compared. Never in a render, nor an instrument while it holds a note or
+    // its sustain pedal is down: a held note can be silent for a while and sound again (a slow LFO on its filter, a sample
+    // with a gap), and asleep it would stay silent (known bug 37 until 2026-11-14). While the song is stopped, its tail is
+    // waited for only once something that can sound has come in since it was prepared or reset (heard: a note's start,
+    // sound, or what waits in it to play; not an all-notes-off, a note's end, a bend, a slide, pressure or a controller
+    // alone): until then it holds nothing to ring with (a device given nothing plays nothing, stopped or playing, from
+    // prepare() or a reset(): the conformance suite's rule), so a reverb that hasn't heard anything rests after
+    // sleepAfterSeconds rather than its decay: as a project opens, or a device is added or switched on while the song is
+    // stopped. A device is reset by Play, by a jump while the song plays (Engine::flushStrip()), by being switched on
+    // (DeviceNode), and prepared by prepare(); a jump while the song is stopped resets nothing, so a tail ringing before it
+    // rings on, and is waited for. While the song plays, it waits for its tail all the same, so that a device whose sound
+    // starts within that tail plays it as a render does (a render never sleeps): its inner motion, which runs on through
+    // silence (a reverb's lines' sway), would stand still asleep, and a send to a reverb that begins a second in would sound
+    // otherwise live (the golden mix). One that said the song starting wakes it (Played::wakesAsTheSongPlays: Age's noise)
+    // wakes as the song plays: in the engine, Play resets every runner, which is what wakes it there; begin() wakes it too,
+    // for a runner played without that reset (a test's, or another engine's).
     static constexpr float silence = 1.0e-6f; // -120 dBFS
     static constexpr double sleepAfterSeconds = 0.25;
     static constexpr int maximumSilentSamples = 1 << 30; // counted no further: longer than any tail
     int silentSamples = 0, sleepAfterSamples = 0;
     bool asleep = false, heard = false;
-    std::vector<float> sleptValues, valuesNow; // sized in prepare(), for a device that wakes when its values change
+    devices::Played played;                    // what the device said after the last block it played
+    std::vector<float> sleptValues, valuesNow; // sized in prepare(), used for a device that says a change of values wakes it
     bool valuesMovedInSleep (const Block&, int numSamples) noexcept;
     std::atomic<std::uint64_t> blocksWorked { 0 }; // written by the audio thread alone
     static_assert (std::atomic<std::uint64_t>::is_always_lock_free);
@@ -273,7 +279,7 @@ private:
     void followNotes (std::span<const devices::NoteEvent>) noexcept;
     void letGoOfNotes() noexcept;
 
-    // For an instrument that takes every MIDI channel as one (devices::Processor::playsChannelsApart() false), the channels
+    // For an instrument that takes every MIDI channel as one (devices::DeviceTraits::playsChannelsApart false), the channels
     // that hold each pitch (a bit for each: set by a note's start, cleared by its end on that channel, all cleared by an
     // all-notes-off and a reset), and the block's events as it is handed them, made once: a note's end only where no other
     // channel still holds its pitch, so that a note on one channel doesn't end the same pitch held on another. One channel

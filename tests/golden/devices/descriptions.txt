@@ -1,4 +1,4 @@
-device phaziteSynth name="Synth" kind=instrument sidechain=no findByID=no parameters=97
+device phaziteSynth name="Synth" kind=instrument sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=97
 0 id=osc1On name="Osc 1 On" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 1 id=osc1Position name="Osc 1 Position" unit=percent min=0 max=1 default=0.6666667 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 2 id=osc1Pitch name="Osc 1 Pitch" unit=semitones min=-36 max=36 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -96,7 +96,7 @@ device phaziteSynth name="Synth" kind=instrument sidechain=no findByID=no parame
 94 id=velocity name="Velocity" unit=percent min=0 max=1 default=0.6 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 95 id=level name="Level" unit=decibels min=-36 max=6 default=-6 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 96 id=quality name="Quality" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[1x|2x|4x] choiceIDs=[]
-device phaziteFM name="FM" kind=instrument sidechain=no findByID=no parameters=107
+device phaziteFM name="FM" kind=instrument sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=107
 0 id=algorithm name="Algorithm" unit=choice min=0 max=7 default=4 midpoint=- step=- scale=linear choices=[Stack|Two Into Stack|Chain And One|Three Into One|Two Pairs|Stack And One|One Into Three|Four Carriers] choiceIDs=[]
 1 id=timbre name="Timbre" unit=percent min=0 max=2 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 2 id=op1On name="Op 1 On" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -204,7 +204,7 @@ device phaziteFM name="FM" kind=instrument sidechain=no findByID=no parameters=1
 104 id=bendRange name="Bend Range" unit=semitones min=0 max=24 default=2 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 105 id=spread name="Spread" unit=cents min=0 max=50 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 106 id=level name="Level" unit=decibels min=-36 max=6 default=-6 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteSampler name="Sampler" kind=instrument sidechain=no findByID=no parameters=55
+device phaziteSampler name="Sampler" kind=instrument sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=55
 0 id=mode name="Mode" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Classic|One-Shot|Slice] choiceIDs=[]
 1 id=root name="Root" unit=note min=0 max=127 default=36 midpoint=- step=1 scale=linear choices=[] choiceIDs=[]
 2 id=transpose name="Transpose" unit=semitones min=-48 max=48 default=0 midpoint=- step=1 scale=linear choices=[] choiceIDs=[]
@@ -260,7 +260,7 @@ device phaziteSampler name="Sampler" kind=instrument sidechain=no findByID=no pa
 52 id=bendRange name="Bend Range" unit=semitones min=0 max=24 default=2 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 53 id=velocity name="Velocity" unit=percent min=0 max=1 default=0.6 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 54 id=level name="Level" unit=decibels min=-36 max=6 default=-6 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=yes parameters=3329
+device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=yes takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=3329
 0 id=pad0Level name="Pad 0 Level" unit=decibels min=-48 max=12 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=0
 1 id=pad0Pan name="Pad 0 Pan" unit=pan min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=1
 2 id=pad0Tune name="Pad 0 Tune" unit=semitones min=-24 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=2
@@ -3590,7 +3590,7 @@ device phaziteDrums name="Drum Sampler" kind=instrument sidechain=no findByID=ye
 3326 id=pad127Layer4Level name="Pad 127 Layer 4 Level" unit=decibels min=-48 max=12 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3326
 3327 id=pad127CutItself name="Pad 127 Cut Itself" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3327
 3328 id=output name="Output" unit=decibels min=-24 max=6 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[] foundAt=3328
-device phaziteEq name="EQ" kind=effect sidechain=no findByID=no parameters=75
+device phaziteEq name="EQ" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=75
 0 id=band1On name="Band 1 On" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 1 id=band1Type name="Band 1 Type" unit=choice min=0 max=5 default=0 midpoint=- step=- scale=linear choices=[Low Cut|Low Shelf|Bell|Notch|High Shelf|High Cut] choiceIDs=[]
 2 id=band1Frequency name="Band 1 Frequency" unit=hertz min=20 max=20000 default=30 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
@@ -3666,7 +3666,7 @@ device phaziteEq name="EQ" kind=effect sidechain=no findByID=no parameters=75
 72 id=output name="Output" unit=decibels min=-24 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 73 id=phase name="Phase" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[Minimum|Linear] choiceIDs=[]
 74 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteFilter name="Filter" kind=effect sidechain=no findByID=no parameters=8
+device phaziteFilter name="Filter" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=yes parameters=8
 0 id=filterType name="Type" unit=choice min=0 max=8 default=0 midpoint=- step=- scale=linear choices=[Low Pass|High Pass|Band Pass|Notch|Comb +|Comb -|Vowel|Phaser|Sample & Hold] choiceIDs=[]
 1 id=cutoff name="Cutoff" unit=hertz min=20 max=20000 default=20000 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 2 id=resonance name="Resonance" unit=percent min=0 max=1 default=0.1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -3675,7 +3675,7 @@ device phaziteFilter name="Filter" kind=effect sidechain=no findByID=no paramete
 5 id=drive name="Drive" unit=decibels min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 6 id=quality name="Quality" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[2x|4x|8x] choiceIDs=[]
 7 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteCompressor name="Compressor" kind=effect sidechain=yes findByID=no parameters=53
+device phaziteCompressor name="Compressor" kind=effect sidechain=yes findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=yes parameters=53
 0 id=mode name="Mode" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Compress|Duck|Transient] choiceIDs=[]
 1 id=character name="Character" unit=choice min=0 max=4 default=0 midpoint=- step=- scale=linear choices=[Clean|VCA|FET|Opto|Tube] choiceIDs=[]
 2 id=inputGain name="Input Gain" unit=decibels min=-24 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -3729,7 +3729,7 @@ device phaziteCompressor name="Compressor" kind=effect sidechain=yes findByID=no
 50 id=point8Tension name="Point 8 Tension" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 51 id=point8Type name="Point 8 Type" unit=choice min=0 max=4 default=0 midpoint=- step=- scale=linear choices=[Single Curve|Double Curve|Hold|Stairs|Smooth Stairs] choiceIDs=[]
 52 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteMultiband name="Multiband" kind=effect sidechain=yes findByID=no parameters=201
+device phaziteMultiband name="Multiband" kind=effect sidechain=yes findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=201
 0 id=lowCut name="Low Cut" unit=hertz min=10 max=500 default=20 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 1 id=lowFrequency name="Low Frequency" unit=hertz min=20 max=2000 default=120 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 2 id=highFrequency name="High Frequency" unit=hertz min=500 max=20000 default=5000 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
@@ -3931,11 +3931,11 @@ device phaziteMultiband name="Multiband" kind=effect sidechain=yes findByID=no p
 198 id=masterPoint8Y name="Master Point 8 Y" unit=percent min=0 max=1 default=0.8328568 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 199 id=masterPoint8Tension name="Master Point 8 Tension" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 200 id=masterPoint8Type name="Master Point 8 Type" unit=choice min=0 max=4 default=0 midpoint=- step=- scale=linear choices=[Single Curve|Double Curve|Hold|Stairs|Smooth Stairs] choiceIDs=[]
-device phaziteLimiter name="Limiter" kind=effect sidechain=no findByID=no parameters=3
+device phaziteLimiter name="Limiter" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=3
 0 id=gain name="Gain" unit=decibels min=0 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 1 id=ceiling name="Ceiling" unit=decibels min=-12 max=0 default=-1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 2 id=release name="Release" unit=milliseconds min=1 max=1000 default=100 midpoint=50 step=- scale=linear choices=[] choiceIDs=[]
-device phaziteSaturator name="Saturator" kind=effect sidechain=no findByID=no parameters=11
+device phaziteSaturator name="Saturator" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=yes parameters=11
 0 id=drive name="Drive" unit=decibels min=-24 max=36 default=6 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 1 id=shape name="Shape" unit=choice min=0 max=5 default=0 midpoint=- step=- scale=linear choices=[Soft|Tape|Tube|Hard|Fold|Crush] choiceIDs=[]
 2 id=colour name="Colour" unit=percent min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -3947,7 +3947,7 @@ device phaziteSaturator name="Saturator" kind=effect sidechain=no findByID=no pa
 8 id=bandHigh name="To" unit=hertz min=200 max=20000 default=20000 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 9 id=quality name="Quality" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[2x|4x|8x] choiceIDs=[]
 10 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteAge name="Age" kind=effect sidechain=no findByID=no parameters=20
+device phaziteAge name="Age" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=yes parameters=20
 0 id=medium name="Medium" unit=choice min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[Record|Tape] choiceIDs=[]
 1 id=wobble name="Wobble" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 2 id=wow name="Wow" unit=cents min=0 max=25 default=4 midpoint=6 step=- scale=linear choices=[] choiceIDs=[]
@@ -3968,7 +3968,7 @@ device phaziteAge name="Age" kind=effect sidechain=no findByID=no parameters=20
 17 id=lowCut name="Low Cut" unit=hertz min=20 max=1000 default=30 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 18 id=highCut name="High Cut" unit=hertz min=1000 max=20000 default=14000 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 19 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteDelay name="Delay" kind=effect sidechain=no findByID=no parameters=17
+device phaziteDelay name="Delay" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=17
 0 id=sync name="Sync" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 1 id=note name="Note" unit=choice min=0 max=13 default=6 midpoint=- step=- scale=linear choices=[1/32|1/16T|1/16|1/16D|1/8T|1/8|1/8D|1/4T|1/4|1/4D|1/2T|1/2|1/2D|1 bar] choiceIDs=[]
 2 id=time name="Time" unit=milliseconds min=1 max=2000 default=375 midpoint=250 step=- scale=linear choices=[] choiceIDs=[]
@@ -3986,7 +3986,7 @@ device phaziteDelay name="Delay" kind=effect sidechain=no findByID=no parameters
 14 id=lowCut name="Low Cut" unit=hertz min=20 max=2000 default=100 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 15 id=highCut name="High Cut" unit=hertz min=1000 max=20000 default=8000 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 16 id=mix name="Mix" unit=percent min=0 max=1 default=0.25 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteReverb name="Reverb" kind=effect sidechain=no findByID=no parameters=11
+device phaziteReverb name="Reverb" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=11
 0 id=mode name="Mode" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Room|Plate|Hall] choiceIDs=[]
 1 id=size name="Size" unit=percent min=0 max=1 default=0.5 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 2 id=decay name="Decay" unit=seconds min=0.2 max=20 default=2 midpoint=2 step=- scale=linear choices=[] choiceIDs=[]
@@ -3998,7 +3998,7 @@ device phaziteReverb name="Reverb" kind=effect sidechain=no findByID=no paramete
 8 id=highCutSlope name="High Cut Slope" unit=choice min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[6 dB|12 dB] choiceIDs=[]
 9 id=width name="Width" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 10 id=mix name="Mix" unit=percent min=0 max=1 default=0.25 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteMotion name="Motion" kind=effect sidechain=no findByID=no parameters=19
+device phaziteMotion name="Motion" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=19
 0 id=mode name="Mode" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Chorus|Flanger|Phaser] choiceIDs=[]
 1 id=delay name="Delay" unit=milliseconds min=0.2 max=25 default=3.5 midpoint=4 step=- scale=linear choices=[] choiceIDs=[]
 2 id=frequency name="Frequency" unit=hertz min=50 max=10000 default=800 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
@@ -4018,7 +4018,7 @@ device phaziteMotion name="Motion" kind=effect sidechain=no findByID=no paramete
 16 id=stereo name="Stereo" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 17 id=safeBass name="Safe Bass" unit=hertz min=20 max=1000 default=20 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 18 id=mix name="Mix" unit=percent min=0 max=1 default=0.5 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteVocoder name="Vocoder" kind=effect sidechain=yes findByID=no parameters=14
+device phaziteVocoder name="Vocoder" kind=effect sidechain=yes findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=14
 0 id=carrier name="Carrier" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Buzz|Noise|Voice|Track] choiceIDs=[]
 1 id=pitch name="Pitch" unit=semitones min=-24 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 2 id=bands name="Bands" unit=choice min=0 max=5 default=2 midpoint=- step=- scale=linear choices=[8|12|16|24|32|40] choiceIDs=[]
@@ -4033,7 +4033,7 @@ device phaziteVocoder name="Vocoder" kind=effect sidechain=yes findByID=no param
 11 id=stereo name="Stereo" unit=percent min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 12 id=output name="Output" unit=decibels min=-24 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 13 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device phaziteStereo name="Stereo" kind=effect sidechain=no findByID=no parameters=11
+device phaziteStereo name="Stereo" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=11
 0 id=width name="Width" unit=percent min=0 max=2 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 1 id=spread name="Spread" unit=percent min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 2 id=balance name="Balance" unit=pan min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -4045,7 +4045,7 @@ device phaziteStereo name="Stereo" kind=effect sidechain=no findByID=no paramete
 8 id=invertRight name="Invert Right" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 9 id=dcFilter name="DC Filter" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 10 id=gain name="Gain" unit=decibels min=-36 max=36 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device motionChorus name="Chorus" kind=effect sidechain=no findByID=no parameters=15
+device motionChorus name="Chorus" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=15
 0 id=voices name="Voices" unit=choice min=0 max=7 default=0 midpoint=- step=- scale=linear choices=[1|2|3|4|5|6|7|8] choiceIDs=[]
 1 id=delay name="Delay" unit=milliseconds min=0.2 max=25 default=3.5 midpoint=4 step=- scale=linear choices=[] choiceIDs=[]
 2 id=depth name="Depth" unit=percent min=0 max=1 default=0.5 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -4061,7 +4061,7 @@ device motionChorus name="Chorus" kind=effect sidechain=no findByID=no parameter
 12 id=highCut name="High Cut" unit=hertz min=1000 max=20000 default=20000 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 13 id=safeBass name="Safe Bass" unit=hertz min=20 max=1000 default=20 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 14 id=mix name="Mix" unit=percent min=0 max=1 default=0.5 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device motionFlanger name="Flanger" kind=effect sidechain=no findByID=no parameters=10
+device motionFlanger name="Flanger" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=10
 0 id=delay name="Delay" unit=milliseconds min=0.2 max=25 default=3 midpoint=2 step=- scale=linear choices=[] choiceIDs=[]
 1 id=depth name="Depth" unit=percent min=0 max=1 default=0.7 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 2 id=sync name="Sync" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -4072,7 +4072,7 @@ device motionFlanger name="Flanger" kind=effect sidechain=no findByID=no paramet
 7 id=stereo name="Stereo" unit=percent min=0 max=1 default=0.5 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 8 id=safeBass name="Safe Bass" unit=hertz min=20 max=1000 default=20 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 9 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
-device motionPhaser name="Phaser" kind=effect sidechain=no findByID=no parameters=12
+device motionPhaser name="Phaser" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=12
 0 id=notches name="Notches" unit=choice min=0 max=5 default=1 midpoint=- step=- scale=linear choices=[1|2|3|4|5|6] choiceIDs=[]
 1 id=frequency name="Frequency" unit=hertz min=50 max=10000 default=800 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 2 id=depth name="Depth" unit=percent min=0 max=1 default=0.6 midpoint=- step=- scale=linear choices=[] choiceIDs=[]

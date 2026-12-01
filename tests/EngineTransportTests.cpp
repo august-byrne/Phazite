@@ -131,7 +131,7 @@ struct Holder final : dev::Processor
     void prepare (double, int) override { received.reserve (8192); }
     void reset() override { held = 0; }
 
-    void process (const dev::ProcessContext& block) override
+    dev::Played process (const dev::ProcessContext& block) override
     {
         auto done = 0;
 
@@ -150,6 +150,7 @@ struct Holder final : dev::Processor
         }
 
         fill (block, done, block.numSamples);
+        return dev::restsOnceQuiet;
     }
 
     void fill (const dev::ProcessContext& block, int from, int to) const
@@ -388,7 +389,7 @@ struct LateSounder final : dev::Processor
     void prepare (double sampleRate, int) override { silentFor = (int) sampleRate; }
     void reset() override { held = 0; }
 
-    void process (const dev::ProcessContext& block) override
+    dev::Played process (const dev::ProcessContext& block) override
     {
         // Each note held as often as it was started (a key held live over the same note in the song is two), from the
         // first started after none was held.
@@ -412,6 +413,8 @@ struct LateSounder final : dev::Processor
         for (int i = 0; i < block.numSamples; ++i, ++sinceStart)
             for (int channel = 0; channel < block.numChannels; ++channel)
                 block.channels[channel][i] = held > 0 && sinceStart >= silentFor ? 0.5f : 0.0f;
+
+        return dev::restsOnceQuiet;
     }
 
     int held = 0, sinceStart = 0, silentFor = 48000;
@@ -708,12 +711,10 @@ struct Staller final : dev::Processor
 
     void prepare (double, int) override {}
     void reset() override {}
-    bool sleepsOnSilence() const noexcept override { return false; }
-
-    void process (const dev::ProcessContext&) override
+    dev::Played process (const dev::ProcessContext&) override
     {
         if (! stalls.load())
-            return;
+            return dev::neverRests;
 
         inBlock.store (true);
         stalled.store (true);
@@ -722,6 +723,7 @@ struct Staller final : dev::Processor
             std::this_thread::yield();
 
         inBlock.store (false);
+        return dev::neverRests;
     }
 };
 } // namespace
@@ -787,8 +789,11 @@ struct BlockCounter final : dev::Processor
 
     void prepare (double, int) override {}
     void reset() override {}
-    bool sleepsOnSilence() const noexcept override { return false; }
-    void process (const dev::ProcessContext&) override { blocks.fetch_add (1); }
+    dev::Played process (const dev::ProcessContext&) override
+    {
+        blocks.fetch_add (1);
+        return dev::neverRests;
+    }
 };
 } // namespace
 

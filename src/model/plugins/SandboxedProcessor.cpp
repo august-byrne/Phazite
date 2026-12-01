@@ -108,6 +108,7 @@ SandboxedProcessor::SandboxedProcessor (std::shared_ptr<SandboxedInstance> sandb
     info.typeID = typeID;
     info.name = name;
     info.kind = instance.getDescription().isInstrument ? devices::DeviceKind::instrument : devices::DeviceKind::effect;
+    info.traits = { .takesWholeBlocks = true, .startsEarly = info.kind == devices::DeviceKind::instrument, .playsChannelsApart = true };
 
     // The plug-in's parameters, by their own IDs in their places, then an effect's mix with what came in, which the engine
     // applies (an instrument has none). The names and IDs are made first: the descriptions point into them.
@@ -177,7 +178,7 @@ void SandboxedProcessor::start (const devices::ProcessContext& context)
     handedAt = juce::Time::getHighResolutionTicks();
 }
 
-void SandboxedProcessor::process (const devices::ProcessContext& context)
+devices::Played SandboxedProcessor::process (const devices::ProcessContext& context)
 {
     // Handed over as the block started (start()): only its answer to wait for, for what is left of its deadline.
     if (std::exchange (started, false))
@@ -185,13 +186,15 @@ void SandboxedProcessor::process (const devices::ProcessContext& context)
         if (handed)
             collect (context, handedAt);
 
-        return;
+        return devices::neverRests;
     }
 
     remember (context);
 
     if (handOver (context))
         collect (context, juce::Time::getHighResolutionTicks());
+
+    return devices::neverRests;
 }
 
 void SandboxedProcessor::remember (const devices::ProcessContext& context) noexcept
@@ -665,9 +668,11 @@ LoadingPlugin::LoadingPlugin (bool isInstrument)
     info.kind = isInstrument ? devices::DeviceKind::instrument : devices::DeviceKind::effect;
 }
 
-void LoadingPlugin::process (const devices::ProcessContext& context)
+devices::Played LoadingPlugin::process (const devices::ProcessContext& context)
 {
     for (int channel = 0; channel < context.numChannels; ++channel)
         juce::FloatVectorOperations::clear (context.channels[channel], context.numSamples);
+
+    return devices::neverRests;
 }
 } // namespace phazite

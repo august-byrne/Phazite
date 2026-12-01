@@ -217,7 +217,7 @@ public:
     void prepare (double, int) override {}
     void reset() override { held = 0; }
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         ++blocksPlayed;
         int done = 0;
@@ -230,6 +230,7 @@ public:
         }
 
         fill (context, done, context.numSamples);
+        return dev::restsOnceQuiet;
     }
 
 private:
@@ -311,7 +312,7 @@ public:
     void reset() override { held = 0; }
     double getTailSeconds() const override { return 2.0; }
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         ++blocksPlayed;
 
@@ -320,6 +321,8 @@ public:
 
         for (int channel = 0; channel < context.numChannels; ++channel)
             juce::FloatVectorOperations::fill (context.channels[channel], held > 0 ? 0.5f : 0.0f, context.numSamples);
+
+        return { .tailSeconds = getTailSeconds() };
     }
 
 private:
@@ -373,6 +376,142 @@ TEST_CASE ("Stopped, a runner handed only an all-notes-off, a note's end or a co
     played = counting.blocksPlayed;
     playFor (10);
     CHECK (counting.blocksPlayed == played);
+}
+
+namespace
+{
+// A device that plays silence and says after each block what the test tells it to (devices::Played), with as much latency
+// as it is made with, and counts the blocks it is asked to play: an effect, or an instrument.
+class Saying final : public dev::Processor
+{
+public:
+    static inline const dev::DeviceInfo info { .typeID = "testSaying", .name = "Saying", .kind = dev::DeviceKind::effect };
+    static inline const dev::DeviceInfo instrumentInfo { .typeID = "testSayingInstrument",
+                                                         .name = "Saying Instrument",
+                                                         .kind = dev::DeviceKind::instrument };
+
+    explicit Saying (dev::Played saying, int latencySamples = 0)
+        : says (saying),
+          latency (latencySamples)
+    {
+    }
+
+    dev::Played says;
+    int blocksPlayed = 0;
+
+    void prepare (double, int) override {}
+    void reset() override {}
+    int getLatencySamples() const override { return latency; }
+
+    dev::Played process (const dev::ProcessContext& context) override
+    {
+        ++blocksPlayed;
+
+        for (int channel = 0; channel < context.numChannels; ++channel)
+            juce::FloatVectorOperations::clear (context.channels[channel], context.numSamples);
+
+        return says;
+    }
+
+private:
+    int latency = 0;
+};
+} // namespace
+
+TEST_CASE ("A runner lets a device rest only as its last block said, and wakes it for an event, or the song starting if it said so")
+{
+    using Type = dev::NoteEvent::Type;
+    const auto quarter = (int) std::ceil (rate / 4.0 / blockSize); // the blocks of silence before a device that heard nothing rests
+    juce::AudioBuffer<float> buffer (2, blockSize);
+    engine::DeviceRunner::Block block;
+
+    const auto make = [] (const dev::DeviceInfo& info, dev::Played says, int latency, Saying*& device)
+    {
+        auto made = std::make_unique<Saying> (says, latency);
+        device = made.get();
+        auto runner = std::make_unique<engine::DeviceRunner> (info, std::move (made));
+        runner->prepare (rate, blockSize);
+        return runner;
+    };
+
+    const auto play = [&buffer, &block] (engine::DeviceRunner& runner, int blocks, std::span<dev::NoteEvent> events = {})
+    {
+        for (int b = 0; b < blocks; ++b)
+        {
+            buffer.clear();
+            block.events = b == 0 ? events : std::span<dev::NoteEvent> {};
+            runner.process (buffer, 0, blockSize, block);
+        }
+
+        block.events = {};
+    };
+
+    SUBCASE ("one that says it may never rest works every block of silence, stopped or playing; once it says it may, it rests")
+    {
+        Saying* device = nullptr;
+        const auto runner = make (Saying::info, dev::neverRests, 0, device);
+        play (*runner, 3 * quarter);
+        block.isPlaying = true;
+        play (*runner, 3 * quarter);
+        CHECK (device->blocksPlayed == 6 * quarter);
+
+        // Silent long enough already, it rests after the first block that says it may.
+        device->says = dev::restsOnceQuiet;
+        play (*runner, 3 * quarter);
+        CHECK (device->blocksPlayed == 6 * quarter + 1);
+    }
+
+    SUBCASE ("one that said the song starting wakes it wakes in the song's first block, without a reset; one that didn't sleeps on")
+    {
+        for (const auto wakes : { true, false })
+        {
+            CAPTURE (wakes);
+            Saying* device = nullptr;
+            const auto runner = make (Saying::info, { .wakesAsTheSongPlays = wakes }, 0, device);
+            block.isPlaying = false;
+            play (*runner, 2 * quarter);
+            CHECK (device->blocksPlayed == quarter);
+            block.isPlaying = true;
+            play (*runner, 1);
+            CHECK (device->blocksPlayed == quarter + (wakes ? 1 : 0));
+        }
+    }
+
+    SUBCASE ("an event alone wakes a resting device for its block, from which it waits for the silence again")
+    {
+        Saying* device = nullptr;
+        const auto runner = make (Saying::info, dev::restsOnceQuiet, 0, device);
+        play (*runner, 2 * quarter);
+        REQUIRE (device->blocksPlayed == quarter);
+        std::array<dev::NoteEvent, 1> controller { dev::NoteEvent { Type::controller, 10, 1, 0.5f } };
+        play (*runner, 3 * quarter, controller);
+        CHECK (device->blocksPlayed == 2 * quarter + 1);
+    }
+
+    SUBCASE ("an instrument doesn't rest while its sustain pedal is down after its note has ended, and rests once it is up")
+    {
+        constexpr int sustainPedal = 64;
+        Saying* device = nullptr;
+        const auto runner = make (Saying::instrumentInfo, dev::restsOnceQuiet, 0, device);
+        std::array<dev::NoteEvent, 3> note { dev::NoteEvent { Type::noteOn, 0, 60, 0.8f },
+                                             dev::NoteEvent { Type::controller, 1, sustainPedal, 1.0f },
+                                             dev::NoteEvent { Type::noteOff, 2, 60, 0.0f } };
+        play (*runner, 3 * quarter + 1, note);
+        CHECK (device->blocksPlayed == 3 * quarter + 1);
+
+        std::array<dev::NoteEvent, 1> pedalUp { dev::NoteEvent { Type::controller, 0, sustainPedal, 0.0f } };
+        play (*runner, 3 * quarter, pedalUp);
+        CHECK (device->blocksPlayed == 3 * quarter + 1 + quarter + 1);
+    }
+
+    SUBCASE ("one whose latency is longer than an eighth of a second waits for twice its latency before it rests")
+    {
+        const auto latency = (int) (0.2 * rate); // twice is 19,200 samples, longer than a quarter of a second's 12,000
+        Saying* device = nullptr;
+        const auto runner = make (Saying::info, dev::restsOnceQuiet, latency, device);
+        play (*runner, 4 * quarter);
+        CHECK (device->blocksPlayed == (2 * latency + blockSize - 1) / blockSize);
+    }
 }
 
 //==============================================================================
@@ -613,7 +752,7 @@ TEST_CASE ("Runners sleep once what comes in and what they play have been silent
 
 TEST_CASE ("A runner wakes a sleeping device that asks for it when its values change, not for the same values; others sleep on")
 {
-    // A device that a change of its values alone can make sound (devices::Processor::wakesWhenValuesChange(): the Filter
+    // A device that a change of its values alone can make sound (devices::Played::wakesWhenValuesChange: the Filter
     // switched to Driven) was left asleep, deaf to its lanes (known bug 203 until 2026-11-18).
     for (const auto asks : { true, false })
     {
@@ -1399,7 +1538,7 @@ public:
     void reset() override { numDue = 0; }
     int getLatencySamples() const override { return latency; }
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         for (const auto& event : context.events)
             if (event.type == dev::NoteEvent::Type::noteOn && numDue < (int) due.size())
@@ -1419,6 +1558,8 @@ public:
                 due[(size_t) i++] -= context.numSamples;
             }
         }
+
+        return dev::restsOnceQuiet;
     }
 
 private:
@@ -1435,9 +1576,8 @@ public:
 
     void prepare (double, int) override {}
     void reset() override { ringing = false; }
-    bool sleepsOnSilence() const noexcept override { return false; }
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         for (int i = 0; i < context.numSamples; ++i)
         {
@@ -1446,6 +1586,8 @@ public:
             for (int channel = 0; channel < context.numChannels; ++channel)
                 context.channels[channel][i] = ringing ? 0.25f : 0.0f;
         }
+
+        return dev::neverRests;
     }
 
 private:
@@ -1465,7 +1607,7 @@ public:
     void prepare (double, int) override {}
     void reset() override {}
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         for (auto event : context.events)
         {
@@ -1474,6 +1616,7 @@ public:
         }
 
         done += context.numSamples;
+        return dev::restsOnceQuiet;
     }
 
 private:
@@ -1872,21 +2015,24 @@ namespace
 class LongestBlock final : public dev::Processor
 {
 public:
-    static inline const dev::DeviceInfo info { .typeID = "testLongestBlock", .name = "Longest Block", .kind = dev::DeviceKind::instrument };
+    static inline const dev::DeviceInfo info { .typeID = "testLongestBlock",
+                                               .name = "Longest Block",
+                                               .kind = dev::DeviceKind::instrument,
+                                               .traits = { .takesWholeBlocks = true } };
 
     int longest = 0;
 
     void prepare (double, int) override {}
     void reset() override {}
-    bool sleepsOnSilence() const noexcept override { return false; }
-    bool takesWholeBlocks() const noexcept override { return true; }
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         longest = std::max (longest, context.numSamples);
 
         for (int channel = 0; channel < context.numChannels; ++channel)
             juce::FloatVectorOperations::fill (context.channels[channel], 0.5f, context.numSamples);
+
+        return dev::neverRests;
     }
 };
 } // namespace
@@ -2483,13 +2629,14 @@ struct NoteStarts final : dev::Processor
     void prepare (double, int) override { starts.reserve (64); }
     void reset() override {}
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         for (const auto& event : context.events)
             if (event.type == dev::NoteEvent::Type::noteOn)
                 starts.push_back ({ event.number, blocks, event.sample });
 
         ++blocks;
+        return dev::restsOnceQuiet;
     }
 
     std::vector<Start> starts;
@@ -3356,16 +3503,18 @@ class WholeBlocks final : public dev::Processor
 public:
     static inline const dev::ParameterInfo parameters[] = { { .id = "a", .name = "A", .defaultValue = 0.5f },
                                                             { .id = "b", .name = "B", .defaultValue = 0.5f } };
-    static inline const dev::DeviceInfo info { .typeID = "testWholeBlocks", .name = "Whole Blocks", .parameters = parameters };
+    static inline const dev::DeviceInfo info { .typeID = "testWholeBlocks",
+                                               .name = "Whole Blocks",
+                                               .parameters = parameters,
+                                               .traits = { .takesWholeBlocks = true } };
 
     std::vector<dev::ParameterChange> changes;
     int calls = 0;
 
     void prepare (double, int) override { changes.reserve (4096); }
     void reset() override {}
-    bool takesWholeBlocks() const noexcept override { return true; }
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         ++calls;
 
@@ -3373,6 +3522,7 @@ public:
             changes.push_back ({ change.parameter, (int) played + change.sample, change.value });
 
         played += context.numSamples;
+        return dev::restsOnceQuiet;
     }
 
 private:
@@ -3441,11 +3591,18 @@ namespace
 class EarlyLevel final : public dev::Processor
 {
 public:
-    static inline const dev::DeviceInfo info { .typeID = "testEarlyLevel", .name = "Early Level", .kind = dev::DeviceKind::instrument };
+    // As handed its blocks early, and not.
+    static inline const dev::DeviceInfo earlyInfo { .typeID = "testEarlyLevel",
+                                                    .name = "Early Level",
+                                                    .kind = dev::DeviceKind::instrument,
+                                                    .traits = { .takesWholeBlocks = true, .startsEarly = true } };
+    static inline const dev::DeviceInfo lateInfo { .typeID = "testLateLevel",
+                                                   .name = "Late Level",
+                                                   .kind = dev::DeviceKind::instrument,
+                                                   .traits = { .takesWholeBlocks = true } };
 
-    EarlyLevel (bool handedEarly, float playedLevel, int trackNumber, std::vector<std::string>* calls)
-        : early (handedEarly),
-          level (playedLevel),
+    EarlyLevel (float playedLevel, int trackNumber, std::vector<std::string>* calls)
+        : level (playedLevel),
           track (trackNumber),
           log (calls)
     {
@@ -3453,8 +3610,6 @@ public:
 
     void prepare (double, int maximumBlockSize) override { played.setSize (2, maximumBlockSize); }
     void reset() override { held = 0; }
-    bool takesWholeBlocks() const noexcept override { return true; }
-    bool startsEarly() const noexcept override { return early; }
 
     void start (const dev::ProcessContext& context) override
     {
@@ -3463,7 +3618,7 @@ public:
         started = true;
     }
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         note ("process");
 
@@ -3472,10 +3627,11 @@ public:
 
         for (int channel = 0; channel < context.numChannels; ++channel)
             juce::FloatVectorOperations::copy (context.channels[channel], played.getReadPointer (channel), context.numSamples);
+
+        return dev::restsOnceQuiet;
     }
 
 private:
-    const bool early;
     const float level;
     const int track;
     std::vector<std::string>* log;
@@ -3521,8 +3677,8 @@ TEST_CASE ("Instruments handed their blocks early get each before the tracks pla
         plan->metronome = false;
 
         for (int track = 1; track <= 3; ++track)
-            plan->strips.push_back (makeTrack (track, EarlyLevel::info,
-                                               std::make_unique<EarlyLevel> (early, 0.1f * (float) track, track, log),
+            plan->strips.push_back (makeTrack (track, early ? EarlyLevel::earlyInfo : EarlyLevel::lateInfo,
+                                               std::make_unique<EarlyLevel> (0.1f * (float) track, track, log),
                                                { { 0.5, 1.5, 60, 0.8f }, { 1.0 + 0.25 * track, 2.5, 64, 0.8f } }, blockSize));
 
         plan->strips.push_back (makeMaster (*plan, blockSize));
@@ -3841,7 +3997,7 @@ public:
     void prepare (double, int) override {}
     void reset() override {}
 
-    void process (const dev::ProcessContext& context) override
+    dev::Played process (const dev::ProcessContext& context) override
     {
         size_t next = 0;
 
@@ -3863,6 +4019,8 @@ public:
             for (int channel = 0; channel < context.numChannels; ++channel)
                 context.channels[channel][i] = sample;
         }
+
+        return dev::restsOnceQuiet;
     }
 
 private:

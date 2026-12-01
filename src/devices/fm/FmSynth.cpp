@@ -975,13 +975,13 @@ void FmSynth::render (float* left, float* right, int numSamples, std::span<const
     }
 }
 
-void FmSynth::process (const ProcessContext& block)
+Played FmSynth::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     const auto& values = block.parameters;
 
     if (block.numChannels == 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     songPlaying = block.isPlaying;
 
@@ -1047,6 +1047,7 @@ void FmSynth::process (const ProcessContext& block)
     shown.cutoff.set (newest != nullptr && newest->filterIsSet && isOn (values, filterOn) ? (float) newest->filterSettings.frequency
                                                                                           : 0.0f);
     shown.lfoPhase.set (lfo.getPhase());
+    return { .tailSeconds = getTailSeconds() };
 }
 
 void FmSynth::draw (std::span<const float> values, std::span<const float, numOperators> envelopeLevels, Drawing& drawing)

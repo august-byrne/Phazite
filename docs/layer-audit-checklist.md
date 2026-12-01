@@ -214,13 +214,13 @@ The contract is right: a device is only sound code, and the engine's wrapper doe
 
     Where: `findVoice()` and `stealVoice()` in `Synth.cpp` (lines 1078 and 1105), `FmSynth.cpp` (536 and 564) and `Sampler.cpp` (456 and 483), with a variant in `DrumSampler.cpp` (line 491); the comments say "as the Synth's does". Why: the next instrument (the multisampler, roadmap 4.10) would copy it a fifth time. Done when: a `VoicePool<Voice>` in `core/` owns finding, stealing and fading a taken voice, and the four instruments' golden renders are unchanged.
 
-- [ ] **M.** A device's fixed traits are fields of its description.
+- [x] **M.** A device's fixed traits are fields of its description.
 
     Where: `src/devices/core/Processor.h` lines 164 to 194: `wakesWhenValuesChange`, `playsWithTheSong`, `takesWholeBlocks`, `startsEarly`, `playsChannelsApart`, `overridesMix` are virtual functions that each return a constant, most for one device. Why: a constant belongs in `DeviceInfo`, where the engine can read it without a call and a test can list it. Done when: those that never vary are fields, and only what depends on state stays virtual.
 
-- [ ] **L.** A device says after each block whether it may sleep.
+- [x] **L.** A device says after each block whether it may sleep.
 
-    Where: `engine::DeviceRunner` asks five separate questions to decide (`getTailSeconds`, `isWaitingToPlay`, `wakesWhenValuesChange`, `wakesFor`, `playsWithTheSong`; `DeviceRunner.h` near lines 233 to 257), with special cases from known bugs 37 and 203. Why: one status returned from `process()` (keep going, may sleep, sleep once quiet, tail of so long), as CLAP does it, is one rule instead of five. Done when: the runner decides from that status alone and the conformance suite's sleep rules pass. It changes the contract between two folders, so do it before the next device is added, not after.
+    Where: `engine::DeviceRunner` asks five separate questions to decide (`getTailSeconds`, `isWaitingToPlay`, `wakesWhenValuesChange`, `wakesFor`, `playsWithTheSong`; `DeviceRunner.h` near lines 233 to 257), with special cases from known bugs 37 and 203. Why: one status returned from `process()` (keep going, may sleep, sleep once quiet, tail of so long), as CLAP does it, is one rule instead of five. Done when: the runner decides from that status alone and the conformance suite's sleep rules pass. It changes the contract between two folders, so do it before the next device is added, not after. Done (2026-12-01): `process()` returns what the device says of resting (`devices::Played`: whether it may once quiet, its tail, and whether a change of its values or the song starting wakes it), and the runner falls asleep by that alone. Two questions stay, asked of a device that isn't being played and so can say nothing: `wakesFor()` (would it sound for these values) and `isWaitingToPlay()` (a pad its editor played); and `getTailSeconds()` stays for a render's length.
 
 - [ ] **L.** The longest functions split into named steps.
 

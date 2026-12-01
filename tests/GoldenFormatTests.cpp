@@ -5,8 +5,9 @@
 // names their choices are saved by (devices.json); and test vectors: a small song's pieces in a pack (song.pack) and what
 // they hold, as tools/read-versions.pl lists them (song.txt), which CI checks that reader against; and the control
 // channel's messages between Phazite and a helper (control-messages.txt), which change only with protocolVersion. And,
-// for Phazite's own code rather than another tool, every field of every description of its devices, of Motion's engines
-// and of its modulators (tests/golden/devices/descriptions.txt), so that a change to a parameter table shows.
+// for Phazite's own code rather than another tool, every field of every description of its devices (its traits too:
+// devices::DeviceTraits), of Motion's engines and of its modulators (tests/golden/devices/descriptions.txt), so that a change
+// to a parameter table or a trait shows.
 #include "ControlMessages.h"
 #include "GoldenFiles.h"
 #include "TestClips.h"
@@ -205,10 +206,13 @@ std::string describeEverything()
 
     for (const auto* info : infos)
     {
+        const auto& traits = info->traits;
         described += "device " + std::string (info->typeID) + " name=\"" + std::string (info->name)
                      + "\" kind=" + (info->kind == DeviceKind::instrument ? "instrument" : "effect")
                      + " sidechain=" + (info->hasSidechain ? "yes" : "no") + " findByID=" + (info->findByID != nullptr ? "yes" : "no")
-                     + " parameters=" + std::to_string (info->parameters.size()) + "\n";
+                     + " takesWholeBlocks=" + (traits.takesWholeBlocks ? "yes" : "no") + " startsEarly="
+                     + (traits.startsEarly ? "yes" : "no") + " playsChannelsApart=" + (traits.playsChannelsApart ? "yes" : "no")
+                     + " delaysDry=" + (traits.delaysDry ? "yes" : "no") + " parameters=" + std::to_string (info->parameters.size()) + "\n";
         described += describeParameters (info->parameters, info->findByID);
     }
 

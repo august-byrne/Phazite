@@ -232,7 +232,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo Age::info { .typeID = typeID, .name = "Age", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Age::info { .typeID = typeID,
+                             .name = "Age",
+                             .kind = DeviceKind::effect,
+                             .parameters = parameters,
+                             .traits = { .delaysDry = true } }; // its copy for the mix takes the sound's linear way
 
 Age::Medium Age::getMedium (std::span<const float> values) noexcept
 {
@@ -535,7 +539,14 @@ void Age::rest (int numSamples) noexcept
     }
 }
 
-void Age::process (const ProcessContext& block)
+Played Age::sayWhatItPlayed (const ProcessContext& block) const noexcept
+{
+    return { .rest = block.isPlaying ? Played::Rest::never : Played::Rest::onceQuiet,
+             .wakesAsTheSongPlays = true,
+             .tailSeconds = getTailSeconds() };
+}
+
+Played Age::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -543,7 +554,7 @@ void Age::process (const ProcessContext& block)
     const auto numChannels = std::min (block.numChannels, 2);
 
     if (numChannels <= 0 || block.numSamples <= 0)
-        return;
+        return sayWhatItPlayed (block);
 
     // Where each part is going: the medium, and each part on or off.
     const auto targetMedium = getMedium (values);
@@ -640,7 +651,7 @@ void Age::process (const ProcessContext& block)
         turn.set (getTurnNow());
         pitchNow.set (wowShape == Medium::record ? getWowCents (wowNow.value, turn.get()) : 0.0f);
         wear.getDip().set (0.0f);
-        return;
+        return sayWhatItPlayed (block);
     }
 
     rested = false;
@@ -1026,5 +1037,6 @@ void Age::process (const ProcessContext& block)
     turn.set (getTurnNow());
     pitchNow.set (lastPitch);
     wear.getDip().set (deepestDip / TapeWear::deepestDip);
+    return sayWhatItPlayed (block);
 }
 } // namespace phazite::devices

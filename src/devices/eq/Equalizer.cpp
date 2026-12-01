@@ -613,7 +613,7 @@ void Equalizer::play (Band& band, int numChannels, float* const* channels, int l
     band.fadeLeft = std::max (0, band.fadeLeft - length);
 }
 
-void Equalizer::process (const ProcessContext& block)
+Played Equalizer::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     silenceWhatIsNotSound (block);
@@ -734,5 +734,7 @@ void Equalizer::process (const ProcessContext& block)
 
     if (numChannels > 0)
         outputTap.push (block.channels[0], block.channels[numChannels - 1], block.numSamples);
+
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

@@ -16,7 +16,8 @@
 //   runner's sleep leans on, which waits for no tail from a device that has heard nothing since it was reset or prepared).
 // - Tail: once what a device is given has stopped and it has been silent for as long as the tail it reports
 //   (Processor::getTailSeconds(); no shorter than its runner waits before it lets it sleep), it stays silent: what the
-//   runner's sleep and the end of an export rely on (model/playback/OfflineRender.cpp).
+//   runner's sleep and the end of an export rely on (model/playback/OfflineRender.cpp); and the tail it says after a block
+//   (devices::Played, which its runner waits for) is the tail it reports (which an export waits for).
 // - Latency: an effect's sound comes out as late as it says (Processor::getLatencySamples()), measured by cross-correlation.
 // - Mix: an effect with a mix (DeviceInfo.h, mixParameterID), at 0 %, passes what comes in, as late as its latency.
 // - Blocks: what a device plays doesn't depend on how the samples are cut into blocks, with its values still; nor, with every
@@ -148,7 +149,7 @@ constexpr Exception exceptions[] = {
     { "phaziteVocoder", Rule::latency, anything,
       "What comes out is its carrier, a buzz at first, shaped by what came in, not what came in." },
     { "phaziteSaturator", Rule::mix, -45.0,
-      "It delays its copy for the mix itself, through the half-band filters its sound goes through (Processor::delaysDry()), so "
+      "It delays its copy for the mix itself, through the half-band filters its sound goes through (DeviceTraits::delaysDry), so "
       "that the two meet in phase at any mix: 6.02 samples rather than the 6 it can report." },
     { "phaziteAge", Rule::mix, -5.0,
       "Its copy for the mix takes the sound's linear way at every mix, so that the two meet in phase: the oversampling's half-band "
@@ -640,8 +641,13 @@ void checkTail (const devices::DeviceInfo& info, double rate, Findings& findings
     play (device, material, usualBlock);
 
     // As long a silence as its runner waits for before it lets it sleep (engine/nodes/DeviceRunner.cpp), and the end of an
-    // export before it stops: its tail, as it says it now.
+    // export before it stops: its tail, as it says it now. The two are one answer: the tail it said after its last block,
+    // which its runner waits for (devices::Played), is the tail it reports, which an export waits for.
     const auto tailSeconds = device.getTailSeconds();
+
+    if (const auto said = device.getRunner().getPlayed().tailSeconds; ! juce::exactlyEqual (said, tailSeconds))
+        findings.fail ("the tail it said after its last block, " + juce::String (said, 3) + " s, isn't the tail it reports, "
+                       + juce::String (tailSeconds, 3) + " s" + at (rate));
     const auto hold = std::max ({ (int) std::ceil (tailSeconds * rate), (int) (0.25 * rate), 2 * device.getLatencySamples() });
     auto rest = probe::makeSilence (hold + (int) (0.5 * rate), getNumChannels (info));
     device.play (rest, usualBlock);

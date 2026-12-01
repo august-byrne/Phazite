@@ -588,13 +588,13 @@ void DrumSampler::render (float* left, float* right, int numSamples, std::span<c
     }
 }
 
-void DrumSampler::process (const ProcessContext& block)
+Played DrumSampler::process (const ProcessContext& block)
 {
     const juce::ScopedNoDenormals noDenormals;
     const auto& values = block.parameters;
 
     if (block.numChannels == 0)
-        return;
+        return { .tailSeconds = getTailSeconds() };
 
     // The sounds given since the last block, if any were: each layer plays its own from now.
     if (anyPending.exchange (false))
@@ -702,5 +702,7 @@ void DrumSampler::process (const ProcessContext& block)
 
     if (clear)
         clearBlocks.fetch_add (1);
+
+    return { .tailSeconds = getTailSeconds() };
 }
 } // namespace phazite::devices

@@ -84,7 +84,10 @@ built on the message thread and handed to the audio thread whole (`src/engine/co
 plan to the next, such as a reverb's tail or a fader, is kept by the song's IDs, so that a new plan doesn't reset it.
 The engine (`src/engine/core/Engine.h`) plays each block from the audio device's callback, with worker threads for the
 tracks' strips, and plays each device through a `DeviceRunner` (`src/engine/nodes/DeviceRunner.h`), which hands it the
-audio, the notes and its parameters' values. Phazite's own devices run there as their DSP from `src/devices/`. A
+audio, the notes and its parameters' values; the device answers each block with whether it may rest
+(`devices::Played`), and reads nothing of the engine. What never changes for a kind of device (that it takes its blocks
+whole, as a plug-in does) is a field of its description (`devices::DeviceInfo`), which the runner and the engine read.
+Phazite's own devices run there as their DSP from `src/devices/`. A
 plug-in runs in a helper process: its runner hands each block whole through the plug-in's channel in shared memory
 (`src/sandbox/core/BlockChannel.h`), one round trip with a deadline, and the helper (`src/host/core/Instance.h`) plays
 it on a thread of its own and answers in the same place, so that a plug-in that hangs makes only its own blocks late.

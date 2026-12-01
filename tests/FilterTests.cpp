@@ -1445,7 +1445,7 @@ TEST_CASE ("After a sleep, the filter Clean plays as one that never slept; Drive
 
     // Clean, its Resonance at 100 %, silence all along, its Character's lane switching it to Driven two seconds in (inside a
     // block: the lane lines up with the sound, which comes as late as the filter's latency): live, it has long been asleep
-    // there, and wakes for the block its values change in (devices::Processor::wakesWhenValuesChange(); known bug 203 until
+    // there, and wakes for the block its values change in (devices::Played::wakesWhenValuesChange; known bug 203 until
     // 2026-11-18: it slept on in silence). Live plays what the render plays, and both sing.
     {
         const auto silence = probe::makeSilence (48000 * 6);
