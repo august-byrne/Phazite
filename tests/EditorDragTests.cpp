@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The editors' drags while the song changes under them, and what ends them: between a press and its release, Ctrl+Z and a
-// command's key (which run nothing then: ui/input/KeyDispatcher.h), the item dragged deleted through the model, and another
-// project opened; Escape, which takes a drag back in every editor (TimelineEditor::keyPressed()); and the copies of a Ctrl+drag
-// that comes back to its start. Each ends with the song as the model says, every undo step exact (UndoCheck.h). And the
-// wheel, turned by the parts of a notch a trackpad sends, over each place it acts; and automation and tempo points off the
-// grid, which keep their offset from it as they are dragged.
+// command's key (which run nothing then: ui/input/InputGate.h), the item dragged deleted through the model, another project
+// opened, and the window's hold beginning; Escape, which takes a drag back in every editor (TimelineEditor::keyPressed()); and
+// the copies of a Ctrl+drag that comes back to its start. Each ends with the song as the model says, every undo step exact
+// (UndoCheck.h). And the wheel, turned by the parts of a notch a trackpad sends, over each place it acts; and automation and
+// tempo points off the grid, which keep their offset from it as they are dragged.
 #include "AppScreen.h"
 #include "EditorScreens.h"
 #include "EnginePlayback.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
+#include "app/InputHold.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/chords/ChordModel.h"
@@ -223,6 +224,58 @@ TEST_CASE ("While a clip is dragged, Ctrl+Z, Redo and Delete run nothing, and th
     screen.window.releaseKeys();
     CHECK (screen.get (clip).range.getStart().inBeats() == doctest::Approx (2.0));
     undo.walkBackAndForth();
+}
+
+TEST_CASE ("A hold that begins in the middle of a clip's drag: the clip stays where the drag had it, one undo step, and the rest of "
+           "the drag moves nothing")
+{
+    // The window's hold is a modal component (app/InputHold.h): the drag's events go nowhere from then on, its release ends it,
+    // and what it moved stays as it was as the hold began, its step the drag's alone.
+    PlaylistScreen screen;
+    const auto clip = screen.addMidiClip (0, 0.0, 2.0);
+    phazite::test::dispatchPendingMessages();
+    screen.getSong().getHistory().clear();
+    phazite::InputHold hold;
+    hold.setWindow (&screen.playlist, nullptr, [] (const juce::KeyPress&) { return true; });
+    screen.context.setInputHolder (&hold);
+    const juce::ScopeGuard noHold { [&]
+                                    {
+                                        screen.context.setInputHolder (nullptr);
+                                        hold.setWindow (nullptr, nullptr, nullptr);
+                                    } };
+    Mouse mouse (*screen.lanes);
+
+    // Dragged two beats on, then held (a wait for work, as an import's or a read of the versions'), dragged on and let go.
+    mouse.press (screen.lower (1.0, 0));
+    mouse.dragTo (screen.lower (2.0, 0));
+    mouse.dragTo (screen.lower (3.0, 0));
+    REQUIRE (screen.get (clip).range.getStart().inBeats() == doctest::Approx (2.0));
+    auto work = screen.context.holdForWork ("Waiting", [] (const juce::String&) {});
+    REQUIRE (phazite::InputHold::isHold (juce::Component::getCurrentlyModalComponent()));
+    mouse.dragTo (screen.lower (5.0, 0));
+    mouse.dragTo (screen.lower (6.0, 0));
+    CHECK (screen.get (clip).range.getStart().inBeats() == doctest::Approx (2.0));
+    mouse.release();
+    mouse.pause();
+    CHECK (screen.get (clip).range.getStart().inBeats() == doctest::Approx (2.0));
+    CHECK (screen.describeUndo() == "Undo Move Clip");
+
+    // Let go: nothing more, and Undo takes the drag back whole.
+    work = nullptr;
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.get (clip).range.getStart().inBeats() == doctest::Approx (2.0));
+    phazite::undo (screen.getSong());
+    CHECK (screen.get (clip).range.getStart().inBeats() == doctest::Approx (0.0));
+    CHECK (screen.describeUndo() == "Undo");
+
+    // And the window takes a drag again, once the playlist has heard of the Undo (at the next turn of the message loop).
+    phazite::test::dispatchPendingMessages();
+    mouse.press (screen.lower (1.0, 0));
+    mouse.dragTo (screen.lower (1.5, 0));
+    mouse.dragTo (screen.lower (2.0, 0));
+    mouse.release();
+    mouse.pause();
+    CHECK (screen.get (clip).range.getStart().inBeats() == doctest::Approx (1.0));
 }
 
 TEST_CASE ("While a note, an automation point, a tempo change, a velocity or an audio clip's edge is dragged, Ctrl+Z, Redo and "
@@ -1473,7 +1526,7 @@ TEST_CASE ("While the mouse drags in the playlist or the piano roll, no command 
     // The app's window, with every command it registers, as AppShellTests.cpp's catalogue lists them, and its keys on it, as
     // the main window's are (ui/input/WindowKeys.h). Each command in turn gets a key of its own, which is pressed in the
     // middle of a drag: whatever it is, the song, its undo history and the project's files are as they were. A command that
-    // could change them waits for the mouse to go up (ui/input/KeyDispatcher.h): Capture and Consolidate, which begin undo
+    // could change them waits for the mouse to go up (ui/input/InputGate.h): Capture and Consolidate, which begin undo
     // steps of their own, joined the drag's step, which Escape then took back with them (2026-11-14).
     phazite::test::AppScreen screen;
     screen.session.openAtStartup();

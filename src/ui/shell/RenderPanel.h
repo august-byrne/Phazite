@@ -26,8 +26,8 @@ public:
     void cancel();
     void goOn();
 
-    // While it shows a hold (ProgressItem::isHold()), what runs the keys that run while a mouse button is down: the window's
-    // (KeyDispatcher::keyPressedWhileHeld()).
+    // While it shows a hold (ProgressItem::isHold()), what runs its keys: the window's (KeyDispatcher::keyPressed()), which
+    // runs what the window's gate allows while the hold holds (ui/input/InputGate.h).
     std::function<bool (const juce::KeyPress&)> onHeldKey;
     std::function<void (bool isKeyDown)> onHeldKeyState; // and the keys' going down and up, so that a key let go is pressed again
     juce::TextButton& getGoOnButton() noexcept { return goOnButton; }

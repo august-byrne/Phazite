@@ -882,7 +882,7 @@ TEST_CASE ("The window's hold takes the keys but not from a field being typed in
     phazite::test::TestWindow window (content, 200, 100);
     phazite::InputHold hold;
     juce::Array<juce::KeyPress> passed; // the keys the hold let through
-    hold.setWindow (&content,
+    hold.setWindow (&content, nullptr,
                     [&passed] (const juce::KeyPress& key)
                     {
                         passed.add (key);

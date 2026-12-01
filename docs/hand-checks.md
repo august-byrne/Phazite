@@ -388,6 +388,23 @@ Each icon is drawn by its design frame, its lines one weight at every size ([des
 | IC2 | The arrow on the grid's button in an editor's tools; a clip's tags (the link on an alias, the metronome on a clip that follows the tempo) | The arrow is easy to see, and the tags' marks read, their lines not run together | |
 | IC3 | The window's own buttons (Minimise, Maximise or Restore, Close) and the cross on a set filter chip in the browser | Each glyph is as big as it was, and as heavy as the others | |
 
+## What the layer audit's pieces changed (2026-12-01)
+
+Changes under the window that are meant to show nowhere, but for these ([layer-audit-checklist.md](layer-audit-checklist.md)).
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| LA1 | With a plug-in's window open and focused, open the settings (Ctrl+,), click the plug-in's window and press Space, then a letter of the computer keyboard | The song doesn't start and no note plays while the settings show; once they close, both work again | |
+| LA2 | Save a project while a slow plug-in's state is still awaited, with the settings open and the focus on a group in their list; press Space during the wait, then Esc | The song doesn't start; Esc stops the wait; the settings stay open | |
+| LA3 | During a wait (an import of a long sound, or a save that waits on a plug-in), press Ctrl+, | The settings don't open; after the wait they do | |
+| LA4 | Load a plug-in, then end its helper from the Task Manager (`PhaziteHost.exe`) | Phazite says at once that the plug-in stopped, and the song plays on without it; Reload brings it back | |
+| LA5 | Start two exports of the same range one after the other, so that the second waits; cancel the first | The second starts in the same window; neither is taken for the other | |
+| LA6 | Open a project with audio clips, some stretched, one reversed, one along a tempo ramp; zoom and scroll the playlist, and open a clip in the audio clip editor | The waveforms look as they did and fill in as the files are read | |
+| LA7 | Type a value into a plug-in's parameter in the inspector and press Enter while the plug-in is slow to answer | After a second a window says it waits for the plug-in to read the value; the value then shows | |
+| LA8 | With a few thousand sounds in the library, close and start Phazite, and type into the browser's search at once | Results come at once, before "Still looking through your sounds..." goes; their order doesn't jump when it does | |
+| LA9 | Save a preset from a device's menu, then type its name into the browser's search | It is found at once, with its device and tags | |
+| LA10 | Phazite Sounds on Windows: remove the pack and download it again; then have Phazite look for a newer version (the settings, Updates) | The download shows its progress and installs; the check answers as before | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).
@@ -406,7 +423,7 @@ Needs a Linux desktop (Ubuntu 24.04 is what CI builds on). The app has never bee
 | L1 | Build `linux-release` and start the app | A window opens, in Inter, with menus and popups in the right place | |
 | L2 | Choose an audio output and play an example song | Sound, without dropouts | |
 | L3 | Scan for plug-ins and load a Linux VST3 | It plays in its helper process, and its window shows inside Phazite's | |
-| L4 | Help > Phazite Sounds: download the pack | The download works over HTTPS and the sounds show in the browser | |
+| L4 | Help > Phazite Sounds: download the pack | A Linux build can't download over HTTPS yet ([building.md](building.md)): the button opens the release's page in a browser; a pack unzipped by hand shows in the browser | |
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH. VST is a registered trademark of Steinberg Media
 Technologies GmbH.

@@ -17,6 +17,7 @@
 #include "ui/browser/Browser.h"
 #include "ui/components/ViewTitle.h"
 #include "ui/input/CommandBridge.h"
+#include "ui/input/InputGate.h"
 #include "ui/input/KeyDispatcher.h"
 #include "ui/input/KeyboardLayout.h"
 #include "ui/input/Keymap.h"
@@ -1069,12 +1070,31 @@ TEST_CASE ("While the window holds its input, a key runs only what runs while a 
     keymap.keys["transport.playStop"] = { "spacebar" };
     keymap.keys["edit.delete"] = { "delete" };
     bridge.setKeymap (keymap);
-    phazite::ui::KeyDispatcher dispatcher { bridge, phazite::ui::getUsLayout() };
+    phazite::ui::InputGate gate;
+    phazite::ui::KeyDispatcher dispatcher { bridge, phazite::ui::getUsLayout(), &gate };
 
-    CHECK (dispatcher.keyPressedWhileHeld (juce::KeyPress (juce::KeyPress::spaceKey)));
-    CHECK_FALSE (dispatcher.keyPressedWhileHeld (juce::KeyPress (juce::KeyPress::deleteKey))); // not run: the hold uses it up
+    gate.setHolding (true);
+    CHECK (dispatcher.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey), nullptr));
+    dispatcher.releaseHeldKeys();
+    CHECK (dispatcher.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey), nullptr)); // not run: the hold uses it up
+    dispatcher.releaseHeldKeys();
     CHECK (played == 1);
     CHECK (deleted == 0);
+
+    // With the settings' card over the window too, only what both let through: neither (known bug 217: Space played).
+    gate.setCardShowing (true);
+    CHECK (dispatcher.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey), nullptr));
+    dispatcher.releaseHeldKeys();
+    CHECK (played == 1);
+
+    // Free again: both run.
+    gate.setCardShowing (false);
+    gate.setHolding (false);
+    CHECK (dispatcher.keyPressed (juce::KeyPress (juce::KeyPress::spaceKey), nullptr));
+    CHECK (dispatcher.keyPressed (juce::KeyPress (juce::KeyPress::deleteKey), nullptr));
+    dispatcher.releaseHeldKeys();
+    CHECK (played == 2);
+    CHECK (deleted == 1);
 
     // A hold's progress window: Escape is its Cancel, and the other keys go to what runs them while it holds.
     struct Hold final : phazite::ProgressItem

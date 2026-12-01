@@ -6,9 +6,11 @@
 
 namespace phazite::ui
 {
-ComputerKeyboard::ComputerKeyboard (std::function<void (const juce::MidiMessage&)> send, const KeyboardLayout& keyboardLayout)
+ComputerKeyboard::ComputerKeyboard (std::function<void (const juce::MidiMessage&)> send, const KeyboardLayout& keyboardLayout,
+                                    const InputGate* inputGate)
     : sendMessage (std::move (send)),
-      layout (keyboardLayout)
+      layout (keyboardLayout),
+      gate (inputGate)
 {
     static_assert (std::string_view (noteKeys).size() == numNoteKeys);
     heldNotes.fill (-1);
@@ -188,9 +190,10 @@ bool ComputerKeyboard::keyStateChanged (bool keyWentDown, juce::Component*)
     // A text field takes the keys that go down into it, but lets those that come up pass on to the window, here
     // (juce::TextEditor::keyStateChanged()): a letter typed before the last one was let go, as quick typing does, is
     // down as that one comes up, and played its note. So keys start notes only as they go down, and never while a text
-    // field has the keys.
+    // field has the keys, nor while the window's gate keeps notes (a card over the window, the window's hold): keys that
+    // went down then went somewhere else, and play nothing while they stay down.
     return update ([this] (char place) { return layout.isDown (place); }, juce::ModifierKeys::getCurrentModifiersRealtime(),
-                   keyWentDown && ! isTyping());
+                   keyWentDown && ! isTyping() && (gate == nullptr || gate->allowsNotes()));
 }
 
 bool ComputerKeyboard::isShortcut (juce::ModifierKeys modifiers)

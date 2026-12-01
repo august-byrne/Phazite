@@ -42,11 +42,12 @@ class AppShell : public juce::Component,
 public:
     // The commands, as menus and keys see them, the open project and the services (settings, Phazite Sounds, the library
     // and the previewer: app/AppServices.h) are the app's, and outlive this. Detached panels' windows take keys as the main
-    // window does (ui/input/WindowKeys.h): the computer keyboard first, then the dispatcher's shortcuts. The views show the
-    // project the context has open, and none while it has none; the playlist and the audio clip editor show audio clips'
-    // waveforms made by a maker (the window's: ui/playlist/ClipWaveform.h), which outlives this, and none without one.
-    AppShell (EngineContext&, CommandBridge&, KeyDispatcher&, ComputerKeyboard&, ProjectContext&, Settings&, SoundPack&, Library&,
-              Previewer&, ClipWaveformMaker* = nullptr);
+    // window does (ui/input/WindowKeys.h): the computer keyboard first, then the dispatcher's shortcuts. The window's gate on
+    // input (ui/input/InputGate.h), the window's too, hears when a card shows here. The views show the project the context
+    // has open, and none while it has none; the playlist and the audio clip editor show audio clips' waveforms made by a
+    // maker (the window's: ui/playlist/ClipWaveform.h), which outlives this, and none without one.
+    AppShell (EngineContext&, CommandBridge&, KeyDispatcher&, ComputerKeyboard&, InputGate&, ProjectContext&, Settings&, SoundPack&,
+              Library&, Previewer&, ClipWaveformMaker* = nullptr);
     ~AppShell() override;
 
     // A panel (not the upper area of views) can move to a window of its own, for example on a second monitor. Closing that
@@ -75,9 +76,9 @@ public:
 
     // A card over the whole window, the title bar included (ui/components/ModalCard.h: the settings, as VS Code's modal
     // editor), in front of everything else here, which takes the window's clicks and keys until it closes: by its Close,
-    // Escape, a press around it, or closeModal(). The keys it lets through run the few commands of the window that run over it
-    // (KeyDispatcher::keyPressedOverModal()), and the window's close key (Alt+F4) runs Quit (app.quit), as closing the window
-    // does. One at a time: showing another closes the one that shows.
+    // Escape, a press around it, or closeModal(). The keys it lets through run the few commands of the window the gate lets run
+    // over it (InputGate.h), and the window's close key (Alt+F4) runs Quit (app.quit), as closing the window does. One at a
+    // time: showing another closes the one that shows.
     ModalCard& showModal (std::unique_ptr<juce::Component> content, const juce::String& title, Icon);
     ModalCard* getModal() const noexcept { return modal.get(); }
     void closeModal();
@@ -147,6 +148,7 @@ private:
     Library& library;     // what the browser and the plug-in picker show
     Previewer& previewer; // the browser's
     ComputerKeyboard& computerKeyboard;
+    InputGate& inputGate; // told while a card shows
 
     TitleBar titleBar;
     TopBar topBar;

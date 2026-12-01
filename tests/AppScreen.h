@@ -32,8 +32,8 @@ struct AppScreen
 {
     // With the audio clips' waveforms a maker makes, as the main window has them, or none (most tests).
     explicit AppScreen (ui::ClipWaveformMaker* maker = nullptr)
-        : shell (services.engineContext, commands, shortcutKeys, keyboard, session.getContext(), services.settings, services.soundPack,
-                 services.library, *services.previewer, maker)
+        : shell (services.engineContext, commands, shortcutKeys, keyboard, gate, session.getContext(), services.settings,
+                 services.soundPack, services.library, *services.previewer, maker)
     {
         // As Main.cpp and MainWindow do.
         addSongCommands (registry, session.getContext(), renders);
@@ -69,11 +69,13 @@ struct AppScreen
     RenderHost renders; // the main window's part
     CommandRegistry registry;
     ui::CommandBridge commands { registry };
-    ui::KeyDispatcher shortcutKeys { commands, phazite::ui::getUsLayout() };
+    ui::InputGate gate; // the main window's (ui/input/InputGate.h)
+    ui::KeyDispatcher shortcutKeys { commands, phazite::ui::getUsLayout(), &gate };
     ProjectSession session { getEngineContext(), services.recentProjects, temp.folder.getChildFile ("Projects"),
                              temp.folder.getChildFile ("Unsaved") };
     juce::Array<juce::MidiMessage> keyboardSent; // what the computer keyboard played, in order
-    ui::ComputerKeyboard keyboard { [this] (const juce::MidiMessage& message) { keyboardSent.add (message); }, phazite::ui::getUsLayout() };
+    ui::ComputerKeyboard keyboard { [this] (const juce::MidiMessage& message) { keyboardSent.add (message); }, phazite::ui::getUsLayout(),
+                                    &gate };
     ui::AppShell shell;
     TestWindow window { shell, 1280, 800 };
 

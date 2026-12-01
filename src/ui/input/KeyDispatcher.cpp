@@ -6,60 +6,10 @@
 
 namespace phazite::ui
 {
-namespace
-{
-    // The commands a key runs while a mouse button is down: those that change nothing in the song, its undo history or its
-    // files, but how it plays and how it shows (playing and stopping, the tools, which take over as the mouse goes up, and the
-    // editors' zoom). A drag is one undo step from its press to its release: Ctrl+Z in the middle of a clip's drag took the
-    // drag's step back and left the rest of it in a step without a name (known bug 45 until 2026-11-14), and a command that
-    // begins a step of its own (Capture, Consolidate) joined the drag's, which Escape then took back with it. Named one by one,
-    // so that a command added later waits for the mouse to go up until it is shown to change nothing
-    // (tests/EditorDragTests.cpp runs every command by its key in the middle of a drag).
-    bool runsWhileMouseIsDown (const Command& command)
-    {
-        static const juce::StringArray ids { "transport.playStop",
-                                             "transport.playPause",
-                                             "tool.smart",
-                                             "tool.draw",
-                                             "tool.paint",
-                                             "tool.slice",
-                                             "tool.slip",
-                                             "tool.mute",
-                                             "tool.delete",
-                                             "tool.select",
-                                             "tool.zoom",
-                                             "view.zoomIn",
-                                             "view.zoomOut",
-                                             "view.zoomToFit",
-                                             "view.zoomToSelection",
-                                             "view.zoomBack",
-                                             "view.centreOnPlayhead",
-                                             "view.followPlayback" };
-        return ids.contains (command.id);
-    }
-
-    // The commands a key runs while a modal card shows over the window (the settings), as VS Code lets through its modal editor
-    // only the keys of quitting, full screen, zooming, saving and the settings' own commands (modalEditorPart.ts): no other
-    // command of the window behind runs, so that Space plays nothing and a letter edits nothing under the card.
-    bool runsOverModal (const Command& command)
-    {
-        static const juce::StringArray ids { "options.settings",      "options.audioSettings",
-                                             "options.midiSettings",  "options.keyboardShortcuts",
-                                             "view.fullScreen",       "view.interfaceLarger",
-                                             "view.interfaceSmaller", "view.interfaceNormal",
-                                             "project.save",          "app.quit" };
-        return ids.contains (command.id);
-    }
-
-    bool isMouseButtonDown()
-    {
-        return juce::Desktop::getInstance().getNumDraggingMouseSources() > 0;
-    }
-} // namespace
-
-KeyDispatcher::KeyDispatcher (CommandBridge& bridge, const KeyboardLayout& keyboardLayout)
+KeyDispatcher::KeyDispatcher (CommandBridge& bridge, const KeyboardLayout& keyboardLayout, const InputGate* givenGate)
     : commands (bridge),
-      layout (keyboardLayout)
+      layout (keyboardLayout),
+      gate (givenGate)
 {
 }
 
@@ -151,22 +101,6 @@ std::vector<juce::KeyPress> KeyDispatcher::getKeysOverPlugins() const
     return keys;
 }
 
-bool KeyDispatcher::keyPressedWhileHeld (const juce::KeyPress& key)
-{
-    if (const auto* command = findCommandForKey (key); command != nullptr && runsWhileMouseIsDown (*command))
-        return runForKey (*command, key);
-
-    return false;
-}
-
-bool KeyDispatcher::keyPressedOverModal (const juce::KeyPress& key)
-{
-    if (const auto* command = findCommandForKey (key); command != nullptr && runsOverModal (*command))
-        return runForKey (*command, key);
-
-    return false;
-}
-
 bool KeyDispatcher::keyPressedOverPlugin (const juce::KeyPress& key)
 {
     if (const auto* command = findCommandForKey (key); command != nullptr && command->overPlugins)
@@ -177,8 +111,9 @@ bool KeyDispatcher::keyPressedOverPlugin (const juce::KeyPress& key)
 
 bool KeyDispatcher::runForKey (const Command& command, const juce::KeyPress& key)
 {
-    // With a mouse button down, the key is used up: what the mouse does goes on as it began.
-    if (isMouseButtonDown() && ! runsWhileMouseIsDown (command))
+    // A command the gate keeps: the key is used up (what the mouse does goes on as it began; the card or the hold keep the
+    // window as it is).
+    if (gate != nullptr ? ! gate->allows (command) : ! InputGate::allowedByTheMouse (command))
         return true;
 
     // A burst of the wheel still open is a step of its own, which Undo then takes back whole.

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CommandBridge.h"
+#include "InputGate.h"
 #include "KeyboardLayout.h"
 
 #include <functional>
@@ -12,10 +13,12 @@ namespace phazite::ui
 {
 // Runs commands from keys, with the keys the bridge gives them: when commands share a key, the enabled one with the
 // highest keyPriority runs; a held key runs its command once, unless it repeatsWhileHeld; a command hears when its key
-// is let go (keyReleased); some keys work over plug-in windows (overPlugins). While a mouse button is down, a key runs only
-// the few commands named in KeyDispatcher.cpp that change nothing in the song, its history or its files (play and stop, the
-// tools, the editors' zoom): what the mouse is doing (a clip dragged, a knob turned) is one undo step from the press to the
-// release, which any other command could land in or take apart. The rest wait for the mouse to go up.
+// is let go (keyReleased); some keys work over plug-in windows (overPlugins). A key runs its command only where the
+// window's gate allows it (InputGate.h): while a mouse button is down, only the few commands that change nothing in the
+// song, its history or its files (play and stop, the tools, the editors' zoom), as what the mouse is doing (a clip dragged,
+// a knob turned) is one undo step from the press to the release, which any other command could land in or take apart; and
+// so while the window's hold holds, and while a card shows over the window, only the commands that run over it. A key
+// whose command the gate keeps is used up: the rest wait for the mouse to go up, or for the window to be free again.
 //
 // A key matches a shortcut in three ways, the first that finds shortcuts deciding, among every command, enabled or not:
 // as the key it is, the character printed on it (getShortcutKey(): AZERTY's - key zooms out, Czech's + key zooms in);
@@ -27,8 +30,10 @@ namespace phazite::ui
 class KeyDispatcher : public juce::KeyListener
 {
 public:
-    // The layout tells a key's place (getSystemLayout() in the app; tests give the US layout or one of their own).
-    KeyDispatcher (CommandBridge&, const KeyboardLayout&);
+    // The layout tells a key's place (getSystemLayout() in the app; tests give the US layout or one of their own); the gate
+    // what may run now, the main window's, which outlives it (without one, the mouse's rule alone: the tests', the shortcuts
+    // editor's, which runs nothing).
+    KeyDispatcher (CommandBridge&, const KeyboardLayout&, const InputGate* = nullptr);
 
     // The command a key runs: of the enabled commands it is a shortcut of, the one with the highest
     // keyPriority (the one registered first, if several have it). nullptr if there is none.
@@ -57,9 +62,10 @@ public:
 
     const KeyboardLayout& getLayout() const noexcept { return layout; }
 
-    // Runs the key's command (findCommandForKey()). Windows add the dispatcher as a key listener, so the
-    // shortcuts work in them. While the key is held, its repeats run the command again only if it
-    // repeatsWhileHeld; keyStateChanged() sees the key let go.
+    // Runs the key's command (findCommandForKey()), if the gate allows it. Windows add the dispatcher as a key listener, so
+    // the shortcuts work in them; the window's hold, the card over the window and a hold's progress window hand it the keys
+    // they take. While the key is held, its repeats run the command again only if it repeatsWhileHeld; keyStateChanged()
+    // sees the key let go.
     bool keyPressed (const juce::KeyPress&, juce::Component*) override;
     bool keyStateChanged (bool isKeyDown, juce::Component*) override;
 
@@ -69,16 +75,6 @@ public:
     bool keyPressedOverPlugin (const juce::KeyPress&);
 
     std::vector<juce::KeyPress> getKeysOverPlugins() const; // every key of those commands, enabled or not
-
-    // While work holds the window's input (model/arrangement/internal/AudioWork.h, ProjectContext::holdForWork()): runs the key's command only if it is one
-    // that also runs while a mouse button is down (playing and stopping, the tools, the editors' zoom), which change nothing
-    // in the song, its history or its files. Whether it ran one.
-    bool keyPressedWhileHeld (const juce::KeyPress&);
-
-    // While a modal card shows over the window (the settings: ui/components/ModalCard.h), whose controls take the keys first:
-    // runs the key's command only if it is one that also runs over VS Code's modal editor, named in KeyDispatcher.cpp (the
-    // commands that open the settings at a group, Full Screen, the interface's size, Save and Quit). Whether it ran one.
-    bool keyPressedOverModal (const juce::KeyPress&);
 
     // Forgets the held keys, as if they were let go: when the window loses the keyboard, their release goes
     // elsewhere.
@@ -92,6 +88,7 @@ public:
 private:
     CommandBridge& commands;
     const KeyboardLayout& layout;
+    const InputGate* const gate; // none: the mouse's rule alone
     // The keys that ran commands, while they are down, with those commands' ids.
     std::vector<std::pair<juce::KeyPress, juce::String>> heldKeys;
 

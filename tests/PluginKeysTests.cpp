@@ -5,6 +5,7 @@
 #include "UiTestHelpers.h"
 #include "model/commands/CommandRegistry.h"
 #include "ui/input/ComputerKeyboard.h"
+#include "ui/input/InputGate.h"
 #include "ui/input/KeyDispatcher.h"
 #include "ui/input/PluginKeys.h"
 
@@ -154,6 +155,75 @@ TEST_CASE ("Over a plug-in's window on AZERTY, a command that works over plug-in
     const auto us = keys.getWantedKeys();
     CHECK (has (us, juce::KeyPress ('1', 0, 0)));
     CHECK_FALSE (has (us, ampersand));
+}
+
+TEST_CASE ("While a card shows over the window, a key a plug-in's window hands back plays no note and runs only what runs over the "
+           "card; once it goes, they play and run again")
+{
+    // Known bug 216: the keys a plug-in's helper hands back (app/SandboxedEditor.h) went past the settings' card, whose gate was
+    // JUCE's modal state, and played their notes or started the song. They ask the window's gate as every key does.
+    phazite::test::SimulatedLayout layout; // the US layout, with the keys the test holds
+    int plays = 0, saves = 0, notesOn = 0, notesOff = 0;
+    phazite::CommandRegistry registry;
+    registry.add ({ .id = "transport.playStop", .name = "Play / Stop", .perform = [&plays] { ++plays; }, .overPlugins = true });
+    registry.add ({ .id = "project.save", .name = "Save", .perform = [&saves] { ++saves; }, .overPlugins = true }); // as if
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::Keymap keymap;
+    keymap.name = "Test";
+    keymap.keys["transport.playStop"] = { "spacebar" };
+    keymap.keys["project.save"] = { "command + S" };
+    commands.setKeymap (keymap);
+    phazite::ui::InputGate gate;
+    phazite::ui::KeyDispatcher shortcutKeys { commands, layout, &gate };
+    phazite::ui::ComputerKeyboard computerKeyboard { [&notesOn, &notesOff] (const juce::MidiMessage& message)
+                                                     {
+                                                         notesOn += message.isNoteOn() ? 1 : 0;
+                                                         notesOff += message.isNoteOff() ? 1 : 0;
+                                                     },
+                                                     layout, &gate };
+    phazite::ui::PluginKeys keys { shortcutKeys, computerKeyboard };
+
+    // As a plug-in's editor hands a key back (SandboxedEditor::keyFromHelper()): its going down, then its press; then its going
+    // up.
+    const auto handBack = [&keys, &layout] (char place, int keyCode, int modifiers = 0)
+    {
+        if (place != 0)
+            layout.down.insert (place);
+
+        keys.keyStateChanged (true, nullptr);
+        keys.keyPressed (keys.makeHandedBackKey (keyCode, modifiers), nullptr);
+        layout.down.clear();
+        keys.keyStateChanged (false, nullptr);
+    };
+
+    handBack (0, juce::KeyPress::spaceKey);
+    handBack ('a', 'a');
+    REQUIRE (plays == 1);
+    REQUIRE (notesOn == 1);
+    REQUIRE (notesOff == 1);
+
+    // The card over the window: Space plays nothing, A no note; Save, which runs over the card, runs.
+    gate.setCardShowing (true);
+    handBack (0, juce::KeyPress::spaceKey);
+    handBack ('a', 'a');
+    handBack (0, 's', juce::ModifierKeys::commandModifier);
+    CHECK (plays == 1);
+    CHECK (notesOn == 1);
+    CHECK (saves == 1);
+
+    // The window's hold under it too: Save neither, as the hold keeps it.
+    gate.setHolding (true);
+    handBack (0, 's', juce::ModifierKeys::commandModifier);
+    CHECK (saves == 1);
+    gate.setHolding (false);
+
+    // The card gone: they play again.
+    gate.setCardShowing (false);
+    handBack (0, juce::KeyPress::spaceKey);
+    handBack ('a', 'a');
+    CHECK (plays == 2);
+    CHECK (notesOn == 2);
+    CHECK (notesOff == 2);
 }
 
 TEST_CASE ("A plug-in that gets every key: play, stop and the computer keyboard don't work over its window")

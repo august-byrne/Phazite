@@ -132,8 +132,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
       lookAndFeel (lf),
       services (appServices),
       computerKeyboard ([&audio = getAudioIO (appServices.engineContext)] (const juce::MidiMessage& m) { audio.playLive (m); },
-                        ui::getSystemLayout()),
-      shortcutKeys (bridge, ui::getSystemLayout()),
+                        ui::getSystemLayout(), &inputGate),
+      shortcutKeys (bridge, ui::getSystemLayout(), &inputGate),
       pluginKeys (shortcutKeys, computerKeyboard),
       // Plug-in windows' menus save and load presets, and keep their key switches in the settings; play and stop, and the
       // computer keyboard, work over plug-in windows too; a drum sampler's pads in its own window swap their sounds from the
@@ -164,8 +164,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     setInterfaceScale ((float) services.settings.get (Settings::interfaceScale));
 
     auto content =
-        std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, s.getContext(), services.settings,
-                                        services.soundPack, services.library, *services.previewer, &clipWaveforms);
+        std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, inputGate, s.getContext(),
+                                        services.settings, services.soundPack, services.library, *services.previewer, &clipWaveforms);
     shell = content.get();
     setContentOwned (content.release(), false);
 
@@ -215,16 +215,17 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
 
     // The work that reads much of an audio file (an import, Normalize, Quantize Audio) shows its progress here after a second.
     getAudioWork (s.getContext()).setHost (this);
-    // And the window takes no input while it reads, but the transport's keys and the few others that change nothing.
+    // And the window takes no input while it reads, but the keys of what the gate lets run then: the transport's and the few
+    // others that change nothing.
     s.getInputHold().setWindow (
-        shell,
+        shell, &inputGate,
         [this] (const juce::KeyPress& key)
         {
             // Escape before a progress window shows is the work's Cancel, as it is once it shows (ProjectSession.h).
             if (key == juce::KeyPress::escapeKey && session.cancelHeldWork())
                 return true;
 
-            return shortcutKeys.keyPressedWhileHeld (key);
+            return shortcutKeys.keyPressed (key, nullptr);
         },
         [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); });
     s.getContext().setInputHolder (&s.getInputHold()); // which the audio files' work and the versions' holds take
@@ -284,7 +285,7 @@ MainWindow::~MainWindow()
     session.dialogParent = nullptr;
     getAudioWork (session.getContext()).setHost (nullptr);
     session.getContext().setInputHolder (nullptr);
-    session.getInputHold().setWindow (nullptr, nullptr);
+    session.getInputHold().setWindow (nullptr, nullptr, nullptr);
     rendersWaiting.clear();
 
     // Close the dialogs: they point into the engine context and the commands, which are destroyed after this window, and
@@ -948,7 +949,7 @@ void MainWindow::runRender (std::unique_ptr<ProgressItem> render)
                     safeThis->showNextRender();
             });
     };
-    panel->onHeldKey = [this] (const juce::KeyPress& key) { return shortcutKeys.keyPressedWhileHeld (key); };
+    panel->onHeldKey = [this] (const juce::KeyPress& key) { return shortcutKeys.keyPressed (key, nullptr); };
     panel->onHeldKeyState = [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); };
     renderWindow = launch (panel, panel->getTitle(), { .escapeCloses = false }); // Cancel stops it, on purpose
 }

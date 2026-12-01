@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CommandBridge.h"
+#include "InputGate.h"
 #include "KeyboardLayout.h"
 
 #include <juce_audio_basics/juce_audio_basics.h> // MidiMessage
@@ -26,8 +27,10 @@ class ComputerKeyboard : public juce::KeyListener
 public:
     // sendMessage gets the note-on and note-off messages, on the message thread. The layout says what each place types
     // and whether its key was down as the key message being handled was sent: getSystemLayout() in the app, the US layout
-    // or one of their own in tests.
-    ComputerKeyboard (std::function<void (const juce::MidiMessage&)> sendMessage, const KeyboardLayout& layout);
+    // or one of their own in tests. The gate says whether a note may start now (InputGate::allowsNotes()): the main
+    // window's, which outlives it; without one, always.
+    ComputerKeyboard (std::function<void (const juce::MidiMessage&)> sendMessage, const KeyboardLayout& layout,
+                      const InputGate* gate = nullptr);
     ~ComputerKeyboard() override;
 
     // The commands whose key that turns it off (input.computerKeyboard's) it leaves to them, even at a note's place. The
@@ -86,6 +89,7 @@ private:
 
     std::function<void (const juce::MidiMessage&)> sendMessage;
     const KeyboardLayout& layout;
+    const InputGate* const gate;
     const CommandBridge* commands = nullptr;
     bool enabled = true;
     int lowestNote = 60, velocity = 100;

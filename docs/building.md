@@ -161,6 +161,7 @@ It stops before installing if Phazite is open or already installed for your user
 | Configure finds no complete Visual Studio installation | Run `tools\setup-windows.cmd`, and restart Windows first if it said a restart is required. |
 | Configure says a folder under `external` is empty or missing | The submodules aren't there: run [step 3](#3-fetch-the-submodules) (after step 2 on a new machine). |
 | `fatal error C1081` (file name too long) | The repository path is too long: clone again into a short one such as `C:\src\Phazite`. |
+| A test that seems to run the code as it was before the last build, or `LNK1140`, `LNK1163` or `LNK1201` on `phazite_tests.exe` or `Phazite.exe` | MSVC's incremental link went wrong: its program database grows with every link until the linker refuses it, and a link was seen to leave out a changed file of `phazite_core` without saying so. Delete the program's `.exe`, `.ilk` and `.pdb` in `build<preset><target>_artefacts<build type>` (and the `.obj` the linker names) and build again. |
 | `LNK1104` on `Phazite.exe` | Phazite or a debug session is still running. Close it and build again. |
 | The `installer` target says Inno Setup wasn't found | Run `tools\setup-windows.cmd` (it installs Inno Setup), then configure again: `cmake --preset windows-release`. |
 | Errors after a Build Tools update (new MSVC) or a toolchain change | Run `cmake --preset <preset> --fresh` (the setup script prints this when MSVC changes). If it still fails, delete `build\<preset>` and configure again. |

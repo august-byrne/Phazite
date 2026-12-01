@@ -104,7 +104,7 @@ Building and owning everything in declaration order is sound and stays. The item
 
 - [ ] **M.** One input gate owned by the window, in place of JUCE's modal state.
 
-    Where: `src/app/InputHold.h`, `src/ui/components/ModalCard.cpp`, `KeyDispatcher::keyPressedOverModal()`, `PluginKeys`. Why: the settings card and the hold during a wait share JUCE's modal stack, and each key path has to know that separately. Would fix: known bugs 215, 216 and 217, whose own notes point at a gate. Done when: every key and mouse path asks one gate, and those three bugs leave `docs/known-bugs.md`.
+    Where: `src/app/InputHold.h`, `src/ui/components/ModalCard.cpp`, `KeyDispatcher::keyPressedOverModal()`, `PluginKeys`. Why: the settings card and the hold during a wait share JUCE's modal stack, and each key path has to know that separately. Would fix: known bugs 215, 216 and 217, whose own notes point at a gate. Done when: every key and mouse path asks one gate, and those three bugs leave `docs/known-bugs.md`. Done in part (2026-12-01): every key path asks one gate, `ui::InputGate`, and known bugs 216 and 217 are fixed. Not done: the mouse is still JUCE's modal state for the card and the hold, and known bug 215 stays. A card without the modal state was built and taken out again after two reviews each found a click that reached the song past its covers; the bug's entry says what such a card needs. The hold keeps the modal state on purpose: it is JUCE's documented way to keep every window, menu and dialog from input.
 
 - [x] **M.** Clip waveforms are drawn in `src/ui`, from plain values a model function returns.
 

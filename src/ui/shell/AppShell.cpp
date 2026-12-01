@@ -120,8 +120,8 @@ struct AppShell::PanelWindow : public juce::DocumentWindow,
 };
 
 //==============================================================================
-AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher& keys, ComputerKeyboard& keyboard, ProjectContext& context,
-                    Settings& s, SoundPack& pack, Library& l, Previewer& p, ClipWaveformMaker* maker)
+AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher& keys, ComputerKeyboard& keyboard, InputGate& gate,
+                    ProjectContext& context, Settings& s, SoundPack& pack, Library& l, Previewer& p, ClipWaveformMaker* maker)
     : engineContext (engine),
       commands (bridge),
       shortcutKeys (keys),
@@ -130,6 +130,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
       library (l),
       previewer (p),
       computerKeyboard (keyboard),
+      inputGate (gate),
       titleBar (bridge),
       topBar (bridge, keyboard, context),
       browser (library, previewer, pack, s, context),
@@ -315,6 +316,10 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
 AppShell::~AppShell() // here, where PanelWindow is complete
 {
     beingDeleted = true;
+
+    if (modal != nullptr)
+        inputGate.setCardShowing (false); // the card goes with this
+
     engineContext.removeChangeListener (this);
     projectContext.removeListener (this);
     computerKeyboard.onNotePlayed = nullptr; // the keyboard is the main window's, and outlives this
@@ -1115,10 +1120,12 @@ ModalCard& AppShell::showModal (std::unique_ptr<juce::Component> content, const 
         ModalCard::Options { .title = title,
                              .icon = icon,
                              .titleBarHeight = titleBarHeight,
-                             .passKey = [this] (const juce::KeyPress& key) { return shortcutKeys.keyPressedOverModal (key); },
+                             .passKey = [this] (const juce::KeyPress& key) { return shortcutKeys.keyPressed (key, nullptr); },
                              .keysChanged = [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); },
                              .onClose = [this] { closeModal(); },
                              .closeWindow = [this] { commands.invoke ("app.quit"); } }); // as closing the window
+    // The keys it lets through run what runs over it.
+    inputGate.setCardShowing (true);
     addAndMakeVisible (*modal); // it covers this, its backdrop behind it, as this is resized
     keepOverlaysInFront();
     modal->open();
@@ -1134,6 +1141,7 @@ void AppShell::closeModal()
     const auto closing = std::move (modal);
     closing->finish();
     removeChildComponent (closing.get());
+    inputGate.setCardShowing (false);
 }
 
 void AppShell::placeNotices()

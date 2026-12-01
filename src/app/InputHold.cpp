@@ -65,10 +65,18 @@ InputHold::~InputHold()
     }
 }
 
-void InputHold::setWindow (juce::Component* windowToHold, std::function<bool (const juce::KeyPress&)> pass,
+void InputHold::setWindow (juce::Component* windowToHold, ui::InputGate* gateToTell, std::function<bool (const juce::KeyPress&)> pass,
                            std::function<void (bool)> changed)
 {
+    // A window that goes while it holds (the main window closed during a wait) leaves its gate free.
+    if (holds > 0 && gate != nullptr)
+        gate->setHolding (false);
+
     window = windowToHold;
+    gate = gateToTell;
+
+    if (holds > 0 && gate != nullptr)
+        gate->setHolding (true);
     passKey = std::move (pass);
     keysChanged = std::move (changed);
 }
@@ -79,6 +87,9 @@ void InputHold::holdInput()
 
     if (holds++ > 0)
         return;
+
+    if (gate != nullptr)
+        gate->setHolding (true); // the keys it lets through run what runs while it holds
 
     focusBefore = juce::Component::getCurrentlyFocusedComponent();
 
@@ -113,6 +124,9 @@ void InputHold::releaseInput()
     const auto hadKeys = holder->hasKeyboardFocus (true);
     holder->exitModalState (0);
     holder = nullptr;
+
+    if (gate != nullptr)
+        gate->setHolding (false);
 
     // The focus back where it was, unless something took it meanwhile (a swap started as a keep lands, which gives the
     // browser's tree the keys).

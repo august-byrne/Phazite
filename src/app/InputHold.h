@@ -11,8 +11,9 @@
 // keeps its edit, and gets the keys again after; its keys meanwhile, Space among them, do nothing, but Escape, below).
 //
 // What it passes: the keys of the few commands that change nothing in the song, its history or its files, those that run
-// while a mouse button is down too (play and stop, the tools, the editors' zoom: setWindow()'s passKey,
-// ui::KeyDispatcher::keyPressedWhileHeld()), so that a recording or the song can be stopped while it holds; and every
+// while a mouse button is down too (play and stop, the tools, the editors' zoom: setWindow()'s passKey, which runs what the
+// window's gate allows while it holds, ui/input/InputGate.h; with the settings' card open too, only what both allow:
+// nothing), so that a recording or the song can be stopped while it holds; and every
 // key's going down or up to keysChanged (ui::KeyDispatcher::keyStateChanged()), so that one of those keys let go and
 // pressed again runs again. Escape is none of them: it goes to passKey always, a text field's keys or not, as the hold's cancel
 // (ProjectSession::cancelHeldWork(), below), never the field's.
@@ -38,6 +39,7 @@
 #pragma once
 
 #include "model/project/ProjectContext.h"
+#include "ui/input/InputGate.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -60,15 +62,17 @@ public:
     // Whether a modal component is a hold, which a quit and an open dialog's checks don't wait for.
     static bool isHold (const juce::Component*);
 
-    // The window it holds, in which it takes the keys while it holds, what it lets through of them, and what hears their
-    // going down and up (see above). Without one, every key is held.
-    void setWindow (juce::Component*, std::function<bool (const juce::KeyPress&)> passKey,
+    // The window it holds, in which it takes the keys while it holds; the window's gate on input (ui/input/InputGate.h), which
+    // it tells while it holds, so that the keys it lets through run only what may run then; what it lets through of them, and
+    // what hears their going down and up (see above). Without a window, every key is held.
+    void setWindow (juce::Component*, ui::InputGate*, std::function<bool (const juce::KeyPress&)> passKey,
                     std::function<void (bool isKeyDown)> keysChanged = nullptr);
 
 private:
     struct Holder;
     std::unique_ptr<Holder> holder;
     int holds = 0;
+    ui::InputGate* gate = nullptr;
     juce::Component::SafePointer<juce::Component> window, focusBefore;
     std::function<bool (const juce::KeyPress&)> passKey;
     std::function<void (bool)> keysChanged;

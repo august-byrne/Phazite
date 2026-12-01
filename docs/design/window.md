@@ -443,4 +443,4 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   the same ([vscode-look.md](../vscode-look.md)). Settings that are window state, remembered folders or lists (the
   browser's, the export window's last choices) have no row.
 - `src/ui/components/ModalCard.h`, `AppShell::showModal()`: the card over the window the settings show in;
-  `KeyDispatcher::keyPressedOverModal()`: the commands that run over it.
+  `src/ui/input/InputGate.h`: the commands whose keys run over it.

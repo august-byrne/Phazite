@@ -305,17 +305,23 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   window's menu on Windows, the window manager's close button on Linux), a click on its taskbar button or Win+Down
   doesn't minimize it, and its sides and bottom don't resize it: each only brings the window forward; Alt+F4 quits,
   and macOS's close button does. JUCE ignores a close request for a window that holds a modal component (`WM_CLOSE` and `WM_DELETE_WINDOW` call nothing; `SC_CLOSE` calls `inputAttemptWhenModal()`, which
-  a click on another window calls too), and its resize border takes no input under a modal component. To fix: take
-  the close request in the window's own message handling while a card shows (a JUCE workaround), or show the card
-  without JUCE's modal state, with its own gate for the mouse and the screen readers.
-- **216. While the settings show, a key a plug-in's own window passes back still plays its note or starts and stops
-  the song** (`PluginKeys::keyPressed()`, `src/app/`): the plug-in's window is the helper's, outside the card's
-  gate. The dialog the settings were before had the same gap. To fix: pass those keys through
-  `KeyDispatcher::keyPressedOverModal()` while a card shows.
-- **217. During a save that waits for plug-ins' states with the settings open, Space starts the song behind the
-  card**: the hold of the window's input becomes the top modal component for the wait and lets its own keys through
-  (play and stop among them). To fix: the hold's key gate asks whether a card shows, and passes only what the card's
-  list passes.
+  a click on another window calls too), and its resize border takes no input under a modal component. To fix: take the close request in
+  the window's own message handling while a card shows (a JUCE workaround), or show the card without JUCE's modal
+  state. The second was built and taken out again (2026-12-01): such a card has to put every child of every window (the
+  content, a `DocumentWindow`'s menu bar or a plug-in window's header, panels added straight to the window) under one
+  cover, with the card alone above it, and keep it so as children come and go, which JUCE's modal state does by itself.
+  Two reviewed attempts each let a click through something outside the covered area: a plug-in window's header
+  (`setMenuBarComponent()` puts it beside the content), and the tempo-stretch panel, which
+  `TopBar::showTempoStretch()` adds to the main window itself, in front of the card's backdrop. A press on Phazite's own
+  caption or its buttons closes the card, as they are under its backdrop (`AppShell::getWindowControlAt()`).
+- **253. A press during a hold commits a half-typed value**: with a value being typed into a field (a `TypedField` over a
+  knob), a hold begins before Enter (a save or a command waiting for plug-ins' states, an audio file's work), and a click
+  anywhere in Phazite then takes the keys from the field, which commits what was typed so far; the hold promises that
+  the field keeps its edit. JUCE hands a blocked press to the desktop's mouse listeners, `TextFieldRelease::mouseDown()`
+  hears it, and its check of the modal component passes only a field inside that component, which the hold's speck
+  never holds. To fix: `TextFieldRelease` does nothing for a blocked press while the modal component is the input's
+  hold (a predicate the app gives it, as `InputHold` is the app's), with a test beside "The window's hold takes the
+  keys but not from a field being typed in" in `tests/AudioWorkTests.cpp`.
 
 ## Tests
 

@@ -1196,6 +1196,111 @@ TEST_CASE ("While audio work holds the window, the transport's keys pass, each p
         REQUIRE (screen.registry.invoke ("transport.playStop"));
 }
 
+TEST_CASE ("While work holds the window with the settings open over it, Space starts nothing, in the window or in the progress "
+           "window; Escape still cancels the work")
+{
+    // Known bug 217: the hold let its own keys through (play and stop among them) over the settings' card, so Space started the
+    // song behind it. Each asks the window's gate, which lets through only what both let through: nothing.
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    auto& work = phazite::getAudioWork (context);
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto track = phazite::getAllPlaylistTracks (context).back();
+    const auto clips =
+        phazite::importFiles (context, { phazite::test::writeSound (screen.temp.folder.getChildFile ("Tone.wav"), 2.0).getFullPathName() },
+                              track, phazite::test::at (0.0));
+    REQUIRE (clips.size() == 1);
+    dispatchPendingMessages();
+    auto& song = *phazite::findSong (context);
+    auto* peer = screen.window->getPeer();
+    REQUIRE (peer != nullptr);
+    const juce::KeyPress space (juce::KeyPress::spaceKey);
+
+    REQUIRE (screen.registry.invoke ("options.settings"));
+    auto* card = screen.window->getShell().getModal();
+    REQUIRE (card != nullptr);
+
+    // The keys on a control of the card that isn't a text field (a group in the table of contents), which the hold takes them
+    // from as it begins (a text field would keep them, and its keys pass nothing but Escape).
+    auto* panel = dynamic_cast<phazite::ui::SettingsPanel*> (&card->getContent());
+    REQUIRE (panel != nullptr);
+    auto* group = panel->getContents().getChildComponent (0);
+    REQUIRE (group != nullptr);
+    group->grabKeyboardFocus();
+    REQUIRE (group->hasKeyboardFocus (false));
+
+    // Held, before its progress window shows, and once it shows.
+    work.setShowAfter (0);
+    ReadGate gate (work);
+    const auto stepBefore = phazite::describeUndo (&song);
+    phazite::normalizeClip (context, clips[0]);
+    REQUIRE (phazite::InputHold::isHold (juce::Component::getCurrentlyModalComponent()));
+    peer->handleKeyPress (space);
+    peer->handleKeyUpOrDown (false);
+    CHECK_FALSE (phazite::isSongPlaying (song));
+
+    phazite::ui::RenderPanel* progress = nullptr;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&screen, &progress]
+        {
+            for (auto* dialog : screen.getOpenDialogs())
+                if (auto* panel = dynamic_cast<phazite::ui::RenderPanel*> (dialog->getContentComponent()))
+                    progress = panel;
+
+            return progress != nullptr;
+        }));
+    static_cast<juce::Component*> (progress)->keyPressed (space);
+    static_cast<juce::Component*> (progress)->keyStateChanged (false);
+    CHECK_FALSE (phazite::isSongPlaying (song));
+
+    // Escape is the work's Cancel all the same: nothing changed, and the settings still show.
+    static_cast<juce::Component*> (progress)->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    gate.letGo = true;
+    phazite::test::waitForAudioWork (context);
+    dispatchPendingMessages();
+    CHECK (phazite::describeUndo (&song) == stepBefore);
+    CHECK (screen.window->getShell().getModal() != nullptr);
+    CHECK_FALSE (phazite::isSongPlaying (song));
+    work.setShowAfter (phazite::AudioWork::showAfterMilliseconds);
+}
+
+TEST_CASE ("While work holds the window, the settings' key opens no card, nor does anything a click would reach; once it lets go, "
+           "the key opens it")
+{
+    // The hold is modal: no menu, button or command palette takes a click meanwhile, and its keys run only what changes
+    // nothing (ui/input/InputGate.h), which opening the settings isn't.
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto track = phazite::getAllPlaylistTracks (context).back();
+    const auto clips =
+        phazite::importFiles (context, { phazite::test::writeSound (screen.temp.folder.getChildFile ("Tone.wav"), 2.0).getFullPathName() },
+                              track, phazite::test::at (0.0));
+    REQUIRE (clips.size() == 1);
+    dispatchPendingMessages();
+    auto* peer = screen.window->getPeer();
+    REQUIRE (peer != nullptr);
+    const auto keys = screen.commands.getKeyPresses ("options.settings");
+    REQUIRE_FALSE (keys.isEmpty());
+
+    ReadGate gate (phazite::getAudioWork (context));
+    phazite::normalizeClip (context, clips[0]);
+    REQUIRE (phazite::InputHold::isHold (juce::Component::getCurrentlyModalComponent()));
+    peer->handleKeyPress (keys[0]);
+    peer->handleKeyUpOrDown (false);
+    dispatchPendingMessages();
+    CHECK (screen.window->getShell().getModal() == nullptr);
+
+    gate.letGo = true;
+    phazite::test::waitForAudioWork (context);
+    dispatchPendingMessages();
+    REQUIRE (juce::Component::getCurrentlyModalComponent() == nullptr);
+    peer->handleKeyPress (keys[0]);
+    peer->handleKeyUpOrDown (false);
+    dispatchPendingMessages();
+    CHECK (screen.window->getShell().getModal() != nullptr);
+}
+
 namespace
 {
 // A song with two branches, for a read of the versions to hold the window: main, and idea-2, the song on it.

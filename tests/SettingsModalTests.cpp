@@ -19,6 +19,7 @@
 #include "ui/components/ModalCard.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/input/KeymapStore.h"
+#include "ui/input/PluginKeys.h"
 #include "ui/input/WindowKeys.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/MixerView.h"
@@ -479,6 +480,34 @@ TEST_CASE ("While the settings show, the window's keys run none of its commands 
     CHECK (phazite::test::dispatchMessagesUntil ([&s] { return ! s.screen.session.isUntitled(); }));
     CHECK (s.isOpen());
     s.screen.keyboard.setEnabled (false);
+}
+
+TEST_CASE ("While the settings show, a key a plug-in's window hands back starts no song; once they close, it does")
+{
+    // Known bug 216: the keys a plug-in's helper hands back (app/SandboxedEditor.h) went past the card. They ask the window's
+    // gate, which the card tells while it shows.
+    ModalScreen s;
+    phazite::ui::loadKeySettings (s.screen.commands, s.screen.services.settings);
+    phazite::ui::PluginKeys keys { s.screen.shortcutKeys, s.screen.keyboard }; // as the main window's
+    auto& context = s.screen.session.getContext();
+    const auto handBackSpace = [&keys]
+    {
+        keys.keyStateChanged (true, nullptr);
+        keys.keyPressed (keys.makeHandedBackKey (juce::KeyPress::spaceKey, 0), nullptr);
+        keys.keyStateChanged (false, nullptr);
+        dispatchPendingMessages();
+    };
+
+    s.open();
+    CHECK (s.screen.gate.isCardShowing());
+    handBackSpace();
+    CHECK_FALSE (phazite::isPlaying (context));
+
+    s.screen.shell.closeModal();
+    CHECK_FALSE (s.screen.gate.isCardShowing());
+    handBackSpace();
+    CHECK (phazite::isPlaying (context));
+    REQUIRE (s.screen.registry.invoke ("transport.playStop"));
 }
 
 TEST_CASE ("A drop-down opened in the settings' card shows above it, inside the window, and picks; Escape closes it before the card")

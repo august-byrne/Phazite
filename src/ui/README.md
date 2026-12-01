@@ -50,7 +50,8 @@ The base controls and what the left panel's views share.
 | File | What it holds |
 |---|---|
 | `CommandBridge.*` | The commands as JUCE's menus and key mappings see them, and the user's changes to their keys. |
-| `KeyDispatcher.*` | The keys that run commands: priorities, held keys, the Shift rule, keys over plug-in windows and over the settings' card, keys on other layouts. |
+| `InputGate.*` | The window's gate on keys: what holds the input now (the settings' card, the window's hold during a wait, a mouse button down), and the lists of the commands each lets a key run, which every key path asks; the card and the hold keep the mouse as modal components. |
+| `KeyDispatcher.*` | The keys that run commands, where the gate allows them: priorities, held keys, the Shift rule, keys over plug-in windows, keys on other layouts. |
 | `KeyShares.*` | What else a key does, as the shortcuts editor says it: the other commands it runs, which runs when, the computer keyboard's notes. |
 | `KeyboardLayout.*` | The keys by their places, and what the layout in use types at each (JUCE workarounds W47, W48). |
 | `Keymap.*` | The keymaps. |

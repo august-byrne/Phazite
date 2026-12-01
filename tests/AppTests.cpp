@@ -2150,7 +2150,7 @@ TEST_CASE ("The window's hold while a branch's song is read lets play and stop t
 
     juce::Array<juce::KeyPress> passedOn;
     context.setInputHolder (&session.getInputHold()); // as the main window sets it
-    session.getInputHold().setWindow (nullptr,
+    session.getInputHold().setWindow (nullptr, nullptr,
                                       [&passedOn] (const juce::KeyPress& key)
                                       {
                                           passedOn.add (key);
@@ -2163,7 +2163,7 @@ TEST_CASE ("The window's hold while a branch's song is read lets play and stop t
     CHECK (session.isHoldingInput (hold));
     CHECK_FALSE (registry.invoke ("track.add")); // nothing that changes the song runs meanwhile
 
-    // A key goes to what runs the window's keys while it holds (its KeyDispatcher::keyPressedWhileHeld()).
+    // A key goes to what runs the window's keys while it holds (its KeyDispatcher, through the window's gate).
     const juce::KeyPress space (juce::KeyPress::spaceKey);
     hold->keyPressed (space);
     CHECK (passedOn.size() == 1);
@@ -2195,5 +2195,5 @@ TEST_CASE ("The window's hold while a branch's song is read lets play and stop t
     CHECK (session.getProject() != nullptr);
     CHECK (phazite::getCurrentBranch (context)->id == idea);
     context.setInputHolder (nullptr);
-    session.getInputHold().setWindow (nullptr, nullptr);
+    session.getInputHold().setWindow (nullptr, nullptr, nullptr);
 }

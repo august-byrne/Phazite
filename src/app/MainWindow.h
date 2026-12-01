@@ -87,6 +87,7 @@ private:
     ProjectSession& session;
     ui::LookAndFeel& lookAndFeel;
     AppServices& services;
+    ui::InputGate inputGate; // what holds the input now, which every key path asks (ui/input/InputGate.h)
     ui::ComputerKeyboard computerKeyboard;
     ui::KeyDispatcher shortcutKeys;               // runs commands from keys, in this window and over plug-in windows
     std::unique_ptr<ui::WindowKeys> windowKeys;   // the window's shortcuts and the computer keyboard, in the order they get keys

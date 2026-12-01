@@ -306,7 +306,7 @@ TEST_CASE ("A gesture is one named undo step until it ends, and rolling it back 
 
 TEST_CASE ("An Undo during a gesture, then its Escape: the song as before the gesture, and the redo steps as it began with them")
 {
-    // The keys run no Undo while a mouse button is down (src/ui/input/KeyDispatcher.cpp): this pins what the history does if
+    // The keys run no Undo while a mouse button is down (src/ui/input/InputGate.cpp): this pins what the history does if
     // one comes all the same. The Undo takes back the gesture's first part, and a change after it makes a step without a
     // name, which the Escape takes back; the redo steps are then as many as the gesture began with.
     auto song = newSongWithProbes();

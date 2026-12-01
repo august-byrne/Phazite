@@ -1050,6 +1050,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/input/CommandUI.h
     src/ui/input/ComputerKeyboard.cpp
     src/ui/input/ComputerKeyboard.h
+    src/ui/input/InputGate.cpp
+    src/ui/input/InputGate.h
     src/ui/input/KeyDispatcher.cpp
     src/ui/input/KeyDispatcher.h
     src/ui/input/KeyShares.cpp

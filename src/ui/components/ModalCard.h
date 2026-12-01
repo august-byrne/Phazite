@@ -17,7 +17,7 @@
 // its title, with every control of the card in it and nothing behind reachable; a press on the backdrop (the dimmed window
 // around the card) closes it and reaches nothing behind. The keys stay in it: Tab and Shift+Tab go round its controls; Escape
 // that none of them takes closes it; the window's close key (Alt+F4) does what closing the window does (Quit); and every other
-// key that none takes goes to passKey (the few commands that run over it: KeyDispatcher::keyPressedOverModal()), never to the
+// key that none takes goes to passKey (the few commands that run over it: ui/input/InputGate.h), never to the
 // window's shortcuts or the computer keyboard. As another of Phazite's windows is clicked meanwhile, the main window comes
 // forward, as a dialog does, the keys where they were in the card.
 #pragma once
