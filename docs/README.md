@@ -55,6 +55,8 @@ map of the layers is [architecture.md](architecture.md).
 - [hand-checks.md](hand-checks.md): the checks only a person can do, with the day each was last done.
 - [backlog.md](backlog.md): open work that is not a bug, each row ready to become a GitHub issue.
 - [known-bugs.md](known-bugs.md): bugs found and not fixed yet, each with why and how to fix it.
+- [layer-audit-checklist.md](layer-audit-checklist.md): what the audit of every source folder but the model found to
+  improve, folder by folder from the quickest to the largest, each item ticked in the commit that finishes it.
 - [open-questions.md](open-questions.md): what waits for the owner's answer.
 
 ## Archive
