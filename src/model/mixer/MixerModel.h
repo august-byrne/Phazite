@@ -51,6 +51,10 @@ struct Channel
     bool needsInstrument = false; // it has notes but no instrument to play them
     juce::StringArray senders;    // a return's: the tracks that send to it
     juce::String outputBus;       // the name of the folder bus its sound goes into; empty for the master
+
+    // Every field compared: two reads of a channel that didn't change are equal, so a view that keeps the one it showed
+    // shows it again only when it differs.
+    bool operator== (const Channel&) const = default;
 };
 
 std::optional<Channel> getChannel (const ProjectContext&, TrackID);
@@ -125,6 +129,10 @@ struct DeviceSlot
     // hearsSidechain()).
     bool hasSidechain = false;
     SidechainChoice sidechain {};
+
+    // Every field compared, as Channel's. Written out, not defaulted: a defaulted one would compare the latency with a
+    // floating-point ==, which GCC's -Wfloat-equal refuses.
+    bool operator== (const DeviceSlot&) const noexcept;
 };
 
 std::optional<DeviceSlot> getInstrument (const ProjectContext&, TrackID);
@@ -187,6 +195,8 @@ struct Send
     DeviceID id;
     juce::String returnName;
     bool preFader = false;
+
+    bool operator== (const Send&) const = default;
 };
 
 std::vector<Send> getSends (const ProjectContext&, TrackID);
@@ -211,6 +221,8 @@ struct SendTarget
     TrackID returnTrack;
     juce::String name;
     std::optional<Send> send; // none until the knob is first turned
+
+    bool operator== (const SendTarget&) const = default;
 };
 
 std::vector<SendTarget> getSendTargets (const ProjectContext&, TrackID);

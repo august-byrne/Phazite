@@ -64,7 +64,7 @@ namespace
             cancelPendingUpdate();
             pending = {};
             notesChanged.clear();
-            masterDevices = false;
+            masterDevices = masterModulators = false;
             ++version;
             song = newSong;
 
@@ -81,6 +81,7 @@ namespace
         SongChanges pending;
         std::vector<ClipID> notesChanged; // named as the changes are delivered, with their tracks
         bool masterDevices = false;       // the master's devices changed: its channel named as the changes are delivered
+        bool masterModulators = false;    // the master's modulators or its containers' macros changed: alike
         int version = 0;                  // ProjectContext::getSongVersion()
 
         // A clip's notes and controllers' values (SongValues.h): a change in the clip.
@@ -116,14 +117,33 @@ namespace
         // The chord lane (SongValues.h): its group, a lane placed or taken away too.
         void chordLaneChanged() override { add (pending.chords); }
 
-        // The curves (SongValues.h): the automation's group.
-        void curvesChanged (const std::vector<ParameterRef>&) override { add (pending.automation); }
+        // The curves (SongValues.h): the automation's group, naming each parameter whose curve changed.
+        void curvesChanged (const std::vector<ParameterRef>& parameters) override
+        {
+            for (const auto& parameter : parameters)
+                name (pending.changedCurves, parameter);
+
+            if (parameters.empty())
+                pending.changedCurves.any = true;
+
+            add (pending.automation);
+        }
 
         // The MIDI links (SongValues.h): their group.
         void midiLinksChanged() override { add (pending.midiLinks); }
 
-        // The sections (SongValues.h): their group.
-        void sectionsChanged (const std::vector<SectionID>&) override { add (pending.sections); }
+        // The sections (SongValues.h): their group, naming each section added, taken out or changed; any section for a change of
+        // their order alone, which names none.
+        void sectionsChanged (const std::vector<SectionID>& sections) override
+        {
+            for (const auto section : sections)
+                name (pending.changedSections, section);
+
+            if (sections.empty())
+                pending.changedSections.any = true;
+
+            add (pending.sections);
+        }
 
         // The modulators and macros (SongValues.h): their group, for one added, taken out or come to another place, and for any
         // part of one but a value set by hand, its first or its last, and a macro's value, which no view shows as a change
@@ -131,14 +151,39 @@ namespace
         // or a container that comes or goes with modulators or macros in it (added, removed, duplicated, moved into a folder,
         // brought back by an Undo) tells them added or taken out, so their group comes beside the tracks' or the devices' (the
         // devices' view shows its modulator slots again), which the area can't tell from a modulator added or removed by itself.
+        // Each such one named, with the channels it was on and is on (the master's named by its ID as the changes are delivered).
         void modulationChanged (const std::vector<SongValues::ModulationChange>& modulators, const std::vector<ModulatorPlace>&) override
         {
             using Change = SongValues::ModulationChange;
             constexpr auto values = (std::uint16_t) (Change::valuesSetByHand | Change::valuesAppeared | Change::macroValue);
+            auto changed = false;
+
+            const auto nameChannel = [this] (const ModulatorPlace& place)
+            {
+                if (place.onMaster)
+                    masterModulators = true;
+                else
+                    name (pending.modulatorChannels, place.track);
+            };
 
             for (const auto& modulator : modulators)
-                if (! modulator.wasThere || ! modulator.isThere || (modulator.parts & ~values) != 0)
-                    return add (pending.modulation);
+            {
+                if (modulator.wasThere && modulator.isThere && (modulator.parts & ~values) == 0)
+                    continue;
+
+                name (pending.changedModulators, modulator.id);
+
+                if (modulator.wasThere)
+                    nameChannel (modulator.before);
+
+                if (modulator.isThere)
+                    nameChannel (modulator.after);
+
+                changed = true;
+            }
+
+            if (changed)
+                add (pending.modulation);
         }
 
         // The sends (SongValues.h): the devices' group, naming the tracks each was on and is on and the returns it went to and
@@ -313,10 +358,10 @@ namespace
         }
 
         //==============================================================================
-        // Where the changes were (SongChanges::changedClips, clipTracks, deviceChannels): an item without an ID could be any.
-        // A drag changes one item many times in a row, named once; the lists are made exact as they are delivered.
+        // Where the changes were (SongChanges' items): an item without an ID could be any. A drag changes one item many times
+        // in a row, named once; the lists are made exact as they are delivered.
         template <typename ID>
-        static void name (ChangedItems<ID>& items, ID id)
+        static void name (ChangedItems<ID>& items, const ID& id)
         {
             if (! id.isValid())
                 items.any = true;
@@ -331,6 +376,14 @@ namespace
             items.named.erase (std::unique (items.named.begin(), items.named.end()), items.named.end());
         }
 
+        // Parameters, in the order of their devices and then their own IDs.
+        static void makeExact (ChangedItems<ParameterRef>& items)
+        {
+            std::sort (items.named.begin(), items.named.end(), [] (const ParameterRef& a, const ParameterRef& b)
+                       { return a.device != b.device ? a.device < b.device : a.parameter.compare (b.parameter) < 0; });
+            items.named.erase (std::unique (items.named.begin(), items.named.end()), items.named.end());
+        }
+
         void add (bool& group)
         {
             group = true;
@@ -342,13 +395,21 @@ namespace
         {
             nameNotesChanged();
 
-            // The master's devices' channel, by the ID the master has now.
+            // The master's devices' channel and its modulators', by the ID the master has now.
             if (std::exchange (masterDevices, false) && song != nullptr)
                 name (pending.deviceChannels, getMasterID (*song));
+
+            if (std::exchange (masterModulators, false) && song != nullptr)
+                name (pending.modulatorChannels, getMasterID (*song));
 
             makeExact (pending.changedClips);
             makeExact (pending.clipTracks);
             makeExact (pending.deviceChannels);
+            makeExact (pending.changedTracks);
+            makeExact (pending.changedCurves);
+            makeExact (pending.changedModulators);
+            makeExact (pending.modulatorChannels);
+            makeExact (pending.changedSections);
             const auto changes = std::exchange (pending, {});
             listeners.call ([&changes] (ProjectContext::Listener& l) { l.songChanged (changes); });
         }
@@ -365,23 +426,45 @@ namespace
         // The tracks (SongValues.h): their group,
         // as a change of a TRACK's or the MASTER's own property, a TRACK added, taken out or moved past another were; nothing
         // for a channel's volume and pan alone, which no view shows as a change (controls read values as they show them). A
-        // track given another ID in place is told as one taken out and another added, its group's alike.
+        // track given another ID in place is told as one taken out and another added, its group's alike. Each such track named;
+        // any track for tracks in another order (the lists are told, not which tracks moved in them) and for the master given
+        // another ID (what named it by the one before is out of date).
         void tracksChanged (const std::vector<TrackChange>& tracks, const std::vector<TrackID>& reordered, const SongTracks&) override
         {
-            const auto shown = std::any_of (tracks.begin(), tracks.end(), [] (const TrackChange& track)
-                                            { return ! track.wasThere || ! track.isThere || track.parts != TrackChange::mixer; });
+            auto changed = ! reordered.empty();
 
-            if (shown || ! reordered.empty())
+            if (changed)
+                pending.changedTracks.any = true;
+
+            for (const auto& track : tracks)
+            {
+                if (track.wasThere && track.isThere && track.parts == TrackChange::mixer)
+                    continue;
+
+                if (track.has (TrackChange::newID))
+                    pending.changedTracks.any = true;
+
+                name (pending.changedTracks, track.id);
+                changed = true;
+            }
+
+            if (changed)
                 add (pending.tracks);
         }
 
-        // The switches: the tracks' group, as a TRACK's switch was; a track frozen or played live again changes what its devices
-        // show too (their controls are off while frozen): the devices' group, its channel named by its ID. The master's
-        // automation mode: the tracks' group, as the MASTER's own property was.
+        // The switches: the tracks' group, as a TRACK's switch was, the track named, and any track for a solo, which changes
+        // whether every other track is heard; a track frozen or played live again changes what its devices show too (their
+        // controls are off while frozen): the devices' group, its channel named by its ID. The master's automation mode: the
+        // tracks' group, as the MASTER's own property was, the master named by its ID.
         void trackSwitchesChanged (const std::vector<TrackSwitchChange>& switches, const TrackSwitches&) override
         {
             for (const auto& change : switches)
             {
+                if (change.field == TrackSwitchChange::Field::solo)
+                    pending.changedTracks.any = true;
+                else
+                    name (pending.changedTracks, change.track);
+
                 if (change.field == TrackSwitchChange::Field::frozen)
                 {
                     name (pending.deviceChannels, change.track);

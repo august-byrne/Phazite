@@ -58,8 +58,10 @@ MixerView::~MixerView()
 
 void MixerView::showProject()
 {
-    // The strips of another project's channels go, even those with the same IDs.
+    // The strips of another project's channels go, even those with the same IDs, and its channels are laid out anew.
     strips.clear();
+    channels.clear();
+    firstReturn = -1;
     addReturnButton.setEnabled (context.hasProject());
     addReturnButton.setTooltip (
         withShortcut (commands,
@@ -67,6 +69,7 @@ void MixerView::showProject()
                       "its sound, and it plays its effect alongside them",
                       "track.addReturn"));
     rebuild();
+    repaint(); // the hint while there are no tracks, or none
 }
 
 void MixerView::songChanged (const SongChanges& changes)
@@ -79,10 +82,21 @@ void MixerView::songChanged (const SongChanges& changes)
 
 void MixerView::rebuild()
 {
-    // The tracks in the playlist's order, then the returns, together next to the master.
+    // The tracks in the playlist's order, then the returns, together next to the master. The same channels in the same places
+    // (a track renamed, recoloured or muted, which its own strip shows) lay out nothing again; what is related to the selection
+    // can still differ (a folder made a bus).
     const auto mixerChannels = getMixerChannels (context);
-    channels = mixerChannels.tracks;
-    channels.insert (channels.end(), mixerChannels.returns.begin(), mixerChannels.returns.end());
+    auto now = mixerChannels.tracks;
+    now.insert (now.end(), mixerChannels.returns.begin(), mixerChannels.returns.end());
+
+    if (now == channels && firstReturn == (int) mixerChannels.tracks.size())
+    {
+        updateSelection();
+        return;
+    }
+
+    const auto wasEmpty = channels.empty();
+    channels = std::move (now);
     firstReturn = (int) mixerChannels.tracks.size();
     channelIndex.clear();
 
@@ -94,7 +108,9 @@ void MixerView::rebuild()
     std::erase_if (strips, [this] (const std::unique_ptr<ChannelStrip>& strip) { return ! channelIndex.contains (strip->getTrack()); });
     updateSelection();
     resized();
-    repaint(); // the hint while there are no tracks
+
+    if (channels.empty() != wasEmpty)
+        repaint(); // the hint while there are no tracks
 }
 
 void MixerView::updateSelection()

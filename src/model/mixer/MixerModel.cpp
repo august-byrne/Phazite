@@ -343,6 +343,15 @@ void setMixedAsBus (ProjectContext& context, TrackID id, bool bus)
 }
 
 //==============================================================================
+bool DeviceSlot::operator== (const DeviceSlot& other) const noexcept
+{
+    return id == other.id && name == other.name && isOn == other.isOn && hasMix == other.hasMix
+           && juce::exactlyEqual (latencySeconds, other.latencySeconds) && isContainer == other.isContainer
+           && isInstrument == other.isInstrument && opensWindow == other.opensWindow && popsOut == other.popsOut
+           && windowOpen == other.windowOpen && frozen == other.frozen && crashed == other.crashed && loading == other.loading
+           && hasSidechain == other.hasSidechain && sidechain == other.sidechain;
+}
+
 std::optional<DeviceSlot> getInstrument (const ProjectContext& context, TrackID id)
 {
     auto* song = findSong (context);

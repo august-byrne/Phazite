@@ -11,6 +11,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Devices.h"
@@ -509,6 +510,254 @@ TEST_CASE ("Views hear where the changes of clips and devices were: the clips, t
     changes = take();
     CHECK (changes.devices);
     CHECK (changes.deviceChannels.any);
+
+    setSong (context, nullptr);
+    context.removeListener (&view);
+}
+
+TEST_CASE ("Views hear which tracks, curves, modulators and sections changed, an Undo and a Redo the same, and values set by hand and "
+           "view state as none")
+{
+    // ProjectContext.h, SongChanges: each group names its items as the clips' does, and any of them where a change can't
+    // name them (tracks in another order, a solo).
+    struct View : phazite::ProjectContext::Listener
+    {
+        void projectChanged() override {}
+        void songChanged (const phazite::SongChanges& changes) override { heard.push_back (changes); }
+
+        std::vector<phazite::SongChanges> heard;
+    };
+
+    using phazite::test::at;
+    using Tracks = std::vector<phazite::TrackID>;
+    using Curves = std::vector<phazite::ParameterRef>;
+    using Modulators = std::vector<phazite::ModulatorID>;
+    using Sections = std::vector<phazite::SectionID>;
+    namespace dev = phazite::devices;
+
+    auto song = phazite::createSong();
+    const auto tracks = phazite::ensureTracks (*song, 3);
+    const auto delay = phazite::test::addOwnDevice (*song, tracks[0], dev::Delay::typeID);
+    REQUIRE (delay.isValid());
+    const auto& firstID = dev::Delay::info.parameters[0].id;
+    const auto& secondID = dev::Delay::info.parameters[1].id;
+    const phazite::ParameterRef first { delay, juce::String (firstID.data(), firstID.size()) };
+    const phazite::ParameterRef second { delay, juce::String (secondID.data(), secondID.size()) };
+    const auto verse = phazite::insertSection (*song, {}, { .name = "Verse", .length = phazite::BeatDuration::fromBeats (16.0) });
+    const auto chorus = phazite::insertSection (*song, at (16.0), { .name = "Chorus", .length = phazite::BeatDuration::fromBeats (16.0) });
+    REQUIRE (verse.isValid());
+    REQUIRE (chorus.isValid());
+    song->getHistory().clear();
+
+    phazite::ProjectContext context (phazite::test::getEngineContext());
+    setSong (context, song.get());
+    View view;
+    context.addListener (&view);
+    phazite::test::dispatchPendingMessages();
+    view.heard.clear();
+
+    // What the view heard of one turn of the message loop: one notification, or none.
+    const auto take = [&view]() -> std::optional<phazite::SongChanges>
+    {
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (view.heard.size() <= 1);
+        auto heard = std::exchange (view.heard, {});
+        return heard.empty() ? std::nullopt : std::optional (heard.front());
+    };
+
+    const auto sorted = [] (auto ids)
+    {
+        std::sort (ids.begin(), ids.end());
+        return ids;
+    };
+
+    // Each edit as one undo step, and its Undo and its Redo, each heard naming the same items.
+    const auto checkEdit =
+        [&] (const juce::String& name, const std::function<void()>& edit, const std::function<void (const phazite::SongChanges&)>& check)
+    {
+        const auto once = [&] (const juce::String& when)
+        {
+            INFO (when.toStdString());
+            const auto changes = take();
+            REQUIRE (changes.has_value());
+            check (*changes);
+        };
+
+        {
+            const phazite::UndoStep step (*song, name);
+            edit();
+        }
+
+        once (name);
+        phazite::undo (*song);
+        once ("Undo " + name);
+        phazite::redo (*song);
+        once ("Redo " + name);
+    };
+
+    SUBCASE ("tracks")
+    {
+        const auto names = [] (const Tracks& expected)
+        {
+            return [expected] (const phazite::SongChanges& changes)
+            {
+                CHECK (changes.tracks);
+                CHECK_FALSE (changes.changedTracks.any);
+                CHECK (changes.changedTracks.named == expected);
+            };
+        };
+
+        checkEdit ("Rename", [&] { phazite::setTrackName (*song, tracks[1], "Bass"); }, names ({ tracks[1] }));
+        checkEdit (
+            "Rename and Colour",
+            [&]
+            {
+                phazite::setTrackName (*song, tracks[2], "Keys");
+                phazite::setTrackColour (*song, tracks[0], juce::Colours::red);
+            },
+            names (sorted (Tracks { tracks[0], tracks[2] })));
+
+        // A switch: its track; a solo, which changes whether every other track is heard: any.
+        phazite::setTrackMuted (*song, tracks[2], true);
+        auto changes = take();
+        REQUIRE (changes.has_value());
+        CHECK_FALSE (changes->changedTracks.any);
+        CHECK (changes->changedTracks.named == Tracks { tracks[2] });
+        phazite::setTrackSoloed (*song, tracks[1], true);
+        changes = take();
+        REQUIRE (changes.has_value());
+        CHECK (changes->changedTracks.any);
+
+        // Tracks in another order: which moved isn't told, so any.
+        phazite::moveTracksAfter (*song, { tracks[0] }, tracks[2]);
+        changes = take();
+        REQUIRE (changes.has_value());
+        CHECK (changes->tracks);
+        CHECK (changes->changedTracks.any);
+
+        // A volume set by hand, and how tall a track shows (view state): no track named.
+        phazite::setChannelVolume (*song, tracks[1], -6.0f);
+        CHECK_FALSE (take().has_value());
+        phazite::setSavedTrackHeight (*song, tracks[1], 120);
+        changes = take();
+        REQUIRE (changes.has_value());
+        CHECK (changes->view);
+        CHECK_FALSE (changes->tracks);
+        CHECK_FALSE (changes->changedTracks.any);
+        CHECK (changes->changedTracks.named.empty());
+    }
+
+    SUBCASE ("curves")
+    {
+        const auto names = [] (const Curves& expected)
+        {
+            return [expected] (const phazite::SongChanges& changes)
+            {
+                CHECK (changes.automation);
+                CHECK_FALSE (changes.tracks);
+                CHECK_FALSE (changes.changedCurves.any);
+                CHECK (changes.changedCurves.named == expected);
+            };
+        };
+
+        // The two in the order SongChanges gives them: by their device, then their own IDs.
+        auto both = Curves { first, second };
+        std::sort (both.begin(), both.end(),
+                   [] (const phazite::ParameterRef& a, const phazite::ParameterRef& b) { return a.parameter.compare (b.parameter) < 0; });
+
+        checkEdit ("Add Point", [&] { phazite::addPoint (*song, first, { at (0.0), 0.5f }); }, names ({ first }));
+        checkEdit (
+            "Move Point", [&] { phazite::movePoints (*song, first, { 0 }, phazite::BeatDuration::fromBeats (1.0), 0.1f); },
+            names ({ first }));
+        checkEdit (
+            "Add Points",
+            [&]
+            {
+                phazite::addPoint (*song, second, { at (0.0), 0.2f });
+                phazite::addPoint (*song, first, { at (4.0), 0.7f });
+            },
+            names (both));
+        checkEdit ("Delete Points", [&] { phazite::deletePoints (*song, second, { 0 }); }, names ({ second }));
+
+        // A parameter's value set by hand is no change of a curve.
+        phazite::setValueSetByHand (*song, first, 0.3f);
+        CHECK_FALSE (take().has_value());
+    }
+
+    SUBCASE ("modulators and macros")
+    {
+        const auto names = [] (const Modulators& expected, const Tracks& channels)
+        {
+            return [expected, channels] (const phazite::SongChanges& changes)
+            {
+                CHECK (changes.modulation);
+                CHECK_FALSE (changes.changedModulators.any);
+                CHECK (changes.changedModulators.named == expected);
+                CHECK_FALSE (changes.modulatorChannels.any);
+                CHECK (changes.modulatorChannels.named == channels);
+            };
+        };
+
+        phazite::ModulatorID lfo, macro;
+        checkEdit (
+            "Add LFO", [&] { lfo = phazite::addModulator (*song, tracks[0], phazite::ModulatorType::lfo); },
+            [&] (const phazite::SongChanges& changes) { names ({ lfo }, { tracks[0] }) (changes); });
+        checkEdit (
+            "Add Two",
+            [&]
+            {
+                macro = phazite::addModulator (*song, tracks[2], phazite::ModulatorType::macro);
+                REQUIRE (phazite::addModulator (*song, tracks[1], phazite::ModulatorType::random).isValid());
+            },
+            [&] (const phazite::SongChanges& changes)
+            {
+                CHECK (changes.changedModulators.named.size() == 2);
+                CHECK (changes.modulatorChannels.named == sorted (Tracks { tracks[1], tracks[2] }));
+                CHECK (changes.changedModulators.mayInclude (macro));
+            });
+        checkEdit ("Modulate", [&] { phazite::setModulation (*song, lfo, first, 0.5f); }, names ({ lfo }, { tracks[0] }));
+
+        // A value set by hand, the first one too, and a macro turned: none named.
+        phazite::setValueSetByHand (*song, { phazite::DeviceID::fromRaw (lfo.getRaw()), "rate" }, 2.0f);
+        phazite::setValueSetByHand (*song, { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) }, 0.5f);
+        CHECK_FALSE (take().has_value());
+
+        // On the master: its channel by its ID.
+        const auto master = phazite::getMasterID (*song);
+        checkEdit (
+            "Add to Master", [&] { REQUIRE (phazite::addModulator (*song, master, phazite::ModulatorType::lfo).isValid()); },
+            [&] (const phazite::SongChanges& changes)
+            {
+                CHECK (changes.changedModulators.named.size() == 1);
+                CHECK (changes.modulatorChannels.named == Tracks { master });
+            });
+    }
+
+    SUBCASE ("sections")
+    {
+        const auto names = [] (const Sections& expected)
+        {
+            return [expected] (const phazite::SongChanges& changes)
+            {
+                CHECK (changes.sections);
+                CHECK_FALSE (changes.changedSections.any);
+                CHECK (changes.changedSections.named == expected);
+            };
+        };
+
+        checkEdit ("Rename", [&] { phazite::renameSection (*song, chorus, "Hook"); }, names ({ chorus }));
+        checkEdit (
+            "Colour Both",
+            [&]
+            {
+                phazite::setSectionColour (*song, chorus, juce::Colours::blue);
+                phazite::setSectionColour (*song, verse, juce::Colours::green);
+            },
+            names (sorted (Sections { verse, chorus })));
+        checkEdit (
+            "Delete", [&] { phazite::deleteSection (*song, verse); },
+            [&] (const phazite::SongChanges& changes) { CHECK (changes.changedSections.mayInclude (verse)); });
+    }
 
     setSong (context, nullptr);
     context.removeListener (&view);

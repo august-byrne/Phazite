@@ -86,7 +86,7 @@ struct ChannelStrip::SendSlot : public juce::Component
 };
 
 //==============================================================================
-ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContext, TrackID shown)
+ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContext, TrackID firstTrack)
     : commands (bridge),
       context (projectContext),
       instrument (DeviceSlots::Kind::instrument, projectContext, bridge),
@@ -97,7 +97,8 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
     setTitle ("Channel");
     arm.onChange = [this]
     {
-        inputLabel.setText (describeInput(), juce::dontSendNotification);
+        shown.input = describeInput (shown.channel);
+        inputLabel.setText (shown.input, juce::dontSendNotification);
         resized(); // the arm switch, shown or not
     };
 
@@ -119,6 +120,8 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
     busButton.setTitle ("Mix as a bus");
     busButton.onClick = [this]
     {
+        const auto& channel = shown.channel;
+
         if (channel.has_value() && (channel->kind == ChannelKind::bus || channel->kind == ChannelKind::plainFolder))
             setMixedAsBus (context, track, channel->kind != ChannelKind::bus);
 
@@ -152,7 +155,7 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
     addChildComponent (arm);
 
     context.addListener (this);
-    setTrack (shown); // once: a strip made as its channel scrolls into view reads it once
+    setTrack (firstTrack); // once: a strip made as its channel scrolls into view reads it once
     startTimerHz (8);
 }
 
@@ -198,7 +201,7 @@ void ChannelStrip::songChanged (const SongChanges& changes)
 {
     // Shown at the next tick: a fader dragged on another strip changes the song as often as the mouse moves. Of the devices'
     // changes, only those in this channel, or in a send to it, which it lists (tracks' changes can rename what it shows:
-    // where it goes, what sends to it).
+    // where it goes, what sends to it, whether another's solo silences it): read at the tick, and shown where it differs.
     refreshDue = refreshDue || changes.tracks || (changes.devices && changes.deviceChannels.mayInclude (track));
     needDue = needDue || (changes.clips && changes.clipTracks.mayInclude (track)); // notes that have no instrument to play them
 }
@@ -211,33 +214,86 @@ void ChannelStrip::focusOfChildComponentChanged (FocusChangeType cause)
 
 void ChannelStrip::refresh()
 {
+    show (readShown());
+}
+
+void ChannelStrip::refreshIfChanged()
+{
+    // Each strip hears every track's change (another track renamed can be the bus it goes into, or one that sends to it),
+    // and the changes of where sound can go: it reads what it shows, and shows it again only where it differs.
+    if (auto now = readShown(); now != shown)
+    {
+        show (std::move (now));
+        return;
+    }
+
+    refreshDue = false;
+
+    // Its switch and its slots change by themselves as they are clicked (a device removed from its menu, switched off): where
+    // the song went back to what the strip shows before this tick (an Undo at once), they show it again. Each compares, and
+    // changes nothing where it shows it already.
+    muteSolo.update();
+    const auto rebuilt = instrument.show (shown.instrument);
+
+    if (effects.show (shown.effects) || rebuilt)
+        layOutSlots();
+
+    if (std::exchange (needDue, false))
+        instrument.refreshNeed();
+}
+
+ChannelStrip::Shown ChannelStrip::readShown() const
+{
+    Shown now;
+    now.channel = getChannel (context, track);
+    now.volume = getVolume (context, track).getRef();
+    now.pan = getPan (context, track).getRef();
+
+    // A track or a bus chooses where its sound goes; a return goes to the master, and a plain folder has no sound.
+    now.choosesOutput = now.channel.has_value() && now.channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track);
+    now.input = describeInput (now.channel);
+    now.muteSolo = track.isValid() ? getMuteSolo (context, track) : std::nullopt;
+    now.instrument = instrument.getChannelDevices();
+    now.effects = effects.getChannelDevices();
+
+    // A slot for every return the channel can send to (tracks and returns send; folders don't).
+    const auto kind = now.channel.has_value() ? now.channel->kind : ChannelKind::track;
+
+    if (now.channel.has_value() && (kind == ChannelKind::track || kind == ChannelKind::returnTrack))
+        now.sends = getSendTargets (context, track);
+
+    return now;
+}
+
+void ChannelStrip::show (Shown now)
+{
     refreshDue = needDue = false;
     ++refreshes;
-    const auto shownColour = channel.has_value() ? channel->colour : juce::Colour();
-    channel = getChannel (context, track);
+    const auto shownColour = shown.channel.has_value() ? shown.channel->colour : juce::Colour();
+    shown = std::move (now);
 
     showChannel();
     attachControls();
-    instrument.refresh();
-    effects.refresh();
+    instrument.show (shown.instrument);
+    effects.show (shown.effects);
     refreshSends();
     muteSolo.update();
     arm.update();
     layOutSlots();
 
     // The color bar, when the track's color changes (it follows the track's place in the palette unless it has its own).
-    if ((channel.has_value() ? channel->colour : juce::Colour()) != shownColour)
+    if ((shown.channel.has_value() ? shown.channel->colour : juce::Colour()) != shownColour)
         repaint (getLocalBounds().removeFromTop (colourBarHeight));
 }
 
 void ChannelStrip::showChannel()
 {
+    const auto& channel = shown.channel;
     nameLabel.setText (channel.has_value() ? channel->name : juce::String ("No track"), juce::dontSendNotification);
-    inputLabel.setText (describeInput(), juce::dontSendNotification);
+    inputLabel.setText (shown.input, juce::dontSendNotification);
     outputButton.setButtonText (strip::describeOutput (channel));
 
-    // A track or a bus chooses where its sound goes; a return goes to the master, and a plain folder has no sound.
-    const auto chooses = channel.has_value() && channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track);
+    const auto chooses = shown.choosesOutput;
     outputButton.setEnabled (chooses);
     outputButton.setTooltip (chooses ? "Where the sound goes: to the master, which you hear, or into a bus, which the track goes "
                                        "into as a folder. A bus runs its tracks' whole sound through its effects; a return only "
@@ -252,6 +308,7 @@ void ChannelStrip::attachControls()
     panAttachment.setParameter (getPan (context, track));
 
     // Instruments go on tracks: folders and returns take effects only. Sends come from tracks and returns.
+    const auto& channel = shown.channel;
     const auto kind = channel.has_value() ? channel->kind : ChannelKind::track;
     const auto holdsInstrument = channel.has_value() && kind == ChannelKind::track;
     const auto sends = channel.has_value() && (kind == ChannelKind::track || kind == ChannelKind::returnTrack);
@@ -276,10 +333,7 @@ void ChannelStrip::attachControls()
 
 void ChannelStrip::refreshSends()
 {
-    // A slot for every return the channel can send to (tracks and returns send; folders don't).
-    const auto kind = channel.has_value() ? channel->kind : ChannelKind::track;
-    const auto sends = channel.has_value() && (kind == ChannelKind::track || kind == ChannelKind::returnTrack);
-    const auto targets = sends ? getSendTargets (context, track) : std::vector<SendTarget>();
+    const auto& targets = shown.sends;
     std::vector<TrackID> returns;
 
     for (const auto& target : targets)
@@ -302,6 +356,8 @@ void ChannelStrip::refreshSends()
 
 void ChannelStrip::showSendMenu()
 {
+    const auto& channel = shown.channel;
+
     if (! channel.has_value() || (channel->kind != ChannelKind::track && channel->kind != ChannelKind::returnTrack))
         return;
 
@@ -321,7 +377,7 @@ void ChannelStrip::showSendMenu()
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&addSendButton));
 }
 
-juce::String ChannelStrip::describeInput() const
+juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel) const
 {
     if (! channel.has_value())
         return {};
@@ -355,7 +411,7 @@ void ChannelStrip::timerCallback()
         return;
 
     if (refreshDue)
-        refresh();
+        refreshIfChanged();
     else if (std::exchange (needDue, false))
         instrument.refreshNeed();
 
@@ -370,13 +426,13 @@ void ChannelStrip::timerCallback()
 
 void ChannelStrip::mouseDown (const juce::MouseEvent&)
 {
-    if (channel.has_value())
+    if (shown.channel.has_value())
         context.getSongSelection().selectOnly (track);
 }
 
 bool ChannelStrip::isInterestedInDragSource (const SourceDetails& details)
 {
-    return channel.has_value()
+    return shown.channel.has_value()
            && (getDraggedDevice (details.description).has_value() || getDraggedPreset (details.description).has_value());
 }
 
@@ -396,7 +452,7 @@ void ChannelStrip::itemDropped (const SourceDetails& details)
 {
     itemDragExit (details);
 
-    if (! channel.has_value())
+    if (! shown.channel.has_value())
         return;
 
     // A device, or a preset: a device's or a container's on this channel, a track's on a new track after it.
@@ -419,9 +475,9 @@ void ChannelStrip::paint (juce::Graphics& g)
     g.fillRoundedRectangle (area.toFloat(), cornerRadius);
 
     // The track's color along the top, as in the playlist.
-    if (channel.has_value())
+    if (shown.channel.has_value())
     {
-        g.setColour (channel->colour);
+        g.setColour (shown.channel->colour);
         g.fillRect (area.removeFromTop (colourBarHeight));
     }
 

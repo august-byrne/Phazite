@@ -174,6 +174,9 @@ struct DeviceSlots::Slot : public juce::Component
         repaint();
     }
 
+    // The theme's colours, for a device that crashed or still loads: shown again only as its device changes otherwise.
+    void lookAndFeelChanged() override { show (shown); }
+
     // A selected device, behind its controls; and along its left edge, the colour of the track its sidechain listens to.
     void paint (juce::Graphics& g) override
     {
@@ -263,19 +266,25 @@ std::vector<DeviceSlot> DeviceSlots::getChannelDevices() const
 
 void DeviceSlots::refresh()
 {
-    // The devices changed (added, removed or moved here or elsewhere, or by undo): new slots.
-    const auto devices = getChannelDevices();
+    show (getChannelDevices());
+}
 
+bool DeviceSlots::show (const std::vector<DeviceSlot>& devices)
+{
+    // The devices changed (added, removed or moved here or elsewhere, or by undo): new slots.
     if (getIDs (devices) != shownDevices)
     {
         rebuild (devices);
-        return;
+        return true;
     }
 
+    // A slot's switch turns itself as it is clicked, before the song tells of it.
     for (size_t i = 0; i < devices.size(); ++i)
-        slots[(int) i]->show (devices[i]);
+        if (auto* slot = slots[(int) i]; slot->shown != devices[i] || slot->power.getToggleState() != devices[i].isOn)
+            slot->show (devices[i]);
 
     updateAddButton();
+    return false;
 }
 
 void DeviceSlots::refreshNeed()

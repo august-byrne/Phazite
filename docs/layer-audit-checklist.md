@@ -160,11 +160,11 @@ The settings table, the swapped-in library index and the hash-checked downloads 
 
 The model is not one of the seven, but three findings about the UI and the engine have their fix here. They are where the move to immutable values pays out above the model, and the first two come before most of `src/ui`.
 
-- [ ] **M.** `SongChanges` names the curves and sections that changed, as it names clips.
+- [x] **M.** `SongChanges` names the curves and sections that changed, as it names clips.
 
     Where: `src/model/project/ProjectContext.cpp`: `curvesChanged (const std::vector<ParameterRef>&)` (line 120) and `sectionsChanged (const std::vector<SectionID>&)` (line 126) receive the names and pass on only a yes or no. `SongChanges` in `ProjectContext.h` carries IDs for clips and device channels alone (lines 68 to 74). Why: the song's values already know exactly what changed; the views are told less, so they re-read everything in the group. Done when: `SongChanges` carries the changed items for automation, sections, tracks and modulation, in types the UI may use, with a test for each.
 
-- [ ] **M.** The plain values the UI reads can be compared cheaply.
+- [x] **M.** The plain values the UI reads can be compared cheaply.
 
     Where: the records the model hands out, such as `Channel` and `DeviceSlot` in `src/model/mixer/MixerModel.h`, `ClipInfo` and `TrackRow` in `PlaylistModel.h`. Why: a view that holds the last value it drew can skip its refresh when the new one is equal; with shared structure underneath, the model can answer that from identity without comparing every field. Done when: each record has `==` or an opaque stamp the model fills, no immer type reaches the UI, and one view (the mixer strip) uses it.
 

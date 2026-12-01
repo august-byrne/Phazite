@@ -295,6 +295,14 @@ TrackID addTrackAtEnd (ProjectContext& context, bool folder)
 }
 
 //==============================================================================
+bool ClipInfo::operator== (const ClipInfo& other) const noexcept
+{
+    return id == other.id && track == other.track && kind == other.kind && name == other.name && namedAfterTrack == other.namedAfterTrack
+           && namedLikeTrack == other.namedLikeTrack && range == other.range && muted == other.muted && linked == other.linked
+           && followsTempo == other.followsTempo && takes == other.takes && take == other.take && juce::exactlyEqual (fadeIn, other.fadeIn)
+           && juce::exactlyEqual (fadeOut, other.fadeOut) && fadeInCurve == other.fadeInCurve && fadeOutCurve == other.fadeOutCurve;
+}
+
 std::vector<ClipInfo> getClips (const ProjectContext& context, TrackID id)
 {
     std::vector<ClipInfo> clips;

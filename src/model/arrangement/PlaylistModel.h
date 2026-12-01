@@ -44,6 +44,10 @@ struct TrackRow
     std::optional<int> savedHeight;             // as the project keeps it, in pixels (view state); the playlist keeps it in range
     bool hasInstrument = false;                 // a double-click on it adds a MIDI clip
     bool frozen = false;                        // it plays a file of its sound (model/mixer/FreezeModel.h): its clips look frosted
+
+    // Every field compared: two reads of a row that didn't change are equal, so a view that keeps the one it showed shows it
+    // again only when it differs.
+    bool operator== (const TrackRow&) const = default;
 };
 
 std::vector<TrackRow> getPlaylistRows (const ProjectContext&);
@@ -117,6 +121,11 @@ struct ClipInfo
     // An audio clip's fades, each as a part of the clip's length (0 to 1), and their shapes (PlaylistValues.h).
     double fadeIn = 0.0, fadeOut = 0.0;
     FadeCurve fadeInCurve {}, fadeOutCurve {};
+
+    // Every field compared, as TrackRow's. Written out, not defaulted: a defaulted one would compare the fades with a
+    // floating-point ==, which GCC's -Wfloat-equal refuses. What a MIDI clip's notes or an audio clip's sound are is no part
+    // of it (getNoteShapes(), and the clip's own changes: ProjectContext.h, SongChanges::changedClips).
+    bool operator== (const ClipInfo&) const noexcept;
 };
 
 std::vector<ClipInfo> getClips (const ProjectContext&, TrackID); // left to right

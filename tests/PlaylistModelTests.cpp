@@ -350,6 +350,65 @@ TEST_CASE ("Clips by ID: what the playlist draws of them, and the tools' edits")
     CHECK (context.getSongSelection().isSelected (added));
 }
 
+TEST_CASE ("A row and a clip read twice of an unchanged song are equal, and differ in each field")
+{
+    Song song;
+    auto& context = song.context;
+    const auto row = phazite::getTrackRow (context, song.a);
+    const auto clip = phazite::getClip (context, song.clip);
+    REQUIRE (row.has_value());
+    REQUIRE (clip.has_value());
+
+    // Read again: the same.
+    CHECK (phazite::getTrackRow (context, song.a) == row);
+    CHECK (phazite::getClip (context, song.clip) == clip);
+
+    // Each field changed: another record.
+    const auto differs = [] (auto record, const auto& change)
+    {
+        const auto before = record;
+        change (record);
+        return record != before;
+    };
+
+    using Row = phazite::TrackRow;
+    CHECK (differs (*row, [] (Row& r) { r.id = phazite::TrackID::fromRaw (r.id.getRaw() + 1); }));
+    CHECK (differs (*row, [] (Row& r) { r.name = "Other"; }));
+    CHECK (differs (*row, [] (Row& r) { r.colour = r.colour == juce::Colours::red ? juce::Colours::blue : juce::Colours::red; }));
+    CHECK (differs (*row, [] (Row& r) { r.kind = phazite::TrackType::folder; }));
+    CHECK (differs (*row, [] (Row& r) { ++r.depth; }));
+    CHECK (differs (*row, [] (Row& r) { r.folderColours.push_back (juce::Colours::red); }));
+    CHECK (differs (*row, [] (Row& r) { r.pinned = ! r.pinned; }));
+    CHECK (differs (*row, [] (Row& r) { r.collapsed = ! r.collapsed; }));
+    CHECK (differs (*row, [] (Row& r) { r.savedHeight = r.savedHeight.value_or (0) + 10; }));
+    CHECK (differs (*row, [] (Row& r) { r.hasInstrument = ! r.hasInstrument; }));
+    CHECK (differs (*row, [] (Row& r) { r.frozen = ! r.frozen; }));
+
+    using Clip = phazite::ClipInfo;
+    CHECK (differs (*clip, [] (Clip& c) { c.id = phazite::ClipID::fromRaw (c.id.getRaw() + 1); }));
+    CHECK (differs (*clip, [] (Clip& c) { c.track = {}; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.kind = phazite::ClipType::audio; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.name = "Other"; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.namedAfterTrack = ! c.namedAfterTrack; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.namedLikeTrack = ! c.namedLikeTrack; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.range = { beat (1.0), beats (2.0) }; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.muted = ! c.muted; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.linked = ! c.linked; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.followsTempo = ! c.followsTempo; }));
+    CHECK (differs (*clip, [] (Clip& c) { ++c.takes; }));
+    CHECK (differs (*clip, [] (Clip& c) { ++c.take; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.fadeIn += 0.25; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.fadeOut += 0.25; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.fadeInCurve = phazite::concaveFade; }));
+    CHECK (differs (*clip, [] (Clip& c) { c.fadeOutCurve = phazite::concaveFade; }));
+
+    // And as the song changes: the track renamed, the clip moved.
+    phazite::renameTrack (context, song.a, "Lead");
+    CHECK (phazite::getTrackRow (context, song.a) != row);
+    phazite::moveClip (context, song.clip, beat (8.0), song.a);
+    CHECK (phazite::getClip (context, song.clip) != clip);
+}
+
 TEST_CASE ("A clip is named like its track when its name is the track's but for capitals and separators and a tempo or key")
 {
     Song song;

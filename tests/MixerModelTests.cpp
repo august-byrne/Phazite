@@ -148,6 +148,98 @@ TEST_CASE ("The mixer's channels are the playlist's tracks, then the returns, ea
     CHECK (phazite::canHoldInstrument (context, tracks.a));
 }
 
+TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchanged song are equal, and differ in each field")
+{
+    TwoTracks tracks;
+    auto& context = tracks.context;
+    auto& song = *tracks.song;
+    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+    REQUIRE (reverb.isValid());
+    phazite::addEffect (context, tracks.a, tracks.find ("phaziteCompressor"));
+    const auto effects = phazite::getEffects (context, tracks.a);
+    REQUIRE (effects.size() == 1);
+    const auto compressor = effects.front().id;
+    phazite::setSidechainSource (context, compressor, tracks.b);
+
+    const auto channel = phazite::getChannel (context, tracks.a);
+    const auto slot = phazite::getEffects (context, tracks.a).front();
+    const auto targets = phazite::getSendTargets (context, tracks.a);
+    REQUIRE (channel.has_value());
+    REQUIRE (slot.sidechain.track == tracks.b);
+    REQUIRE (targets.size() == 1);
+
+    // Read again: the same.
+    CHECK (phazite::getChannel (context, tracks.a) == channel);
+    CHECK (phazite::getEffects (context, tracks.a).front() == slot);
+    CHECK (phazite::getSendTargets (context, tracks.a) == targets);
+
+    // Each field changed: another record.
+    const auto differs = [] (auto record, const auto& change)
+    {
+        const auto before = record;
+        change (record);
+        return record != before;
+    };
+
+    using Channel = phazite::Channel;
+    CHECK (differs (*channel, [] (Channel& c) { c.id = phazite::TrackID::fromRaw (c.id.getRaw() + 1); }));
+    CHECK (differs (*channel, [] (Channel& c) { c.name = "Other"; }));
+    CHECK (differs (*channel, [] (Channel& c) { c.colour = c.colour == juce::Colours::red ? juce::Colours::blue : juce::Colours::red; }));
+    CHECK (differs (*channel, [] (Channel& c) { c.kind = phazite::ChannelKind::bus; }));
+    CHECK (differs (*channel, [] (Channel& c) { c.hasEffects = ! c.hasEffects; }));
+    CHECK (differs (*channel, [] (Channel& c) { c.needsInstrument = ! c.needsInstrument; }));
+    CHECK (differs (*channel, [] (Channel& c) { c.senders.add ("B"); }));
+    CHECK (differs (*channel, [] (Channel& c) { c.outputBus = "Drums"; }));
+
+    using Slot = phazite::DeviceSlot;
+    CHECK (differs (slot, [] (Slot& s) { s.id = phazite::DeviceID::fromRaw (s.id.getRaw() + 1); }));
+    CHECK (differs (slot, [] (Slot& s) { s.name = "Other"; }));
+    CHECK (differs (slot, [] (Slot& s) { s.isOn = ! s.isOn; }));
+    CHECK (differs (slot, [] (Slot& s) { s.hasMix = ! s.hasMix; }));
+    CHECK (differs (slot, [] (Slot& s) { s.latencySeconds += 0.001; }));
+    CHECK (differs (slot, [] (Slot& s) { s.isContainer = ! s.isContainer; }));
+    CHECK (differs (slot, [] (Slot& s) { s.isInstrument = ! s.isInstrument; }));
+    CHECK (differs (slot, [] (Slot& s) { s.opensWindow = ! s.opensWindow; }));
+    CHECK (differs (slot, [] (Slot& s) { s.popsOut = ! s.popsOut; }));
+    CHECK (differs (slot, [] (Slot& s) { s.windowOpen = ! s.windowOpen; }));
+    CHECK (differs (slot, [] (Slot& s) { s.frozen = ! s.frozen; }));
+    CHECK (differs (slot, [] (Slot& s) { s.crashed = ! s.crashed; }));
+    CHECK (differs (slot, [] (Slot& s) { s.loading = ! s.loading; }));
+    CHECK (differs (slot, [] (Slot& s) { s.hasSidechain = ! s.hasSidechain; }));
+    CHECK (differs (slot, [] (Slot& s) { s.sidechain.track = {}; }));
+    CHECK (differs (slot, [] (Slot& s) { s.sidechain.name = "Other"; }));
+    CHECK (differs (slot, [] (Slot& s)
+                    { s.sidechain.colour = s.sidechain.colour == juce::Colours::red ? juce::Colours::blue : juce::Colours::red; }));
+    CHECK (differs (slot, [] (Slot& s) { s.sidechain.whyNot = "A loop"; }));
+
+    using Target = phazite::SendTarget;
+    CHECK (differs (targets.front(), [] (Target& t) { t.returnTrack = {}; }));
+    CHECK (differs (targets.front(), [] (Target& t) { t.name = "Other"; }));
+    CHECK (differs (targets.front(), [] (Target& t) { t.send = phazite::Send { phazite::DeviceID::fromRaw (1), "Reverb", false }; }));
+
+    using Send = phazite::Send;
+    const Send send { phazite::DeviceID::fromRaw (1), "Reverb", false };
+    CHECK (differs (send, [] (Send& s) { s.id = phazite::DeviceID::fromRaw (2); }));
+    CHECK (differs (send, [] (Send& s) { s.returnName = "Hall"; }));
+    CHECK (differs (send, [] (Send& s) { s.preFader = ! s.preFader; }));
+
+    using MuteSolo = phazite::MuteSolo;
+    const auto muteSolo = phazite::getMuteSolo (context, tracks.a);
+    REQUIRE (muteSolo.has_value());
+    CHECK (phazite::getMuteSolo (context, tracks.a) == muteSolo);
+    CHECK (differs (*muteSolo, [] (MuteSolo& m) { m.muted = ! m.muted; }));
+    CHECK (differs (*muteSolo, [] (MuteSolo& m) { m.soloed = ! m.soloed; }));
+    CHECK (differs (*muteSolo, [] (MuteSolo& m) { m.silencedBySolo = ! m.silencedBySolo; }));
+
+    // And as the song changes: the track renamed, the effect switched off, the send made.
+    phazite::renameTrack (song, tracks.a, "Lead");
+    CHECK (phazite::getChannel (context, tracks.a) != channel);
+    phazite::setDeviceOn (context, compressor, false);
+    CHECK (phazite::getEffects (context, tracks.a).front() != slot);
+    phazite::addSendTo (context, tracks.a, reverb);
+    CHECK (phazite::getSendTargets (context, tracks.a) != targets);
+}
+
 TEST_CASE ("Mute and solo by ID, and the channel the inspector shows")
 {
     TwoTracks tracks;

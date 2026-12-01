@@ -9,6 +9,7 @@
 #include "model/arrangement/SongRange.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/base/IDs.h"
+#include "model/devices/ParameterRef.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -48,7 +49,9 @@ struct ChangedItems
 // the message loop) come together, after it. View state (model/base/internal/Schema.h), such as how tall a track shows, is no
 // change to the song: it has a group of its own. A drag can change the song as often as the mouse moves: views that
 // take long to show a change show the last one at their next timer tick instead. A view of many items (the mixer's strips,
-// the playlist's clips) shows again only those a change was in, as the groups of clips and devices name them.
+// the playlist's clips, the automation lanes) shows again only those a change was in, as the groups name them. A group's
+// items name only what changed itself: what a view works out from other items (a channel silenced by another's solo, the
+// name of the bus a channel goes into) it reads again where its group changed.
 struct SongChanges
 {
     bool tracks = false;     // tracks added, deleted, moved or changed
@@ -72,6 +75,28 @@ struct SongChanges
     // those sends go to; any of them after a plug-in's helper went or one was reloaded, and after a change of where sound can
     // go (a send added or removed, a sidechain's source), which every strip's send knobs follow.
     ChangedItems<TrackID> deviceChannels {};
+
+    // With tracks: the tracks, folders, returns and the master added, taken out or changed (their own properties, their mute,
+    // frozen switch or automation mode); any of them after tracks came in another order (which moved isn't told, only the
+    // lists they are in), after a solo, which changes whether every other track is heard, and after the master was given
+    // another ID. It names the tracks that changed, not those whose shown values derive from them (a folder recoloured or
+    // moved changes its tracks' rows: their depth and folder colours), so a view of rows reads its rows again whenever the
+    // group is set and uses the names only for what belongs to a track alone.
+    ChangedItems<TrackID> changedTracks {};
+
+    // With automation: the parameters whose curves changed (model/devices/ParameterRef.h): a point added, moved, bent or
+    // taken out, a curve added or taken out, or given another parameter (both named). An automation lane shows its
+    // parameter's curve, whichever track it is under, so it matches itself by its parameter alone.
+    ChangedItems<ParameterRef> changedCurves {};
+
+    // With modulation: the modulators and macros added, taken out or changed (by their IDs, as the devices' view keys its
+    // slots), and the channels they were on and are on (the master's by its ID; a container's macro by its container's
+    // channel).
+    ChangedItems<ModulatorID> changedModulators {};
+    ChangedItems<TrackID> modulatorChannels {};
+
+    // With sections: the sections added, taken out or changed; any of them after a change of their order alone.
+    ChangedItems<SectionID> changedSections {};
 };
 
 class ProjectContext

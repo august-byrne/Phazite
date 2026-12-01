@@ -710,7 +710,8 @@ TEST_CASE ("Performance gate: the mixer makes strips for what is in view, howeve
 TEST_CASE ("Performance gate: a device changed on one channel among many brings only its strip up to date")
 {
     // Every strip brought itself up to date at a change of any channel's devices (known bug 127 until 2026-11-15): now only
-    // the changed channel's, and the return a changed send goes to. Each strip shows what is due at its next tick.
+    // the changed channel's, and the return a changed send goes to, where what it shows differs. Each strip shows what is due
+    // at its next tick.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 6);
     const auto reverb = phazite::addReturnTrack (*song, "Reverb", nullptr);
@@ -759,9 +760,9 @@ TEST_CASE ("Performance gate: a device changed on one channel among many brings 
         change();
         phazite::test::deliverChanges();
 
-        // Wait for the changed strips to show it.
-        for (const auto track : expected)
-            CHECK (phazite::test::runTimersUntil ([&] { return ! stripOf (track).isRefreshDue(); }));
+        // Wait for every strip to have read it: those it changed show it, the others find what they show the same.
+        for (auto* strip : phazite::test::findAll<phazite::ui::ChannelStrip> (mixer))
+            CHECK (phazite::test::runTimersUntil ([strip] { return ! strip->isRefreshDue(); }));
 
         const auto after = refreshes();
 
@@ -782,12 +783,15 @@ TEST_CASE ("Performance gate: a device changed on one channel among many brings 
     std::vector<phazite::TrackID> everyChannel (tracks.begin(), tracks.end());
     everyChannel.push_back (reverb);
 
-    SUBCASE ("a send added: where sound can go changed, which every strip's send knobs follow")
+    // Where sound can go changed, which every strip's send knobs follow: each reads them, and only the sending track's (its
+    // knob now has a send) and the return's (it lists the tracks that send to it) differ, so those two show it again.
+    SUBCASE ("a send added")
     {
-        onlyThese ([&] { REQUIRE (phazite::addSend (*song, tracks[3], reverb, false).isValid()); }, everyChannel);
+        onlyThese ([&] { REQUIRE (phazite::addSend (*song, tracks[3], reverb, false).isValid()); }, { tracks[3], reverb });
     }
 
-    SUBCASE ("a send switched before the fader, which its return lists")
+    // Its return's strip reads it too (it lists the tracks that send to it), and finds what it shows the same.
+    SUBCASE ("a send switched before the fader")
     {
         const auto send = phazite::addSend (*song, tracks[3], reverb, false);
         REQUIRE (send.isValid());
@@ -796,7 +800,87 @@ TEST_CASE ("Performance gate: a device changed on one channel among many brings 
         for (const auto track : everyChannel)
             REQUIRE (phazite::test::runTimersUntil ([&] { return ! stripOf (track).isRefreshDue(); }));
 
-        onlyThese ([&] { phazite::setPreFader (*song, send, true); }, { tracks[3], reverb });
+        onlyThese ([&] { phazite::setPreFader (*song, send, true); }, { tracks[3] });
+    }
+
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("Performance gate: a track's own edit among many brings only its strip up to date and repaints only it")
+{
+    // Six tracks, each with an EQ, every strip in view. A track's name, colour, mute or devices changed: its strip shows it
+    // again, one strip brought up to date and repainted. Every strip reads what it shows at any track's change (another's
+    // name can be its bus's, its return's sender's, its sidechain's source's), and the five others find it the same and do
+    // nothing; the mixer lays out nothing again while its channels are the same.
+    auto song = phazite::createSong();
+    const auto tracks = phazite::ensureTracks (*song, 6);
+
+    for (const auto track : tracks)
+        phazite::test::addOwnDevice (*song, track, dev::Equalizer::typeID);
+
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    setSong (context, song.get());
+    phazite::CommandRegistry registry;
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::MixerView mixer { commands, context };
+    phazite::test::TestWindow window { mixer, 1400, 600 };
+    phazite::test::deliverChanges();
+    const auto strips = phazite::test::findAll<phazite::ui::ChannelStrip> (mixer);
+    REQUIRE (strips.size() == tracks.size()); // every channel in view
+
+    const auto allShown = [&strips]
+    {
+        for (auto* strip : strips)
+            if (! phazite::test::runTimersUntil ([strip] { return ! strip->isRefreshDue(); }))
+                return false;
+
+        return true;
+    };
+
+    // The strips an edit brought up to date, and those it repainted any of.
+    const auto countFor = [&] (const std::function<void()>& edit)
+    {
+        phazite::test::deliverChanges();
+        REQUIRE (allShown());
+        std::map<phazite::ui::ChannelStrip*, int> before;
+
+        for (auto* strip : strips)
+            before[strip] = strip->getRefreshCount();
+
+        window.takeRepaintedArea();
+        edit();
+        phazite::test::deliverChanges();
+        REQUIRE (allShown());
+        const auto repainted = window.takeRepaintedArea();
+        std::set<phazite::TrackID> refreshed, painted;
+
+        for (auto* strip : strips)
+        {
+            if (strip->getRefreshCount() != before.at (strip))
+                refreshed.insert (strip->getTrack());
+
+            if (repainted.intersects (window.getLocalArea (strip, strip->getLocalBounds())))
+                painted.insert (strip->getTrack());
+        }
+
+        return std::pair (refreshed, painted);
+    };
+
+    const auto own = tracks[2];
+
+    for (const auto& [what, edit] :
+         std::vector<std::pair<const char*, std::function<void()>>> {
+             { "a rename", [&] { phazite::setTrackName (*song, own, "Bass"); } },
+             { "a colour", [&] { phazite::setTrackColour (*song, own, juce::Colours::orange); } },
+             { "a mute", [&] { phazite::setTrackMuted (*song, own, true); } },
+             { "an effect added", [&] { phazite::test::addOwnDevice (*song, own, dev::Delay::typeID); } } })
+    {
+        INFO (std::string (what));
+        const auto [refreshed, painted] = countFor (edit);
+        MESSAGE (std::string (what) << ": " << refreshed.size() << " of " << strips.size() << " strips brought up to date, "
+                                    << painted.size() << " repainted");
+        CHECK (refreshed == std::set<phazite::TrackID> { own });
+        CHECK (painted == std::set<phazite::TrackID> { own });
     }
 
     setSong (context, nullptr);

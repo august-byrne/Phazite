@@ -8,6 +8,7 @@
 
 #include "DeviceSlots.h"
 #include "StripParts.h"
+#include "model/devices/ParameterRef.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/ArmButton.h"
@@ -50,9 +51,27 @@ public:
     std::function<void()> onFocusedByKeys;
 
     // How many times it has brought itself up to date with a change of the song, and whether it has one due at its next tick
-    // (for tests: only the channel a change was in brings itself up to date).
+    // (for tests: only the channel a change was in brings itself up to date, and only where what it shows differs).
     int getRefreshCount() const noexcept { return refreshes; }
     bool isRefreshDue() const noexcept { return refreshDue; }
+
+    // What it shows of the channel itself, all of it read from the model as the song last changed: a change that leaves it
+    // equal shows nothing of it again. The parameters its fader and pan knob work (a folder made a bus or plain has another
+    // fader); their values, its meter and its CPU bar are read at its ticks, and its arm switch at the displays' (ArmButton.h).
+    // Its mute and solo switch and its device slots also change by themselves as they are clicked, and bring themselves up to
+    // date at each change of the song, equal or not.
+    struct Shown
+    {
+        std::optional<Channel> channel; // nothing once it is gone
+        ParameterRef volume, pan;       // what its fader and its pan knob work (none: a plain folder's pan)
+        bool choosesOutput = false;     // a track or a bus that chooses where its sound goes
+        juce::String input;             // what the channel is and what feeds it (describeInput())
+        std::optional<MuteSolo> muteSolo;
+        std::vector<DeviceSlot> instrument, effects;
+        std::vector<SendTarget> sends; // a slot for each return it can send to
+
+        bool operator== (const Shown&) const = default;
+    };
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -71,7 +90,7 @@ private:
     CommandBridge& commands;
     ProjectContext& context;
     TrackID track;
-    std::optional<Channel> channel; // the channel as it was when the song last changed; nothing once it is gone
+    Shown shown;
     bool selected = false, related = false, dropping = false;
     bool refreshDue = false, needDue = false; // the song changed: shown at the next tick (refresh(), refreshNeed())
     int refreshes = 0;
@@ -96,13 +115,16 @@ private:
     strip::CpuBar cpuBar;
     ParameterAttachment volumeAttachment { volume }, panAttachment { pan };
 
-    void refresh(); // shows the channel as it is now: its name, kind, devices and sends
+    void refresh();          // shows the channel as it is now: its name, kind, devices and sends
+    void refreshIfChanged(); // the same, where what it would show differs from what it shows
+    Shown readShown() const;
+    void show (Shown);
     void showChannel();
     void attachControls();
     void refreshSends();
     void layOutSlots();
     void showSendMenu();
-    juce::String describeInput() const;
+    juce::String describeInput (const std::optional<Channel>&) const;
 
     void projectChanged() override {} // the mixer or the inspector gives it a channel of the new project
     void songChanged (const SongChanges&) override;

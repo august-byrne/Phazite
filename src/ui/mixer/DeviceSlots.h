@@ -42,6 +42,12 @@ public:
     // Shows the devices as they are now: new slots if they changed. Call it when the song changes.
     void refresh();
 
+    // The devices it shows, as the song holds them now; and showing those, read so (as refresh() does): new slots for other
+    // devices, and otherwise each slot shown again only where its device, or its switch as a click left it, differs. Whether
+    // it made new slots, which its owner lays out again.
+    std::vector<DeviceSlot> getChannelDevices() const;
+    bool show (const std::vector<DeviceSlot>&);
+
     // Shows whether a track without an instrument has notes that need one. Call it when clips change.
     void refreshNeed();
 
@@ -70,7 +76,6 @@ private:
     int shownNeed = -1;                 // whether the add button asks for an instrument, as it shows now
     int dropIndex = -1;                 // where a dragged effect would go: before that slot, or after the last; -1 for none
 
-    std::vector<DeviceSlot> getChannelDevices() const;
     TrackID getEffectsChannel() const noexcept { return master ? TrackID() : track; } // the master's, by an empty ID
     void rebuild (const std::vector<DeviceSlot>&);
     void updateAddButton();

@@ -1326,8 +1326,10 @@ which is the same on any machine (`tests/PerformanceCounts.h`):
   in a playlist of 4,800 clips, a note added repaints its clip alone, or nothing if the clip is out of view, a clip
   moved its old and new places and the overview, and a note added allocates less than twice what it does in one of
   480 clips;
-- a device changed on one channel brings only that channel's strip up to date, a send switched before the fader the
-  return's too, and a send added every strip (where sound can go changed, which the send knobs follow);
+- a device changed on one channel brings only that channel's strip up to date, a send switched before the fader only
+  its track's, and a send added only its track's and its return's (every strip reads where sound can go, which the send
+  knobs follow, and shows only what differs); a track's rename, colour, mute or effect among six brings its strip alone
+  up to date and repaints it alone (all six, and the whole mixer repainted, before 2026-12-01);
 - the allocations a note added and a save make, at 16 and 64 tracks, grow no faster than the song, and a save writes
   the song's text once (`countAllocations()`, counted in Windows Debug builds only; elsewhere the case checks nothing
   and says so).

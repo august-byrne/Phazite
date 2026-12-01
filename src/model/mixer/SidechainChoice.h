@@ -16,5 +16,7 @@ struct SidechainChoice
     juce::String name;
     juce::Colour colour {};
     juce::String whyNot {}; // empty for a track that can be picked
+
+    bool operator== (const SidechainChoice&) const = default;
 };
 } // namespace phazite
