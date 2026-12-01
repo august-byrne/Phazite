@@ -121,16 +121,18 @@ inline void waitForAudioWork()
 // what came of each.
 struct RenderHost : public TrackRenderHost
 {
-    std::unique_ptr<TrackRender> render;
+    std::unique_ptr<ProgressItem> render;
     juce::StringArray finished; // "<title>: ok", or "<title>: <why it failed>"
 
-    void runRender (std::unique_ptr<TrackRender> r) override { render = std::move (r); }
+    void runRender (std::unique_ptr<ProgressItem> r) override { render = std::move (r); }
 
-    // As the main window's: the render goes first (it is calling back, and lets go of itself last), and what it said is used
-    // after, so that a render whose title or result goes with it fails here too.
-    void renderFinished (const juce::String& title, const juce::Result& result) override
+    // As the main window's: the render that ended goes first, if it is the one kept (it is calling back, and lets go of
+    // itself last), and what it said is used after, so that a render whose title or result goes with it fails here too.
+    void renderFinished (const ProgressItem* item, const juce::String& title, const juce::Result& result) override
     {
-        render = nullptr;
+        if (item != nullptr && item == render.get())
+            render = nullptr;
+
         finished.add (title + ": " + (result.wasOk() ? juce::String ("ok") : result.getErrorMessage()));
     }
 

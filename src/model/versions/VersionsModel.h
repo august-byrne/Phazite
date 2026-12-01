@@ -17,7 +17,7 @@
 namespace phazite
 {
 class CommandRegistry;
-class TrackRender;
+class ProgressItem;
 class TrackRenderHost;
 
 struct VersionInfo
@@ -365,7 +365,7 @@ juce::String getClashChoiceName (int value);
 //==============================================================================
 // Bounces, and hearing them (docs/design/versions.md: Hearing a version). A version's bounce is the song as it was then, rendered as
 // Export Song renders it (model/project/Export.h: the whole song with its tails, muted tracks silent; playback stops for it),
-// into the project's versions, while a progress window shows it (TrackRender, model/mixer/FreezeModel.h). Not undo steps:
+// into the project's versions, while a progress window shows it (ProgressItem, model/mixer/FreezeModel.h). Not undo steps:
 // they change the history, not the song.
 
 // The room the versions take on disk: the songs' (their pieces and the branches) and the bounces', apart.
@@ -383,8 +383,8 @@ VersionsRoom getVersionsRoom (const ProjectContext&);
 // starts: how far it has come, while it renders; and why the last one failed, until the next. Only when asked: nothing bounces
 // by itself.
 bool canBounce (const ProjectContext&, const juce::String& versionID);
-std::unique_ptr<TrackRender> startBounce (ProjectContext&, const juce::String& versionID,
-                                          std::function<void (const juce::Result&)> onFinished);
+std::unique_ptr<ProgressItem> startBounce (ProjectContext&, const juce::String& versionID,
+                                           std::function<void (const juce::Result&)> onFinished);
 bool startBackgroundBounce (ProjectContext&, const juce::String& versionID);
 std::optional<float> getBounceProgress (const ProjectContext&, const juce::String& versionID); // from 0 to 1
 juce::String getBounceProblem (const ProjectContext&);

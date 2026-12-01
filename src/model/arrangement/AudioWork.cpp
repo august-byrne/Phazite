@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/AudioWork.h"
 #include "model/commands/internal/Undo.h"
-#include "model/mixer/internal/Freeze.h"
+#include "model/mixer/FreezeModel.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
@@ -25,15 +25,15 @@ namespace
 
 // The job as its progress window shows it: how far it is, and what it does. Only its Cancel cancels it: the window going
 // otherwise (another closing it) leaves the job reading, and it shows again.
-struct AudioWork::Shown final : TrackRender::Impl
+struct AudioWork::Shown final : ProgressItem
 {
     explicit Shown (std::shared_ptr<State> s)
         : state (std::move (s))
     {
-        state->shown = true;
+        state->shown = this;
     }
 
-    ~Shown() override { state->shown = false; }
+    ~Shown() override { state->shown = nullptr; }
 
     float getProgress() const override { return juce::jlimit (0.0f, 1.0f, state->progress.load()); }
     juce::String getTitle() const override { return state->title; }
@@ -221,8 +221,8 @@ void AudioWork::giveUpAll (const juce::String& why)
     {
         giveUp (entry);
 
-        if (entry.state->shown && renders != nullptr)
-            renders->renderFinished (entry.state->title, juce::Result::ok());
+        if (entry.state->shown != nullptr && renders != nullptr)
+            renders->renderFinished (entry.state->shown, entry.state->title, juce::Result::ok());
     }
 
     hold (false);
@@ -384,8 +384,8 @@ void AudioWork::endFirst()
     first.state->over = true;
 
     // Its window goes: the host deletes it, which cancels nothing.
-    if (first.state->shown && renders != nullptr)
-        renders->renderFinished (first.state->title, juce::Result::ok());
+    if (first.state->shown != nullptr && renders != nullptr)
+        renders->renderFinished (first.state->shown, first.state->title, juce::Result::ok());
 
     startFirst();
 }
@@ -412,9 +412,9 @@ void AudioWork::timerCallback()
         }
 
         // A second of reading, then its window, unless another render's shows: it waits its turn (one at a time).
-        if (! state.shown && renders != nullptr && ! renders->isShowingRender()
+        if (state.shown == nullptr && renders != nullptr && ! renders->isShowingRender()
             && juce::Time::getMillisecondCounterHiRes() - state.started >= showAfter)
-            renders->runRender (std::make_unique<TrackRender> (std::make_unique<Shown> (first.state)));
+            renders->runRender (std::make_unique<Shown> (first.state));
 
         return;
     }

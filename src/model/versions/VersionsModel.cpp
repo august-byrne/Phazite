@@ -17,7 +17,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AppInfo.h"
 #include "model/engine/internal/EngineContext.h"
-#include "model/mixer/internal/Freeze.h"
+#include "model/mixer/FreezeModel.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/AutomationWriter.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -2308,7 +2308,7 @@ namespace
 
     // A version's bounce: the song rendered as Export Song renders it (model/project/internal/Export.h), into the version's
     // file among the bounces, in FLAC of 16 bits, dithered. The file is the export's: written whole, or not at all.
-    class VersionBounce final : public TrackRender::Impl
+    class VersionBounce final : public ProgressItem
     {
     public:
         VersionBounce (ProjectContext& c, juce::String id, const juce::String& name)
@@ -2391,7 +2391,7 @@ namespace
     // An old version's bounce (step V5): its song alone, read from the versions and made a song of its own in the project's
     // folders, rendered in the background as Export Song renders a song (internal/Export.h: startBackgroundExport()), with
     // plug-in instances of its own, while the open song plays on. The history holds it while it renders.
-    class OldVersionBounce final : public TrackRender::Impl
+    class OldVersionBounce final : public ProgressItem
     {
     public:
         OldVersionBounce (ProjectContext& c, juce::String id)
@@ -2491,8 +2491,8 @@ bool canBounce (const ProjectContext& context, const juce::String& versionID)
     return ! isSongNow (*history, versionID) || canExport (*song);
 }
 
-std::unique_ptr<TrackRender> startBounce (ProjectContext& context, const juce::String& versionID,
-                                          std::function<void (const juce::Result&)> onFinished)
+std::unique_ptr<ProgressItem> startBounce (ProjectContext& context, const juce::String& versionID,
+                                           std::function<void (const juce::Result&)> onFinished)
 {
     if (! canBounce (context, versionID) || ! isSongNow (*findHistory (context), versionID))
         return {};
@@ -2502,7 +2502,7 @@ std::unique_ptr<TrackRender> startBounce (ProjectContext& context, const juce::S
     if (! bounce->start (std::move (onFinished)))
         return {};
 
-    return std::make_unique<TrackRender> (std::move (bounce));
+    return bounce;
 }
 
 bool startBackgroundBounce (ProjectContext& context, const juce::String& versionID)
@@ -2523,7 +2523,7 @@ bool startBackgroundBounce (ProjectContext& context, const juce::String& version
 
     history->bounceProblem.clear();
     history->bouncingVersion = versionID;
-    history->backgroundBounce = std::make_unique<TrackRender> (std::move (bounce));
+    history->backgroundBounce = std::move (bounce);
     history->tellNow();
     return true;
 }
@@ -2997,8 +2997,9 @@ void bounceVersion (ProjectContext& context, const juce::String& versionID, Trac
 
     if (! canBounce (context, versionID))
     {
-        host.renderFinished (title, juce::Result::fail ("It can't be bounced now: it has a bounce already, or the song is being bounced, "
-                                                        "exported or recorded."));
+        host.renderFinished (nullptr, title,
+                             juce::Result::fail ("It can't be bounced now: it has a bounce already, or the song is being bounced, "
+                                                 "exported or recorded."));
         return;
     }
 
@@ -3006,16 +3007,24 @@ void bounceVersion (ProjectContext& context, const juce::String& versionID, Trac
     if (! isSongNow (*history, versionID))
     {
         if (! startBackgroundBounce (context, versionID))
-            host.renderFinished (title, juce::Result::fail (getBounceProblem (context)));
+            host.renderFinished (nullptr, title, juce::Result::fail (getBounceProblem (context)));
 
         return;
     }
 
-    if (auto render =
-            startBounce (context, versionID, [&host, title] (const juce::Result& result) { host.renderFinished (title, result); }))
+    // The render names itself as it ends: known once it is made, before it calls back (a message after its thread ends).
+    const auto made = std::make_shared<const ProgressItem*> (nullptr);
+
+    if (auto render = startBounce (context, versionID,
+                                   [&host, title, made] (const juce::Result& result) { host.renderFinished (*made, title, result); }))
+    {
+        *made = render.get();
         host.runRender (std::move (render));
+    }
     else
-        host.renderFinished (title, juce::Result::fail ("Phazite couldn't start rendering."));
+    {
+        host.renderFinished (nullptr, title, juce::Result::fail ("Phazite couldn't start rendering."));
+    }
 }
 
 bool deleteBounce (ProjectContext& context, const juce::String& versionID)
@@ -3784,7 +3793,7 @@ namespace
 {
     // An old version's song exported as a DAWproject: its song read on the history's thread first (known bug 126), what it
     // is called meanwhile; then the song, made for it, kept while it renders; and what its read checks as it comes back.
-    class VersionExport final : public TrackRender::Impl
+    class VersionExport final : public ProgressItem
     {
     public:
         explicit VersionExport (juce::String reading)
@@ -3794,7 +3803,7 @@ namespace
 
         void setSong (Song::Ptr s) { song = std::move (s); }
         Song& getSong() const noexcept { return *song; }
-        void setRender (std::unique_ptr<TrackRender> r) { render = std::move (r); }
+        void setRender (std::unique_ptr<ProgressItem> r) { render = std::move (r); }
         std::weak_ptr<bool> getAlive() const { return alive; }
         float getProgress() const override { return render != nullptr ? render->getProgress() : 0.0f; }
         juce::String getTitle() const override { return render != nullptr ? render->getTitle() : title; }
@@ -3802,7 +3811,7 @@ namespace
     private:
         juce::String title;
         Song::Ptr song;
-        std::unique_ptr<TrackRender> render; // goes before the song
+        std::unique_ptr<ProgressItem> render; // goes before the song
         std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     };
 
@@ -3848,9 +3857,13 @@ void exportDawProject (ProjectContext& context, TrackRenderHost& host)
                          + (version != nullptr ? " from the version \"" + getDisplayName (*version) + "\" (" + version->id + ")."
                                                : juce::String (" from the song as it was."));
     const auto heading = "Exporting " + title + " as DAWproject";
-    const auto finished = [&host, heading, file] (const juce::Result& result)
+
+    // What the host holds names itself as it ends: the export, or an old version's read and export (VersionExport), known
+    // once it is made, before it calls back (a message later).
+    const auto shown = std::make_shared<const ProgressItem*> (nullptr);
+    const auto finished = [&host, heading, file, shown] (const juce::Result& result)
     {
-        host.renderFinished (heading, result); // which may delete the render
+        host.renderFinished (*shown, heading, result); // which may delete the render
 
         if (result.wasOk())
             host.renderWrote (heading, file);
@@ -3858,13 +3871,18 @@ void exportDawProject (ProjectContext& context, TrackRenderHost& host)
 
     if (version == nullptr)
     {
-        host.runRender (startDawProjectExport (*open, nullptr, file, title, comment, finished));
+        auto exporting = startDawProjectExport (*open, nullptr, file, title, comment, finished);
+        *shown = exporting.get();
+        host.runRender (std::move (exporting));
         return;
     }
 
     // Its window shows at once, the commit's song read on the history's thread meanwhile; its Cancel stops waiting for it.
+    // The host takes it first: a read that can't begin answers at once, which ends it there.
     auto exporting = std::make_unique<VersionExport> ("Reading " + title);
     auto* reading = exporting.get();
+    *shown = reading;
+    host.runRender (std::move (exporting));
     findHistory (context)->readCommitInBackground (
         version->id,
         [&context, reading, living = reading->getAlive(), title, comment, file, finished] (const std::optional<SongState>& state)
@@ -3889,7 +3907,6 @@ void exportDawProject (ProjectContext& context, TrackRenderHost& host)
             if (! living.expired()) // one that failed at once was finished already
                 reading->setRender (std::move (render));
         });
-    host.runRender (std::make_unique<TrackRender> (std::move (exporting)));
 }
 
 void addVersionCommands (CommandRegistry& registry, ProjectContext& context, SaveProjectThen saveProjectThen, TrackRenderHost& renders)

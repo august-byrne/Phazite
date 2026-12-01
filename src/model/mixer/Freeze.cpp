@@ -920,7 +920,7 @@ namespace
     // through its devices or some of them, what feeds it playing only through it, from the song's start to the end of its
     // last clip and on as long as its tails sound, into a WAV file of 32-bit floats; then made something of on the message
     // thread: frozen, or bounced. Nothing of the song changes meanwhile.
-    class RenderOfTrack : public TrackRender::Impl
+    class RenderOfTrack : public ProgressItem
     {
     public:
         RenderOfTrack (ProjectContext& c, Song& s, TrackID t, juce::String title, std::function<void (const juce::Result&)> callback)
@@ -1196,7 +1196,7 @@ namespace
     // Consolidating with audio: each part's audio clips before its track's devices, from the part's start to its end, into a
     // WAV file of floating-point samples in the song's recordings folder (its project's Audio folder), all on a thread of
     // their own; then every part joined, MIDI ones too. Nothing of the song changes meanwhile.
-    class ConsolidateRender final : public TrackRender::Impl
+    class ConsolidateRender final : public ProgressItem
     {
     public:
         ConsolidateRender (ProjectContext& c, Song& s, std::vector<ConsolidatePart> toJoin,
@@ -1360,64 +1360,25 @@ namespace
 
     // Starts a render in the host, or tells the host why it can't.
     void runOrExplain (TrackRenderHost& host, const juce::String& title, const juce::String& whyNot,
-                       const std::function<std::unique_ptr<TrackRender> (std::function<void (const juce::Result&)>)>& start)
+                       const std::function<std::unique_ptr<ProgressItem> (std::function<void (const juce::Result&)>)>& start)
     {
         if (whyNot.isNotEmpty())
         {
-            host.renderFinished (title, juce::Result::fail (whyNot));
+            host.renderFinished (nullptr, title, juce::Result::fail (whyNot));
             return;
         }
 
-        auto render = start ([&host, title] (const juce::Result& result) { host.renderFinished (title, result); });
+        // The render names itself as it ends: known once it is made, before it calls back (a message after its thread ends).
+        const auto made = std::make_shared<const ProgressItem*> (nullptr);
+        auto render = start ([&host, title, made] (const juce::Result& result) { host.renderFinished (*made, title, result); });
+        *made = render.get();
 
         if (render != nullptr)
             host.runRender (std::move (render));
         else
-            host.renderFinished (title, juce::Result::fail ("Phazite couldn't start rendering."));
+            host.renderFinished (nullptr, title, juce::Result::fail ("Phazite couldn't start rendering."));
     }
 } // namespace
-
-TrackRender::TrackRender (std::unique_ptr<Impl> i)
-    : impl (std::move (i))
-{
-}
-
-TrackRender::~TrackRender() = default;
-
-std::optional<RenderWait> TrackRender::getWait() const
-{
-    return impl->getWait();
-}
-
-juce::String TrackRender::getGoOnName() const
-{
-    return impl->getGoOnName();
-}
-
-void TrackRender::goOn()
-{
-    impl->goOn();
-}
-
-bool TrackRender::isHold() const
-{
-    return impl->isHold();
-}
-
-float TrackRender::getProgress() const
-{
-    return impl->getProgress();
-}
-
-juce::String TrackRender::getTitle() const
-{
-    return impl->getTitle();
-}
-
-void TrackRender::cancel()
-{
-    impl->cancel();
-}
 
 //==============================================================================
 bool isFrozen (const ProjectContext& context, TrackID id)
@@ -1447,7 +1408,7 @@ juce::String getWhyNotBounce (const ProjectContext& context, TrackID id)
     return getWhyNotRender (findSong (context), id, "bounce", "bounced");
 }
 
-std::unique_ptr<TrackRender> startFreeze (ProjectContext& context, TrackID id, std::function<void (const juce::Result&)> onFinished)
+std::unique_ptr<ProgressItem> startFreeze (ProjectContext& context, TrackID id, std::function<void (const juce::Result&)> onFinished)
 {
     auto* song = findSong (context);
 
@@ -1455,10 +1416,10 @@ std::unique_ptr<TrackRender> startFreeze (ProjectContext& context, TrackID id, s
         return {};
 
     auto render = std::make_unique<FreezeRender> (context, *song, id, std::move (onFinished));
-    return render->hasStarted() ? std::make_unique<TrackRender> (std::move (render)) : nullptr;
+    return render->hasStarted() ? std::move (render) : nullptr;
 }
 
-std::unique_ptr<TrackRender> startBounceInPlace (ProjectContext& context, TrackID id, std::function<void (const juce::Result&)> onFinished)
+std::unique_ptr<ProgressItem> startBounceInPlace (ProjectContext& context, TrackID id, std::function<void (const juce::Result&)> onFinished)
 {
     auto* song = findSong (context);
 
@@ -1466,7 +1427,7 @@ std::unique_ptr<TrackRender> startBounceInPlace (ProjectContext& context, TrackI
         return {};
 
     auto render = std::make_unique<BounceRender> (context, *song, id, std::move (onFinished));
-    return render->hasStarted() ? std::make_unique<TrackRender> (std::move (render)) : nullptr;
+    return render->hasStarted() ? std::move (render) : nullptr;
 }
 
 void unfreezeTrack (ProjectContext& context, TrackID id)
@@ -1497,7 +1458,7 @@ bool doesConsolidateRender (const ProjectContext& context)
     return std::any_of (parts.begin(), parts.end(), [] (const ConsolidatePart& part) { return part.audio; });
 }
 
-std::unique_ptr<TrackRender> startConsolidate (ProjectContext& context, std::function<void (const juce::Result&)> onFinished)
+std::unique_ptr<ProgressItem> startConsolidate (ProjectContext& context, std::function<void (const juce::Result&)> onFinished)
 {
     auto* song = findSong (context);
 
@@ -1505,7 +1466,7 @@ std::unique_ptr<TrackRender> startConsolidate (ProjectContext& context, std::fun
         return {};
 
     auto render = std::make_unique<ConsolidateRender> (context, *song, getPartsToConsolidate (context), std::move (onFinished));
-    return render->hasStarted() ? std::make_unique<TrackRender> (std::move (render)) : nullptr;
+    return render->hasStarted() ? std::move (render) : nullptr;
 }
 
 //==============================================================================
@@ -1561,7 +1522,7 @@ void consolidateSelection (ProjectContext& context, TrackRenderHost& host)
 
     if (const auto whyNot = getWhyNotConsolidate (context); whyNot.isNotEmpty())
     {
-        host.renderFinished (title, juce::Result::fail (whyNot));
+        host.renderFinished (nullptr, title, juce::Result::fail (whyNot));
         return;
     }
 

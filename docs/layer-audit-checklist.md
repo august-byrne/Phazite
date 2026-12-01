@@ -90,15 +90,15 @@ The best-fitting layer: an immutable plan handed over whole. The items are house
 
 Building and owning everything in declaration order is sound and stays. The items are repetition first, then the two places where the mechanism strains: input blocking and the open, save and close flow.
 
-- [ ] **S.** One helper sets up a dialog's launch options.
+- [x] **S.** One helper sets up a dialog's launch options.
 
     Where: `MainWindow.cpp`, eight `juce::DialogWindow::LaunchOptions` blocks (lines 797, 819, 845, 930, 952, 990, 1092, 1135). Why: the same settings are written out for each dialog. Done when: each dialog is one call that names its content and title.
 
-- [ ] **S.** The choice after a crash is written once.
+- [x] **S.** The choice after a crash is written once.
 
     Where: `ProjectSession.cpp`, two `askHowToOpenAfterCrash()` call sites with the same body (near lines 281 and 318). Why: a change to one is easy to miss in the other. Done when: both call one function.
 
-- [ ] **M.** A render is found by its handle, and the session's waits have a progress window of their own.
+- [x] **M.** A render is found by its handle, and the session's waits have a progress window of their own.
 
     Where: `MainWindow::renderFinished()` (line 1012) finds the render by comparing titles; `ProjectSession.cpp` (near lines 58 to 94) makes its waits pose as renders to share the window's queue. Why: two renders with the same title can't be told apart, and a wait is not a render. Done when: the queue holds a progress item type that renders and waits both are, found by identity.
 

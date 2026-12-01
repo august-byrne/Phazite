@@ -1077,7 +1077,7 @@ TEST_CASE ("While the window holds its input, a key runs only what runs while a 
     CHECK (deleted == 0);
 
     // A hold's progress window: Escape is its Cancel, and the other keys go to what runs them while it holds.
-    struct Hold final : phazite::TrackRender::Impl
+    struct Hold final : phazite::ProgressItem
     {
         bool& gone;
         explicit Hold (bool& g)
@@ -1091,7 +1091,7 @@ TEST_CASE ("While the window holds its input, a key runs only what runs while a 
     };
 
     bool gone = false;
-    phazite::ui::RenderPanel panel (std::make_unique<phazite::TrackRender> (std::make_unique<Hold> (gone)));
+    phazite::ui::RenderPanel panel (std::make_unique<Hold> (gone));
     juce::Array<juce::KeyPress> passedOn;
     panel.onHeldKey = [&passedOn] (const juce::KeyPress& key)
     {

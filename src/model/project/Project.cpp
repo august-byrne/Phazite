@@ -1231,7 +1231,7 @@ juce::File Project::saveCopyAs (const juce::File& parentFolder, const juce::Stri
 // versions on a thread of its own, then the versions by what writes them (VersionsCopier: the history's thread), each piece
 // counted and Cancel stopping either; then, on the message thread, the project moved into it (finishMoveTo()). Deleted
 // before then, it stops the copy and deletes what was copied.
-class Project::FolderCopy final : public TrackRender::Impl,
+class Project::FolderCopy final : public ProgressItem,
                                   private juce::Timer
 {
 public:
@@ -1362,8 +1362,8 @@ private:
     }
 };
 
-std::unique_ptr<TrackRender> Project::moveTo (const juce::File& parentFolder, const juce::String& name,
-                                              std::function<void (const juce::Result&)> onFinished)
+std::unique_ptr<ProgressItem> Project::moveTo (const juce::File& parentFolder, const juce::String& name,
+                                               std::function<void (const juce::Result&)> onFinished)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
@@ -1392,8 +1392,7 @@ std::unique_ptr<TrackRender> Project::moveTo (const juce::File& parentFolder, co
     // written), and a file another program holds a moment is tried again there, which it can't be on the message thread.
     auto list = listFoldersToCopy (getFolder(), FoldersListed::allButVersions);
     const auto versionsBytes = listFoldersToCopy (getFolder(), FoldersListed::versions).bytes;
-    return std::make_unique<TrackRender> (
-        std::make_unique<FolderCopy> (*this, copy, folder, std::move (list), versionsBytes, std::move (onFinished)));
+    return std::make_unique<FolderCopy> (*this, copy, folder, std::move (list), versionsBytes, std::move (onFinished));
 }
 
 void Project::setCopyRetryHook (std::function<void (int tries)> hook)

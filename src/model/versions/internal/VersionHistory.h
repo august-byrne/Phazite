@@ -33,8 +33,8 @@
 
 namespace phazite
 {
+class ProgressItem;
 class ProjectContext;
-class TrackRender;
 struct MergeState;
 struct MergingRecord; // model/base/internal/SongOwnValue.h
 struct SongStanding;  // model/base/internal/SongOwnValue.h
@@ -298,7 +298,7 @@ public:
     // An old version's bounce, its song rendered in the background beside the song playing (step V5), one at a time, which
     // stops as recording starts: the version, and the render; and why the last one failed, until the next starts.
     juce::String bouncingVersion;
-    std::unique_ptr<TrackRender> backgroundBounce;
+    std::unique_ptr<ProgressItem> backgroundBounce;
     juce::String bounceProblem;
 
     // Hearing a version: the version whose bounce plays beside the song in the song's session, compared with it (none while

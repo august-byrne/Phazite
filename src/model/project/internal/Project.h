@@ -21,7 +21,7 @@
 
 namespace phazite
 {
-class TrackRender;
+class ProgressItem;
 
 // A new song, as a new project's starts, as a state (SongState.h): its tempo map, its master and one empty track, numbered by
 // the song itself (Schema.h). What createSong() and Project::create() make a song of. Message thread.
@@ -220,9 +220,9 @@ public:
     // or something can't be written). The folders are copied on a background thread, however few bytes they hold (known
     // bug 90: the message thread copied gigabytes of recordings; and a small project's copy on the message thread waited
     // for the history's writes and failed at the first file another program held a moment), which this returns as a
-    // TrackRender, with its progress, whose deletion cancels it, leaving nothing behind and without calling back. Nothing,
-    // having called back with why, when the copy couldn't begin (the folder exists, or can't be made). Message thread; the
-    // project must outlive what it returns.
+    // ProgressItem (model/mixer/FreezeModel.h), with its progress, whose deletion cancels it, leaving nothing behind and
+    // without calling back. Nothing, having called back with why, when the copy couldn't begin (the folder exists, or can't
+    // be made). Message thread; the project must outlive what it returns.
     // The copy takes no link inside those folders, nor what it leads to (isLinkElsewhere()); a clip's render in the Cache
     // folder that goes or changes while it copies is left behind, as Phazite renders it again, and nothing else is (a frozen
     // track's file may be all that is left of a plug-in). Its "(saving)" folder holds a marker file (copyMarkerName), which
@@ -232,8 +232,8 @@ public:
     // the project leaves after they were copied (known bug 169); their bytes count with the rest's in the progress, and
     // Cancel stops their copy too. A file another program holds a moment (an antivirus, the indexer) is tried again for a
     // second or so before the save fails, saying which file.
-    std::unique_ptr<TrackRender> moveTo (const juce::File& parentFolder, const juce::String& name,
-                                         std::function<void (const juce::Result&)> onFinished);
+    std::unique_ptr<ProgressItem> moveTo (const juce::File& parentFolder, const juce::String& name,
+                                          std::function<void (const juce::Result&)> onFinished);
 
     // How a first save copies the project's Versions folder, given by what writes into it, its song's history
     // (model/versions/internal/VersionHistory.h: makeVersionsCopier()). copy() runs what it is given on the writer's own

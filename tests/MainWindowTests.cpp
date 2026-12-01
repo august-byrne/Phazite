@@ -43,6 +43,7 @@
 #include "ui/input/Keymap.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/shell/ExportPanel.h"
+#include "ui/shell/RenderPanel.h"
 #include "ui/shell/SettingsPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -426,6 +427,7 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
         REQUIRE (screen.registry.invoke (id));
         dispatchPendingMessages();
         CHECK (screen.getOpenDialogs().size() == 1);
+        CHECK (dialog->isResizable() == (juce::String (id) == "chords.progressions")); // the one that may be made larger
 
         for (const auto& [theme, name] : themeCommands)
         {
@@ -843,19 +845,60 @@ TEST_CASE ("The main window opens where it was closed, maximized if it was, and 
 
 namespace
 {
-// A render of the test's own, which renders nothing, for the progress window to show.
-struct StandInRender final : phazite::TrackRender::Impl
+// A render of the test's own, which renders nothing, for the progress window to show; gone says when it is deleted.
+struct StandInRender final : phazite::ProgressItem
 {
-    explicit StandInRender (juce::String name)
-        : title (std::move (name))
+    explicit StandInRender (juce::String name, bool* goneFlag = nullptr)
+        : title (std::move (name)),
+          gone (goneFlag)
     {
+    }
+
+    ~StandInRender() override
+    {
+        if (gone != nullptr)
+            *gone = true;
     }
 
     float getProgress() const override { return 0.0f; }
     juce::String getTitle() const override { return title; }
 
     const juce::String title;
+    bool* const gone;
 };
+
+// Hands a stand-in to the window to run, and returns it as the window's host names it.
+const phazite::ProgressItem* runStandIn (MainScreen& screen, const juce::String& title, bool* gone = nullptr)
+{
+    auto render = std::make_unique<StandInRender> (title, gone);
+    const phazite::ProgressItem* item = render.get();
+    screen.window->runRender (std::move (render));
+    dispatchPendingMessages();
+    return item;
+}
+
+// The dialogs open now with a title.
+int countShowing (const MainScreen& screen, const juce::String& title)
+{
+    int count = 0;
+
+    for (auto* dialog : screen.getOpenDialogs())
+        if (dialog->getName() == title)
+            ++count;
+
+    return count;
+}
+
+// Whether the progress window shows that one (compared, never touched: it may be gone).
+bool isShowingItem (const MainScreen& screen, const phazite::ProgressItem* item)
+{
+    for (auto* dialog : screen.getOpenDialogs())
+        if (const auto* panel = dynamic_cast<const phazite::ui::RenderPanel*> (dialog->getContentComponent());
+            panel != nullptr && panel->shows (item))
+            return true;
+
+    return false;
+}
 
 bool isShowing (const MainScreen& screen, const juce::String& title)
 {
@@ -949,8 +992,7 @@ TEST_CASE ("A render asked for while another's window shows waits its turn, whic
         REQUIRE (phazite::importFilesInBackground (context, { sound.getFullPathName() }, track, phazite::test::at (0.0)));
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return isShowing (screen, "Importing Take.wav"); }));
 
-        screen.window->runRender (std::make_unique<phazite::TrackRender> (std::make_unique<StandInRender> ("Waiting for the plug-ins")));
-        dispatchPendingMessages();
+        const auto* waiting = runStandIn (screen, "Waiting for the plug-ins");
         CHECK (isShowing (screen, "Importing Take.wav"));
         CHECK_FALSE (isShowing (screen, "Waiting for the plug-ins"));
 
@@ -958,13 +1000,12 @@ TEST_CASE ("A render asked for while another's window shows waits its turn, whic
         phazite::test::waitForAudioWork (context);
         CHECK (phazite::getClips (context, track).size() == 1); // not cancelled: it landed
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return isShowing (screen, "Waiting for the plug-ins"); }));
-        screen.window->renderFinished ("Waiting for the plug-ins", juce::Result::ok());
+        screen.window->renderFinished (waiting, "Waiting for the plug-ins", juce::Result::ok());
     }
 
     SUBCASE ("Another's window first: the import's waits for it, and reads meanwhile")
     {
-        screen.window->runRender (std::make_unique<phazite::TrackRender> (std::make_unique<StandInRender> ("Freezing Bass")));
-        dispatchPendingMessages();
+        const auto* freezing = runStandIn (screen, "Freezing Bass");
         REQUIRE (isShowing (screen, "Freezing Bass"));
 
         ReadGate gate (work);
@@ -973,7 +1014,7 @@ TEST_CASE ("A render asked for while another's window shows waits its turn, whic
         CHECK (isShowing (screen, "Freezing Bass"));
         CHECK_FALSE (isShowing (screen, "Importing Take.wav"));
 
-        screen.window->renderFinished ("Freezing Bass", juce::Result::ok());
+        screen.window->renderFinished (freezing, "Freezing Bass", juce::Result::ok());
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return isShowing (screen, "Importing Take.wav"); }));
         gate.letGo = true;
         phazite::test::waitForAudioWork (context);
@@ -981,6 +1022,92 @@ TEST_CASE ("A render asked for while another's window shows waits its turn, whic
     }
 
     work.setShowAfter (phazite::AudioWork::showAfterMilliseconds);
+}
+
+TEST_CASE ("The progress window tells apart two of the same title: the one that ends goes, the other still shows or waits")
+{
+    bool firstGone = false, secondGone = false, thirdGone = false; // before the screen, whose window deletes the stand-ins
+    MainScreen screen;
+
+    SUBCASE ("The one that shows ends while one of its title waits: the one waiting shows next")
+    {
+        const auto* first = runStandIn (screen, "Freezing Bass", &firstGone);
+        const auto* second = runStandIn (screen, "Freezing Bass", &secondGone);
+        REQUIRE (isShowingItem (screen, first));
+
+        screen.window->renderFinished (first, "Freezing Bass", juce::Result::ok());
+        CHECK (firstGone);
+        CHECK_FALSE (secondGone);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen, second] { return isShowingItem (screen, second); }));
+        CHECK (countShowing (screen, "Freezing Bass") == 1);
+    }
+
+    SUBCASE ("Two of a title wait, and the second ends first: it goes, and the first shows in its turn")
+    {
+        const auto* shown = runStandIn (screen, "Bouncing Lead", &firstGone);
+        const auto* second = runStandIn (screen, "Freezing Bass", &secondGone);
+        const auto* third = runStandIn (screen, "Freezing Bass", &thirdGone);
+
+        screen.window->renderFinished (third, "Freezing Bass", juce::Result::ok());
+        CHECK (thirdGone);
+        CHECK_FALSE (secondGone);
+        CHECK (isShowingItem (screen, shown));
+
+        screen.window->renderFinished (shown, "Bouncing Lead", juce::Result::ok());
+        CHECK (firstGone);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen, second] { return isShowingItem (screen, second); }));
+        CHECK_FALSE (secondGone);
+    }
+
+    SUBCASE ("One that couldn't start, of the title of the one that shows: told, and the one that shows stays")
+    {
+        const auto* shown = runStandIn (screen, "Freezing Bass", &firstGone);
+        screen.window->renderFinished (nullptr, "Freezing Bass", juce::Result::fail ("Bass is frozen already."));
+        dispatchPendingMessages();
+        CHECK_FALSE (firstGone);
+        CHECK (isShowingItem (screen, shown));
+    }
+}
+
+TEST_CASE ("A wait of the project's and a render share the progress window's queue, each in its turn, each going as it ends")
+{
+    bool renderGone = false; // before the screen, whose window deletes the stand-in
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    screen.session.setWorkShownAfter (0);
+
+    SUBCASE ("A render shows: the wait waits its turn, and shows once the render ends")
+    {
+        const auto* render = runStandIn (screen, "Freezing Bass", &renderGone);
+        auto hold = context.holdForWork ("Reading branch 'main'", [] (const juce::String&) {}, {});
+        dispatchPendingMessages();
+        CHECK (isShowing (screen, "Freezing Bass"));
+        CHECK_FALSE (isShowing (screen, "Reading branch 'main'"));
+
+        screen.window->renderFinished (render, "Freezing Bass", juce::Result::ok());
+        CHECK (renderGone);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return isShowing (screen, "Reading branch 'main'"); }));
+
+        hold = nullptr; // the work done: its window goes
+        dispatchPendingMessages();
+        CHECK (screen.getOpenDialogs().isEmpty());
+    }
+
+    SUBCASE ("The wait shows, and a render of its title waits: the wait's end takes its own window, and the render shows")
+    {
+        auto hold = context.holdForWork ("Freezing Bass", [] (const juce::String&) {}, {});
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return isShowing (screen, "Freezing Bass"); }));
+        const auto* render = runStandIn (screen, "Freezing Bass", &renderGone);
+        CHECK (countShowing (screen, "Freezing Bass") == 1);
+        CHECK_FALSE (isShowingItem (screen, render)); // the wait's
+
+        hold = nullptr;
+        CHECK_FALSE (renderGone);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen, render] { return isShowingItem (screen, render); }));
+        CHECK (countShowing (screen, "Freezing Bass") == 1);
+    }
+
+    screen.session.setWorkShownAfter (1000);
 }
 
 TEST_CASE ("While audio work holds the window, the transport's keys pass, each press of them, and every other key waits for "

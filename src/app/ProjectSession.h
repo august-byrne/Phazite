@@ -21,7 +21,7 @@
 
 namespace phazite
 {
-class TrackRender;
+class ProgressItem;
 class TrackRenderHost;
 struct DawProjectFile;
 struct UnpackedAudio;
@@ -212,7 +212,7 @@ private:
     std::unique_ptr<juce::FileChooser> fileChooser;
     TrackRenderHost* renders = nullptr;                                                          // addCommands()'
     std::shared_ptr<TrackRenderHost*> rendersNow = std::make_shared<TrackRenderHost*> (nullptr); // the same, for a wait's window
-    std::unique_ptr<TrackRender> firstSave;                                                      // a first save's copy, until it is over
+    std::unique_ptr<ProgressItem> firstSave;                                                     // a first save's copy, until it is over
     std::unique_ptr<ProjectContext::WorkHold> firstSaveHold; // the window's hold while it runs (holdForWork())
 
     // A file double-clicked while a dialog was open, opened once none is.
@@ -239,6 +239,9 @@ private:
     void couldNotOpen (const juce::File&, const juce::String& error);
     void askWhichCopyToOpen (const juce::String& error, const juce::String& backup, const juce::String& commit, std::function<void (int)>);
     void askHowToOpenAfterCrash (const juce::File&, std::function<void (AfterCrash)>);
+    // Asks how to open the project that was open in the crash, then does it: open opens it (with the plug-ins off, if so
+    // chosen), or a new project starts.
+    void openAsAskedAfterCrash (const juce::File&, std::function<void()> open);
     bool pluginsOffUntilOpen = false; // the project opening opens with its plug-ins off
     void createFirstProject();        // an empty one, as every new project starts
 

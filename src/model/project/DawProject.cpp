@@ -20,7 +20,6 @@
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/FreezeModel.h"
 #include "model/mixer/MixerModel.h"
-#include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/internal/Notes.h"
@@ -1158,7 +1157,7 @@ namespace
 {
     // A song exported as a DAWproject: its bounces rendered into a temporary folder, then the zip written, on the render's
     // thread; what came of it told on the message thread.
-    class DawProjectExport final : public TrackRender::Impl
+    class DawProjectExport final : public ProgressItem
     {
     public:
         DawProjectExport (Song& s, juce::File f, juce::String t, std::function<void (const juce::Result&)> callback)
@@ -1317,12 +1316,12 @@ namespace
     }
 } // namespace
 
-std::unique_ptr<TrackRender> startDawProjectExport (Song& song, PluginHost* pluginHost, const juce::File& file, const juce::String& title,
-                                                    const juce::String& comment, std::function<void (const juce::Result&)> onFinished)
+std::unique_ptr<ProgressItem> startDawProjectExport (Song& song, PluginHost* pluginHost, const juce::File& file, const juce::String& title,
+                                                     const juce::String& comment, std::function<void (const juce::Result&)> onFinished)
 {
     auto exporting = std::make_unique<DawProjectExport> (song, file, title, std::move (onFinished));
     exporting->start (pluginHost, comment);
-    return std::make_unique<TrackRender> (std::move (exporting));
+    return exporting;
 }
 
 //==============================================================================

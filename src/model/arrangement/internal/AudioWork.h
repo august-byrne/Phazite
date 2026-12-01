@@ -33,6 +33,7 @@
 namespace phazite
 {
 class InputHolder; // ProjectContext.h
+class ProgressItem;
 class ProjectContext;
 class Song;
 class TrackRenderHost;
@@ -151,7 +152,8 @@ private:
         std::shared_ptr<Job> orphan; // a job given up while it read: its read's thread lets go of it as the read returns
         std::atomic<float> progress { 0.0f };
         std::atomic<bool> cancelled { false };
-        bool shown = false, over = false;
+        const ProgressItem* shown = nullptr; // what its progress window shows it as, while the window's host holds it
+        bool over = false;
         double started = 0.0;
         int projectNumber = 0;
         int number = 0; // in the order added

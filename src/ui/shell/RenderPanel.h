@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The window a freeze or a bounce shows while it renders (model/mixer/FreezeModel.h; roadmap step 2.11): what it does, how
-// far it is, and Cancel, which stops it and leaves the project as it was. It owns the render.
+// The progress window, of what is in progress (model/mixer/FreezeModel.h: ProgressItem, a render such as a freeze or a
+// bounce, roadmap step 2.11, or a wait): what it does, how far it is, and Cancel, which stops it and leaves the project as
+// it was. It owns what it shows.
 #pragma once
 
 #include "model/mixer/FreezeModel.h"
@@ -15,7 +16,7 @@ class RenderPanel : public juce::Component,
                     private juce::Timer
 {
 public:
-    explicit RenderPanel (std::unique_ptr<TrackRender>);
+    explicit RenderPanel (std::unique_ptr<ProgressItem>);
     ~RenderPanel() override;
 
     static constexpr int width = 420, height = 128;
@@ -25,7 +26,7 @@ public:
     void cancel();
     void goOn();
 
-    // While it shows a hold (TrackRender::isHold()), what runs the keys that run while a mouse button is down: the window's
+    // While it shows a hold (ProgressItem::isHold()), what runs the keys that run while a mouse button is down: the window's
     // (KeyDispatcher::keyPressedWhileHeld()).
     std::function<bool (const juce::KeyPress&)> onHeldKey;
     std::function<void (bool isKeyDown)> onHeldKeyState; // and the keys' going down and up, so that a key let go is pressed again
@@ -35,6 +36,7 @@ public:
     std::function<void()> onCancelled;
 
     bool isRendering() const noexcept { return render != nullptr; }
+    bool shows (const ProgressItem* item) const noexcept { return item != nullptr && render.get() == item; } // until its Cancel
     juce::TextButton& getCancelButton() noexcept { return cancelButton; }
     juce::ProgressBar& getProgressBar() noexcept { return progressBar; }
 
@@ -46,7 +48,7 @@ public:
     void resized() override;
 
 private:
-    std::unique_ptr<TrackRender> render;
+    std::unique_ptr<ProgressItem> render;
     double progress = 0.0; // what the progress bar shows
     juce::Label title;
     juce::ProgressBar progressBar { progress };

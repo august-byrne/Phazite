@@ -200,19 +200,4 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE (FreezeKeeper)
 };
-
-//==============================================================================
-// What a TrackRender runs while it lives, which its progress window shows: a freeze's or a bounce's (Freeze.cpp), or a
-// version's bounce (model/versions/VersionsModel.h).
-struct TrackRender::Impl
-{
-    virtual ~Impl() = default;
-    virtual float getProgress() const = 0;
-    virtual juce::String getTitle() const = 0;
-    virtual std::optional<RenderWait> getWait() const { return {}; } // a render's (OfflineRender::findWait())
-    virtual juce::String getGoOnName() const { return {}; }          // a second way out of its window but Cancel, if any
-    virtual void goOn() {}
-    virtual void cancel() {}                      // most cancel as they go (TrackRender::cancel())
-    virtual bool isHold() const { return false; } // a wait the window holds its input for (TrackRender::isHold())
-};
 } // namespace phazite

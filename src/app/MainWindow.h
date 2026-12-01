@@ -21,8 +21,8 @@
 namespace phazite
 {
 // Phazite's one window: the AppShell, whose title bar shows this window's menus. It also owns the dialogs, the devices'
-// windows, and the computer keyboard, which plays notes while this window has the keyboard focus. Freezes and bounces
-// render in a progress window over it (TrackRenderHost).
+// windows, and the computer keyboard, which plays notes while this window has the keyboard focus. Renders (a freeze, a
+// bounce) and waits show in a progress window over it (TrackRenderHost).
 // How the main window meets the system: by default as the app runs, on the screen and in JUCE's application. The tests
 // (tests/MainWindowTests.cpp) build it with neither: they put it on the desktop themselves, as a window on no screen, open
 // its dialogs the same way, and say what quitting does.
@@ -49,9 +49,9 @@ public:
     MainWindow (ui::CommandBridge&, ProjectSession&, ui::LookAndFeel&, AppServices&, Surroundings = {});
     ~MainWindow() override;
 
-    // A freeze or a bounce, in a progress window with Cancel; and what came of it, an error if it failed.
-    void runRender (std::unique_ptr<TrackRender>) override;
-    void renderFinished (const juce::String& title, const juce::Result&) override;
+    // A render or a wait, in a progress window with Cancel, one at a time; and what came of it, an error if it failed.
+    void runRender (std::unique_ptr<ProgressItem>) override;
+    void renderFinished (const ProgressItem*, const juce::String& title, const juce::Result&) override;
     void renderWrote (const juce::String& title, const juce::File&) override;
     bool isShowingRender() const override { return renderWindow != nullptr || ! rendersWaiting.empty(); }
 
@@ -101,12 +101,23 @@ private:
     juce::Component::SafePointer<ui::SettingsPanel> settingsPanel; // in the shell's modal card while the settings show
     juce::Component::SafePointer<ui::WelcomePanel> welcomePanel;
 
-    // Renders waiting for the one that shows to end (one at a time).
-    std::deque<std::unique_ptr<TrackRender>> rendersWaiting;
+    // Renders and waits waiting for the one that shows to end (one at a time).
+    std::deque<std::unique_ptr<ProgressItem>> rendersWaiting;
     void showNextRender();
 
-    juce::DialogWindow* launch (juce::DialogWindow::LaunchOptions&); // a dialog, modal, over this window
-    void requestQuit();                                              // as the close button and Quit do
+    // A dialog, modal, over this window, in the app's look, with a title bar of the system's: its content (which it owns
+    // from here on), its title, and where it differs from most dialogs, how it closes and resizes (without a shape, as
+    // most: Escape closes it, and its size is its content's).
+    struct DialogShape
+    {
+        bool escapeCloses = true; // false: only its own buttons close it
+        bool resizable = false;
+        bool cornerResizer = false; // resized by a corner of its own rather than by its edges
+    };
+
+    juce::DialogWindow* launch (juce::Component* content, const juce::String& title);
+    juce::DialogWindow* launch (juce::Component* content, const juce::String& title, DialogShape);
+    void requestQuit(); // as the close button and Quit do
 
     // Where the window opens: where the settings say it was closed, maximized if it was, if that is on a screen that still
     // exists (placeWindow()); otherwise its default size, centred on the main screen, fitted to it. And the place kept in the

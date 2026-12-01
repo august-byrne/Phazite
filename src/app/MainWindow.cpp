@@ -339,8 +339,23 @@ void MainWindow::requestQuit()
         juce::JUCEApplication::getInstance()->systemRequestedQuit(); // asks to save unsaved changes first
 }
 
-juce::DialogWindow* MainWindow::launch (juce::DialogWindow::LaunchOptions& options)
+juce::DialogWindow* MainWindow::launch (juce::Component* content, const juce::String& title)
 {
+    return launch (content, title, DialogShape {});
+}
+
+juce::DialogWindow* MainWindow::launch (juce::Component* content, const juce::String& title, DialogShape shape)
+{
+    juce::DialogWindow::LaunchOptions options;
+    options.dialogTitle = title;
+    options.dialogBackgroundColour = lookAndFeel.getPalette().surface;
+    options.escapeKeyTriggersCloseButton = shape.escapeCloses;
+    options.useNativeTitleBar = true;
+    options.resizable = shape.resizable;
+    options.useBottomRightCornerResizer = shape.cornerResizer;
+    options.componentToCentreAround = this;
+    options.content.setOwned (content);
+
     return surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : options.launchAsync();
 }
 
@@ -801,17 +816,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
     panel->setSize (600, 560);
     panel->showPage (page);
     welcomePanel = panel;
-
-    juce::DialogWindow::LaunchOptions o;
-    o.dialogTitle = "Welcome to Phazite";
-    o.dialogBackgroundColour = lookAndFeel.getPalette().surface;
-    o.escapeKeyTriggersCloseButton = true;
-    o.useNativeTitleBar = true;
-    o.resizable = false;
-    o.componentToCentreAround = this;
-    o.content.setOwned (panel);
-
-    welcomeWindow = launch (o);
+    welcomeWindow = launch (panel, "Welcome to Phazite");
 }
 
 void MainWindow::showAbout()
@@ -823,17 +828,7 @@ void MainWindow::showAbout()
     }
 
     auto* panel = new ui::AboutPanel();
-
-    juce::DialogWindow::LaunchOptions o;
-    o.dialogTitle = panel->getTitle();
-    o.dialogBackgroundColour = lookAndFeel.getPalette().surface;
-    o.escapeKeyTriggersCloseButton = true;
-    o.useNativeTitleBar = true;
-    o.resizable = false;
-    o.componentToCentreAround = this;
-    o.content.setOwned (panel);
-
-    aboutWindow = launch (o);
+    aboutWindow = launch (panel, panel->getTitle());
 }
 
 void MainWindow::showUpdates()
@@ -849,17 +844,7 @@ void MainWindow::showUpdates()
     }
 
     auto* panel = new ui::UpdatePanel (services.updates, [this] { installUpdate(); });
-
-    juce::DialogWindow::LaunchOptions o;
-    o.dialogTitle = panel->getTitle();
-    o.dialogBackgroundColour = lookAndFeel.getPalette().surface;
-    o.escapeKeyTriggersCloseButton = true;
-    o.useNativeTitleBar = true;
-    o.resizable = false;
-    o.componentToCentreAround = this;
-    o.content.setOwned (panel);
-
-    updatesWindow = launch (o);
+    updatesWindow = launch (panel, panel->getTitle());
 }
 
 void MainWindow::installUpdate()
@@ -935,16 +920,7 @@ void MainWindow::showExport()
               false);
     };
 
-    juce::DialogWindow::LaunchOptions o;
-    o.dialogTitle = "Export";
-    o.dialogBackgroundColour = lookAndFeel.getPalette().surface;
-    o.escapeKeyTriggersCloseButton = true;
-    o.useNativeTitleBar = true;
-    o.resizable = false;
-    o.componentToCentreAround = this;
-    o.content.setOwned (panel);
-
-    exportWindow = launch (o);
+    exportWindow = launch (panel, "Export");
 }
 
 void MainWindow::showCleanUp()
@@ -956,20 +932,10 @@ void MainWindow::showCleanUp()
     }
 
     auto* panel = new ui::CleanUpPanel (session.getContext());
-
-    juce::DialogWindow::LaunchOptions o;
-    o.dialogTitle = panel->getTitle();
-    o.dialogBackgroundColour = lookAndFeel.getPalette().surface;
-    o.escapeKeyTriggersCloseButton = true;
-    o.useNativeTitleBar = true;
-    o.resizable = false;
-    o.componentToCentreAround = this;
-    o.content.setOwned (panel);
-
-    cleanUpWindow = launch (o);
+    cleanUpWindow = launch (panel, panel->getTitle());
 }
 
-void MainWindow::runRender (std::unique_ptr<TrackRender> render)
+void MainWindow::runRender (std::unique_ptr<ProgressItem> render)
 {
     // One at a time (the window is modal): another waits its turn, never replacing the one that shows, whose work would go
     // on unseen or, cancelled by its going, be lost (an import's copy, say).
@@ -994,17 +960,7 @@ void MainWindow::runRender (std::unique_ptr<TrackRender> render)
     };
     panel->onHeldKey = [this] (const juce::KeyPress& key) { return shortcutKeys.keyPressedWhileHeld (key); };
     panel->onHeldKeyState = [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); };
-
-    juce::DialogWindow::LaunchOptions o;
-    o.dialogTitle = panel->getTitle();
-    o.dialogBackgroundColour = lookAndFeel.getPalette().surface;
-    o.escapeKeyTriggersCloseButton = false; // Cancel stops it, on purpose
-    o.useNativeTitleBar = true;
-    o.resizable = false;
-    o.componentToCentreAround = this;
-    o.content.setOwned (panel);
-
-    renderWindow = launch (o);
+    renderWindow = launch (panel, panel->getTitle(), { .escapeCloses = false }); // Cancel stops it, on purpose
 }
 
 void MainWindow::showNextRender()
@@ -1017,16 +973,18 @@ void MainWindow::showNextRender()
     runRender (std::move (next));
 }
 
-void MainWindow::renderFinished (const juce::String& title, const juce::Result& result)
+void MainWindow::renderFinished (const ProgressItem* item, const juce::String& title, const juce::Result& result)
 {
-    // What it says, taken first: the title and the result may be the render's, which goes with its window.
+    // What it says, taken first: the title and the result may be the item's, which goes with its window.
     const auto shownTitle = title;
     const auto failed = result.failed();
     const auto error = result.getErrorMessage();
 
-    // One waiting its turn ends where it waits; otherwise the one that shows, whose window goes, and the next shows.
+    // One waiting its turn ends where it waits; the one that shows, whose window goes, and the next shows; one that never
+    // started (none) has nothing here to go.
     const auto waiting = std::find_if (rendersWaiting.begin(), rendersWaiting.end(),
-                                       [&shownTitle] (const std::unique_ptr<TrackRender>& r) { return r->getTitle() == shownTitle; });
+                                       [item] (const std::unique_ptr<ProgressItem>& r) { return r.get() == item; });
+    auto* shown = renderWindow != nullptr ? dynamic_cast<ui::RenderPanel*> (renderWindow->getContentComponent()) : nullptr;
 
     if (waiting != rendersWaiting.end())
     {
@@ -1034,9 +992,9 @@ void MainWindow::renderFinished (const juce::String& title, const juce::Result& 
         rendersWaiting.erase (waiting);
         ended = nullptr;
     }
-    else
+    else if (shown != nullptr && shown->shows (item))
     {
-        delete renderWindow.getComponent(); // and the render, which is calling back: it lets go of itself last
+        delete renderWindow.getComponent(); // and the item, which is calling back: it lets go of itself last
         juce::MessageManager::callAsync (
             [safeThis = juce::Component::SafePointer<MainWindow> (this)]
             {
@@ -1096,17 +1054,7 @@ void MainWindow::showProgressions()
 
     auto* panel = new ui::ProgressionsPanel (session.getContext(), *services.previewer);
     panel->setSize (640, 560);
-
-    juce::DialogWindow::LaunchOptions o;
-    o.dialogTitle = "Chord Progressions";
-    o.dialogBackgroundColour = lookAndFeel.getPalette().surface;
-    o.escapeKeyTriggersCloseButton = true;
-    o.useNativeTitleBar = true;
-    o.resizable = true;
-    o.componentToCentreAround = this;
-    o.content.setOwned (panel);
-
-    progressionsWindow = launch (o);
+    progressionsWindow = launch (panel, "Chord Progressions", { .resizable = true });
 }
 
 void MainWindow::showWelcomeOnFirstRun()
@@ -1139,18 +1087,7 @@ void MainWindow::showPluginList()
     // One scanning thread (JUCE's default here): the scanner has one helper, which scans a file at a time.
     list->setNumberOfThreadsForScanning (1);
     list->setSize (800, 600);
-
-    juce::DialogWindow::LaunchOptions o;
-    o.dialogTitle = "Plug-ins";
-    o.dialogBackgroundColour = lookAndFeel.getPalette().surface;
-    o.escapeKeyTriggersCloseButton = true;
-    o.useNativeTitleBar = true;
-    o.resizable = true;
-    o.useBottomRightCornerResizer = true;
-    o.componentToCentreAround = this;
-    o.content.setOwned (list);
-
-    pluginListWindow = launch (o);
+    pluginListWindow = launch (list, "Plug-ins", { .resizable = true, .cornerResizer = true });
 
     // Start a VST3 scan, as the list's "Options... > Scan for new or updated VST3 plug-ins" would.
     for (auto* format : host.getFormats().getFormats())

@@ -9,7 +9,7 @@ namespace
     constexpr int buttonWidth = 96; // as the export window's
 } // namespace
 
-RenderPanel::RenderPanel (std::unique_ptr<TrackRender> r)
+RenderPanel::RenderPanel (std::unique_ptr<ProgressItem> r)
     : render (std::move (r))
 {
     setTitle (render != nullptr ? render->getTitle() : juce::String());
