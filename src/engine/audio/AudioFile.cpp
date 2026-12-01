@@ -146,10 +146,7 @@ bool AudioFile::readNext()
 
     // What was let go of goes, once the engine has finished a block since.
     if (blocks != nullptr)
-    {
-        const auto now = blocks->load (std::memory_order_acquire);
-        std::erase_if (letGo, [now] (const auto& chunk) { return now >= chunk.second; });
-    }
+        letGo.freePassed (blocks->load (std::memory_order_acquire));
 
     // What was asked for first (want()).
     if (readWantedChunk())
@@ -206,7 +203,7 @@ bool AudioFile::readNext()
         if (read[(size_t) i] != nullptr && ! isNear (i) && ! isKept (i))
         {
             chunks[(size_t) i].store (nullptr, std::memory_order_release);
-            letGo.emplace_back (std::move (read[(size_t) i]), blocks->load (std::memory_order_acquire) + 2);
+            letGo.retire (std::move (read[(size_t) i]), blocks->load (std::memory_order_acquire), 2); // Retiring.h: the margin
         }
     }
 

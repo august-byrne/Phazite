@@ -17,6 +17,7 @@ the model compiles the song into what it plays (`src/model/playback/internal/Son
 | `PlayheadClock.h` | Where the playhead was as each of the last blocks started, on a clock smoothed over them, which the window reads at its frames' own times. |
 | `TempoMap.h` | The song's tempo map in samples, a beat a quarter note whatever the time signature, its ramps played exactly and bent ones in straight pieces, with its bars and the time signature's beats that the count-in and the metronome click on. |
 | `EventQueue.h` | Live notes from any thread into the engine: a lock-free queue for several threads into one. |
+| `FixedList.h` | A list the audio thread fills in each block, its room made when it is prepared: one added to a full list is dropped, never grown into. |
 
 ## nodes/
 

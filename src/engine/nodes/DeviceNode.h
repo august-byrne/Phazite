@@ -7,6 +7,7 @@
 #pragma once
 
 #include "DeviceRunner.h"
+#include "engine/core/FixedList.h"
 
 #include <atomic>
 #include <cstdint>
@@ -71,7 +72,7 @@ private:
     std::atomic<std::uint32_t> valuesVersion { 0 }; // moves on with each value set by hand
     std::uint32_t takenVersion = 0;                 // the audio thread's: the one blockValues were taken at
     bool valuesTaken = false;
-    std::vector<DeviceRunner::Automated> automated; // the audio thread's, for each block: as long as there are parameters
+    FixedList<DeviceRunner::Automated> automated; // the audio thread's, for each block: as long as there are parameters
     std::atomic<bool> on { true };
     bool wasOn = true;                                                                          // the audio thread's
     bool started = false;                                                                       // the audio thread's: a block started, on

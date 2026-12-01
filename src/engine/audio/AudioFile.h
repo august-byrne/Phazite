@@ -7,6 +7,8 @@
 // played long ago let go of. What reads the file (its format) is the model's, behind SampleReader.
 #pragma once
 
+#include "devices/core/Retiring.h"
+
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_core/juce_core.h>
 
@@ -145,8 +147,8 @@ private:
     std::mutex mutex;
     std::mutex keptMutex;
     std::set<int> kept;
-    std::vector<std::pair<std::unique_ptr<Chunk>, std::uint64_t>> letGo; // each with the block count it can go after
-    std::vector<int> playingAt;                                          // the reading thread's: where it plays now
+    devices::Retiring<std::unique_ptr<Chunk>> letGo; // each until no block of the engine can still be reading it
+    std::vector<int> playingAt;                      // the reading thread's: where it plays now
 
     bool readChunk (int index); // under the mutex
     bool readWantedChunk();     // under the mutex

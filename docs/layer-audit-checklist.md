@@ -60,11 +60,11 @@ The real-time half (shared memory, the block's round trip, the wake-ups) is righ
 
 The best-fitting layer: an immutable plan handed over whole. The items are housekeeping, and the golden renders guard every one of them.
 
-- [ ] **S.** One helper for "free this once the audio thread has finished a block".
+- [x] **S.** One helper for "free this once the audio thread has finished a block".
 
     Where: `Handover::give()` in `src/engine/core/Handover.h` (lines 29 to 37) and `AudioFile.cpp` (`letGo`, lines 151 and 209) hold the same logic. Why: both count finished blocks and free what was replaced two counts later; one copy is one place to get the memory order right. Done when: both use one `Retiring<T>`-style helper, raced in `tests/LockFreeTests.cpp`. The delay lines' own chains stay: they hand over state as well.
 
-- [ ] **S.** Fixed-capacity lists where the audio thread appends.
+- [x] **S.** Fixed-capacity lists where the audio thread appends.
 
     Where: `state.noteStarts` in `Engine.cpp` (near line 1886) and the list in `DeviceNode.cpp` (near line 102). Why: each `push_back` is safe today only because a capacity check stands beside it; a later edit that drops the check allocates on the audio thread. Done when: both are a fixed-capacity container that cannot grow, and the real-time audit still passes.
 

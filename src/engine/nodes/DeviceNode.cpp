@@ -14,7 +14,7 @@ DeviceNode::DeviceNode (const devices::DeviceInfo& info, std::unique_ptr<devices
       writing (std::make_unique<std::atomic<bool>[]> (info.parameters.size())),
       blockValues (info.parameters.size())
 {
-    automated.reserve (info.parameters.size());
+    automated.allocate (info.parameters.size());
 
     for (size_t i = 0; i < info.parameters.size(); ++i)
     {
@@ -95,11 +95,11 @@ bool DeviceNode::takeBlock (DeviceRunner::Block& block, std::span<const Paramete
         valuesTaken = true;
     }
 
-    // Its automation, but where a parameter is written by hand (at most one curve a parameter: the reserve holds them).
+    // Its automation, but where a parameter is written by hand (at most one curve a parameter: its room holds them).
     automated.clear();
 
     for (const auto& each : automation)
-        if (juce::isPositiveAndBelow (each.parameter, (int) blockValues.size()) && automated.size() < blockValues.size()
+        if (juce::isPositiveAndBelow (each.parameter, (int) blockValues.size())
             && ! writing[(size_t) each.parameter].load (std::memory_order_relaxed))
             automated.push_back ({ each.parameter, each.curve.get() });
 

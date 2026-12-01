@@ -134,6 +134,7 @@ target_sources(phazite_core PRIVATE
     src/devices/core/LiveValue.h
     src/devices/core/MeterValue.h
     src/devices/core/Processor.h
+    src/devices/core/Retiring.h
     src/devices/core/SampleTap.h
     src/devices/core/Spectrum.cpp
     src/devices/core/Spectrum.h
@@ -248,6 +249,7 @@ target_sources(phazite_core PRIVATE
     src/engine/core/Engine.cpp
     src/engine/core/Engine.h
     src/engine/core/EventQueue.h
+    src/engine/core/FixedList.h
     src/engine/core/Handover.h
     src/engine/core/Plan.h
     src/engine/core/PlayheadClock.cpp

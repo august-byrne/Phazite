@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The engine's lock-free parts raced on real threads: the queue that live notes come through from any thread
-// (EventQueue.h), the handover of what the audio thread plays (Handover.h), the playhead's stamps (PlayheadClock.h),
+// (EventQueue.h), the handover of what the audio thread plays (Handover.h) and what frees what it replaces once no block
+// can hold it (devices/core/Retiring.h), the playhead's stamps (PlayheadClock.h),
 // the transport the message thread asks for (Engine.h), a device's sample tap made as a display listens (SampleTap.h) and a
 // dynamics device's trail (LevelTrail.h), and the sounds the synth and the sampler let go of once the audio thread can't be
 // reading them; and a song's state (model/base/internal/SongState.h) written on another thread while the song changes.
@@ -13,6 +14,7 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/core/LevelTrail.h"
+#include "devices/core/Retiring.h"
 #include "devices/core/SampleTap.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
@@ -368,6 +370,143 @@ TEST_CASE ("The handover raced with keeps: what the audio thread keeps playing p
     int notFreed = 0, twice = 0;
 
     for (std::uint64_t n = 1; n <= gives; ++n)
+    {
+        const auto state = states[(size_t) n].load();
+        notFreed += state != Given::freed ? 1 : 0;
+        twice += state == Given::freedTwice ? 1 : 0;
+    }
+
+    CHECK (notFreed == 0);
+    CHECK (twice == 0);
+}
+
+TEST_CASE ("What is retired goes once the count has moved on by its margin, but what is spared, and all of it when asked")
+{
+    std::vector<std::atomic<std::uint8_t>> states (5);
+    phazite::devices::Retiring<std::unique_ptr<Given>> retiring;
+    retiring.retire (std::make_unique<Given> (1, states), 10, 2);
+    retiring.retire (std::make_unique<Given> (2, states), 11, 2);
+    retiring.retire (std::make_unique<Given> (3, states), 11, 1);
+    retiring.retire (std::make_unique<Given> (4, states), 50, 2);
+
+    const auto stateOf = [&states] (int n) { return states[(size_t) n].load(); };
+    retiring.freePassed (11);
+    CHECK (retiring.size() == 4u);
+
+    // At 12, the first and the third are due, but the first is spared.
+    retiring.freePassed (12, [] (const std::unique_ptr<Given>& old) { return old->number == 1; });
+    CHECK (stateOf (1) == Given::alive);
+    CHECK (stateOf (2) == Given::alive);
+    CHECK (stateOf (3) == Given::freed);
+
+    retiring.freePassed (13);
+    CHECK (stateOf (1) == Given::freed);
+    CHECK (stateOf (2) == Given::freed);
+    CHECK (stateOf (4) == Given::alive);
+    CHECK (retiring.size() == 1u);
+
+    retiring.freeAll();
+    CHECK (stateOf (4) == Given::freed);
+    CHECK (retiring.size() == 0u);
+}
+
+namespace
+{
+// What the race below retires: a number in an array the test holds until it ends, whose deleter only marks it freed, so
+// that whatever the margin, every read of it is of memory that is there, and the race rests on the states alone.
+struct MarkFreed
+{
+    std::vector<std::atomic<std::uint8_t>>* states = nullptr;
+
+    void operator() (const std::uint64_t* number) const noexcept
+    {
+        auto& state = (*states)[(size_t) *number];
+        state.store (state.load() == Given::alive ? Given::freed : Given::freedTwice);
+    }
+};
+
+using MarkedNumber = std::unique_ptr<const std::uint64_t, MarkFreed>;
+} // namespace
+
+TEST_CASE ("What is retired raced: the audio thread's blocks never hold what was freed, and each is freed once")
+{
+    // The owner swaps the pointer the audio thread reads as the helper says (devices/core/Retiring.h): what the count has
+    // passed freed, the pointer changed, then the count read for what it replaced; the audio thread takes the pointer as
+    // each block starts, looks at what it took a while, and counts the block as it ends. Everything is sequentially
+    // consistent, as in engine::Handover. What it shows: a margin of 0, or the count read before the pointer's change,
+    // frees what a block holds. What it can't: that 2 is needed rather than 1, which this order makes exact.
+    static constexpr std::uint64_t swaps = 20000;
+    std::vector<std::atomic<std::uint8_t>> states (swaps + 1);
+    std::vector<std::uint64_t> numbers (swaps + 1);
+
+    for (std::uint64_t n = 0; n <= swaps; ++n)
+        numbers[(size_t) n] = n;
+
+    phazite::devices::Retiring<MarkedNumber> retiring;
+    MarkedNumber current;
+    std::atomic<const std::uint64_t*> playing { nullptr };
+    std::atomic<std::uint64_t> blocksFinished { 0 };
+    std::atomic<bool> allSwapped { false };
+    std::atomic<int> started { 0 };
+
+    std::thread owner (
+        [&]
+        {
+            ++started;
+
+            while (started.load() < 2)
+                std::this_thread::yield();
+
+            for (std::uint64_t n = 1; n <= swaps; ++n)
+            {
+                retiring.freePassed (blocksFinished.load());
+                states[(size_t) n].store (Given::alive);
+                MarkedNumber next (&numbers[(size_t) n], MarkFreed { &states });
+                playing.store (next.get());
+
+                if (current != nullptr)
+                    retiring.retire (std::move (current), blocksFinished.load(), 2);
+
+                current = std::move (next);
+            }
+
+            allSwapped = true;
+        });
+
+    int freedWhileHeld = 0;
+    std::uint64_t latest = 0;
+    ++started;
+
+    for (;;)
+    {
+        const auto lastSwapped = allSwapped.load();
+
+        if (const auto* held = playing.load())
+        {
+            latest = *held;
+
+            for (int i = 0; i < 50; ++i)
+                if (states[(size_t) latest].load() != Given::alive)
+                    ++freedWhileHeld;
+        }
+
+        blocksFinished.fetch_add (1);
+
+        if (lastSwapped && latest == swaps)
+            break;
+    }
+
+    owner.join();
+    CHECK (freedWhileHeld == 0);
+    CHECK (latest == swaps);
+
+    // Stopped: the rest go at once, the last one given with them; each once.
+    playing.store (nullptr);
+    retiring.freeAll();
+    current = nullptr;
+    int notFreed = 0, twice = 0;
+
+    for (std::uint64_t n = 1; n <= swaps; ++n)
     {
         const auto state = states[(size_t) n].load();
         notFreed += state != Given::freed ? 1 : 0;

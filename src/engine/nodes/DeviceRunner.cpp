@@ -70,7 +70,7 @@ DeviceRunner::DeviceRunner (const devices::DeviceInfo& deviceInfo, std::unique_p
 
         movedIn.assign (info.parameters.size(), 0);
         sentValues.assign (info.parameters.size(), 0.0f);
-        changes.reserve ((size_t) maximumChanges);
+        changes.allocate ((size_t) maximumChanges);
     }
 
     if (isInstrument() && ! processor->playsChannelsApart())
@@ -804,11 +804,7 @@ int DeviceRunner::gatherChanges (const Block& in, bool automationMoves, bool isM
     changes.clear();
     stretchMixes.clear();
 
-    const auto add = [this] (int parameter, int sample, float value)
-    {
-        if (changes.size() < changes.capacity())
-            changes.push_back ({ parameter, sample, value });
-    };
+    const auto add = [this] (int parameter, int sample, float value) { changes.push_back ({ parameter, sample, value }); };
 
     // As the block starts, each moved in the last block and no more goes back to its value set by hand.
     if (from == 0)

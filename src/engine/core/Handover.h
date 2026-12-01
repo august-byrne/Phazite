@@ -7,11 +7,12 @@
 // it says so in each block (Block::keep()), and what it keeps isn't freed until it keeps something else.
 #pragma once
 
+#include "devices/core/Retiring.h"
+
 #include <atomic>
 #include <cstdint>
 #include <memory>
 #include <utility>
-#include <vector>
 
 namespace phazite::engine
 {
@@ -28,13 +29,15 @@ public:
         // it keeps. The count first: a keep in a block it counts is seen.
         const auto finished = blocksFinished.load();
         const auto* const keeps = kept.load();
-        std::erase_if (replaced, [finished, keeps] (const auto& old) { return finished >= old.second && old.first.get() != keeps; });
+        replaced.freePassed (finished, [keeps] (const std::unique_ptr<T>& old) { return old.get() == keeps; });
 
         playing.store (next.get());
 
-        // A block the audio thread is in now may have taken the one replaced as it started, and ends by the next count.
+        // A block the audio thread is in now may have taken the one replaced as it started, and ends by the next count: a
+        // margin of 1 would do, as everything here is sequentially consistent, and 2 is one block more than it needs
+        // (devices/core/Retiring.h: the margin).
         if (given != nullptr)
-            replaced.emplace_back (std::move (given), blocksFinished.load() + 2);
+            replaced.retire (std::move (given), blocksFinished.load(), 2);
 
         given = std::move (next);
     }
@@ -47,7 +50,7 @@ public:
     void freeReplaced()
     {
         kept.store (nullptr);
-        replaced.clear();
+        replaced.freeAll();
     }
 
     // The audio thread's hold on what it plays in a block: what was given last as the block starts, until the block ends
@@ -85,7 +88,7 @@ private:
     static_assert (std::atomic<std::uint64_t>::is_always_lock_free);
 
     std::unique_ptr<T> given;
-    std::vector<std::pair<std::unique_ptr<T>, std::uint64_t>> replaced; // each with the count of blocks after which it can go
+    devices::Retiring<std::unique_ptr<T>> replaced; // each until no block can still hold it
 
     Handover (const Handover&) = delete;
     Handover& operator= (const Handover&) = delete;

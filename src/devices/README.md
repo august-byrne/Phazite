@@ -18,6 +18,7 @@ model saves and automation and modulation move.
 | `AudioThreads.h` | How Phazite's own threads that play audio (the engine's workers, the helpers' threads that play plug-ins) get the audio device's priority, never raising the whole process's. |
 | `DeviceScope.h` | What goes into a device and what comes out of it, for its editor's displays, at no cost until an editor listens. |
 | `SampleTap.h` | What a device just played, each channel apart, for a display on the message thread (an EQ's analyzer); lock-free, one writer and one reader, holding a quarter of a second at 192 kHz. |
+| `Retiring.h` | What the audio thread may still be reading after it was replaced, kept by the thread that owns it until a count the audio thread moves on (its blocks finished, its steps begun) shows that no block can be reading it, then freed there; the order of the reads that makes it safe, and the margin a count needs. |
 | `LevelTrail.h` | How a dynamics device's levels went, a reading every half millisecond (in, out, how far down and up, what its detector heard), for its editor's history; lock-free, one writer and one reader, holding a second. |
 | `Spectrum.h` | The spectrum of what a device plays, for an analyzer. |
 | `LiveValue.h`, `MeterValue.h`, `FallingValue.h` | Values a device sets on the audio thread for its editor to show: the latest (`LiveValue`), the most since the editor last looked (`MeterValue`), or a peak that falls back at a steady rate, for several displays at once (`FallingValue`). |

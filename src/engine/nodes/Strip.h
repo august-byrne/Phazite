@@ -9,6 +9,7 @@
 #include "DeviceRunner.h"
 #include "NoteSequence.h"
 #include "engine/automation/Curve.h"
+#include "engine/core/FixedList.h"
 #include "engine/modulation/ModulatorNode.h"
 
 #include <algorithm>
@@ -66,7 +67,7 @@ public:
 
     // What its modulators hear of its notes in a block, the notes started; and its fader's modulation on each of the block's
     // control points (Channel::Automation).
-    std::vector<ModulatorNode::NoteStart> noteStarts;
+    FixedList<ModulatorNode::NoteStart> noteStarts; // as many as its events
     std::vector<float> volumeModulation, panModulation;
 
     // For what is sent to it, one send at a time: a send's level on each of a block's samples, and its modulation on each

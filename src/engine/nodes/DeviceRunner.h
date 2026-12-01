@@ -17,6 +17,7 @@
 #include "devices/dsp/DelayLine.h"
 #include "devices/modulation/Modulation.h"
 #include "engine/automation/Curve.h"
+#include "engine/core/FixedList.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -193,7 +194,7 @@ private:
     std::vector<std::uint64_t> movedIn;
     std::uint64_t blocksStarted = 0;
     std::vector<float> sentValues;
-    std::vector<devices::ParameterChange> changes;
+    FixedList<devices::ParameterChange> changes; // maximumChanges
     std::vector<StretchMix> stretchMixes;
     void startWholeBlock (const Block&, bool isMixMoved) noexcept;
     int gatherChanges (const Block&, bool automationMoves, bool isMixMoved, int sinceControlPoint, int stretch, int from, int length,

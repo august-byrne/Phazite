@@ -12,6 +12,7 @@
 #include "engine/audio/AudioRegion.h"
 #include "engine/automation/Curve.h"
 #include "engine/core/Engine.h"
+#include "engine/core/FixedList.h"
 #include "engine/core/Handover.h"
 #include "engine/core/Recording.h"
 #include "engine/core/TempoMap.h"
@@ -31,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -118,6 +120,32 @@ TEST_CASE ("The handover frees what it replaced only once the audio thread has f
     }
 
     CHECK (Counted::alive == 0);
+}
+
+TEST_CASE ("A fixed list holds as many as its room, drops what is added once it is full, and is read as a span")
+{
+    engine::FixedList<int> list;
+    CHECK_FALSE (list.push_back (1)); // no room yet
+    CHECK (list.empty());
+
+    list.allocate (3);
+    CHECK (list.capacity() == 3u);
+
+    for (int i = 1; i <= 5; ++i)
+        CHECK (list.push_back (i) == (i <= 3));
+
+    const std::span<const int> held = list;
+    CHECK (std::vector<int> (held.begin(), held.end()) == std::vector<int> { 1, 2, 3 });
+    CHECK (list.size() == 3u);
+    CHECK (list[2] == 3);
+
+    // Emptied, it fills from the start again, in the same room.
+    const auto* room = list.begin();
+    list.clear();
+    CHECK (list.empty());
+    CHECK (list.push_back (7));
+    CHECK (list.begin() == room);
+    CHECK (std::vector<int> (list.begin(), list.end()) == std::vector<int> { 7 });
 }
 
 TEST_CASE ("A device plays through its runner without any engine around it")

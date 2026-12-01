@@ -1883,7 +1883,7 @@ void Engine::playModulators (const Plan::Strip& strip) noexcept
     auto& state = *strip.state;
     state.noteStarts.clear();
 
-    for (int i = 0; i < state.numEvents && state.noteStarts.size() < state.noteStarts.capacity(); ++i)
+    for (int i = 0; i < state.numEvents; ++i)
         if (const auto& event = state.events[(size_t) i];
             event.type == devices::NoteEvent::Type::noteOn || event.type == devices::NoteEvent::Type::portamentoOn)
             state.noteStarts.push_back ({ event.sample, event.number, juce::roundToInt (event.value * 127.0f) });
