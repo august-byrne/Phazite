@@ -10,6 +10,12 @@ The full text of every step, as it was written when it was built, is in the
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 
+- **Known bug 252, the song's values' memory on several threads:** a value's nodes come from the heap and go back to
+  it, where immer kept a list of free ones that threads shared without a lock and that could hand one node to two of
+  them (immer's issue 182; seen as ThreadSanitizer's report in CI, never as a fault). `tests/LockFreeTests.cpp` builds
+  and drops values on three threads at once, which the sanitizer reports with the list on. The allocation counts of
+  the performance gates are now the same in every run, whatever ran before. 2026-12-01.
+
 - **The song's undo history is Phazite's own.** Named steps, each the changes it made, one for each area a step
   changed, in place of JUCE's undo manager: Undo, Redo, drags, trials and the versions' held steps as they were, with
   one workaround of JUCE gone and nothing of JUCE holding a song's history. 2026-11-28.

@@ -2845,8 +2845,7 @@ TEST_CASE ("Performance gate: asking whether each selected section is selected r
     // playhead. Asked through SectionsValue.h's holdsSection(), it reads none into a value. Counted as the lists of sections
     // built from the song's value (Sections.h: countSectionListsBuilt(), none), as the sections read from elements into values
     // (countSectionsRead(): readHeldSections(), which only a song opened, a version's sections applied and a merge's choice run,
-    // never a question asked of the song), and as allocations, which immer's lists of freed nodes hide from the count, but which
-    // must not grow either.
+    // never a question asked of the song), and as allocations, which must not grow either.
     struct Counts
     {
         std::uint64_t built = 0, read = 0;
@@ -4346,7 +4345,7 @@ TEST_CASE ("Performance gate: a drawn lane of 10,000 points taken into the song'
 
     REQUIRE (phazite::getPoints (*song, volume).size() == (size_t) numPoints);
 
-    // Measured (2026-11-24, Windows, Debug): 1,439 allocations for 10,000 points, the state read and the song made of it (the
+    // Measured (2026-12-01, Windows, Debug): 1,443 allocations for 10,000 points, the state read and the song made of it (the
     // value's leaves and nodes, the other areas, the song's own parts); 1,338 on 2026-11-22 for the adoption alone, the song
     // made before: fewer than one for five points.
     MESSAGE ("Allocations: " << *allocations << " for " << numPoints << " points");
@@ -5265,16 +5264,16 @@ TEST_CASE ("Performance gate: the tracks' keeper compares no entry of the tracks
     CHECK (few.dragChanges == 1);
     CHECK (many.dragChanges == 1);
 
-    // A track moved: 18 allocations on 20 tracks and on 200 in the windows-debug build in its file's run, 19 and 20 in a run of
-    // this case alone, 2026-11-24, the teller listened to (14 and 15 without a listener): at most a node of the maps' depth
-    // more on 200, and no more than the most measured.
+    // A track moved: 22 allocations on 20 tracks and 31 on 200 in the windows-debug build, the teller listened to, the same in
+    // its file's run and in a run of this case alone (2026-12-01). Every node the move makes is counted, as each comes from
+    // the heap (Immer.h): the list of 200 tracks is leaves under a root where the list of 20 is one leaf, and a move in it
+    // made nine more nodes. The most measured and two of slack, which no other build was measured for.
     if (few.moveAllocations.has_value() && many.moveAllocations.has_value())
     {
         MESSAGE ("A track moved: allocations on 20 tracks " << *few.moveAllocations << ", on 200 " << *many.moveAllocations);
-        constexpr auto mostMoveAllocations = 20;
-        CHECK (*many.moveAllocations <= *few.moveAllocations + 4);
-        CHECK (*few.moveAllocations <= mostMoveAllocations);
-        CHECK (*many.moveAllocations <= mostMoveAllocations);
+        CHECK (*few.moveAllocations <= 24);
+        CHECK (*many.moveAllocations <= 33);
+        CHECK (*many.moveAllocations <= *few.moveAllocations + 10);
     }
 
     if (! few.dragAllocations.has_value() || ! many.dragAllocations.has_value())

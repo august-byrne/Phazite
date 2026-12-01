@@ -152,8 +152,7 @@ inline SongCurves readHeldCurves (const juce::ValueTree& automation, std::uint64
 // How many points were read into curves' values (readHeldCurve()) or compared one by one with another curve's (CurveValue's
 // ==, where the two aren't shared) since Phazite started, on any thread: for the tests that an edit of several points of a
 // curve reads the curve once, however many they are (tests/PerformanceGateTests.cpp), and that a frozen track's curves are
-// compared only where one changed (tests/FreezeTests.cpp). Allocations can't tell it: immer takes its nodes from lists of
-// freed ones.
+// compared only where one changed (tests/FreezeTests.cpp).
 std::uint64_t countCurvePointsRead() noexcept;
 
 // A curve appended to an AUTOMATION element (outside any song: SongState.h, writeSongTree()) as a CURVE, as automation's code

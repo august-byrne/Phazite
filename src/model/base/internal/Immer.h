@@ -9,6 +9,16 @@
 // /external:W0) doesn't reach it: that mark quiets what the compiler's front end finds as it reads a header, and C4702 comes
 // later, from the code generator, which looks at the warning state the pragmas left at the header's lines. So it is turned off
 // around immer's headers here, for MSVC alone and for those lines alone; GCC and Clang raise nothing in them.
+//
+// immer's own list of free nodes is turned off (IMMER_NO_FREE_LIST=1, one of phazite_core's definitions in CMakeLists.txt,
+// which every file of every target that uses it is compiled with): a value's nodes come from operator new and go back to
+// operator delete. As it comes, immer keeps the nodes a thread frees in a list of that thread's, and behind those one list
+// for all threads, which they take from and give to without a lock; its allocate() can hand one node to two threads, or read
+// one that was freed (immer's issue 182, which its author answers with this setting). Phazite builds values on more than one
+// thread (the message thread, the versions' thread as it reads a version's song), so that list isn't safe here;
+// tests/LockFreeTests.cpp races what it would break. In a Debug build immer keeps each node's size before it, and asserts
+// that a node goes back with the size it was made with (its debug_size_heap). The assertion below fails the build of a file
+// compiled without the setting: one program would hold values of two kinds.
 #pragma once
 
 #if defined(_MSC_VER)
@@ -26,3 +36,8 @@
 #if defined(_MSC_VER)
  #pragma warning(pop)
 #endif
+
+#include <type_traits>
+
+static_assert (std::is_same_v<immer::default_heap_policy, immer::heap_policy<immer::debug_size_heap<immer::cpp_heap>>>,
+               "immer's list of free nodes must be off: IMMER_NO_FREE_LIST=1, as CMakeLists.txt defines it for phazite_core");

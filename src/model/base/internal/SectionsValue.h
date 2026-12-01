@@ -112,7 +112,6 @@ bool holdsSectionsHeld (const SectionsValue&);
 
 // How many sections were read into values from elements (readHeldSections()) since Phazite started, on any thread: for the
 // test that asking whether each section is selected, as a paint does, reads none (tests/PerformanceGateTests.cpp).
-// Allocations can't tell it: immer takes its nodes from lists of freed ones.
 std::uint64_t countSectionsRead() noexcept;
 
 // A section with a property given a value as the section would read it from an element that held it, or taken away (a void

@@ -411,8 +411,7 @@ void forEachIDNamed (const SongDevices&, const std::function<void (std::uint64_t
 // How many devices, containers and chains were read into values whole (readDeviceValue(), readHeldDevice(),
 // keepDeviceAsHeld()) since Phazite started, on any thread: for the test that a control's tick and a strip's slots read no
 // device whole (tests/PerformanceGateTests.cpp). Not the plan's count of the devices whose values it reads again
-// (SongPlayer::countDevicesRead()), which counts another reading. Allocations can't tell it: immer takes its nodes from lists
-// of freed ones.
+// (SongPlayer::countDevicesRead()), which counts another reading.
 std::uint64_t countDevicesReadAsValues() noexcept;
 
 // How many entries of devices' values set by hand and sounds were compared (DeviceValue::operator==(), each a pair of entries

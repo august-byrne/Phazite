@@ -1498,8 +1498,9 @@ TEST_CASE ("Values built and dropped on several threads at once: each holds what
     // value's nodes come from the heap, one by one, and go back to it as the last value that shares them is dropped. Each
     // thread here builds a list of some 3,000 nodes, reads it back and drops it, round after round, so that nodes are taken
     // and given back on all the threads at once, far more of them than a list of free nodes kept for a thread would hold
-    // (immer's own, of 1,024, which Immer.h turns off: threads that share it can be handed one node twice). A node handed
-    // to two lists shows as a number that isn't the list's own; ThreadSanitizer sees every access to what the threads share.
+    // (immer's own, of 1,024, which the build turns off, as Immer.h says: threads that share it can be handed one node
+    // twice). A node handed to two lists shows as a number that isn't the list's own; ThreadSanitizer sees every access to
+    // what the threads share.
     static constexpr int threadCount = 3, rounds = 40, numbers = 100000;
     std::atomic<int> started { 0 }, wrong { 0 };
     std::vector<std::thread> threads;
@@ -1528,7 +1529,8 @@ TEST_CASE ("Values built and dropped on several threads at once: each holds what
                     auto others = 0;
 
                     for (const auto number : built)
-                        others += number == expected++ ? 0 : 1;
+                        if (number != expected++)
+                            ++others;
 
                     if (others != 0 || built.size() != (std::size_t) numbers)
                         ++wrong;
