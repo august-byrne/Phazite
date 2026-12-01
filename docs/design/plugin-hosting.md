@@ -263,7 +263,8 @@ one (an older version's bounce) gets plug-in instances of its own.
   value past either end is at that end, every text (a name, a label, a program's name, a value's text) is 256 characters
   at most (an ID 128, each once: the first of IDs then the same keeps it, a later one is named by its order among them,
   "gain#2", as are one with none, "#1", and one named as the engine's mix, "mix#2"), an editor's side 16,384 pixels at
-  most, a count never more than its message holds (a scan's 8,192 plug-ins from a file at most, what is past that said
+  most, a program one of its programs, a message that doesn't read whole dropped (never read as zeros), a count never
+  more than its message holds (a scan's 8,192 plug-ins from a file at most, what is past that said
   in the plug-in list's window), the values and gestures a helper tells between two turns of the message loop the last
   of each parameter (a gesture begun and ended meanwhile begins and ends, each begin paired with its end), its editor's
   keys a thousand at most, and the process ID its hello tells taken only if it is the child Phazite started, running the
@@ -330,7 +331,8 @@ thread's layout, so that a key it took always means to Phazite what Phazite aske
 - `src/model/plugins/internal/SandboxedInstance.h`, `SandboxedProcessor.h`: an instance, and what the engine plays
   of it, with its deadline and its failure in a render.
 - `src/model/engine/internal/PluginScanner.h`: the scan (`pluginScanSecondsEach`).
-- `src/sandbox/core/`: `SharedMemory.h`, `BlockChannel.h`, `Messages.h`, `PluginInfo.h`, `Vst3State.h`.
+- `src/sandbox/core/`: `SharedMemory.h`, `BlockChannel.h`, `Messages.h`, `Protocol.h` (each message's fields, listed
+  once), `PluginInfo.h`, `Vst3State.h`.
 - `src/sandbox/client/Helper.h` (a helper process, its time limits and the hang limits), `RemoteInstance.h`.
 - `src/host/core/Host.h`, `Instance.h`, `Editor.h`; `src/host/app/`: the helper program's `main` and its formats.
 - `src/app/PluginWindow.h`, `src/app/SandboxedEditor.h`: a plug-in's window.

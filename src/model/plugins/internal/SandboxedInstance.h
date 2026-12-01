@@ -299,7 +299,7 @@ private:
     int answers = 0;
     bool givenSinceOpened = false;
     void noteStateChange() noexcept;
-    std::shared_ptr<sandbox::Helper::Reply> stateAsked;
+    sandbox::Answer<sandbox::messages::GetState> stateAsked;
     double stateAskedSince = 0.0;
     bool stateAskedUnasked = false;
 
@@ -379,7 +379,7 @@ private:
     {
         int parameter = 0;
         float value = 0.0f;
-        std::shared_ptr<sandbox::Helper::Reply> reply;
+        sandbox::Answer<sandbox::messages::ParameterText> reply;
         double since = 0.0;
         std::vector<std::function<void()>> whenKnown;
         std::optional<float> next; // the value asked for since, which is asked once this answer is in
@@ -388,7 +388,7 @@ private:
     struct ValueAsk
     {
         juce::String text;
-        std::shared_ptr<sandbox::Helper::Reply> reply;
+        sandbox::Answer<sandbox::messages::ParameterValue> reply;
         double since = 0.0;
         std::function<void (std::optional<float>)> then;
     };

@@ -1,55 +1,83 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Messages.h"
 
+#include <algorithm>
+#include <cstring>
+#include <utility>
+
 namespace phazite::sandbox
 {
-MessageWriter::MessageWriter (MessageType type, std::int64_t number)
-    : request (number)
+// Each field as JUCE's streams write it (OutputStream: numbers little-endian, a double by its bits, a bool as one byte, a
+// text as UTF-8 with its end), which MessageReader reads with JUCE's MemoryInputStream; written straight into the block
+// take() hands over, so that a plug-in's state is copied once into a message, and not again out of a stream.
+MessageWriter::MessageWriter (MessageType type, std::int64_t request)
 {
-    out.writeInt ((int) type);
-    out.writeInt64 (number);
+    add ((std::int32_t) type);
+    add (request);
+}
+
+void MessageWriter::append (const void* data, size_t numBytes)
+{
+    if (numBytes == 0)
+        return;
+
+    // Grown by half again at least, so that many small fields make few moves; to the size asked for exactly when that is
+    // more, so that a block alone (a state) is made room for once.
+    if (const auto needed = numWritten + numBytes; needed > bytes.getSize())
+        bytes.setSize (std::max (needed, bytes.getSize() + bytes.getSize() / 2), false);
+
+    std::memcpy (static_cast<char*> (bytes.getData()) + numWritten, data, numBytes);
+    numWritten += numBytes;
 }
 
 MessageWriter& MessageWriter::add (std::int32_t value)
 {
-    out.writeInt (value);
+    const auto bits = juce::ByteOrder::swapIfBigEndian ((juce::uint32) value);
+    append (&bits, sizeof (bits));
     return *this;
 }
 
 MessageWriter& MessageWriter::add (std::int64_t value)
 {
-    out.writeInt64 (value);
+    const auto bits = juce::ByteOrder::swapIfBigEndian ((juce::uint64) value);
+    append (&bits, sizeof (bits));
     return *this;
 }
 
 MessageWriter& MessageWriter::add (double value)
 {
-    out.writeDouble (value);
-    return *this;
+    std::int64_t bits = 0;
+    static_assert (sizeof (bits) == sizeof (value));
+    std::memcpy (&bits, &value, sizeof (bits));
+    return add (bits);
 }
 
 MessageWriter& MessageWriter::add (bool value)
 {
-    out.writeBool (value);
+    const char byte = value ? 1 : 0;
+    append (&byte, 1);
     return *this;
 }
 
 MessageWriter& MessageWriter::add (const juce::String& value)
 {
-    out.writeString (value);
+    const auto text = value.toUTF8();
+    append (text.getAddress(), text.sizeInBytes()); // with its end
     return *this;
 }
 
 MessageWriter& MessageWriter::add (const juce::MemoryBlock& value)
 {
-    out.writeInt64 ((juce::int64) value.getSize());
-    out.write (value.getData(), value.getSize());
+    add ((std::int64_t) value.getSize());
+    append (value.getData(), value.getSize());
     return *this;
 }
 
 juce::MemoryBlock MessageWriter::take()
 {
-    return out.getMemoryBlock();
+    bytes.setSize (numWritten, false);
+    numWritten = 0;
+    return std::move (bytes);
 }
 
 //==============================================================================
@@ -60,40 +88,77 @@ MessageReader::MessageReader (const juce::MemoryBlock& message)
     request = readInt64();
 }
 
+bool MessageReader::has (juce::int64 numBytes)
+{
+    if (in.getNumBytesRemaining() >= numBytes)
+        return true;
+
+    failed = true;
+    return false;
+}
+
 std::int32_t MessageReader::readInt()
 {
-    return in.getNumBytesRemaining() >= 4 ? in.readInt() : 0;
+    return has (4) ? in.readInt() : 0;
 }
 
 std::int64_t MessageReader::readInt64()
 {
-    return in.getNumBytesRemaining() >= 8 ? in.readInt64() : 0;
+    return has (8) ? in.readInt64() : 0;
 }
 
 double MessageReader::readDouble()
 {
-    return in.getNumBytesRemaining() >= 8 ? in.readDouble() : 0.0;
+    return has (8) ? in.readDouble() : 0.0;
 }
 
 bool MessageReader::readBool()
 {
-    return in.getNumBytesRemaining() >= 1 && in.readBool();
+    return has (1) && in.readBool();
 }
 
 juce::String MessageReader::readString()
 {
-    return in.isExhausted() ? juce::String() : in.readString();
+    // Its UTF-8 up to its end, a zero byte, which must be there: as JUCE's OutputStream::writeString() writes it.
+    const auto* start = static_cast<const char*> (in.getData()) + in.getPosition();
+    const auto left = (size_t) in.getNumBytesRemaining();
+    const auto* end = left > 0 ? static_cast<const char*> (std::memchr (start, 0, left)) : nullptr;
+
+    if (end == nullptr)
+    {
+        failed = true;
+        return {};
+    }
+
+    in.skipNextBytes ((juce::int64) (end - start) + 1);
+    return juce::String (juce::CharPointer_UTF8 (start), juce::CharPointer_UTF8 (end));
 }
 
 juce::MemoryBlock MessageReader::readBlock()
 {
     const auto size = readInt64();
 
-    if (size <= 0 || size > in.getNumBytesRemaining())
+    if (size < 0 || ! has (size))
+    {
+        failed = true;
         return {};
+    }
 
-    juce::MemoryBlock block ((size_t) size);
-    in.read (block.getData(), (int) size);
+    juce::MemoryBlock block (static_cast<const char*> (in.getData()) + in.getPosition(), (size_t) size);
+    in.skipNextBytes (size);
     return block;
+}
+
+size_t MessageReader::readCount (juce::int64 smallestItem)
+{
+    const auto count = readInt();
+
+    if (count < 0 || (juce::int64) count > in.getNumBytesRemaining() / smallestItem)
+    {
+        failed = true;
+        return 0;
+    }
+
+    return (size_t) count;
 }
 } // namespace phazite::sandbox

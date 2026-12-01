@@ -232,13 +232,12 @@ std::shared_ptr<PluginHost::Running> PluginHost::getHelper (const juce::String& 
             running->helper->setQuitMilliseconds (quitMilliseconds);
             auto* raw = running.get();
 
-            running->helper->onNotice = [raw] (sandbox::MessageReader& notice)
+            running->helper->onNotice = [raw] (const sandbox::HelperNotice& notice)
             {
-                const auto id = sandbox::RemoteInstance::readNoticeInstance (notice);
                 const std::lock_guard instancesHeld (raw->lock);
 
-                if (const auto found = raw->instances.find (id); found != raw->instances.end())
-                    found->second->getRemote().handleNotice (notice.getType(), notice);
+                if (const auto found = raw->instances.find (sandbox::getNoticeInstance (notice)); found != raw->instances.end())
+                    found->second->getRemote().handleNotice (notice);
             };
 
             running->helper->onLost = [raw]

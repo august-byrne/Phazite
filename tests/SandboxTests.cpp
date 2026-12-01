@@ -1,23 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The sandbox (src/sandbox/, src/host/): a block channel's round trip, its deadline and
-// a block the helper answers late; and the tests' helper program, started for real, hosting the tests' stand-ins: a
+// The sandbox (src/sandbox/, src/host/): a block channel's round trip, its deadline, a block the helper answers late,
+// and its limits, the same on both sides; the control channel's messages, one struct each, read whole or refused; and
+// the tests' helper program, started for real, asked what Phazite never asks, and hosting the tests' stand-ins: a
 // plug-in opened from its description with its parameters by their own IDs, parameters' changes played at their
 // samples, values set by hand and the plug-in's own changes and gestures, its state, an instrument's notes, latency, a
 // sidechain, the text of a value, another sample rate, two instances side by side, a pipe kept up while quiet, a
 // plug-in that hangs and one that crashes, a helper ended, and one that never connects to its pipe as it starts, which a
 // plug-in scan cancelled meanwhile ends at once.
+#include "ControlMessages.h"
 #include "SandboxedPlugins.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "host/SandboxTestHelpers.h"
 #include "model/engine/internal/PluginScanner.h"
 #include "sandbox/core/BlockChannel.h"
+#include "sandbox/core/Protocol.h"
 
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <set>
 #include <thread>
+#include <type_traits>
+#include <vector>
 
 // Last, so that its macros can't change the headers above.
 #if JUCE_WINDOWS
@@ -40,12 +46,7 @@ using phazite::test::playBlock;
 using phazite::test::TestHelper;
 using Kind = phazite::test::TestPlugins::Kind;
 
-// A name for a channel no other test uses at the same time.
-std::string makeChannelName()
-{
-    static std::atomic<int> count { 0 };
-    return "t" + std::to_string (juce::Time::currentTimeMillis() % 1000000) + "-" + std::to_string (++count);
-}
+using phazite::test::makeChannelName;
 
 // A parameter's index among an instance's, by its own ID.
 int indexOf (const sandbox::RemoteInstance& instance, const juce::String& id)
@@ -280,6 +281,268 @@ TEST_CASE ("A wait for a block is woken by its own process at once, as a thread 
     CHECK (helperSide->waitForBlock (limit));
     helperSide->finish();
     CHECK (engineSide->waitForAnswer (0, limit) == sandbox::BlockChannel::Played::done);
+}
+
+TEST_CASE ("A block channel opens only with the limits it was made with, and with none past what a channel can have")
+{
+    // The two sides work out the channel's layout each from the limits it was told: a helper told others would read and
+    // write the block where Phazite didn't put it (on Linux, past the memory's end).
+    const auto name = makeChannelName();
+    const auto limits = phazite::test::makeLimits();
+    auto engineSide = sandbox::BlockChannel::create (name, limits);
+    REQUIRE (engineSide != nullptr);
+
+    for (const auto field : { &sandbox::BlockChannel::Limits::maxSamples, &sandbox::BlockChannel::Limits::maxChannels,
+                              &sandbox::BlockChannel::Limits::maxSidechainChannels, &sandbox::BlockChannel::Limits::maxEvents,
+                              &sandbox::BlockChannel::Limits::maxChanges })
+    {
+        for (const auto value : { limits.*field - 1, limits.*field + 1, 0, -1, sandbox::BlockChannel::maxLimit + 1,
+                                  std::numeric_limits<std::int32_t>::max(), std::numeric_limits<std::int32_t>::min() })
+        {
+            auto other = limits;
+            other.*field = value;
+            CHECK_MESSAGE (sandbox::BlockChannel::open (name, other) == nullptr, value);
+
+            // Past what any channel can have: not even made.
+            if (value < 0 || value > sandbox::BlockChannel::maxLimit)
+                CHECK_MESSAGE (sandbox::BlockChannel::create (makeChannelName(), other) == nullptr, value);
+        }
+    }
+
+    // With its own, as ever.
+    auto helperSide = sandbox::BlockChannel::open (name, limits);
+    REQUIRE (helperSide != nullptr);
+    REQUIRE (engineSide->handOver());
+    CHECK (helperSide->waitForBlock (-1));
+    helperSide->finish();
+    CHECK (engineSide->waitForAnswer (0, -1) == sandbox::BlockChannel::Played::done);
+}
+
+TEST_CASE ("Each control message has a struct of its own, and reads back as it was written, but not cut short or with more")
+{
+    using sandbox::MessageType;
+
+    // Every type there is, from a switch that names each (the compiler checks that it does), and the structs of each.
+    std::vector<MessageType> types;
+
+    for (int i = 0; i <= 127; ++i)
+    {
+        switch (const auto type = (MessageType) i)
+        {
+            case MessageType::hello:
+            case MessageType::heartbeat:
+            case MessageType::openInstance:
+            case MessageType::closeInstance:
+            case MessageType::prepareInstance:
+            case MessageType::getState:
+            case MessageType::setState:
+            case MessageType::parameterText:
+            case MessageType::parameterValue:
+            case MessageType::stats:
+            case MessageType::setProgram:
+            case MessageType::openEditor:
+            case MessageType::closeEditor:
+            case MessageType::scan:
+            case MessageType::quit:
+            case MessageType::setParameter:
+            case MessageType::placeEditor:
+            case MessageType::setEditorKeys:
+            case MessageType::playLive:
+            case MessageType::parameterChanged:
+            case MessageType::gesture:
+            case MessageType::latencyChanged:
+            case MessageType::stateChanged:
+            case MessageType::parametersChanged:
+            case MessageType::editorResized:
+            case MessageType::editorKey:
+            case MessageType::programPlayed:
+            case MessageType::reply:
+            case MessageType::refused:
+                types.push_back (type);
+                break;
+        }
+    }
+
+    // One struct for each, but the answers', which are their requests'.
+    for (const auto type : types)
+    {
+        auto structs = 0;
+        sandbox::AllMessages::forEach ([&structs, type] (auto as) { structs += decltype (as)::type::type == type ? 1 : 0; });
+        CHECK_MESSAGE (structs == (type == MessageType::reply ? 0 : 1), "type " << (int) type);
+    }
+
+    // Every message and answer read whole and written again the same (what a plug-in tells of itself as Phazite keeps it,
+    // which then reads the same again: PluginInfo.h); cut short anywhere, or with a byte more, not read.
+    std::set<int> typesRead;
+
+    for (const auto& example : phazite::test::makeControlMessageExamples())
+    {
+        const auto readings = phazite::test::forEachReading (
+            example,
+            [&example, &typesRead] (const auto& message)
+            {
+                using Message = std::decay_t<decltype (message)>;
+                typesRead.insert ((int) Message::type);
+                const auto request = sandbox::MessageReader (example).getRequest();
+                const auto again = sandbox::encode (message, request);
+
+                if constexpr (std::is_same_v<Message, sandbox::messages::OpenInstance::Reply>
+                              || std::is_same_v<Message, sandbox::messages::ParametersChanged>)
+                {
+                    const auto kept = sandbox::decode<Message> (again);
+                    REQUIRE (kept.has_value());
+                    CHECK (sandbox::encode (*kept, request) == again);
+                }
+                else
+                {
+                    CHECK (again == example);
+                }
+
+                juce::MemoryBlock longer (example);
+                longer.append ("", 1);
+                CHECK_FALSE (sandbox::decode<Message> (longer).has_value());
+
+                for (size_t size = 0; size < example.getSize(); ++size)
+                    if (sandbox::decode<Message> (juce::MemoryBlock (example.getData(), size)).has_value())
+                        FAIL_CHECK ("a message of " << example.getSize() << " bytes read from its first " << size);
+            });
+
+        CHECK (readings > 0);
+    }
+
+    CHECK (typesRead.size() == types.size()); // an example of each
+}
+
+TEST_CASE ("A helper asked what Phazite never asks refuses or ignores each request, and its plug-in plays on")
+{
+    // Requests that read whole but are past reason: limits of nothing, less than nothing or past any channel's, sample rates
+    // no plug-in plays at, a channel made with other limits, parameters, programs and instances that aren't there, keys that
+    // are no keys, a value that is no number.
+    namespace messages = sandbox::messages;
+    using Limits = sandbox::BlockChannel::Limits;
+    TestHelper helper;
+    auto instance = helper.open (Kind::effect);
+    auto& asking = helper.get();
+    const auto id = instance->getID();
+    const auto description = phazite::test::toXml (phazite::test::TestPlugins::getDescription (Kind::effect));
+    const auto limits = phazite::test::makeLimits();
+    const auto otherName = makeChannelName();
+    const auto other = sandbox::BlockChannel::create (otherName, limits);
+    REQUIRE (other != nullptr);
+    constexpr auto most = std::numeric_limits<std::int32_t>::max(), least = std::numeric_limits<std::int32_t>::min();
+    constexpr auto notANumber = std::numeric_limits<double>::quiet_NaN();
+    constexpr auto wait = phazite::test::hangTimeout;
+
+    std::vector<Limits> wild;
+
+    for (const auto value : { 0, -1, least, most })
+    {
+        for (const auto field :
+             { &Limits::maxSamples, &Limits::maxChannels, &Limits::maxSidechainChannels, &Limits::maxEvents, &Limits::maxChanges })
+        {
+            auto changed = limits;
+            changed.*field = value;
+            wild.push_back (changed);
+        }
+    }
+
+    for (const auto& asked : wild)
+    {
+        const auto opened = asking.request (
+            messages::OpenInstance { asking.makeNumber(), juce::String (otherName), asked, 48000.0, description, {} }, wait);
+        REQUIRE (opened.has_value());
+        CHECK_FALSE (opened->ok);
+        const auto prepared = asking.request (messages::PrepareInstance { id, juce::String (otherName), asked, 48000.0 }, wait);
+        REQUIRE (prepared.has_value());
+        CHECK_FALSE (prepared->ok);
+    }
+
+    for (const auto rate : { 0.0, -48000.0, notANumber, 1.0e12 })
+    {
+        const auto opened =
+            asking.request (messages::OpenInstance { asking.makeNumber(), juce::String (otherName), limits, rate, description, {} }, wait);
+        REQUIRE (opened.has_value());
+        CHECK_FALSE (opened->ok);
+        const auto prepared = asking.request (messages::PrepareInstance { id, juce::String (otherName), limits, rate }, wait);
+        REQUIRE (prepared.has_value());
+        CHECK_FALSE (prepared->ok);
+    }
+
+    for (const auto index : { -1, least, most })
+    {
+        asking.post (messages::SetParameter { id, index, 0.5 });
+        CHECK (asking.request (messages::SetProgram { id, index }, wait).has_value());
+        const auto text = asking.request (messages::ParameterText { id, index, notANumber }, wait);
+        REQUIRE (text.has_value());
+        CHECK (text->text.isEmpty());
+        const auto value = asking.request (messages::ParameterValue { id, index, juce::String::repeatedString ("9", 5000) }, wait);
+        REQUIRE (value.has_value());
+        CHECK (juce::exactlyEqual (value->value, 0.0));
+    }
+
+    asking.post (messages::SetParameter { id, 0, notANumber });
+    asking.post (messages::SetEditorKeys { id, true, { { -1, least } }, { { most, most } } });
+
+    // An instance that isn't there: nothing, or an answer with nothing.
+    constexpr std::int64_t nowhere = -7;
+    asking.post (messages::SetEditorKeys { nowhere, false, { { -1, least }, { most, most } }, { { least, -1 } } });
+    asking.post (messages::PlaceEditor { nowhere, 0, least, least, -1, most });
+    asking.post (messages::PlayLive { nowhere });
+    asking.post (messages::CloseInstance { nowhere });
+    const auto state = asking.request (messages::GetState { nowhere }, wait);
+    REQUIRE (state.has_value());
+    CHECK (state->state.get().isEmpty());
+    CHECK (asking.request (messages::SetState { nowhere, juce::MemoryBlock ("x", 1) }, wait).has_value());
+    const auto editor = asking.request (messages::OpenEditor { nowhere }, wait);
+    REQUIRE (editor.has_value());
+    CHECK_FALSE (editor->ok);
+    CHECK (asking.request (messages::CloseEditor { nowhere }, wait).has_value());
+
+    // Still there, answering, and playing its blocks on the channel it had.
+    CHECK (asking.request (messages::Heartbeat {}, wait).has_value());
+    CHECK (playBlock (*instance, 128, 0.5f) == sandbox::BlockChannel::Played::done);
+    CHECK (helper.getLosses() == 0);
+    helper.forget (*instance);
+}
+
+TEST_CASE ("A request the helper can't read whole is refused at once, and the helper answers on")
+{
+    // Silence would keep its asker waiting out its time, the hang watch held off meanwhile.
+    namespace messages = sandbox::messages;
+    TestHelper helper;
+    auto& asking = helper.get();
+    const auto number = asking.makeNumber();
+    const auto whole = sandbox::encode (messages::GetState { 3 }, number);
+    const auto answer = asking.sendBytes<messages::GetState> (number, juce::MemoryBlock (whole.getData(), whole.getSize() - 1));
+
+    REQUIRE (answer->wait (phazite::test::hangTimeout));
+    CHECK_FALSE (answer.read().has_value());
+    CHECK (asking.request (messages::Heartbeat {}, phazite::test::hangTimeout).has_value());
+    CHECK (helper.getLosses() == 0);
+}
+
+TEST_CASE ("A plug-in's state in a message arrives byte for byte as it was sent, an empty one too")
+{
+    namespace messages = sandbox::messages;
+    juce::MemoryBlock large (3 * 1024 * 1024);
+    juce::Random random (7);
+    random.fillBitsRandomly (large.getData(), large.getSize());
+
+    for (const auto& state : { large, juce::MemoryBlock() })
+    {
+        const auto opened = sandbox::decode<messages::OpenInstance> (
+            sandbox::encode (messages::OpenInstance { 3, "c0123456789abc", phazite::test::makeLimits(), 48000.0, "<PLUGIN/>", state }, 1));
+        REQUIRE (opened.has_value());
+        CHECK (opened->state.get() == state);
+
+        const auto given = sandbox::decode<messages::SetState> (sandbox::encode (messages::SetState { 3, state }, 2));
+        REQUIRE (given.has_value());
+        CHECK (given->state.get() == state);
+
+        auto taken = sandbox::decode<messages::GetState::Reply> (sandbox::encode (messages::GetState::Reply { state }, 3));
+        REQUIRE (taken.has_value());
+        CHECK (taken->state.take() == state);
+    }
 }
 
 TEST_CASE ("A helper's process ID is taken only as that of the child Phazite started, running its program")

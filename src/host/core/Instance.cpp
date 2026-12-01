@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Instance.h"
 #include "devices/core/AudioThreads.h"
+#include "sandbox/core/Protocol.h"
 #include "sandbox/core/SharedMemory.h"
 #include "sandbox/core/Vst3State.h"
 
@@ -292,7 +293,7 @@ void Instance::setProgram (int index)
     toldProgram = plugin->getCurrentProgram(); // Phazite's own choice, which it knows of
 }
 
-void Instance::setProgramPlayed (int index, const std::function<void (sandbox::MessageWriter&)>& send)
+void Instance::setProgramPlayed (int index, const Send& send)
 {
     // One of its programs, of a plug-in that has more than one, whatever the message's channel; set as a state is given, not
     // while a block plays. What the plug-in tells of its parameters as it is set is the program's doing, which Phazite isn't
@@ -321,18 +322,18 @@ void Instance::setProgramPlayed (int index, const std::function<void (sandbox::M
     }
 
     toldProgram = plugin->getCurrentProgram();
-    sandbox::MessageWriter message (sandbox::MessageType::programPlayed, 0);
-    message.add (id).add ((std::int32_t) toldProgram);
+    sandbox::messages::ProgramPlayed played { id, (std::int32_t) toldProgram, {} };
 
     for (const auto& [parameter, value] : programValues)
-        message.add ((std::int32_t) parameter).add ((double) value);
+        played.values.emplace_back ((std::int32_t) parameter, (double) value);
 
-    send (message);
+    send (sandbox::encode (played));
 }
 
 void Instance::setParameter (int index, float value)
 {
-    if (juce::isPositiveAndBelow (index, parameters.size()))
+    // A value that is no number sets nothing.
+    if (juce::isPositiveAndBelow (index, parameters.size()) && std::isfinite (value))
         parameters[index]->setValue (juce::jlimit (0.0f, 1.0f, value));
 }
 
@@ -349,10 +350,10 @@ float Instance::getParameterValue (int index, const juce::String& text) const
                                                                : 0.0f;
 }
 
-void Instance::takeNotices (const std::function<void (sandbox::MessageWriter&)>& send)
+void Instance::takeNotices (const Send& send)
 {
-    using sandbox::MessageType;
-    using sandbox::MessageWriter;
+    namespace messages = sandbox::messages;
+    using sandbox::encode;
 
     std::vector<std::pair<int, bool>> gesturesNow;
 
@@ -367,26 +368,16 @@ void Instance::takeNotices (const std::function<void (sandbox::MessageWriter&)>&
     {
         for (const auto& [index, isStart] : gesturesNow)
         {
-            if (isStart != starting)
-                continue;
-
-            MessageWriter message (MessageType::gesture, 0);
-            message.add (id).add ((std::int32_t) index).add (isStart);
-            send (message);
+            if (isStart == starting)
+                send (encode (messages::Gesture { id, (std::int32_t) index, isStart }));
         }
     };
 
     sendGestures (true);
 
     for (int i = 0; i < parameters.size(); ++i)
-    {
         if (changed[(size_t) i].exchange (false))
-        {
-            MessageWriter message (MessageType::parameterChanged, 0);
-            message.add (id).add ((std::int32_t) i).add ((double) changedValues[(size_t) i].load());
-            send (message);
-        }
-    }
+            send (encode (messages::ParameterChanged { id, (std::int32_t) i, (double) changedValues[(size_t) i].load() }));
 
     sendGestures (false);
 
@@ -403,27 +394,16 @@ void Instance::takeNotices (const std::function<void (sandbox::MessageWriter&)>&
         stateChanged = true;
 
     if (latencyChanged.exchange (false))
-    {
-        MessageWriter message (MessageType::latencyChanged, 0);
-        message.add (id).add ((std::int32_t) plugin->getLatencySamples());
-        send (message);
-    }
+        send (encode (messages::LatencyChanged { id, (std::int32_t) plugin->getLatencySamples() }));
 
     if (stateChanged.exchange (false))
     {
         toldProgram = plugin->getCurrentProgram();
-        MessageWriter message (MessageType::stateChanged, 0);
-        message.add (id).add ((std::int32_t) toldProgram);
-        send (message);
+        send (encode (messages::StateChanged { id, (std::int32_t) toldProgram }));
     }
 
     if (parametersChanged.exchange (false))
-    {
-        MessageWriter message (MessageType::parametersChanged, 0);
-        message.add (id);
-        sandbox::write (message, describe().parameters);
-        send (message);
-    }
+        send (encode (messages::ParametersChanged { id, describe().parameters }));
 }
 
 void Instance::run()

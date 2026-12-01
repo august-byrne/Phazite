@@ -22,8 +22,7 @@ TEST_CASE ("PhaziteHost, the helper that ships beside Phazite, starts and answer
         CHECK (helper.isRunning());
 
         // It answers a request as well: the heartbeat, which its message thread answers.
-        auto beat = helper.makeRequest (phazite::sandbox::MessageType::heartbeat);
-        CHECK (helper.request (beat, phazite::test::hangTimeout).has_value());
+        CHECK (helper.request (phazite::sandbox::messages::Heartbeat {}, phazite::test::hangTimeout).has_value());
         CHECK_FALSE (lost.load());
     } // asked to quit, and ended if it doesn't soon
 }

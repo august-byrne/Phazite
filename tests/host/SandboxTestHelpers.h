@@ -37,13 +37,12 @@ public:
     TestHelper()
         : helper (getTestHost())
     {
-        helper.onNotice = [this] (sandbox::MessageReader& notice)
+        helper.onNotice = [this] (const sandbox::HelperNotice& notice)
         {
-            const auto id = sandbox::RemoteInstance::readNoticeInstance (notice);
             const std::lock_guard held (lock);
 
-            if (const auto found = instances.find (id); found != instances.end())
-                found->second->handleNotice (notice.getType(), notice);
+            if (const auto found = instances.find (sandbox::getNoticeInstance (notice)); found != instances.end())
+                found->second->handleNotice (notice);
         };
 
         helper.onLost = [this] { ++losses; };

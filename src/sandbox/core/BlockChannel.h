@@ -62,12 +62,27 @@ struct BlockInfo
 class BlockChannel
 {
 public:
+    // What a block may hold, which both sides work out the channel's layout from: so many samples and channels (1 at least),
+    // sidechain channels, MIDI events and parameter changes, each no more than maxLimit.
     struct Limits
     {
         std::int32_t maxSamples = 0, maxChannels = 2, maxSidechainChannels = 2, maxEvents = 1024, maxChanges = 1024;
+
+        bool operator== (const Limits&) const = default;
+
+        // Each of them, as a message carries them (sandbox/core/Protocol.h).
+        template <typename Self, typename Fields>
+        static void fields (Self& self, Fields& f)
+        {
+            f (self.maxSamples, self.maxChannels, self.maxSidechainChannels, self.maxEvents, self.maxChanges);
+        }
     };
 
-    // Made under a name of at most 20 characters, or opened by it with the limits it was made with; nullptr if it couldn't be.
+    static constexpr std::int32_t maxLimit = 1 << 20;
+
+    // Made under a name of at most 20 characters, or opened by it with the limits it was made with, which its maker wrote
+    // into it: nullptr if it couldn't be, if its limits are past what a channel can have, or if they aren't the ones it was
+    // made with (each side would read the block where the other didn't put it).
     static std::unique_ptr<BlockChannel> create (const std::string& name, const Limits&);
     static std::unique_ptr<BlockChannel> open (const std::string& name, const Limits&);
 

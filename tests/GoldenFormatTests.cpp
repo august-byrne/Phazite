@@ -3,7 +3,9 @@
 // files in tests/golden/format: the song's rules as data (song-rules.json); the song's description (song-schema.json);
 // Phazite's own devices' parameters, with the
 // names their choices are saved by (devices.json); and test vectors: a small song's pieces in a pack (song.pack) and what
-// they hold, as tools/read-versions.pl lists them (song.txt), which CI checks that reader against.
+// they hold, as tools/read-versions.pl lists them (song.txt), which CI checks that reader against; and the control
+// channel's messages between Phazite and a helper (control-messages.txt), which change only with protocolVersion.
+#include "ControlMessages.h"
 #include "GoldenFiles.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
@@ -244,5 +246,35 @@ TEST_SUITE ("golden")
         const phazite::PieceStore committed (copy);
         CHECK (committed.getNumPieces() > 0);
         CHECK (listPieces (committed) == listPieces (phazite::PieceStore (versions.getChildFile ("pieces"))));
+    }
+
+    TEST_CASE ("Golden format: the control channel's messages between Phazite and a helper, under their protocol version")
+    {
+        // Each example's bytes in hexadecimal, one a line; one longer than a few kilobytes (a plug-in's nonsense, written
+        // whole) as its size and its SHA-256, which a change of a byte changes as well.
+        juce::String text;
+        text << "protocolVersion " << phazite::sandbox::protocolVersion << "\n";
+
+        for (const auto& example : makeControlMessageExamples())
+        {
+            if (example.getSize() <= 2048)
+                text << juce::String::toHexString (example.getData(), (int) example.getSize(), 0) << "\n";
+            else
+                text << example.getSize() << " bytes, SHA-256 " << juce::SHA256 (example.getData(), example.getSize()).toHexString()
+                     << "\n";
+        }
+
+        checkGoldenText ("format/control-messages.txt", text,
+                         [] (const juce::String& expected, const juce::String& actual)
+                         {
+                             auto differences = compareTexts (expected, actual);
+
+                             if (! differences.isEmpty())
+                                 differences.insert (0,
+                                                     "The control channel's bytes changed: if the change is meant, raise protocolVersion "
+                                                     "(src/sandbox/core/Messages.h) with it, then update this file");
+
+                             return differences;
+                         });
     }
 }

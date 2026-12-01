@@ -99,13 +99,11 @@ namespace
                 if (scanning == nullptr)
                     return true; // no helper to scan in: nothing found, and nothing blacklisted
 
-                auto request = scanning->makeRequest (sandbox::MessageType::scan);
-                request.add (format.getName()).add (fileOrIdentifier);
-
-                if (const auto answer = scanning->request (request, secondsEach * 1000))
+                if (const auto answer =
+                        scanning->request (sandbox::messages::Scan { format.getName(), fileOrIdentifier }, secondsEach * 1000))
                 {
                     juce::String leftOut;
-                    auto found = readScannedPlugins (*answer, &leftOut);
+                    auto found = readScannedPlugins (answer->found, answer->descriptions, &leftOut);
 
                     // Said where the scan's problems are shown (the plug-in list's window), never left out silently.
                     if (leftOut.isNotEmpty())
@@ -200,21 +198,21 @@ void usePluginScannerWithTimeLimit (PluginHost& host)
     host.getKnownPlugins().setCustomScanner (std::move (scanner));
 }
 
-juce::OwnedArray<juce::PluginDescription> readScannedPlugins (const juce::MemoryBlock& answer, juce::String* leftOut)
+juce::OwnedArray<juce::PluginDescription> readScannedPlugins (int numFound, const std::vector<juce::String>& descriptions,
+                                                              juce::String* leftOut)
 {
-    // A count no larger than a file holds nor than the answer's bytes could (each XML at least its end), each description
-    // read only from XML of a size a description has, with its texts cut to what Phazite keeps (they go into the plug-in
-    // list and the settings). What that leaves out is said, never left out silently (the review of known bug 181: a shell
-    // file's hundreds of plug-ins past 256 went unsaid).
-    sandbox::MessageReader reader (answer);
-    const auto told = std::max (0, (int) reader.readInt());
-    const auto count = std::min ({ told, maxScannedPlugins, (int) std::min<juce::int64> (reader.getNumBytesLeft(), 1 << 30) });
+    // The descriptions the answer holds (no more than maxScannedPlugins: Protocol.h), each read only from XML of a size a
+    // description has, with its texts cut to what Phazite keeps (they go into the plug-in list and the settings). What that
+    // leaves out of what the helper found is said, never left out silently (the review of known bug 181: a shell file's
+    // hundreds of plug-ins past 256 went unsaid).
+    const auto count = (int) std::min (descriptions.size(), (size_t) maxScannedPlugins);
+    const auto told = std::max (numFound, count);
     juce::OwnedArray<juce::PluginDescription> found;
     auto unreadable = 0;
 
-    for (int i = 0; i < count && reader.getNumBytesLeft() > 0; ++i)
+    for (int i = 0; i < count; ++i)
     {
-        const auto text = reader.readString();
+        const auto& text = descriptions[(size_t) i];
         auto read = false;
 
         if (text.length() <= maxScannedXml)

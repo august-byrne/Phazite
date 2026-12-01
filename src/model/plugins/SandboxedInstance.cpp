@@ -428,7 +428,7 @@ void SandboxedInstance::takeTextAnswers()
             continue;
         }
 
-        if (const auto text = sandbox::RemoteInstance::readParameterText (*ask.reply))
+        if (const auto text = sandbox::RemoteInstance::readParameterText (ask.reply))
         {
             if (texts.size() >= textsKept)
                 texts.clear();
@@ -462,7 +462,7 @@ void SandboxedInstance::takeTextAnswers()
         // none if its helper went (never a number the plug-in didn't give: the review of known bug 166).
         const auto came = it->reply->isDone() && ! it->reply->getReply().isEmpty();
         calls.push_back ([then = std::move (it->then),
-                          value = came ? sandbox::RemoteInstance::readParameterValue (*it->reply) : std::nullopt] { then (value); });
+                          value = came ? sandbox::RemoteInstance::readParameterValue (it->reply) : std::nullopt] { then (value); });
         it = valueAsks.erase (it);
     }
 
@@ -860,7 +860,7 @@ void SandboxedInstance::setCurrentProgram (int index)
     if (! hasCrashed() && juce::isPositiveAndBelow (index, (int) remote->getInfo().programs.size()))
     {
         noteStateChange();
-        keepGiven (remote->askToSetProgram (index));
+        keepGiven (remote->askToSetProgram (index).getPending());
     }
 }
 
@@ -918,7 +918,7 @@ void SandboxedInstance::setStateInformation (const void* data, int size)
 
     // Without waiting for the helper (known bug 166): what is asked of it after this, it answers after it.
     if (! hasCrashed())
-        keepGiven (remote->askToSetState (lastState));
+        keepGiven (remote->askToSetState (lastState).getPending());
 }
 
 void SandboxedInstance::keepStateAsOpened() noexcept
@@ -1015,7 +1015,7 @@ bool SandboxedInstance::takeAskedState (double waitUntil, bool giveUp)
         lastAnswerMilliseconds = devices::Clock::getMilliseconds() - stateAskedSince;
         ++answers;
 
-        if (auto taken = sandbox::RemoteInstance::readState (*stateAsked))
+        if (auto taken = sandbox::RemoteInstance::readState (stateAsked))
         {
             lastState = std::move (*taken);
             stateTakenAt = stateAskedAt;

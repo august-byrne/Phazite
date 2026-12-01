@@ -251,10 +251,10 @@ private:
         {
             if (now - beatSent >= heartbeatMilliseconds)
             {
-                auto beat = owner.makeRequest (MessageType::heartbeat);
-                owner.heartbeat = beat.getRequest();
+                const auto beat = owner.makeNumber();
+                owner.heartbeat = beat;
                 beatSent = now;
-                owner.post (beat);
+                owner.postMessage (encode (messages::Heartbeat {}, beat));
             }
 
             return false;
@@ -272,10 +272,7 @@ Helper::Helper (const juce::File& programToStart)
 Helper::~Helper()
 {
     if (running)
-    {
-        MessageWriter quit (MessageType::quit, 0);
-        post (quit);
-    }
+        post (messages::Quit {});
 
     running = false;
     lost = true; // no loss told as it goes
@@ -333,30 +330,24 @@ bool Helper::start (int timeoutMilliseconds)
         watch = std::make_unique<Watch> (*this);
     }
 
-    auto hello = makeRequest (MessageType::hello);
-    hello.add (protocolVersion);
-    const auto answer = request (hello, timeoutMilliseconds);
+    const auto answer = request (messages::Hello { protocolVersion }, timeoutMilliseconds);
     startDeadline = 0.0;
 
-    if (answer.has_value())
+    if (answer.has_value() && answer->version == protocolVersion)
     {
-        MessageReader reader (*answer);
-
-        if (reader.readInt() == protocolVersion)
+        // Taken only if it is the child this started, running the program: a helper's word is no more trusted than the
+        // plug-in in it (known bug 181's review: another process's ID would have been put in the job that ends its
+        // processes as Phazite ends).
+        if (isOwnChild (answer->processID, program))
         {
-            // Taken only if it is the child this started, running the program: a helper's word is no more trusted than the
-            // plug-in in it (known bug 181's review: another process's ID would have been put in the job that ends its
-            // processes as Phazite ends).
-            if (const auto told = reader.readInt64(); isOwnChild (told, program))
-            {
-                processID = told;
-                endWithThisProcess (processID);
-            }
-            lost = false; // from now on a loss is told
-
-            if (running)
-                return true;
+            processID = answer->processID;
+            endWithThisProcess (processID);
         }
+
+        lost = false; // from now on a loss is told
+
+        if (running)
+            return true;
     }
 
     running = false;
@@ -367,20 +358,10 @@ bool Helper::start (int timeoutMilliseconds)
     return false;
 }
 
-std::optional<juce::MemoryBlock> Helper::request (MessageWriter& message, int timeoutMilliseconds)
-{
-    const auto reply = send (message);
-
-    if (! reply->wait (timeoutMilliseconds) || ! running || reply->getReply().isEmpty())
-        return {};
-
-    return reply->getReply();
-}
-
-std::shared_ptr<Helper::Reply> Helper::send (MessageWriter& message, bool holdsOffHang)
+std::shared_ptr<Helper::Reply> Helper::sendMessage (std::int64_t number, const juce::MemoryBlock& message, bool holdsOffHang)
 {
     auto reply = std::make_shared<Reply>();
-    reply->request = message.getRequest();
+    reply->request = number;
     reply->holdsOffHang = holdsOffHang;
 
     {
@@ -410,7 +391,7 @@ void Helper::finish (Reply& reply, const juce::MemoryBlock& message)
     if (reply.isDone())
         return;
 
-    reply.reply = message; // read again whole with MessageReader
+    reply.reply = message; // read whole as its request's reply (Answer::read())
     reply.done.store (true, std::memory_order_release);
     reply.answered.signal();
 }
@@ -430,18 +411,18 @@ bool Helper::isWaiting (double now)
                         });
 }
 
-bool Helper::post (MessageWriter& message)
+bool Helper::postMessage (const juce::MemoryBlock& message)
 {
     return running && write (message);
 }
 
-bool Helper::write (MessageWriter& message)
+bool Helper::write (const juce::MemoryBlock& message)
 {
     // One message at a time: JUCE's connection lets several threads write at once, and on Linux and macOS its pipe writes a
     // message longer than the pipe takes at once (4,096 bytes) in parts, so a heartbeat or a value set from another thread
     // could land inside a plug-in's state, after which the helper reads no message right and quits.
     const juce::ScopedLock sending (sendLock);
-    return pipe->sendMessage (message.take());
+    return pipe->sendMessage (message);
 }
 
 void Helper::kill()
@@ -479,7 +460,11 @@ void Helper::received (const juce::MemoryBlock& message)
 {
     MessageReader reader (message);
 
-    if (reader.getType() == MessageType::reply)
+    if (reader.hasFailed())
+        return;
+
+    // An answer, or a refusal of a request the helper couldn't read whole, which is done then with none (it fails at once).
+    if (const auto refused = reader.getType() == MessageType::refused; refused || reader.getType() == MessageType::reply)
     {
         // The heartbeat answered: the message thread is alive.
         if (auto beat = heartbeat.load(); beat != 0 && reader.getRequest() == beat)
@@ -494,7 +479,7 @@ void Helper::received (const juce::MemoryBlock& message)
         {
             if (const auto reply = wanted.lock(); reply != nullptr && reply->request == reader.getRequest())
             {
-                finish (*reply, message);
+                finish (*reply, refused ? juce::MemoryBlock() : message);
                 break;
             }
         }
@@ -508,8 +493,10 @@ void Helper::received (const juce::MemoryBlock& message)
         return; // or one given up on
     }
 
+    // A notice that isn't one of the helper's, or doesn't read whole, is dropped.
     if (onNotice != nullptr)
-        onNotice (reader);
+        if (const auto notice = readHelperNotice (reader))
+            onNotice (*notice);
 }
 
 void Helper::helperLost()

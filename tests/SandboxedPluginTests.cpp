@@ -2695,28 +2695,29 @@ TEST_CASE ("A helper that floods Phazite with what it tells keeps a value for ea
             listening (parameter, starting);
     };
 
-    const auto tell = [&instance] (phazite::sandbox::MessageType type, int parameter, auto value)
+    // Each written and read as the helper's notices are.
+    namespace messages = phazite::sandbox::messages;
+    const auto id = instance.getRemote().getID();
+    const auto tell = [&instance] (const auto& notice)
     {
-        phazite::sandbox::MessageWriter notice (type, 0);
-        notice.add (instance.getRemote().getID()).add ((std::int32_t) parameter).add (value);
-        const auto block = notice.take(); // which the reader reads in place
-        phazite::sandbox::MessageReader reader (block);
-        juce::ignoreUnused (phazite::sandbox::RemoteInstance::readNoticeInstance (reader));
-        instance.getRemote().handleNotice (reader.getType(), reader);
+        if (const auto read = phazite::sandbox::readHelperNotice (phazite::sandbox::encode (notice)))
+            instance.getRemote().handleNotice (*read);
+        else
+            FAIL_CHECK ("a notice didn't read back");
     };
 
     const auto kept = timeKept (
         [&]
         {
             for (int i = 0; i < 100000; ++i)
-                tell (phazite::sandbox::MessageType::parameterChanged, told, (double) (i % 100) / 100.0 + 0.001);
+                tell (messages::ParameterChanged { id, told, (double) (i % 100) / 100.0 + 0.001 });
 
-            tell (phazite::sandbox::MessageType::gesture, told, true);
+            tell (messages::Gesture { id, told, true });
 
             for (int i = 0; i < 10000; ++i)
-                tell (phazite::sandbox::MessageType::gesture, other, i % 2 == 0);
+                tell (messages::Gesture { id, other, i % 2 == 0 });
 
-            tell (phazite::sandbox::MessageType::gesture, told, false);
+            tell (messages::Gesture { id, told, false });
         });
     MESSAGE ("Telling them took " << kept << " ms");
     const auto turn = timeKept ([] { phazite::test::dispatchPendingMessages(); });
@@ -2844,7 +2845,7 @@ TEST_CASE ("A plug-in's slot in the mixer says it loads while it does; a click a
     // may wait for it.
     const auto asked = getSandboxed (song, slow).getRemote().askState();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&asked] { return asked->isDone(); }, longWait));
-    const auto state = phazite::sandbox::RemoteInstance::readState (*asked);
+    const auto state = phazite::sandbox::RemoteInstance::readState (asked);
     REQUIRE (state.has_value());
     CHECK (juce::MemoryInputStream (*state, false).readFloat() == doctest::Approx (0.6f));
 #if JUCE_WINDOWS

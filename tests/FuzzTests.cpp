@@ -3,6 +3,7 @@
 // refuse an input or read it into something consistent (SongCheck.h for a song), and never crash, hang or assert. The
 // seeds are real inputs: the golden projects and pack, the presets and keymaps that ship, and what Phazite writes itself.
 // PHAZITE_FUZZ_ROUNDS sets the rounds of each case (a nightly run: 20000), PHAZITE_FUZZ_ROUND runs one round alone.
+#include "ControlMessages.h"
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
 #include "SongCheck.h"
@@ -33,7 +34,9 @@
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/StoreSweep.h"
 #include "model/versions/internal/VersionStore.h"
+#include "sandbox/core/BlockChannel.h"
 #include "sandbox/core/PluginInfo.h"
+#include "sandbox/core/Protocol.h"
 #include "sandbox/core/Vst3State.h"
 #include "services/Download.h"
 #include "services/Library.h"
@@ -42,12 +45,16 @@
 
 #include <juce_cryptography/juce_cryptography.h>
 
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
+#include <vector>
 
 namespace
 {
@@ -1029,176 +1036,119 @@ TEST_CASE ("Fuzz: a VST3's state as its preset file, and as JUCE keeps it, is re
                });
 }
 
-TEST_CASE ("Fuzz: what a helper tells of a plug-in is read within its message, whatever a crash left of it")
+TEST_CASE ("Fuzz: every control message, Phazite's and the helper's, is read whole within its bytes, or refused")
 {
+    // Each message and answer there is (ControlMessages.h), damaged, read as every message it could be: nothing read past its
+    // bytes, no list, text or block longer than they could hold, a message cut short refused, and what each side takes of it
+    // within what it can be (known bug 181). What the helper reads of a channel: opened only by the limits it was made with.
     using namespace phazite::sandbox;
-    PluginInfo info;
-    info.name = "Plug-in";
-    info.latencySamples = 64;
-    info.tailSeconds = 1.5;
-    info.numInputChannels = info.numOutputChannels = 2;
-    info.programs = { "Init", "Bright" };
-    info.program = 1;
-
-    for (int i = 0; i < 3; ++i)
-        info.parameters.push_back ({ juce::String (i), "Parameter " + juce::String (i), "dB", 0.5f, 0.25f, 0, false, true });
-
-    MessageWriter opened (MessageType::reply, 7);
-    opened.add (true).add (juce::String());
-    write (opened, info);
-    MessageWriter changed (MessageType::parametersChanged, 0);
-    changed.add ((std::int64_t) 3);
-    write (changed, info.parameters);
-    MessageWriter block (MessageType::getState, 9);
-    block.add (fuzz::toBlock ("state bytes"));
-
-    // What isn't a number in every numeric field, a number past a float's range, and texts of any length (known bug 181): a
-    // plug-in that tells nonsense, as it opens and as it changes.
-    constexpr auto notANumber = std::numeric_limits<double>::quiet_NaN(), infinite = std::numeric_limits<double>::infinity();
-    const auto endless = juce::String::repeatedString ("x", 20000);
-    PluginInfo wild = info;
-    wild.name = endless;
-    wild.tailSeconds = notANumber;
-    wild.parameters[0] = { endless, endless, endless, (float) notANumber, (float) infinite, std::numeric_limits<int>::max(), false, true };
-    wild.parameters[1].defaultValue = (float) -infinite;
-    wild.parameters[2].value = (float) notANumber;
-    wild.programs = { endless };
-    MessageWriter wildOpened (MessageType::reply, 8);
-    wildOpened.add (true).add (endless);
-    write (wildOpened, wild);
-    MessageWriter wildChanged (MessageType::parametersChanged, 0);
-    wildChanged.add ((std::int64_t) 3);
-    write (wildChanged, wild.parameters);
-
-    std::vector seeds { opened.take(), changed.take(), block.take(), wildOpened.take(), wildChanged.take() };
-
-    for (const auto value : { notANumber, infinite, -infinite, 1.0e300, -1.0e300, 0.5 })
-    {
-        MessageWriter valueChanged (MessageType::parameterChanged, 0); // as the helper tells a value of the plug-in's own
-        valueChanged.add ((std::int64_t) 3).add ((std::int32_t) 1).add (value);
-        seeds.push_back (valueChanged.take());
-        MessageWriter valueRead (MessageType::parameterValue, 11); // as an answer to a text typed is read
-        valueRead.add (value);
-        seeds.push_back (valueRead.take());
-    }
-
-    MessageWriter text (MessageType::parameterText, 12); // as an answer to a value's text is read
-    text.add (endless);
-    MessageWriter resized (MessageType::editorResized, 0);
-    resized.add ((std::int64_t) 3).add (std::numeric_limits<std::int32_t>::max()).add (std::numeric_limits<std::int32_t>::min());
-    MessageWriter key (MessageType::editorKey, 0);
-    key.add ((std::int64_t) 3).add (true).add ((std::int32_t) 'a').add ((std::int32_t) -1);
-    seeds.push_back (text.take());
-    seeds.push_back (resized.take());
-    seeds.push_back (key.take());
+    const auto seeds = makeControlMessageExamples();
+    BlockChannel::Limits limits;
+    limits.maxSamples = 512;
+    const auto name = makeChannelName();
+    const auto made = BlockChannel::create (name, limits);
+    REQUIRE (made != nullptr);
 
     // A value as Phazite takes it: from 0 to 1, or none.
     const auto isUnitValue = [] (std::optional<float> value) { return ! value.has_value() || (*value >= 0.0f && *value <= 1.0f); };
 
-    fuzz::run (
-        "helper messages", seeds, fuzz::Shape::bytes, 3000,
-        [isUnitValue] (const juce::MemoryBlock& input) -> std::string
-        {
-            MessageReader reader (input);
+    const auto checkParameters = [isUnitValue] (const std::vector<ParameterInfo>& parameters) -> std::string
+    {
+        for (const auto& parameter : parameters)
+            if (! isUnitValue (parameter.defaultValue) || ! isUnitValue (parameter.value) || parameter.numSteps < 0
+                || parameter.numSteps > maxSteps || parameter.id.length() > maxIDLength || parameter.name.length() > maxTextLength
+                || parameter.label.length() > maxTextLength)
+                return "a parameter beyond what Phazite takes";
 
-            switch (reader.getType())
-            {
-                case MessageType::parametersChanged:
-                {
-                    juce::ignoreUnused (reader.readInt64());
-                    const auto parameters = readParameters (reader);
+        return {};
+    };
 
-                    if (parameters.size() > input.getSize())
-                        return "more parameters than bytes";
+    fuzz::run ("control messages", seeds, fuzz::Shape::bytes, 3000,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   std::string problem;
+                   const auto note = [&problem] (const std::string& found)
+                   {
+                       if (problem.empty())
+                           problem = found;
+                   };
 
-                    for (const auto& parameter : parameters)
-                        if (! isUnitValue (parameter.defaultValue) || ! isUnitValue (parameter.value) || parameter.numSteps < 0
-                            || parameter.numSteps > maxSteps || parameter.id.length() > maxIDLength
-                            || parameter.name.length() > maxTextLength || parameter.label.length() > maxTextLength)
-                            return "a parameter beyond what Phazite takes";
+                   juce::MemoryBlock cut (input.getData(), input.getSize() > 0 ? input.getSize() - 1 : 0);
 
-                    return {};
-                }
+                   phazite::test::forEachReading (
+                       input,
+                       [&] (const auto& message)
+                       {
+                           using Message = std::decay_t<decltype (message)>;
+                           WithinBytes within (input.getSize());
+                           Message::fields (message, within);
+                           note (within.problem);
 
-                case MessageType::getState:
-                    return reader.readBlock().getSize() > input.getSize() ? "a block larger than its message" : "";
+                           if (input.getSize() > 0 && decode<Message> (cut).has_value())
+                               note ("a message cut short read");
 
-                case MessageType::parameterChanged:
-                    juce::ignoreUnused (reader.readInt64(), reader.readInt());
-                    return isUnitValue (readUnitValue (reader)) ? "" : "a value beyond 0 to 1, or no number";
+                           if constexpr (std::is_same_v<Message, messages::OpenInstance::Reply>)
+                           {
+                               const auto& info = message.info;
 
-                case MessageType::parameterValue:
-                    return isUnitValue (readUnitValue (reader)) ? "" : "a value read beyond 0 to 1, or no number";
+                               if (info.latencySamples < 0 || info.latencySamples > maxLatencySamples || ! std::isfinite (info.tailSeconds)
+                                   || info.tailSeconds < 0.0 || info.numInputChannels < 0 || info.numInputChannels > 64
+                                   || info.numOutputChannels < 0 || info.numOutputChannels > 64 || info.name.length() > maxTextLength
+                                   || info.program < 0 || (info.program > 0 && info.program >= (int) info.programs.size()))
+                                   note ("a plug-in beyond what one can have");
 
-                case MessageType::parameterText:
-                    return readText (reader).length() > maxTextLength ? "a text longer than Phazite takes" : "";
+                               for (const auto& program : info.programs)
+                                   if (program.length() > maxTextLength)
+                                       note ("a program's name longer than Phazite takes");
 
-                case MessageType::editorResized:
-                {
-                    juce::ignoreUnused (reader.readInt64());
-                    const auto width = readEditorSide (reader), height = readEditorSide (reader);
-                    return width < 1 || height < 1 || width > maxEditorSide || height > maxEditorSide ? "a side beyond an editor's" : "";
-                }
+                               note (checkParameters (info.parameters));
+                           }
+                           else if constexpr (std::is_same_v<Message, messages::ParametersChanged>)
+                           {
+                               note (checkParameters (message.parameters));
+                           }
+                           else if constexpr (std::is_same_v<Message, messages::ParameterChanged>
+                                              || std::is_same_v<Message, messages::ParameterValue::Reply>)
+                           {
+                               if (! isUnitValue (keepUnitValue (message.value)))
+                                   note ("a value beyond 0 to 1, or no number");
+                           }
+                           else if constexpr (std::is_same_v<Message, messages::ParameterText::Reply>)
+                           {
+                               if (keepText (message.text).length() > maxTextLength)
+                                   note ("a text longer than Phazite takes");
+                           }
+                           else if constexpr (std::is_same_v<Message, messages::EditorResized>
+                                              || std::is_same_v<Message, messages::OpenEditor::Reply>)
+                           {
+                               for (const auto side : { keepEditorSide (message.width), keepEditorSide (message.height) })
+                                   if (side < 1 || side > maxEditorSide)
+                                       note ("a side beyond an editor's");
+                           }
+                           else if constexpr (std::is_same_v<Message, messages::EditorKey>)
+                           {
+                               if ((keepModifiers (message.modifiers) & ~0x0f) != 0)
+                                   note ("a key held with a mouse button");
+                           }
+                           else if constexpr (std::is_same_v<Message, messages::StateChanged>
+                                              || std::is_same_v<Message, messages::ProgramPlayed>)
+                           {
+                               for (const auto numPrograms : { 0, 1, 7 })
+                                   if (const auto program = keepProgram (message.program, numPrograms);
+                                       program < 0 || (numPrograms > 0 && program >= numPrograms))
+                                       note ("a program beyond the plug-in's");
+                           }
+                           else if constexpr (std::is_same_v<Message, messages::OpenInstance>
+                                              || std::is_same_v<Message, messages::PrepareInstance>)
+                           {
+                               // As the helper opens the channel a request names: only with the limits it was made with.
+                               if (BlockChannel::open (name, message.limits) != nullptr && ! (message.limits == limits))
+                                   note ("a channel opened with limits other than it was made with");
+                           }
+                       });
 
-                case MessageType::editorKey:
-                {
-                    juce::ignoreUnused (reader.readInt64(), reader.readBool(), reader.readInt());
-                    const auto modifiers = keepModifiers (reader.readInt());
-                    return (modifiers & ~0x0f) != 0 ? "a key held with a mouse button" : "";
-                }
-
-                case MessageType::hello:
-                case MessageType::heartbeat:
-                case MessageType::openInstance:
-                case MessageType::closeInstance:
-                case MessageType::prepareInstance:
-                case MessageType::setState:
-                case MessageType::stats:
-                case MessageType::setProgram:
-                case MessageType::openEditor:
-                case MessageType::closeEditor:
-                case MessageType::scan:
-                case MessageType::quit:
-                case MessageType::setParameter:
-                case MessageType::placeEditor:
-                case MessageType::setEditorKeys:
-                case MessageType::playLive:
-                case MessageType::gesture:
-                case MessageType::latencyChanged:
-                case MessageType::stateChanged:
-                case MessageType::programPlayed:
-                case MessageType::reply:
-                    break;
-            }
-
-            juce::ignoreUnused (reader.readBool());
-
-            if (readText (reader).length() > maxTextLength)
-                return "a reason longer than Phazite takes";
-
-            const auto read = readPluginInfo (reader);
-
-            if (read.parameters.size() + read.programs.size() > input.getSize())
-                return "more parameters and programs than bytes";
-
-            if (read.latencySamples < 0 || read.latencySamples > maxLatencySamples || ! std::isfinite (read.tailSeconds)
-                || read.tailSeconds < 0.0 || read.numInputChannels < 0 || read.numInputChannels > 64 || read.numOutputChannels < 0
-                || read.numOutputChannels > 64)
-                return "a number beyond what a plug-in can have";
-
-            if (read.name.length() > maxTextLength)
-                return "a name longer than Phazite takes";
-
-            for (const auto& parameter : read.parameters)
-                if (! isUnitValue (parameter.defaultValue) || ! isUnitValue (parameter.value) || parameter.name.length() > maxTextLength)
-                    return "a parameter beyond what Phazite takes";
-
-            for (const auto& program : read.programs)
-                if (program.length() > maxTextLength)
-                    return "a program's name longer than Phazite takes";
-
-            return {};
-        });
+                   return problem;
+               });
 }
 
 TEST_CASE ("Fuzz: what a helper's scan says a file holds is read within its message, in counts and texts Phazite keeps")
@@ -1215,20 +1165,21 @@ TEST_CASE ("Fuzz: what a helper's scan says a file holds is read within its mess
     const auto xmlOf = [] (const juce::PluginDescription& description)
     { return description.createXml()->toString (juce::XmlElement::TextFormat().withoutHeader().singleLine()); };
 
-    MessageWriter two (MessageType::reply, 3);
-    two.add ((std::int32_t) 2).add (xmlOf (plugin)).add (xmlOf (plugin));
-
     auto endless = plugin;
     endless.name = endless.manufacturerName = endless.category = juce::String::repeatedString ("x", 5000);
     endless.fileOrIdentifier = juce::String::repeatedString ("y", 6000);
-    MessageWriter longOne (MessageType::reply, 4);
-    longOne.add ((std::int32_t) std::numeric_limits<std::int32_t>::max()).add (xmlOf (endless));
-    const std::vector seeds { two.take(), longOne.take() };
+    const std::vector seeds { encode (messages::Scan::Reply { 2, { xmlOf (plugin), xmlOf (plugin) } }, 3),
+                              encode (messages::Scan::Reply { std::numeric_limits<std::int32_t>::max(), { xmlOf (endless) } }, 4) };
 
     fuzz::run ("scan answers", seeds, fuzz::Shape::bytes, 2000,
                [] (const juce::MemoryBlock& input) -> std::string
                {
-                   const auto found = phazite::readScannedPlugins (input);
+                   const auto answer = decode<messages::Scan::Reply> (input);
+
+                   if (! answer.has_value())
+                       return {};
+
+                   const auto found = phazite::readScannedPlugins (answer->found, answer->descriptions);
 
                    if (found.size() > phazite::maxScannedPlugins || found.size() > (int) input.getSize())
                        return "more plug-ins than a file or its message holds";

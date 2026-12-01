@@ -13,11 +13,12 @@
 // JUCE workaround W28 (docs/juce-workarounds.md).
 #pragma once
 
-#include "sandbox/core/Messages.h"
+#include "sandbox/core/Protocol.h"
 
 #include <juce_events/juce_events.h>
 
 #include <atomic>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -25,6 +26,9 @@
 
 namespace phazite::sandbox
 {
+template <typename Request>
+class Answer;
+
 class Helper final
 {
 public:
@@ -49,17 +53,17 @@ public:
     // stays its ID otherwise: it isn't put in the job, and watches for Phazite to go itself).
     static bool isOwnChild (std::int64_t told, const juce::File& started);
 
-    // A request's message, under a number of its own, for its fields; then sent with request(), which waits for its
-    // answer (the reply, read with MessageReader), or none if it didn't come within the time or the helper went.
-    MessageWriter makeRequest (MessageType type) { return { type, makeNumber() }; }
-
     // A number no other request or instance of this helper's has.
     std::int64_t makeNumber() noexcept { return nextRequest++; }
-    std::optional<juce::MemoryBlock> request (MessageWriter&, int timeoutMilliseconds);
+
+    // A request (Protocol.h) sent under a number of its own, and its answer waited for: its reply, or none if it didn't
+    // come within the time, the helper went, or it didn't read whole as that request's reply.
+    template <typename Request>
+    std::optional<typename Request::Reply> request (const Request&, int timeoutMilliseconds);
 
     // A request's answer, which comes on the pipe's thread: done once it has come, or once none will (the helper went, or
-    // the request couldn't be sent), with its reply then (empty for none). Its asker keeps it while it waits for it: one let
-    // go of is given up on, and an answer that comes after goes nowhere.
+    // the request couldn't be sent), with its message then (empty for none), which its Answer reads. Its asker keeps it while
+    // it waits for it: one let go of is given up on, and an answer that comes after goes nowhere.
     class Reply
     {
     public:
@@ -92,10 +96,17 @@ public:
     // A request sent without waiting for its answer, from any thread but the pipe's: while its reply is kept and not done,
     // the helper isn't taken for hung for not answering the heartbeat, as for request(), unless it doesn't hold that off
     // (a channel for another rate, which the helper makes at once: known bug 166).
-    std::shared_ptr<Reply> send (MessageWriter&, bool holdsOffHang = true);
+    template <typename Request>
+    Answer<Request> send (const Request&, bool holdsOffHang = true);
 
-    // A message that wants no answer.
-    bool post (MessageWriter&);
+    // For the tests: a request's bytes sent as they are, under the number they carry (one cut short, which the helper
+    // refuses), its answer as send()'s.
+    template <typename Request>
+    Answer<Request> sendBytes (std::int64_t number, const juce::MemoryBlock&);
+
+    // A message that wants no answer: a notice, or a request whose answer nothing waits for.
+    template <typename Message>
+    bool post (const Message&);
 
     // Ends the helper at once, as a hang asks, and keeps it from starting if start() hasn't started it yet (from any thread
     // but the pipe's: one that quits may end it while another starts it).
@@ -117,7 +128,7 @@ public:
 
     // What the helper tells unasked (on the pipe's thread), and its loss (a crash, or kill()), once (on the watching
     // thread): set before start().
-    std::function<void (MessageReader&)> onNotice;
+    std::function<void (const HelperNotice&)> onNotice;
     std::function<void()> onLost;
 
     Helper (const Helper&) = delete;
@@ -150,7 +161,9 @@ private:
     // to share (finding it gone forgets it): every use of it holds this (linux-tsan found the race, 2026-11-11).
     juce::CriticalSection processLock;
 
-    bool write (MessageWriter&); // into the pipe, whole, one thread at a time
+    std::shared_ptr<Reply> sendMessage (std::int64_t number, const juce::MemoryBlock&, bool holdsOffHang);
+    bool postMessage (const juce::MemoryBlock&);
+    bool write (const juce::MemoryBlock&); // into the pipe, whole, one thread at a time
     void received (const juce::MemoryBlock&);
     void helperLost();
     void closePipe(); // as the helper is lost, and before the watching thread is stopped
@@ -158,4 +171,70 @@ private:
     bool isProcessRunning();
     void killProcess();
 };
+
+// A request's answer as its asker keeps it (Helper::send()): the answer to come (Helper::Reply, through ->), read only as
+// that request's reply (read()), so that reading it as another request's doesn't compile.
+template <typename Request>
+class Answer
+{
+public:
+    Answer() = default;
+    Answer (std::nullptr_t) noexcept {}
+
+    explicit Answer (std::shared_ptr<Helper::Reply> toCome) noexcept
+        : reply (std::move (toCome))
+    {
+    }
+
+    Helper::Reply* operator->() const noexcept { return reply.get(); }
+    bool operator== (std::nullptr_t) const noexcept { return reply == nullptr; }
+
+    // The answer to come, whatever it answers (what keeps a state or a program given holding off the helper's hang).
+    const std::shared_ptr<Helper::Reply>& getPending() const noexcept { return reply; }
+
+    // Its reply, once done: none if none came (the helper went, or it was given up on) or it didn't read whole.
+    std::optional<typename Request::Reply> read() const
+    {
+        if (reply == nullptr || ! reply->isDone() || reply->getReply().isEmpty())
+            return {};
+
+        return decode<typename Request::Reply> (reply->getReply());
+    }
+
+private:
+    std::shared_ptr<Helper::Reply> reply;
+};
+
+template <typename Request>
+std::optional<typename Request::Reply> Helper::request (const Request& asked, int timeoutMilliseconds)
+{
+    const auto answer = send (asked);
+
+    if (! answer->wait (timeoutMilliseconds) || ! running)
+        return {};
+
+    return answer.read();
+}
+
+template <typename Request>
+Answer<Request> Helper::send (const Request& asked, bool holdsOffHang)
+{
+    const auto number = makeNumber();
+    return Answer<Request> (sendMessage (number, encode (asked, number), holdsOffHang));
+}
+
+template <typename Request>
+Answer<Request> Helper::sendBytes (std::int64_t number, const juce::MemoryBlock& bytes)
+{
+    return Answer<Request> (sendMessage (number, bytes, true));
+}
+
+template <typename Message>
+bool Helper::post (const Message& message)
+{
+    if constexpr (isRequest<Message>)
+        return postMessage (encode (message, makeNumber())); // its answer goes nowhere
+    else
+        return postMessage (encode (message));
+}
 } // namespace phazite::sandbox

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "RemoteInstance.h"
 
-#include <algorithm>
+#include <type_traits>
 
 namespace phazite::sandbox
 {
@@ -13,16 +13,11 @@ namespace
         return "c" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64()).substring (0, 14).toStdString();
     }
 
-    void write (MessageWriter& message, const std::string& name, const BlockChannel::Limits& limits, double sampleRate)
-    {
-        message.add (juce::String (name)).add (limits.maxSamples).add (limits.maxChannels).add (limits.maxSidechainChannels);
-        message.add (limits.maxEvents).add (limits.maxChanges).add (sampleRate);
-    }
-
     // Answered within the time, as Helper::request() takes an answer: none if the helper went first.
-    bool isAnswered (Helper::Reply& reply, int timeoutMilliseconds)
+    template <typename Request>
+    bool isAnswered (const Answer<Request>& answer, int timeoutMilliseconds)
     {
-        return reply.wait (timeoutMilliseconds) && ! reply.getReply().isEmpty();
+        return answer->wait (timeoutMilliseconds) && answer.read().has_value();
     }
 } // namespace
 
@@ -47,11 +42,8 @@ std::unique_ptr<RemoteInstance> RemoteInstance::open (Helper& helper, const juce
     }
 
     std::unique_ptr<RemoteInstance> instance (new RemoteInstance (helper, helper.makeNumber(), std::move (channel)));
-    auto message = helper.makeRequest (MessageType::openInstance);
-    message.add (instance->id);
-    write (message, name, limits, sampleRate);
-    message.add (descriptionXml).add (state);
-    const auto answer = helper.request (message, timeoutMilliseconds);
+    const messages::OpenInstance asked { instance->id, juce::String (name), limits, sampleRate, descriptionXml, state };
+    const auto answer = helper.request (asked, timeoutMilliseconds);
     instance->channel->forgetName(); // opened by the helper, or never to be
 
     if (! answer.has_value())
@@ -60,17 +52,13 @@ std::unique_ptr<RemoteInstance> RemoteInstance::open (Helper& helper, const juce
         return nullptr;
     }
 
-    MessageReader reader (*answer);
-    const auto opened = reader.readBool();
-    const auto why = readText (reader);
-
-    if (! opened)
+    if (! answer->ok)
     {
-        error = why;
+        error = keepText (answer->why);
         return nullptr;
     }
 
-    instance->info = readPluginInfo (reader);
+    instance->info = answer->info;
     instance->channelRate = sampleRate;
     instance->latency = instance->info.latencySamples;
     instance->program = instance->info.program;
@@ -83,11 +71,7 @@ RemoteInstance::~RemoteInstance()
     // in turn): the helper keeps the channel's memory it opened until it has closed the instance, whatever this side does
     // with its own.
     if (helper.isRunning())
-    {
-        auto message = helper.makeRequest (MessageType::closeInstance);
-        message.add (id);
-        helper.post (message);
-    }
+        helper.post (messages::CloseInstance { id });
 }
 
 bool RemoteInstance::prepare (double sampleRate, const BlockChannel::Limits& limits, int timeoutMilliseconds)
@@ -109,13 +93,11 @@ std::unique_ptr<RemoteInstance::Preparing> RemoteInstance::askToPrepare (double 
     if (newChannel == nullptr)
         return nullptr;
 
-    auto message = helper.makeRequest (MessageType::prepareInstance);
-    message.add (id);
-    write (message, name, limits, sampleRate);
     auto asked = std::make_unique<Preparing>();
     asked->channel = std::move (newChannel);
     asked->sampleRate = sampleRate;
-    asked->reply = helper.send (message, false); // the heartbeat's own limit goes on meanwhile
+    asked->reply = helper.send (messages::PrepareInstance { id, juce::String (name), limits, sampleRate },
+                                false); // the heartbeat's own limit goes on meanwhile
     return asked;
 }
 
@@ -123,13 +105,9 @@ bool RemoteInstance::finishPreparing (Preparing& asked)
 {
     // Opened by the helper, or never to be: the helper keeps its name no longer.
     asked.channel->forgetName();
+    const auto prepared = asked.reply.read();
 
-    if (! asked.reply->isDone() || asked.reply->getReply().isEmpty() || ! helper.isRunning())
-        return false;
-
-    MessageReader reader (asked.reply->getReply());
-
-    if (! reader.readBool())
+    if (! prepared.has_value() || ! prepared->ok || ! helper.isRunning())
         return false;
 
     channel = std::move (asked.channel);
@@ -141,283 +119,203 @@ std::optional<juce::MemoryBlock> RemoteInstance::getState (int timeoutMillisecon
 {
     const auto reply = askState();
     reply->wait (timeoutMilliseconds);
-    return readState (*reply);
+    return readState (reply);
 }
 
-std::shared_ptr<Helper::Reply> RemoteInstance::askState()
+Answer<messages::GetState> RemoteInstance::askState()
 {
-    auto message = helper.makeRequest (MessageType::getState);
-    message.add (id);
-    return helper.send (message);
+    return helper.send (messages::GetState { id });
 }
 
-std::optional<juce::MemoryBlock> RemoteInstance::readState (const Helper::Reply& reply)
+std::optional<juce::MemoryBlock> RemoteInstance::readState (const Answer<messages::GetState>& answer)
 {
-    if (! reply.isDone() || reply.getReply().isEmpty())
-        return {};
+    if (auto reply = answer.read())
+        return reply->state.take();
 
-    MessageReader reader (reply.getReply());
-    return reader.readBlock();
+    return {};
 }
 
 bool RemoteInstance::setState (const juce::MemoryBlock& state, int timeoutMilliseconds)
 {
-    return isAnswered (*askToSetState (state), timeoutMilliseconds);
+    return isAnswered (askToSetState (state), timeoutMilliseconds);
 }
 
-std::shared_ptr<Helper::Reply> RemoteInstance::askToSetState (const juce::MemoryBlock& state)
+Answer<messages::SetState> RemoteInstance::askToSetState (const juce::MemoryBlock& state)
 {
-    auto message = helper.makeRequest (MessageType::setState);
-    message.add (id).add (state);
-    return helper.send (message);
+    return helper.send (messages::SetState { id, state }); // borrowed: send() writes it into the message at once
 }
 
 bool RemoteInstance::setProgram (int index, int timeoutMilliseconds)
 {
-    return isAnswered (*askToSetProgram (index), timeoutMilliseconds);
+    return isAnswered (askToSetProgram (index), timeoutMilliseconds);
 }
 
-std::shared_ptr<Helper::Reply> RemoteInstance::askToSetProgram (int index)
+Answer<messages::SetProgram> RemoteInstance::askToSetProgram (int index)
 {
     // Its program from now on, as the helper sets it in turn.
-    auto message = helper.makeRequest (MessageType::setProgram);
-    message.add (id).add ((std::int32_t) index);
     program = index;
-    return helper.send (message);
+    return helper.send (messages::SetProgram { id, (std::int32_t) index });
 }
 
-std::shared_ptr<Helper::Reply> RemoteInstance::askToOpenEditor()
+Answer<messages::OpenEditor> RemoteInstance::askToOpenEditor()
 {
-    auto message = helper.makeRequest (MessageType::openEditor);
-    message.add (id);
-    return helper.send (message);
+    return helper.send (messages::OpenEditor { id });
 }
 
-std::optional<RemoteInstance::EditorSize> RemoteInstance::readEditor (const Helper::Reply& reply)
+std::optional<RemoteInstance::EditorSize> RemoteInstance::readEditor (const Answer<messages::OpenEditor>& answer)
 {
-    if (! reply.isDone() || reply.getReply().isEmpty())
+    const auto opened = answer.read();
+
+    if (! opened.has_value() || ! opened->ok)
         return {};
 
-    MessageReader reader (reply.getReply());
-
-    if (! reader.readBool())
-        return {};
-
-    EditorSize size;
-    size.width = readEditorSide (reader);
-    size.height = readEditorSide (reader);
-    size.isResizable = reader.readBool();
-    return size;
+    return EditorSize { keepEditorSide (opened->width), keepEditorSide (opened->height), opened->isResizable };
 }
 
 void RemoteInstance::placeEditor (std::int64_t window, int x, int y, int width, int height)
 {
-    MessageWriter message (MessageType::placeEditor, 0);
-    message.add (id).add (window).add ((std::int32_t) x).add ((std::int32_t) y).add ((std::int32_t) width).add ((std::int32_t) height);
-    helper.post (message);
+    helper.post (messages::PlaceEditor { id, window, (std::int32_t) x, (std::int32_t) y, (std::int32_t) width, (std::int32_t) height });
 }
 
 void RemoteInstance::closeEditor()
 {
-    auto message = helper.makeRequest (MessageType::closeEditor);
-    message.add (id);
-    helper.post (message);
+    helper.post (messages::CloseEditor { id });
 }
 
-std::shared_ptr<Helper::Reply> RemoteInstance::askToCloseEditor()
+Answer<messages::CloseEditor> RemoteInstance::askToCloseEditor()
 {
     // Its answer comes once the helper has closed it; it holds off no hang (the helper closes it at once, and a window of
     // Phazite's that waits for it gives up in time).
-    auto message = helper.makeRequest (MessageType::closeEditor);
-    message.add (id);
-    return helper.send (message, false);
+    return helper.send (messages::CloseEditor { id }, false);
 }
 
 void RemoteInstance::setEditorKeys (bool getsEveryKey, const std::vector<std::pair<int, int>>& keys,
                                     const std::vector<std::pair<int, int>>& places)
 {
-    MessageWriter message (MessageType::setEditorKeys, 0);
-    message.add (id).add (getsEveryKey).add ((std::int32_t) keys.size());
-
-    for (const auto& [code, modifiers] : keys)
-        message.add ((std::int32_t) code).add ((std::int32_t) modifiers);
-
-    message.add ((std::int32_t) places.size());
-
-    for (const auto& [scanCode, modifiers] : places)
-        message.add ((std::int32_t) scanCode).add ((std::int32_t) modifiers);
-
-    helper.post (message);
+    helper.post (messages::SetEditorKeys { id, getsEveryKey, keys, places });
 }
 
 void RemoteInstance::playLive()
 {
-    MessageWriter message (MessageType::playLive, 0);
-    message.add (id);
-    helper.post (message);
+    helper.post (messages::PlayLive { id });
 }
 
 void RemoteInstance::setParameter (int index, float value)
 {
-    MessageWriter message (MessageType::setParameter, 0);
-    message.add (id).add ((std::int32_t) index).add ((double) value);
-    helper.post (message);
+    helper.post (messages::SetParameter { id, (std::int32_t) index, (double) value });
 }
 
-std::shared_ptr<Helper::Reply> RemoteInstance::askParameterText (int index, float value)
+Answer<messages::ParameterText> RemoteInstance::askParameterText (int index, float value)
 {
     // Answered at once by a helper whose message thread answers: one that doesn't is ended for it, as for its heartbeat.
-    auto message = helper.makeRequest (MessageType::parameterText);
-    message.add (id).add ((std::int32_t) index).add ((double) value);
-    return helper.send (message, false);
+    return helper.send (messages::ParameterText { id, (std::int32_t) index, (double) value }, false);
 }
 
-std::shared_ptr<Helper::Reply> RemoteInstance::askParameterValue (int index, const juce::String& text)
+Answer<messages::ParameterValue> RemoteInstance::askParameterValue (int index, const juce::String& text)
 {
-    auto message = helper.makeRequest (MessageType::parameterValue);
-    message.add (id).add ((std::int32_t) index).add (keepText (text));
-    return helper.send (message, false);
+    return helper.send (messages::ParameterValue { id, (std::int32_t) index, keepText (text) }, false);
 }
 
-std::optional<juce::String> RemoteInstance::readParameterText (const Helper::Reply& reply)
+std::optional<juce::String> RemoteInstance::readParameterText (const Answer<messages::ParameterText>& answer)
 {
-    if (! reply.isDone() || reply.getReply().isEmpty())
-        return {};
+    if (const auto reply = answer.read())
+        return keepText (reply->text);
 
-    MessageReader reader (reply.getReply());
-    return readText (reader);
+    return {};
 }
 
-std::optional<float> RemoteInstance::readParameterValue (const Helper::Reply& reply)
+std::optional<float> RemoteInstance::readParameterValue (const Answer<messages::ParameterValue>& answer)
 {
-    if (! reply.isDone() || reply.getReply().isEmpty())
-        return {};
+    if (const auto reply = answer.read())
+        return keepUnitValue (reply->value);
 
-    MessageReader reader (reply.getReply());
-    return readUnitValue (reader);
+    return {};
 }
 
 std::optional<juce::String> RemoteInstance::getParameterText (int index, float value, int timeoutMilliseconds)
 {
     const auto reply = askParameterText (index, value);
     reply->wait (timeoutMilliseconds);
-    return readParameterText (*reply);
+    return readParameterText (reply);
 }
 
 std::optional<float> RemoteInstance::getParameterValue (int index, const juce::String& text, int timeoutMilliseconds)
 {
     const auto reply = askParameterValue (index, text);
     reply->wait (timeoutMilliseconds);
-    return readParameterValue (*reply);
+    return readParameterValue (reply);
 }
 
-void RemoteInstance::handleNotice (MessageType type, MessageReader& notice)
+void RemoteInstance::handleNotice (const HelperNotice& notice)
 {
     auto* told = listener.load();
+    const auto numPrograms = (int) info.programs.size();
 
-    // Its latency and program, kept whoever listens.
-    if (type == MessageType::latencyChanged && told == nullptr)
-        latency = keepLatency (notice.readInt());
-
-    if (type == MessageType::stateChanged && told == nullptr)
-        program = std::max (0, (int) notice.readInt());
-
-    // A program the song's MIDI set: its program now, and the values it set, which are no change of the plug-in's own.
-    if (type == MessageType::programPlayed)
-    {
-        program = std::max (0, (int) notice.readInt());
-
-        if (told != nullptr)
+    std::visit (
+        [this, told, numPrograms] (const auto& said)
         {
-            while (notice.getNumBytesLeft() >= 12) // an index and a value
+            using Notice = std::decay_t<decltype (said)>;
+
+            // Its latency and program, kept whoever listens.
+            if constexpr (std::is_same_v<Notice, messages::LatencyChanged>)
             {
-                const auto index = notice.readInt();
+                const auto samples = keepLatency (said.samples);
+                latency = samples;
 
-                if (const auto value = readUnitValue (notice))
-                    told->parameterSetByProgram (index, *value);
+                if (told != nullptr)
+                    told->latencyChanged (samples);
             }
-        }
+            else if constexpr (std::is_same_v<Notice, messages::StateChanged>)
+            {
+                program = keepProgram (said.program, numPrograms);
 
-        return;
-    }
+                if (told != nullptr)
+                    told->stateChanged();
+            }
+            else if constexpr (std::is_same_v<Notice, messages::ProgramPlayed>)
+            {
+                // A program the song's MIDI set: its program now, and the values it set, which are no change of the
+                // plug-in's own.
+                program = keepProgram (said.program, numPrograms);
 
-    if (told == nullptr)
-        return;
+                if (told != nullptr)
+                    for (const auto& [index, value] : said.values)
+                        if (const auto kept = keepUnitValue (value))
+                            told->parameterSetByProgram (index, *kept);
+            }
+            else
+            {
+                if (told == nullptr)
+                    return;
 
-    switch (type)
-    {
-        case MessageType::parameterChanged:
-        {
-            const auto index = notice.readInt();
-
-            if (const auto value = readUnitValue (notice))
-                told->parameterChanged (index, *value);
-
-            break;
-        }
-
-        case MessageType::gesture:
-        {
-            const auto index = notice.readInt();
-            told->gestureChanged (index, notice.readBool());
-            break;
-        }
-
-        case MessageType::latencyChanged:
-        {
-            const auto samples = keepLatency (notice.readInt());
-            latency = samples;
-            told->latencyChanged (samples);
-            break;
-        }
-
-        case MessageType::stateChanged:
-            program = std::max (0, (int) notice.readInt());
-            told->stateChanged();
-            break;
-
-        case MessageType::parametersChanged:
-            told->parametersChanged (readParameters (notice));
-            break;
-
-        case MessageType::editorResized:
-        {
-            const auto width = readEditorSide (notice);
-            told->editorResized (width, readEditorSide (notice));
-            break;
-        }
-
-        case MessageType::editorKey:
-        {
-            const auto isDown = notice.readBool();
-            const auto code = notice.readInt();
-            const auto modifiers = keepModifiers (notice.readInt());
-            told->editorKey (isDown, code, modifiers, juce::jlimit (0, 0xff, (int) notice.readInt()));
-            break;
-        }
-
-        case MessageType::hello:
-        case MessageType::heartbeat:
-        case MessageType::openInstance:
-        case MessageType::closeInstance:
-        case MessageType::prepareInstance:
-        case MessageType::getState:
-        case MessageType::setState:
-        case MessageType::parameterText:
-        case MessageType::parameterValue:
-        case MessageType::stats:
-        case MessageType::setProgram:
-        case MessageType::openEditor:
-        case MessageType::closeEditor:
-        case MessageType::scan:
-        case MessageType::quit:
-        case MessageType::setParameter:
-        case MessageType::placeEditor:
-        case MessageType::setEditorKeys:
-        case MessageType::playLive:
-        case MessageType::programPlayed:
-        case MessageType::reply:
-            break;
-    }
+                if constexpr (std::is_same_v<Notice, messages::ParameterChanged>)
+                {
+                    if (const auto kept = keepUnitValue (said.value))
+                        told->parameterChanged (said.parameter, *kept);
+                }
+                else if constexpr (std::is_same_v<Notice, messages::Gesture>)
+                {
+                    told->gestureChanged (said.parameter, said.starting);
+                }
+                else if constexpr (std::is_same_v<Notice, messages::ParametersChanged>)
+                {
+                    told->parametersChanged (said.parameters);
+                }
+                else if constexpr (std::is_same_v<Notice, messages::EditorResized>)
+                {
+                    told->editorResized (keepEditorSide (said.width), keepEditorSide (said.height));
+                }
+                else if constexpr (std::is_same_v<Notice, messages::EditorKey>)
+                {
+                    told->editorKey (said.isDown, said.keyCode, keepModifiers (said.modifiers),
+                                     juce::jlimit (0, 0xff, (int) said.scanCode));
+                }
+                else
+                {
+                    static_assert (std::is_same_v<Notice, void>, "each of the helper's notices is handled");
+                }
+            }
+        },
+        notice);
 }
 } // namespace phazite::sandbox

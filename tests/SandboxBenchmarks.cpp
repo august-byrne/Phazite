@@ -137,14 +137,9 @@ struct Stats
 
 Stats getStats (sandbox::Helper& helper)
 {
-    auto message = helper.makeRequest (sandbox::MessageType::stats);
-    const auto answer = helper.request (message, 5000);
+    const auto answer = helper.request (sandbox::messages::Stats {}, 5000);
     REQUIRE (answer.has_value());
-    sandbox::MessageReader reader (*answer);
-    Stats stats;
-    stats.cpuSeconds = reader.readDouble();
-    stats.memory = reader.readInt64();
-    return stats;
+    return { answer->cpuSeconds, answer->memoryBytes };
 }
 
 juce::String row (const juce::String& plugin, const juce::String& where, const Measured& measured, const juce::String& helperCpu,

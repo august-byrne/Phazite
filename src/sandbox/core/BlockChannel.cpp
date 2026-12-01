@@ -44,7 +44,10 @@ std::unique_ptr<BlockChannel> BlockChannel::make (const std::string& name, const
 {
     static_assert (std::is_trivially_copyable_v<BlockInfo> && std::is_trivially_copyable_v<Limits>);
 
-    if (limits.maxSamples <= 0 || limits.maxChannels <= 0)
+    const auto isWithin = [] (std::int32_t limit, std::int32_t least) { return limit >= least && limit <= maxLimit; };
+
+    if (! isWithin (limits.maxSamples, 1) || ! isWithin (limits.maxChannels, 1) || ! isWithin (limits.maxSidechainChannels, 0)
+        || ! isWithin (limits.maxEvents, 0) || ! isWithin (limits.maxChanges, 0))
         return nullptr;
 
     const auto places = getPlaces (sizeof (Header), limits);
@@ -66,6 +69,9 @@ std::unique_ptr<BlockChannel> BlockChannel::make (const std::string& name, const
     else
     {
         channel->header = reinterpret_cast<Header*> (base);
+
+        if (channel->header->limits != limits)
+            return nullptr;
     }
 
     channel->limits = limits;

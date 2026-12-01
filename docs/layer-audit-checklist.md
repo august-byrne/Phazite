@@ -24,7 +24,7 @@ Tick an item (`- [x]`) in the commit that finishes it. The paragraph under each 
 
 The helper program fits its job and needs no change of design. Two small items, the second only when macOS work starts.
 
-- [ ] **Check, S.** Every reader of a message in the helper has a fuzz case.
+- [x] **Check, S.** Every reader of a message in the helper has a fuzz case.
 
     Where: `readLimits()` and `setEditorKeys()` in `src/host/core/Host.cpp`; `tests/FuzzTests.cpp` names `setEditorKeys`, and no case for `readLimits` was found. Why: the helper reads what Phazite sends with hand-written readers, and CLAUDE.md asks a fuzz case of every reader of what comes from outside. Done when: each message type the helper reads is fed truncated and random fields in `FuzzTests.cpp`.
 
@@ -38,15 +38,15 @@ The helper program fits its job and needs no change of design. Two small items, 
 
 The real-time half (shared memory, the block's round trip, the wake-ups) is right and stays. The control half has four items.
 
-- [ ] **S.** A `stateChanged` notice's program is checked against the plug-in's program list.
+- [x] **S.** A `stateChanged` notice's program is checked against the plug-in's program list.
 
     Where: `RemoteInstance.cpp`, the two `MessageType::stateChanged` branches (lines 322 and 374), which take `std::max (0, readInt())`. Why: `readPluginInfo()` in `PluginInfo.cpp` checks the same number against the list; this path does not, and a helper's messages are untrusted. Done when: both branches use the same bounded reader, with a fuzz case.
 
-- [ ] **Check, S.** The helper compares the limits in the channel's header with the limits its message gave.
+- [x] **Check, S.** The helper compares the limits in the channel's header with the limits its message gave.
 
     Where: `BlockChannel.cpp` line 64 writes `header->limits`; no place that reads it was found. Why: the two sides work out the same layout from limits each was told separately; a check at `open()` turns a mismatch into a refusal. Done when: `BlockChannel::open()` refuses a channel whose header disagrees, or the field is removed as unused.
 
-- [ ] **M.** Each control message's fields are listed once, in one function that both writes and reads them.
+- [x] **M.** Each control message's fields are listed once, in one function that both writes and reads them.
 
     Where: `src/sandbox/core/Messages.h` (the comment at lines 22 to 66 is the only full list); the writers and readers are in `RemoteInstance.cpp`, `src/host/core/Host.cpp`, `Instance.cpp` and the model's `PluginScanner.cpp`. Why: a message's fields are written out three times (comment, writer, reader), and reading past the end returns zeros on purpose, so a mismatch is silent; `protocolVersion` is raised by hand. Done when: every message is a struct with one `fields()` function used for writing and reading, each request names its answer's type, and changing one side alone fails to compile. No new dependency: `PluginInfo.cpp` already keeps its write and read side by side.
 

@@ -8,7 +8,7 @@
 
 #include "Editor.h"
 #include "Instance.h"
-#include "sandbox/core/Messages.h"
+#include "sandbox/core/Protocol.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -41,16 +41,39 @@ private:
 
     void received (const juce::MemoryBlock&);
     void handle (const juce::MemoryBlock&); // on the message thread
-    void send (sandbox::MessageWriter&);
+    void send (const juce::MemoryBlock&);
     void timerCallback() override;
 
+    // A request read whole, handled and answered with its reply under its number; a notice read whole, handled. One that
+    // doesn't read whole is dropped.
+    template <typename Request, typename Reply>
+    void answer (sandbox::MessageReader&, Reply (Host::*) (const Request&));
+
+    template <typename Notice>
+    void take (sandbox::MessageReader&, void (Host::*) (const Notice&));
+
     Instance* findInstance (std::int64_t id) const;
-    void openInstance (sandbox::MessageReader&, sandbox::MessageWriter& answer);
-    void prepareInstance (sandbox::MessageReader&, sandbox::MessageWriter& answer);
-    void openEditor (std::int64_t id, sandbox::MessageWriter& answer);
-    void scan (sandbox::MessageReader&, sandbox::MessageWriter& answer);
-    void placeEditor (sandbox::MessageReader&);
-    void setEditorKeys (sandbox::MessageReader&);
+
+    // Phazite's requests and notices (sandbox/core/Protocol.h), each by its handler.
+    sandbox::messages::Hello::Reply hello (const sandbox::messages::Hello&);
+    sandbox::messages::Done heartbeat (const sandbox::messages::Heartbeat&);
+    sandbox::messages::OpenInstance::Reply openInstance (const sandbox::messages::OpenInstance&);
+    sandbox::messages::Done closeInstance (const sandbox::messages::CloseInstance&);
+    sandbox::messages::PrepareInstance::Reply prepareInstance (const sandbox::messages::PrepareInstance&);
+    sandbox::messages::GetState::Reply getState (const sandbox::messages::GetState&);
+    sandbox::messages::Done setState (const sandbox::messages::SetState&);
+    sandbox::messages::ParameterText::Reply parameterText (const sandbox::messages::ParameterText&);
+    sandbox::messages::ParameterValue::Reply parameterValue (const sandbox::messages::ParameterValue&);
+    sandbox::messages::Stats::Reply stats (const sandbox::messages::Stats&);
+    sandbox::messages::Done setProgram (const sandbox::messages::SetProgram&);
+    sandbox::messages::OpenEditor::Reply openEditor (const sandbox::messages::OpenEditor&);
+    sandbox::messages::Done closeEditor (const sandbox::messages::CloseEditor&);
+    sandbox::messages::Scan::Reply scan (const sandbox::messages::Scan&);
+    void quit (const sandbox::messages::Quit&);
+    void setParameter (const sandbox::messages::SetParameter&);
+    void placeEditor (const sandbox::messages::PlaceEditor&);
+    void setEditorKeys (const sandbox::messages::SetEditorKeys&);
+    void playLive (const sandbox::messages::PlayLive&);
 };
 
 // The helper process ends at once when a plug-in crashes it, rather than with the operating system's dialog. Its CPU
@@ -79,7 +102,4 @@ std::shared_ptr<void> endWithPhazite();
 // Built with a sanitizer on Linux and macOS: what the helper writes to stderr goes to the copy of Phazite's that its
 // command line names ("--PhaziteSandboxErrors:<descriptor>"), first thing as it starts. Nothing without that argument.
 void writeErrorsTo (const juce::String& commandLine);
-
-// A channel's limits as a request carries them.
-sandbox::BlockChannel::Limits readLimits (sandbox::MessageReader&);
 } // namespace phazite::host

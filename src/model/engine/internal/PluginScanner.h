@@ -7,9 +7,12 @@
 // helper program, a scan finds nothing and blacklists nothing.
 #pragma once
 
+#include "sandbox/core/Protocol.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <memory>
+#include <vector>
 
 namespace phazite
 {
@@ -27,12 +30,13 @@ void usePluginScannerWithTimeLimit (PluginHost&);
 // ended at once, one that is still starting too, and the file it is on answers with nothing found.
 void cancelPluginScan (juce::KnownPluginList::CustomScanner&);
 
-// What a helper's answer to a scan says a file holds, as Phazite takes it (known bug 181): no more plug-ins than the
-// answer's bytes could hold, nor than maxScannedPlugins (several thousand: a shell file, as Waves' WaveShell, holds
-// hundreds), each description's XML of maxScannedXml characters at most, and its texts (name, maker, category, version,
-// identifier) cut to what Phazite keeps. What that leaves out of what the helper told is said in leftOut ("12 of the 9000
-// plug-ins it holds left out (...)"), empty when nothing is; the scan notes it with the host (PluginHost::noteScanProblem()),
-// which the plug-in list's window shows.
-inline constexpr int maxScannedPlugins = 8192, maxScannedXml = 65536, maxScannedPath = 4096;
-juce::OwnedArray<juce::PluginDescription> readScannedPlugins (const juce::MemoryBlock& answer, juce::String* leftOut = nullptr);
+// What a helper's answer to a scan says a file holds (how many plug-ins it found, and the descriptions of the first
+// maxScannedPlugins of them, JUCE's XML for each: sandbox/core/Protocol.h), as Phazite takes it (known bug 181): each
+// description's XML of maxScannedXml characters at most, and its texts (name, maker, category, version, identifier) cut to
+// what Phazite keeps. What that leaves out of what the helper found is said in leftOut ("12 of the 9000 plug-ins it holds
+// left out (...)"), empty when nothing is; the scan notes it with the host (PluginHost::noteScanProblem()), which the
+// plug-in list's window shows.
+inline constexpr int maxScannedPlugins = sandbox::maxScannedPlugins, maxScannedXml = 65536, maxScannedPath = 4096;
+juce::OwnedArray<juce::PluginDescription> readScannedPlugins (int numFound, const std::vector<juce::String>& descriptions,
+                                                              juce::String* leftOut = nullptr);
 } // namespace phazite

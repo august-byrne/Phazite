@@ -650,6 +650,7 @@ target_sources(phazite_core PRIVATE
     src/sandbox/core/Messages.h
     src/sandbox/core/PluginInfo.cpp
     src/sandbox/core/PluginInfo.h
+    src/sandbox/core/Protocol.h
     src/sandbox/core/SharedMemory.cpp
     src/sandbox/core/SharedMemory.h
     src/sandbox/core/Vst3State.cpp
@@ -1407,6 +1408,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ContainerUiTests.cpp
         tests/ControlGridTests.cpp
         tests/ControlLaneTests.cpp
+        tests/ControlMessages.h
         tests/ControlsTests.cpp
         tests/ConvolutionTests.cpp
         tests/CurveValuesTests.cpp

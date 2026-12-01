@@ -60,7 +60,7 @@ public:
     // and the old one stays. Only the engine's preparing calls them, while no block plays as the channel changes.
     struct Preparing
     {
-        std::shared_ptr<Helper::Reply> reply;
+        Answer<messages::PrepareInstance> reply;
         std::unique_ptr<BlockChannel> channel;
         double sampleRate = 0.0;
     };
@@ -76,19 +76,19 @@ public:
     // asked after has its answer after.
     std::optional<juce::MemoryBlock> getState (int timeoutMilliseconds);
     bool setState (const juce::MemoryBlock&, int timeoutMilliseconds);
-    std::shared_ptr<Helper::Reply> askToSetState (const juce::MemoryBlock&);
+    Answer<messages::SetState> askToSetState (const juce::MemoryBlock&);
 
     // Its state asked for without waiting (Helper::send()), and read from the answer once it is done: none if none came.
-    std::shared_ptr<Helper::Reply> askState();
-    static std::optional<juce::MemoryBlock> readState (const Helper::Reply&);
+    Answer<messages::GetState> askState();
+    static std::optional<juce::MemoryBlock> readState (const Answer<messages::GetState>&);
 
     // Its program (one of getInfo().programs): as it opened, then as it was last set or the helper last told (any thread).
     int getProgram() const noexcept { return program.load (std::memory_order_relaxed); }
     bool setProgram (int index, int timeoutMilliseconds);
-    std::shared_ptr<Helper::Reply> askToSetProgram (int index);
+    Answer<messages::SetProgram> askToSetProgram (int index);
 
     // Its editor, a window of the helper's (getInfo().hasEditor): asked to be made without waiting (known bug 166), then read
-    // from the answer once it is done, with its size (each side as readEditorSide() keeps it) and whether it can be resized,
+    // from the answer once it is done, with its size (each side as keepEditorSide() keeps it) and whether it can be resized,
     // or none; shown in a window of Phazite's (by its native handle) at a place in its pixels, or hidden with no window (no
     // waiting); and closed, without waiting, or asked to close with its answer to come once the helper has closed it (what a
     // window that holds the helper's waits for, a little at a time, before it goes). And the keys Phazite takes over it, by
@@ -102,11 +102,11 @@ public:
         bool isResizable = false;
     };
 
-    std::shared_ptr<Helper::Reply> askToOpenEditor();
-    static std::optional<EditorSize> readEditor (const Helper::Reply&);
+    Answer<messages::OpenEditor> askToOpenEditor();
+    static std::optional<EditorSize> readEditor (const Answer<messages::OpenEditor>&);
     void placeEditor (std::int64_t window, int x, int y, int width, int height);
     void closeEditor();
-    std::shared_ptr<Helper::Reply> askToCloseEditor();
+    Answer<messages::CloseEditor> askToCloseEditor();
     void setEditorKeys (bool getsEveryKey, const std::vector<std::pair<int, int>>& keys, const std::vector<std::pair<int, int>>& places);
 
     // Told that a render has given it back: it plays live from now on (Phazite doesn't wait for it).
@@ -117,23 +117,20 @@ public:
     // number): each asked without waiting (known bug 166), and read from its answer once it is done (none if none came);
     // or, for the tests, within the time.
     void setParameter (int index, float value);
-    std::shared_ptr<Helper::Reply> askParameterText (int index, float value);
-    std::shared_ptr<Helper::Reply> askParameterValue (int index, const juce::String& text);
-    static std::optional<juce::String> readParameterText (const Helper::Reply&);
-    static std::optional<float> readParameterValue (const Helper::Reply&);
+    Answer<messages::ParameterText> askParameterText (int index, float value);
+    Answer<messages::ParameterValue> askParameterValue (int index, const juce::String& text);
+    static std::optional<juce::String> readParameterText (const Answer<messages::ParameterText>&);
+    static std::optional<float> readParameterValue (const Answer<messages::ParameterValue>&);
     std::optional<juce::String> getParameterText (int index, float value, int timeoutMilliseconds);
     std::optional<float> getParameterValue (int index, const juce::String& text, int timeoutMilliseconds);
 
     // Its listener (nullptr for none), set before it can tell anything.
     void setListener (Listener* newListener) noexcept { listener = newListener; }
 
-    // One of the helper's notices for it, read past its instance's ID: on the pipe's thread. Each field checked as it comes
+    // One of the helper's notices for it (getNoticeInstance()): on the pipe's thread. Each field checked as it comes
     // (PluginInfo.h; known bug 181): a value that is no number is no change, and a size, a key's modifiers, a latency or a
-    // program is kept within what it can be.
-    void handleNotice (MessageType, MessageReader&);
-
-    // The instance a notice is for, read from it.
-    static std::int64_t readNoticeInstance (MessageReader& notice) { return notice.readInt64(); }
+    // program (one of its programs: keepProgram()) is kept within what it can be.
+    void handleNotice (const HelperNotice&);
 
     RemoteInstance (const RemoteInstance&) = delete;
     RemoteInstance& operator= (const RemoteInstance&) = delete;

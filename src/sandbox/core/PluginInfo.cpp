@@ -24,14 +24,8 @@ void write (MessageWriter& out, const std::vector<ParameterInfo>& parameters)
 namespace
 {
     // The fewest bytes a parameter takes in a message (three strings of nothing but their ends, two doubles, an int and two
-    // bools), and a program's name (its end).
+    // bools), and a program's name (its end), which a count of them is held to (MessageReader::readCount()).
     constexpr juce::int64 smallestParameter = 3 + 8 + 8 + 4 + 1 + 1, smallestProgram = 1;
-
-    // A count read from a message, no more than what is left of it could hold.
-    size_t readCount (MessageReader& in, juce::int64 smallestItem)
-    {
-        return (size_t) juce::jlimit ((juce::int64) 0, in.getNumBytesLeft() / smallestItem, (juce::int64) in.readInt());
-    }
 } // namespace
 
 int keepLatency (int samples)
@@ -63,9 +57,14 @@ juce::String readText (MessageReader& in, int maximumLength)
     return keepText (in.readString(), maximumLength);
 }
 
-int readEditorSide (MessageReader& in)
+int keepEditorSide (int pixels) noexcept
 {
-    return juce::jlimit (1, maxEditorSide, (int) in.readInt());
+    return juce::jlimit (1, maxEditorSide, pixels);
+}
+
+int keepProgram (int program, int numPrograms) noexcept
+{
+    return juce::jlimit (0, juce::jmax (0, numPrograms - 1), program);
 }
 
 int keepModifiers (int rawFlags) noexcept
@@ -78,7 +77,7 @@ int keepModifiers (int rawFlags) noexcept
 
 std::vector<ParameterInfo> readParameters (MessageReader& in)
 {
-    std::vector<ParameterInfo> parameters (readCount (in, smallestParameter));
+    std::vector<ParameterInfo> parameters (in.readCount (smallestParameter));
 
     for (auto& parameter : parameters)
     {
@@ -156,12 +155,12 @@ PluginInfo readPluginInfo (MessageReader& in)
     info.numOutputChannels = juce::jlimit (0, 64, in.readInt());
     info.hasSidechain = in.readBool();
     info.parameters = readParameters (in);
-    info.programs.resize (readCount (in, smallestProgram));
+    info.programs.resize (in.readCount (smallestProgram));
 
     for (auto& program : info.programs)
         program = readText (in);
 
-    info.program = juce::jlimit (0, juce::jmax (0, (int) info.programs.size() - 1), in.readInt());
+    info.program = keepProgram (in.readInt(), (int) info.programs.size());
     info.hasEditor = in.readBool();
     return info;
 }

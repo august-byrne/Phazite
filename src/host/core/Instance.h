@@ -60,9 +60,11 @@ public:
     juce::String getParameterText (int index, float value) const;
     float getParameterValue (int index, const juce::String& text) const; // as the plug-in reads text ("-6 dB"), from 0 to 1
 
-    // What the plug-in changed itself since the last call, as messages to Phazite (on the message thread); and the plug-in
-    // told whether it plays offline, where the blocks it was handed since say otherwise.
-    void takeNotices (const std::function<void (sandbox::MessageWriter&)>& send);
+    // What the plug-in changed itself since the last call, as notices to Phazite (sandbox/core/Protocol.h), each as its
+    // bytes (on the message thread); and the plug-in told whether it plays offline, where the blocks it was handed since say
+    // otherwise.
+    using Send = std::function<void (const juce::MemoryBlock&)>;
+    void takeNotices (const Send&);
 
 private:
     class PlayHead;
@@ -113,7 +115,7 @@ private:
     // the song's own values.
     std::vector<std::pair<int, float>> programValues;
     static constexpr int maximumProgramTicket = 1 << 20;
-    void setProgramPlayed (int index, const std::function<void (sandbox::MessageWriter&)>& send);
+    void setProgramPlayed (int index, const Send&);
     int findProgramChange() const noexcept;   // the program the block's last program change asks for, or -1
     int askForProgram (int program) noexcept; // left for the message thread; gives the number it was left with
 

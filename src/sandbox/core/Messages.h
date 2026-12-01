@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The control channel between Phazite and a helper, over JUCE's child-process pipe: each message is its type, the
-// number of the request it asks or answers (0 for a notice), and its fields one after another, which both sides read in
-// the order they were written. Nothing on it is real-time: a block goes through its instance's channel
-// (BlockChannel.h).
+// number of the request it asks or answers (0 for a notice), and its fields one after another, each written and read as
+// one of a few kinds (MessageWriter, MessageReader). Which fields each message has, in what order, is said once, by its
+// struct (Protocol.h). Nothing on it is real-time: a block goes through its instance's channel (BlockChannel.h).
 #pragma once
 
 #include <juce_core/juce_core.h>
 
+#include <cstddef>
 #include <cstdint>
 
 namespace phazite::sandbox
@@ -14,63 +15,56 @@ namespace phazite::sandbox
 // The program's argument that names the pipe it connects to ("--PhaziteSandbox:<pipe>"); the one that hands it a file
 // descriptor of Phazite's to write its errors to, in a build with a sanitizer on Linux and macOS
 // ("--PhaziteSandboxErrors:<descriptor>": sandbox/client/Helper.cpp); and the messages' version, which both sides must
-// have.
+// have: raised whenever a byte on the wire changes.
 inline constexpr const char* helperProcessID = "PhaziteSandbox";
 inline constexpr const char* helperErrorsID = "PhaziteSandboxErrors";
-inline constexpr std::int32_t protocolVersion = 10;
+inline constexpr std::int32_t protocolVersion = 11;
 
+// Each message's fields are its struct's (Protocol.h).
 enum class MessageType : std::int32_t
 {
     // Phazite's requests, each answered by a reply with its number.
-    hello = 1,       // the protocol's version -> the helper's, and its process's ID (64 bits)
-    heartbeat,       // nothing -> nothing, from the helper's message thread
-    openInstance,    // instance, channel name, limits, sample rate, the plug-in's description (JUCE's XML), its state (or none)
-                     // -> ok, why not, and what it is (PluginInfo.h)
-    closeInstance,   // instance -> nothing
-    prepareInstance, // instance, channel name, limits, sample rate -> ok: it plays the new channel from now on
-    getState,        // instance -> its state: a VST3's as its format's preset file (Vst3State.h), another's as JUCE gives it
-    setState,        // instance, state (the same) -> nothing (once it took it)
-    parameterText,   // instance, parameter, value -> how the plug-in writes that value
-    parameterValue,  // instance, parameter, text -> the value, from 0 to 1, that the plug-in reads the text as ("-6 dB")
-    stats,           // nothing -> the helper's CPU seconds and its memory in bytes
-    setProgram,      // instance, program -> nothing (once it has it)
-    openEditor,      // instance -> ok, its width and height, whether it can be resized: the plug-in's editor made, not shown
-    closeEditor,     // instance -> nothing (once it has gone)
-    scan,            // a plug-in format's name, a file (or identifier) -> how many plug-ins it holds, and each one's
-                     // description (JUCE's XML for it): a plug-in scan, which loads the plug-in's code in the helper
+    hello = 1,       // that both sides speak this version; the helper's process ID
+    heartbeat,       // whether the helper's message thread answers
+    openInstance,    // a plug-in opened on a channel Phazite made, from its description and state, and what it is (PluginInfo.h)
+    closeInstance,   // an instance closed
+    prepareInstance, // an instance moved to a new channel, for another sample rate or block size
+    getState,        // an instance's state: a VST3's as its format's preset file (Vst3State.h), another's as JUCE gives it
+    setState,        // an instance given a state (answered once it took it)
+    parameterText,   // how the plug-in writes a value of a parameter
+    parameterValue,  // the value, from 0 to 1, that the plug-in reads a text as ("-6 dB")
+    stats,           // the helper's CPU seconds and its memory in bytes
+    setProgram,      // an instance set to a program (answered once it has it)
+    openEditor,      // the plug-in's editor made, not shown, and its size
+    closeEditor,     // the plug-in's editor closed (answered once it has gone)
+    scan,            // a plug-in scan of a file (or identifier), which loads the plug-in's code in the helper
 
     // Phazite's notices.
     quit = 50,     // the helper ends
-    setParameter,  // instance, parameter, value: a value set by hand
-    placeEditor,   // instance, a window of Phazite's (its native handle; 0 to hide it), x, y, width, height: the editor shown
-                   // in it there, in the window's pixels (as the screen counts them)
-    setEditorKeys, // instance, whether the plug-in gets every key, how many keys, and each key's code and modifiers; then how
-                   // many places, and each place's scan code and modifiers (-1: a place it takes with none): the keys Phazite
-                   // takes over the plug-in's editor, which a key that has a place (Windows) matches by its place alone, else
-                   // by its code
-    playLive,      // instance: a render has given it back, and it plays live from now on (the helper tells the plug-in)
+    setParameter,  // a value set by hand
+    placeEditor,   // the editor shown in a window of Phazite's, at a place in its pixels (as the screen counts them), or hidden
+    setEditorKeys, // the keys Phazite takes over the plug-in's editor, by their codes and places (scan codes)
+    playLive,      // a render has given the instance back, and it plays live from now on (the helper tells the plug-in)
 
-    // The helper's notices.
-    parameterChanged = 70, // instance, parameter, value: the plug-in changed it itself (its window, a program of its own)
-    gesture,               // instance, parameter, whether it begins: a control of the plug-in's window grabbed or let go
-    latencyChanged,        // instance, samples
-    stateChanged,          // instance, its program: something besides its parameters changed in it (its program, perhaps)
-    parametersChanged,     // instance, its parameters (PluginInfo.h): their list changed
-    editorResized,         // instance, width, height: the plug-in resized its editor itself
-    editorKey,             // instance, whether it went down, its code, modifiers and scan code (0 for none): a key Phazite takes,
-                           // in the editor
-    programPlayed,         // instance, its program, then each parameter's value it set (index, value): a program change in the
-                           // MIDI Phazite handed it set its program, as the song's own choice (no change of the plug-in's own)
+    // The helper's notices, numbered from here to the answers (Protocol.h: isHelperNotice()).
+    parameterChanged = 70, // the plug-in changed a value itself (its window, a program of its own)
+    gesture,               // a control of the plug-in's window grabbed or let go
+    latencyChanged,        // the plug-in's latency changed
+    stateChanged,          // something besides its parameters changed in it (its program, perhaps)
+    parametersChanged,     // the list of its parameters changed
+    editorResized,         // the plug-in resized its editor itself
+    editorKey,             // a key Phazite takes, in the editor
+    programPlayed,         // the song's MIDI set its program (the song's choice, not the plug-in's), and the values that set
 
-    reply = 100 // an answer: its fields are the request's
+    // The helper's answers.
+    reply = 100, // an answer: its fields are its request's Reply's
+    refused      // no answer: the request didn't read whole (its sender takes it as failed at once)
 };
 
 class MessageWriter
 {
 public:
     MessageWriter (MessageType, std::int64_t request);
-
-    std::int64_t getRequest() const noexcept { return request; }
 
     MessageWriter& add (std::int32_t);
     MessageWriter& add (std::int64_t);
@@ -79,11 +73,14 @@ public:
     MessageWriter& add (const juce::String&);
     MessageWriter& add (const juce::MemoryBlock&);
 
+    // The message, moved out (the writer is done with then).
     juce::MemoryBlock take();
 
 private:
-    juce::MemoryOutputStream out;
-    std::int64_t request = 0;
+    juce::MemoryBlock bytes; // room for them, growing as they come, of which so many are written
+    size_t numWritten = 0;
+
+    void append (const void*, size_t);
 };
 
 class MessageReader
@@ -94,7 +91,9 @@ public:
     MessageType getType() const noexcept { return type; }
     std::int64_t getRequest() const noexcept { return request; }
 
-    // Each field in turn; past the end, an empty one (a message from another version reads as nothing).
+    // Each field in turn, never read outside the block: one that isn't all there (a text without its end, a block or a
+    // number cut short) reads as empty and marks the message failed, which decode() (Protocol.h) refuses whole, as it does
+    // one with bytes left past its fields.
     std::int32_t readInt();
     std::int64_t readInt64();
     double readDouble();
@@ -102,13 +101,20 @@ public:
     juce::String readString();
     juce::MemoryBlock readBlock();
 
-    // What is left to read: a count of what follows (a list's items), read from a helper that may have crashed halfway
-    // through writing it, is never more than what is left could hold.
-    juce::int64 getNumBytesLeft() { return in.getNumBytesRemaining(); }
+    // A count of what follows (a list's items), each of smallestItem bytes at least: one for more than what is left could
+    // hold, or less than none, fails the message and reads as 0, so that a reader never makes room for more than came.
+    size_t readCount (juce::int64 smallestItem);
+
+    bool hasFailed() const noexcept { return failed; }
+    void fail() noexcept { failed = true; } // a field read whole, but past what it may hold (a list longer than its greatest)
+    bool isWhole() { return ! failed && in.getNumBytesRemaining() == 0; } // read to its end, and no further
 
 private:
     juce::MemoryInputStream in;
     MessageType type = MessageType::reply;
     std::int64_t request = 0;
+    bool failed = false;
+
+    bool has (juce::int64 numBytes); // so many bytes left; failed if not
 };
 } // namespace phazite::sandbox

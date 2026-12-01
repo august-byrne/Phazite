@@ -469,7 +469,7 @@ void SandboxedEditor::runKey (bool isDown, int keyCode, int modifiers, int scanC
 //==============================================================================
 struct SandboxedEditorRequest::Asked
 {
-    std::shared_ptr<sandbox::Helper::Reply> reply;
+    sandbox::Answer<sandbox::messages::OpenEditor> reply;
     double since = 0.0;
 };
 
@@ -506,7 +506,7 @@ void SandboxedEditorRequest::timerCallback()
     // Done: the editor made of the helper's answer (none for no answer), handed over last, as what takes it may let go of
     // this.
     stopTimer();
-    const auto size = instance->hasCrashed() ? std::nullopt : sandbox::RemoteInstance::readEditor (*asked->reply);
+    const auto size = instance->hasCrashed() ? std::nullopt : sandbox::RemoteInstance::readEditor (asked->reply);
     std::unique_ptr<SandboxedEditor> editor;
 
     if (size.has_value())
