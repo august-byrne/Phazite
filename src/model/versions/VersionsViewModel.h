@@ -17,10 +17,10 @@ namespace phazite
 // What the view keeps of its own, which what it shows follows.
 struct VersionsViewState
 {
-    juce::String unfoldedVersion;          // the version whose changes show under it in the history; none for none
-    std::set<juce::String> unfoldedGroups; // the groups of automatic saves unfolded, each by the version they were taken since
-    bool showsAutomaticSaves = true;       // Show Automatic Saves (version.showAutomatic), as the settings keep it
-    juce::String saveKey;                  // the key that saves the version typed, as the name field says it ("Ctrl+Enter")
+    juce::String unfoldedVersion {};          // the version whose changes show under it in the history; none for none
+    std::set<juce::String> unfoldedGroups {}; // the groups of automatic saves unfolded, each by the version they were taken since
+    bool showsAutomaticSaves = true;          // Show Automatic Saves (version.showAutomatic), as the settings keep it
+    juce::String saveKey {};                  // the key that saves the version typed, as the name field says it ("Ctrl+Enter")
 };
 
 struct VersionsViewDescription
