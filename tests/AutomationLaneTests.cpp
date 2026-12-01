@@ -728,7 +728,7 @@ TEST_CASE ("A lane draws the points selected as the selection holds them after a
     // puts at other indices among its points without the selection changing.
     LaneScreen screen;
 
-    for (const auto [beat, value] : { std::pair (0.0, 0.2f), std::pair (4.0, 0.5f), std::pair (8.0, 0.8f) })
+    for (const auto& [beat, value] : { std::pair (0.0, 0.2f), std::pair (4.0, 0.5f), std::pair (8.0, 0.8f) })
         phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (beat), value });
 
     phazite::test::dispatchPendingMessages();
@@ -772,7 +772,7 @@ TEST_CASE ("A lane draws the points a rectangle selects at once, in the frame of
 {
     LaneScreen screen;
 
-    for (const auto [beat, value] : { std::pair (1.0, 0.5f), std::pair (2.0, 0.5f), std::pair (6.0, 0.5f) })
+    for (const auto& [beat, value] : { std::pair (1.0, 0.5f), std::pair (2.0, 0.5f), std::pair (6.0, 0.5f) })
         phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (beat), value });
 
     phazite::test::dispatchPendingMessages();
