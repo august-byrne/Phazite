@@ -110,10 +110,12 @@ sends, and the buses and the master they reach.
 - **A value set by hand reaches what plays at once,** without a new plan: a device's parameter or switch, a
   channel's volume, pan, mute and solo, and a plug-in's parameter. View state (a track's height, the grids, a lane
   shown, where a device's window was) makes no plan at all.
-- **A new plan compiles again only what changed.** The player listens to the song itself: each track's notes and
-  audio clips are kept until that track's clips change (its audio until the tempo changes too), and each of Phazite's
-  own devices keeps the values the plan before read until something of its devices changes (not the channel's own
-  height, mute or volume, nor a plug-in's stored state); what joins the channels (routing, delay compensation, sends,
+- **A new plan compiles again only what changed.** Each part the player keeps is kept with the values of the song it
+  was compiled from, and the next compile keeps it exactly when the song holds the same values for it: each track's
+  notes (its MIDI clips and their notes), its audio clips (its audio clips and the tempo map), each curve (its points,
+  and what decides its parameter's travel), and each of Phazite's own devices' values (the device's value). The song's
+  values compare by identity first, so a part nothing touched answers at once. So a part can't be kept across a
+  change of something it reads, whoever made the change. What joins the channels (routing, delay compensation, sends,
   audibility) is worked out whole each time, being cheap. What the player keeps of a sound file is its identity on the
   disk as it was read (its path, size and modification time: `getFileIdentity()`, `src/model/engine/AudioFiles.h`).
   The disk is asked about a file again for a track whose clips changed, and for every file a plan plays once a second
@@ -132,10 +134,11 @@ sends, and the buses and the master they reach.
   that writes where a song played a file before (a DAWproject's audio unpacked into the project) tells the players to ask
   again at the next plan (`noteFilesWritten()`; known bug 198). The disk is asked only as a plan is made: a file written
   in its place while nothing is edited plays on from the old reader until the next plan. A sampler's sounds are read as
-  they are loaded, and not again. While the tests run, kept parts are compared with a read of the song and of what the
-  player knows of each file (`SongPlayer::setChecking()`), after every edit, Undo and Redo the undo check makes and
-  every random edit. A render compiles each of its jobs (an export's stems) as its turn comes, on the message thread,
-  and lets go of the one before.
+  they are loaded, and not again. The tests compare the plan of a player that keeps parts with a fresh player's whole
+  compile (`tests/PlanCheck.h`) after every edit, Undo and Redo the undo check makes, every operation of the model's
+  fuzzer (with songs applied, put back and switched to), every random edit and the steps of a song played through its
+  session. A render compiles each of its jobs (an export's stems) as its turn comes, on the message thread, and lets go
+  of the one before.
 - **Each open project has a playback session.** It gives the engine the song again as it changes, owns the song's
   plug-in instances and its recorder, plays the transport, takes live MIDI into the song, and keeps the take it
   records.

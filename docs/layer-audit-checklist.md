@@ -168,7 +168,7 @@ The model is not one of the seven, but three findings about the UI and the engin
 
     Where: the records the model hands out, such as `Channel` and `DeviceSlot` in `src/model/mixer/MixerModel.h`, `ClipInfo` and `TrackRow` in `PlaylistModel.h`. Why: a view that holds the last value it drew can skip its refresh when the new one is equal; with shared structure underneath, the model can answer that from identity without comparing every field. Done when: each record has `==` or an opaque stamp the model fills, no immer type reaches the UI, and one view (the mixer strip) uses it.
 
-- [ ] **L.** The plan compiler keeps a part when the value it was made from is the same value.
+- [x] **L.** The plan compiler keeps a part when the value it was made from is the same value.
 
     Where: `src/model/playback/internal/SongPlayer.h`: it hears each area change through `SongValues::Listener` (lines 316 to 372), marks what to read again, and has a checking mode (`setChecking()`, line 180) in which the tests compare every kept part with a fresh read. Why: that mode exists because the marks were wrong before (known bugs 124 and 145, since fixed); comparing a track's clips or a curve with the value the last plan was compiled from is correct by construction. This is for correctness, not speed: a plan after an edit already takes about 1.5 ms at 100 tracks (`docs/performance.md`). Done when: each kept part is keyed by the value it came from, the marks are gone, the counts in `tests/PerformanceGateTests.cpp` do not rise, and the checking mode is a test and no longer a mode.
 

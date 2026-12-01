@@ -18,8 +18,8 @@
 // among them, that no area holds anything of a track out of the song but the kept entries of the keyed and outside values
 // (what takes a track out erases what it holds first, model/arrangement/internal/Tracks.h: eraseTrackHoldings()).
 //
-// It also keeps a player of the song and compiles its plan after each change, Undo and Redo, as a render does: while the
-// tests' checking is on, what a plan keeps from the plan before is compared with the song (SongPlayer::setChecking()).
+// It also keeps a player of the song and compiles its plan after each change, Undo and Redo, as a render does, keeping what
+// didn't change from the plan before, and compares it with a fresh player's whole compile of the song (PlanCheck.h).
 //
 // What the comparisons leave out, on purpose, is what no undo step keeps (model/base/internal/Schema.h says of each name
 // which kind it is):
@@ -118,8 +118,8 @@ private:
     Song& song;
 
     // A player of the song (model/playback/internal/SongPlayer.h), which compiles a plan after each change, Undo and Redo,
-    // so that, while checking is on, what each plan keeps from the plan before is compared with the song: a mark of a
-    // change missed shows here, where the edits are.
+    // each plan, which keeps what didn't change from the plan before, compared with a fresh player's whole compile: a part
+    // kept stale shows here, where the edits are.
     std::unique_ptr<SongPlayer> player;
     void compilePlan();
     int base = 0;                      // the history's steps as the check began

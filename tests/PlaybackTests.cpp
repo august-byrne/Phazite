@@ -4,10 +4,13 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestPlugin.h"
+#include "TestSong.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
+#include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/Outlines.h"
 #include "model/arrangement/internal/Clips.h"
@@ -18,10 +21,15 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/SamplerSound.h"
 #include "model/engine/internal/EngineContext.h"
+#include "model/mixer/FreezeModel.h"
+#include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/playback/internal/SongPlayer.h"
+#include "model/plugins/internal/PluginInstances.h"
+#include "model/plugins/internal/SandboxedInstance.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -29,8 +37,12 @@
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/ApplySong.h"
+#include "sandbox/client/Helper.h"
+#include "sandbox/client/RemoteInstance.h"
 
 #include <algorithm>
+#include <memory>
+#include <optional>
 #include <vector>
 
 namespace
@@ -480,31 +492,6 @@ TEST_CASE ("Stopping just after notes begin leaves nothing of them sounding, and
     CHECK (leftAfterStop (phazite::devices::Synth::typeID, 60, 4.0, 400.0f, 12.0f) < 1.0e-4f);
 }
 
-TEST_CASE ("The checks of what plans keep look at every part within as many plans as there are parts to each check")
-{
-    // Known bug 145's review: one part in every so many is checked in a big song, and the turn must move on from plan to
-    // plan, or a plan that keeps a multiple of so many parts checks the same parts each time.
-    for (std::uint64_t every = 1; every <= 7; ++every)
-    {
-        for (std::uint64_t parts = 1; parts <= 30; ++parts)
-        {
-            for (std::uint64_t first = 0; first < 3; ++first) // any plans in a row
-            {
-                CAPTURE (every);
-                CAPTURE (parts);
-                std::vector<bool> checked (parts, false);
-
-                for (auto plan = first; plan < first + every; ++plan)
-                    for (std::uint64_t part = 0; part < parts; ++part)
-                        if (phazite::SongPlayer::isCheckedPart (part, plan, every))
-                            checked[part] = true;
-
-                CHECK (std::all_of (checked.begin(), checked.end(), [] (bool each) { return each; }));
-            }
-        }
-    }
-}
-
 namespace
 {
 // A song of two tracks, each a Synth playing a clip of notes, its cutoff automated on the first.
@@ -629,4 +616,158 @@ TEST_CASE ("A tempo change places every kept audio clip again, where the new tem
     CHECK (phazite::SongPlayer::countFilesAsked() == asked);
     const auto differences = comparePlans (kept, *song);
     CHECK_MESSAGE (differences.isEmpty(), differences.toStdString());
+}
+
+namespace
+{
+// The plan the song's playback session's player compiles next, from what it kept, against a fresh player's whole compile:
+// both with the song's plug-ins, at the engine's rate and block size, live without Low Latency, while the session lends them
+// its plug-ins as to a render (lendToRender()), as an export does. A line for each difference, none where they play alike.
+juce::String compareSessionPlan (phazite::test::TestSong& s)
+{
+    phazite::test::dispatchPendingMessages(); // the session's own plan for what changed, first
+    auto* session = phazite::getSession (s.context);
+    REQUIRE (session != nullptr);
+    auto& song = *phazite::findSong (s.context);
+    const auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
+    const auto rate = engine.getSampleRate();
+    const auto block = engine.getMaximumBlockSize();
+    REQUIRE (rate > 0.0);
+    juce::StringArray differences;
+    session->lendToRender (true);
+
+    {
+        const auto kept = session->getPlayer().compile (rate, block, phazite::SongPlayer::Live {});
+        const auto whole = phazite::SongPlayer (song, &session->getPlugins()).compile (rate, block, phazite::SongPlayer::Live {});
+        differences = phazite::test::describePlanDifferences (*kept, *whole);
+    }
+
+    session->lendToRender (false);
+    return differences.joinIntoString ("\n");
+}
+} // namespace
+
+TEST_CASE ("The player of a song's playback session plays as a fresh player's whole compile through knobs, sounds, switches, a "
+           "plug-in reloaded, a freeze and a Save As")
+{
+    // Each part the session's player keeps from plan to plan is kept with the values it was compiled from
+    // (model/playback/internal/SongPlayer.h), while the session takes values set by hand into what plays at once
+    // (SongPlayer::takeDevice()) and loads sounds set in place there: after each step, its next plan against a whole compile.
+    namespace dev = phazite::devices;
+    const phazite::test::TestPlugin testPlugin;
+    phazite::test::TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto check = [&s] (const char* after)
+    {
+        INFO (after);
+        const auto differences = compareSessionPlan (s);
+        CHECK_MESSAGE (differences.isEmpty(), differences.toStdString());
+    };
+
+    const auto synthTrack = s.firstTrack;
+    const auto synth = s.setInstrument (synthTrack, dev::Synth::typeID);
+    s.addNote (s.addMidiClip (synthTrack, 0.0, 8.0), 60, 0.0, 2.0);
+    const auto samplerTrack = s.addTrack ("Sampler");
+    const auto sampler = s.setInstrument (samplerTrack, dev::Sampler::typeID);
+    s.addNote (s.addMidiClip (samplerTrack, 0.0, 8.0), 60, 0.0, 2.0);
+    const auto plugin = phazite::test::TestPlugin::add (song, synthTrack);
+    s.waitForPlugins();
+    check ("the song made");
+
+    // A knob turned, its Undo and Redo.
+    s.setParameter (synth, "cutoff", 1200.0f);
+    check ("a knob turned");
+    phazite::undo (song);
+    check ("a knob turned, undone");
+    phazite::redo (song);
+    check ("a knob turned, done again");
+
+    // A sound set in place, and undone.
+    const auto kick = phazite::test::writeSound (s.getSoundsFolder().getChildFile ("Kick.wav"), 0.2);
+
+    {
+        const phazite::UndoStep step (song, "Set Sample");
+        REQUIRE (phazite::setSampleFile (song, sampler, kick));
+    }
+
+    check ("a sample set");
+    phazite::undo (song);
+    check ("a sample set, undone");
+
+    // A device switched off and on.
+    phazite::setDeviceOn (s.context, synth, false);
+    check ("a device switched off");
+    phazite::setDeviceOn (s.context, synth, true);
+    check ("a device switched on");
+
+    // The plug-in's gain automated, and the plug-in crashed and reloaded.
+    s.addAutomation ({ plugin, phazite::test::TestPlugin::gainID },
+                     { { phazite::test::at (0.0), 0.2f }, { phazite::test::at (4.0), 0.9f } });
+    check ("a plug-in's parameter automated");
+    auto* instance = phazite::findPluginInstance (song, plugin);
+    REQUIRE (instance != nullptr);
+    instance->getRemote().getHelper().kill();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::hasCrashed (song, plugin); }));
+    auto reloaded = std::make_shared<std::optional<std::optional<juce::String>>>();
+    phazite::reloadDevice (s.context, plugin, [reloaded] (std::optional<juce::String> problem) { *reloaded = problem; });
+    REQUIRE (phazite::test::dispatchMessagesUntil ([reloaded] { return reloaded->has_value(); }));
+    REQUIRE_FALSE (reloaded->value().has_value());
+    check ("a plug-in reloaded");
+
+    // The synth's track frozen and unfrozen.
+    phazite::getSelection (s.context).selectOnly (synthTrack);
+    s.renders.finished.clear();
+    phazite::toggleFreeze (s.context, s.renders);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return ! s.renders.finished.isEmpty(); }));
+    REQUIRE (phazite::isFrozen (s.context, synthTrack));
+    check ("a track frozen");
+    phazite::unfreezeTrack (s.context, synthTrack);
+    check ("a track unfrozen");
+
+    // Saved as another project in another folder: its files found there.
+    phazite::test::TemporaryFolder elsewhere;
+    std::optional<juce::Result> moved;
+    const auto copying = s.getProject().moveTo (elsewhere.folder, "Moved", [&moved] (const juce::Result& r) { moved = r; });
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&moved] { return moved.has_value(); }));
+    REQUIRE (moved->wasOk());
+    check ("a Save As");
+}
+
+TEST_CASE ("A plug-in's instance set anew, as it reloads and as its device comes back, is told apart by a serial it never had")
+{
+    // What plays a plug-in's automation keys its parameters' steps by the instance (SongPlayer.h: CurveOwner), which another
+    // instance on the same device could take the place of at the same address: the serial tells them apart.
+    const phazite::test::TestPlugin testPlugin;
+    phazite::test::TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    phazite::DeviceID plugin;
+
+    {
+        const phazite::UndoStep step (song, "Add Device");
+        plugin = phazite::test::TestPlugin::add (song, s.firstTrack);
+    }
+
+    s.waitForPlugins();
+    const auto first = phazite::getPluginSerial (song, plugin);
+    CHECK (first != 0);
+
+    // Crashed and reloaded in a new helper: the same instance, another remote.
+    phazite::findPluginInstance (song, plugin)->getRemote().getHelper().kill();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::hasCrashed (song, plugin); }));
+    auto reloaded = std::make_shared<bool> (false);
+    phazite::reloadDevice (s.context, plugin, [reloaded] (std::optional<juce::String>) { *reloaded = true; });
+    REQUIRE (phazite::test::dispatchMessagesUntil ([reloaded] { return *reloaded; }));
+    const auto second = phazite::getPluginSerial (song, plugin);
+    CHECK (second != first);
+
+    // Taken away and brought back by Undo and Redo: opened anew.
+    phazite::undo (song);
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::getPluginSerial (song, plugin) == 0);
+    phazite::redo (song);
+    s.waitForPlugins();
+    const auto third = phazite::getPluginSerial (song, plugin);
+    CHECK (third != 0);
+    CHECK (third != first);
+    CHECK (third != second);
 }

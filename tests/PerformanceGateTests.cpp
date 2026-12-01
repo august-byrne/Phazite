@@ -281,12 +281,12 @@ TEST_CASE ("Performance gate: a new plan keeps what didn't change, a track's not
     CHECK (phazite::test::holdsExactTrackOrder (getSong (s)));
 }
 
-TEST_CASE ("Performance gate: an edit's plan reads the values of the devices on the channel it changed, and the curves it changed")
+TEST_CASE ("Performance gate: an edit's plan reads the values of the devices it changed, and the curves it changed")
 {
     // Known bug 145: every plan read every device's values from the song again, most of a big song's compile (0.4 ms a track,
     // 40 ms an edit at 100 tracks); and known bug 124: every plan read all the automation again. Now a device's values are
-    // read for the first plan and once its channel changed, and a curve once its points changed: an edit of clips, the
-    // tempo or another channel reads none of them.
+    // read for the first plan and once the device's value differs from the one they were read from, and a curve once its
+    // points differ: an edit of clips, the tempo or another device reads none of them.
     phazite::test::TestSong s;
     const auto built = phazite::test::buildBenchmarkSong (s, 12, 16.0);
     auto& song = getSong (s);
@@ -329,22 +329,92 @@ TEST_CASE ("Performance gate: an edit's plan reads the values of the devices on 
     phazite::addAutomationPoint (s.context, { built.instruments[0], "cutoff" }, { at (3.0), 0.6f });
     check ("an automation point added", 0, 1);
 
-    // A device added to one track: that track's devices, each once.
+    // A device added to one track: that device alone, the others on its track holding the values they were read from; and
+    // taken out again by Undo, none.
     s.addEffect (track, dev::Delay::typeID);
-    check ("an effect added", phazite::getEffects (s.context, track).size() + 1, 0); // and its instrument
+    check ("an effect added", 1, 0);
 
     phazite::undo (song);
-    check ("Undo", phazite::getEffects (s.context, track).size() + 1, 0);
+    check ("Undo", 0, 0);
 
     CHECK (phazite::test::holdsExactTrackOrder (song));
+}
+
+TEST_CASE ("Performance gate: a track renamed in a song of many automated faders works out no curve's travel again")
+{
+    // A curve is kept with what decides its parameter's travel (SongPlayer.h: CurveOwner): a fader's is which fader it is,
+    // read from the tracks in one walk where they changed (readFaderKinds()), never a walk of them for each curve. A track
+    // renamed changes the tracks, and no fader: no travel is worked out again, and no curve read.
+    phazite::test::TestSong s;
+    auto& song = getSong (s);
+    std::vector<phazite::TrackID> tracks { s.firstTrack };
+
+    while (tracks.size() < 40)
+        tracks.push_back (s.addTrack ("Track " + juce::String ((int) tracks.size() + 1)));
+
+    for (const auto track : tracks)
+        s.addAutomation (s.getVolumeParameter (track), { { at (0.0), 0.5f }, { at (4.0), 0.8f } });
+
+    phazite::SongPlayer player (song);
+    REQUIRE (player.compile (44100.0, 512, std::nullopt) != nullptr);
+    const auto travels = phazite::SongPlayer::countTravelsWorkedOut();
+    const auto curves = phazite::SongPlayer::countCurvesRead();
+    phazite::renameTrack (s.context, tracks[17], "Renamed");
+    REQUIRE (player.compile (44100.0, 512, std::nullopt) != nullptr);
+    CHECK (phazite::SongPlayer::countTravelsWorkedOut() - travels == 0);
+    CHECK (phazite::SongPlayer::countCurvesRead() - curves == 0);
+
+    // A track added: its fader's curve none yet, the others' travels the same.
+    const auto added = s.addTrack ("Added");
+    s.addAutomation (s.getVolumeParameter (added), { { at (0.0), 0.5f } });
+    REQUIRE (player.compile (44100.0, 512, std::nullopt) != nullptr);
+    CHECK (phazite::SongPlayer::countTravelsWorkedOut() - travels == 1); // the new curve's alone
+}
+
+TEST_CASE ("Performance gate: a note added in a song of many tracks and clips looks at the clips of its track alone")
+{
+    // What a plan keeps of a track's notes and audio is kept with the clips and notes it was compiled from; the tracks where
+    // those differ from the last compile's are found by immer's difference of the clips' and the notes' areas, which costs
+    // what changed (SongPlayer.h: findTracksChanged()), and only their clips are looked at.
+    phazite::test::TestSong s;
+    std::vector<phazite::TrackID> tracks { s.firstTrack };
+
+    while (tracks.size() < 24)
+        tracks.push_back (s.addTrack ("Track " + juce::String ((int) tracks.size() + 1)));
+
+    std::vector<phazite::ClipID> clips;
+
+    for (const auto track : tracks)
+    {
+        for (int c = 0; c < 8; ++c)
+        {
+            clips.push_back (s.addMidiClip (track, c * 4.0, 4.0));
+            s.addNote (clips.back(), 60 + c, c * 4.0, 1.0);
+        }
+    }
+
+    phazite::SongPlayer player (getSong (s));
+    REQUIRE (player.compile (44100.0, 512, std::nullopt) != nullptr);
+    const auto looked = phazite::SongPlayer::countClipsLooked();
+    s.addNote (clips[5 * 8 + 3], 72, 12.5, 0.5); // in the fourth clip of the sixth track
+    REQUIRE (player.compile (44100.0, 512, std::nullopt) != nullptr);
+    const auto count = phazite::SongPlayer::countClipsLooked() - looked;
+    MESSAGE ("A note added on one of 24 tracks of 8 clips: clips looked at " << count);
+    CHECK (count <= 8); // the sixth track's, up to the clip that changed
+    CHECK (count > 0);
+
+    // A plan with nothing changed looks at none.
+    const auto again = phazite::SongPlayer::countClipsLooked();
+    REQUIRE (player.compile (44100.0, 512, std::nullopt) != nullptr);
+    CHECK (phazite::SongPlayer::countClipsLooked() == again);
 }
 
 TEST_CASE ("Performance gate: a change no device reads leaves the next edit's plan reading no device's values")
 {
     // Known bug 145's review: every change under a track marked its channel, so that the next real edit read every device
     // on it again: a track's height, its mute, a plug-in's state stored by a save (Song::storeDeviceStates(), at every
-    // save and auto-save). Now a channel is marked for a change at or under a device, a container, a chain or a modulator
-    // (but where a device's window was, and a plug-in's own state), or an element of it added, removed or moved.
+    // save and auto-save). Now a device's values are read again only where the device's value differs from the one they
+    // were read from.
     const phazite::test::TestPlugin plugin;
     phazite::test::TestSong s;
     const auto built = phazite::test::buildBenchmarkSong (s, 12, 16.0);
@@ -1186,15 +1256,15 @@ TEST_CASE ("Performance gate: a store of a song's plug-ins, and opening it, look
     CHECK (opening == 2);
 }
 
-TEST_CASE ("Performance gate: the plan after a device's knob moved on a song of 40 tracks reads that channel's devices one field at a "
-           "time, none whole")
+TEST_CASE ("Performance gate: the plan after a device's knob moved on a song of 40 tracks reads that device one field at a time, none "
+           "whole")
 {
     // The plan's compile reads what it plays of the song's devices from the devices' area (Mixer.h: getDevicesValue(),
     // findDevice()), never a device read whole into a value anew: a drum sampler's
     // whole value holds thousands of entries.
     // On a song of 40 tracks, each with an instrument and an effect, the last with a drum sampler, an equalizer and a
     // container with a delay in its chain: the plan after the equalizer's knob moved, which reads the values of that
-    // channel's three devices again (SongPlayer::countDevicesRead()) and no device whole (countDevicesReadAsValues()),
+    // device alone again (SongPlayer::countDevicesRead()) and no device whole (countDevicesReadAsValues()),
     // looks a device up in the area no more often than the song was walked before (countDeviceLooks(): none), and allocates no
     // more than before.
     using dev::DrumSampler;
@@ -1242,7 +1312,7 @@ TEST_CASE ("Performance gate: the plan after a device's knob moved on a song of 
 
     MESSAGE ("The plan after a knob moved on 40 tracks: devices' values read " << read << ", devices read whole " << readWhole << ", looks "
                                                                                << looked << ", allocations " << allocations.value_or (-1));
-    CHECK (read == 3); // the drum sampler, the equalizer and the delay
+    CHECK (read == 1); // the equalizer alone: the drum sampler and the delay beside it hold the values their nodes were set from
     CHECK (readWhole == 0);
     CHECK (looked == 0);
 

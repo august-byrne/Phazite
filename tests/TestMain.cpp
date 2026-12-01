@@ -10,7 +10,6 @@
 #include "model/base/internal/SongValues.h"
 #include "model/engine/EngineContext.h"
 #include "model/engine/internal/EngineContext.h"
-#include "model/playback/internal/SongPlayer.h"
 #include "model/plugins/internal/PluginHost.h"
 #include "model/project/ProjectContents.h"
 #include "services/Library.h"
@@ -571,12 +570,6 @@ struct AssertionNetListener final : public doctest::IReporter
         const auto isGate = std::string (data.m_name).rfind ("Performance gate:", 0) == 0;
         const auto check = ! isGate && suite != "benchmark" && suite != "benchmark-gate" && suite != "long-run";
         phazite::SongValues::setCheckingTrackOrder (check);
-
-        // And what each plan keeps from the plan before compared with the song (model/playback/internal/SongPlayer.h), so that
-        // every test that plays the song holds the plans it compiles from what changed to those a whole compile would give:
-        // in the long run too, whose edits over an hour of music are those likeliest to find a change a plan misses (its
-        // share of the checks bounds their cost), but not in the timings and the counts of work.
-        phazite::SongPlayer::setChecking (check || suite == "long-run");
     }
 
     // What audio threads noted, taken while the test case can still fail by it: at each check it makes, and as each run

@@ -1,12 +1,69 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PlanCheck.h"
+#include "devices/drums/DrumSampler.h"
+#include "devices/sampler/Sampler.h"
+#include "devices/synth/Synth.h"
+#include "devices/wavetable/Wavetable.h"
 
+#include <span>
 #include <string>
 
 namespace phazite::test
 {
 namespace
 {
+    // A sound's audio told apart from another's: its channels, its length, its rate and a few of its samples (the first, the
+    // middle and the last of each channel): two loads of one file alike, two files apart.
+    juce::String describeAudio (const juce::AudioBuffer<float>& audio, double sampleRate)
+    {
+        auto text = juce::String (audio.getNumChannels()) + "x" + juce::String (audio.getNumSamples()) + "@" + juce::String (sampleRate);
+
+        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+            if (const auto length = audio.getNumSamples(); length > 0)
+                for (const auto at : { 0, length / 2, length - 1 })
+                    text << " " << juce::String (audio.getSample (channel, at), 6);
+
+        return text;
+    }
+
+    // The sounds a device plays, as its processor holds them: a drum sampler's pads' layers, a synth's oscillators' tables,
+    // a sampler's sound; empty for any other device.
+    juce::String describeSounds (const engine::DeviceNode& node)
+    {
+        juce::String text;
+        auto& processor = node.getRunner().getProcessor();
+
+        if (const auto* drums = dynamic_cast<const devices::DrumSampler*> (&processor))
+        {
+            for (int pad = 0; pad < devices::DrumSampler::numPads; ++pad)
+                for (int layer = 0; layer < devices::DrumSampler::numLayers; ++layer)
+                    if (const auto* sound = drums->getPadSound (pad, layer))
+                        text << "pad " << pad << "/" << layer << ": " << describeAudio (sound->audio, sound->sampleRate) << "; ";
+        }
+        else if (const auto* synth = dynamic_cast<const devices::Synth*> (&processor))
+        {
+            for (int osc = 0; osc < devices::Synth::numOscillators; ++osc)
+            {
+                if (const auto table = synth->getTable (osc))
+                {
+                    text << "osc " << osc << ": " << table->getName() << " of " << table->getNumFrames();
+
+                    if (const auto frame = table->getFrameForDrawing (0); ! frame.empty())
+                        text << " " << juce::String (frame.front(), 6) << " " << juce::String (frame[frame.size() / 2], 6);
+
+                    text << "; ";
+                }
+            }
+        }
+        else if (const auto* sampler = dynamic_cast<const devices::Sampler*> (&processor))
+        {
+            if (const auto* sound = sampler->getSound())
+                text << "sample: " << describeAudio (sound->audio, sound->sampleRate);
+        }
+
+        return text;
+    }
+
     struct Differences
     {
         juce::StringArray lines;
@@ -25,11 +82,14 @@ namespace
 
         const auto& x = a->getPoints();
         const auto& y = b->getPoints();
+
+        // The same points, and the same values at them: along the same travel (its parameter's control's).
         return std::equal (x.begin(), x.end(), y.begin(), y.end(),
-                           [] (const engine::CurvePoint& p, const engine::CurvePoint& q)
+                           [a, b] (const engine::CurvePoint& p, const engine::CurvePoint& q)
                            {
                                return juce::exactlyEqual (p.beat, q.beat) && juce::exactlyEqual (p.position, q.position)
-                                      && juce::exactlyEqual (p.curve, q.curve);
+                                      && juce::exactlyEqual (p.curve, q.curve)
+                                      && juce::exactlyEqual (a->getValueAt (p.beat), b->getValueAt (q.beat));
                            });
     }
 
@@ -42,7 +102,7 @@ namespace
                            [] (const engine::NoteSequence::Event& x, const engine::NoteSequence::Event& y)
                            {
                                return juce::exactlyEqual (x.beat, y.beat) && x.type == y.type && x.number == y.number
-                                      && juce::exactlyEqual (x.value, y.value);
+                                      && juce::exactlyEqual (x.value, y.value) && x.channel == y.channel;
                            });
     }
 
@@ -87,6 +147,9 @@ namespace
 
         if (a.node->isOn() != b.node->isOn())
             found.add (where, a.node->isOn() ? "on, not off" : "off, not on");
+
+        if (const auto soundsA = describeSounds (*a.node), soundsB = describeSounds (*b.node); soundsA != soundsB)
+            found.add (where, "its sounds: " + soundsA.substring (0, 200) + ", not " + soundsB.substring (0, 200));
 
         for (int i = 0; i < (int) infoA.parameters.size(); ++i)
             if (! juce::exactlyEqual (a.node->getValue (i), b.node->getValue (i)))
@@ -152,7 +215,7 @@ namespace
                     || lengthOf (x.delay) != lengthOf (y.delay) || (x.level == nullptr) != (y.level == nullptr)
                     || (x.level != nullptr
                         && (! juce::exactlyEqual (x.level->getGain(), y.level->getGain()) || x.level->isCut() != y.level->isCut()))
-                    || (x.part == nullptr) != (y.part == nullptr))
+                    || (x.part == nullptr) != (y.part == nullptr) || ! same (x.levelCurve.get(), y.levelCurve.get()))
                     found.add (where, "input " + juce::String ((int) i));
             }
         }
@@ -164,7 +227,30 @@ namespace
             found.add (where, "its fader's automation");
 
         if (a.containers.size() != b.containers.size() || a.modulators.size() != b.modulators.size())
+        {
             found.add (where, "its containers or modulators");
+        }
+        else
+        {
+            // Each chain's automation.
+            for (size_t c = 0; c < a.containers.size(); ++c)
+            {
+                const auto& x = a.containers[c].chains;
+                const auto& y = b.containers[c].chains;
+
+                if (x.size() != y.size())
+                {
+                    found.add (where, "container " + juce::String ((int) c) + "'s chains");
+                    continue;
+                }
+
+                for (size_t i = 0; i < x.size(); ++i)
+                    if (x[i].id != y[i].id || ! same (x[i].volume.get(), y[i].volume.get()) || ! same (x[i].pan.get(), y[i].pan.get())
+                        || ! same (x[i].crossover.get(), y[i].crossover.get()))
+                        found.add (where,
+                                   "container " + juce::String ((int) c) + "'s chain " + juce::String ((int) i) + ": its automation");
+            }
+        }
     }
 } // namespace
 

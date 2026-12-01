@@ -111,8 +111,11 @@
 //        mix, a chain's fader and range, SongPlayer::takeDevice()), no plan made; one an undo or a redo set is marked
 //        (followAfterMove), and what writes automation follows it once the history's move is whole, from the history's
 //        listener (Song.h: HistoryListener; PlaybackSession::historyMoved()), never while the area tells.
-//      - SongPlayer (model/playback/SongPlayer.cpp, internal/SongPlayer.h): marks what its next compile reads again (its
-//        changes: the tracks' notes and audio, the tempo, the curves by their parameters).
+//      - SongPlayer (model/playback/SongPlayer.cpp, internal/SongPlayer.h): nothing for what its next compile reads, as each
+//        part a plan keeps is kept with the values of the areas it was compiled from, which the next compile compares with
+//        the song's (an area a compiled part reads names, in SongPlayer.h, what of it the part is kept with); it holds what
+//        decides what is heard between plans (the tracks, their switches, the sends, the store, the devices' sidechains) and
+//        marks the devices whose sounds to load.
 //      - Project (model/project/Project.cpp, internal/Project.h): counts the change and marks what to compare (a member of
 //        its own, as tempoToCompare, cleared in clearToCompare()); its quick check, a line of compareWithSavedState()'s list
 //        (as isTempoMapAsSaved()); and its whole comparison, WholeState.h's holdSameSong() (step 6), which the quick check

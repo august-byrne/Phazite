@@ -37,6 +37,7 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <set>
@@ -195,21 +196,6 @@ namespace
         return std::make_shared<const engine::NoteSequence> (std::move (notes), std::move (controls));
     }
 
-    // Whether two tracks' notes play alike, event for event (a kept track's and its notes compiled again, while checking).
-    bool isSameSequence (const engine::NoteSequence* a, const engine::NoteSequence* b)
-    {
-        if (a == nullptr || b == nullptr)
-            return a == b;
-
-        const auto same = [] (const engine::NoteSequence::Event& x, const engine::NoteSequence::Event& y)
-        {
-            return juce::exactlyEqual (x.beat, y.beat) && x.type == y.type && x.number == y.number && juce::exactlyEqual (x.value, y.value)
-                   && x.channel == y.channel;
-        };
-
-        return std::equal (a->getEvents().begin(), a->getEvents().end(), b->getEvents().begin(), b->getEvents().end(), same);
-    }
-
     // A file's samples as JUCE's formats read them, for the engine's reading thread (or a render's).
     class FormatReader final : public engine::SampleReader
     {
@@ -299,105 +285,21 @@ SongPlayer::~SongPlayer()
     song.getValues()->removeListener (this);
 }
 
-void SongPlayer::clipNotesChanged (const std::vector<ClipID>& clips)
+void SongPlayer::sendsChanged (const std::vector<SongValues::SendChange>&, const std::vector<TrackID>&, const SongSends& now)
 {
-    // Their tracks are found as the next compile starts (compile()): a listener of the values reads nothing of the song.
-    changes.noteClips.insert (changes.noteClips.end(), clips.begin(), clips.end());
-}
-
-void SongPlayer::clipsChanged (const std::vector<SongValues::ClipChange>& clips, const std::vector<TrackID>& reordered)
-{
-    // The tracks a clip was on and is on, and those whose clips play in another order (a track's notes are put together, and
-    // its audio's regions kept, in its clips' order): their notes and audio.
-    for (const auto& clip : clips)
-        for (const auto track : { clip.before, clip.after })
-            if (track.isValid())
-                changes.notes.insert ((std::int64_t) track.getRaw());
-
-    for (const auto track : reordered)
-        changes.notes.insert ((std::int64_t) track.getRaw());
-}
-
-void SongPlayer::curvesChanged (const std::vector<ParameterRef>& parameters)
-{
-    // Each curve read again by the next compile (readCurves()): a curve given another parameter is told by both, the one it
-    // had (gone from the song) and the one it has.
-    for (const auto& parameter : parameters)
-        changes.curves.insert ({ parameter.device.getRaw(), parameter.parameter });
-}
-
-void SongPlayer::modulationChanged (const std::vector<SongValues::ModulationChange>& changed, const std::vector<ModulatorPlace>& reordered)
-{
-    // The channel each was on and is on (the master's under 0), as a change at or under a modulator marked the channel it is
-    // on: every part, a value taken at once too (the next plan reads its devices again either way).
-    const auto mark = [this] (const ModulatorPlace& place)
-    {
-        if (place.onMaster)
-            changes.channels.insert (0);
-        else if (place.track.isValid())
-            changes.channels.insert ((std::int64_t) place.track.getRaw());
-    };
-
-    for (const auto& modulator : changed)
-    {
-        if (modulator.wasThere)
-            mark (modulator.before);
-
-        if (modulator.isThere)
-            mark (modulator.after);
-    }
-
-    for (const auto& place : reordered)
-        mark (place);
-}
-
-void SongPlayer::sendsChanged (const std::vector<SongValues::SendChange>& changed, const std::vector<TrackID>& reordered,
-                               const SongSends& now)
-{
-    // The channel a send was added to, taken out of, or came to and from, as a child added to a channel's element or taken out
-    // of it marks it; a route or a level in place none.
-    using Change = SongValues::SendChange;
-
-    for (const auto& send : changed)
-        if (send.has (Change::made))
-            for (const auto track : { send.fromBefore, send.fromAfter })
-                if (track.isValid())
-                    changes.channels.insert ((std::int64_t) track.getRaw());
-
-    for (const auto track : reordered)
-        changes.channels.insert ((std::int64_t) track.getRaw());
-
     heldSends = now; // what updateAudibility() reads, as the song holds it now
 }
 
-void SongPlayer::devicesChanged (const std::vector<SongValues::DeviceChange>& changed, const std::vector<DevicePlace>& reordered,
-                                 const SongDevices&)
+void SongPlayer::devicesChanged (const std::vector<SongValues::DeviceChange>& changed, const std::vector<DevicePlace>&, const SongDevices&)
 {
-    // The channel each was on and is on (the master's under 0), as a change at or under a device, a container or a chain
-    // marked the channel it is on: every part, a value taken at once too (the next plan reads its channel's
-    // devices again either way).
     using Change = SongValues::DeviceChange;
-
-    const auto mark = [this] (const DevicePlace& place)
-    {
-        if (place.onMaster)
-            changes.channels.insert (0);
-        else if (place.track.isValid())
-            changes.channels.insert ((std::int64_t) place.track.getRaw());
-    };
 
     for (const auto& device : changed)
     {
         const auto id = (std::int64_t) device.id.getRaw();
 
-        if (device.wasThere)
-            mark (device.before);
-
-        if (device.isThere)
-            mark (device.after);
-
-        // Its sounds, which a kept node loads again: those of one that came; and those set in place, its first that came and
-        // its last that went among them, unless its session loaded them at once (takeDevice(), which says so: soundsTaken).
+        // Its sounds, which a node read again loads again: those of one that came; and those set in place, its first that came
+        // and its last that went among them, unless its session loaded them at once (takeDevice(), which says so: soundsTaken).
         if (device.isThere && device.has (Change::made))
             changes.sounds.insert (id);
         else if (device.isThere && (device.has (Change::sounds) || device.has (Change::soundsAppeared)))
@@ -410,80 +312,22 @@ void SongPlayer::devicesChanged (const std::vector<SongValues::DeviceChange>& ch
         else if (! device.isThere)
             heldDevices.erase (device.id.getRaw());
     }
-
-    for (const auto& place : reordered)
-        mark (place);
 }
 
-void SongPlayer::deviceStoreChanged (const std::vector<SongValues::DeviceStoreChange>& changed, const DeviceStore& now)
+void SongPlayer::deviceStoreChanged (const std::vector<SongValues::DeviceStoreChange>&, const DeviceStore& now)
 {
-    // The channel of a plug-in whose first value set by hand came or whose last went, and of a chain muted or soloed, as a
-    // VALUE added or taken out and a CHAIN's switch marked the channel they were on: the next plan reads its
-    // devices again. A value in place, a state, a program, a format ID and a version: nothing.
-    using Kind = SongValues::DeviceStoreChange::Kind;
-
-    for (const auto& change : changed)
-    {
-        const auto marks = (change.kind == Kind::pluginValue && (change.appeared || change.went)) || change.kind == Kind::chainMute
-                           || change.kind == Kind::chainSolo;
-
-        if (! marks || ! change.isInSong)
-            continue;
-
-        if (change.place.onMaster)
-            changes.channels.insert (0);
-        else if (change.place.track.isValid())
-            changes.channels.insert ((std::int64_t) change.place.track.getRaw());
-    }
-
     heldStore = now; // what updateChainAudibility() reads, as the song holds it now
 }
 
-void SongPlayer::tracksChanged (const std::vector<TrackChange>& changed, const std::vector<TrackID>& reordered, const SongTracks& now)
+void SongPlayer::tracksChanged (const std::vector<TrackChange>&, const std::vector<TrackID>&, const SongTracks& now)
 {
-    // A track added or taken out (each track in a folder added or taken out told too), or come to another folder (a move: one
-    // change, place): its notes and channel, and the channels of the folders it was in and came to; the master put in whole,
-    // its channel. Any other part of a track marks nothing (design J.8).
-    const auto markFolder = [this] (TrackID folder)
-    {
-        if (folder.isValid())
-            changes.channels.insert ((std::int64_t) folder.getRaw());
-    };
-
-    for (const auto& track : changed)
-    {
-        if (track.onMaster)
-        {
-            if (track.has (TrackChange::made))
-                changes.channels.insert (0);
-
-            continue;
-        }
-
-        if (! track.has (TrackChange::made) && ! track.has (TrackChange::place))
-            continue;
-
-        const auto id = (std::int64_t) track.id.getRaw();
-        changes.notes.insert (id);
-        changes.channels.insert (id);
-
-        if (track.wasThere)
-            markFolder (track.parentBefore);
-
-        if (track.isThere)
-            markFolder (track.parentAfter);
-    }
-
-    for (const auto folder : reordered)
-        markFolder (folder);
-
     heldTracks->tracks = now; // what updateAudibility() reads, as the song holds it now
 }
 
 void SongPlayer::trackSwitchesChanged (const std::vector<TrackSwitchChange>&, const TrackSwitches& now)
 {
-    // Nothing marked, as a TRACK's switch marked nothing: mute and solo are played at once (takeTrackSwitches()), a frozen
-    // switch and an automation mode by the next plan, which reads them.
+    // Mute and solo are played at once (takeTrackSwitches()), a frozen switch and an automation mode by the next plan, which
+    // reads them.
     heldTracks->switches = now;
 }
 
@@ -563,19 +407,9 @@ void SongPlayer::holdDevices()
 
 namespace
 {
-    std::atomic<bool> checking { false };
-    std::atomic<std::uint64_t> devicesRead { 0 }, curvesRead { 0 }, filesAsked { 0 }, soundLoads { 0 };
+    std::atomic<std::uint64_t> devicesRead { 0 }, curvesRead { 0 }, filesAsked { 0 }, soundLoads { 0 }, travelsWorkedOut { 0 },
+        clipsLooked { 0 };
 } // namespace
-
-void SongPlayer::setChecking (bool on) noexcept
-{
-    checking = on;
-}
-
-bool SongPlayer::isChecking() noexcept
-{
-    return checking;
-}
 
 std::uint64_t SongPlayer::countDevicesRead() noexcept
 {
@@ -597,39 +431,141 @@ std::uint64_t SongPlayer::countSoundLoads() noexcept
     return soundLoads;
 }
 
-bool SongPlayer::isCheckedPart (std::uint64_t part, std::uint64_t plan, std::uint64_t every) noexcept
+//==============================================================================
+std::uint64_t SongPlayer::countTravelsWorkedOut() noexcept
 {
-    // Part j of plan p where j and p leave the same remainder: any `every` plans in a row check every part at least once,
-    // however many parts each keeps.
-    return every <= 1 || part % every == plan % every;
+    return travelsWorkedOut;
 }
 
-bool SongPlayer::shouldCheck()
+std::uint64_t SongPlayer::countClipsLooked() noexcept
 {
-    // Each kept part in a song of up to 64 devices; in a bigger one, one in every so many, its phase moving on each plan,
-    // so that the checks cost about as much as what they check would for 64 devices.
-    return checking && isCheckedPart (checkedParts++, plansCompiled, checkEvery);
+    return clipsLooked;
 }
 
 //==============================================================================
+void SongPlayer::findTracksChanged()
+{
+    // The clips' and the notes' areas now against those the last compile read, by immer's own difference of two maps, which
+    // follows what the two share and so costs what changed: the tracks a clip that came, went or changed was on and is on,
+    // those whose list of clips changed (another order), and the tracks of the clips whose notes changed (as the clips' areas
+    // hold them, before and now). Every other track's clips, and their notes, are those its kept parts were compiled from.
+    const auto* values = song.getValues();
+    const auto& clipsNow = values->clips.get();
+    const auto& notesNow = values->notes.get();
+    clipsChangedOn.clear();
+    notesChangedOn.clear();
+
+    const auto onTrack = [] (std::set<std::int64_t>& tracks, TrackID track)
+    {
+        if (track.isValid())
+            tracks.insert ((std::int64_t) track.getRaw());
+    };
+
+    if (! clipsNow.isSameAs (clipsRead))
+    {
+        const auto clip = [&] (const auto& entry) { onTrack (clipsChangedOn, entry.second.track); };
+
+        immer::diff (clipsRead.clips, clipsNow.clips, clip, clip,
+                     [&] (const auto& was, const auto& now)
+                     {
+                         onTrack (clipsChangedOn, was.second.track);
+                         onTrack (clipsChangedOn, now.second.track);
+                     });
+
+        const auto list = [&] (const auto& entry) { onTrack (clipsChangedOn, TrackID::fromRaw (entry.first)); };
+        immer::diff (clipsRead.tracks, clipsNow.tracks, list, list, [&] (const auto& was, const auto&) { list (was); });
+    }
+
+    if (! notesNow.isSameAs (notesRead))
+    {
+        const auto notesOf = [&] (const auto& entry)
+        {
+            const auto id = ClipID::fromRaw (entry.first);
+
+            for (const auto* clips : std::array<const SongClips*, 2> { &clipsRead, &clipsNow })
+                if (const auto* clip = clips->find (id))
+                    onTrack (notesChangedOn, clip->track);
+        };
+
+        immer::diff (notesRead.clips, notesNow.clips, notesOf, notesOf, [&] (const auto& was, const auto&) { notesOf (was); });
+    }
+
+    clipsRead = clipsNow;
+    notesRead = notesNow;
+}
+
+std::vector<SongPlayer::NotesClip> SongPlayer::readNotesFrom (TrackID track) const
+{
+    // What compileNotes() reads of the track's clips, from the two areas as this compile read them: each MIDI clip in the
+    // track's order, and its notes (none for a clip the notes' area has none of, as getClipNotesValue() gives them).
+    std::vector<NotesClip> from;
+
+    if (const auto* list = clipsRead.tracks.find (track.getRaw()))
+    {
+        for (const auto id : *list)
+        {
+            if (const auto* clip = clipsRead.find (id); clip != nullptr && clip->isMidi())
+            {
+                const auto* held = notesRead.find (id);
+                from.push_back ({ id, clip->start, clip->length, clip->offset, clip->muted, held != nullptr ? *held : ClipNotes() });
+            }
+        }
+    }
+
+    return from;
+}
+
+bool SongPlayer::holdsNotesFrom (TrackID track, const std::vector<NotesClip>& from) const
+{
+    // Clip by clip, in place, until one differs: nothing made, no notes' value copied.
+    static const ClipNotes none;
+    size_t index = 0;
+
+    if (const auto* list = clipsRead.tracks.find (track.getRaw()))
+    {
+        for (const auto id : *list)
+        {
+            const auto* clip = clipsRead.find (id);
+
+            if (clip == nullptr || ! clip->isMidi())
+                continue;
+
+            clipsLooked.fetch_add (1, std::memory_order_relaxed);
+
+            if (index >= from.size())
+                return false;
+
+            const auto& was = from[index++];
+            const auto* held = notesRead.find (id);
+
+            if (was.id != id || was.start != clip->start || was.length != clip->length || was.offset != clip->offset
+                || was.muted != clip->muted || ! (held != nullptr ? *held : none).isSameAs (was.notes))
+                return false;
+        }
+    }
+
+    return index == from.size();
+}
+
 std::shared_ptr<const engine::NoteSequence> SongPlayer::getNotes (const TrackValue& trackState)
 {
     const auto id = getChannelKey (trackState);
     usedNotes.insert (id);
+    const auto found = notes.find (id);
 
-    if (const auto found = notes.find (id); found != notes.end() && ! compiling.hasNotes (id))
+    // Kept while none of the track's clips, nor their notes, differ from those the last compile read (which compiled or kept
+    // every track's notes held here from them: findTracksChanged()), or, on a track where one does, while what its notes read
+    // of them is the same.
+    if (found != notes.end())
     {
-        if (shouldCheck())
-        {
-            [[maybe_unused]] const auto same = isSameSequence (found->second.get(), compileNotes (song, trackState).get());
-            jassert (same); // the track's notes changed without the song saying so
-        }
+        const auto changedOn = clipsChangedOn.contains (id) || notesChangedOn.contains (id);
 
-        return found->second;
+        if (! changedOn || holdsNotesFrom (trackState.id, found->second.from))
+            return found->second.sequence;
     }
 
     auto compiled = compileNotes (song, trackState);
-    notes[id] = compiled;
+    notes[id] = { compiled, readNotesFrom (trackState.id) };
     return compiled;
 }
 
@@ -656,24 +592,18 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
                                                    const std::optional<RenderOf>& of)
 {
     // What changed since the plan before, taken whole as the compile starts: a change heard while it compiles is the next
-    // plan's. And the parts a check looks at, in turn (shouldCheck()).
+    // plan's.
     compiling = std::exchange (changes, {});
 
-    // A clip whose notes changed: its track's notes, as a change in the clip's element marks them. One that is
-    // gone isn't on a track any more: taking it off marked the track it was on.
-    for (const auto clip : compiling.noteClips)
-        if (const auto track = getClipTrack (song, clip); track.isValid())
-            compiling.notes.insert ((std::int64_t) track.getRaw());
-
-    compiling.noteClips.clear();
-    ++plansCompiled;
-    checkedParts = 0;
-    checkEvery = std::max<std::uint64_t> (1, devices.size() / 64);
+    // The clips and the notes as this compile reads them, and the tracks where they differ from the last compile's
+    // (getNotes(), addAudio()).
+    findTracksChanged();
 
     // Another rate or block size: everything that plays is made anew for it.
     if (! juce::exactlyEqual (sampleRate, preparedRate) || maximumBlockSize != preparedBlockSize)
     {
         devices.clear();
+        deviceFrom.clear();
         strips.clear();
         delays.clear();
         pathLengths.clear();
@@ -688,16 +618,11 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
         preparedBlockSize = maximumBlockSize;
     }
 
-    // The tracks' audio placed again, every one, for another tempo, or with its files found in other folders (the project
-    // saved somewhere else).
-    if (const auto folders = song.getFile().getFullPathName() + "|" + song.getCacheFolder().getFullPathName();
-        compiling.tempo || folders != audioFolders)
+    // The tracks' audio placed again, every one, with its files found in other folders (the project saved somewhere else).
+    if (const auto folders = song.getFile().getFullPathName() + "|" + song.getCacheFolder().getFullPathName(); folders != audioFolders)
     {
         audio.clear();
-
-        if (folders != audioFolders)
-            fileKeys.clear();
-
+        fileKeys.clear();
         audioFolders = folders;
     }
 
@@ -848,7 +773,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
     // track plays the file as it is now. One whose audio isn't kept whole (a render not made yet) made again in any case.
     if (filesChangedForPlan)
         for (const auto& [id, track] : std::exchange (trustedForPlan, {}))
-            if (const auto kept = audio.find (id); kept == audio.end() || ! isOnDiskAsKept (kept->second))
+            if (const auto kept = audio.find (id); kept == audio.end() || ! kept->second.whole || ! isOnDiskAsKept (kept->second))
                 addAudio (plan->strips[(size_t) places[id]], track, clipTempo);
 
     // The song's sends as this plan read them (getChannels()), which sendsChanged() brings up to date until the next plan, for
@@ -906,6 +831,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
             processor->getInstance().setMovedByEngine (std::span<const int>());
 
     std::erase_if (devices, [this] (const auto& device) { return used.count (device.first) == 0; });
+    std::erase_if (deviceFrom, [this] (const auto& device) { return ! devices.contains (device.first); });
     std::erase_if (modulators, [this] (const auto& modulator) { return usedModulators.count (modulator.first) == 0; });
     std::erase_if (files, [this] (const auto& file) { return usedFiles.count (file.first) == 0; });
     std::erase_if (fileKeys,
@@ -991,7 +917,7 @@ std::shared_ptr<engine::StripState> SongPlayer::getStrip (std::int64_t id)
     return strip;
 }
 
-std::shared_ptr<engine::DeviceNode> SongPlayer::getDevice (const DeviceValue& deviceState, bool channelChanged)
+std::shared_ptr<engine::DeviceNode> SongPlayer::getDevice (const DeviceValue& deviceState)
 {
     // A plug-in: its instance in its helper (model/plugins/internal/PluginInstances.h), which a render holds while it
     // plays a block, the engine skipping it then (SandboxedProcessor.h).
@@ -1008,16 +934,11 @@ std::shared_ptr<engine::DeviceNode> SongPlayer::getDevice (const DeviceValue& de
     auto& node = devices[id];
     used.insert (id);
 
-    // One on a channel whose elements didn't change since the plan before plays on as it is: its values set by hand are
-    // the song's already (takeValue() takes each as it is set), and reading every device's again for each plan was most of a
-    // big song's compile (known bug 145).
-    if (node != nullptr && &node->getDeviceInfo() == info && ! channelChanged)
-    {
-        if (shouldCheck())
-            checkValues (*node, deviceState);
-
+    // One whose node was set from what the song holds of it now plays on as it is: reading every device's values again for
+    // each plan was most of a big song's compile (known bug 145).
+    if (const auto from = deviceFrom.find (id);
+        node != nullptr && &node->getDeviceInfo() == info && from != deviceFrom.end() && from->second == deviceState)
         return node;
-    }
 
     const auto values = readValues (*info, deviceState);
     ++devicesRead;
@@ -1041,11 +962,12 @@ std::shared_ptr<engine::DeviceNode> SongPlayer::getDevice (const DeviceValue& de
         loadSounds (*node, deviceState);
     }
 
-    // Those set by hand, the others at their defaults.
+    // Those set by hand, the others at their defaults; and what they were set from.
     for (size_t i = 0; i < values.size(); ++i)
         node->setValue ((int) i, values[i]);
 
     node->setOn (! deviceState.off);
+    deviceFrom[id] = deviceState;
     return node;
 }
 
@@ -1063,21 +985,6 @@ std::vector<float> SongPlayer::readValues (const devices::DeviceInfo& info, cons
     }
 
     return values;
-}
-
-void SongPlayer::checkValues (const engine::DeviceNode& node, const DeviceValue& deviceState)
-{
-    // As getDevice() would set them, each kept to its range: a difference is a change of the song's that its player didn't
-    // hear of.
-    const auto& info = node.getDeviceInfo();
-    const auto values = readValues (info, deviceState);
-    auto same = node.isOn() == ! deviceState.off;
-
-    for (size_t i = 0; i < values.size(); ++i)
-        same = same && juce::exactlyEqual (node.getValue ((int) i), devices::constrain (info.parameters[i], values[i]));
-
-    jassert (same);
-    juce::ignoreUnused (same);
 }
 
 std::shared_ptr<engine::DeviceNode> SongPlayer::getPluginDevice (const DeviceValue& deviceState)
@@ -1151,14 +1058,12 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
     // reads it, whatever opens meanwhile).
     const auto all = getDevicesValue (song);
 
-    const auto changed = compiling.hasChannel (channel.id); // the master's is 0
-
     const auto add = [&] (const DeviceValue& deviceState)
     {
         if (isFrozen (deviceState))
             return;
 
-        auto node = getDevice (deviceState, changed);
+        auto node = getDevice (deviceState);
 
         if (node == nullptr)
             return;
@@ -2100,11 +2005,87 @@ bool SongPlayer::isMoved (const ParameterRef& parameter) const
     return findCurve (parameter) != nullptr || modulated.count ({ parameter.device.getRaw(), parameter.parameter }) > 0;
 }
 
+bool SongPlayer::CurveOwner::isSameAs (const CurveOwner& other) const noexcept
+{
+    return kind == other.kind && form == other.form && type == other.type && instance == other.instance && modulator == other.modulator
+           && fader == other.fader && send == other.send;
+}
+
+void SongPlayer::readFaderKinds()
+{
+    // Each track's fader and VCA, and the master's, as findChannelOfFader() finds a channel by one: walked once for a value of
+    // the tracks (the song gives no ID twice among them: TracksValue.h).
+    const auto& tracks = getTracksValue (song);
+
+    if (fadersRead && tracks.isSameAs (fadersOf))
+        return;
+
+    using Fader = CurveOwner::Fader;
+    faderKinds.clear();
+
+    for (const auto& [id, track] : tracks.tracks)
+    {
+        if (track.fader.isValid())
+            faderKinds.emplace_back (track.fader.getRaw(), Fader::track);
+
+        if (track.vca.isValid())
+            faderKinds.emplace_back (track.vca.getRaw(), Fader::vca);
+    }
+
+    if (tracks.master.fader.isValid())
+        faderKinds.emplace_back (tracks.master.fader.getRaw(), Fader::master);
+
+    if (tracks.master.vca.isValid())
+        faderKinds.emplace_back (tracks.master.vca.getRaw(), Fader::masterVCA);
+
+    std::sort (faderKinds.begin(), faderKinds.end()); // for a binary search by ID (findCurveOwner())
+    fadersOf = tracks;
+    fadersRead = true;
+}
+
+SongPlayer::CurveOwner SongPlayer::findCurveOwner (const ParameterRef& parameter) const
+{
+    // A look in the devices' area and in modulation's by the ID (getControlTravel() looks the same up, a modulator first, and
+    // the song's IDs are each one item's); else in the sends' area and among the faders.
+    CurveOwner owner;
+    const auto* values = song.getValues();
+
+    if (const auto* device = values->devices.get().find (parameter.device))
+    {
+        owner.kind = CurveOwner::Kind::device;
+        owner.form = device->form;
+        owner.type = device->type;
+
+        if (device->isPlugin())
+            owner.instance = getPluginSerial (song, parameter.device);
+
+        return owner;
+    }
+
+    if (const auto* modulator = values->modulation.get().find (ModulatorID::fromRaw (parameter.device.getRaw())))
+    {
+        owner.kind = CurveOwner::Kind::modulator;
+        owner.modulator = modulator->kind;
+        return owner;
+    }
+
+    owner.send = values->sends.get().find (parameter.device) != nullptr;
+
+    const auto id = parameter.device.getRaw();
+
+    if (const auto found = std::lower_bound (faderKinds.begin(), faderKinds.end(), id,
+                                             [] (const auto& entry, std::uint64_t key) { return entry.first < key; });
+        found != faderKinds.end() && found->first == id)
+        owner.fader = found->second;
+
+    return owner;
+}
+
 void SongPlayer::readCurves()
 {
-    // Each parameter's curve kept from the plan before while nothing of it changed (known bug 124: every plan read all the
-    // song's automation again), the others read from the song's curves as values, in place (Automation.h: getCurvesValue(),
-    // which holds one curve for a parameter).
+    // Each parameter's curve kept from the plan before while the song holds the same points for it, along the same travel
+    // (known bug 124: every plan read all the song's automation again); the others read from the song's curves as values, in
+    // place (Automation.h: getCurvesValue(), which holds one curve for a parameter).
     using Points = std::vector<engine::CurvePoint>;
 
     const auto toPoints = [] (const CurveValue& curve)
@@ -2118,108 +2099,59 @@ void SongPlayer::readCurves()
         return points;
     };
 
-    const auto& songCurves = getCurvesValue (song); // nothing sets it while the plan is compiled
-    std::map<CurveKey, ParameterRef> parameters;    // the song's curves by their parameters
-
-    for (const auto& parameter : songCurves.order)
-        parameters.emplace (CurveKey { parameter.device.getRaw(), parameter.parameter }, parameter);
-
-    auto before = std::exchange (curves, {});
-    const auto emptyBefore = std::exchange (emptyCurves, {});
-    const auto withoutTravelBefore = std::exchange (curvesWithoutTravel, {});
-    faders.clear();
-
-    // Which are kept and which of those checked, by their keys' order; the points of the others and of those checked, read.
-    struct Reading
+    const auto sameTravel = [] (const std::optional<devices::Travel>& a, const std::optional<devices::Travel>& b)
     {
-        bool kept = false, checked = false;
-        size_t read = 0; // its place among those read
+        return a.has_value() == b.has_value()
+               && (! a.has_value()
+                   || (juce::exactlyEqual (a->minimum, b->minimum) && juce::exactlyEqual (a->maximum, b->maximum)
+                       && juce::exactlyEqual (a->skew, b->skew) && juce::exactlyEqual (a->step, b->step)
+                       && a->logarithmic == b->logarithmic));
     };
 
-    std::vector<Reading> readings;
-    std::vector<CurveValue> values; // those read, each a copy that shares its points
-    readings.reserve (parameters.size());
+    const auto& songCurves = getCurvesValue (song); // nothing sets it while the plan is compiled
+    auto before = std::exchange (curves, {});
+    auto fromBefore = std::exchange (curvesFrom, {});
+    faders.clear();
+    readFaderKinds();
 
-    for (const auto& [key, parameter] : parameters)
+    for (const auto& parameter : songCurves.order)
     {
-        Reading reading;
-        reading.kept = ! compiling.hasCurve (key) && (before.contains (key) || emptyBefore.contains (key));
-        reading.checked = reading.kept && shouldCheck();
+        const CurveKey key { parameter.device.getRaw(), parameter.parameter };
+        const auto* held = songCurves.find (parameter);
 
-        if (! reading.kept || reading.checked)
+        CurveFrom from;
+        from.points = held != nullptr ? *held : CurveValue();
+        from.owner = findCurveOwner (parameter);
+
+        const auto keptFrom = fromBefore.find (key);
+        const auto samePoints = keptFrom != fromBefore.end() && keptFrom->second.points.isSameAs (from.points);
+
+        // Its points are positions along its parameter's control's travel, which the engine turns into the parameter's
+        // units (engine/automation/Curve.h). One of a parameter the song hasn't (one its device doesn't have) plays from 0 to
+        // 1 until it has. Worked out again only where what decides it differs.
+        if (keptFrom != fromBefore.end() && keptFrom->second.owner.isSameAs (from.owner))
+            from.travel = keptFrom->second.travel;
+        else
         {
-            reading.read = values.size();
-            const auto* curve = songCurves.find (parameter);
-            values.push_back (curve != nullptr ? *curve : CurveValue());
+            from.travel = getControlTravel (song, parameter);
+            ++travelsWorkedOut;
         }
 
-        readings.push_back (reading);
-    }
-
-    auto reading = readings.begin();
-
-    for (const auto& entry : parameters)
-    {
-        const auto& key = entry.first;
-        const auto& [isKept, isChecked, readAt] = *reading++;
-        const auto kept = before.find (key);
-
-        if (isKept)
+        if (samePoints && sameTravel (keptFrom->second.travel, from.travel))
         {
-            if (isChecked)
-            {
-                const auto points = toPoints (values[readAt]);
-                const auto& keptPoints = kept != before.end() ? kept->second->getPoints() : Points();
-                [[maybe_unused]] const auto same = std::equal (points.begin(), points.end(), keptPoints.begin(), keptPoints.end(),
-                                                               [] (const engine::CurvePoint& a, const engine::CurvePoint& b)
-                                                               {
-                                                                   return juce::exactlyEqual (a.beat, b.beat)
-                                                                          && juce::exactlyEqual (a.position, b.position)
-                                                                          && juce::exactlyEqual (a.curve, b.curve);
-                                                               });
-                jassert (same); // the curve changed without the song saying so
-            }
-
-            if (kept == before.end())
-            {
-                emptyCurves.insert (key);
-            }
-            else if (! withoutTravelBefore.contains (key))
-            {
+            if (const auto kept = before.find (key); kept != before.end())
                 curves[key] = kept->second;
-            }
-            else if (const auto travel = getControlTravel (song, { DeviceID::fromRaw (key.first), key.second }))
-            {
-                // Its parameter is there now (its device brought back): its points, kept, along its travel.
-                curves[key] = std::make_shared<const engine::Curve> (kept->second->getPoints(), *travel);
-            }
-            else
-            {
-                curves[key] = kept->second;
-                curvesWithoutTravel.insert (key);
-            }
 
+            curvesFrom[key] = std::move (from);
             continue;
         }
 
         ++curvesRead;
 
-        // Its points are positions along its parameter's control's travel, which the engine turns into the parameter's
-        // units (engine/automation/Curve.h). One of a parameter the song hasn't (one its device doesn't have) plays from 0
-        // to 1 until it has, which each plan looks for again.
-        if (auto points = toPoints (values[readAt]); ! points.empty())
-        {
-            const auto travel = getControlTravel (song, { DeviceID::fromRaw (key.first), key.second });
+        if (auto points = toPoints (from.points); ! points.empty())
+            curves[key] = std::make_shared<const engine::Curve> (std::move (points), from.travel.value_or (devices::Travel()));
 
-            if (! travel.has_value())
-                curvesWithoutTravel.insert (key);
-
-            curves[key] = std::make_shared<const engine::Curve> (std::move (points), travel.value_or (devices::Travel()));
-        }
-        else
-        {
-            emptyCurves.insert (key);
-        }
+        curvesFrom[key] = std::move (from);
     }
 }
 
@@ -2531,6 +2463,10 @@ SongPlayer::DeviceTaken SongPlayer::takeDevice (const SongValues::DeviceChange& 
     const auto& now = *change.now;
     const auto id = (std::int64_t) change.id.getRaw();
     auto* node = (now.form == Form::own || now.form == Form::plugin) ? findDevice (id) : nullptr;
+
+    // Whatever it sets on the node, the node holds no longer what it was set from by the plan before: the next compile reads
+    // the device's values again (getDevice()).
+    deviceFrom.erase (id);
 
     // Its settings: a device switched plays at once, and needs a new plan for the delays that line the tracks up, which its
     // latency changes; a container's or a chain's name alone changes nothing that plays; anything else (a sidechain, a type,
@@ -2854,7 +2790,7 @@ SongPlayer::TrackAudio SongPlayer::makeAudio (const TrackValue& trackState, std:
 {
     TrackAudio made;
 
-    // The track's clips in the order it holds them (Clips.h: getClipValues()), which checkAudio() compares the regions in.
+    // The track's clips in the order it holds them (Clips.h: getClipValues()).
     for (const auto& clip : getClipValues (song, trackState.id))
     {
         if (! clip.isAudio() || clip.muted)
@@ -2897,18 +2833,62 @@ SongPlayer::TrackAudio SongPlayer::makeAudio (const TrackValue& trackState, std:
     return made;
 }
 
+template <typename Each>
+void SongPlayer::forEachAudioClip (TrackID track, Each&& each) const
+{
+    // What makeAudio() reads of the track's clips, from the clips' area as this compile read it: each audio clip in the
+    // track's order.
+    if (const auto* list = clipsRead.tracks.find (track.getRaw()))
+        for (const auto id : *list)
+            if (const auto* clip = clipsRead.find (id); clip != nullptr && clip->isAudio())
+                each (*clip);
+}
+
+std::vector<ClipValue> SongPlayer::readAudioFrom (TrackID track) const
+{
+    std::vector<ClipValue> from;
+    forEachAudioClip (track, [&from] (const ClipValue& clip) { from.push_back (clip); });
+    return from;
+}
+
+bool SongPlayer::holdsAudioFrom (TrackID track, const std::vector<ClipValue>& from) const
+{
+    // Clip by clip, in place, until one differs: nothing made.
+    size_t index = 0;
+
+    if (const auto* list = clipsRead.tracks.find (track.getRaw()))
+    {
+        for (const auto id : *list)
+        {
+            const auto* clip = clipsRead.find (id);
+
+            if (clip == nullptr || ! clip->isAudio())
+                continue;
+
+            clipsLooked.fetch_add (1, std::memory_order_relaxed);
+
+            if (index >= from.size() || ! (*clip == from[index++]))
+                return false;
+        }
+    }
+
+    return index == from.size();
+}
+
 void SongPlayer::addAudio (engine::Plan::Strip& strip, const TrackValue& trackState, std::optional<ClipTempo>& tempo)
 {
-    // As the plan before played it, while nothing of its clips, the tempo, the rate, the song's folders or its files on the
-    // disk changed, nor the sources its renders are named for (each asked about only once what was known of it is too old:
-    // getFileKey()); placed again otherwise, its files asked about again if its clips changed.
-    const auto changedClips = compiling.hasNotes (strip.id);
+    // As the plan before played it, while its clips and the tempo map are the values it was placed from, and neither the
+    // rate, the song's folders, its files on the disk nor the sources its renders are named for changed (each asked about
+    // only once what was known of it is too old: getFileKey()); placed again otherwise, its files asked about again if its
+    // clips changed, or it had none kept (a track new to the plans: its files may be known from another's, and are asked about
+    // again as a changed track's are).
+    const auto kept = audio.find (strip.id);
+    const auto changedClips =
+        kept == audio.end() || (clipsChangedOn.contains (strip.id) && ! holdsAudioFrom (trackState.id, kept->second.from));
+    const auto sameTempo = kept != audio.end() && (kept->second.from.empty() || kept->second.tempo == getTempoMapValue (song));
 
-    if (const auto kept = audio.find (strip.id); kept != audio.end() && ! changedClips && isOnDiskAsKept (kept->second))
+    if (kept != audio.end() && kept->second.whole && ! changedClips && sameTempo && isOnDiskAsKept (kept->second))
     {
-        if (shouldCheck())
-            checkAudio (kept->second, trackState, tempo);
-
         for (size_t i = 0; i < kept->second.regions.size(); ++i)
         {
             usedRegions.insert (kept->second.clips[i]);
@@ -2929,55 +2909,11 @@ void SongPlayer::addAudio (engine::Plan::Strip& strip, const TrackValue& trackSt
     if (! changedClips)
         trustedForPlan.emplace_back (strip.id, trackState); // made from what was known of its files, not asked again
 
-    if (made.whole)
-        audio[strip.id] = std::move (made);
-    else
-        audio.erase (strip.id);
-}
-
-void SongPlayer::checkAudio (const TrackAudio& kept, const TrackValue& trackState, std::optional<ClipTempo>& tempo)
-{
-    // What makeAudio() would make of the track now, without making anything: the same clips, each the same file (as this
-    // player knows it now: a file that changed under the same name, once it asked, makes the track's audio again), the same
-    // place in it and the same region, as the plan before placed them. A difference is a change of the song's that its
-    // player didn't hear of, or a file it found changed and didn't make the track's audio again for.
-    auto same = true;
-    size_t index = 0;
-
-    for (const auto& clip : getClipValues (song, trackState.id))
-    {
-        if (! clip.isAudio() || clip.muted)
-            continue;
-
-        if (! tempo.has_value())
-            tempo.emplace (song);
-
-        const auto played = getPlayedClip (song, clip, *tempo);
-        const auto known = fileKeys.find (played.file.getFullPathName());
-        const auto file = known != fileKeys.end() ? files.find (known->second) : files.end();
-        const auto state = regions.find ((std::int64_t) clip.id.getRaw());
-
-        if (index >= kept.regions.size() || file == files.end() || state == regions.end())
-        {
-            same = false;
-            break;
-        }
-
-        const auto& region = kept.regions[index++];
-        auto placed = region;
-        placeRegion (placed, clip, played);
-        same = same && region.file == file->second && region.state == state->second && state->second->playsAt (*file->second, preparedRate)
-               && region.start == placed.start && region.length == placed.length && juce::exactlyEqual (region.fileStart, placed.fileStart)
-               && juce::exactlyEqual (region.gain, placed.gain) && region.fadeIn == placed.fadeIn && region.fadeOut == placed.fadeOut
-               && region.fadeInCurve.shape == placed.fadeInCurve.shape
-               && juce::exactlyEqual (region.fadeInCurve.bend, placed.fadeInCurve.bend)
-               && region.fadeOutCurve.shape == placed.fadeOutCurve.shape
-               && juce::exactlyEqual (region.fadeOutCurve.bend, placed.fadeOutCurve.bend);
-    }
-
-    same = same && index == kept.regions.size();
-    jassert (same);
-    juce::ignoreUnused (same);
+    // Kept with what it was placed from, also where it isn't whole (which the next plan makes again in any case), so that
+    // the next plan knows whether its clips changed.
+    made.from = readAudioFrom (trackState.id);
+    made.tempo = getTempoMapValue (song);
+    audio[strip.id] = std::move (made);
 }
 
 std::vector<int> SongPlayer::getHeardInput (const TrackValue& trackState) const

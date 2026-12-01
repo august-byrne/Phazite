@@ -152,9 +152,8 @@ UndoCheck::~UndoCheck() = default;
 
 void UndoCheck::compilePlan()
 {
-    // As a render compiles it: while checking is on (tests/TestMain.cpp), what the plan keeps from the plan before is
-    // compared with the song (a stale part is a JUCE assertion, which fails the test); and the whole plan with a fresh
-    // player's whole compile of the song as it is now.
+    // As a render compiles it, keeping what didn't change from the plan before; compared with a fresh player's whole compile
+    // of the song as it is now.
     const auto plan = player->compile (44100.0, 512, std::nullopt);
     const auto whole = SongPlayer (song).compile (44100.0, 512, std::nullopt);
 

@@ -2,11 +2,14 @@
 // The model's fuzzer: songs of a project made by long runs of random edits (RandomEdits.h: every kind the model has, the
 // edits of notes, controllers' values and clips of alias groups among them), each one undo step, a share of them in a
 // gesture committed or rolled back, with undos and redos among them; checked as they go. After every operation the song
-// holds together (SongCheck.h, with the alias rule) and the operation made one undo step at most; and every so many
-// operations: what the views were told covers what changed (ProjectContext::Listener::songChanged(): a clip whose notes
-// changed was in a group of changed clips), a plan compiled from what changed plays as a whole compile does while the
-// player's checks are on (PlanCheck.h), every step since the project opened undoes and redoes exactly (UndoCheck.h's walk),
-// and the project saved and opened again is the same song, whole and as an undo step keeps it, and goes on from there.
+// holds together (SongCheck.h, with the alias rule), the operation made one undo step at most, and the plan of a player
+// that keeps from plan to plan what didn't change plays as a fresh player's whole compile does (PlanCheck.h); and every so
+// many operations: what the views were told covers what changed (ProjectContext::Listener::songChanged(): a clip whose notes
+// changed was in a group of changed clips), every step since the project opened undoes and redoes exactly (UndoCheck.h's
+// walk), the song made like the one the last interval left (as a version applied, a merge), that undone and done again,
+// made the same as it outside its history (a branch switched to) and put back as a state of it (a version open put back),
+// the kept player's plan checked after each, and the project saved and opened again is the same song, whole and as an
+// undo step keeps it, and goes on from there.
 // Each failure says the song's seed and the operation's number, which make it again.
 #include "PlanCheck.h"
 #include "RandomEdits.h"
@@ -20,9 +23,11 @@
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongState.h"
 #include "model/commands/internal/Undo.h"
 #include "model/playback/internal/SongPlayer.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/versions/internal/ApplySong.h"
 
 #include <chrono>
 #include <map>
@@ -98,9 +103,10 @@ void checkEditedSong (const phazite::Song& song)
 // One song's run: its operations, each from the seed, checked as they go.
 struct Run
 {
-    explicit Run (juce::int64 s, double far = 0.0)
+    explicit Run (juce::int64 s, double far = 0.0, bool alone = false)
         : seed (s),
           farOut (far),
+          oneAreaAlone (alone),
           random (s)
     {
         startSegment();
@@ -115,13 +121,26 @@ struct Run
         auto& now = getSong();
         edits = std::make_unique<RandomEdits> (now, seed * 1000 + segment, song.getSoundsFolder());
         edits->farOut = farOut;
+        edits->editsOneAreaAlone = oneAreaAlone;
         undoCheck = std::make_unique<UndoCheck> (now);
         player = std::make_unique<phazite::SongPlayer> (now);
         player->compile (44100.0, 512, std::nullopt);
         phazite::test::dispatchPendingMessages();
         told.forget();
         notes = describeAllNotes (now);
+        earlier = phazite::test::copyWholeSong (now);
         ++segment;
+    }
+
+    // The plan of the player that keeps what didn't change from plan to plan, compiled after what was just done, against a
+    // fresh player's whole compile of the song as it is now: the two play alike (PlanCheck.h).
+    void checkPlan (const char* after)
+    {
+        auto& now = getSong();
+        const auto plan = player->compile (44100.0, 512, std::nullopt);
+        const auto whole = phazite::SongPlayer (now).compile (44100.0, 512, std::nullopt);
+        const auto differences = describePlanDifferences (*plan, *whole);
+        CHECK_MESSAGE (differences.isEmpty(), "after " << after << ": " << differences.joinIntoString ("\n").toStdString());
     }
 
     int getDepth() const { return getSong().getHistory().getUndoNames().size(); }
@@ -184,6 +203,7 @@ struct Run
         phazite::renderMissingClipAudio (now);
         phazite::test::dispatchPendingMessages();
         checkEditedSong (now);
+        checkPlan ("the operation");
 
         if ((number + 1) % operationsBetweenChecks == 0)
             checkAtInterval();
@@ -216,15 +236,36 @@ struct Run
             CHECK_MESSAGE (told.mayInclude (clip), "clip " << clip.getRaw() << " changed, and the views weren't told it did");
         }
 
-        // A plan from what changed since the last, as a whole compile, with the player's checks on.
-        REQUIRE (phazite::SongPlayer::isChecking());
-        const auto plan = player->compile (44100.0, 512, std::nullopt);
-        const auto wholePlan = phazite::SongPlayer (now).compile (44100.0, 512, std::nullopt);
-        const auto differences = describePlanDifferences (*plan, *wholePlan);
-        CHECK_MESSAGE (differences.isEmpty(), differences.joinIntoString ("\n").toStdString());
-
         // Every step since the project opened, back and forth.
         undoCheck->walkBackAndForth();
+        checkPlan ("the walk back and forth");
+
+        // The whole song made like the one of the last interval, as a merge or a version applied makes it, in a step; that
+        // step undone and the song put back whole as a state of it taken before (as a version open is put back); the step
+        // done again; and the song made the same as that one outside its history, as a switch to another branch makes it:
+        // the player that keeps parts follows each.
+        const auto state = phazite::getSongState (now);
+        const auto depth = getDepth();
+
+        {
+            const phazite::UndoStep step (now, "Apply Version");
+            phazite::makeSongLike (now, earlier);
+        }
+
+        checkPlan ("a version applied");
+
+        if (getDepth() > depth) // a step made: the song differed from the earlier one
+        {
+            phazite::undo (now);
+            checkPlan ("a version applied, undone");
+            phazite::makeSongAsCopied (now, state);
+            checkPlan ("the song put back as it was");
+            phazite::redo (now);
+            checkPlan ("a version applied, done again");
+        }
+        phazite::makeSongTheSame (now, earlier);
+        checkPlan ("another branch switched to");
+        earlier = phazite::test::copyWholeSong (now);
 
         // Saved and opened again: the same song.
         const auto asOpened = copyAsOpened (now);
@@ -244,7 +285,8 @@ struct Run
     }
 
     const juce::int64 seed;
-    const double farOut; // where the edits draw their beats from (RandomEdits.h)
+    const double farOut;     // where the edits draw their beats from (RandomEdits.h)
+    const bool oneAreaAlone; // whether the edits that change one area of the song's values alone are drawn too
     juce::Random random;
     TestSong song;
     Told told { song.context };
@@ -252,6 +294,7 @@ struct Run
     std::unique_ptr<UndoCheck> undoCheck;
     std::unique_ptr<phazite::SongPlayer> player;
     std::map<phazite::ClipID, juce::String> notes;
+    juce::ValueTree earlier; // the song whole as the last interval left it, which the next makes the song like
     int segment = 0;
 };
 } // namespace
@@ -294,5 +337,26 @@ TEST_CASE ("The model's fuzzer far out: edits made around the last beat a song h
     }
 
     INFO ("seed " << seed << " far out, at the end");
+    run.undoCheck->walkBackAndForth();
+}
+
+TEST_CASE ("The model's fuzzer one area at a time: a plan kept from what an edit of one area of the song's values alone changed plays "
+           "as a whole compile does")
+{
+    // The edits that change one area alone among the others (RandomEdits::editsOneAreaAlone: a send's level, a macro, a
+    // modulator's parameter, a device's value, a chain's mute, a track's mute, an automation point, a section, a tempo, a
+    // chord, a note, a clip's mute, a track's name...): what a player keeps of the plan before is kept with the values it was
+    // compiled from (model/playback/internal/SongPlayer.h), so that an edit of an area a part reads makes the part again
+    // however little else it changes, which the plan after each operation shows.
+    constexpr juce::int64 seed = 20261201;
+    Run run (seed, 0.0, true);
+
+    for (int number = 0; number < operationsPerSong; ++number)
+    {
+        INFO ("seed " << seed << " one area at a time, operation " << number);
+        run.operate (number);
+    }
+
+    INFO ("seed " << seed << " one area at a time, at the end");
     run.undoCheck->walkBackAndForth();
 }

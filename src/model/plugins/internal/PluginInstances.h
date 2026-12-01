@@ -31,6 +31,7 @@
 
 #include <juce_events/juce_events.h>
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -117,6 +118,11 @@ public:
     bool reload (DeviceID, Reloaded then);
     int getGeneration (DeviceID) const; // one more at each reload
 
+    // Which instance a device's plug-in has, as a number: a new one, never given before by any of these, each time its
+    // instance is set (opened, opened in the background, reloaded in a new helper, or taken away as it opens anew); 0 for a
+    // device it holds nothing of. What plays it keys what it reads of the instance (its parameters' steps) by it.
+    std::uint64_t getSerial (DeviceID) const;
+
     // Whether the last reload of a crashed one opened it from the state the song holds, rather than its own last: it crashed
     // again soon after a reload from its own (within so many milliseconds: five seconds; shorter or longer in a test), so
     // that its own may be what it crashes for; the next reload tries its own again.
@@ -171,6 +177,7 @@ private:
         bool wasKnown = false;             // whether scanning had found it as it was opened
         juce::String error;                // why it didn't load
         int generation = 0;
+        std::uint64_t serial = 0;                  // getSerial(): renewed by takeSerial() wherever instance is set
         std::shared_ptr<Opening> opening;          // while it loads
         std::optional<double> reloadedTime;        // as it was last reloaded after a crash (juce::Time::getMillisecondCounterHiRes())
         bool reloadedFromSong = false;             // that reload opened it from the song's state, not its own (reload())
@@ -188,7 +195,8 @@ private:
     std::vector<std::function<void (bool)>> waitingForStates;
     std::vector<std::function<void()>> waitingForLoads;
 
-    void callWaiting (bool allIn); // what waits for the states, each once
+    void callWaiting (bool allIn);   // what waits for the states, each once
+    static void takeSerial (Entry&); // a serial never given before, as its instance is set
 
     Entry* open (DeviceID, const PluginIdentity&, bool inBackground, Reloaded then = {});
     void startOpening (Entry&, std::shared_ptr<Opening>, const PluginHost::Reopening&);
@@ -253,6 +261,7 @@ private:
 // loaded); and its reload (PluginInstances::reload(), in the background: the engine is given the song again once it is
 // in).
 SandboxedInstance* findPluginInstance (const Song&, DeviceID);
+std::uint64_t getPluginSerial (const Song&, DeviceID); // PluginInstances::getSerial(), 0 without a session
 bool hasCrashed (const Song&, DeviceID);
 bool reloadPlugin (Song&, DeviceID, PluginInstances::Reloaded then);
 

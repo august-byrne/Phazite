@@ -10,6 +10,7 @@
 #include "sandbox/core/Vst3State.h"
 
 #include <algorithm>
+#include <atomic>
 #include <set>
 
 namespace phazite
@@ -195,6 +196,7 @@ PluginInstances::Entry* PluginInstances::open (DeviceID id, const PluginIdentity
 {
     auto& entry = entries[id];
     entry.instance = nullptr;
+    takeSerial (entry);
     entry.opening = nullptr;
     entry.error = {};
     const auto known = findKnownPlugin (host, toDescription (plugin));
@@ -242,6 +244,7 @@ PluginInstances::Entry* PluginInstances::open (DeviceID id, const PluginIdentity
 
     setUp (*made, id, stored, program);
     entry.instance = std::move (made);
+    takeSerial (entry);
     listen (id, *entry.instance);
     tellReloaded (then, true, {});
     return &entry;
@@ -318,6 +321,7 @@ void PluginInstances::finishOpening (DeviceID id, Entry& entry)
     setUp (*made, id, opening->opened.state, opening->program);
     made->joinLate(); // the engine played silence in its place: its sound fades in
     entry.instance = std::move (made);
+    takeSerial (entry);
     listen (id, *entry.instance);
 
     if (then != nullptr)
@@ -344,6 +348,7 @@ void PluginInstances::finishReloading (DeviceID id, Entry& entry)
         return;
     }
 
+    takeSerial (entry); // another remote: what it said of itself as it opened is said anew
     entry.reloadedFromSong = opening->fromSong;
     entry.ownState = opening->own;
     entry.songStateTried = opening->fromSong ? opening->tried : juce::MemoryBlock();
@@ -771,6 +776,20 @@ int PluginInstances::getGeneration (DeviceID id) const
     return found != entries.end() ? found->second.generation : 0;
 }
 
+std::uint64_t PluginInstances::getSerial (DeviceID id) const
+{
+    const auto found = entries.find (id);
+    return found != entries.end() ? found->second.serial : 0;
+}
+
+void PluginInstances::takeSerial (Entry& entry)
+{
+    // One count for every song's instances, so that no entry, made anew after one went, has another's; atomic, as a render
+    // without a session opens its instances on its own thread.
+    static std::atomic<std::uint64_t> next { 0 };
+    entry.serial = ++next;
+}
+
 void PluginInstances::store (DeviceID id)
 {
     store (std::vector { id });
@@ -1103,6 +1122,12 @@ SandboxedInstance* findPluginInstance (const Song& song, DeviceID id)
 {
     auto* session = findSession (song);
     return session != nullptr ? session->getPlugins().find (id).get() : nullptr;
+}
+
+std::uint64_t getPluginSerial (const Song& song, DeviceID id)
+{
+    auto* session = findSession (song);
+    return session != nullptr ? session->getPlugins().getSerial (id) : 0;
 }
 
 bool hasCrashed (const Song& song, DeviceID id)

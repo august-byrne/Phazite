@@ -7,12 +7,20 @@
 // own. Message thread.
 #pragma once
 
+#include "devices/core/DeviceInfo.h"
 #include "engine/audio/FileReader.h"
 #include "engine/core/Plan.h"
+#include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/internal/ClipNotesValue.h"
+#include "model/base/internal/ClipsValue.h"
+#include "model/base/internal/CurveValues.h"
+#include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/SendsValue.h"
 #include "model/base/internal/SongValues.h"
+#include "model/base/internal/TempoMapValue.h"
 #include "model/base/internal/TracksValue.h"
 #include "model/devices/ParameterRef.h"
 
@@ -171,29 +179,28 @@ public:
     void setComparison (std::optional<Comparison>);
     engine::ComparisonState* getComparisonState() const noexcept { return comparisonState.get(); }
 
-    // What a plan keeps from the plan before, unless the song changed there since (known bugs 124 and 145: every edit read
-    // the whole song again, its devices' values above all): each track's notes and audio clips, and the values set by hand
-    // of each of Phazite's own devices on a channel whose own elements didn't change. While checking is on (as the tests run
-    // it: tests/TestMain.cpp), each kept part is compared with what reading the song again gives, and a difference is a JUCE
-    // assertion, which fails the test it fires in: every part in a small song, a share of them in a big one. Off unless set;
-    // any thread.
-    static void setChecking (bool) noexcept;
-    static bool isChecking() noexcept;
-
+    // What a plan keeps from the plan before (known bugs 124 and 145: every edit read the whole song again, its devices'
+    // values above all): each track's notes and audio clips, each curve, and the values set by hand of each of Phazite's own
+    // devices, each kept with the values of the song it was compiled from, while what it would read now is the same
+    // (KeptNotes, TrackAudio, CurveFrom and deviceFrom, below). The tests compare a plan of a player that keeps parts with a
+    // fresh player's whole compile after random edits, undos, redos and songs applied (tests/PlanCheck.h: ModelFuzzTests.cpp,
+    // RandomSongTests.cpp, UndoCheck.h).
+    //
     // How many of Phazite's own devices had their values read from the song for a plan, how many automation curves were read,
-    // and how many times the disk was asked about an audio file, by every player since the program started (the gates run
-    // without checking): for the speed gates (tests/PerformanceGateTests.cpp), which count what an edit's plan reads.
+    // and how many times the disk was asked about an audio file, by every player since the program started: for the speed
+    // gates (tests/PerformanceGateTests.cpp), which count what an edit's plan reads.
     static std::uint64_t countDevicesRead() noexcept;
     static std::uint64_t countCurvesRead() noexcept;
     static std::uint64_t countFilesAsked() noexcept;
 
+    // How many times a curve's travel was worked out for a plan (getControlTravel()), and how many clips were looked at to
+    // know whether a track's notes or audio are kept, by every player since the program started: for the speed gates.
+    static std::uint64_t countTravelsWorkedOut() noexcept;
+    static std::uint64_t countClipsLooked() noexcept;
+
     // How many times a device's node had its sounds loaded (all of them, or those that changed), by every player since the
     // program started: for the tests that count a sound's loads.
     static std::uint64_t countSoundLoads() noexcept;
-
-    // Whether the checks look at a part (by its place among those a plan keeps) of a plan (by its number), checking one part
-    // in every so many: any `every` plans in a row look at each part once. For the tests of the choice.
-    static bool isCheckedPart (std::uint64_t part, std::uint64_t plan, std::uint64_t every) noexcept;
 
 private:
     Song& song;
@@ -273,101 +280,143 @@ private:
     engine::FileReader* reader = nullptr;
     const std::atomic<std::uint64_t>* blocks = nullptr;
 
-    // The song's automation, each curve by its device's ID and its parameter's (those without points apart), read again
-    // only once something of it changed (or every one, after a change of the curves themselves), or while the song hasn't
-    // its parameter, whose control's travel it plays along.
+    // The song's automation, each curve by its device's ID and its parameter's (those with points), as the plans play it
+    // along its parameter's control's travel (getControlTravel(); one of a parameter the song hasn't from 0 to 1). Each curve
+    // of the song is kept with what it was made of (curvesFrom): its points, compared by identity (comparing them by value
+    // walks them, as making the curve again does), and its travel, worked out again only where what decides it
+    // (CurveOwner) differs; the curve made again where its points or its travel differ from the song's now.
     using CurveKey = std::pair<std::uint64_t, juce::String>;
     std::map<CurveKey, std::shared_ptr<const engine::Curve>> curves;
-    std::set<CurveKey> emptyCurves, curvesWithoutTravel;
     std::map<std::uint64_t, std::int64_t> faders; // each fader's track, by the fader's ID (the master's under 0)
+
+    // What decides a parameter's travel (getControlTravel()), by the item its device's ID names (the song gives each item an
+    // ID of its own: Song::makeID()): a device's form and type (its description's parameters'), and a plug-in's instance as
+    // the song's session plays it (PluginInstances::getSerial(): the steps it said it has as it opened); a modulator's kind
+    // (none for a macro); or, for an ID neither names, whether it is a send's and which fader it is (a track's, a VCA, the
+    // master's, or none), whose travels are the same for every one of a kind (a fader's volume, a VCA's and a send's level
+    // from 0 to 1 as positions, a pan from -1 to 1: describeParameter()). Compared, it is a filter that is cheap to gather:
+    // where it is the same, the travel is.
+    struct CurveOwner
+    {
+        enum class Kind : std::uint8_t
+        {
+            device,
+            modulator,
+            other
+        };
+
+        enum class Fader : std::uint8_t
+        {
+            none,
+            track,
+            vca,
+            master,
+            masterVCA
+        };
+
+        Kind kind = Kind::other;
+        DeviceValue::Form form = DeviceValue::Form::own;
+        juce::String type {};
+        std::uint64_t instance = 0;
+        std::optional<devices::ModulatorKind> modulator {};
+        Fader fader = Fader::none;
+        bool send = false;
+
+        bool isSameAs (const CurveOwner&) const noexcept;
+    };
+
+    // Which fader each fader's or VCA's ID is, by the ID, read in one walk of the song's tracks where they aren't the value
+    // they were read from last (fadersOf), for the curves' owners: so a change of the tracks walks them once, not once a curve.
+    std::vector<std::pair<std::uint64_t, CurveOwner::Fader>> faderKinds; // in the IDs' order, its room kept from read to read
+    SongTracks fadersOf;
+    bool fadersRead = false;
+    void readFaderKinds();
+
+    struct CurveFrom
+    {
+        CurveValue points {};
+        CurveOwner owner {};
+        std::optional<devices::Travel> travel {};
+    };
+
+    std::map<CurveKey, CurveFrom> curvesFrom;
+    CurveOwner findCurveOwner (const ParameterRef&) const;
     void readCurves();
     std::shared_ptr<const engine::Curve> findCurve (std::uint64_t device, const juce::String& parameter) const;
     void addFaderAutomation (engine::Plan::Strip&, const TrackValue& channelState, bool isMaster);
 
-    // What changed in the song since the plan compiled last, as the player hears it (it listens to the song itself, so that
-    // every player's plans follow it): the tracks whose clips changed (their notes and audio), the channels (by their
-    // tracks' IDs, the master's 0) whose devices' values may have changed, the curves whose points changed, and whether
-    // the tempo did; or all of a kind. Taken whole as a compile starts (compiling), so that a change heard meanwhile is
-    // the next plan's.
+    // The devices whose sounds changed (SOUNDS) since the plan compiled last, as the player hears it (it listens to the song
+    // itself, so that every player's plans follow it), which a node read again loads again: sounds that came whole or
+    // otherwise changed under it (an undo, a song applied); those set by hand (a property of SOUNDS itself); and of those,
+    // the ones its session has loaded at once (takeDevice()), which aren't loaded again. Two kinds apart, and what was
+    // loaded, so that the order the song's listeners hear a change in (the player's own, the session's) doesn't matter.
+    // Taken whole as a compile starts (compiling), so that a change heard meanwhile is the next plan's.
     struct Changes
     {
-        std::set<std::int64_t> notes, channels;
-        std::vector<ClipID> noteClips; // the clips whose notes changed (SongValues.h), their tracks found as a compile starts
-        // The devices whose sounds changed (SOUNDS), which a kept node loads again: sounds that came whole or otherwise
-        // changed under it (an undo, a song applied); those set by hand (a property of SOUNDS itself); and of those, the ones
-        // its session has loaded at once (takeValue()), which aren't loaded again. Two kinds apart, and what was loaded, so
-        // that the order the song's listeners hear a change in (the player's own, the session's) doesn't matter.
         std::set<std::int64_t> sounds, soundsSet, soundsTaken;
-        std::set<CurveKey> curves;
-        bool allNotes = false, allChannels = false, tempo = false;
-
-        bool hasNotes (std::int64_t track) const { return allNotes || notes.contains (track); }
-        bool hasChannel (std::int64_t channel) const { return allChannels || channels.contains (channel); }
-        bool hasCurve (const CurveKey& key) const { return curves.contains (key); }
     };
 
     Changes changes, compiling;
 
-    // Each track's notes and audio clips as the plans play them, by its ID, compiled again only once something in its clips
-    // changed: in a big song a change is in one track, and its notes are many.
-    std::map<std::int64_t, std::shared_ptr<const engine::NoteSequence>> notes;
+    // Each track's notes as the plans play them, by its ID, kept with what they were compiled from: each of the track's MIDI
+    // clips, in its order, by its ID, with what of it the notes read (where it is, how far into its notes it starts, its
+    // mute) and its notes and controllers' values, compared by identity (comparing them by value walks them, as compiling
+    // them again does). In a big song a change is in one track, and its notes are many.
+    struct NotesClip
+    {
+        ClipID id;
+        BeatPosition start;
+        BeatDuration length, offset;
+        bool muted = false;
+        ClipNotes notes;
+    };
+
+    struct KeptNotes
+    {
+        std::shared_ptr<const engine::NoteSequence> sequence;
+        std::vector<NotesClip> from;
+    };
+
+    std::map<std::int64_t, KeptNotes> notes;
     std::set<std::int64_t> usedNotes;
     std::shared_ptr<const engine::NoteSequence> getNotes (const TrackValue& trackState);
-    void clipNotesChanged (const std::vector<ClipID>&) override;
-    void clipsChanged (const std::vector<SongValues::ClipChange>&, const std::vector<TrackID>& reordered) override;
-    void tempoMapChanged() override { changes.tempo = true; } // every track's audio, which plays in seconds
+    std::vector<NotesClip> readNotesFrom (TrackID) const;
+    bool holdsNotesFrom (TrackID, const std::vector<NotesClip>&) const; // clip by clip, in place
 
-    // The chord lane (SongValues.h: chordLaneChanged()): nothing, as nothing a plan holds reads chords or keys. Nor the MIDI
-    // links (midiLinksChanged()), which no plan holds (the session gives the MIDI tap them: PlaybackSession.h).
+    // The clips' and the notes' areas as this compile reads them; and the tracks (by their IDs) where they differ from those
+    // the last compile read, found as the compile starts by immer's difference of the two (findTracksChanged()), which costs
+    // what changed: the tracks where a clip came, went or changed, or whose clips came in another order (clipsChangedOn), and
+    // those of the clips whose notes changed (notesChangedOn). Every kept part was compiled, or kept, from the last compile's
+    // areas, so a track in neither keeps its notes and its audio clips unlooked at; one in either is compared clip by clip.
+    SongClips clipsRead;
+    NotesByClip notesRead;
+    std::set<std::int64_t> clipsChangedOn, notesChangedOn;
+    void findTracksChanged();
 
-    // The sections (SongValues.h: sectionsChanged()): nothing, as nothing a plan holds reads them.
+    // Nothing else of what the song's values tell marks anything for a plan: what a plan keeps is kept with the values it
+    // was compiled from, which the next compile compares with the song's (above, and TrackAudio, deviceFrom below). The chord
+    // lane, the MIDI links and the sections nothing a plan holds reads (the session gives the MIDI tap the links:
+    // PlaybackSession.h); of the song's own, the loop and the metronome, the next compile reads (compile(): getLoop(),
+    // isMetronomeOn()), which the playback session makes for a change of either (PlaybackSession.h).
 
-    // The song's own (SongValues.h: songOwnChanged(), songStandingChanged(), songOutsideChanged()): nothing. What a plan holds
-    // of it, the loop and the metronome, the next compile reads (compile(): getLoop(), isMetronomeOn()), which the playback
-    // session makes for a change of either (PlaybackSession.h); nothing that plays reads the rest.
-
-    // The curves that changed (SongValues.h), each read again by the next compile.
-    void curvesChanged (const std::vector<ParameterRef>&) override;
-
-    // The modulators and macros that changed (SongValues.h):
-    // the channels they were on and are on, and those whose modulators came in
-    // another order, their devices read again by the next compile (as a change under one of its modulators marked its
-    // channel), whatever part changed, a value the session takes at once (takeModulator()) too.
-    void modulationChanged (const std::vector<SongValues::ModulationChange>&, const std::vector<ModulatorPlace>& reordered) override;
-
-    // The sends that changed (SongValues.h): the channels a send was added to, taken out of or
-    // came to and from, and those whose sends came in another order, their devices read again by the next compile (as a
-    // send added to or taken out of its track marks the track's channel); a send's route or level marks nothing (every plan
-    // reads every track's sends: getChannels()), and the session plays a level at once (takeSendLevel()). And the song's sends
-    // as they are now kept (heldSends): the area's value the teller hands the listener.
+    // The sends that changed (SongValues.h): the song's sends as they are now kept (heldSends), the area's value the teller
+    // hands the listener; a level the session plays at once (takeSendLevel()).
     void sendsChanged (const std::vector<SongValues::SendChange>&, const std::vector<TrackID>& reordered, const SongSends& now) override;
 
-    // The devices, containers and chains that changed (SongValues.h):
-    // the channels each was on and is on (the master's under 0), and those whose devices came in
-    // another order, their devices read again by the next compile, whatever part changed, a value the session takes at once
-    // (takeDevice()) too, as a change at or under a device marked its channel; the sounds of each device that came (made:
-    // Changes::sounds), and of each whose sounds were set in place, its first and its last among them (soundsSet). And what
-    // decides what is heard brought up to date (heldDevices).
+    // The devices, containers and chains that changed (SongValues.h): the sounds of each device that came (made:
+    // Changes::sounds), and of each whose sounds were set in place, its first and its last among them (soundsSet); and what
+    // decides what is heard brought up to date (heldDevices). A value the session takes at once (takeDevice()).
     void devicesChanged (const std::vector<SongValues::DeviceChange>&, const std::vector<DevicePlace>& reordered,
                          const SongDevices& now) override;
 
-    // What the devices' store changed (SongValues.h): the channel of a plug-in whose first
-    // value set by hand came or whose last went, and of a chain muted or soloed, its devices read again by the next compile
-    // (as a VALUE added or taken out, a CHAIN's switch, marked its channel); a plug-in's state, program, format ID and version
-    // nothing, nor a value set by hand in place (the plug-in keeps it). The store as it is now kept (heldStore), which a
-    // chain's mute and solo are read from.
+    // What the devices' store changed (SongValues.h): the store as it is now kept (heldStore), which a chain's mute and solo
+    // are read from.
     void deviceStoreChanged (const std::vector<SongValues::DeviceStoreChange>&, const DeviceStore& now) override;
 
-    // The tracks that changed (SongValues.h):
-    // a track added or taken out (made, or come to another folder), its notes and audio and its channel read again by the next
-    // compile, and the channel of the folder it was in and is in, as a TRACK added to its parent or taken out of it marked
-    // them; the master's element put in or taken out, its channel; the folders whose tracks came in another order, their
-    // channels. Any other part of one marks nothing (design J.8: a rename, a colour, a key, a bus switch, a volume read no
-    // channel's devices again; routing is worked out whole by every compile), a volume or a pan the session plays at once
-    // (takeTracks()). And the song's tracks as they are now kept (heldTracks). The tracks' switches (trackSwitchesChanged()):
-    // nothing marked, as a TRACK's switch marked nothing; kept (heldTracks), mute and solo played at once by the session
-    // (takeTrackSwitches()), a frozen switch and an automation mode in its next plan. Nor the view (tracksViewChanged()),
-    // which plays nothing.
+    // The tracks that changed (SongValues.h): the song's tracks as they are now kept (heldTracks), a volume or a pan the
+    // session plays at once (takeTracks()). The tracks' switches (trackSwitchesChanged()): kept (heldTracks), mute and solo
+    // played at once by the session (takeTrackSwitches()), a frozen switch and an automation mode in its next plan. Nor the
+    // view (tracksViewChanged()), which plays nothing.
     void tracksChanged (const std::vector<TrackChange>&, const std::vector<TrackID>& reordered, const SongTracks& now) override;
     void trackSwitchesChanged (const std::vector<TrackSwitchChange>&, const TrackSwitches& now) override;
 
@@ -414,17 +463,16 @@ private:
     DeviceStore heldStore;
     std::map<std::int64_t, std::vector<std::int64_t>> containerChains;
 
-    // Whether a part kept from the plan before is checked against the song now (setChecking()): all of them while the
-    // player plays few devices, a share otherwise, one part in every so many, its phase moving on with each plan.
-    std::uint64_t plansCompiled = 0, checkedParts = 0, checkEvery = 1;
-    bool shouldCheck();
-
     // A track's audio clips as its strip plays them, kept from plan to plan (above): their regions, each region's clip (by
     // its ID), file (by its key in files) and the file itself; the source of each that plays a render, with its key as the
     // render was named for it (getRenderFile()); and whether every clip's file was there (one that isn't, a render not made
-    // yet, is looked for again by the next plan). Made again for every track once the tempo, the rate, the song's folders or
-    // what reads the files changes, and for a track one of whose files or sources changed on the disk (isOnDiskAsKept()). A
-    // frozen track's file isn't kept (it is written again in its place as the track is frozen again).
+    // yet, is looked for again by the next plan). Kept with what it was placed from: the track's audio clips, in its order,
+    // as the clips' area holds them (compared by value, as immer's values compare: by identity first, then what differs),
+    // and the song's tempo map, along which they play in seconds (by value: a few entries). Made again where those differ
+    // from the song's now (compared only on a track findTracksChanged() names; the disk asked about its files again where
+    // its clips differ, or it had none kept: makeAudio()), for every track once the rate, the song's folders or what reads the
+    // files changes, and for a track one of whose files or sources changed on the disk (isOnDiskAsKept()). A frozen track's
+    // file isn't kept (it is written again in its place as the track is frozen again).
     struct TrackAudio
     {
         std::vector<engine::AudioRegion> regions;
@@ -433,6 +481,8 @@ private:
         std::vector<juce::File> played;
         std::vector<std::pair<juce::File, juce::String>> sources;
         bool whole = true;
+        std::vector<ClipValue> from;
+        TempoMapValue tempo;
     };
 
     std::map<std::int64_t, TrackAudio> audio;
@@ -452,9 +502,12 @@ private:
     std::shared_ptr<engine::AudioFile> getAudioFile (const juce::File&, bool askAgain, juce::String* key = nullptr);
     engine::AudioRegion makeRegion (std::int64_t id, std::shared_ptr<engine::AudioFile>);
     void placeRegion (engine::AudioRegion&, const ClipValue&, const PlayedClip&) const;
+    template <typename Each>
+    void forEachAudioClip (TrackID, Each&&) const;
+    std::vector<ClipValue> readAudioFrom (TrackID) const;
+    bool holdsAudioFrom (TrackID, const std::vector<ClipValue>&) const;
     TrackAudio makeAudio (const TrackValue& trackState, std::optional<ClipTempo>&, bool askAgain); // the tempo read once
     void addAudio (engine::Plan::Strip&, const TrackValue& trackState, std::optional<ClipTempo>&);
-    void checkAudio (const TrackAudio& kept, const TrackValue& trackState, std::optional<ClipTempo>&);
     bool addFrozenFile (engine::Plan::Strip&, const TrackValue& trackState);
 
     // The comparison, and what plays it from plan to plan: made anew for another rate or block size, still hearing what it
@@ -469,15 +522,19 @@ private:
     std::vector<int> getHeardInput (const TrackValue& trackState) const;
 
     std::shared_ptr<engine::StripState> getStrip (std::int64_t id);
-    // What plays a device, its values set by hand read again from the song if its channel changed (Changes::channels).
-    std::shared_ptr<engine::DeviceNode> getDevice (const DeviceValue& device, bool channelChanged);
+
+    // What plays a device. One of Phazite's own is kept with the device's value its node's values set by hand, switch and
+    // sounds were set from (deviceFrom, by its ID), compared by value (DeviceValue's ==: its maps by identity first, then
+    // node by node, the entries where they differ alone); read again from the song where it differs, or where something
+    // else set its node meanwhile (takeDevice(), which forgets what the node was set from).
+    std::map<std::int64_t, DeviceValue> deviceFrom;
+    std::shared_ptr<engine::DeviceNode> getDevice (const DeviceValue& device);
     std::shared_ptr<engine::DeviceNode> getPluginDevice (const DeviceValue& device);
     static int findParameter (const engine::DeviceNode&, const juce::String& id); // its index, or -1
 
     // A device's values set by hand, in its description's order, as the song holds them (DevicesValue.h: each by its index in
     // its values' map, the parameter's default for none).
     std::vector<float> readValues (const devices::DeviceInfo&, const DeviceValue& device);
-    void checkValues (const engine::DeviceNode&, const DeviceValue& device); // kept ones, while checking
 
     // A plug-in in a helper: the parameters whose values the engine sends it with each block, which the plan's automation
     // (but while written by hand) and modulation move.

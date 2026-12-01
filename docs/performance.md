@@ -1309,13 +1309,16 @@ which is the same on any machine (`tests/PerformanceCounts.h`):
   by hand, a mute, a selection, the playhead moved or a save gives it none (`PlanCounter`);
 - a new plan keeps what didn't change: a note added on one track compiles that track's notes again and no other's,
   and every device sounds on;
-- an edit's plan reads the values of the devices on the channel it changed and no others, the automation curve it
-  changed and no others (none for a note, a clip moved or the tempo), and asks the disk about the files of the track
-  whose clips it changed, each once (none for the tempo), and about every file the song plays, each once, only once a
-  second has passed since it last did (known bug 198); view state (a grid, a lane shown, a device's window moved)
-  gives no plan; a track's height, a mute, a device's window moved or a plug-in's state stored (as every save stores
-  it) leave the next note's plan reading no device's values; and an export of stems compiles its first stem alone
-  before it starts (`countDevicesRead()`, `countCurvesRead()`, `countFilesAsked()`; known bugs 124, 125 and 145);
+- an edit's plan reads the values of the devices whose values it changed (a device added, one; the knob turned, that
+  device) and no others, the automation curve it changed and no others (none for a note, a clip moved or the tempo),
+  works out no curve's travel for a track renamed, looks at the clips of the track it changed alone (a note added on
+  one of 24 tracks of 8 clips, that track's), and asks the disk about the files of the track whose clips it changed,
+  each once (none for the tempo), and about every file the song plays, each once, only once a second has passed since
+  it last did (known bug 198); view state (a grid, a lane shown, a device's window moved) gives no plan; a track's
+  height, a mute, a device's window moved or a plug-in's state stored (as every save stores it) leave the next note's
+  plan reading no device's values; and an export of stems compiles its first stem alone before it starts
+  (`countDevicesRead()`, `countCurvesRead()`, `countTravelsWorkedOut()`, `countClipsLooked()`, `countFilesAsked()`;
+  known bugs 124, 125 and 145);
 - the playlist of 200 tracks makes as many clip components, track headers and components in all as that of 20 (and
   with every track's automation lane shown, as many components), and the mixer of 200 tracks as many strips and
   components as that of 20;
