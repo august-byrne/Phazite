@@ -379,6 +379,31 @@ Measured on 2026-11-16 on the PC above, from `windows-profile`, one run, on a qu
 | Save, after the song played and was edited, for a project file of 3,118 KB | 128.3 ms | |
 | Save again, nothing changed | 110.6 ms | |
 
+Measured again on 2026-12-01, for the engine's file split by job, the plan's parts kept by the values they were made
+from, and eight threads: `main` (`b457de9c`) and the branch with those changes, each from `windows-profile`, built
+beside each other and run in turn twice on a quiet machine (both runs given, the mean of a playing block and its 99th
+percentile; `main`'s own figures are higher than 2026-11-16's, so compare the two columns with each other):
+
+| Playing, blocks of | Threads | `main`: mean / 99th percentile | The branch: mean / 99th percentile |
+|---|---|---|---|
+| 128 samples | 1 | 231.5 / 273.8 % and 231.3 / 272.9 % | 232.6 / 279.1 % and 231.6 / 271.8 % |
+| 128 samples | 4 | 63.1 / 94.0 % and 63.1 / 94.3 % | 62.3 / 89.2 % and 62.8 / 91.1 % |
+| 128 samples | 8 | | 37.2 / 49.6 % and 37.4 / 50.8 % |
+| 512 samples | 1 | 216.4 / 244.8 % and 216.4 / 244.9 % | 217.7 / 249.0 % and 216.8 / 247.5 % |
+| 512 samples | 4 | 58.8 / 75.1 % and 58.6 / 71.9 % | 58.5 / 75.0 % and 58.7 / 74.7 % |
+| 512 samples | 8 | | 34.1 / 43.9 % and 34.4 / 45.0 % |
+
+| The message thread, with 100 tracks (the median) | `main` | The branch |
+|---|---|---|
+| A plan with nothing changed, given to the engine | 1.45 and 1.46 ms | 1.52 and 1.50 ms |
+| A note added, with its new plan | 1.55 and 1.55 ms | 1.61 and 1.57 ms |
+| A clip moved, with its new plan | 1.55 and 1.49 ms | 1.59 and 1.57 ms |
+| A whole compile, as a render's | 131.6 and 133.7 ms | 132.8 and 132.0 ms |
+
+The engine's blocks cost what they did: its jobs in files of their own changed nothing that runs for a strip or a
+sample. A plan costs about 0.05 ms more (4 %): it finds what changed from the song's values (the difference of the
+clips' and the notes' areas, each device's value compared) where the listeners' marks told it.
+
 A save's parts, by temporary timers on the 40-track song of "saving and opening a big project" (2026-11-16, 1,353 KB):
 the song written as text 17 ms, the file written and flushed to the disk 33 ms (`writeWholeFile()`), the copy kept to
 compare with 2.5 to 4.8 ms, the backup 1.6 to 2.5 ms, the plug-ins' states stored 1.1 to 1.4 ms. The known-bugs round
@@ -417,6 +442,9 @@ What it says of scale:
 - **One thread can't play 100 busy tracks:** it takes about 1.7 times each block's length, at either block size.
 - **Four threads use under half of each block,** and the worst block of the run took 92 % of its length at 128
   samples. So the limit is near 100 busy tracks on four threads at 128 samples, and near 50 on one.
+- **Eight threads play it about 6.2 times as fast as one** (2026-12-01: 37 % of a block of 128 samples against 232 %,
+  and 3.7 times on four), so a thread that takes a bus right after its tracks and spins for them costs little at
+  eight: the workers' one count of tasks holds, and counting each strip's unfinished inputs instead is not needed.
 - **An edit compiles what it changed** (2026-11-16): at 100 tracks a note added or each step of a drag takes about
   1.5 ms of the message thread, where it took 40 ms, more than two frames, compiling the whole song.
 
@@ -455,6 +483,11 @@ the disk about each clip's file and made the tempo map several times for each cl
 A track's audio is placed again only once its clips changed (or the tempo, for every track), with one tempo map for
 the plan; the disk is asked about a file again only for a track whose clips changed. A whole compile opens every file,
 which is most of its time.
+
+Measured again on 2026-12-01 as the song of 100 tracks above (`main` and the branch with the plan's parts kept by their
+values, two runs each on a quiet machine, the median): a clip moved 1.80 and 1.78 ms on `main`, 1.80 and 1.77 ms on the
+branch; the tempo changed 3.99 and 3.97 ms, and 4.27 and 4.25 ms (each track's kept audio is compared with the tempo
+map's value, where one mark said the tempo changed); a whole compile 200 and 199 ms, and 200 and 198 ms.
 
 ### Benchmark: a loop's wrap and a jump on a song of 200 tracks
 

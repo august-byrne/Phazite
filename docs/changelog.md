@@ -10,6 +10,17 @@ The full text of every step, as it was written when it was built, is in the
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 
+- **The layer audit's sections 1 to 6** ([layer-audit-checklist.md](layer-audit-checklist.md)): the folders beside the
+  model put in order, most of it showing nowhere. What a user can meet: a crashed plug-in is noticed at once; a key a
+  plug-in's window hands back no longer plays or starts the song behind the settings, nor Space during a save that
+  waits with them open (known bugs 216, 217); the browser finds sounds a fraction of a second after a start, from an
+  index kept between runs, and a saved preset at once; two things in progress of one name are told apart in the
+  progress window; Phazite Sounds' download follows redirects to HTTPS alone. Underneath: the helper's messages as
+  structs that write and read themselves, Phazite starting a helper's process itself, the engine's file split by job
+  with its fades in a class of their own, the plan's parts kept by the values they were made from, clip waveforms
+  painted in the UI, the session's opening, saving and closing held as one state, and views told which tracks,
+  curves and sections changed. 2026-12-01.
+
 - **Known bug 252, the song's values' memory on several threads:** a value's nodes come from the heap and go back to
   it, where immer kept a list of free ones that threads shared without a lock and that could hand one node to two of
   them (immer's issue 182; seen as ThreadSanitizer's report in CI, never as a fault). `tests/LockFreeTests.cpp` builds

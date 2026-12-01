@@ -72,9 +72,9 @@ The best-fitting layer: an immutable plan handed over whole. The items are house
 
     Where: `Workers.cpp` lines 108 and 137. Why: the standard does not promise it, and the audit could not confirm it for libstdc++. Done when: `docs/realtime-audit.md` records the answer, from a RealtimeSanitizer run or from reading libstdc++. Found (2026-11-30, from libstdc++ 13's source): no lock, and one `FUTEX_WAKE` call only when a worker sleeps; nothing to change ([realtime-audit.md](realtime-audit.md), entry 26).
 
-- [ ] **Check, S.** The scheduler at 8 threads.
+- [x] **Check, S.** The scheduler at 8 threads.
 
-    Where: `Workers.cpp`, and the benchmark in `tests/Benchmarks.cpp`. Why: a thread that takes a bus right after its tracks spins while other ready work waits; at 4 threads it measures 3.8 times faster than 1 (`docs/performance.md`), so there is no case to change it yet. Done when: the 8-thread number is on `docs/performance.md`. Only a poor number opens a redesign (count each strip's unfinished inputs and queue it when they are done).
+    Where: `Workers.cpp`, and the benchmark in `tests/Benchmarks.cpp`. Why: a thread that takes a bus right after its tracks spins while other ready work waits; at 4 threads it measures 3.8 times faster than 1 (`docs/performance.md`), so there is no case to change it yet. Done when: the 8-thread number is on `docs/performance.md`. Only a poor number opens a redesign (count each strip's unfinished inputs and queue it when they are done). Found (2026-12-01, a release build on a quiet machine; [performance.md](performance.md)): eight threads play the song of 100 tracks about 6.2 times as fast as one (37 % of a block of 128 samples against 232 %; 3.7 times on four), so there is no redesign to open.
 
 - [x] **M.** The fades between plans in a class of their own.
 

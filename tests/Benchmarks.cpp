@@ -941,7 +941,7 @@ TEST_CASE ("Benchmark: a song of 100 tracks, its blocks at 128 and 512 samples, 
                                               phazite::test::EnginePlayback::Timing::realTime, benchRate, block);
         const auto count = (int) (10.0 * benchRate / block); // ten seconds
 
-        for (const auto numThreads : { 1, 4 })
+        for (const auto numThreads : { 1, 4, 8 })
         {
             engine.setNumThreads (numThreads);
             phazite::test::timeEngineBlocks (100, block);
