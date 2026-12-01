@@ -105,7 +105,7 @@ struct AppServices::UndoDepth final : private Settings::Listener
 
     Settings& settings;
 
-    void apply() { Song::setUndoSteps (roundToNearestInt (settings.get (Settings::undoSteps))); } // a setting's file may say 1e300
+    void apply() { Song::setUndoSteps (roundToNearestInt (settings.get (Settings::undoSteps))); }
 
     void settingChanged (const juce::String& key) override
     {

@@ -109,16 +109,6 @@ TEST_CASE ("Versions compare by their numbers, and a text that isn't one comes b
     CHECK (Updates::compareVersions ("1..2", "0.1") < 0);
 }
 
-TEST_CASE ("Redirects are followed to HTTPS only")
-{
-    CHECK (Updates::isAllowedRedirect ("https://release-assets.githubusercontent.com/github-production-release-asset/1/2"));
-    CHECK_FALSE (Updates::isAllowedRedirect ("http://example.com/Phazite-0.2.0-Setup.exe"));
-    CHECK_FALSE (Updates::isAllowedRedirect ("ftp://example.com/Phazite-0.2.0-Setup.exe"));
-    CHECK_FALSE (Updates::isAllowedRedirect ("/august-byrne/Phazite/releases/download/v0.2.0/Phazite-0.2.0-Setup.exe"));
-    CHECK_FALSE (Updates::isAllowedRedirect ("https://"));
-    CHECK_FALSE (Updates::isAllowedRedirect ({}));
-}
-
 TEST_CASE ("An update file names a release: its version and page, and on Windows its installer from Phazite's releases, size and SHA-256")
 {
     const auto source = Updates::getReleases();
@@ -193,6 +183,7 @@ TEST_CASE ("A check finds a newer release, or says this Phazite is the latest")
     REQUIRE (older.getAvailable().has_value());
     CHECK (older.getAvailable()->version == "0.2.0");
     CHECK (older.getLatestVersion() == "0.2.0");
+    CHECK_FALSE (releases.downloads.exists()); // a check reads the update file in memory, and writes nothing
 
     Updates same (settings, releases.downloads, releases.source, "0.2.0");
     same.check();

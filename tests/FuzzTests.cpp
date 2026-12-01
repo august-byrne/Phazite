@@ -35,6 +35,7 @@
 #include "model/versions/internal/VersionStore.h"
 #include "sandbox/core/PluginInfo.h"
 #include "sandbox/core/Vst3State.h"
+#include "services/Download.h"
 #include "services/Library.h"
 #include "services/Settings.h"
 #include "ui/input/Keymap.h"
@@ -1258,6 +1259,8 @@ TEST_CASE ("Fuzz: the settings file, and the library's facts file, are read into
         settings.set (phazite::Settings::theme, juce::String ("light"));
         settings.set (phazite::Settings::playlistHeaderWidth, 240.0);
         settings.set (phazite::Settings::recordingCorrection, 3.5);
+        settings.set (phazite::Settings::undoSteps, 500.0);
+        settings.set (phazite::Settings::exportFormat, juce::String ("flac"));
         settings.saveNow();
     }
 
@@ -1270,17 +1273,28 @@ TEST_CASE ("Fuzz: the settings file, and the library's facts file, are read into
                        juce::PropertiesFile properties (file, options);
                        const phazite::Settings settings (&properties);
 
-                       for (const auto* number : { &phazite::Settings::interfaceScale, &phazite::Settings::exportSampleRate,
-                                                   &phazite::Settings::exportBitDepth, &phazite::Settings::exportLoudnessTarget,
-                                                   &phazite::Settings::exportTruePeakCeiling, &phazite::Settings::recordingCorrection,
-                                                   &phazite::Settings::playlistHeaderWidth, &phazite::Settings::pianoRollVelocityHeight })
-                           if (! std::isfinite (settings.get (*number)))
-                               return std::string ("not a number: ") + number->key;
+                       for (const auto* number :
+                            { &phazite::Settings::interfaceScale, &phazite::Settings::exportSampleRate, &phazite::Settings::exportBitDepth,
+                              &phazite::Settings::exportLoudnessTarget, &phazite::Settings::exportTruePeakCeiling,
+                              &phazite::Settings::recordingCorrection, &phazite::Settings::playlistHeaderWidth,
+                              &phazite::Settings::pianoRollVelocityHeight, &phazite::Settings::undoSteps })
+                       {
+                           const auto value = settings.get (*number);
 
-                       if (! std::isfinite (settings.get (phazite::Settings::browserPreviewVolume, 0.5)))
-                           return "not a number: the preview's volume";
+                           if (! std::isfinite (value) || ! number->range.contains (value))
+                               return std::string ("not a number within its range: ") + number->key;
+                       }
 
-                       juce::ignoreUnused (settings.get (phazite::Settings::browserFolders), settings.get (phazite::Settings::theme));
+                       const auto volume = settings.get (phazite::Settings::browserPreviewVolume, 0.5);
+
+                       if (! std::isfinite (volume) || ! phazite::Settings::browserPreviewVolume.range.contains (volume))
+                           return "not a number within its range: the preview's volume";
+
+                       for (const auto* choice : { &phazite::Settings::theme, &phazite::Settings::exportFormat })
+                           if (! choice->allows (settings.get (*choice).toRawUTF8()))
+                               return std::string ("not one of its words: ") + choice->key;
+
+                       juce::ignoreUnused (settings.get (phazite::Settings::browserFolders));
                        return {};
                    });
     }
@@ -1311,6 +1325,97 @@ TEST_CASE ("Fuzz: the settings file, and the library's facts file, are read into
                        return {};
                    });
     }
+}
+
+TEST_CASE ("Fuzz: a download follows a redirect's Location only to HTTPS, or refuses it")
+{
+    using phazite::Download;
+
+    // What a server answers: a redirect from the first address to the Location fed, and the file at any other.
+    struct Answer final : Download::Connection
+    {
+        Answer (bool redirect, juce::String where)
+            : isRedirect (redirect),
+              location (std::move (where))
+        {
+        }
+
+        bool connect() override { return true; }
+        int getStatusCode() override { return isRedirect ? 302 : 200; }
+        juce::String getLocation() override { return location; }
+        juce::InputStream& getBody() override { return body; }
+        void cancel() override {}
+
+        bool isRedirect;
+        juce::String location;
+        juce::MemoryInputStream body { "PK", 2, false };
+    };
+
+    TemporaryFolder temporary;
+    const juce::String start ("https://github.com/august-byrne/phazite-sounds/releases/download/v1/Phazite-Sounds-1.zip");
+
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto* location :
+         { "https://release-assets.githubusercontent.com/github-production-release-asset/1/2?sp=r&sig=a%2Fb",
+           "http://release-assets.githubusercontent.com/1/2", "/august-byrne/phazite-sounds/releases/1", "https://[::1]:443/a b" })
+        seeds.push_back (fuzz::toBlock (location));
+
+    fuzz::run ("download redirects", seeds, fuzz::Shape::bytes, 300,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   // A header's text: bytes that are no UTF-8 never reach the download as a Location.
+                   if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (input.getData()), (int) input.getSize()))
+                       return {};
+
+                   const auto location = input.toString();
+                   juce::StringArray asked;
+                   Download download;
+                   auto result = download.fetch (juce::URL (start), temporary.folder.getChildFile ("Sounds.zip"),
+                                                 { .maxSize = 100,
+                                                   .open = [&] (const juce::URL& address) -> std::unique_ptr<Download::Connection>
+                                                   {
+                                                       asked.add (address.toString (false));
+                                                       return std::make_unique<Answer> (asked.size() == 1, location);
+                                                   } });
+
+                   for (const auto& address : asked)
+                       if (! address.startsWithIgnoreCase ("https://"))
+                           return "asked for " + address.toStdString();
+
+                   if (asked.size() > 2)
+                       return "followed more than the one redirect";
+
+                   const auto allowed = Download::isAllowedRedirect (location);
+
+                   if (result.arrived() && ! allowed)
+                       return "followed a redirect it doesn't allow";
+
+                   // White space or a control character anywhere in a Location refuses it.
+                   const auto hasBlankOrControl = [&location]
+                   {
+                       for (auto text = location.getCharPointer(); ! text.isEmpty();)
+                           if (const auto c = text.getAndAdvance();
+                               c <= 0x20 || c == 0x7f || (c >= 0x80 && c < 0xa0) || juce::CharacterFunctions::isWhitespace (c))
+                               return true;
+
+                       return false;
+                   };
+
+                   if (result.arrived() && hasBlankOrControl())
+                       return "followed a Location with white space or a control character in it";
+
+                   // One it allows, it follows, unless the address it makes of it isn't HTTPS after all.
+                   if (! result.arrived() && result.problem != (allowed ? Download::Problem::notHttps : Download::Problem::refusedRedirect))
+                       return "stopped for another reason";
+
+                   result.file = nullptr;
+
+                   if (! temporary.folder.findChildFiles (juce::File::findFiles, false).isEmpty())
+                       return "left a file";
+
+                   return {};
+               });
 }
 
 TEST_CASE ("Fuzz: a keymap is read or refused")

@@ -3,6 +3,7 @@
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
 #include "model/engine/AppInfo.h"
+#include "services/Download.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -38,10 +39,7 @@ struct SoundPack::Job : public juce::Thread
     void cancel()
     {
         signalThreadShouldExit();
-        const juce::ScopedLock sl (streamLock);
-
-        if (stream != nullptr)
-            stream->cancel(); // stops a read that waits for the network
+        download.cancel(); // stops a read that waits for the network
     }
 
     void run() override
@@ -56,95 +54,68 @@ struct SoundPack::Job : public juce::Thread
             return;
         }
 
-        juce::TemporaryFile temp (owner.packs.getChildFile (pinned.name + ".zip"));
-        const auto downloaded = fetch (temp.getFile());
+        if (const auto made = owner.packs.createDirectory(); made.failed())
+        {
+            finish (juce::Result::fail ("Phazite couldn't make the folder " + owner.packs.getFullPathName() + "."));
+            return;
+        }
+
+        // Never more than the release, whatever the server sends; byte for byte the release, or nothing.
+        auto got = download.fetch (pinned.zip, owner.packs.getChildFile (pinned.name + ".zip"),
+                                   { .maxSize = pinned.size,
+                                     .expectedSize = pinned.size,
+                                     .onProgress = [this] (double done) { owner.update (State::downloading, done); } });
 
         if (threadShouldExit())
+        {
+            got.file = nullptr;
             owner.update (owner.findInstalledVersion() >= pinned.version ? State::installed : State::notInstalled, 0.0); // cancelled
-        else if (downloaded.failed())
-            finish (downloaded);
+            return;
+        }
+
+        auto result = juce::Result::ok();
+
+        if (! got.arrived())
+            result = juce::Result::fail (describe (got));
+        else if (got.size != pinned.size)
+            result = juce::Result::fail ("The download stopped before it finished. Check the internet connection and try again.");
+        else if (got.sha256 != pinned.sha256)
+            result = juce::Result::fail ("The download was damaged. Try again.");
         else
-            finish (owner.isRelease (temp.getFile()) ? owner.install (temp.getFile())
-                                                     : juce::Result::fail ("The download was damaged. Try again."));
+            result = owner.install (got.file->getFile());
+
+        got.file = nullptr; // the zip goes before the pack says it is installed
+        finish (result);
     }
 
-    juce::Result fetch (const juce::File& target)
+    // Why the download didn't arrive, in the words the user reads.
+    juce::String describe (const Download::Result& got) const
     {
-        const auto& pinned = owner.release;
+        const auto domain = got.address.getDomain();
 
-        if (const auto made = target.getParentDirectory().createDirectory(); made.failed())
-            return juce::Result::fail ("Phazite couldn't make the folder " + target.getParentDirectory().getFullPathName() + ".");
-
-        const juce::ScopeGuard closeStream { [this]
-                                             {
-                                                 const juce::ScopedLock sl (streamLock);
-                                                 stream = nullptr;
-                                             } };
-        std::unique_ptr<juce::InputStream> localFile;
-        juce::InputStream* in = nullptr;
-
-        if (pinned.zip.isLocalFile()) // as the tests give it
+        switch (got.problem)
         {
-            localFile = pinned.zip.getLocalFile().createInputStream();
-            in = localFile.get();
-
-            if (in == nullptr)
-                return juce::Result::fail ("There is no " + pinned.zip.getLocalFile().getFullPathName() + ".");
-        }
-        else
-        {
-            {
-                const juce::ScopedLock sl (streamLock);
-                stream = std::make_unique<juce::WebInputStream> (pinned.zip, false);
-            }
-
-            stream->withConnectionTimeout (20000).withNumRedirectsToFollow (5);
-
-            if (! stream->connect (nullptr))
-                return juce::Result::fail ("Phazite couldn't connect to " + pinned.zip.getDomain()
-                                           + ". Check the internet connection and try again.");
-
-            if (const auto status = stream->getStatusCode(); status != 200)
-                return juce::Result::fail (pinned.zip.getDomain() + " answered " + juce::String (status)
-                                           + " instead of sending the sounds. Try again later, or download them in a browser.");
-
-            in = stream.get();
-        }
-
-        juce::FileOutputStream out (target);
-
-        if (! out.openedOk())
-            return juce::Result::fail ("Phazite couldn't write to " + target.getParentDirectory().getFullPathName() + ".");
-
-        constexpr int bufferSize = 65536;
-        juce::HeapBlock<char> buffer (bufferSize);
-        juce::int64 written = 0;
-
-        while (! threadShouldExit())
-        {
-            const auto read = in->read (buffer, bufferSize);
-
-            if (read <= 0)
+            case Download::Problem::noFile:
+                return "There is no " + got.address.getLocalFile().getFullPathName() + ".";
+            case Download::Problem::notHttps:
+                return "Phazite downloads over HTTPS only, and " + got.address.toString (false) + " isn't.";
+            case Download::Problem::noConnection:
+                return "Phazite couldn't connect to " + domain + ". Check the internet connection and try again.";
+            case Download::Problem::refusedRedirect:
+                return domain + " sent Phazite somewhere it doesn't download from, so it stopped.";
+            case Download::Problem::badStatus:
+                return domain + " answered " + juce::String (got.status)
+                       + " instead of sending the sounds. Try again later, or download them in a browser.";
+            case Download::Problem::tooLarge:
+                return "The download was larger than " + owner.getTitle() + ", so Phazite stopped it.";
+            case Download::Problem::cannotWrite:
+                return "Phazite couldn't write to " + owner.packs.getFullPathName() + ".";
+            case Download::Problem::none:
+            case Download::Problem::cancelled:
                 break;
-
-            written += read;
-
-            // Never more than the release, whatever the server sends.
-            if (written > pinned.size)
-                return juce::Result::fail ("The download was larger than " + owner.getTitle() + ", so Phazite stopped it.");
-
-            if (! out.write (buffer, (size_t) read))
-                return juce::Result::fail ("Phazite couldn't write to " + target.getParentDirectory().getFullPathName() + ".");
-
-            owner.update (State::downloading, (double) written / (double) pinned.size);
         }
 
-        out.flush();
-
-        if (! threadShouldExit() && (written != pinned.size || ! out.getStatus().wasOk()))
-            return juce::Result::fail ("The download stopped before it finished. Check the internet connection and try again.");
-
-        return juce::Result::ok();
+        return {};
     }
 
     void finish (const juce::Result& result)
@@ -157,8 +128,7 @@ struct SoundPack::Job : public juce::Thread
 
     SoundPack& owner;
     const juce::File file; // a zip to install, or none: download one
-    juce::CriticalSection streamLock;
-    std::unique_ptr<juce::WebInputStream> stream; // while downloading; set and reset under streamLock, read without it
+    Download download;
 };
 
 //==============================================================================

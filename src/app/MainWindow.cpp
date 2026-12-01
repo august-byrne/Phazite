@@ -34,30 +34,38 @@ namespace
     using ui::interfaceScales;
     constexpr int firstRecentItemID = 100;
 
-    juce::String toString (ui::ThemeName theme)
+    // Each theme by the word the settings keep it by (Settings::theme), and the word they keep while the theme follows the
+    // system's (MainWindow::followSystemTheme()).
+    constexpr std::pair<ui::ThemeName, const char*> themeWords[] { { ui::ThemeName::dark, "dark" },
+                                                                   { ui::ThemeName::light, "light" },
+                                                                   { ui::ThemeName::highContrast, "highContrast" } };
+    constexpr const char* systemThemeName = "system";
+
+    constexpr bool areThemeWordsTaken()
     {
-        switch (theme)
-        {
-            case ui::ThemeName::light:
-                return "light";
-            case ui::ThemeName::highContrast:
-                return "highContrast";
-            case ui::ThemeName::dark:
-            default:
-                return "dark";
-        }
+        for (const auto& entry : themeWords)
+            if (! Settings::theme.allows (entry.second))
+                return false;
+
+        return Settings::theme.allows (systemThemeName);
     }
 
-    // What the settings keep while the theme follows the system's (MainWindow::followSystemTheme()).
-    constexpr const char* systemThemeName = "system";
+    static_assert (areThemeWordsTaken(), "each theme's word is one Settings::theme takes");
+
+    juce::String toString (ui::ThemeName theme)
+    {
+        for (const auto& entry : themeWords)
+            if (entry.first == theme)
+                return entry.second;
+
+        return Settings::theme.defaultValue;
+    }
 
     ui::ThemeName themeFromString (const juce::String& name)
     {
-        if (name == "light")
-            return ui::ThemeName::light;
-
-        if (name == "highContrast")
-            return ui::ThemeName::highContrast;
+        for (const auto& entry : themeWords)
+            if (name == entry.second)
+                return entry.first;
 
         return ui::ThemeName::dark;
     }

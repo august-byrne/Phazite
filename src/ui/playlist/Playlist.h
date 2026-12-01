@@ -50,6 +50,7 @@ public:
     int getHeaderWidth() const noexcept { return headerWidth; }
     void setHeaderWidth (int);
     std::function<void (int)> onHeaderWidthChanged; // as the drag ends
+    // Settings::playlistHeaderWidth's default and range (Playlist.cpp checks them).
     static constexpr int defaultHeaderWidth = 200, minHeaderWidth = 150, maxHeaderWidth = 360;
 
     // Adds the playlist's own commands: renaming and coloring tracks, focus mode, and typing the selected automation points'

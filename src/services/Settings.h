@@ -4,7 +4,15 @@
 // this list.
 #pragma once
 
+#include "model/base/Song.h"
+#include "model/project/Export.h"
+
 #include <juce_data_structures/juce_data_structures.h>
+
+#include <iterator>
+#include <limits>
+#include <span>
+#include <string_view>
 
 namespace phazite
 {
@@ -22,11 +30,23 @@ struct BoolSetting
     SaveTiming save = SaveTiming::now;
 };
 
+// A number's least and greatest value; without them, any finite number. Settings::get() refuses a number outside (a
+// settings file may be edited by hand or written by another build) and gives the default instead; Settings::set() takes one
+// for a mistake in the code that sets it, asserts, and keeps the nearest number within.
+struct NumberRange
+{
+    double least = std::numeric_limits<double>::lowest();
+    double greatest = std::numeric_limits<double>::max();
+
+    constexpr bool contains (double value) const noexcept { return value >= least && value <= greatest; }
+};
+
 struct NumberSetting
 {
     const char* key = "";
     double defaultValue = 0.0;
     SaveTiming save = SaveTiming::now;
+    NumberRange range {};
 };
 
 // A number whose default depends on where it is used, so each read gives it.
@@ -34,6 +54,7 @@ struct NumberSettingWithoutDefault
 {
     const char* key = "";
     SaveTiming save = SaveTiming::now;
+    NumberRange range {};
 };
 
 struct TextSetting
@@ -41,6 +62,27 @@ struct TextSetting
     const char* key = "";
     const char* defaultValue = "";
     SaveTiming save = SaveTiming::now;
+};
+
+// Text that is one of its words, which Phazite's code names: Settings::get() refuses any other (giving the default), and
+// Settings::set() takes one for a mistake in the code that sets it, asserts, and keeps the default.
+struct ChoiceSetting
+{
+    const char* key = "";
+    const char* defaultValue = "";
+    SaveTiming save = SaveTiming::now;
+    std::span<const char* const> words {};
+
+    constexpr bool allows (std::string_view word) const noexcept
+    {
+        for (const auto* each : words)
+            if (word == each)
+                return true;
+
+        return false;
+    }
+
+    juce::StringArray getWords() const { return juce::StringArray (words.data(), (int) words.size()); }
 };
 
 // Lines of text, empty by default.
@@ -53,13 +95,16 @@ struct ListSetting
 class Settings
 {
 public:
-    // Every setting Phazite keeps, each by the key its file keeps it under.
-    static constexpr TextSetting theme { "phaziteTheme", "dark", SaveTiming::now };             // dark, light, highContrast, system
+    // Every setting Phazite keeps, each by the key its file keeps it under, a number with its range and a choice with its
+    // words. The theme: one of Phazite's, or "system", as the operating system is set (app/MainWindow.cpp). The interface's
+    // size, from the least to the greatest the interface takes (ui/shell/SettingsPanel.h: interfaceScales).
+    static constexpr const char* themeWords[] { "dark", "light", "highContrast", "system" };
+    static constexpr ChoiceSetting theme { "phaziteTheme", "dark", SaveTiming::now, themeWords };
     static constexpr BoolSetting startupSound { "phaziteStartupSound", true, SaveTiming::now }; // model/engine/StartupSound.h
     static constexpr BoolSetting hoverHelp { "phaziteHoverHelp", true, SaveTiming::now };
     static constexpr BoolSetting scrollContinuously { "phaziteScrollContinuously", false, SaveTiming::now }; // or turn pages
     static constexpr BoolSetting computerKeyboard { "phaziteComputerKeyboard", false, SaveTiming::now };     // off at first (question 10)
-    static constexpr NumberSetting interfaceScale { "phaziteInterfaceScale", 1.0, SaveTiming::now };
+    static constexpr NumberSetting interfaceScale { "phaziteInterfaceScale", 1.0, SaveTiming::now, { 0.75, 2.0 } };
     static constexpr BoolSetting welcomeShown { "phaziteWelcomeShown", false, SaveTiming::now };
     static constexpr TextSetting keymap { "phaziteKeymap", "Phazite", SaveTiming::now };
     static constexpr const char* keyChangesPrefix = "phaziteKeyChanges."; // + a keymap's name; saved at once
@@ -71,28 +116,45 @@ public:
     static constexpr TextSetting browserCollections { "phaziteBrowserCollections", "", SaveTiming::soon };
     static constexpr ListSetting browserRecent { "phaziteBrowserRecent", SaveTiming::soon };
     static constexpr BoolSetting browserPreview { "phaziteBrowserPreview", true, SaveTiming::soon };
-    static constexpr NumberSettingWithoutDefault browserPreviewVolume { "phaziteBrowserPreviewVolume", SaveTiming::soon };
+    // The preview's volume, a fader's position.
+    static constexpr NumberSettingWithoutDefault browserPreviewVolume { "phaziteBrowserPreviewVolume", SaveTiming::soon, { 0.0, 1.0 } };
     static constexpr TextSetting browserOpenness { "phaziteBrowserOpenness", "", SaveTiming::soon };
-    static constexpr TextSetting exportFormat { "phaziteExportFormat", "wav", SaveTiming::now }; // wav, flac
-    static constexpr NumberSetting exportSampleRate { "phaziteExportSampleRate", 44100.0, SaveTiming::now };
-    static constexpr NumberSetting exportBitDepth { "phaziteExportBitDepth", 24.0, SaveTiming::now };
+    // Export's choices, within what it offers (model/project/Export.h): its formats, the least and greatest of its sample rates
+    // and bit depths, and the ranges of its loudness targets (LUFS) and ceilings (dBTP).
+    static constexpr const char* exportFormatWords[] { "wav", "flac" };
+    static constexpr ChoiceSetting exportFormat { "phaziteExportFormat", "wav", SaveTiming::now, exportFormatWords };
+    static constexpr NumberSetting exportSampleRate { "phaziteExportSampleRate",
+                                                      44100.0,
+                                                      SaveTiming::now,
+                                                      { exportSampleRates[0], exportSampleRates[std::size (exportSampleRates) - 1] } };
+    static constexpr NumberSetting exportBitDepth { "phaziteExportBitDepth",
+                                                    24.0,
+                                                    SaveTiming::now,
+                                                    { exportBitDepths[0], exportBitDepths[std::size (exportBitDepths) - 1] } };
     static constexpr BoolSetting exportNormalize { "phaziteExportNormalize", false, SaveTiming::now };
-    static constexpr NumberSetting exportLoudnessTarget { "phaziteExportLoudnessTarget", -14.0, SaveTiming::now };  // LUFS
-    static constexpr NumberSetting exportTruePeakCeiling { "phaziteExportTruePeakCeiling", -1.0, SaveTiming::now }; // dBTP
+    static constexpr NumberSetting exportLoudnessTarget { "phaziteExportLoudnessTarget",
+                                                          -14.0,
+                                                          SaveTiming::now,
+                                                          { minLoudnessTarget, maxLoudnessTarget } };
+    static constexpr NumberSetting exportTruePeakCeiling { "phaziteExportTruePeakCeiling",
+                                                           -1.0,
+                                                           SaveTiming::now,
+                                                           { minTruePeakCeiling, maxTruePeakCeiling } };
     static constexpr BoolSetting exportStems { "phaziteExportStems", false, SaveTiming::now };              // the song, or its stems
     static constexpr ListSetting pluginsGettingAllKeys { "phazitePluginsGettingAllKeys", SaveTiming::now }; // plug-ins, by identity
     static constexpr ListSetting pluginsCrashedLoading { "phazitePluginsCrashedLoading", SaveTiming::now }; // kept off, by identity
     static constexpr TextSetting knownPlugins { "phaziteKnownPlugins", "", SaveTiming::soon };              // the scan's list, JUCE's XML
     // The audio device and MIDI inputs (model/engine/internal/AudioIO.h): JUCE's device manager's state, empty until a
     // first run chose one; the MIDI inputs switched off, by their IDs; the recordings' options (MIDI overdub and quantize, a
-    // bar counted in before recording); and the correction of the inputs' delay for recordings, in milliseconds, saved soon:
-    // its field changes it at each step of a drag, and nothing reads the file for it before Phazite opens again.
+    // bar counted in before recording); and the correction of the inputs' delay for recordings, in milliseconds, within 100 ms
+    // either way, saved soon: its field changes it at each step of a drag, and nothing reads the file for it before Phazite
+    // opens again.
     static constexpr TextSetting audioSetup { "phaziteAudioSetup", "", SaveTiming::now };
     static constexpr ListSetting midiInputsOff { "phaziteMidiInputsOff", SaveTiming::now };
     static constexpr BoolSetting recordOverdub { "phaziteRecordOverdub", true, SaveTiming::now };
     static constexpr BoolSetting recordQuantize { "phaziteRecordQuantize", false, SaveTiming::now };
     static constexpr BoolSetting recordCountIn { "phaziteRecordCountIn", false, SaveTiming::now };
-    static constexpr NumberSetting recordingCorrection { "phaziteRecordingCorrection", 0.0, SaveTiming::soon };
+    static constexpr NumberSetting recordingCorrection { "phaziteRecordingCorrection", 0.0, SaveTiming::soon, { -100.0, 100.0 } };
     static constexpr BoolSetting guide { "phaziteGuide", true, SaveTiming::now };
     static constexpr ListSetting guideStepsDone { "phaziteGuideStepsDone", SaveTiming::now }; // the guide's steps, by name
     static constexpr ListSetting lessonsDone { "phaziteLessonsDone", SaveTiming::now };       // the lessons finished, by id
@@ -103,8 +165,11 @@ public:
     static constexpr BoolSetting windowMaximized { "phaziteWindowMaximized", false, SaveTiming::soon };
     static constexpr TextSetting panelLayout { "phazitePanelLayout", "", SaveTiming::soon }; // ui/shell/PanelLayout.h
     static constexpr TextSetting viewPlaces { "phaziteViewPlaces", "", SaveTiming::soon };   // ui/shell/Panels.h: ViewPlaces
-    static constexpr NumberSetting playlistHeaderWidth { "phazitePlaylistHeaderWidth", 200.0, SaveTiming::soon }; // ui/playlist/Playlist.h
-    // The piano roll's velocity lane: its height as dragged, and whether its chevron folds it (ui/pianoroll/PianoRoll.h).
+    // The playlist's track headers' width, in pixels (ui/playlist/Playlist.h).
+    static constexpr NumberSetting playlistHeaderWidth { "phazitePlaylistHeaderWidth", 200.0, SaveTiming::soon, { 150.0, 360.0 } };
+    // The piano roll's velocity lane: its height as dragged, and whether its chevron folds it (ui/pianoroll/PianoRoll.h). The
+    // height, and the settings' table of contents' width below, take no range here: what they may be depends on the window,
+    // which their views keep them within.
     static constexpr NumberSetting pianoRollVelocityHeight { "phazitePianoRollVelocityHeight", 72.0, SaveTiming::soon };
     static constexpr BoolSetting pianoRollVelocityFolded { "phazitePianoRollVelocityFolded", false, SaveTiming::soon };
     // The settings' table of contents' width, as its sash was dragged (ui/shell/SettingsPanel.h), in pixels: view state.
@@ -117,12 +182,14 @@ public:
     static constexpr BoolSetting versionShowAutomatic { "phaziteVersionShowAutomatic", true, SaveTiming::now };
     static constexpr BoolSetting autoSave { "phaziteAutoSave", true, SaveTiming::now };
 
-    // How many steps each project's undo history keeps (model/base/Song.h: setUndoSteps(), which keeps it from 10 to
-    // 100000), for the projects opened from then on (app/AppServices.h sets it as it changes; the Settings window's Editing
-    // group shows it). The steps are kept whatever their size, as in the DAWs that count steps: a thousand large edits hold
-    // their memory until they go. Saved soon: its field changes it at each step of a drag, and it takes effect at once
-    // without the file.
-    static constexpr NumberSetting undoSteps { "phaziteUndoSteps", 1000.0, SaveTiming::soon };
+    // How many steps each project's undo history keeps (model/base/Song.h: setUndoSteps(), within the same range), for the
+    // projects opened from then on (app/AppServices.h sets it as it changes; the Settings window's Editing group shows it).
+    // The steps are kept whatever their size, as in the DAWs that count steps: a thousand large edits hold their memory until
+    // they go. Saved soon: its field changes it at each step of a drag, and it takes effect at once without the file.
+    static constexpr NumberSetting undoSteps { "phaziteUndoSteps",
+                                               Song::defaultUndoSteps,
+                                               SaveTiming::soon,
+                                               { Song::minimumUndoSteps, Song::maximumUndoSteps } };
 
     // This computer, as projects' histories know it (model/versions/VersionsModel.h: setThisComputer()): an ID made the first
     // time Phazite runs, never a name.
@@ -142,15 +209,17 @@ public:
     static juce::File getFolder();
 
     bool get (const BoolSetting&) const;
-    double get (const NumberSetting&) const;
-    double get (const NumberSettingWithoutDefault&, double defaultValue) const;
+    double get (const NumberSetting&) const;                                    // within its range, or its default
+    double get (const NumberSettingWithoutDefault&, double defaultValue) const; // within its range, or the default given
     juce::String get (const TextSetting&) const;
+    juce::String get (const ChoiceSetting&) const;    // one of its words, or its default
     juce::StringArray get (const ListSetting&) const; // without empty lines
 
     void set (const BoolSetting&, bool);
-    void set (const NumberSetting&, double);
+    void set (const NumberSetting&, double); // within its range
     void set (const NumberSettingWithoutDefault&, double);
     void set (const TextSetting&, const juce::String&);
+    void set (const ChoiceSetting&, const juce::String&);    // one of its words
     void set (const ListSetting&, const juce::StringArray&); // stored as lines
 
     // The user's changes to a keymap's keys, as XML (the UI's KeymapStore writes them), saved at once.
@@ -160,9 +229,9 @@ public:
     // Writes what has changed to the file now, the changes waiting to be saved soon included. Nothing in memory.
     void saveNow();
 
-    // Hears each setting set, by its key (a keymap's changes by keyChangesPrefix and the keymap's name), right after it is
-    // kept: what shows a setting in two places (a menu's tick and the Settings window's row) shows it the same. Message
-    // thread.
+    // Hears each setting that changed, by its key (a keymap's changes by keyChangesPrefix and the keymap's name), right after
+    // it is kept: what shows a setting in two places (a menu's tick and the Settings window's row) shows it the same. A
+    // setting set to what it holds already tells no one. Message thread.
     struct Listener
     {
         virtual ~Listener() = default;
@@ -178,7 +247,10 @@ private:
     juce::PropertiesFile* file = nullptr;
     juce::ListenerList<Listener> listeners;
 
-    void store (const juce::String& key, const juce::var& value, SaveTiming); // kept, saved as its timing says, listeners told
+    double readNumber (const char* key, const NumberRange&, double defaultValue) const; // within the range, or the default
+
+    // Kept, saved as its timing says, and the listeners told, if it changed.
+    void store (const juce::String& key, const juce::var& value, SaveTiming);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Settings)
 };

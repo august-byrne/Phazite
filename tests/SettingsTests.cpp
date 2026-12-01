@@ -114,6 +114,40 @@ TEST_CASE ("A setting's number with an exponent JUCE's reader would overflow, or
     file->setValue (Settings::interfaceScale.key, "1.5");
     CHECK (Settings (file.get()).get (Settings::interfaceScale) == doctest::Approx (1.5));
 }
+
+TEST_CASE ("A setting's number outside its range, or a word it doesn't take, in the file reads as its default")
+{
+    // A file edited by hand, or written by another build.
+    phazite::test::TemporaryFolder temp;
+    auto file = makeSettingsFile (temp.folder.getChildFile ("Settings.xml"));
+    file->setValue (Settings::undoSteps.key, "5");
+    file->setValue (Settings::interfaceScale.key, "3.5");
+    file->setValue (Settings::playlistHeaderWidth.key, "-200");
+    file->setValue (Settings::exportLoudnessTarget.key, "-60");
+    file->setValue (Settings::browserPreviewVolume.key, "1.5");
+    file->setValue (Settings::theme.key, "purple");
+    file->setValue (Settings::exportFormat.key, "WAV");
+
+    const Settings settings (file.get());
+    CHECK (settings.get (Settings::undoSteps) == doctest::Approx (Settings::undoSteps.defaultValue));
+    CHECK (settings.get (Settings::interfaceScale) == doctest::Approx (Settings::interfaceScale.defaultValue));
+    CHECK (settings.get (Settings::playlistHeaderWidth) == doctest::Approx (Settings::playlistHeaderWidth.defaultValue));
+    CHECK (settings.get (Settings::exportLoudnessTarget) == doctest::Approx (Settings::exportLoudnessTarget.defaultValue));
+    CHECK (settings.get (Settings::browserPreviewVolume, 0.25) == doctest::Approx (0.25));
+    CHECK (settings.get (Settings::theme) == juce::String (Settings::theme.defaultValue));
+    CHECK (settings.get (Settings::exportFormat) == juce::String (Settings::exportFormat.defaultValue)); // words by their case
+
+    // Their ends, and the words, read as they are.
+    file->setValue (Settings::undoSteps.key, juce::String (Settings::undoSteps.range.greatest));
+    file->setValue (Settings::interfaceScale.key, juce::String (Settings::interfaceScale.range.least));
+    file->setValue (Settings::theme.key, "highContrast");
+    file->setValue (Settings::exportFormat.key, "flac");
+    CHECK (settings.get (Settings::undoSteps) == doctest::Approx (Settings::undoSteps.range.greatest));
+    CHECK (settings.get (Settings::interfaceScale) == doctest::Approx (Settings::interfaceScale.range.least));
+    CHECK (settings.get (Settings::theme) == "highContrast");
+    CHECK (settings.get (Settings::exportFormat) == "flac");
+}
+
 TEST_CASE ("Settings that change often are saved within seconds, the others at once")
 {
     phazite::test::TemporaryFolder temp;
@@ -238,4 +272,38 @@ TEST_CASE ("Settings tell their listeners of each setting set, by its key")
     settings.removeListener (&heard);
     settings.set (Settings::hoverHelp, true);
     CHECK (heard.keys.size() == 4);
+}
+
+TEST_CASE ("A setting set to what it holds already tells no listener; a changed one tells each once")
+{
+    Settings settings;
+
+    struct Heard : Settings::Listener
+    {
+        juce::StringArray keys;
+        void settingChanged (const juce::String& key) override { keys.add (key); }
+    } first, second;
+
+    settings.set (Settings::undoSteps, 500.0);
+    settings.set (Settings::theme, "light");
+    settings.set (Settings::browserFolders, juce::StringArray { "a", "b" });
+    settings.setKeyChanges ("Phazite", "<KEYMAPPINGS/>");
+    settings.addListener (&first);
+    settings.addListener (&second);
+
+    // The audio device's settings are set again, all of them, as one of them changes (app/AppServices.cpp).
+    settings.set (Settings::undoSteps, 500.0);
+    settings.set (Settings::theme, "light");
+    settings.set (Settings::browserFolders, juce::StringArray { "a", "b" });
+    settings.setKeyChanges ("Phazite", "<KEYMAPPINGS/>");
+    CHECK (first.keys.isEmpty());
+    CHECK (second.keys.isEmpty());
+
+    settings.set (Settings::undoSteps, 600.0);
+    settings.set (Settings::undoSteps, 600.0);
+    CHECK (first.keys == juce::StringArray (Settings::undoSteps.key));
+    CHECK (second.keys == juce::StringArray (Settings::undoSteps.key));
+
+    settings.removeListener (&first);
+    settings.removeListener (&second);
 }

@@ -3,9 +3,9 @@
 // when the user asks (Help > Check for Updates...) or has turned on the check as Phazite opens, which is off until they do.
 // A release's update file (phazite-update.json, which CMake's installer target writes next to the installer) names its
 // version and its page, and on Windows its installer, with the installer's size and SHA-256. Phazite downloads the
-// installer only when asked, from Phazite's releases and over HTTPS only (redirects too), stops at that size, and checks the
-// SHA-256 once it has it and again just before it runs it. The installer then updates Phazite once it has closed, and opens
-// it again (packaging/windows/Phazite.iss).
+// installer only when asked, from Phazite's releases and over HTTPS only (redirects too: services/Download.h), stops at that
+// size, and checks the SHA-256 as it arrives and again just before it runs it. The installer then updates Phazite once it
+// has closed, and opens it again (packaging/windows/Phazite.iss).
 #pragma once
 
 #include "model/engine/AppInfo.h"
@@ -50,9 +50,6 @@ public:
     // Versions by their numbers ("0.10.0" comes after "0.9.1"; "0.2" is "0.2.0"): below 0 if a comes first, 0 if they are
     // the same, above 0 if a comes after b. A text that isn't a version comes before every version.
     static int compareVersions (const juce::String& a, const juce::String& b);
-
-    // Whether a redirect may be followed: to HTTPS only, never from HTTPS to HTTP.
-    static bool isAllowedRedirect (const juce::String& location);
 
     enum class State
     {

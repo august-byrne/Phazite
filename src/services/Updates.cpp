@@ -2,6 +2,7 @@
 #include "Updates.h"
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
+#include "services/Download.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -10,8 +11,6 @@ namespace phazite
 namespace
 {
     constexpr int maxUpdateFileSize = 64 * 1024; // an update file is a few hundred bytes
-    constexpr int maxRedirects = 5;              // GitHub's downloads take one
-    constexpr int connectionTimeout = 20000;     // milliseconds
 
     // What an installer must be, which only Windows' builds download (the release's page has the others' downloads).
 #if JUCE_WINDOWS
@@ -44,11 +43,6 @@ namespace
 
         return numbers;
     }
-
-    bool isRedirect (int status)
-    {
-        return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
-    }
 } // namespace
 
 //==============================================================================
@@ -71,10 +65,7 @@ struct Updates::Job : public juce::Thread
     void cancel()
     {
         signalThreadShouldExit();
-        const juce::ScopedLock sl (streamLock);
-
-        if (stream != nullptr)
-            stream->cancel(); // stops a read that waits for the network
+        download.cancel(); // stops a read that waits for the network
     }
 
     void run() override
@@ -87,8 +78,8 @@ struct Updates::Job : public juce::Thread
 
     void checkLatest()
     {
-        juce::MemoryOutputStream text;
-        const auto read = fetch (owner.source.updateFile, maxUpdateFileSize, 0, text);
+        // Read in memory: a check writes nothing.
+        const auto got = download.fetchToMemory (owner.source.updateFile, { .maxSize = maxUpdateFileSize });
 
         if (threadShouldExit())
         {
@@ -96,14 +87,14 @@ struct Updates::Job : public juce::Thread
             return;
         }
 
-        if (read.failed())
+        if (! got.arrived())
         {
-            owner.update (State::failed, 0.0, read.getErrorMessage());
+            owner.update (State::failed, 0.0, describe (got));
             return;
         }
 
         juce::String why;
-        const auto latest = parseUpdateFile (text.toUTF8(), owner.source, why);
+        const auto latest = parseUpdateFile (got.bytes.toString(), owner.source, why);
 
         if (! latest.has_value())
         {
@@ -124,164 +115,82 @@ struct Updates::Job : public juce::Thread
 
     void downloadInstaller (const Release& r)
     {
-        const auto target = owner.getInstallerFile (r);
-        const auto partial = target.getSiblingFile (target.getFileName() + ".part");
-
         if (const auto made = owner.downloads.createDirectory(); made.failed())
         {
             owner.update (State::failed, 0.0, "Phazite couldn't make the folder " + owner.downloads.getFullPathName() + ".");
             return;
         }
 
+        // Never more than the release says, whatever the server sends; byte for byte the installer it names, or nothing.
+        const auto target = owner.getInstallerFile (r);
         target.deleteFile();
-        partial.deleteFile();
-        auto downloaded = juce::Result::ok();
-
-        {
-            juce::FileOutputStream out (partial);
-
-            if (! out.openedOk())
-            {
-                owner.update (State::failed, 0.0, "Phazite couldn't write to " + owner.downloads.getFullPathName() + ".");
-                return;
-            }
-
-            downloaded = fetch (r.installer, r.size, r.size, out);
-            out.flush();
-
-            if (downloaded.wasOk() && ! out.getStatus().wasOk())
-                downloaded = juce::Result::fail ("Phazite couldn't write to " + owner.downloads.getFullPathName() + ".");
-        }
+        auto got = download.fetch (
+            r.installer, target,
+            { .maxSize = r.size, .expectedSize = r.size, .onProgress = [this] (double done) { owner.update (State::downloading, done); } });
 
         if (threadShouldExit())
         {
-            partial.deleteFile();
+            got.file = nullptr;
             owner.update (State::available, 0.0); // cancelled: the release is still there to download
             return;
         }
 
-        if (downloaded.wasOk() && partial.getSize() != r.size)
-            downloaded = juce::Result::fail ("The download stopped before it finished. Check the internet connection and try again.");
+        juce::String failure;
 
-        // Byte for byte the installer the release names, or nothing.
-        if (downloaded.wasOk() && ! owner.isInstaller (partial, r))
-            downloaded = juce::Result::fail ("The download isn't the installer the release names: its SHA-256 differs, so Phazite deleted "
-                                             "it. Try again, or download it from the release's page.");
+        if (! got.arrived())
+            failure = describe (got);
+        else if (got.size != r.size)
+            failure = "The download stopped before it finished. Check the internet connection and try again.";
+        else if (got.sha256 != r.sha256)
+            failure = "The download isn't the installer the release names: its SHA-256 differs, so Phazite deleted it. Try again, "
+                      "or download it from the release's page.";
+        else if (! got.file->overwriteTargetFileWithTemporary())
+            failure = "Phazite couldn't put the installer in " + owner.downloads.getFullPathName() + ".";
 
-        if (downloaded.wasOk() && ! partial.moveFileTo (target))
-            downloaded = juce::Result::fail ("Phazite couldn't put the installer in " + owner.downloads.getFullPathName() + ".");
+        got.file = nullptr; // what didn't become the installer goes before anyone hears of it
 
-        if (downloaded.failed())
+        if (failure.isNotEmpty())
         {
-            partial.deleteFile();
-            owner.update (State::failed, 0.0, downloaded.getErrorMessage());
+            owner.update (State::failed, 0.0, failure);
             return;
         }
 
         owner.update (State::ready, 1.0);
     }
 
-    // Reads an address (a local file, as tests give it) into out: no more than limit bytes, telling the progress against
-    // expected (none: 0). Over HTTPS only, following redirects that stay on HTTPS.
-    juce::Result fetch (const juce::URL& url, juce::int64 limit, juce::int64 expected, juce::OutputStream& out)
+    // Why a download didn't arrive, in the words the user reads.
+    juce::String describe (const Download::Result& got) const
     {
-        const juce::ScopeGuard closeStream { [this]
-                                             {
-                                                 const juce::ScopedLock sl (streamLock);
-                                                 stream = nullptr;
-                                             } };
-        std::unique_ptr<juce::InputStream> localFile;
-        juce::InputStream* in = nullptr;
+        const auto domain = got.address.getDomain();
 
-        if (url.isLocalFile())
+        switch (got.problem)
         {
-            localFile = url.getLocalFile().createInputStream();
-
-            if (localFile == nullptr)
-                return juce::Result::fail ("There is no " + url.getLocalFile().getFullPathName() + ".");
-
-            in = localFile.get();
-        }
-        else
-        {
-            auto address = url;
-
-            for (int redirects = 0;; ++redirects)
-            {
-                if (! address.toString (false).startsWithIgnoreCase ("https://"))
-                    return juce::Result::fail ("Phazite asks for updates over HTTPS only, and " + address.toString (false) + " isn't.");
-
-                {
-                    const juce::ScopedLock sl (streamLock);
-                    stream = std::make_unique<juce::WebInputStream> (address, false);
-                }
-
-                // Redirects are followed here, not by JUCE, which would follow one to HTTP.
-                stream->withConnectionTimeout (connectionTimeout).withNumRedirectsToFollow (0);
-
-                if (threadShouldExit())
-                    return juce::Result::ok();
-
-                if (! stream->connect (nullptr))
-                    return juce::Result::fail ("Phazite couldn't connect to " + address.getDomain()
-                                               + ". Check the internet connection and try again.");
-
-                const auto status = stream->getStatusCode();
-
-                if (isRedirect (status))
-                {
-                    const auto location = stream->getResponseHeaders()["Location"];
-
-                    if (redirects == maxRedirects || ! isAllowedRedirect (location))
-                        return juce::Result::fail (address.getDomain()
-                                                   + " sent Phazite somewhere it doesn't download from, so it stopped.");
-
-                    address = juce::URL (location);
-                    continue;
-                }
-
-                if (status == 404)
-                    return juce::Result::fail ("Phazite's releases on " + address.getDomain() + " have no update file yet.");
-
-                if (status != 200)
-                    return juce::Result::fail (address.getDomain() + " answered " + juce::String (status) + ". Try again later.");
-
-                in = stream.get();
+            case Download::Problem::noFile:
+                return "There is no " + got.address.getLocalFile().getFullPathName() + ".";
+            case Download::Problem::notHttps:
+                return "Phazite asks for updates over HTTPS only, and " + got.address.toString (false) + " isn't.";
+            case Download::Problem::noConnection:
+                return "Phazite couldn't connect to " + domain + ". Check the internet connection and try again.";
+            case Download::Problem::refusedRedirect:
+                return domain + " sent Phazite somewhere it doesn't download from, so it stopped.";
+            case Download::Problem::badStatus:
+                return got.status == 404 ? "Phazite's releases on " + domain + " have no update file yet."
+                                         : domain + " answered " + juce::String (got.status) + ". Try again later.";
+            case Download::Problem::tooLarge:
+                return "The download was larger than it should be, so Phazite stopped it.";
+            case Download::Problem::cannotWrite:
+                return "Phazite couldn't write to " + owner.downloads.getFullPathName() + ".";
+            case Download::Problem::none:
+            case Download::Problem::cancelled:
                 break;
-            }
         }
 
-        constexpr int bufferSize = 65536;
-        juce::HeapBlock<char> buffer (bufferSize);
-        juce::int64 written = 0;
-
-        while (! threadShouldExit())
-        {
-            const auto read = in->read (buffer, bufferSize);
-
-            if (read <= 0)
-                break;
-
-            written += read;
-
-            // Never more than the file should be, whatever the server sends.
-            if (written > limit)
-                return juce::Result::fail ("The download was larger than it should be, so Phazite stopped it.");
-
-            if (! out.write (buffer, (size_t) read))
-                return juce::Result::fail ("Phazite couldn't write what it downloaded.");
-
-            if (expected > 0)
-                owner.update (State::downloading, (double) written / (double) expected);
-        }
-
-        return juce::Result::ok();
+        return {};
     }
 
     Updates& owner;
     const std::optional<Release> release; // the one to download, or none: check
-    juce::CriticalSection streamLock;
-    std::unique_ptr<juce::WebInputStream> stream; // while reading; set and reset under streamLock, read without it
+    Download download;
 };
 
 //==============================================================================
@@ -377,11 +286,6 @@ int Updates::compareVersions (const juce::String& a, const juce::String& b)
     }
 
     return 0;
-}
-
-bool Updates::isAllowedRedirect (const juce::String& location)
-{
-    return location.startsWithIgnoreCase ("https://") && location.length() > 8;
 }
 
 juce::String Updates::getInstallerArguments()

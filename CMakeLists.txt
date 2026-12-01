@@ -657,6 +657,8 @@ target_sources(phazite_core PRIVATE
     # services: what the whole app shares (they use the model; the model never uses them)
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
+    src/services/Download.cpp
+    src/services/Download.h
     src/services/Library.cpp
     src/services/Library.h
     src/services/RecentProjects.cpp
@@ -1422,6 +1424,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/DevicesValueTests.cpp
         tests/DevicesVersionsTests.cpp
         tests/DevicesViewTests.cpp
+        tests/DownloadTests.cpp
         tests/DragPointerTests.cpp
         tests/DrumRowTests.cpp
         tests/DrumSamplerEditorTests.cpp

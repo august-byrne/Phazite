@@ -122,15 +122,15 @@ Building and owning everything in declaration order is sound and stays. The item
 
 The settings table, the swapped-in library index and the hash-checked downloads are the right tools. The one real limit is the library's size, which ends in a decision of the owner's.
 
-- [ ] **S.** Settings tell their listeners only when a value changed.
+- [x] **S.** Settings tell their listeners only when a value changed.
 
     Where: `Settings::store()` in `Settings.cpp` (near line 118) calls every listener after each write, changed or not. Why: a drag or a device change that writes seven settings makes seven refreshes. Related: backlog row "The Settings window: one refresh a turn of the message loop". Done when: a write of the value already held tells no one.
 
-- [ ] **S.** The sound pack's download follows only HTTPS redirects.
+- [x] **S.** The sound pack's download follows only HTTPS redirects.
 
     Where: `SoundPack.cpp` line 101 lets JUCE follow up to five redirects; `Updates.cpp` (lines 209 to 241) follows them itself and refuses anything but HTTPS. Why: harmless today because the pack's hash is pinned in the program, but the two downloads should hold one rule. Done when: both go through the same redirect loop (the next item does this).
 
-- [ ] **M.** One download function for the sound pack and the update.
+- [x] **M.** One download function for the sound pack and the update.
 
     Where: the fetch loops in `SoundPack.cpp` (near lines 71 to 148) and `Updates.cpp` (near 186 to 279) are close copies. Why: size cap, cancel, hashing and redirects are security code, best written once. Done when: both call one function that streams to a temporary file with a size cap, a SHA-256 and a cancel.
 
@@ -138,7 +138,7 @@ The settings table, the swapped-in library index and the hash-checked downloads 
 
     Where: `CMakeLists.txt` sets `JUCE_USE_CURL=0` (near line 785, per the audit; not checked again). Why: without curl, JUCE's web stream on Linux may have no HTTPS. Done when: the sound pack and the update check are tried on a Linux build, and the result is in `docs/building.md` or `docs/known-bugs.md`.
 
-- [ ] **M.** Each setting states its range or its allowed words in the table.
+- [x] **M.** Each setting states its range or its allowed words in the table.
 
     Where: `src/services/Settings.h`: the theme's words are a comment (near line 57), and Undo Steps' range of 10 to 100,000 is a comment there and a second copy in `SettingsPanel.cpp` (near line 1461). Why: the song's schema already works this way (`within()`, `oneOf()` in `Schema.h`), and the Settings panel repeats what the table could tell it. Done when: a `NumberSetting` carries its range and a choice its words, the panel reads them, and a value outside them is refused on read.
 

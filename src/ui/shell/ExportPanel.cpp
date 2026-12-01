@@ -28,6 +28,39 @@ namespace
     constexpr int numSampleRates = (int) std::size (exportSampleRates);
     constexpr int numBitDepths = (int) std::size (exportBitDepths);
 
+    // Each format by the word the settings keep it by (Settings::exportFormat).
+    constexpr std::pair<ExportSettings::Format, const char*> formatWords[] { { ExportSettings::Format::wav, "wav" },
+                                                                             { ExportSettings::Format::flac, "flac" } };
+
+    constexpr bool areFormatWordsTaken()
+    {
+        for (const auto& entry : formatWords)
+            if (! Settings::exportFormat.allows (entry.second))
+                return false;
+
+        return true;
+    }
+
+    static_assert (areFormatWordsTaken(), "each format's word is one Settings::exportFormat takes");
+
+    const char* toWord (ExportSettings::Format format)
+    {
+        for (const auto& entry : formatWords)
+            if (entry.first == format)
+                return entry.second;
+
+        return Settings::exportFormat.defaultValue;
+    }
+
+    ExportSettings::Format formatFromWord (const juce::String& word)
+    {
+        for (const auto& entry : formatWords)
+            if (word == entry.second)
+                return entry.first;
+
+        return ExportSettings::Format::wav;
+    }
+
     juce::String getBitDepthName (int bits)
     {
         if (bits == 16)
@@ -270,7 +303,8 @@ void ExportPanel::setFolder (const juce::File& newFolder)
 void ExportPanel::readSettings()
 {
     whatBox.setSelectedId (settings.get (Settings::exportStems) ? stemsID : songID, juce::dontSendNotification);
-    formatBox.setSelectedId (settings.get (Settings::exportFormat) == "flac" ? flacID : wavID, juce::dontSendNotification);
+    formatBox.setSelectedId (formatFromWord (settings.get (Settings::exportFormat)) == ExportSettings::Format::flac ? flacID : wavID,
+                             juce::dontSendNotification);
     sampleRateBox.setSelectedId (findID (exportSampleRates, settings.get (Settings::exportSampleRate)), juce::dontSendNotification);
     bitDepthBox.setSelectedId (findID (exportBitDepths, settings.get (Settings::exportBitDepth)), juce::dontSendNotification);
     loudnessBox.setSelectedId (settings.get (Settings::exportNormalize) ? normalizeID : offID, juce::dontSendNotification);
@@ -282,7 +316,7 @@ void ExportPanel::writeSettings()
 {
     const auto chosen = getSettings();
     settings.set (Settings::exportStems, chosen.stems);
-    settings.set (Settings::exportFormat, chosen.format == ExportSettings::Format::flac ? "flac" : "wav");
+    settings.set (Settings::exportFormat, toWord (chosen.format));
     settings.set (Settings::exportSampleRate, chosen.sampleRate);
     settings.set (Settings::exportBitDepth, chosen.bitDepth);
     settings.set (Settings::exportNormalize, loudnessBox.getSelectedId() == normalizeID); // kept for the song while stems export

@@ -3,6 +3,7 @@
 #include "TrackHeights.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/TimelineModel.h"
+#include "services/Settings.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
@@ -10,6 +11,12 @@
 
 namespace phazite::ui
 {
+// The headers' widths are the setting's, which keeps the width dragged.
+static_assert (juce::exactlyEqual ((double) Playlist::defaultHeaderWidth, Settings::playlistHeaderWidth.defaultValue)
+                   && juce::exactlyEqual ((double) Playlist::minHeaderWidth, Settings::playlistHeaderWidth.range.least)
+                   && juce::exactlyEqual ((double) Playlist::maxHeaderWidth, Settings::playlistHeaderWidth.range.greatest),
+               "the playlist's header widths are Settings::playlistHeaderWidth's default and range");
+
 //==============================================================================
 Playlist::Lanes::Lanes (Playlist& p)
     : playlist (p)

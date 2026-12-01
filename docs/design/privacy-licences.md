@@ -35,7 +35,8 @@ Phazite is installed and updated, because that is the one place it goes online b
   kept in the app's settings, never by the computer's name or the user's ([versions.md](versions.md)).
 - **Downloads:** Phazite connects to the internet only when the user asks it to download something. So far that is
   Phazite Sounds (Help > Phazite Sounds), from the release of its repository on GitHub that Phazite is built to
-  install, over HTTPS. Phazite checks the download against the size and SHA-256 it was built with.
+  install, over HTTPS, following redirects only to HTTPS. Phazite checks the download against the size and SHA-256 it
+  was built with.
 - **Updates:** Phazite asks whether a newer version is out only when the user asks (Help > Check for Updates...), or
   each time it opens once the user has turned on **Check for Updates When Phazite Opens**, which is off until then.
   A check reads one small file from Phazite's latest GitHub release and sends nothing but the request.
@@ -175,8 +176,9 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - `src/ui/shell/AboutPanel.h`, `src/model/engine/AppInfo.h`: the About box, the version and the copyright.
 - `src/services/Updates.h`, `src/ui/shell/UpdatePanel.h`, `cmake/WriteUpdateFile.cmake`: the update check.
 - `src/services/SoundPack.h`: the Phazite Sounds download and its pin (`SoundPack::getPinnedRelease()`).
+- `src/services/Download.h`: the one download both use: HTTPS and its redirects, the size cap, the SHA-256 and a cancel.
 - `src/services/Settings.h`: every setting, among them `updateCheck` and `computer`.
 - `packaging/windows/Phazite.iss`, `tools/test-installer.ps1`: the installer and its check.
 - `src/app/Main.cpp`: one Phazite at a time, and the `PhaziteRunning` mutex the installer waits for.
-- Tests: `tests/AboutPanelTests.cpp`, `tests/UpdatesTests.cpp`, `tests/SoundPackTests.cpp`.
+- Tests: `tests/AboutPanelTests.cpp`, `tests/UpdatesTests.cpp`, `tests/SoundPackTests.cpp`, `tests/DownloadTests.cpp`.
 - [../third-party.md](../third-party.md): the code from others, and its licences.

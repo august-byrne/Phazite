@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <iterator>
 #include <utility>
 
 namespace phazite::ui
@@ -122,10 +124,23 @@ namespace
             takeSettingsColours (*child);
     }
 
-    const juce::StringArray themeValues { "dark", "light", "highContrast", "system" }; // as Settings::theme keeps them
+    // The theme's names and commands, in the order of Settings::theme's words.
+    const juce::StringArray themeValues = Settings::theme.getWords();
     const juce::StringArray themeNames { "Dark", "Light", "High Contrast", "Follow System" };
     const juce::StringArray themeCommands { "options.theme.dark", "options.theme.light", "options.theme.highcontrast",
                                             "options.theme.followsystem" };
+    static_assert (std::size (Settings::themeWords) == 4, "a name and a command for each of the theme's words");
+
+    // A whole number as the settings write it, its thousands apart: "100,000".
+    juce::String formatWhole (double number)
+    {
+        auto digits = juce::String (std::abs (juce::roundToInt (number)));
+
+        for (auto at = digits.length() - 3; at > 0; at -= 3)
+            digits = digits.substring (0, at) + "," + digits.substring (at);
+
+        return (number < 0.0 ? "-" : "") + digits;
+    }
 } // namespace
 
 //==============================================================================
@@ -1355,7 +1370,9 @@ void SettingsPanel::addPreferenceRows()
         auto& row = addRow (recording, "Recording Correction",
                             "Moves what the audio inputs record earlier by this much, after the delays the driver reports. Leave it at "
                             "0 ms unless recordings come out late with this audio interface.");
-        auto field = std::make_unique<NumberField> ("Recording Correction", -100.0, 100.0, 0.1, 0.0);
+        constexpr auto range = Settings::recordingCorrection.range;
+        auto field = std::make_unique<NumberField> ("Recording Correction", range.least, range.greatest, 0.1,
+                                                    Settings::recordingCorrection.defaultValue);
         field->wheelNeedsFocus = true;
         auto& made = *field;
         made.textFromValueFunction = [] (double milliseconds) { return juce::String (milliseconds, 1) + " ms"; };
@@ -1455,10 +1472,12 @@ void SettingsPanel::addPreferenceRows()
                "view.scrollContinuously", Settings::scrollContinuously.defaultValue);
 
     {
-        auto& row = addRow (editing, "Undo Steps",
-                            "How many steps back each project's Undo can go, from 10 to 100,000, for the projects opened from now on. Each "
-                            "step is kept whatever its size.");
-        auto field = std::make_unique<NumberField> ("Undo Steps", 10.0, 100000.0, 10.0, Settings::undoSteps.defaultValue);
+        constexpr auto range = Settings::undoSteps.range;
+        auto& row =
+            addRow (editing, "Undo Steps",
+                    "How many steps back each project's Undo can go, from " + formatWhole (range.least) + " to "
+                        + formatWhole (range.greatest) + ", for the projects opened from now on. Each step is kept whatever its size.");
+        auto field = std::make_unique<NumberField> ("Undo Steps", range.least, range.greatest, 10.0, Settings::undoSteps.defaultValue);
         field->wheelNeedsFocus = true;
         auto& made = *field;
         made.textFromValueFunction = [] (double steps) { return juce::String (juce::roundToInt (steps)); };

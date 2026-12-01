@@ -50,6 +50,9 @@ DelayDescription describeDelay (const EngineContext::AudioOutput&, const DelayCo
 // The sizes the interface takes (MainWindow: View > Larger Interface and Smaller Interface step through them, and the
 // Settings window's Interface Size picks one).
 inline constexpr std::array<float, 8> interfaceScales { 0.75f, 0.9f, 1.0f, 1.1f, 1.25f, 1.5f, 1.75f, 2.0f };
+static_assert (juce::exactlyEqual ((double) interfaceScales.front(), Settings::interfaceScale.range.least)
+                   && juce::exactlyEqual ((double) interfaceScales.back(), Settings::interfaceScale.range.greatest),
+               "the setting's range is the least and greatest of these");
 
 //==============================================================================
 // One setting's row (SettingsPanel). Its group, name and description; its control, which it owns: a tick box (made with

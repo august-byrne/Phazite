@@ -12,6 +12,8 @@
 #include "ui/shell/SettingsPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <utility>
+
 namespace
 {
 using phazite::Settings;
@@ -283,6 +285,26 @@ TEST_CASE ("The sash between the table of contents and the list sizes it, at lea
     phazite::test::TestWindow window { again, SettingsScreen::width, SettingsScreen::height };
     CHECK (again.getContentsWidth() == SettingsTint::tocWidth + 100);
     CHECK (again.getList().getX() == SettingsTint::tocWidth + 100);
+}
+
+TEST_CASE ("A number's field takes its range from its setting, and its row says it")
+{
+    SettingsScreen s;
+
+    for (const auto& [title, setting] :
+         { std::pair { "Undo Steps", &Settings::undoSteps }, std::pair { "Recording Correction", &Settings::recordingCorrection } })
+    {
+        CAPTURE (title);
+        auto* field = dynamic_cast<juce::Slider*> (s.row (title).getControl());
+        REQUIRE (field != nullptr);
+        CHECK (field->getMinimum() == doctest::Approx (setting->range.least));
+        CHECK (field->getMaximum() == doctest::Approx (setting->range.greatest));
+        CHECK (field->getDoubleClickReturnValue() == doctest::Approx (setting->defaultValue));
+    }
+
+    CHECK (Settings::undoSteps.range.least == doctest::Approx (10.0));
+    CHECK (Settings::undoSteps.range.greatest == doctest::Approx (100000.0));
+    CHECK (s.row ("Undo Steps").getDescriptionText().contains ("from 10 to 100,000,"));
 }
 
 TEST_CASE ("The row focused last keeps its wash until another row is focused, outlined only while the keys are in it; Shift+F9 opens "
