@@ -1244,8 +1244,8 @@ TEST_CASE ("While work holds the window with the settings open over it, Space st
         [&screen, &progress]
         {
             for (auto* dialog : screen.getOpenDialogs())
-                if (auto* panel = dynamic_cast<phazite::ui::RenderPanel*> (dialog->getContentComponent()))
-                    progress = panel;
+                if (auto* shown = dynamic_cast<phazite::ui::RenderPanel*> (dialog->getContentComponent()))
+                    progress = shown;
 
             return progress != nullptr;
         }));
