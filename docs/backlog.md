@@ -106,6 +106,7 @@ and nothing is listed in both.
 
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
+| The song's values on a memory policy of Phazite's own: with immer's plain heap policy named exactly (`heap_policy<cpp_heap>`), immer keeps a list node's sizes inside the node, one allocation where there are two now and were with the free list (`get_prefer_fewer_bigger_objects`, `external/immer/immer/memory_policy.hpp`); to be measured on an edit of a whole clip's notes, which costs a tenth more since the free list went ([performance.md](performance.md)) | `src/model/base/internal/Immer.h` | S | — | known bug 252's review, 2026-12-01 |
 | A project and its versions keep no full path that can hold the user's name: an audio file whose copy into the project failed, a plug-in's file in a per-user folder | `src/model/base/internal/Schema.h` | — | — | format audit |
 | The formats named and versioned when compatibility starts: a file that names the store's format, its version and its hash, room for a pack's entries to grow, a format name and version on the project file | `src/model/versions/PieceStore.cpp` | (L) | 8 | format audit, product-gaps 12 |
 | Save As copies the project's folders in the background with progress, as the first save does | `src/model/project/Project.cpp` | S | — | plan |

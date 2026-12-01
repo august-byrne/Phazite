@@ -276,7 +276,6 @@ void forEachIDNamed (const SongModulation&, const std::function<void (std::uint6
 
 // How many modulators and macros were read into values from elements (readModulatorValue(), readHeldModulator()) since
 // Phazite started, on any thread: for the test that a knob's paint, a modulator's slot and an edit read none, the song's
-// readers looking in its area (tests/PerformanceGateTests.cpp). Allocations can't tell it: immer takes its nodes from lists
-// of freed ones.
+// readers looking in its area (tests/PerformanceGateTests.cpp).
 std::uint64_t countModulatorsRead() noexcept;
 } // namespace phazite

@@ -4,7 +4,8 @@
 // can hold it (devices/core/Retiring.h), the playhead's stamps (PlayheadClock.h),
 // the transport the message thread asks for (Engine.h), a device's sample tap made as a display listens (SampleTap.h) and a
 // dynamics device's trail (LevelTrail.h), and the sounds the synth and the sampler let go of once the audio thread can't be
-// reading them; and a song's state (model/base/internal/SongState.h) written on another thread while the song changes.
+// reading them; a song's state (model/base/internal/SongState.h) written on another thread while the song changes; and
+// the song's values (model/base/internal/Immer.h) built and dropped on several threads at once.
 // Each race runs a fixed count of operations, never for a time, and waits only for what the other threads do, so that it
 // says the same on one core as on many; ThreadSanitizer (linux-tsan) sees each access the threads share. What a thread
 // finds wrong it counts, and the test thread checks the counts once the threads have ended (doctest's checks are the test
@@ -22,6 +23,7 @@
 #include "engine/core/EventQueue.h"
 #include "engine/core/Handover.h"
 #include "engine/core/PlayheadClock.h"
+#include "model/base/internal/Immer.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/SongText.h"
@@ -1627,4 +1629,56 @@ TEST_CASE ("A project's autosaves raced: the song's state written on the writer'
 
     CHECK (written > 0);
     CHECK (differ == 0);
+}
+
+TEST_CASE ("Values built and dropped on several threads at once: each holds what its thread put in it")
+{
+    // Any thread may build a value: the message thread builds the song's, the versions' thread a version's as it reads it. A
+    // value's nodes come from the heap, one by one, and go back to it as the last value that shares them is dropped. Each
+    // thread here builds a list of some 3,000 nodes, reads it back and drops it, round after round, so that nodes are taken
+    // and given back on all the threads at once, far more of them than a list of free nodes kept for a thread would hold
+    // (immer's own, of 1,024, which the build turns off, as Immer.h says: threads that share it can be handed one node
+    // twice). A node handed to two lists shows as a number that isn't the list's own; ThreadSanitizer sees every access to
+    // what the threads share.
+    static constexpr int threadCount = 3, rounds = 40, numbers = 100000;
+    std::atomic<int> started { 0 }, wrong { 0 };
+    std::vector<std::thread> threads;
+
+    for (int t = 0; t < threadCount; ++t)
+    {
+        threads.emplace_back (
+            [&started, &wrong, t]
+            {
+                ++started;
+
+                while (started.load() < threadCount)
+                    std::this_thread::yield();
+
+                for (int round = 0; round < rounds; ++round)
+                {
+                    // The list's own numbers: its thread, its round, and each one's place.
+                    const auto first = (std::int64_t) (t * rounds + round) << 32;
+                    auto building = immer::flex_vector<std::int64_t>().transient();
+
+                    for (int i = 0; i < numbers; ++i)
+                        building.push_back (first + i);
+
+                    const auto built = building.persistent();
+                    auto expected = first;
+                    auto others = 0;
+
+                    for (const auto number : built)
+                        if (number != expected++)
+                            ++others;
+
+                    if (others != 0 || built.size() != (std::size_t) numbers)
+                        ++wrong;
+                }
+            });
+    }
+
+    for (auto& thread : threads)
+        thread.join();
+
+    CHECK (wrong.load() == 0);
 }

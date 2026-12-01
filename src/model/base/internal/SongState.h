@@ -7,8 +7,9 @@
 //
 // Any thread may read a state once taken, while the message thread goes on changing the song: each member is a value that
 // shares what it holds and changes none of it (immer's containers, juce::String, the store's bytes behind a std::shared_ptr to
-// a const block), whose counts of what shares it are atomic (immer's default memory policy: nothing in Immer.h or
-// CMakeLists.txt turns its thread safety off, IMMER_NO_THREAD_SAFETY; juce::String's and std::shared_ptr's are atomic too);
+// a const block), whose counts of what shares it are atomic (immer's memory policy as it comes, but for its list of free
+// nodes, which CMakeLists.txt turns off, as Immer.h explains: nothing turns its thread safety off, IMMER_NO_THREAD_SAFETY;
+// juce::String's and std::shared_ptr's are atomic too);
 // none is a juce::ValueTree, a juce::var that could hold an object, or a pointer into the song.
 #pragma once
 

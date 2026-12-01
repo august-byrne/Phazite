@@ -830,6 +830,11 @@ endif()
 
 target_include_directories(phazite_core SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/external/immer")
 
+# immer's list of free nodes is off: threads share it without a lock, and it can hand one node to two of them
+# (model/base/internal/Immer.h says how, and asserts that the setting is there). PUBLIC, as immer's folder is, so that every
+# file that can read immer's headers is compiled with it and a program's values are all of one kind.
+target_compile_definitions(phazite_core PUBLIC IMMER_NO_FREE_LIST=1)
+
 # GCC 13 and later read `const auto& button = opt.getButtons().front();` in JUCE 9.0.5's juce_LookAndFeel_V2.cpp as a
 # reference to a temporary (-Wdangling-reference, in -Wall): getButtons() returns a Span by value, but the button is in the
 # options' own list, which outlives the line. Nothing dangles and JUCE's code is read-only here, so the warning is off for

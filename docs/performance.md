@@ -1114,6 +1114,36 @@ Two lines of the model alone grew, each looked into:
 What a drag keeps in the history showed no difference the process's memory can show (0 to 168 KB before, 0 to 96 KB
 after, from run to run).
 
+**The values' nodes from the heap (known bug 252, 2026-12-01).** immer's list of free nodes is off
+(`IMMER_NO_FREE_LIST`, `CMakeLists.txt`: threads shared it without a lock, and it could hand one node to two of them), so a
+value's nodes come from `operator new` and go back to it. The tests built `windows-profile` before the change
+(`6e9ec8cf`) and after it, run in turn on a quiet machine, each three times, the median of the three; in brackets, how
+far apart the three runs before were:
+
+| What | Before | After |
+|---|---|---|
+| The model alone, a clip of 5,000 notes: one edit of them all, as a drag's step (`placeNotes()`) | 8.05 ms (0.11) | 9.03 ms |
+| ... 5,000 notes transposed | 5.78 ms (0.16) | 6.41 ms |
+| ... a step of a drag of 500 notes | 0.726 ms (0.026) | 0.767 ms |
+| ... 500 notes deleted, undone | 0.019 ms (0.001) | 0.026 ms |
+| ... an edit for each of 100 notes (`placeNote()`), all of them | 4.60 ms (0.07) | 4.22 ms |
+| ... a note added | 0.048 ms (0.002) | 0.039 ms |
+| 100 tracks: a note added, with its new plan | 1.57 ms (0.06) | 1.54 ms |
+| 100,000 notes: its text read, made consistent and read into values, the whole | 194.7 ms (5.9) | 195.0 ms |
+| ... a version's song from its pieces | 262.8 ms (13.1) | 259.3 ms |
+| Open (40 tracks, 10,240 notes) | 21.4 ms (2.1) | 20.6 ms |
+| Save of it | 52.9 ms (4.9) | 53.7 ms |
+| A branch switch of 32 tracks, the whole | 153.7 ms (15.9) | 140.3 ms |
+
+An edit that makes every leaf of a clip's notes anew costs a tenth more, a millisecond on 5,000 notes; 500 notes deleted
+and undone, 7 µs more, as the nodes dropped go back to the heap. An edit of one note is no slower (a little faster here, not
+looked into). What makes a song from text, saves it or switches a branch is the same within what its runs differ by.
+
+The performance gates' allocation counts rose by 1 to 4 an edit, and a track moved by 4 on 20 tracks and 13 on 200:
+every node an edit makes is counted now, where the list handed an edit back the nodes it had itself just freed. They
+are also the same in every run, where they depended on what the tests before had left in the list: 10,000 points read
+into a song counted 144 allocations in its file's run and 1,439 alone (2026-11-24), and count 1,443 now.
+
 ### Benchmark: a sandboxed plug-in's round trip at 128 samples
 
 One plug-in played in a helper, a block of 128 samples (2.67 ms at 48 kHz) at a time, against the same plug-in in
