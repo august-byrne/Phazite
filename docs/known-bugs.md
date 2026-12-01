@@ -26,7 +26,9 @@ side before can't be read; what is left of it waits for the other keyed elements
 the tempo map's switch (the same step, 2026-11-22), and waits for the owner's decision of what a tempo change moved
 onto another's beat does. 249 and 250 were found by the review of Phazite's own reader of a song's text (2026-11-28): 249
 waits for the owner's choice of what the user is told, 250 for the owner's choice of the rule. 251 was seen once, in CI's full run before
-the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was.
+the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was. 252
+was found by ThreadSanitizer in CI (2026-11-30): a fault of the immer library's, with its author's remedy, which waits to
+be built and measured.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -134,6 +136,25 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   short, a malformed tag: `docs/project-format.md`, section 2). To fix, as for a version that can't be read whole:
   nothing is offered while a saved file can't be read, and the file is named ("Backup 3 can't be read: keep or remove
   it first"); or the user says that file doesn't count. The owner's choice.
+- **252. The song's values take their memory from a list that two threads can break (immer's free list).** Phazite's
+  values use immer's memory policy as it comes (`src/model/base/internal/Immer.h` sets none): freed nodes are kept in a
+  list for each thread, behind which is one list for all threads, which they take from and give to without a lock
+  (`external/immer/immer/heap/free_list_heap.hpp`). Its `allocate()` reads the first node's `next`, then swaps the head
+  for it if the head is still that node. Between the two another thread can take that node and the one after it and
+  give the first back: the swap succeeds with a `next` that is in use, the same block is handed out twice, and two
+  values write over each other. Or the node was freed meanwhile, and `next` is read from freed memory. immer's author
+  confirms both (immer's issue 182, open since 2021; the code is the same on its `master`). Phazite builds values on
+  more than one thread: the message thread, and the versions' thread as it reads a version's song
+  (`readCommitSong()`); and every thread that ends gives its own list to the shared one. Seen once, as ThreadSanitizer's
+  report in CI's `linux-tsan` and not as a fault (2026-11-30, `SongOwnAreasTests`, run 46376566882): the versions' thread
+  read `next` in a node the message thread had just taken and built a value in, where the swap then fails, as the head
+  has changed. The break itself needs the giving thread's own list full (1,024 blocks of that size), or a thread
+  ending, within those few instructions: rare, and it would show as a crash or a wrong value in a song with nothing
+  that leads back to its cause. To fix: turn the free list off, as immer's author advises (`IMMER_NO_FREE_LIST=1`, a
+  public compile definition on `phazite_core`, so that the tests' values are of the same type), which takes every node
+  from `operator new`; and measure the edits' allocations (`tests/PerformanceGateTests.cpp`) and the benchmarks before
+  and after, as the list is there for speed. Until then a `linux-tsan` run can fail on this report in any test where
+  the versions' thread reads a song while the message thread builds one.
 
 ## Versions
 
