@@ -1099,8 +1099,8 @@ void SettingsPanel::addSwitch (const char* group, const juce::String& commandID,
     auto& button = row.makeSwitch();
     const auto isOn = [this, commandID]
     {
-        const auto* command = commands.getRegistry().find (commandID);
-        return command != nullptr && command->isTicked != nullptr && command->isTicked();
+        const auto* found = commands.getRegistry().find (commandID);
+        return found != nullptr && found->isTicked != nullptr && found->isTicked();
     };
     const auto setOn = [this, commandID, isOn] (bool on)
     {
