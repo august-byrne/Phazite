@@ -238,19 +238,19 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
 ### 8a. ui/devices (23,000 lines)
 
-- [ ] **S.** Every `Part` record names its fields.
+- [x] **S.** Every `Part` record names its fields.
 
     Where: `StereoEditor.cpp` line 345 writes `{ "Image", &shown, 240, 196, 120, true, 160 }`; `CompressorEditor.cpp` (near 270) names each field. Why: five bare numbers in a row can't be read or checked. Done when: every editor uses the named form.
 
-- [ ] **S.** One table maps a device type to its editor.
+- [x] **S.** One table maps a device type to its editor.
 
     Where: two if-chains over type IDs in `DeviceEditors.cpp` (near lines 58 and 117). Why: a new editor has to be added to both. Done when: one table serves both.
 
-- [ ] **S.** The fallback editor is built from `ParameterControls`.
+- [x] **S.** The fallback editor is built from `ParameterControls`.
 
     Where: `DeviceKnobs` in `DeviceEditors.cpp` (near lines 131 to 186), with its own 10 Hz timer (line 155), shows switches and choices as knobs. Why: it re-implements what `ParameterControls` does properly. Done when: a device without an editor of its own shows the same controls an editor would.
 
-- [ ] **S.** One tab painter and one click handler for choices.
+- [x] **S.** One tab painter and one click handler for choices.
 
     Where: `DeviceLayout.cpp` (near 76 to 106) and `ParameterControls.cpp` (near 476 to 498) paint tabs almost alike; `ChoiceButtons` and `ChoiceTabs` share a click handler word for word (near 365 and 525). Done when: each exists once.
 

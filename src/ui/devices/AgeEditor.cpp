@@ -694,12 +694,24 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
     const auto stereoPart = switched (makeControlsPart ("Stereo", { "width", "bassMono" }, 2), "stereo");
 
     // The record: its crackle, and the groove's distortion.
-    const DeviceLayout::Part record { "Record", &shown, 320, 196, 136, true, GraphTint::minimumWidth };
+    const DeviceLayout::Part record { .title = "Record",
+                                      .content = &shown,
+                                      .width = 320,
+                                      .height = 196,
+                                      .minimumHeight = 136,
+                                      .grows = true,
+                                      .minimumWidth = GraphTint::minimumWidth };
     const auto recordNoise = switched (makeControlsPart ("Noise", { "hiss", "crackle", "density" }, 3), "noise");
     const auto recordDrive = switched (makeControlsPart ("Drive", { "distortion" }, 1), "drive");
 
     // The tape: its dropouts, its saturation and its head bump.
-    const DeviceLayout::Part tape { "Tape", &shown, 320, 196, 136, true, GraphTint::minimumWidth };
+    const DeviceLayout::Part tape { .title = "Tape",
+                                    .content = &shown,
+                                    .width = 320,
+                                    .height = 196,
+                                    .minimumHeight = 136,
+                                    .grows = true,
+                                    .minimumWidth = GraphTint::minimumWidth };
     const auto tapeNoise = switched (makeControlsPart ("Noise", { "hiss", "dropouts" }, 2), "noise");
     const auto tapeDrive = switched (makeControlsPart ("Drive", { "distortion", "headBump" }, 2), "drive");
 

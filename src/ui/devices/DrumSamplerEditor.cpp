@@ -1207,14 +1207,19 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
     soundPart = &keep (std::make_unique<SoundPart> (*this, soundControls));
 
     const auto padRows = columns * padWidth + (columns - 1) * Space::xs + Space::xs + mapWidth;
-    const DeviceLayout::Part pads {
-        "Pads", padsPart, padRows, columns * tallestPad + (columns - 1) * Space::xs, columns * shortestPad + (columns - 1) * Space::xs,
-        false
-    };
+    const DeviceLayout::Part pads { .title = "Pads",
+                                    .content = padsPart,
+                                    .width = padRows,
+                                    .height = columns * tallestPad + (columns - 1) * Space::xs,
+                                    .minimumHeight = columns * shortestPad + (columns - 1) * Space::xs,
+                                    .grows = false };
     const auto below = 2 * Space::xs + controlHeight + soundControls.getPreferredHeight();
-    const DeviceLayout::Part sound {
-        "Sound", soundPart, soundControls.getPreferredWidth(), waveformHeight + below, shortestWaveform + below, true
-    };
+    const DeviceLayout::Part sound { .title = "Sound",
+                                     .content = soundPart,
+                                     .width = soundControls.getPreferredWidth(),
+                                     .height = waveformHeight + below,
+                                     .minimumHeight = shortestWaveform + below,
+                                     .grows = true };
 
     const auto pad =
         makePadPart ("Pad", { Field::level, Field::pan, Field::velocity, Field::choke, Field::cutItself, Field::mute, Field::solo }, 7,
@@ -1226,15 +1231,21 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
     auto& outputLevel = makeControls ({ DrumSampler::info.parameters[(size_t) DrumSampler::outputParameter].id }, 1,
                                       ParameterControls::Size::compact, {}, { "Level" });
     outputPart = &keep (std::make_unique<OutputPart> (*this, outputLevel));
-    const DeviceLayout::Part output { "Output", outputPart, outputPart->getPreferredWidth(), outputPart->getPreferredHeight(),
-                                      outputPart->getPreferredHeight() };
+    const DeviceLayout::Part output { .title = "Output",
+                                      .content = outputPart,
+                                      .width = outputPart->getPreferredWidth(),
+                                      .height = outputPart->getPreferredHeight(),
+                                      .minimumHeight = outputPart->getPreferredHeight() };
 
     auto& layerMode = makePadControls ({ Field::layerMode }, 1, { "Mode" });
     auto& layerLevels = makePadControls ({ Field::layer1Level, Field::layer2Level, Field::layer3Level, Field::layer4Level }, 4,
                                          { "Layer 1", "Layer 2", "Layer 3", "Layer 4" });
     layersPart = &keep (std::make_unique<LayersPart> (*this, layerMode, layerLevels));
-    const DeviceLayout::Part layers { "Layers", layersPart, layersPart->getPreferredWidth(), layersPart->getPreferredHeight(),
-                                      layersPart->getPreferredHeight() };
+    const DeviceLayout::Part layers { .title = "Layers",
+                                      .content = layersPart,
+                                      .width = layersPart->getPreferredWidth(),
+                                      .height = layersPart->getPreferredHeight(),
+                                      .minimumHeight = layersPart->getPreferredHeight() };
 
     setParts ({ { pads }, { sound }, { pad, pitch }, { layers, filter }, { output } });
     getLayout().setPinned (0);
@@ -1265,7 +1276,11 @@ DeviceLayout::Part DrumSamplerEditor::makePadPart (const juce::String& title, st
                                                    const std::vector<juce::String>& names)
 {
     auto& made = makePadControls (std::move (fields), numColumns, names);
-    return { title, &made, made.getPreferredWidth(), made.getPreferredHeight(), made.getPreferredHeight() };
+    return { .title = title,
+             .content = &made,
+             .width = made.getPreferredWidth(),
+             .height = made.getPreferredHeight(),
+             .minimumHeight = made.getPreferredHeight() };
 }
 
 juce::Button* DrumSamplerEditor::getPad (int pad)

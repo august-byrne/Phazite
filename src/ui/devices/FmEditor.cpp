@@ -1563,10 +1563,12 @@ FmEditor::FmEditor (const DeviceHandle& handle)
 
     auto& part = keep (std::make_unique<OperatorsPart> (view, timbre, columns, groupTabs));
     operators = &part;
-    const DeviceLayout::Part operatorsPart {
-        "Operators", &part, OperatorsPart::getPreferredWidth(), OperatorsPart::getPreferredHeight(), OperatorsPart::getPreferredHeight(),
-        false
-    };
+    const DeviceLayout::Part operatorsPart { .title = "Operators",
+                                             .content = &part,
+                                             .width = OperatorsPart::getPreferredWidth(),
+                                             .height = OperatorsPart::getPreferredHeight(),
+                                             .minimumHeight = OperatorsPart::getPreferredHeight(),
+                                             .grows = false };
 
     // How it plays: its pitch envelope and the envelopes' Key Time, then its voices, Phase and Spread.
     const auto pitch = makeControlsPart ("Pitch", { "pitchAmount", "pitchDecay", "keyTime" }, 3, ParameterControls::Size::compact,

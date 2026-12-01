@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ParameterControls.h"
+#include "DeviceLayout.h"
+#include "ui/components/WheelBurst.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <cmath>
@@ -23,6 +25,17 @@ namespace
         label->setMinimumHorizontalScale (0.8f);
         label->setInterceptsMouseClicks (false, false);
         return label;
+    }
+
+    // A click on one of a choice's options, a button or a tab (ChoiceButtons, ChoiceTabs): picks it, as one undo step. A
+    // right-click's showed the menu, and picks nothing. Compared without the modulation, as a click on a modulated switch is.
+    void pickOption (ParameterHandle& parameter, const ParameterMenuClicks& menuClicks, int option)
+    {
+        if (! menuClicks.isMenuClick() && juce::roundToInt (parameter.getBaseValue() - parameter.getRange().start) != option)
+        {
+            WheelBurst::endAll(); // a choice made is a step of its own
+            parameter.setValue (parameter.getRange().start + (float) option);
+        }
     }
 } // namespace
 
@@ -364,14 +377,7 @@ ChoiceButtons::ChoiceButtons (const DeviceHandle& device, std::string_view param
         }
         button.onClick = [this, i]
         {
-            // A right-click's showed the menu, and chooses nothing. Compared without the modulation, as a click on a
-            // modulated switch is.
-            if (! menuClicks.isMenuClick() && juce::roundToInt (parameter.getBaseValue() - parameter.getRange().start) != i)
-            {
-                WheelBurst::endAll(); // a choice made is a step of its own
-                parameter.setValue (parameter.getRange().start + (float) i);
-            }
-
+            pickOption (parameter, menuClicks, i);
             refresh();
         };
         addAndMakeVisible (button);
@@ -475,30 +481,11 @@ namespace
 
         void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
         {
-            const auto& p = getPalette (*this);
-            const auto front = getToggleState();
-            const auto area = getLocalBounds().toFloat();
-            const auto pill = area.withSizeKeepingCentre (area.getWidth(), std::min (TabTint::pillHeight, area.getHeight()));
-
-            if (front || isMouseOver || isMouseDown)
-            {
-                g.setColour (front ? p.selectedInactive : p.hover);
-                g.fillRoundedRectangle (pill, cornerRadius);
-            }
-
-            if (hasKeyboardFocus (false))
-            {
-                g.setColour (p.focus);
-                g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
-            }
-
-            g.setColour (front ? p.textBright : isMouseOver ? p.text : p.textMuted);
-            g.setFont (getFont());
-            g.drawText (getButtonText(), pill, juce::Justification::centred, false);
+            paintTab (g, *this, isMouseOver, isMouseDown, { .pillHeight = TabTint::pillHeight, .textSize = TextSize::body });
         }
 
     private:
-        static juce::Font getFont() { return juce::Font (juce::FontOptions (TextSize::body)); }
+        static juce::Font getFont() { return juce::Font (juce::FontOptions (TextSize::body)); } // as paintTab() draws it
     };
 } // namespace
 
@@ -524,14 +511,7 @@ ChoiceTabs::ChoiceTabs (const DeviceHandle& device, std::string_view parameterID
 
         tab.onClick = [this, i]
         {
-            // A right-click's showed the menu, and chooses nothing. Compared without the modulation, as a click on a
-            // modulated switch is.
-            if (! menuClicks.isMenuClick() && juce::roundToInt (parameter.getBaseValue() - parameter.getRange().start) != i)
-            {
-                WheelBurst::endAll(); // a choice made is a step of its own
-                parameter.setValue (parameter.getRange().start + (float) i);
-            }
-
+            pickOption (parameter, menuClicks, i);
             refresh();
         };
         addAndMakeVisible (tab);

@@ -599,18 +599,36 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
     const auto space = makeControlsPart ("Stereo and Bass", { "stereo", "safeBass" }, 2);
 
     // Chorus: its copies, swept by its delay and depth, its voices, its tone.
-    const DeviceLayout::Part chorusPart { "Comb", chorus, 320, 252, 166, true, GraphTint::minimumWidth };
+    const DeviceLayout::Part chorusPart { .title = "Comb",
+                                          .content = chorus,
+                                          .width = 320,
+                                          .height = 252,
+                                          .minimumHeight = 166,
+                                          .grows = true,
+                                          .minimumWidth = GraphTint::minimumWidth };
     const auto delaySweep = makeControlsPart ("Sweep", { "delay", "depth" }, 2, ParameterControls::Size::large);
     const auto voices = makeControlsPart ("Voices", { "voices", "voicePhase", "spread", "shimmer" }, 4, ParameterControls::Size::compact,
                                           { "Voices", "Phase", "Spread", "Shimmer" });
     const auto chorusTone = makeControlsPart ("Tone", { "feedback", "highCut" }, 2);
 
     // Flanger: its comb, swept by its delay and depth, its feedback.
-    const DeviceLayout::Part flangerPart { "Comb", flanger, 320, 252, 166, true, GraphTint::minimumWidth };
+    const DeviceLayout::Part flangerPart { .title = "Comb",
+                                           .content = flanger,
+                                           .width = 320,
+                                           .height = 252,
+                                           .minimumHeight = 166,
+                                           .grows = true,
+                                           .minimumWidth = GraphTint::minimumWidth };
     const auto flangerTone = makeControlsPart ("Tone", { "feedback" }, 1);
 
     // Phaser: its notches, swept around its frequency by its depth, their number, feedback and spacing.
-    const DeviceLayout::Part phaserPart { "Notches", phaser, 320, 226, 140, true, GraphTint::minimumWidth };
+    const DeviceLayout::Part phaserPart { .title = "Notches",
+                                          .content = phaser,
+                                          .width = 320,
+                                          .height = 226,
+                                          .minimumHeight = 140,
+                                          .grows = true,
+                                          .minimumWidth = GraphTint::minimumWidth };
     const auto frequencySweep = makeControlsPart ("Sweep", { "frequency", "depth" }, 2, ParameterControls::Size::large);
     const auto phaserTone = makeControlsPart ("Tone", { "notches", "feedback", "spacing" }, 3);
 

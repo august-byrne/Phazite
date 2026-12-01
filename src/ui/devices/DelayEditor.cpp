@@ -609,7 +609,14 @@ DelayEditor::DelayEditor (const DeviceHandle& handle)
     const auto character = makeControlsPart ("Character", { "character", "modRate", "modDepth" }, 3, ParameterControls::Size::compact,
                                              { "Character", "Mod Rate", "Mod Depth" });
     const auto duck = makeControlsPart ("Duck", { "duck" }, 1, ParameterControls::Size::compact, { "Duck" });
-    setParts ({ { { "Echoes", &shown, 300, 196, 120, true, GraphTint::minimumWidth } }, { time, feedback }, { character, duck } });
+    const DeviceLayout::Part echoesPart { .title = "Echoes",
+                                          .content = &shown,
+                                          .width = 300,
+                                          .height = 196,
+                                          .minimumHeight = 120,
+                                          .grows = true,
+                                          .minimumWidth = GraphTint::minimumWidth };
+    setParts ({ { echoesPart }, { time, feedback }, { character, duck } });
     refresh();
 }
 

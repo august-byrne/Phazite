@@ -207,7 +207,13 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     // What both pages show: its history, scrolling; each mode shows it its own way (modeShown()).
     auto& shownHistory = keep (std::make_unique<LevelHistoryView> ("Compressor history", historyLowest, meterRange));
     history = &shownHistory;
-    const DeviceLayout::Part historyPart { "History", &shownHistory, historyWidth, 260, 96, true, GraphTint::minimumWidth };
+    const DeviceLayout::Part historyPart { .title = "History",
+                                           .content = &shownHistory,
+                                           .width = historyWidth,
+                                           .height = 260,
+                                           .minimumHeight = 96,
+                                           .grows = true,
+                                           .minimumWidth = GraphTint::minimumWidth };
 
     // Compress: the characters over the curve, beside the history over the knobs and the key it hears.
     auto& shownCurve = keep (std::make_unique<CurvePart> (*this));
@@ -273,9 +279,19 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
                                               .height = controlHeight,
                                               .minimumHeight = controlHeight,
                                               .minimumWidth = narrowest };
-    const DeviceLayout::Part curveGraph { "Curve", &shownCurve, characterWidth, 300, 150, true, narrowest };
+    const DeviceLayout::Part curveGraph { .title = "Curve",
+                                          .content = &shownCurve,
+                                          .width = characterWidth,
+                                          .height = 300,
+                                          .minimumHeight = 150,
+                                          .grows = true,
+                                          .minimumWidth = narrowest };
     const auto keyHeight = shownKey.getPreferredHeight();
-    const DeviceLayout::Part sidechainPart { "Sidechain", &shownKey, shownKey.getPreferredWidth(), keyHeight, keyHeight };
+    const DeviceLayout::Part sidechainPart { .title = "Sidechain",
+                                             .content = &shownKey,
+                                             .width = shownKey.getPreferredWidth(),
+                                             .height = keyHeight,
+                                             .minimumHeight = keyHeight };
     setModes (getInfo (Compressor::mode).id,
               { { { charactersPart, curveGraph }, { historyPart, compressKnobs, sidechainPart } },
                 { { sidechainPart }, { historyPart, duckKnobs } },

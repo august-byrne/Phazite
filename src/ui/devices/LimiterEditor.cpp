@@ -82,9 +82,14 @@ LimiterEditor::LimiterEditor (const DeviceHandle& handle)
 
     const auto gain = makeControlsPart ("Gain", { "gain" }, 1, ParameterControls::Size::large);
     const auto limit = makeControlsPart ("Limit", { "release", "ceiling" }, 2);
-    setParts ({ { { "History", &shown, 280 + LimiterDisplay::getMetersWidth(), 200, 96, true,
-                    GraphTint::minimumWidth + LimiterDisplay::getMetersWidth() } },
-                { gain, limit } });
+    const DeviceLayout::Part historyPart { .title = "History",
+                                           .content = &shown,
+                                           .width = 280 + LimiterDisplay::getMetersWidth(),
+                                           .height = 200,
+                                           .minimumHeight = 96,
+                                           .grows = true,
+                                           .minimumWidth = GraphTint::minimumWidth + LimiterDisplay::getMetersWidth() };
+    setParts ({ { historyPart }, { gain, limit } });
 }
 
 LimiterEditor::~LimiterEditor() = default;

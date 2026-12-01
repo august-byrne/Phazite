@@ -75,41 +75,20 @@ namespace
 
         void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
         {
-            const auto& p = getPalette (*this);
-            const auto front = getToggleState();
-            const auto area = getLocalBounds().toFloat();
-            const auto pill = area.withSizeKeepingCentre (area.getWidth(), std::min (TabTint::pagePillHeight, area.getHeight()));
-
-            if (front || isMouseOver || isMouseDown)
-            {
-                g.setColour (front ? p.selectedInactive : p.hover);
-                g.fillRoundedRectangle (pill, cornerRadius);
-            }
-
-            if (hasKeyboardFocus (false))
-            {
-                g.setColour (p.focus);
-                g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
-            }
-
-            const auto ink = front ? p.textBright : isMouseOver ? p.text : p.textMuted;
-            auto inside = pill.reduced ((float) TabTint::pageTextInset, 0.0f);
-
-            if (more)
-                icon.draw (
-                    g, inside.removeFromRight (TabTint::pageMoreIcon).withSizeKeepingCentre (TabTint::pageMoreIcon, TabTint::pageMoreIcon),
-                    ink);
-
-            g.setColour (ink);
-            g.setFont (getFont());
-            g.drawText (getButtonText(), more ? inside : pill, juce::Justification::centred, true);
+            paintTab (g, *this, isMouseOver, isMouseDown,
+                      { .pillHeight = TabTint::pagePillHeight,
+                        .textSize = TextSize::small,
+                        .ellipsis = true,
+                        .icon = more ? &icon : nullptr,
+                        .iconSize = TabTint::pageMoreIcon,
+                        .iconTextInset = (float) TabTint::pageTextInset });
         }
 
     private:
         bool more;
         TintedIcon icon { Icon::moreActions }; // as a view's tools' More button (ToolRow.h)
 
-        static juce::Font getFont() { return juce::Font (juce::FontOptions (TextSize::small)); }
+        static juce::Font getFont() { return juce::Font (juce::FontOptions (TextSize::small)); } // as paintTab() draws it
     };
 
     // A part's tab, where its column shows its parts one at a time: a button of a row or a list, as a choice's. A part that can
@@ -190,6 +169,39 @@ namespace
         void valueChanged (juce::Value&) override { onSwitched(); }
     };
 } // namespace
+
+void paintTab (juce::Graphics& g, juce::Button& tab, bool isMouseOver, bool isMouseDown, const TabLook& look)
+{
+    const auto& p = getPalette (tab);
+    const auto front = tab.getToggleState();
+    const auto area = tab.getLocalBounds().toFloat();
+    const auto pill = area.withSizeKeepingCentre (area.getWidth(), std::min (look.pillHeight, area.getHeight()));
+
+    if (front || isMouseOver || isMouseDown)
+    {
+        g.setColour (front ? p.selectedInactive : p.hover);
+        g.fillRoundedRectangle (pill, cornerRadius);
+    }
+
+    if (tab.hasKeyboardFocus (false))
+    {
+        g.setColour (p.focus);
+        g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
+    }
+
+    const auto ink = front ? p.textBright : isMouseOver ? p.text : p.textMuted;
+    auto nameArea = pill;
+
+    if (look.icon != nullptr)
+    {
+        nameArea = pill.reduced (look.iconTextInset, 0.0f);
+        look.icon->draw (g, nameArea.removeFromRight (look.iconSize).withSizeKeepingCentre (look.iconSize, look.iconSize), ink);
+    }
+
+    g.setColour (ink);
+    g.setFont (juce::Font (juce::FontOptions (look.textSize)));
+    g.drawText (tab.getButtonText(), nameArea, juce::Justification::centred, look.ellipsis);
+}
 
 struct DeviceLayout::ColumnState
 {

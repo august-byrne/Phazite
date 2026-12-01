@@ -251,10 +251,20 @@ FilterEditor::FilterEditor (const DeviceHandle& handle)
     addControl (getInfo (FilterEffect::character).id, characters);
     auto& knobs = makeControls ({ "filterType", "filterSlope", "drive" }, 3);
     auto& shownCharacter = keep (std::make_unique<CharacterPart> (characters, knobs));
-    const DeviceLayout::Part character { "Character", &shownCharacter, shownCharacter.getPreferredWidth(),
-                                         shownCharacter.getPreferredHeight(), shownCharacter.getPreferredHeight() };
+    const DeviceLayout::Part character { .title = "Character",
+                                         .content = &shownCharacter,
+                                         .width = shownCharacter.getPreferredWidth(),
+                                         .height = shownCharacter.getPreferredHeight(),
+                                         .minimumHeight = shownCharacter.getPreferredHeight() };
     const auto quality = makeControlsPart ("Quality", { "quality" }, 1);
-    setParts ({ { { "Response", &shown, 320, 196, 100, true, GraphTint::minimumWidth } }, { sweep, character, quality } });
+    const DeviceLayout::Part responsePart { .title = "Response",
+                                            .content = &shown,
+                                            .width = 320,
+                                            .height = 196,
+                                            .minimumHeight = 100,
+                                            .grows = true,
+                                            .minimumWidth = GraphTint::minimumWidth };
+    setParts ({ { responsePart }, { sweep, character, quality } });
 }
 
 FilterEditor::~FilterEditor() = default;

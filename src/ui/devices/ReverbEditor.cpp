@@ -477,7 +477,14 @@ ReverbEditor::ReverbEditor (const DeviceHandle& handle)
     const auto shape = makeControlsPart ("Shape", { "mode", "diffusion", "predelay" }, 3);
     const auto tone = makeControlsPart ("Tone", { "lowCut", "highCut", "damping", "width", "highCutSlope" }, 3,
                                         ParameterControls::Size::compact, { "Low Cut", "High Cut", "Damping", "Width", "Slope" });
-    setParts ({ { { "Decay", &shown, 300, 196, 110, true, GraphTint::minimumWidth } }, { space, shape }, { tone } });
+    const DeviceLayout::Part decayPart { .title = "Decay",
+                                         .content = &shown,
+                                         .width = 300,
+                                         .height = 196,
+                                         .minimumHeight = 110,
+                                         .grows = true,
+                                         .minimumWidth = GraphTint::minimumWidth };
+    setParts ({ { decayPart }, { space, shape }, { tone } });
 }
 
 ReverbEditor::~ReverbEditor() = default;

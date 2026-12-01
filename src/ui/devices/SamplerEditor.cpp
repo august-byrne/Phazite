@@ -854,13 +854,13 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
 
     auto& part = keep (std::make_unique<SamplePart> (*this, modes, view, reverse, rows));
     samplePart = &part;
-    DeviceLayout::Part sample { "Sample",
-                                &part,
-                                std::max (sampleWidth, part.getPreferredWidth()),
-                                part.getPreferredHeight(),
-                                part.getMinimumHeight(),
-                                true,
-                                std::max (smallestSampleWidth, part.getPreferredWidth()) };
+    DeviceLayout::Part sample { .title = "Sample",
+                                .content = &part,
+                                .width = std::max (sampleWidth, part.getPreferredWidth()),
+                                .height = part.getPreferredHeight(),
+                                .minimumHeight = part.getMinimumHeight(),
+                                .grows = true,
+                                .minimumWidth = std::max (smallestSampleWidth, part.getPreferredWidth()) };
 
     // How it plays: its pitch, and its voices.
     const auto pitch = makeControlsPart ("Pitch", { "root", "transpose", "fine" }, 3);

@@ -3,6 +3,7 @@
 #include "AgeEditor.h"
 #include "CompressorEditor.h"
 #include "DelayEditor.h"
+#include "DeviceEditorBase.h"
 #include "DrumSamplerEditor.h"
 #include "EqEditor.h"
 #include "FilterEditor.h"
@@ -17,6 +18,7 @@
 #include "SynthEditor.h"
 #include "VocoderEditor.h"
 #include "devices/age/Age.h"
+#include "devices/core/DeviceInfo.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/dynamics/Compressor.h"
@@ -33,155 +35,144 @@
 #include "devices/synth/Synth.h"
 #include "devices/vocoder/Vocoder.h"
 #include "model/mixer/MixerModel.h"
-#include "ui/theme/LookAndFeel.h"
+
+#include <algorithm>
+#include <string_view>
+#include <vector>
 
 namespace phazite::ui
 {
 namespace
 {
-    constexpr int labelHeight = 18;
-
     juce::String toString (std::string_view text)
     {
         return juce::String (text.data(), text.size());
     }
 
+    // The editor of a device without one of its own (createParameterEditor()).
+    class ParameterEditor final : public DeviceEditorBase
+    {
+    public:
+        explicit ParameterEditor (const DeviceHandle& handle)
+            : DeviceEditorBase (handle)
+        {
+            std::vector<const devices::ParameterInfo*> shown;
+
+            if (const auto* info = device.getInfo())
+                for (const auto& parameter : info->parameters)
+                    if (parameter.id != devices::mixParameterID)
+                        shown.push_back (&parameter);
+
+            std::vector<DeviceLayout::Column> columns;
+
+            for (size_t first = 0; first < shown.size(); first += perPart)
+            {
+                const auto count = std::min (perPart, shown.size() - first);
+                std::vector<std::string_view> ids;
+                std::vector<juce::String> names; // whole, as the part's title is no part of them
+
+                for (size_t i = first; i < first + count; ++i)
+                {
+                    ids.push_back (shown[i]->id);
+                    names.push_back (toString (shown[i]->name));
+                }
+
+                columns.push_back ({ makeControlsPart (getPartTitle (first, count, shown.size()), std::move (ids),
+                                                       (int) std::min (count, perRow), ParameterControls::Size::compact, names) });
+            }
+
+            setParts (std::move (columns));
+        }
+
+    private:
+        static constexpr size_t perRow = 4, perPart = 2 * perRow;
+
+        // The device's name, where one part holds every parameter shown; otherwise, which of them a part holds.
+        juce::String getPartTitle (size_t first, size_t count, size_t total) const
+        {
+            if (total <= perPart)
+                return toString (device.getInfo()->name);
+
+            if (count == 1)
+                return "Parameter " + juce::String (first + 1);
+
+            return "Parameters " + juce::String (first + 1) + " to " + juce::String (first + count);
+        }
+    };
+
+    using MakeEditor = std::unique_ptr<juce::Component> (*) (const DeviceHandle&, ProjectContext*, DeviceID);
+
+    template <typename Editor>
+    std::unique_ptr<juce::Component> makeEditor (const DeviceHandle& device, ProjectContext*, DeviceID)
+    {
+        return std::make_unique<Editor> (device);
+    }
+
+    // An editor that picks what its device's sidechain listens to where it is given the project (SidechainMenus.h).
+    template <typename Editor>
+    std::unique_ptr<juce::Component> makeEditorWithProject (const DeviceHandle& device, ProjectContext* context, DeviceID id)
+    {
+        return std::make_unique<Editor> (device, context, id);
+    }
+
+    struct OwnEditor
+    {
+        std::string_view typeID;
+        MakeEditor make;
+    };
+
+    // The editor of each of Phazite's devices, by the device's type, in the order menus list them. Given the project, the
+    // compressor's and the multiband's pick their key, and the vocoder's its carrier's track.
+    const OwnEditor ownEditors[] = {
+        { devices::Synth::typeID, makeEditor<SynthEditor> },
+        { devices::FmSynth::typeID, makeEditor<FmEditor> },
+        { devices::Sampler::typeID, makeEditor<SamplerEditor> },
+        { devices::DrumSampler::typeID, makeEditor<DrumSamplerEditor> },
+        { devices::Equalizer::typeID, makeEditor<EqEditor> },
+        { devices::FilterEffect::typeID, makeEditor<FilterEditor> },
+        { devices::Compressor::typeID, makeEditorWithProject<CompressorEditor> },
+        { devices::Multiband::typeID, makeEditorWithProject<MultibandEditor> },
+        { devices::Limiter::typeID, makeEditor<LimiterEditor> },
+        { devices::Saturator::typeID, makeEditor<SaturatorEditor> },
+        { devices::Age::typeID, makeEditor<AgeEditor> },
+        { devices::Delay::typeID, makeEditor<DelayEditor> },
+        { devices::Reverb::typeID, makeEditor<ReverbEditor> },
+        { devices::Motion::typeID, makeEditor<MotionEditor> },
+        { devices::Vocoder::typeID, makeEditorWithProject<VocoderEditor> },
+        { devices::Stereo::typeID, makeEditor<StereoEditor> },
+    };
+
+    // The editor a device gets, given the project or not: its own, or for one without, the controls of its parameters.
+    std::unique_ptr<juce::Component> makeEditorOf (const DeviceHandle& device, ProjectContext* context, DeviceID id)
+    {
+        const auto* info = device.getInfo();
+
+        if (info == nullptr)
+            return {};
+
+        for (const auto& editor : ownEditors)
+            if (editor.typeID == info->typeID)
+                return editor.make (device, context, id);
+
+        return std::make_unique<ParameterEditor> (device);
+    }
 } // namespace
 
 std::unique_ptr<juce::Component> createDeviceEditor (const DeviceHandle& device)
 {
-    const auto* info = device.getInfo();
-
-    if (info == nullptr)
-        return {};
-
-    if (info->typeID == devices::Equalizer::typeID)
-        return std::make_unique<EqEditor> (device);
-
-    if (info->typeID == devices::Compressor::typeID)
-        return std::make_unique<CompressorEditor> (device);
-
-    if (info->typeID == devices::Limiter::typeID)
-        return std::make_unique<LimiterEditor> (device);
-
-    if (info->typeID == devices::Reverb::typeID)
-        return std::make_unique<ReverbEditor> (device);
-
-    if (info->typeID == devices::DrumSampler::typeID)
-        return std::make_unique<DrumSamplerEditor> (device);
-
-    if (info->typeID == devices::Synth::typeID)
-        return std::make_unique<SynthEditor> (device);
-
-    if (info->typeID == devices::Sampler::typeID)
-        return std::make_unique<SamplerEditor> (device);
-
-    if (info->typeID == devices::FmSynth::typeID)
-        return std::make_unique<FmEditor> (device);
-
-    if (info->typeID == devices::Delay::typeID)
-        return std::make_unique<DelayEditor> (device);
-
-    if (info->typeID == devices::Saturator::typeID)
-        return std::make_unique<SaturatorEditor> (device);
-
-    if (info->typeID == devices::Age::typeID)
-        return std::make_unique<AgeEditor> (device);
-
-    if (info->typeID == devices::FilterEffect::typeID)
-        return std::make_unique<FilterEditor> (device);
-
-    if (info->typeID == devices::Stereo::typeID)
-        return std::make_unique<StereoEditor> (device);
-
-    if (info->typeID == devices::Multiband::typeID)
-        return std::make_unique<MultibandEditor> (device);
-
-    if (info->typeID == devices::Motion::typeID)
-        return std::make_unique<MotionEditor> (device);
-
-    if (info->typeID == devices::Vocoder::typeID)
-        return std::make_unique<VocoderEditor> (device);
-
-    return std::make_unique<DeviceKnobs> (device);
+    return makeEditorOf (device, nullptr, {});
 }
 
 std::unique_ptr<juce::Component> createDeviceEditor (ProjectContext& context, DeviceID id)
 {
-    // The editors that pick what the device's sidechain listens to, given the project: the compressor's and the
-    // multiband's key, the vocoder's carrier track.
-    const auto device = getDeviceHandle (context, id);
-
-    if (const auto* info = device.getInfo())
-    {
-        if (info->typeID == devices::Compressor::typeID)
-            return std::make_unique<CompressorEditor> (device, &context, id);
-
-        if (info->typeID == devices::Multiband::typeID)
-            return std::make_unique<MultibandEditor> (device, &context, id);
-
-        if (info->typeID == devices::Vocoder::typeID)
-            return std::make_unique<VocoderEditor> (device, &context, id);
-    }
-
-    return createDeviceEditor (device);
+    return makeEditorOf (getDeviceHandle (context, id), &context, id);
 }
 
-//==============================================================================
-DeviceKnobs::DeviceKnobs (const DeviceHandle& device)
+std::unique_ptr<juce::Component> createParameterEditor (const DeviceHandle& device)
 {
-    setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    if (const auto* info = device.getInfo())
-    {
-        for (const auto& parameter : info->parameters)
-        {
-            const auto name = toString (parameter.name);
-            auto* knob = knobs.add (new Knob (name, parameter.defaultValue));
-            showAsParameter (*knob, parameter);
-            attachments.add (new ParameterAttachment (*knob))->setParameter (device.getParameter (parameter.id));
+    if (device.getInfo() == nullptr)
+        return {};
 
-            auto* label = labels.add (new juce::Label ({}, name));
-            label->setJustificationType (juce::Justification::centred);
-            label->setFont (juce::FontOptions (TextSize::small));
-
-            addAndMakeVisible (knob);
-            addAndMakeVisible (label);
-        }
-    }
-
-    const auto rows = std::max (1, (knobs.size() + columns - 1) / columns);
-    const auto shownColumns = std::clamp (knobs.size(), 1, columns);
-    setSize (shownColumns * (knobSize + Space::l) + Space::l, rows * (knobSize + labelHeight + Space::s) + Space::l);
-    startTimerHz (10);
-}
-
-DeviceKnobs::~DeviceKnobs()
-{
-    stopTimer();
-}
-
-void DeviceKnobs::paint (juce::Graphics& g)
-{
-    g.fillAll (getPalette (*this).surface);
-}
-
-void DeviceKnobs::resized()
-{
-    for (int i = 0; i < knobs.size(); ++i)
-    {
-        const auto x = Space::l + (i % columns) * (knobSize + Space::l);
-        const auto y = Space::l + (i / columns) * (knobSize + labelHeight + Space::s);
-        knobs[i]->setBounds (x, y, knobSize, knobSize);
-        labels[i]->setBounds (x - Space::s, y + knobSize, knobSize + 2 * Space::s, labelHeight);
-    }
-}
-
-void DeviceKnobs::timerCallback()
-{
-    if (! isShowing()) // nothing to show behind another tab of the Devices view
-        return;
-
-    for (auto* attachment : attachments)
-        attachment->update();
+    return std::make_unique<ParameterEditor> (device);
 }
 } // namespace phazite::ui

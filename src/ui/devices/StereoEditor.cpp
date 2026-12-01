@@ -342,7 +342,14 @@ StereoEditor::StereoEditor (const DeviceHandle& handle)
     const auto sides = makeControlsPart ("Sides", { "balance", "mono", "swap", "invertLeft", "invertRight" }, 3,
                                          ParameterControls::Size::compact, { "Balance", "Mono", "Swap", "Flip Left", "Flip Right" });
     const auto output = makeControlsPart ("Output", { "dcFilter", "gain" }, 2, ParameterControls::Size::compact, { "DC Filter", "Gain" });
-    setParts ({ { { "Image", &shown, 240, 196, 120, true, 160 } }, { widthPart, bass }, { sides, output } });
+    const DeviceLayout::Part imagePart { .title = "Image",
+                                         .content = &shown,
+                                         .width = 240,
+                                         .height = 196,
+                                         .minimumHeight = 120,
+                                         .grows = true,
+                                         .minimumWidth = 160 };
+    setParts ({ { imagePart }, { widthPart, bass }, { sides, output } });
 }
 
 StereoEditor::~StereoEditor() = default;

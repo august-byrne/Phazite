@@ -701,19 +701,24 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
     auto& part = keep (std::make_unique<BandPart> (view, edges));
     bandPart = &part;
     constexpr int pictureHeight = 90, pictureLeast = 48;
-    DeviceLayout::Part band { "Band",
-                              &part,
-                              part.getPreferredWidth(),
-                              pictureHeight + Space::xs + part.getControlsHeight(),
-                              pictureLeast + Space::xs + part.getControlsHeight(),
-                              true };
+    DeviceLayout::Part band { .title = "Band",
+                              .content = &part,
+                              .width = part.getPreferredWidth(),
+                              .height = pictureHeight + Space::xs + part.getControlsHeight(),
+                              .minimumHeight = pictureLeast + Space::xs + part.getControlsHeight(),
+                              .grows = true };
     band.titleSwitch = &makePartSwitch ("band", part);
 
     const auto quality = makeControlsPart ("Quality", { "quality" }, 1);
 
-    setParts ({ { { "Saturation", &shown, displayWidth, 140, 80, true }, { "Shape", &buttons, displayWidth, 48, 48 } },
-                { driveControl, colour },
-                { band, quality } });
+    const DeviceLayout::Part saturationPart { .title = "Saturation",
+                                              .content = &shown,
+                                              .width = displayWidth,
+                                              .height = 140,
+                                              .minimumHeight = 80,
+                                              .grows = true };
+    const DeviceLayout::Part shapePart { .title = "Shape", .content = &buttons, .width = displayWidth, .height = 48, .minimumHeight = 48 };
+    setParts ({ { saturationPart, shapePart }, { driveControl, colour }, { band, quality } });
 }
 
 SaturatorEditor::~SaturatorEditor() = default;

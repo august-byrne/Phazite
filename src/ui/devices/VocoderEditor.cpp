@@ -364,14 +364,24 @@ VocoderEditor::VocoderEditor (const DeviceHandle& handle, ProjectContext* contex
     auto& carrierControls = makeControls ({ "carrier", "pitch" }, 2, ParameterControls::Size::compact, "Carrier", { "Carrier", "Pitch" });
     auto& shownCarrier = keep (std::make_unique<CarrierPart> (carrierControls, device, context, id));
     trackPicker = shownCarrier.picker.get();
-    const DeviceLayout::Part carrier { "Carrier", &shownCarrier, shownCarrier.getPreferredWidth(), shownCarrier.getPreferredHeight(),
-                                       shownCarrier.getPreferredHeight() };
+    const DeviceLayout::Part carrier { .title = "Carrier",
+                                       .content = &shownCarrier,
+                                       .width = shownCarrier.getPreferredWidth(),
+                                       .height = shownCarrier.getPreferredHeight(),
+                                       .minimumHeight = shownCarrier.getPreferredHeight() };
     const auto voice = makeControlsPart ("Voice", { "formant", "unvoiced" }, 2, ParameterControls::Size::large);
     const auto range = makeControlsPart ("Range", { "bands", "lowFrequency", "highFrequency", "bandWidth" }, 4,
                                          ParameterControls::Size::compact, { "Bands", "Low", "High", "Width" });
     const auto response = makeControlsPart ("Response", { "attack", "release", "brightness", "stereo", "output" }, 5,
                                             ParameterControls::Size::compact, { "Attack", "Release", "Bright", "Stereo", "Output" });
-    setParts ({ { { "Bands", &shown, 340, 226, 140, true, GraphTint::minimumWidth } }, { carrier, voice }, { range, response } });
+    const DeviceLayout::Part bandsPart { .title = "Bands",
+                                         .content = &shown,
+                                         .width = 340,
+                                         .height = 226,
+                                         .minimumHeight = 140,
+                                         .grows = true,
+                                         .minimumWidth = GraphTint::minimumWidth };
+    setParts ({ { bandsPart }, { carrier, voice }, { range, response } });
 }
 
 VocoderEditor::~VocoderEditor() = default;

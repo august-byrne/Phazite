@@ -1368,10 +1368,21 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
     // The two parts side by side, each whole: in the default dock as narrow as they go, the bands' graph 200 pixels wide and
     // the band's curve 116; wider, the graph and the curve grow, and Monitor and the Sidechain part come beside the band.
     const auto knobsHeight = bandKnobs.getPreferredHeight();
-    setParts ({ { { "Bands", &bandsPart, bandsWidth, bandsGraphHeight + Space::xs + knobsHeight, bandsGraphLeast + Space::xs + knobsHeight,
-                    true, gridLeast } },
-                { { "Band", &panel, BandPanel::preferredWidth, BandPanel::getPreferredHeight(), BandPanel::getPreferredHeight(), true,
-                    BandPanel::leastWidth } } });
+    const DeviceLayout::Part bands { .title = "Bands",
+                                     .content = &bandsPart,
+                                     .width = bandsWidth,
+                                     .height = bandsGraphHeight + Space::xs + knobsHeight,
+                                     .minimumHeight = bandsGraphLeast + Space::xs + knobsHeight,
+                                     .grows = true,
+                                     .minimumWidth = gridLeast };
+    const DeviceLayout::Part band { .title = "Band",
+                                    .content = &panel,
+                                    .width = BandPanel::preferredWidth,
+                                    .height = BandPanel::getPreferredHeight(),
+                                    .minimumHeight = BandPanel::getPreferredHeight(),
+                                    .grows = true,
+                                    .minimumWidth = BandPanel::leastWidth };
+    setParts ({ { bands }, { band } });
     selectBand (selectedBand);
 
     // The meters' first readings would show what played before the editor opened.

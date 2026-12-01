@@ -585,10 +585,12 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
             "driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)" }));
     addControl ("filterCharacter", characters);
     auto& shownFilter = keep (std::make_unique<FilterPart> (filterView, filterControls, characters));
-    DeviceLayout::Part filterPart {
-        "Filter", &shownFilter, shownFilter.getPreferredWidth(), 80 + shownFilter.getBelowPicture(), 40 + shownFilter.getBelowPicture(),
-        true
-    };
+    DeviceLayout::Part filterPart { .title = "Filter",
+                                    .content = &shownFilter,
+                                    .width = shownFilter.getPreferredWidth(),
+                                    .height = 80 + shownFilter.getBelowPicture(),
+                                    .minimumHeight = 40 + shownFilter.getBelowPicture(),
+                                    .grows = true };
     filterPart.titleSwitch = &makePartSwitch ("filterOn", shownFilter);
 
     // The modulation: the envelopes, the LFOs, the matrix and how it plays.
@@ -644,7 +646,11 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
             if (auto* control = matrix.findControl (getParameterID (Synth::getModParameter (slot, field))))
                 addControl (getParameterID (Synth::getModParameter (slot, field)), *control);
 
-    modulation.push_back ({ "Matrix", &matrix, Matrix::getPreferredWidth(), Matrix::getPreferredHeight(), Matrix::getPreferredHeight() });
+    modulation.push_back ({ .title = "Matrix",
+                            .content = &matrix,
+                            .width = Matrix::getPreferredWidth(),
+                            .height = Matrix::getPreferredHeight(),
+                            .minimumHeight = Matrix::getPreferredHeight() });
     modulation.push_back (makeControlsPart (
         "Voice", { "voiceMode", "glide", "glideMode", "phase", "bendRange", "velocity", "quality", "level" }, 8,
         ParameterControls::Size::compact, { "Mode", "Glide", "Glide Mode", "Phase", "Bend", "Velocity", "Quality", "Level" }));

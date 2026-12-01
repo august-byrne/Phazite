@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// How editors reach Phazite's own devices (src/model/devices/DeviceHandle.h), the knobs a device gets until it has an
-// editor of its own (src/ui/devices/DeviceEditors.h), what every device's editor repaints, how editors lay out their parts
+// How editors reach Phazite's own devices (src/model/devices/DeviceHandle.h), which editor a device gets, and the
+// controls of its parameters a device without one of its own gets (src/ui/devices/DeviceEditors.h), what every device's
+// editor repaints, how editors lay out their parts
 // (src/ui/devices/DeviceLayout.h), and the curves their graphs draw (src/ui/devices/DeviceGraph.h).
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
+#include "TestDevices.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
@@ -37,6 +39,8 @@
 #include "ui/devices/DeviceLayout.h"
 #include "ui/devices/ParameterControls.h"
 #include "ui/theme/DesignTokens.h"
+
+#include <typeinfo>
 
 namespace
 {
@@ -135,28 +139,118 @@ TEST_CASE ("A device handle reaches one of Phazite's devices, and nothing else")
     CHECK_FALSE (device.getParameter ("band3Gain").isValid());
 }
 
-TEST_CASE ("A device without an editor of its own gets a knob for each parameter, showing its unit")
+TEST_CASE ("A device without an editor of its own shows its parameters' controls in the editors' frame, a page at a time")
 {
+    // The EQ's 75 parameters, in the editor a device without one of its own gets.
     auto song = phazite::createSong();
     const auto eq = addDevice (*song, Equalizer::typeID);
     song->getHistory().clear();
+    auto editor = phazite::ui::createParameterEditor (phazite::makeDeviceHandle (*song, eq));
+    auto* base = dynamic_cast<phazite::ui::DeviceEditorBase*> (editor.get());
+    REQUIRE (base != nullptr);
 
-    phazite::ui::DeviceKnobs knobs ((phazite::makeDeviceHandle (*song, eq)));
-    REQUIRE (knobs.getNumKnobs() == 75);
+    // A control for each parameter but the mix (its row's in the Devices view), as an editor shows it: a knob, a list for a
+    // choice, a switch for one that is on or off, titled with its name.
+    for (const auto& parameter : Equalizer::info.parameters)
+    {
+        CAPTURE (std::string (parameter.id));
+        auto* control = base->findControl (parameter.id);
 
-    auto& frequency = knobs.getKnob (Equalizer::getParameterIndex (0, Equalizer::frequency));
-    CHECK (frequency.getTitle() == juce::String ("Band 1 Frequency"));
-    CHECK (frequency.getTextFromValue (frequency.getValue()) == juce::String ("30.0 Hz"));
-    CHECK (frequency.getValueFromText ("1.2k") == doctest::Approx (1200.0));
+        if (parameter.id == phazite::devices::mixParameterID)
+        {
+            CHECK (control == nullptr);
+            continue;
+        }
+
+        REQUIRE (control != nullptr);
+        CHECK (control->getTitle() == juce::String (parameter.name.data(), parameter.name.size()));
+
+        if (parameter.unit == phazite::devices::Unit::choice)
+            CHECK (dynamic_cast<juce::ComboBox*> (control) != nullptr);
+        else if (parameter.unit == phazite::devices::Unit::toggle)
+            CHECK (dynamic_cast<juce::ToggleButton*> (control) != nullptr);
+        else
+            CHECK (dynamic_cast<phazite::ui::Knob*> (control) != nullptr);
+    }
+
+    auto* frequency = dynamic_cast<phazite::ui::Knob*> (base->findControl ("band1Frequency"));
+    REQUIRE (frequency != nullptr);
+    CHECK (frequency->getTextFromValue (frequency->getValue()) == juce::String ("30.0 Hz"));
+    CHECK (frequency->getValueFromText ("1.2k") == doctest::Approx (1200.0));
 
     // Turning a knob changes its parameter, as an undo step the model names.
-    auto& gain = knobs.getKnob (Equalizer::getParameterIndex (2, Equalizer::gain));
-    gain.setValue (6.0, juce::sendNotificationSync);
+    auto* gain = dynamic_cast<phazite::ui::Knob*> (base->findControl ("band3Gain"));
+    REQUIRE (gain != nullptr);
+    gain->setValue (6.0, juce::sendNotificationSync);
     CHECK (phazite::getValueSetByHand (*song, phazite::ParameterRef { eq, "band3Gain" }) == doctest::Approx (6.0f));
     CHECK (phazite::describeUndo (song.get()) == juce::String ("Undo Change Band 3 Gain"));
 
-    CHECK (phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song, eq)) != nullptr);
+    // In parts of eight side by side, each named by the parameters it holds; in a short dock narrower than them, a page of
+    // them at a time, the other pages' controls hidden, so that the displays' ticker brings up to date only those shown.
+    auto& layout = base->getLayout();
+    REQUIRE (layout.getNumColumns() == 10);
+    CHECK (layout.getTitle (0, 0) == "Parameters 1 to 8");
+    CHECK (layout.getTitle (9, 0) == "Parameters 73 to 74");
+    phazite::test::TestWindow window (*editor, 600, base->getMinimumHeightAtWidth (600));
+    REQUIRE (layout.usesPages());
+    CHECK (layout.getContent (0, 0)->isVisible());
+    CHECK_FALSE (layout.getContent (9, 0)->isVisible());
+    CHECK (base->getWidth() <= 600);
+
     CHECK (phazite::ui::createDeviceEditor (phazite::DeviceHandle()) == nullptr);
+    CHECK (phazite::ui::createParameterEditor (phazite::DeviceHandle()) == nullptr);
+}
+
+TEST_CASE ("A device without an editor of its own gets one part named after it, or none without parameters")
+{
+    phazite::test::registerTestDevices();
+
+    // Test Gain: its gain's knob and its mode's list, under its name.
+    SongWithDevice gain (phazite::test::TestGain::typeID);
+    const auto device = phazite::makeDeviceHandle (*gain.song, gain.id);
+    const auto editor = phazite::ui::createDeviceEditor (device);
+    const auto fallback = phazite::ui::createParameterEditor (device);
+    REQUIRE (editor != nullptr);
+    REQUIRE (fallback != nullptr);
+    const juce::Component& shown = *editor;
+    const juce::Component& parameters = *fallback;
+    CHECK (typeid (shown) == typeid (parameters));
+
+    auto* base = dynamic_cast<const phazite::ui::DeviceEditorBase*> (&shown);
+    REQUIRE (base != nullptr);
+    REQUIRE (base->getLayout().getNumColumns() == 1);
+    CHECK (base->getLayout().getTitle (0, 0) == "Test Gain");
+    CHECK (dynamic_cast<phazite::ui::Knob*> (base->findControl ("gain")) != nullptr);
+    CHECK (dynamic_cast<juce::ComboBox*> (base->findControl ("mode")) != nullptr);
+
+    // A device without parameters: an editor with nothing in it.
+    SongWithDevice place (phazite::test::TestPlace::typeID);
+    const auto empty = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*place.song, place.id));
+    REQUIRE (empty != nullptr);
+    auto* emptyBase = dynamic_cast<const phazite::ui::DeviceEditorBase*> (empty.get());
+    REQUIRE (emptyBase != nullptr);
+    CHECK (emptyBase->getLayout().getNumColumns() == 0);
+}
+
+TEST_CASE ("Every one of Phazite's devices has an editor of its own, given the project or not")
+{
+    // A device left out of the editors' table would get the editor of a device without one, with nothing else failing.
+    for (const auto* info : phazite::getOwnDevices())
+    {
+        CAPTURE (std::string (info->name));
+        SongWithDevice song (std::string (info->typeID).c_str());
+        const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song.song, song.id));
+        const auto inProject = phazite::ui::createDeviceEditor (song.context, song.id);
+        const auto fallback = phazite::ui::createParameterEditor (phazite::makeDeviceHandle (*song.song, song.id));
+        REQUIRE (editor != nullptr);
+        REQUIRE (inProject != nullptr);
+        REQUIRE (fallback != nullptr);
+        const juce::Component& own = *editor;
+        const juce::Component& ownInProject = *inProject;
+        const juce::Component& parameters = *fallback;
+        CHECK (typeid (own) != typeid (parameters));
+        CHECK (typeid (ownInProject) == typeid (own));
+    }
 }
 
 TEST_CASE ("Every device's editor rests while nothing it shows moves, and shows a value as it changes")
@@ -242,9 +336,16 @@ TEST_CASE ("A device's layout narrows its graphs first, then shows its columns i
 {
     using phazite::ui::DeviceLayout;
     juce::Component editor, graph, knobs, more, other;
-    DeviceLayout layout (editor, { { { "Graph", &graph, 300, 200, 120, true, 200 } },
-                                   { { "Knobs", &knobs, 160, 96, 96 }, { "More", &more, 160, 72, 72 } },
-                                   { { "Other", &other, 200, 120, 120 } } });
+    DeviceLayout layout (editor, { { { .title = "Graph",
+                                       .content = &graph,
+                                       .width = 300,
+                                       .height = 200,
+                                       .minimumHeight = 120,
+                                       .grows = true,
+                                       .minimumWidth = 200 } },
+                                   { { .title = "Knobs", .content = &knobs, .width = 160, .height = 96, .minimumHeight = 96 },
+                                     { .title = "More", .content = &more, .width = 160, .height = 72, .minimumHeight = 72 } },
+                                   { { .title = "Other", .content = &other, .width = 200, .height = 120, .minimumHeight = 120 } } });
     constexpr int gap = phazite::ui::Space::m; // between columns
     CHECK (layout.getWidth() == 300 + 160 + 200 + 2 * gap);
     CHECK (layout.getNarrowestWidth() == 200 + 160 + 200 + 2 * gap);
@@ -290,9 +391,10 @@ TEST_CASE ("A pinned column leads every page of a device's layout, without namin
 {
     using phazite::ui::DeviceLayout;
     juce::Component editor, picker, first, second;
-    DeviceLayout layout (editor, { { { "Band", &picker, 72, 200, 200 } },
-                                   { { "First", &first, 300, 200, 150, true } },
-                                   { { "Second part", &second, 300, 200, 150, true } } });
+    DeviceLayout layout (
+        editor, { { { .title = "Band", .content = &picker, .width = 72, .height = 200, .minimumHeight = 200 } },
+                  { { .title = "First", .content = &first, .width = 300, .height = 200, .minimumHeight = 150, .grows = true } },
+                  { { .title = "Second part", .content = &second, .width = 300, .height = 200, .minimumHeight = 150, .grows = true } } });
     layout.setPinned (0);
     layout.setColumnName (2, "Second");
     CHECK (layout.getMinimumWidth() == 72 + phazite::ui::Space::m + 300);
@@ -323,7 +425,8 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
     const juce::StringArray names { "Alpha Part", "Bravo Part", "Charlie Part", "Delta Part", "Echo Part" };
 
     for (const auto& name : names)
-        columns.push_back ({ { name, contents.add (new juce::Component()), 200, 120, 120 } });
+        columns.push_back (
+            { { .title = name, .content = contents.add (new juce::Component()), .width = 200, .height = 120, .minimumHeight = 120 } });
 
     DeviceLayout layout (editor, std::move (columns));
     phazite::test::TestWindow window (editor, 220, 240);
@@ -433,7 +536,8 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
 
     // With room for every tab, no More tab.
     juce::Component wideEditor, a, b;
-    DeviceLayout wide (wideEditor, { { { "A", &a, 200, 120, 120 } }, { { "B", &b, 200, 120, 120 } } });
+    DeviceLayout wide (wideEditor, { { { .title = "A", .content = &a, .width = 200, .height = 120, .minimumHeight = 120 } },
+                                     { { .title = "B", .content = &b, .width = 200, .height = 120, .minimumHeight = 120 } } });
     wide.layOut ({ 0, 0, 300, 240 });
     REQUIRE (wide.getNumPages() == 2);
     CHECK (wide.getNumPagesInBar() == 2);

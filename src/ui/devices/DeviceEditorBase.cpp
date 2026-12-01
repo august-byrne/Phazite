@@ -66,7 +66,11 @@ DeviceLayout::Part DeviceEditorBase::makeControlsPart (const juce::String& title
                                                        ParameterControls::Size size, const std::vector<juce::String>& shownNames)
 {
     auto& made = makeControls (std::move (parameterIDs), columns, size, title, shownNames);
-    return { title, &made, made.getPreferredWidth(), made.getPreferredHeight(), made.getPreferredHeight() };
+    return { .title = title,
+             .content = &made,
+             .width = made.getPreferredWidth(),
+             .height = made.getPreferredHeight(),
+             .minimumHeight = made.getPreferredHeight() };
 }
 
 namespace
@@ -151,12 +155,12 @@ DeviceLayout::Part DeviceEditorBase::makePicturePart (const juce::String& title,
     auto& made = makeControls (std::move (parameterIDs), columns, size, title, shownNames);
     auto& part = keep (std::make_unique<PictureAndControls> (picture, made));
     const auto below = Space::xs + made.getPreferredHeight();
-    return { title,
-             &part,
-             std::max (made.getPreferredWidth(), 3 * ParameterControls::getCellWidth (ParameterControls::Size::compact)),
-             pictureHeight + below,
-             pictureMinimumHeight + below,
-             true };
+    return { .title = title,
+             .content = &part,
+             .width = std::max (made.getPreferredWidth(), 3 * ParameterControls::getCellWidth (ParameterControls::Size::compact)),
+             .height = pictureHeight + below,
+             .minimumHeight = pictureMinimumHeight + below,
+             .grows = true };
 }
 
 void DeviceEditorBase::setParts (std::vector<DeviceLayout::Column> columns, std::vector<int> sideTabColumns)
