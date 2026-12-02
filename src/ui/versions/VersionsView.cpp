@@ -1751,10 +1751,11 @@ void VersionsView::resized()
             return;
         }
 
-        const auto rows = section.getToggleState() ? numRows : 0;
+        const auto footRows = section.getToggleState() ? numRows : 0;
         const auto height =
-            rows == 0 ? 0 : juce::jmin (juce::jmax (History::changeRowHeight, area.getHeight() / 3), rows * History::changeRowHeight);
-        list.setBounds (rows == 0 ? juce::Rectangle<int>() : area.removeFromBottom (height));
+            footRows == 0 ? 0
+                          : juce::jmin (juce::jmax (History::changeRowHeight, area.getHeight() / 3), footRows * History::changeRowHeight);
+        list.setBounds (footRows == 0 ? juce::Rectangle<int>() : area.removeFromBottom (height));
         section.setBounds (area.removeFromBottom (section.getPreferredHeight()));
     };
 
