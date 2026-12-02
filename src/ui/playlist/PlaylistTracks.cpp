@@ -58,6 +58,8 @@ void Playlist::setColourOfSelectedTracks (juce::Colour colour)
 //==============================================================================
 void Playlist::trackClicked (TrackID track, const juce::ModifierKeys& mods)
 {
+    const SongSelection::ByPointer byPointer (selection); // a header or a row clicked, on what the user sees
+
     // The arrow keys then step through the tracks, rather than move a slider that had the focus.
     lanes->grabKeyboardFocus();
 

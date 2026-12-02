@@ -46,12 +46,13 @@ struct ChangedItems
 };
 
 // What changed in the open project's song, in groups, for views to show it again. Changes made at once (in one turn of
-// the message loop) come together, after it. View state (model/base/internal/Schema.h), such as how tall a track shows, is no
-// change to the song: it has a group of its own. A drag can change the song as often as the mouse moves: views that
-// take long to show a change show the last one at their next timer tick instead. A view of many items (the mixer's strips,
-// the playlist's clips, the automation lanes) shows again only those a change was in, as the groups name them. A group's
-// items name only what changed itself: what a view works out from other items (a channel silenced by another's solo, the
-// name of the bus a channel goes into) it reads again where its group changed.
+// the message loop) come together, after it, or before a frame of a time-line editor's own drag (tellChangesNow()). View
+// state (model/base/internal/Schema.h), such as how tall a track shows, is no change to the song: it has a group of its own.
+// A drag can change the song as often as the mouse moves: views that take long to show a change show the last one at their
+// next timer tick instead. A view of many items (the mixer's strips, the playlist's clips, the automation lanes) shows again
+// only those a change was in, as the groups name them. A group's items name only what changed itself: what a view works out
+// from other items (a channel silenced by another's solo, the name of the bus a channel goes into) it reads again where its
+// group changed.
 struct SongChanges
 {
     bool tracks = false;     // tracks added, deleted, moved or changed
@@ -146,9 +147,9 @@ public:
     int getProjectNumber() const noexcept;
 
     // A number that changes at once with each change to the song that songChanged() will tell of (that comes once a turn
-    // of the message loop), but a change of the loop alone (SongChanges::loop), which nothing kept by it depends on, and
-    // with each project opened: for a view that keeps what it read from the song between paints, and reads it again when
-    // this differs.
+    // of the message loop, or at a frame of a time-line editor's own drag: tellChangesNow()), but a change of the loop alone
+    // (SongChanges::loop), which nothing kept by it depends on, and with each project opened: for a view that keeps what it
+    // read from the song between paints, and reads it again when this differs.
     int getSongVersion() const noexcept;
 
     // The open project's song's undo history, for the commands that change it (Command::undoTarget): none while no project
@@ -162,6 +163,19 @@ public:
 
     void addListener (Listener*);
     void removeListener (Listener*);
+
+    // Tells the listeners now what songChanged() would tell them at the next turn of the message loop: the changes made since
+    // they were told last, merged as they are, each told once (the turn then has none of them left to tell). For a view about
+    // to paint a frame while a drag of its own runs, so that the frame shows the drag's own step, made since the turn began
+    // (ui/timeline/TimelineEditor.h: showFrame()); only then. What the song's writers would write at the next turn
+    // (Song::writePending(): the freeze keeper's unfreeze of a frozen track whose clip moved) is written first, and told in
+    // the same telling. The song's changes alone are told: the selection and the time range tell of theirs by messages of
+    // their own, and the automation writer writes at the next turn, so a view told early outside its own drag would show an
+    // edit apart from what follows it for a frame. Calling it more widely needs those messages flushed with it, and that
+    // writer run, first. On the message thread, outside the model's own code: while the song's history puts a step back or
+    // forward (an Undo's areas need not all be back yet), and while the listeners are being told, it writes and tells nothing,
+    // and the turn does. With nothing to tell, it does nothing and allocates nothing.
+    void tellChangesNow();
 
     // What copies, saves, replaces or records what the plug-ins hold of their own (a preset loaded or saved, a chain
     // duplicated, a track dragged into the browser, every command with Command::needsPluginStates) does it once those that

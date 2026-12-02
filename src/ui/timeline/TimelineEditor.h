@@ -209,7 +209,10 @@ public:
     bool isPlayheadShowingLinkedClip() const;  // where a linked clip plays elsewhere (getLinkedPlayheadBeat()), for tests
 
     // A frame of the display, at its vertical blank's time (seconds by juce::Time::getMillisecondCounterHiRes()): while the
-    // song plays where the editor shows, the playhead moves to the beat heard then (getHeardPlayheadBeat()) and the frame is
+    // mouse is down in a press or a drag of the editor's own, the song's changes not yet told are told first
+    // (ProjectContext::tellChangesNow()), so that the frame shows the drag's own step (only then, as the selection and the
+    // range tell of their changes by messages of their own: TimelineEditor.cpp says more); while the song plays where the
+    // editor shows, the playhead moves to the beat heard then (getHeardPlayheadBeat()) and the frame is
     // logged (FrameLog.h); once it stops, the playhead goes where playback went back to, and the log is written. The
     // display's own frames call it from the moment a project shows (a juce::VBlankAttachment); tests call it with times of
     // their own. JUCE workaround W27 (docs/juce-workarounds.md), for the frames' clock.
@@ -232,7 +235,7 @@ public:
     // and the area it scrolls, in the coordinates of the drag's position (juce::MouseEvent::getEventRelativeTo()):
     // near or past an edge, the view scrolls that way, faster the further out the pointer is, by the time since the
     // drag before (the events' own times), however often the mouse reports. Sideways that is the time line; up and
-    // down, scrollVerticallyBy(). Returns true if anything scrolled. A drag that may scroll calls
+    // down, scrollVerticallyBy(). A drag that may scroll calls
     // juce::Component::beginDragAutoRepeat() when it starts, so drags keep coming while the mouse is still.
     enum class ScrollDirections
     {
@@ -241,7 +244,7 @@ public:
         both
     };
 
-    bool autoScroll (const juce::MouseEvent&, juce::Rectangle<int> area, ScrollDirections = ScrollDirections::both);
+    void autoScroll (const juce::MouseEvent&, juce::Rectangle<int> area, ScrollDirections = ScrollDirections::both);
     static constexpr int autoRepeatInterval = 16; // milliseconds, for beginDragAutoRepeat()
 
     //==============================================================================
@@ -385,9 +388,6 @@ protected:
     // The playhead's line was placed again (at each frame of the display while the song plays): for what follows it, as the
     // playlist's recordings grow with it.
     virtual void playheadShown() {}
-    // A frame of the display is about to be painted (at each one, playing or not, before showFrame() moves the playhead): for
-    // what must be up to date in it that the editor would otherwise hear of a message later, after the frame.
-    virtual void frameComing() {}
     // What a tool does here, for its button's tooltip.
     virtual juce::String describeToolHere (Tool toolToDescribe) const { return describeTool (toolToDescribe); }
 

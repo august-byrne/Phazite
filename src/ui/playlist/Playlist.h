@@ -171,23 +171,8 @@ private:
     ClipID lastClip;                                                    // the clip the Draw and Paint tools place copies of
     std::vector<ClipID> clipsSelectedBefore;                            // as the selection was last heard of: what a change selected anew
     std::vector<TrackID> tracksSelectedBefore;                          // (changeListenerCallback())
+    std::uint64_t selectionHeardAt = 0; // the selection's count of its changes as it told of them last: who made them since
 
-    // A press anywhere in the playlist: the change of the selection it makes is the mouse's, on what the user sees, which needn't be
-    // brought into view (changeListenerCallback()); a message after the mouse goes up, after that change is heard, a change is a
-    // key's or a command's again.
-    struct ClickWatcher : public juce::MouseListener
-    {
-        explicit ClickWatcher (Playlist& p)
-            : playlist (p)
-        {
-        }
-        void mouseDown (const juce::MouseEvent&) override { playlist.selectionByMouse = true; }
-        void mouseUp (const juce::MouseEvent&) override;
-        Playlist& playlist;
-    };
-
-    bool selectionByMouse = false;
-    ClickWatcher clickWatcher { *this };
     bool loopsSelection = false; // with a keymap whose selection loops: the loop is the selected time range's
 
     // The header column holds the pinned headers in a band at the top, and below it the scrolling
@@ -319,12 +304,6 @@ private:
     std::unique_ptr<Gesture> gesture; // what the mouse is doing in the lanes, from mouse down to mouse up
     juce::Rectangle<int> rubberBand;  // the Select and Zoom tools' rectangle, in the lanes
     bool cancelDrag() override;       // Escape: in the lanes, an automation lane or the tempo lane
-
-    // A drag past an edge scrolled the view, laying the clips out where the song had them, and then changed them, which the
-    // playlist hears of a message later: the clips are brought up to date before the next frame is painted (frameComing()),
-    // which otherwise could show a dragged clip where it was, a scroll's step away from the pointer.
-    bool clipsBehind = false;
-    void frameComing() override;
 
     void showProject(); // the open project's, or none
     void projectChanged() override { showProject(); }

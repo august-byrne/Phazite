@@ -80,6 +80,20 @@ namespace
 
         int getVersion() const noexcept { return version; }
 
+        // ProjectContext::tellChangesNow(): what the turn would tell, now, but while the history moves or the views are told. What
+        // the song's writers would write at the turn (Song::writePending(): the freeze keeper's unfreeze) is written first, so
+        // that this telling tells it with the edit it follows.
+        void tellNow()
+        {
+            if (telling || (song != nullptr && song->getHistory().isMoving()))
+                return;
+
+            if (song != nullptr)
+                song->writePending();
+
+            handleUpdateNowIfNeeded();
+        }
+
     private:
         juce::ListenerList<ProjectContext::Listener>& listeners;
         PluginHost& plugins;
@@ -89,6 +103,7 @@ namespace
         bool masterDevices = false;       // the master's devices changed: its channel named as the changes are delivered
         bool masterModulators = false;    // the master's modulators or its containers' macros changed: alike
         int version = 0;                  // ProjectContext::getSongVersion()
+        bool telling = false;             // the listeners are being told (tellNow() tells nothing then)
 
         // The loop as it plays, as the views were told of it last (SongChanges::loop): whether it is on, where (the song's
         // end where it follows the song), and whether Record punches into it; compared with it as the changes are delivered
@@ -510,6 +525,7 @@ namespace
             makeExact (pending.changedSections);
             auto changes = std::exchange (pending, {});
             changes.version = version;
+            const juce::ScopedValueSetter<bool> told (telling, true);
             listeners.call ([&changes] (ProjectContext::Listener& l) { l.songChanged (changes); });
         }
 
@@ -749,6 +765,11 @@ void ProjectContext::addListener (Listener* listener)
 void ProjectContext::removeListener (Listener* listener)
 {
     impl->listeners.remove (listener);
+}
+
+void ProjectContext::tellChangesNow()
+{
+    impl->songWatcher->tellNow();
 }
 
 //==============================================================================

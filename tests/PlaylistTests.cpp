@@ -22,6 +22,7 @@
 #include "model/chords/ChordModel.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/NotesModel.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -300,7 +301,7 @@ TEST_CASE ("A clip dragged past the playlist's edge shows where the song has it 
 {
     // Past the edge, the view scrolls first, laying the clips out where the song had them, then the drag moves the clip, which
     // the playlist hears of a message later: a frame painted between showed the clip a scroll's step from the pointer
-    // (2026-11-11). The display's frame comes first (TimelineEditor::frameComing()).
+    // (2026-11-11). The display's frame comes first (TimelineEditor::showFrame()).
     PlaylistScreen screen;
     const auto clip = screen.addClip (0, 0.0, 4.0);
     phazite::test::dispatchPendingMessages();
@@ -313,6 +314,112 @@ TEST_CASE ("A clip dragged past the playlist's edge shows where the song has it 
 
     screen.playlist.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0);
     CHECK (screen.boundsOf (clip).getX() == screen.playlist.getView().beatToColumn (beats (screen.startOf (clip))));
+    mouse.release();
+}
+
+TEST_CASE ("A clip dragged along the playlist's edge, a frame after each step, is under the pointer in every frame")
+{
+    // Each step scrolls the view, which lays the clips out where the song had them, then moves the clip: the song's changes are
+    // told as each frame comes (ProjectContext::tellChangesNow()), so that it shows the clip where the drag put it, no message
+    // of the app's loop between.
+    PlaylistScreen screen;
+    const auto clip = screen.addClip (0, 0.0, 4.0);
+    phazite::test::dispatchPendingMessages();
+    phazite::test::Mouse mouse (*screen.lanes);
+    const auto start = screen.at (1.0, 0).translated (0, phazite::ui::TrackHeight::standard / 4); // the lower half moves it
+    mouse.press (start);
+    auto scrolls = 0;
+
+    for (int i = 0; i < 12; ++i)
+    {
+        const auto viewBefore = screen.playlist.getView().start;
+        const auto x = screen.lanesArea().getWidth() - 4 - i % 2; // in the margin along the edge, which scrolls
+        mouse.dragTo ({ x, start.y });
+        scrolls += screen.playlist.getView().start != viewBefore ? 1 : 0;
+
+        screen.playlist.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0);
+        const auto shown = screen.boundsOf (clip);
+        CHECK (shown.getX() == screen.playlist.getView().beatToColumn (beats (screen.startOf (clip))));
+        CHECK (shown.getX() <= x);
+        CHECK (shown.getRight() > x);
+    }
+
+    mouse.release();
+    CHECK (scrolls > 1);
+}
+
+TEST_CASE ("A frozen track's clip dragged a step shows, in the next frame, where the drag put it on its track played live again")
+{
+    // The freeze keeper unfreezes the track at the next turn of the message loop, or as the song's pending writes are written
+    // (Song::writePending()), which the frame of the drag does before it tells the song's changes: the clip moved and its track
+    // live in the same frame, told once, never moved and still frosted.
+    PlaylistScreen screen;
+    phazite::test::TemporaryFolder temp;
+    screen.getSong().setCacheFolder (temp.folder.getChildFile ("Cache"));
+    const auto clip = screen.addClip (0, 0.0, 4.0);
+    const auto track = screen.tracks[0];
+    phazite::freezeFromFile (screen.getSong(), track, phazite::test::writeSound (temp.folder.getChildFile ("Frozen.wav"), 1.0));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (phazite::isTrackFrozen (screen.getSong(), track));
+
+    // Whether the clip shows frosted, as its track frozen.
+    const auto showsFrozen = [&screen, clip]
+    {
+        for (auto* component : phazite::test::findAll<phazite::ui::ClipComponent> (screen.playlist))
+            if (component->getClip() == clip)
+                return component->isFrozen();
+
+        FAIL ("the clip has no component");
+        return false;
+    };
+
+    REQUIRE (showsFrozen());
+
+    struct View : phazite::ProjectContext::Listener
+    {
+        explicit View (phazite::TrackID t)
+            : watched (t)
+        {
+        }
+
+        void projectChanged() override {}
+
+        void songChanged (const phazite::SongChanges& changes) override
+        {
+            trackTold += changes.tracks && changes.changedTracks.mayInclude (watched) ? 1 : 0;
+        }
+
+        phazite::TrackID watched;
+        int trackTold = 0;
+    };
+
+    View view (track);
+    screen.context.addListener (&view);
+    const juce::ScopeGuard unlisten { [&screen, &view] { screen.context.removeListener (&view); } };
+
+    // A step along its track, within the view: no scroll.
+    phazite::test::Mouse mouse (*screen.lanes);
+    const auto start = screen.at (1.0, 0).translated (0, phazite::ui::TrackHeight::standard / 4); // the lower half moves it
+    const auto viewStart = screen.playlist.getView().start;
+    mouse.press (start);
+    mouse.dragTo (screen.at (3.0, 0).translated (0, phazite::ui::TrackHeight::standard / 4));
+    REQUIRE (screen.playlist.getView().start == viewStart);
+    REQUIRE (screen.startOf (clip) > 0.0);
+
+    screen.playlist.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0);
+    CHECK_FALSE (phazite::isTrackFrozen (screen.getSong(), track));
+    CHECK (screen.boundsOf (clip).getX() == screen.playlist.getView().beatToColumn (beats (screen.startOf (clip))));
+    CHECK_FALSE (showsFrozen());
+    CHECK (view.trackTold == 1);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view.trackTold == 1);
+
+    // Escape puts the clip back; the track plays live still, as it did when the keeper unfroze it at the next turn: unfreezing
+    // is no undo step, and what it froze is no longer known.
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.startOf (clip) == doctest::Approx (0.0));
+    CHECK_FALSE (phazite::isTrackFrozen (screen.getSong(), track));
     mouse.release();
 }
 

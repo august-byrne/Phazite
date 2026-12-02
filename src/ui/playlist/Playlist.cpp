@@ -382,17 +382,16 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
         addChildComponent (label);
     }
 
+    selectionHeardAt = selection.getChangeCount();
     selection.addChangeListener (this);
     range.addChangeListener (this);
     context.addListener (this);
     showProject();
     toolChanged(); // the Smart Tool's pointer and hint
-    addMouseListener (&clickWatcher, true);
 }
 
 Playlist::~Playlist()
 {
-    removeMouseListener (&clickWatcher);
     context.removeListener (this);
     range.removeChangeListener (this);
     selection.removeChangeListener (this);
@@ -545,12 +544,10 @@ void Playlist::songChanged (const SongChanges& changes)
     // where the clips did: a tempo or a device change shows again those whose pictures it changed.
     if (fewClips)
     {
-        clipsBehind = false;
         showChangedClips (changes);
     }
     else if (changes.clips || changes.tempo || changes.devices)
     {
-        clipsBehind = false;
         rebuildClips (changes.clips);
         layOutClips();
         updateClips();
@@ -686,16 +683,6 @@ void Playlist::timelineChanged()
 void Playlist::gridChanged()
 {
     lanes->repaint();
-}
-
-void Playlist::frameComing()
-{
-    if (std::exchange (clipsBehind, false))
-    {
-        rebuildClips();
-        layOutClips();
-        updateClips();
-    }
 }
 
 void Playlist::verticalScrollBarMoved (double newRangeStart)
@@ -865,6 +852,8 @@ void Playlist::changeListenerCallback (juce::ChangeBroadcaster* source)
         return;
     }
 
+    // Who made the changes since the selection told of them last: the pointer, or a key or a command if any of them was theirs.
+    const auto origin = selection.getOriginSince (std::exchange (selectionHeardAt, selection.getChangeCount()));
     readSelection();
     updateHeaders();
     updateClips();
@@ -885,9 +874,12 @@ void Playlist::changeListenerCallback (juce::ChangeBroadcaster* source)
     clipsSelectedBefore = clips;
 
     // A track a key or a command selects, not all of it in view, is brought whole into view; nothing is scrolled for a selection
-    // the mouse made in the playlist, on what the user sees (a click, a Shift+click on a track far from the first selected), or
-    // one that selected no track anew (a clip clicked, a track taken out). Every change scrolled back to the first selected
-    // track, hiding what was clicked (known bug 54 until 2026-11-14).
+    // the pointer made in the playlist, on what the user sees (a click, a Shift+click on a track far from the first selected;
+    // its mouse code says so: SongSelection::ByPointer), or one that selected no track anew (a clip clicked, a track taken
+    // out). Changes heard together are the pointer's only if each of them was: a key's selection after a click in the same turn
+    // comes into view. A button that runs a command (Add track) is the command's: the track it adds comes into view, as the key's
+    // does. Every change scrolled back to the first selected track, hiding what was clicked (known bug 54 until
+    // 2026-11-14).
     const auto tracks = selection.getTracks();
     std::vector<int> newRows;
 
@@ -898,7 +890,7 @@ void Playlist::changeListenerCallback (juce::ChangeBroadcaster* source)
 
     tracksSelectedBefore = tracks;
 
-    if (std::exchange (selectionByMouse, false) || newRows.empty())
+    if (origin == SelectionOrigin::pointer || newRows.empty())
         return;
 
     if (std::none_of (newRows.begin(), newRows.end(), [this] (int row) { return isRowFullyInView (row); }))
@@ -934,18 +926,5 @@ void Playlist::readRange()
 bool Playlist::isSelectedAsShown (TrackID track) const
 {
     return std::find (selectedTracks.begin(), selectedTracks.end(), track) != selectedTracks.end();
-}
-
-void Playlist::ClickWatcher::mouseUp (const juce::MouseEvent&)
-{
-    // A click may select as the mouse goes up; a message later, after that change is heard (posted before this), what changes
-    // the selection is a key or a command again.
-    playlist.selectionByMouse = true;
-    juce::MessageManager::callAsync (
-        [safe = juce::Component::SafePointer<Playlist> (&playlist)]
-        {
-            if (safe != nullptr)
-                safe->selectionByMouse = false;
-        });
 }
 } // namespace phazite::ui

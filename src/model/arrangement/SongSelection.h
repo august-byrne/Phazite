@@ -15,6 +15,14 @@
 
 namespace phazite
 {
+// Who changed the selection: the pointer, on what the user sees (a click, a rubber band, a drag), which a view needn't bring
+// into view; or a key or a command, whose change a view brings into view.
+enum class SelectionOrigin
+{
+    pointer,
+    keyOrCommand
+};
+
 class SongSelection
 {
 public:
@@ -75,6 +83,24 @@ public:
     std::uint64_t getChangeCount() const noexcept;
     void addChangeListener (juce::ChangeListener*);
     void removeChangeListener (juce::ChangeListener*);
+
+    // The changes made while one lives are the pointer's: a view's mouse code says so where it changes the selection, or calls
+    // what does. Every other change is a key's or a command's. They nest.
+    class ByPointer
+    {
+    public:
+        explicit ByPointer (SongSelection&);
+        ~ByPointer();
+
+    private:
+        SongSelection& marked;
+
+        JUCE_DECLARE_NON_COPYABLE (ByPointer)
+    };
+
+    // Who made the changes after the count was so many (getChangeCount(), as a listener read it as it was told last): a key or
+    // a command if any of them was theirs, else the pointer (and the pointer for none).
+    SelectionOrigin getOriginSince (std::uint64_t count) const noexcept;
 
     struct Impl; // the selection behind it (internal/SongSelection.h)
     explicit SongSelection (std::unique_ptr<Impl>);

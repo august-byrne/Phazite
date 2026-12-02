@@ -140,13 +140,21 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   and copies of the selection as the selection tells of a change; and after an edit it makes itself with the mouse or a key
   (a drag, a click, a field) it reads at once what that edit changed of them, so that the frame it made the edit in shows
   it, before the change is told. (The tracks selected show in the rows, the headers and the clips together, as the
-  selection tells of them; a menu's item runs as a message of its own, and its change is told by the next.) Its `paint()`
-  reads those copies. What it reads lazily instead, kept by the song's version (the piano roll's
-  notes, its ghost notes, its controller lane's values and the lanes its clips hold, which its tools find their own edits
-  among before it hears of them), is read again where it is used next once the version differs, and held over changes
-  that alter nothing it shows by one rule (`KeptSong::keepIfReadSince()`, `src/ui/timeline/KeptSong.h`, with the
-  version the changes ended at, `SongChanges::version`). A change of the loop alone moves no version: nothing kept by it
-  depends on the loop.
+  selection tells of them; a menu's item runs as a message of its own, and its change is told by the next.) While the
+  mouse is down in a press or a drag of its own, it asks the project before each frame of the display for the song's
+  changes not yet told (`ProjectContext::tellChangesNow()`, from `TimelineEditor::showFrame()`), which then tells every
+  view at once rather than at the turn's end, each change once: the drag's own step (one past an edge, which scrolls the
+  view and then moves what it drags) shows in that frame, with what the song's writers write after it (the freeze
+  keeper's unfreeze, `Song::writePending()`), written first. Only then: the selection and the range tell of their changes
+  by messages of their own, and the automation writer writes at the next turn, so outside a drag the changes come by the
+  posted message, back to back with the selection's. A change of the selection says who made it (`SelectionOrigin`: the
+  pointer, where the view's mouse code marks its changes with `SongSelection::ByPointer`, or a key or a command), which
+  the playlist reads to bring only a key's or a command's selection into view. Its `paint()` reads those copies. What it
+  reads lazily instead, kept by the song's version (the piano roll's notes, its ghost notes, its controller lane's
+  values and the lanes its clips hold, which its tools find their own edits among before it hears of them), is read
+  again where it is used next once the version differs, and held over changes that alter nothing it shows by one rule
+  (`KeptSong::keepIfReadSince()`, `src/ui/timeline/KeptSong.h`, with the version the changes ended at,
+  `SongChanges::version`). A change of the loop alone moves no version: nothing kept by it depends on the loop.
 
 `tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, window modules
 and classes below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the

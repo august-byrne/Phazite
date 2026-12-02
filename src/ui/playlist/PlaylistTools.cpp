@@ -274,6 +274,7 @@ void Playlist::lanesMouseMove (const juce::MouseEvent& e)
 
 void Playlist::lanesMouseDown (const juce::MouseEvent& e)
 {
+    const SongSelection::ByPointer byPointer (selection); // what it selects is on what the user sees
     gesture = nullptr;
     setDragReadout ({});
 
@@ -506,14 +507,17 @@ void Playlist::smartToolDown (const juce::MouseEvent& e)
 
 void Playlist::lanesMouseDrag (const juce::MouseEvent& e)
 {
+    const SongSelection::ByPointer byPointer (selection); // what it selects is on what the user sees
+
     if (gesture == nullptr || ! context.hasProject() || ! gesture->startIfFarEnough (e))
         return;
 
     // Past an edge, the lanes scroll along, and the drag goes on from what is under the pointer then. Rows are
-    // found where the pointer is, or at the edge it is past.
+    // found where the pointer is, or at the edge it is past. (The view scrolled lays the clips out where the song had them,
+    // before the drag moves them: the next frame shows them where the drag put them, as the song's changes are told before it
+    // is painted, TimelineEditor::showFrame().)
     if (const auto directions = gesture->getAutoScrollDirections())
-        if (autoScroll (e, getTimelineArea().withZeroOrigin().withTrimmedTop (pinnedHeight), *directions))
-            clipsBehind = true; // until the change below reaches the playlist (frameComing())
+        autoScroll (e, getTimelineArea().withZeroOrigin().withTrimmedTop (pinnedHeight), *directions);
 
     gesture->move (e);
     setDragReadout (gesture->describe());
@@ -522,7 +526,10 @@ void Playlist::lanesMouseDrag (const juce::MouseEvent& e)
 bool Playlist::cancelDrag()
 {
     // Escape: what the press and its drag did goes, leaving nothing to undo or redo, what was selected and the view as they
-    // were when the mouse went down; the mouse does nothing more until it goes up. In a lane, or the tempo lane, theirs.
+    // were when the mouse went down; the mouse does nothing more until it goes up. In a lane, or the tempo lane, theirs. What
+    // was selected comes back as the pointer's, which changed it: no more brought into view than the drag's own change was.
+    const SongSelection::ByPointer byPointer (selection);
+
     if (tempoLane.cancelDrag() || sectionsStrip.cancelDrag() || chordLane.cancelDrag()) // theirs too
         return true;
 
@@ -543,6 +550,8 @@ bool Playlist::cancelDrag()
 
 void Playlist::lanesMouseUp (const juce::MouseEvent& e)
 {
+    const SongSelection::ByPointer byPointer (selection); // what it selects is on what the user sees
+
     if (gesture == nullptr)
         return;
 
@@ -583,6 +592,7 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
 
 void Playlist::lanesDoubleClick (const juce::MouseEvent& e)
 {
+    const SongSelection::ByPointer byPointer (selection); // what it selects is on what the user sees
     const auto row = getRowAt (e.y);
 
     if (! context.hasProject() || getTool() != Tool::smart || e.mods.isMiddleButtonDown()) // the middle button only moves the view

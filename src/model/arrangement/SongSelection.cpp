@@ -225,4 +225,20 @@ void SongSelection::removeChangeListener (juce::ChangeListener* listener)
 {
     impl->manager.removeChangeListener (listener);
 }
+
+SongSelection::ByPointer::ByPointer (SongSelection& selection)
+    : marked (selection)
+{
+    marked.impl->manager.beginPointerChanges();
+}
+
+SongSelection::ByPointer::~ByPointer()
+{
+    marked.impl->manager.endPointerChanges();
+}
+
+SelectionOrigin SongSelection::getOriginSince (std::uint64_t count) const noexcept
+{
+    return impl->manager.getLastChangeNotByPointer() > count ? SelectionOrigin::keyOrCommand : SelectionOrigin::pointer;
+}
 } // namespace phazite

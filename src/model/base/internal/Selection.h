@@ -93,6 +93,13 @@ public:
     // tell whether it changed since, at once.
     std::uint64_t getChangeCount() const noexcept { return changes; }
 
+    // Who makes the changes (model/arrangement/SongSelection.h: SelectionOrigin): those made between a beginPointerChanges() and
+    // its endPointerChanges() are the pointer's, which nest (SongSelection::ByPointer); the others a key's or a command's. The
+    // count of the last change that wasn't the pointer's, as getChangeCount() counted it.
+    void beginPointerChanges() noexcept { ++pointerDepth; }
+    void endPointerChanges() noexcept { --pointerDepth; }
+    std::uint64_t getLastChangeNotByPointer() const noexcept { return lastNotByPointer; }
+
     // The same for notes: how many times a note was compared with the notes chosen as notes are selected.
     static std::uint64_t getNoteComparisons() noexcept;
 
@@ -143,10 +150,16 @@ private:
     void changed()
     {
         ++changes;
+
+        if (pointerDepth == 0)
+            lastNotByPointer = changes;
+
         sendChangeMessage();
     }
 
-    std::uint64_t changes = 0; // getChangeCount()
+    std::uint64_t changes = 0;          // getChangeCount()
+    std::uint64_t lastNotByPointer = 0; // getLastChangeNotByPointer()
+    int pointerDepth = 0;               // beginPointerChanges() less endPointerChanges()
 
     template <typename ID>
     std::vector<ID> getIDs (Kind kind) const

@@ -1324,27 +1324,23 @@ void TimelineEditor::scrollByWheel (float wheelDelta)
     scrollViewTo (getScrollTarget() + BeatDuration::fromBeats (whole / getView().pixelsPerBeat));
 }
 
-bool TimelineEditor::autoScroll (const juce::MouseEvent& e, juce::Rectangle<int> area, ScrollDirections directions)
+void TimelineEditor::autoScroll (const juce::MouseEvent& e, juce::Rectangle<int> area, ScrollDirections directions)
 {
     const auto alongTime = directions != ScrollDirections::upAndDown && ! isViewFixed();
     const auto acrossRows = directions != ScrollDirections::sideways;
     const auto pixels = handScrolls.takeDragScroll (e, area, editorView.getStep(), alongTime, acrossRows);
-    auto scrolled = false;
 
     if (! juce::exactlyEqual (pixels.x, 0.0))
     {
         const auto before = getView().start.inBeats();
         setViewStart (getView().xToBeat (pixels.x));
-        scrolled = ! juce::exactlyEqual (getView().start.inBeats(), before);
 
-        if (scrolled)
+        if (! juce::exactlyEqual (getView().start.inBeats(), before))
             pauseFollowing();
     }
 
     if (! juce::exactlyEqual (pixels.y, 0.0))
-        scrolled = scrollVerticallyBy ((int) pixels.y) || scrolled;
-
-    return scrolled;
+        scrollVerticallyBy ((int) pixels.y);
 }
 
 //==============================================================================
@@ -1615,8 +1611,16 @@ void TimelineEditor::showFrame (double seconds)
 {
     handScrolls.frameShown();
 
-    if (timelineContext.hasProject() && isShowing())
-        frameComing();
+    // While the mouse is down in a press or a drag of the editor's own (on any of its parts: the lanes, the strips, the headers,
+    // the ruler, which are its children), what changed in the song since the views were told last is told now rather than
+    // after the frame: the drag's own step (one past an edge, which scrolled the view first and then moved what it drags)
+    // shows in this frame, with what the song's writers write after it (the freeze keeper's unfreeze: tellChangesNow()). Only
+    // then: the selection and the time range tell of their changes by posted messages of their own, and the automation writer
+    // writes at the next turn, so a frame told the song's change alone would show an edit apart from what follows it (a track
+    // added by a key, the one selected before still selected). A drag re-reads its selection and range by hand; outside one
+    // the changes come by the posted message, back to back with the selection's.
+    if (timelineContext.hasProject() && isShowing() && isMouseButtonDown (true))
+        timelineContext.tellChangesNow();
 
     // What the mouse's reports since the last frame asked of the view, once for them all.
     if (timelineContext.hasProject())

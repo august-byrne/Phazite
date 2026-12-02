@@ -3,13 +3,19 @@
 // Slip, Mute, Delete, Select and Zoom, and the Smart Tool's trims, fades, crossfades and aliases. Each checks what the song
 // holds after it, the undo step's name, and that Undo and Redo give the song back exactly (UndoCheck.h); and the cases a
 // hand meets: an item off the grid, a drag that leaves the view and comes back, a tool's key pressed in the middle of a
-// drag, and a drag let go outside the window.
+// drag, and a drag let go outside the window. And who the playlist takes a change of the selection to be made by (the pointer,
+// or a key or a command), and when an editor's frame tells the song's changes at once.
 #include "EditorScreens.h"
+#include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"
+#include "model/arrangement/internal/Sections.h"
 #include "model/mixer/MixerModel.h"
 #include "ui/components/Controls.h"
 #include "ui/playlist/TrackHeader.h"
 #include "ui/theme/DesignTokens.h"
+
+#include <algorithm>
+#include <functional>
 
 namespace
 {
@@ -159,6 +165,231 @@ TEST_CASE ("A Shift+click or Ctrl+click on a track far from the one selected lea
     CHECK (screen.selection().getTracks() == std::vector { tracks[(size_t) half] });
     CHECK (getRowsScroll (screen.playlist) > 0.0);
     CHECK (getRowsScroll (screen.playlist) + screen.lanes->getHeight() >= bottom);
+}
+
+TEST_CASE ("A click and then a key that selects a track out of view, heard together, bring it into view; a click alone doesn't")
+{
+    // The playlist hears the selection's changes a message later, together: each says who made it (SongSelection::ByPointer),
+    // and a key's among them is brought into view, though a click came first.
+    PlaylistScreen screen;
+    const auto tracks = phazite::ensureTracks (screen.getSong(), 40);
+    phazite::test::dispatchPendingMessages();
+    Mouse mouse (screen.playlist);
+    const auto onHeader = [&screen] (phazite::TrackID track)
+    {
+        auto* header = findHeader (screen.playlist, track);
+        REQUIRE (header != nullptr);
+        REQUIRE (header->isShowing());
+        return screen.playlist.getLocalPoint (header, getPlainSpot (*header));
+    };
+
+    // The track half hidden at the lanes' foot, and the one above it, all in view.
+    auto top = 0, half = -1;
+
+    for (size_t i = 0; i < tracks.size() && half < 0; ++i)
+    {
+        const auto height = phazite::ui::getTrackHeight (phazite::getTrackRow (screen.context, tracks[i]).value());
+
+        if (top < screen.lanes->getHeight() && top + height > screen.lanes->getHeight())
+            half = (int) i;
+
+        top += height;
+    }
+
+    REQUIRE (half > 0);
+
+    // A click on the half-hidden track's header, where it shows, leaves the rows where they are.
+    const auto onHalf = onHeader (tracks[(size_t) half]);
+    REQUIRE (onHalf.y < screen.playlist.getLocalArea (screen.lanes, screen.lanes->getLocalBounds()).getBottom());
+    mouse.click (onHalf);
+    phazite::test::deliverChanges();
+    REQUIRE (screen.selection().getTracks() == std::vector { tracks[(size_t) half] });
+    CHECK (getRowsScroll (screen.playlist) == doctest::Approx (0.0));
+
+    // From the first track selected: a click on the track above the half-hidden one, then at once the key that selects the next
+    // one, the half-hidden one, anew: it comes into view.
+    mouse.click (onHeader (tracks[0]));
+    phazite::test::deliverChanges();
+    REQUIRE (screen.selection().getTracks() == std::vector { tracks[0] });
+    mouse.click (onHeader (tracks[(size_t) half - 1]));
+    REQUIRE (screen.registry.invoke ("track.selectNext"));
+    phazite::test::deliverChanges();
+    CHECK (screen.selection().getTracks() == std::vector { tracks[(size_t) half] });
+    CHECK (getRowsScroll (screen.playlist) > 0.0);
+}
+
+TEST_CASE ("The selection the pointer changes in the playlist is the pointer's: a clip clicked, a marquee, a click in an automation "
+           "lane and in the sections' strip, Escape in a drag")
+{
+    PlaylistScreen screen;
+    const auto clip = screen.addMidiClip (0, 0.0, 4.0);
+    const auto volume = phazite::getVolume (screen.context, screen.tracks[0]).getRef(); // its lane shows under the first track
+    phazite::addAutomationPoint (screen.context, volume, { BeatPosition::fromBeats (0.0), 0.5f });
+    phazite::addAutomationPoint (screen.context, volume, { BeatPosition::fromBeats (16.0), 0.5f });
+    REQUIRE (
+        phazite::insertSection (screen.getSong(), {}, { .name = "Verse", .length = phazite::BeatDuration::fromBeats (8.0) }).isValid());
+    screen.getSong().getHistory().clear();
+    phazite::test::deliverChanges();
+    auto& selection = screen.selection();
+    using phazite::SelectionOrigin;
+
+    // Who made the changes an action makes to the selection.
+    const auto originOf = [&selection] (const std::function<void()>& action)
+    {
+        const auto before = selection.getChangeCount();
+        action();
+        REQUIRE (selection.getChangeCount() > before);
+        return selection.getOriginSince (before);
+    };
+
+    Mouse mouse (*screen.lanes);
+    CHECK (originOf ([&] { mouse.click (screen.lower (1.0, 0)); }) == SelectionOrigin::pointer);
+    CHECK (selection.getClips() == std::vector { clip });
+    mouse.pause();
+
+    // The Select tool's rectangle, from empty space over the clip.
+    selection.clear();
+    phazite::test::deliverChanges();
+    screen.playlist.setTool (Tool::select);
+    CHECK (originOf (
+               [&]
+               {
+                   mouse.press (screen.upper (6.0, 0));
+                   mouse.dragTo (screen.at (3.0, 0));
+                   mouse.dragTo (screen.lower (2.0, 0));
+                   mouse.release();
+               })
+           == SelectionOrigin::pointer);
+    CHECK (selection.getClips() == std::vector { clip });
+    screen.playlist.setTool (Tool::smart);
+    mouse.pause();
+
+    // A click in the first track's lane, under its row: a point there, selected.
+    const juce::Point<int> inLane (screen.xOf (8.0), screen.heightOf (0) + phazite::AutomationLane::defaultHeight / 2);
+    CHECK (originOf ([&] { mouse.click (inLane); }) == SelectionOrigin::pointer);
+    CHECK (selection.getSelectedAutomationPoints().parameter == volume);
+    mouse.pause();
+
+    // A click on the section in the time bar.
+    auto* strip = phazite::test::findComponentWithTitle (screen.playlist, "Sections");
+    REQUIRE (strip != nullptr);
+    Mouse onStrip (*strip);
+    CHECK (originOf ([&] { onStrip.click ({ screen.xOf (2.0), strip->getHeight() / 2 }); }) == SelectionOrigin::pointer);
+    CHECK (selection.getSections().size() == 1);
+
+    // Escape in a clip's drag puts back what was selected (a track, by a command): the pointer's too, as the drag's change was.
+    selection.selectOnly (screen.tracks[2]);
+    phazite::test::deliverChanges();
+    mouse.pause();
+    mouse.press (screen.lower (1.0, 0));
+    mouse.dragTo (screen.lower (3.0, 0));
+    REQUIRE (selection.getClips() == std::vector { clip });
+    CHECK (originOf ([&] { screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey)); }) == SelectionOrigin::pointer);
+    CHECK (selection.getTracks() == std::vector { screen.tracks[2] });
+    mouse.release();
+}
+
+TEST_CASE ("The playlist's Add track button runs the command, whose new track comes into view, as the key's does")
+{
+    // The command's change, not the pointer's on what the user sees: the track it adds below the selected one is scrolled to.
+    PlaylistScreen screen;
+    const auto tracks = phazite::ensureTracks (screen.getSong(), 40);
+    phazite::test::deliverChanges();
+
+    // The last track all in view, above the one half hidden at the lanes' foot, selected by a click: the new track goes below it,
+    // where that one was.
+    auto top = 0, lastInView = -1;
+
+    for (size_t i = 0; i < tracks.size() && lastInView < 0; ++i)
+    {
+        top += phazite::ui::getTrackHeight (phazite::getTrackRow (screen.context, tracks[i]).value());
+
+        if (top > screen.lanes->getHeight())
+            lastInView = (int) i - 1;
+    }
+
+    REQUIRE (lastInView >= 0);
+    auto* last = findHeader (screen.playlist, tracks[(size_t) lastInView]);
+    REQUIRE (last != nullptr);
+    Mouse mouse (screen.playlist);
+    mouse.click (screen.playlist.getLocalPoint (last, getPlainSpot (*last)));
+    phazite::test::deliverChanges();
+    REQUIRE (screen.selection().getTracks() == std::vector { tracks[(size_t) lastInView] });
+    const auto scrolled = getRowsScroll (screen.playlist);
+    REQUIRE (scrolled == doctest::Approx (0.0));
+    mouse.pause();
+
+    juce::Button* addTrack = nullptr;
+
+    for (auto* button : phazite::test::findAll<juce::Button> (screen.playlist))
+        if (button->getComponentID() == "track.add")
+            addTrack = button;
+
+    REQUIRE (addTrack != nullptr);
+    const auto before = screen.selection().getChangeCount();
+    mouse.click (screen.playlist.getLocalPoint (addTrack, addTrack->getLocalBounds().getCentre()));
+    phazite::test::deliverChanges();
+
+    const auto selected = screen.selection().getTracks();
+    REQUIRE (selected.size() == 1);
+    CHECK (std::find (tracks.begin(), tracks.end(), selected.front()) == tracks.end()); // the new one
+    CHECK (screen.selection().getOriginSince (before) == phazite::SelectionOrigin::keyOrCommand);
+    CHECK (getRowsScroll (screen.playlist) > scrolled);
+}
+
+TEST_CASE ("At a frame of an editor with the mouse down in a drag of its own, the song's changes are told at once, each once; "
+           "another editor's frame, and a frame outside a drag, tell nothing")
+{
+    // Outside its own drag a frame leaves the changes to the posted message, back to back with the selection's
+    // (ui/timeline/TimelineEditor.h: showFrame()).
+    PlaylistScreen screen;
+    screen.addMidiClip (0, 0.0, 4.0);
+    phazite::ui::PianoRoll roll (screen.commands, screen.context);
+    phazite::test::TestWindow rollWindow (roll, 800, 400);
+    phazite::test::deliverChanges();
+
+    struct View : phazite::ProjectContext::Listener
+    {
+        void projectChanged() override {}
+        void songChanged (const phazite::SongChanges&) override { ++told; }
+
+        int told = 0;
+    };
+
+    View view;
+    screen.context.addListener (&view);
+    const juce::ScopeGuard unlisten { [&screen, &view] { screen.context.removeListener (&view); } };
+    const auto frame = [] (phazite::ui::TimelineEditor& editor) { editor.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0); };
+
+    // A clip dragged in the playlist: the piano roll's frame tells nothing, the playlist's tells the step, once.
+    Mouse mouse (*screen.lanes);
+    mouse.press (screen.lower (1.0, 0));
+    mouse.dragTo (screen.lower (3.0, 0));
+    frame (roll);
+    CHECK (view.told == 0);
+    frame (screen.playlist);
+    CHECK (view.told == 1);
+    frame (screen.playlist);
+    frame (roll);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view.told == 1);
+
+    mouse.dragTo (screen.lower (5.0, 0));
+    frame (screen.playlist);
+    CHECK (view.told == 2);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view.told == 2);
+    mouse.release();
+    phazite::test::dispatchPendingMessages();
+    const auto afterDrag = view.told;
+
+    // A change outside a drag: no frame tells it; the message does.
+    screen.addMidiClip (1, 8.0, 4.0);
+    frame (screen.playlist);
+    frame (roll);
+    CHECK (view.told == afterDrag);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view.told == afterDrag + 1);
 }
 
 TEST_CASE ("A clip dragged onto a track of the other kind, a folder or a return stays on a track it can go on, the hint bar saying "

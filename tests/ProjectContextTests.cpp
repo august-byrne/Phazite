@@ -14,6 +14,8 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongHistory.h"
+#include "model/base/internal/SongValues.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
@@ -142,6 +144,61 @@ TEST_CASE ("The song's selection names tracks, clips and sections by their IDs")
     CHECK (selection.isSelected (section));
     selection.clear();
     CHECK (selection.getSections().empty());
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("A change of the selection says who made it: the pointer, where its mouse code marks it, or else a key or a command")
+{
+    auto song = phazite::createSong();
+    const auto tracks = phazite::ensureTracks (*song, 3);
+    phazite::ProjectContext context (phazite::test::getEngineContext());
+    setSong (context, song.get());
+    auto& selection = context.getSongSelection();
+    using phazite::SelectionOrigin;
+
+    // A click, and a drag's changes after it, marked as the pointer's, a mark inside another too.
+    auto heard = selection.getChangeCount();
+    CHECK (selection.getOriginSince (heard) == SelectionOrigin::pointer); // none since
+
+    {
+        const phazite::SongSelection::ByPointer click (selection);
+        selection.selectOnly (tracks[0]);
+
+        {
+            const phazite::SongSelection::ByPointer inside (selection);
+            selection.add (tracks[1]);
+        }
+
+        selection.add (tracks[2]);
+    }
+
+    CHECK (selection.getOriginSince (heard) == SelectionOrigin::pointer);
+
+    // Unmarked: a key's or a command's.
+    heard = selection.getChangeCount();
+    selection.selectOnly (tracks[1]);
+    CHECK (selection.getOriginSince (heard) == SelectionOrigin::keyOrCommand);
+
+    // A click and then a key's change, heard together: a key's, whose change a view brings into view. Heard since the key's:
+    // the click's after it alone.
+    heard = selection.getChangeCount();
+
+    {
+        const phazite::SongSelection::ByPointer click (selection);
+        selection.selectOnly (tracks[0]);
+    }
+
+    selection.selectOnly (tracks[2]);
+    const auto afterKey = selection.getChangeCount();
+    CHECK (selection.getOriginSince (heard) == SelectionOrigin::keyOrCommand);
+
+    {
+        const phazite::SongSelection::ByPointer click (selection);
+        selection.add (tracks[1]);
+    }
+
+    CHECK (selection.getOriginSince (heard) == SelectionOrigin::keyOrCommand);
+    CHECK (selection.getOriginSince (afterKey) == SelectionOrigin::pointer);
     setSong (context, nullptr);
 }
 
@@ -928,6 +985,105 @@ TEST_CASE ("Changes told carry the song's version they ended at, whatever a view
 
     context.removeListener (&second);
     context.removeListener (&first);
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("The changes not yet told are told at once when a view asks, each once; not while the history moves or views are told")
+{
+    // A view about to paint a frame asks (ui/timeline/TimelineEditor.h: showFrame()), so that the frame shows its own edit.
+    struct View : phazite::ProjectContext::Listener
+    {
+        void projectChanged() override {}
+
+        void songChanged (const phazite::SongChanges& changes) override
+        {
+            heard.push_back (changes);
+
+            if (whileTold != nullptr)
+                std::exchange (whileTold, nullptr)();
+        }
+
+        std::function<void()> whileTold;
+        std::vector<phazite::SongChanges> heard;
+    };
+
+    // Asks at each change of the clips the song's values tell of: during an Undo too, as the history puts the clips back.
+    struct Asker : phazite::SongValues::Listener
+    {
+        explicit Asker (phazite::ProjectContext& c)
+            : context (c)
+        {
+        }
+
+        void clipsChanged (const std::vector<phazite::SongValues::ClipChange>&, const std::vector<phazite::TrackID>&) override
+        {
+            asksWhileMoving += phazite::findSong (context)->getHistory().isMoving() ? 1 : 0;
+            context.tellChangesNow();
+        }
+
+        phazite::ProjectContext& context;
+        int asksWhileMoving = 0;
+    };
+
+    auto song = phazite::createSong();
+    const auto track = phazite::getTrackIDs (*song).front();
+    phazite::ProjectContext context (phazite::test::getEngineContext());
+    setSong (context, song.get());
+    View view;
+    context.addListener (&view);
+    phazite::test::dispatchPendingMessages();
+    view.heard.clear();
+
+    // Nothing to tell: nothing told.
+    context.tellChangesNow();
+    CHECK (view.heard.empty());
+
+    // A clip added: told when asked, its clip named, at the song's version; the turn then has nothing left to tell.
+    const auto clip = phazite::insertMidiClip (*song, track, { phazite::test::at (0.0), phazite::test::at (4.0) }, nullptr);
+    REQUIRE (clip.isValid());
+    CHECK (view.heard.empty());
+    context.tellChangesNow();
+    REQUIRE (view.heard.size() == 1);
+    CHECK (view.heard[0].clips);
+    CHECK (view.heard[0].changedClips.named == std::vector { clip });
+    CHECK (view.heard[0].version == context.getSongVersion());
+    phazite::test::dispatchPendingMessages();
+    CHECK (view.heard.size() == 1);
+
+    // A change a view makes as it is told, asked for at once there: it waits for the turn, told after.
+    view.heard.clear();
+    view.whileTold = [&song, &context, track]
+    {
+        phazite::renameTrack (*song, track, "Renamed");
+        context.tellChangesNow();
+    };
+    phazite::setTempo (*song, 100.0);
+    context.tellChangesNow();
+    REQUIRE (view.heard.size() == 1);
+    CHECK (view.heard[0].tempo);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (view.heard.size() == 2);
+    CHECK (view.heard[1].tracks);
+
+    // An Undo: asked as its clips are put back, nothing is told (its other areas need not be back yet); the turn tells it, once.
+    {
+        const phazite::UndoStep step (*song, "Add Clip");
+        REQUIRE (phazite::insertMidiClip (*song, track, { phazite::test::at (8.0), phazite::test::at (12.0) }, nullptr).isValid());
+    }
+
+    phazite::test::dispatchPendingMessages();
+    view.heard.clear();
+    Asker asker (context);
+    song->getValues()->addListener (&asker);
+    phazite::undo (*song);
+    song->getValues()->removeListener (&asker);
+    CHECK (asker.asksWhileMoving > 0);
+    CHECK (view.heard.empty());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (view.heard.size() == 1);
+    CHECK (view.heard[0].clips);
+
+    context.removeListener (&view);
     setSong (context, nullptr);
 }
 

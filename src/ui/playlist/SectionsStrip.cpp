@@ -353,6 +353,7 @@ void SectionsStrip::mouseExit (const juce::MouseEvent&)
 void SectionsStrip::mouseDown (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { readOwnEdit(); } }; // what its edit or selection changed, shown at once
+    const SongSelection::ByPointer byPointer (selection);
 
     nameLabel.hideEditor (false); // keeps a name being typed
     gesture = nullptr;
@@ -402,6 +403,8 @@ const SectionsStrip::SectionDrag* SectionsStrip::getDrag() const
 
 void SectionsStrip::mouseDrag (const juce::MouseEvent& e)
 {
+    const SongSelection::ByPointer byPointer (selection);
+
     if (gesture == nullptr || ! gesture->startIfFarEnough (e))
         return;
 
@@ -427,6 +430,7 @@ bool SectionsStrip::cancelDrag()
 void SectionsStrip::mouseUp (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { readOwnEdit(); } }; // what its edit or selection changed, shown at once
+    const SongSelection::ByPointer byPointer (selection);
 
     if (gesture == nullptr)
         return;
@@ -452,6 +456,8 @@ void SectionsStrip::mouseUp (const juce::MouseEvent& e)
 
 void SectionsStrip::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    const SongSelection::ByPointer byPointer (selection);
+
     if (const auto section = getSectionAt (e.getPosition()))
     {
         startRenaming (section->id);

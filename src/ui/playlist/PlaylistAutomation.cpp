@@ -847,6 +847,7 @@ void Playlist::AutomationLaneView::mouseExit (const juce::MouseEvent&)
 void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+    const SongSelection::ByPointer byPointer (playlist.selection);
 
     gesture = nullptr;
     refreshPoints();
@@ -1055,6 +1056,7 @@ void Playlist::AutomationLaneView::pullPointFrom (const juce::MouseEvent& e)
 void Playlist::AutomationLaneView::mouseDrag (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+    const SongSelection::ByPointer byPointer (playlist.selection);
 
     if (gesture == nullptr || ! gesture->startIfFarEnough (e))
         return;
@@ -1069,6 +1071,7 @@ void Playlist::AutomationLaneView::mouseDrag (const juce::MouseEvent& e)
 void Playlist::AutomationLaneView::mouseUp (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+    const SongSelection::ByPointer byPointer (playlist.selection);
 
     if (gesture != nullptr && gesture->isPending())
     {
@@ -1134,6 +1137,7 @@ void Playlist::AutomationLaneView::addPointAt (juce::Point<float> position, cons
 void Playlist::AutomationLaneView::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
+    const SongSelection::ByPointer byPointer (playlist.selection);
 
     if (collapsed)
     {
