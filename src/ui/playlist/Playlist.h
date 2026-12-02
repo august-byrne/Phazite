@@ -395,19 +395,11 @@ private:
     void lanesMouseDrag (const juce::MouseEvent&);
     void lanesMouseUp (const juce::MouseEvent&);
     void lanesDoubleClick (const juce::MouseEvent&);
+    void pressLanes (const juce::MouseEvent&); // the tool's press: what it does at once, and the drag it makes
     void smartToolDown (const juce::MouseEvent&);
-    void beginDrag (const juce::MouseEvent&);
-    void setMovingClips (const std::vector<ClipID>&);        // what a drag moves, as it is now
-    void copyMovingClips();                                  // Ctrl+drag: the copies, which move from here on
-    void removeCopies();                                     // and back where they began, the copies go
-    void endMoveThatWentNowhere (const juce::ModifierKeys&); // as the mouse goes up with the clips where they began
-    juce::String describeDrag() const;                       // where the drag has the clip under the pointer, for the hint bar
-    juce::Point<int> getGestureStart() const;                // where the mouse went down, in the lanes as they are now
     std::optional<CrossfadeSpot> findCrossfadeAt (juce::Point<int>);
     void selectRange (BeatPosition from, BeatPosition to, int fromRow, int toRow);
-    ClipID placeClip (int row, BeatPosition, bool snapStart);  // a copy of lastClip, for Draw and Paint
-    void muteOrDeleteClipAt (juce::Point<int>, bool deleteIt); // once per gesture for each clip
-    void selectClipsIn (juce::Rectangle<int>, bool addToSelection);
+    ClipID placeClip (int row, BeatPosition, bool snapStart); // a copy of lastClip, for Draw and Paint
 
     // Audio and MIDI files dropped from Explorer: onto a track that suits them, or onto new tracks.
     void importFiles (const juce::StringArray& paths, juce::Point<int> position);

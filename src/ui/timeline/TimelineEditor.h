@@ -32,6 +32,7 @@
 
 namespace phazite::ui
 {
+class TimelineGesture;
 class TimelineEditor;
 
 //==============================================================================
@@ -67,6 +68,7 @@ class TimelineRuler : public juce::Component
 {
 public:
     explicit TimelineRuler (TimelineEditor&);
+    ~TimelineRuler() override;
 
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
@@ -86,31 +88,32 @@ public:
     bool cancelDrag();
 
 private:
-    // What a press in the loop's lane does once it drags.
-    enum class LoopDrag
+    // What a press does (TimelineGesture.h): below the loop's lane, the playhead taken along from the press; in the lane, once
+    // it drags, a loop made from where it began to the pointer, or the loop's start, end or whole moved. A click in the lane
+    // turns looping on or off.
+    struct MovePlayhead;
+    struct LoopDrag; // what the loop's drags share
+    struct MakeLoop;
+    struct MoveLoopStart;
+    struct MoveLoopEnd;
+    struct MoveLoop;
+
+    // Where on the ruler the pointer is, for what a press there does.
+    enum class Place
     {
-        none,
-        create, // loops from where it began to the pointer
-        moveStart,
-        moveEnd,
-        move
+        belowLane, // the playhead
+        newLoop,   // a loop made, or with Ctrl anywhere
+        loopStart,
+        loopEnd,
+        loop
     };
 
     TimelineEditor& editor;
-    LoopDrag loopDrag = LoopDrag::none;
-    bool loopDragged = false;      // past the threshold: not a click
-    bool draggingPlayhead = false; // a press below the loop's lane, until it is let go
-    bool pausedForDrag = false;    // and whether it paused playback, to play on at its end
-    bool laneHovered = false;      // the loop's lane, under the pointer
-    double loopAnchor = 0.0;       // the beat where the press was, snapped
-    double loopStartAtPress = 0.0, loopEndAtPress = 0.0;
-    LoopState loopAtPress;                          // all of it, for Escape
-    BeatPosition playheadAtPress, playStartAtPress; // where the playhead was, and where Stop went back to, for Escape
+    std::unique_ptr<TimelineGesture> gesture; // from the press until the mouse goes up
+    bool laneHovered = false;                 // the loop's lane, under the pointer
 
-    void movePlayhead (const juce::MouseEvent&);
     double getBeatAt (const juce::MouseEvent&) const; // snapped, unless Alt is held
-    LoopDrag getLoopDragAt (const juce::MouseEvent&) const;
-    void dragLoop (const juce::MouseEvent&);
+    Place getPlaceAt (const juce::MouseEvent&) const;
 };
 
 //==============================================================================

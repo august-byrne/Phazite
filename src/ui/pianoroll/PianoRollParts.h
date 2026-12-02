@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The piano roll's parts, for its own .cpp files: PianoRoll.cpp is the view and what it shows, PianoRollRows.cpp
 // lays out the rows, PianoRollCommands.cpp holds the transforms, the settings' menus and the commands, PianoRollNotes.cpp
-// is the note grid and PianoRollNoteTools.cpp what the mouse does in it, PianoRollLanes.cpp the keys, the velocity lane and
-// the transform bar, and PianoRollControlLane.cpp the controller lane and its chooser.
+// is the note grid and PianoRollNoteTools.cpp what the mouse does in it (its drags in PianoRollDrags.*), PianoRollLanes.cpp
+// the keys, the velocity lane and the transform bar, and PianoRollControlLane.cpp the controller lane and its chooser.
 #pragma once
 
 #include "PianoRoll.h"
@@ -93,19 +93,10 @@ struct PianoRoll::NoteGrid : public juce::Component
     void paintRows (juce::Graphics&, juce::Rectangle<int> area);
     void paintChordTones (juce::Graphics&, juce::Rectangle<int> area); // the chord lane's chords' notes, in their rows
     void paintNotes (juce::Graphics&);
-    void beginDrag (const juce::MouseEvent&);
-    juce::Point<int> getGestureStart() const; // where the mouse went down, in the grid as it is now
-    void dragNotes (const juce::MouseEvent&);
-    void setDraggedNotes (const std::vector<NoteData>&); // what a drag moves or resizes, as it is now
-    void copyDraggedNotes();                             // Ctrl+drag: the copies, which move from here on
-    void removeCopies();                                 // and back where they began, the copies go
-    bool endMoveThatWentNowhere();                       // as the mouse goes up: whether the move left its notes where they began
-    void clickNote (NoteRef, juce::ModifierKeys);        // a click on a note that waited for the mouse to go up
-    juce::String describeDrag() const;                   // where the drag has the note under the pointer, for the hint bar: "E4 at 3.2.1"
-    void addNoteAt (const juce::MouseEvent&);            // or a chord, with a chord stamp chosen
-    void eraseOrMuteAt (juce::Point<float>, bool erase);
+    void press (const juce::MouseEvent&);         // the tool's press: what it does at once, and the drag it makes
+    void clickNote (NoteRef, juce::ModifierKeys); // a click on a note that waited for the mouse to go up
+    void addNoteAt (const juce::MouseEvent&);     // or a chord, with a chord stamp chosen
     void beginPaint (const juce::MouseEvent&);
-    void paintAt (const juce::MouseEvent&);
     void showMenu();                      // the notes' menu, at the pointer (Shift+right-click)
     void addMenuItems (juce::PopupMenu&); // what it holds, which the tab row's More menu shows too (TimelineEditor::getToolRow())
     void updateHint (juce::Point<float>);
@@ -117,101 +108,27 @@ struct PianoRoll::NoteGrid : public juce::Component
 };
 
 //==============================================================================
-// What the mouse is doing in the grid, from the moment it goes down until it goes up.
+// What the mouse is doing in the grid, from the moment it goes down until it goes up: what the press found, and the drag it
+// makes, each kind a class (PianoRollDrags.h). Pressed on a note, a click that waited for the mouse to go up selects it.
 struct PianoRoll::NoteGrid::Gesture : public TimelineGesture
 {
-    enum class Kind
-    {
-        pending, // not dragging yet
-        none,    // a drag that does nothing
-        move,
-        resizeStart,
-        resizeEnd,
-        select, // a rectangle
-        paint,
-        erase,
-        mute,
-        zoom,
-        pan // the middle button: moves the view
-    };
+    struct GridDrag; // what the kinds share
+    struct NoteDrag; // what moving and resizing notes share
+    struct MoveNotes;
+    struct ResizeNotes;
+    struct SelectNotes;
+    struct PaintNotes;
+    struct EraseOrMuteNotes;
+    struct ZoomToRange;
+    struct PanView;
 
-    // A note as it was when the drag began, and where its clip starts (no note goes before it).
-    struct Original
-    {
-        NoteRef note;
-        BeatPosition start;
-        BeatDuration length;
-        int pitch = 60;
-        BeatPosition clipStart;
-        std::optional<BeatPosition> latestStart {}; // its clip's NoteClip::latestNoteStart
+    // The drag a press that is a click until the mouse moves far enough makes: what the tool, and the note the press found,
+    // say; with the notes here selected as the mouse went down, and where the shown clips ended then, before the press added
+    // anything (a note the click adds past a clip's end grows the clip, which a drag that brings it back takes back too).
+    std::unique_ptr<TimelineDrag> makeCandidate (NoteGrid&, std::vector<NoteRef> selectionBefore, ClipEnds clipEndsAtPress) const;
 
-        // How far back its start can go: to its clip's start, and not at all if it starts before it already (a note that a
-        // split or a trim cut), which then stays where it is rather than being pulled to the clip's start.
-        BeatDuration getRoomBefore() const noexcept { return std::min (BeatDuration(), clipStart - start); }
-
-        // And how far on, where the next clip on the track keeps its clip from growing to hold it: to where its clip still
-        // plays it, so that a drag can't leave it in its clip unplayed, where the piano roll wouldn't show it. None while
-        // its clip can grow.
-        std::optional<BeatDuration> getRoomAfter() const noexcept
-        {
-            return latestStart.has_value() ? std::optional (std::max (BeatDuration(), *latestStart - start)) : std::nullopt;
-        }
-    };
-
-    // Which ways the grid scrolls when this drags past its edges, if at all.
-    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const
-    {
-        switch (kind)
-        {
-            case Kind::move:
-            case Kind::select:
-            case Kind::erase:
-            case Kind::mute:
-                return TimelineEditor::ScrollDirections::both;
-            case Kind::resizeStart:
-            case Kind::resizeEnd:
-            case Kind::paint:
-            case Kind::zoom:
-                return TimelineEditor::ScrollDirections::sideways;
-            case Kind::pending:
-            case Kind::none:
-            case Kind::pan:
-            default:
-                return std::nullopt;
-        }
-    }
-
-    Kind kind = Kind::pending;
-    Zone zone = Zone::body;
-    NoteRef note {}; // the note the mouse went down on, if any
-
-    std::vector<Original> originals;
-    Original anchor;                            // the note the mouse went down on, as it was
-    NoteRef pressed {};                         // the note the mouse went down on, also while its copy is what moves
-    bool waitedForClick = false;                // the press's click waited for the mouse to go up (clickOnMouseUp, as it was)
-    bool stepIsTheDrags = false;                // the drag began the undo step: one that moves nothing in the end is taken back
-    bool copies = false;                        // Ctrl+drag: copies of the notes move, made once the drag moves them
-    std::vector<NoteRef> copied;                // the copies, once made,
-    std::vector<NoteRef> selectionBeforeCopies; // and what was selected until then,
-    std::vector<Original> originalsOfCopies;    // and the notes they copy, which move again if the copies go
-    Original anchorOfCopies;
-    ClipEnds clipEndsAtPress;                   // where the shown clips ended as the mouse went down, which each step puts back
-    BeatDuration movedBy;                       // a move: how far the notes are from where they began,
-    int movedRows = 0;                          // along and in rows
-    std::unordered_set<NoteRef> selectedBefore; // a rectangle with Ctrl adds to these
-    std::vector<NoteRef> selectionBefore;       // the notes here selected when the mouse went down, for a click that slipped
-    SelectionAtPress selectionAtPress;          // and all that was selected, whatever its kind, for Escape
-    bool deselectIfNothingDeleted = false;      // a right-click on empty grid
-    BeatPosition panViewStart;                  // the middle button: where the view started
-
-    // Paint: the notes (a chord, with a chord stamp) laid at each step of the grid from the step the drag began on, and the
-    // steps painted so far, counted from there either way.
-    std::vector<int> paintPitches;
-    BeatPosition paintOrigin;
-    int paintedFrom = 1, paintedTo = 0; // none yet
-    bool paintedAny = false;
-
-    int auditionedPitch = -1;
+    NoteRef note {};        // the note the mouse went down on, if any, or the one its click added
+    Zone zone = Zone::body; // and where on it
 };
 
 //==============================================================================
@@ -232,34 +149,24 @@ struct PianoRoll::VelocityLane : public juce::Component,
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void timerCallback() override; // the wheel has rested: its burst ends
 
-    enum class Drag
-    {
-        none,
-        draw,  // sets the velocities under the mouse
-        shift, // moves every selected note's by as much
-        ramp   // a straight line, with the right button
-    };
+    // What a drag does, from mouse down to mouse up, each one undo step (PianoRollDrags.h).
+    struct DrawVelocities;  // sets the velocities under the mouse
+    struct ShiftVelocities; // moves every selected note's by as much
+    struct RampVelocities;  // a straight line, with the right button
 
     PianoRoll& roll;
-    Drag drag = Drag::none;
-    std::unique_ptr<SongGesture> step; // a drag's undo step, from mouse down to mouse up
-    std::vector<NoteData> before;      // the notes as they were when it began
-    float pressY = 0.0f;
-    juce::Point<float> rampStart, rampEnd;
+    std::unique_ptr<TimelineGesture> gesture;         // a drag, with its undo step, from mouse down to mouse up
     double wheelRest = 0.0;                           // the part of a notch the wheel has turned by and not yet changed velocities for
     VelocityWheel wheel { roll.context };             // the wheel's burst, one undo step
     static constexpr int wheelRestMilliseconds = 500; // as long as the wheel rests before its burst ends
 
-    bool isDragging() const noexcept { return drag != Drag::none; }
+    bool isDragging() const noexcept { return gesture != nullptr; }
     void cancelDrag(); // Escape: as it was before the mouse went down
     void endDrag();    // another project opened: what it did stays, in the song it did it in
     void endBurst();   // the wheel's: what it changed is one step
 
     int velocityAt (float y) const;
     std::vector<NoteRef> getNotesAt (float x) const; // whose bars the pointer is on: the selected ones, if it is on any
-    void setVelocitiesAt (const juce::MouseEvent&);
-    void shiftVelocities (const juce::MouseEvent&);
-    void drawRamp (const juce::MouseEvent&);
 };
 
 //==============================================================================
@@ -297,14 +204,12 @@ struct PianoRoll::ControlLaneView : public juce::Component
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
 
-    enum class Drag
-    {
-        none,
-        draw,
-        ramp,   // with the right button
-        erase,  // the Delete tool
-        nothing // a drag that changes nothing: a note's pressure drawn
-    };
+    // What a drag does, from mouse down to mouse up (PianoRollControlLane.cpp).
+    struct ValuesDrag; // what drawing and deleting share: the lane it began in, and its values then
+    struct DrawValues;
+    struct RampValues;  // with the right button
+    struct EraseValues; // the Delete tool
+    struct DrawNothing; // a note's pressure, which can't be drawn yet
 
     // What it draws, read again once the song (ProjectContext::getSongVersion()), the clips shown or the lane changed, not at
     // each paint (PianoRoll::DrawnNotes says why): the lane's values, clip by clip, each clip's in time order, and the clips.
@@ -328,32 +233,17 @@ struct PianoRoll::ControlLaneView : public juce::Component
     PianoRoll& roll;
     std::optional<Drawn> drawn;
 
-    Drag drag = Drag::none;
-    std::unique_ptr<SongGesture> step;       // a drag's undo step, from mouse down to mouse up
-    ControlLane dragged;                     // the lane it began in
-    std::vector<ControlPoint> valuesAtPress; // its values in the clips shown as it began: a drag that leaves them so is no step
-    std::map<std::int64_t, int> drawnCells;  // a draw: the value at the start of each cell the pointer passed, by its number
-    BeatPosition cellOrigin;                 // where cell 0 starts, and how long a cell is, as the draw began: a step of the
-    BeatDuration cellLength;                 // grid, or a pixel (no shorter than a value's gap), whatever the view does after
-    int songVersionDrawn = -1;               // the song's version after a draw's last step, which repainted what it changed,
-    int songVersionHeard = -1;               // and as the piano roll last heard the song change
-    std::optional<BeatRange> passed;         // the cells passed so far, of a draw or a delete
-    juce::Point<float> lastPosition;         // where the pointer was at the drag's last event
-    BeatPosition rampFrom, rampTo;           // a ramp's ends, snapped,
-    int rampFromValue = 0, rampToValue = 0;  // and its values there
+    std::unique_ptr<TimelineGesture> gesture; // a drag, with its undo step, from mouse down to mouse up
+    int songVersionHeard = -1;                // the song's version as the piano roll last heard it change
 
     const Drawn& getDrawn();
-    bool isDragging() const noexcept { return drag != Drag::none; }
+    bool isDragging() const noexcept { return gesture != nullptr; }
     void cancelDrag(); // Escape: as it was before the mouse went down
     void endDrag();    // another project opened: what it did stays, in the song it did it in
 
     // A change of the song heard (PianoRoll::clipsChanged()), at its version: whether the lane repaints all of itself for it,
     // or a draw's steps made every change since the last one heard and repainted the columns they changed themselves.
-    bool needsRepaintFor (int songVersion) noexcept
-    {
-        songVersionHeard = songVersion;
-        return ! (drag == Drag::draw && songVersion == songVersionDrawn);
-    }
+    bool needsRepaintFor (int songVersion);
 
     // A change of the song heard that alters nothing it draws (PianoRoll::keepWhatWasRead()): what it read holds at the version
     // now by the editors' one rule for it (KeptSong::keepIfReadSince()).
@@ -377,17 +267,10 @@ struct PianoRoll::ControlLaneView : public juce::Component
     int getRestRow() const;
     ClipID getClipAt (BeatPosition); // the clip shown that plays there, the first of two
     BeatRange getCell (BeatPosition, juce::ModifierKeys) const;
-    std::int64_t getCellNumber (BeatPosition) const; // a draw's cells, as it began
-    BeatPosition getCellStart (std::int64_t) const;
 
     // The parts of a range where each clip shown is the first that plays: what it draws there.
     std::vector<std::pair<ClipID, BeatRange>> getClipParts (BeatRange);
 
-    void drawTo (const juce::MouseEvent&);             // the cells passed since the last event
-    void putCells (BeatRange);                         // the cells drawn there, in place of the clips' values
-    void repaintDrawn (BeatRange);                     // the columns a draw's step changed, and those of the value after them
-    void eraseTo (const juce::MouseEvent&);            // the cells passed since the last event
-    void putRamp();                                    // as the button comes up
     juce::String describeAt (const juce::MouseEvent&); // the hint: "Sustain Pedal 127 at 3.2.1: drag to draw..."
     void paintValues (juce::Graphics&, const Drawn&, const Drawn::Clip&, juce::Rectangle<int> area);
 };

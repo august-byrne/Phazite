@@ -12,6 +12,10 @@
 #include "ui/theme/Popups.h"
 
 #include <algorithm>
+#include <map>
+#include <memory>
+#include <optional>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -91,6 +95,294 @@ namespace
         g.fillPath (dashes);
     }
 } // namespace
+
+//==============================================================================
+// An automation lane's drags (ui/timeline/TimelineGesture.h). What they share: the lane, the press, and the points as the
+// mouse went down (or as a point pulled from the line left them).
+struct Playlist::AutomationLaneView::PointsDrag : public TimelineDrag
+{
+    PointsDrag (AutomationLaneView& l, juce::Point<float> pressedAt)
+        : lane (l),
+          gesture (*l.gesture),
+          pressPosition (pressedAt),
+          before (l.points)
+    {
+    }
+
+    AutomationLaneView& lane;
+    TimelineGesture& gesture;
+    const juce::Point<float> pressPosition;
+    const std::vector<AutomationPoint> before;
+};
+
+// The pressed point, with the others selected in the lane: where the mouse takes it, by the grid's steps from where it was
+// unless Alt is held (TimelineEditor::snapMove(): a point off the grid stays as far off it, and a drag up or down alone moves
+// it nothing in time, known bug 19 until 2026-11-14), and up or down, each move a fifth as far while Shift is held: Shift
+// pressed in the middle of a drag scales what follows, not the whole way from the press, which made the value jump (known bug
+// 56 until 2026-11-14). The points are held by their places in the lane: if something else added or took one away meanwhile,
+// those pressed may be others now, and the drag stops. The hint bar says where the pressed point is: "-6.0 dB at 17.3.1".
+struct Playlist::AutomationLaneView::MovePoints : public PointsDrag
+{
+    MovePoints (AutomationLaneView& l, juce::Point<float> pressedAt, int point)
+        : PointsDrag (l, pressedAt),
+          pressed (point),
+          lastDragY (pressedAt.y)
+    {
+    }
+
+    bool start (const juce::MouseEvent&) override
+    {
+        // The pressed point with the others selected in this lane.
+        const auto selected = lane.playlist.selection.getSelectedAutomationPoints();
+        moving = selected.parameter == lane.parameter ? selected.indices : std::vector<int>();
+
+        if (std::find (moving.begin(), moving.end(), pressed) == moving.end())
+            moving = { pressed };
+
+        lane.clickSelectsAlone = false;
+        gesture.beginStep (lane.playlist.context, "Move Automation Points"); // or, for a point pulled from the line, its step
+        return true;
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        if (! juce::isPositiveAndBelow (pressed, (int) before.size()))
+            return true;
+
+        lane.refreshPoints();
+
+        if (lane.points.size() != before.size())
+            return false;
+
+        const auto& from = before[(size_t) pressed];
+        const auto target = lane.limitBeat (
+            from.beat + lane.playlist.snapMove (from.beat, lane.xToBeat (e.position.x) - lane.xToBeat (pressPosition.x), e.mods));
+        valueDrag += (e.position.y - lastDragY) * (e.mods.isShiftDown() ? fineFactor : 1.0f);
+        lastDragY = e.position.y;
+        const auto moved = lane.yToPosition (lane.positionToY (from.position) + valueDrag);
+
+        if (juce::isPositiveAndBelow (pressed, (int) lane.points.size()))
+        {
+            const auto& now = lane.points[(size_t) pressed];
+            moveAutomationPoints (lane.playlist.context, lane.parameter, moving, target - now.beat, moved - now.position);
+            lane.refreshPoints();
+        }
+
+        return true;
+    }
+
+    juce::String describe() const override
+    {
+        if (! juce::isPositiveAndBelow (pressed, (int) lane.points.size()))
+            return {};
+
+        const auto& point = lane.points[(size_t) pressed];
+        return lane.getValueText (point.position) + " at " + lane.playlist.describePlace (point.beat);
+    }
+
+    const int pressed;
+    std::vector<int> moving; // the points that move
+    float valueDrag = 0.0f;  // how far it has moved the points up or down, in pixels
+    float lastDragY = 0.0f;  // and where the drag was last
+};
+
+// The Smart Tool's handle in the middle of a line: dragging up bows the line up, whichever way it goes: a curve below 0 is
+// quick at first, which bows a rising line up and a falling one down. It stops where the line still runs from point to point:
+// bent further, it would hold at an end.
+struct Playlist::AutomationLaneView::BendLine : public PointsDrag
+{
+    BendLine (AutomationLaneView& l, juce::Point<float> pressedAt, int bent)
+        : PointsDrag (l, pressedAt),
+          line (bent)
+    {
+    }
+
+    bool start (const juce::MouseEvent&) override
+    {
+        gesture.beginStep (lane.playlist.context, "Bend Automation");
+        return true;
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        if (! juce::isPositiveAndBelow (line + 1, (int) before.size()))
+            return true;
+
+        const auto& first = before[(size_t) line];
+        const auto rising = before[(size_t) line + 1].position > first.position;
+        const auto up = (pressPosition.y - e.position.y) / std::max (1.0f, lane.getCurveArea().getHeight());
+        const auto bend = first.curve + (rising ? -up : up) * bendPerLaneHeight;
+        setAutomationCurve (lane.playlist.context, lane.parameter, line,
+                            juce::jlimit (-AutomationPoint::maxBend, AutomationPoint::maxBend, bend));
+        lane.refreshPoints();
+        return true;
+    }
+
+    const int line;
+};
+
+// What Draw and Paint share: what either drew before, outside what it draws now, goes back to the points that were there.
+struct Playlist::AutomationLaneView::ReplacePoints : public PointsDrag
+{
+    using PointsDrag::PointsDrag;
+
+    void replaceDrawn (BeatRange drawnRange, std::vector<AutomationPoint> newPoints)
+    {
+        const auto replaced = drawn.has_value() ? drawn->getUnionWith (drawnRange) : drawnRange;
+
+        for (const auto& point : before)
+            if (point.beat >= replaced.getStart() && point.beat <= replaced.getEnd()
+                && (point.beat < drawnRange.getStart() || point.beat > drawnRange.getEnd()))
+                newPoints.push_back (point);
+
+        std::stable_sort (newPoints.begin(), newPoints.end(), [] (const auto& a, const auto& b) { return a.beat < b.beat; });
+        replaceAutomationPoints (lane.playlist.context, lane.parameter, replaced, newPoints);
+        drawn = replaced;
+        lane.refreshPoints();
+    }
+
+    std::optional<BeatRange> drawn; // what it has replaced so far
+};
+
+// Draw: steps on the grid, or a free line with Alt, from the press.
+struct Playlist::AutomationLaneView::DrawPoints : public ReplacePoints
+{
+    using ReplacePoints::ReplacePoints;
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        const auto beat = lane.limitBeat (lane.xToBeat (e.position.x));
+        const auto drawnPosition = lane.yToPosition (e.position.y);
+        std::vector<AutomationPoint> drawnPoints;
+        auto& editor = lane.playlist;
+
+        if (editor.getGrid().snap && ! e.mods.isAltDown())
+        {
+            // A step for each grid cell the mouse passes, at the value it had there: a point at the cell's start, and one at
+            // its end, where the next cell's value jumps in.
+            const auto cell = editor.snapDown (beat, e.mods);
+            steps[cell.inBeats()] = drawnPosition;
+            const auto gridStep = editor.getGridStepInBeats();
+
+            // Cells the mouse went past too fast keep the value of the cell before them.
+            for (auto i = steps.begin(); i != steps.end() && std::next (i) != steps.end(); ++i)
+                for (auto gap = i->first + gridStep; gap < std::next (i)->first - gridStep / 2; gap += gridStep)
+                    i = steps.emplace (gap, i->second).first;
+
+            for (const auto& [cellStart, cellPosition] : steps)
+            {
+                drawnPoints.push_back ({ lane.limitBeat (BeatPosition::fromBeats (cellStart)), cellPosition });
+                drawnPoints.push_back ({ lane.limitBeat (BeatPosition::fromBeats (cellStart + gridStep)), cellPosition });
+            }
+        }
+        else
+        {
+            // A free line: a point wherever the mouse has been, a few pixels apart, by beat.
+            const auto minimumGap = BeatDuration::fromBeats (3.0 / editor.getView().pixelsPerBeat);
+            stroke.erase (std::remove_if (stroke.begin(), stroke.end(), [beat, minimumGap] (const AutomationPoint& p)
+                                          { return std::abs ((p.beat - beat).inBeats()) < minimumGap.inBeats(); }),
+                          stroke.end());
+            stroke.push_back ({ beat, drawnPosition });
+            std::sort (stroke.begin(), stroke.end(), [] (const auto& a, const auto& b) { return a.beat < b.beat; });
+            drawnPoints = stroke;
+        }
+
+        if (drawnPoints.empty())
+            return true;
+
+        const BeatRange drawnRange { drawnPoints.front().beat, drawnPoints.back().beat }; // before the points move into the call
+        replaceDrawn (drawnRange, std::move (drawnPoints));
+        return true;
+    }
+
+    std::map<double, float> steps;       // each grid cell's position, by its start in beats
+    std::vector<AutomationPoint> stroke; // with Alt: the free line, by beat
+};
+
+// Paint: the shape chosen, from where the drag began to the mouse, on the grid unless Alt is held, a cycle a grid step long.
+struct Playlist::AutomationLaneView::PaintShape : public ReplacePoints
+{
+    using ReplacePoints::ReplacePoints;
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        auto& editor = lane.playlist;
+        const auto from = lane.limitBeat (editor.snap (lane.xToBeat (pressPosition.x), e.mods));
+        const auto to = lane.limitBeat (editor.snap (lane.xToBeat (e.position.x), e.mods));
+        const auto drawnRange = BeatRange::between (from, to);
+        const auto cycle = BeatDuration::fromBeats (editor.getGridStepInBeats());
+        auto shape = drawnRange.isEmpty() ? std::vector<AutomationPoint> { { from, lane.yToPosition (pressPosition.y) } }
+                                          : makeAutomationShape (editor.paintShape, drawnRange, cycle, lane.yToPosition (pressPosition.y),
+                                                                 lane.yToPosition (e.position.y));
+        replaceDrawn (drawnRange, std::move (shape));
+        return true;
+    }
+};
+
+// Select, and the Smart Tool's drag on empty space: the points in a rectangle, with Ctrl added to those selected in the lane
+// as it began.
+struct Playlist::AutomationLaneView::SelectPoints : public PointsDrag
+{
+    SelectPoints (AutomationLaneView& l, juce::Point<float> pressedAt, std::vector<int> alreadySelected)
+        : PointsDrag (l, pressedAt),
+          selectedBefore (std::move (alreadySelected))
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        lane.rubberBand = juce::Rectangle<float> (pressPosition, e.position);
+        auto inside = e.mods.isCommandDown() ? selectedBefore : std::vector<int>();
+
+        for (int i = 0; i < (int) lane.points.size(); ++i)
+            if (lane.rubberBand.contains (lane.beatToX (lane.points[(size_t) i].beat), lane.positionToY (lane.points[(size_t) i].position)))
+                inside.push_back (i);
+
+        lane.playlist.selection.selectAutomationPoints (lane.parameter, inside);
+        lane.repaint();
+        return true;
+    }
+
+    const std::vector<int> selectedBefore;
+};
+
+// Delete (and right-click, in FL Studio's keymap): the points the pointer passes.
+struct Playlist::AutomationLaneView::ErasePoints : public PointsDrag
+{
+    using PointsDrag::PointsDrag;
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        lane.refreshPoints();
+
+        if (const auto point = lane.getPointAt (e.position))
+        {
+            deleteAutomationPoints (lane.playlist.context, lane.parameter, { *point });
+            lane.refreshPoints();
+        }
+
+        return true;
+    }
+};
+
+// Zoom: the playlist's own tool, which the lane hands the mouse to.
+struct Playlist::AutomationLaneView::ForwardToPlaylist : public TimelineDrag
+{
+    explicit ForwardToPlaylist (AutomationLaneView& l)
+        : lane (l)
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        lane.playlist.lanesMouseDrag (e.getEventRelativeTo (lane.playlist.lanes.get()));
+        return true;
+    }
+
+    void finish (const juce::MouseEvent& e) override { lane.playlist.lanesMouseUp (e.getEventRelativeTo (lane.playlist.lanes.get())); }
+
+    AutomationLaneView& lane;
+};
 
 //==============================================================================
 Playlist::AutomationLaneView::AutomationLaneView (Playlist& p, TrackID t, const ParameterRef& shown)
@@ -496,11 +788,12 @@ void Playlist::AutomationLaneView::paint (juce::Graphics& g)
         }
 
         // The Smart Tool's bend handle, on the line under the mouse: hollow, and filled while it bends the line.
-        const auto bending = drag == Drag::bend || (drag == Drag::pending && pendingDrag == Drag::bend);
+        const auto bent = getLineBent();
+        const auto bending = bent >= 0;
 
-        if (playlist.getTool() == Tool::smart && (bending || drag == Drag::none))
+        if (playlist.getTool() == Tool::smart && (bending || ! isHeld()))
         {
-            if (const auto centre = getHandle (bending ? pressed : hovered))
+            if (const auto centre = getHandle (bending ? bent : hovered))
             {
                 const auto ring =
                     juce::Rectangle<float> (LaneTint::handleRadius * 2.0f, LaneTint::handleRadius * 2.0f).withCentre (*centre);
@@ -555,26 +848,15 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
 
-    drag = pendingDrag = Drag::none;
-    gesture = {};
-    gesture.startPosition = e.getPosition();
-    gesture.startBeat = xToBeat (e.position.x);
-    start = e.position;
-    valueDrag = 0.0f;
-    lastDragY = e.position.y;
+    gesture = nullptr;
     refreshPoints();
-    before = points;
-    moving.clear();
     pressed = -1;
-    clickSelectsAlone = false;
+    clickSelectsAlone = clickAddsPoint = false;
 
     // A double-click's second press: what its first click added stays known until its mouseDoubleClick(). Any other press
     // forgets it.
     if (e.getNumberOfClicks() < 2)
         addedByClick.reset();
-    steps.clear();
-    stroke.clear();
-    drawn.reset();
     rubberBand = {};
 
     if (! playlist.context.hasProject())
@@ -589,13 +871,12 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    selectionAtPress = SelectionAtPress::take (playlist.context);
-
-    if (selectionAtPress.points.parameter == parameter)
-        selectedBefore = selectionAtPress.points.indices;
-    else
-        selectedBefore.clear();
-
+    gesture = std::make_unique<TimelineGesture>();
+    gesture->startPosition = e.getPosition();
+    gesture->startBeat = xToBeat (e.position.x);
+    gesture->selectionAtPress = SelectionAtPress::take (playlist.context);
+    const auto& atPress = gesture->selectionAtPress->points;
+    auto selectedBefore = atPress.parameter == parameter ? atPress.indices : std::vector<int>(); // for Select with Ctrl
     const auto point = getPointAt (e.position);
 
     if (e.mods.isPopupMenu())
@@ -604,11 +885,15 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
         // Shift+right-click shows the menu).
         if (playlist.getCommands().getKeymap().rightClickDeletes && ! e.mods.isShiftDown() && point.has_value())
         {
-            gesture.beginStep (playlist.context, "Delete Automation Points");
-            drag = Drag::erase;
-            eraseAt (e.position);
+            gesture->beginStep (playlist.context, "Delete Automation Points");
+            gesture->begin (std::make_unique<ErasePoints> (*this, e.position));
+            gesture->move (e);
+            return;
         }
-        else if (point.has_value())
+
+        gesture = nullptr;
+
+        if (point.has_value())
         {
             // A point's menu, its value typed first, as Ableton Live's Edit Value and FL Studio's Type in value... are: the
             // point selected first (alone, unless it is one of those selected), as a clip's menu selects its clip.
@@ -629,25 +914,26 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
     switch (playlist.getTool())
     {
         case Tool::erase:
-            gesture.beginStep (playlist.context, "Delete Automation Points");
-            drag = Drag::erase;
-            eraseAt (e.position);
+            gesture->beginStep (playlist.context, "Delete Automation Points");
+            gesture->begin (std::make_unique<ErasePoints> (*this, e.position));
+            gesture->move (e);
             return;
         case Tool::select:
-            drag = Drag::select;
+            gesture->begin (std::make_unique<SelectPoints> (*this, e.position, std::move (selectedBefore)));
             return;
         case Tool::paint:
-            gesture.beginStep (playlist.context, "Draw Automation");
-            drag = Drag::paint;
-            paintTo (e);
+            gesture->beginStep (playlist.context, "Draw Automation");
+            gesture->begin (std::make_unique<PaintShape> (*this, e.position));
+            gesture->move (e);
             return;
         case Tool::zoom:
-            drag = Drag::forward;
+            gesture->begin (std::make_unique<ForwardToPlaylist> (*this));
             playlist.lanesMouseDown (e.getEventRelativeTo (playlist.lanes.get()));
             return;
         case Tool::slice:
         case Tool::slip:
         case Tool::mute:
+            gesture = nullptr;
             return;
         case Tool::smart:
         case Tool::draw:
@@ -657,7 +943,7 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
 
     if (point.has_value())
     {
-        pressPoint (*point, e.mods);
+        pressPoint (*point, e);
         return;
     }
 
@@ -667,9 +953,7 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
         // adds a point and a drag selects.
         if (const auto line = getHandleAt (e.position))
         {
-            pressed = *line;
-            pendingDrag = Drag::bend;
-            drag = Drag::pending;
+            gesture->propose (std::make_unique<BendLine> (*this, e.position, *line));
             repaint();
         }
         else if (isOnLine (e.position))
@@ -678,22 +962,34 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
         }
         else
         {
-            pendingDrag = Drag::select;
-            drag = Drag::pending;
+            clickAddsPoint = true;
+            gesture->propose (std::make_unique<SelectPoints> (*this, e.position, std::move (selectedBefore)));
         }
 
         return;
     }
 
     // Draw: steps on the grid, or a free line with Alt, from here.
-    gesture.beginStep (playlist.context, "Draw Automation");
-    drag = Drag::draw;
-    drawTo (e);
+    gesture->beginStep (playlist.context, "Draw Automation");
+    gesture->begin (std::make_unique<DrawPoints> (*this, e.position));
+    gesture->move (e);
 }
 
-void Playlist::AutomationLaneView::pressPoint (int index, const juce::ModifierKeys& mods)
+bool Playlist::AutomationLaneView::isHeld() const
+{
+    return gesture != nullptr && gesture->isActive();
+}
+
+int Playlist::AutomationLaneView::getLineBent() const
+{
+    const auto* bend = isHeld() ? dynamic_cast<const BendLine*> (gesture->getDrag()) : nullptr;
+    return bend != nullptr ? bend->line : -1;
+}
+
+void Playlist::AutomationLaneView::pressPoint (int index, const juce::MouseEvent& e)
 {
     // Selected (Ctrl adds it to those selected, or takes it out), and moved with the others selected once it drags.
+    const auto& mods = e.mods;
     auto& songSelection = playlist.selection;
     const auto alreadySelected = songSelection.isSelected (parameter, index);
 
@@ -722,8 +1018,7 @@ void Playlist::AutomationLaneView::pressPoint (int index, const juce::ModifierKe
 
     pressed = index;
     playlist.pointPressed = std::pair (parameter, index); // the one Type a Value... types over
-    pendingDrag = Drag::movePoints;
-    drag = Drag::pending;
+    gesture->propose (std::make_unique<MovePoints> (*this, e.position, index));
 }
 
 void Playlist::AutomationLaneView::pullPointFrom (const juce::MouseEvent& e)
@@ -736,274 +1031,58 @@ void Playlist::AutomationLaneView::pullPointFrom (const juce::MouseEvent& e)
     {
         if (std::abs ((points[(size_t) i].beat - beat).inBeats()) < 1.0e-6)
         {
-            pressPoint (i, e.mods);
+            pressPoint (i, e);
             return;
         }
     }
 
-    gesture.beginStep (playlist.context, "Add Automation Point");
+    gesture->beginStep (playlist.context, "Add Automation Point");
     const auto index =
         addAutomationPoint (playlist.context, parameter, { beat, getPositionAt (beat).value_or (yToPosition (e.position.y)) });
     refreshPoints();
-    before = points;
 
-    if (index >= 0)
+    if (index < 0)
     {
-        playlist.selection.selectAutomationPoints (parameter, { index });
-        pressed = index;
-        pendingDrag = Drag::movePoints;
-        drag = Drag::pending;
+        gesture->begin (nullptr); // none was added: the press does nothing more
+        return;
     }
+
+    playlist.selection.selectAutomationPoints (parameter, { index });
+    pressed = index;
+    gesture->propose (std::make_unique<MovePoints> (*this, e.position, index));
 }
 
 void Playlist::AutomationLaneView::mouseDrag (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
 
-    if (drag == Drag::pending)
-    {
-        if (! TimelineGesture::isPastDragThreshold (e))
-            return;
-
-        beginDrag (e);
-    }
-
-    switch (drag)
-    {
-        case Drag::movePoints:
-            dragPoints (e);
-            break;
-        case Drag::bend:
-            bendLine (e);
-            break;
-        case Drag::draw:
-            drawTo (e);
-            break;
-        case Drag::paint:
-            paintTo (e);
-            break;
-        case Drag::select:
-            rubberBand = juce::Rectangle<float> (start, e.position);
-            selectIn (rubberBand, e.mods.isCommandDown());
-            repaint();
-            break;
-        case Drag::erase:
-            eraseAt (e.position);
-            break;
-        case Drag::forward:
-            playlist.lanesMouseDrag (e.getEventRelativeTo (playlist.lanes.get()));
-            break;
-        case Drag::none:
-        case Drag::pending:
-        default:
-            break;
-    }
-}
-
-void Playlist::AutomationLaneView::beginDrag (const juce::MouseEvent&)
-{
-    drag = pendingDrag;
-
-    switch (drag)
-    {
-        case Drag::movePoints:
-        {
-            // The pressed point with the others selected in this lane.
-            const auto selected = playlist.selection.getSelectedAutomationPoints();
-            moving = selected.parameter == parameter ? selected.indices : std::vector<int>();
-
-            if (std::find (moving.begin(), moving.end(), pressed) == moving.end())
-                moving = { pressed };
-
-            clickSelectsAlone = false;
-            gesture.beginStep (playlist.context, "Move Automation Points"); // or, for a point pulled from the line, its step
-            break;
-        }
-        case Drag::bend:
-            gesture.beginStep (playlist.context, "Bend Automation");
-            break;
-        case Drag::select:
-        case Drag::none:
-        case Drag::pending:
-        case Drag::draw:
-        case Drag::paint:
-        case Drag::erase:
-        case Drag::forward:
-        default:
-            break;
-    }
-}
-
-void Playlist::AutomationLaneView::dragPoints (const juce::MouseEvent& e)
-{
-    if (! juce::isPositiveAndBelow (pressed, (int) before.size()))
+    if (gesture == nullptr || ! gesture->startIfFarEnough (e))
         return;
 
-    // The points are held by their places in the lane: if something else added or took one away meanwhile, those pressed may
-    // be others now, and the drag stops.
-    refreshPoints();
+    gesture->move (e);
 
-    if (points.size() != before.size())
-    {
-        drag = Drag::none;
-        return;
-    }
-
-    // The pressed point goes where the mouse takes it, by the grid's steps from where it was unless Alt is held
-    // (TimelineEditor::snapMove(): a point off the grid stays as far off it, and a drag up or down alone moves it nothing in
-    // time, known bug 19 until 2026-11-14); the others move with it.
-    const auto& from = before[(size_t) pressed];
-    const auto target = limitBeat (from.beat + playlist.snapMove (from.beat, xToBeat (e.position.x) - xToBeat (start.x), e.mods));
-    // Each move up or down a fifth as far while Shift is held: Shift pressed in the middle of a drag scales what follows, not
-    // the whole way from the press, which made the value jump (known bug 56 until 2026-11-14).
-    valueDrag += (e.position.y - lastDragY) * (e.mods.isShiftDown() ? fineFactor : 1.0f);
-    lastDragY = e.position.y;
-    const auto moved = yToPosition (positionToY (from.position) + valueDrag);
-
-    if (juce::isPositiveAndBelow (pressed, (int) points.size()))
-    {
-        const auto& now = points[(size_t) pressed];
-        moveAutomationPoints (playlist.context, parameter, moving, target - now.beat, moved - now.position);
-        refreshPoints();
-    }
-
-    // Where the pressed point is now, for the hint bar: "-6.0 dB at 17.3.1".
-    if (juce::isPositiveAndBelow (pressed, (int) points.size()))
-        playlist.setDragReadout (getValueText (points[(size_t) pressed].position) + " at "
-                                 + playlist.describePlace (points[(size_t) pressed].beat));
-}
-
-void Playlist::AutomationLaneView::bendLine (const juce::MouseEvent& e)
-{
-    if (! juce::isPositiveAndBelow (pressed + 1, (int) before.size()))
-        return;
-
-    // Dragging up bows the line up, whichever way it goes: a curve below 0 is quick at first, which bows a rising line up and
-    // a falling one down. It stops where the line still runs from point to point: bent further, it would hold at an end.
-    const auto& first = before[(size_t) pressed];
-    const auto rising = before[(size_t) pressed + 1].position > first.position;
-    const auto up = (start.y - e.position.y) / std::max (1.0f, getCurveArea().getHeight());
-    const auto bend = first.curve + (rising ? -up : up) * bendPerLaneHeight;
-    setAutomationCurve (playlist.context, parameter, pressed, juce::jlimit (-AutomationPoint::maxBend, AutomationPoint::maxBend, bend));
-    refreshPoints();
-}
-
-void Playlist::AutomationLaneView::drawTo (const juce::MouseEvent& e)
-{
-    const auto beat = limitBeat (xToBeat (e.position.x));
-    const auto drawnPosition = yToPosition (e.position.y);
-    std::vector<AutomationPoint> drawnPoints;
-
-    if (playlist.getGrid().snap && ! e.mods.isAltDown())
-    {
-        // A step for each grid cell the mouse passes, at the value it had there: a point at the cell's start, and one at
-        // its end, where the next cell's value jumps in.
-        const auto cell = playlist.snapDown (beat, e.mods);
-        steps[cell.inBeats()] = drawnPosition;
-        const auto step = playlist.getGridStepInBeats();
-
-        // Cells the mouse went past too fast keep the value of the cell before them.
-        for (auto i = steps.begin(); i != steps.end() && std::next (i) != steps.end(); ++i)
-            for (auto gap = i->first + step; gap < std::next (i)->first - step / 2; gap += step)
-                i = steps.emplace (gap, i->second).first;
-
-        for (const auto& [cellStart, cellPosition] : steps)
-        {
-            drawnPoints.push_back ({ limitBeat (BeatPosition::fromBeats (cellStart)), cellPosition });
-            drawnPoints.push_back ({ limitBeat (BeatPosition::fromBeats (cellStart + step)), cellPosition });
-        }
-    }
-    else
-    {
-        // A free line: a point wherever the mouse has been, a few pixels apart, by beat.
-        const auto minimumGap = BeatDuration::fromBeats (3.0 / playlist.getView().pixelsPerBeat);
-        stroke.erase (std::remove_if (stroke.begin(), stroke.end(), [beat, minimumGap] (const AutomationPoint& p)
-                                      { return std::abs ((p.beat - beat).inBeats()) < minimumGap.inBeats(); }),
-                      stroke.end());
-        stroke.push_back ({ beat, drawnPosition });
-        std::sort (stroke.begin(), stroke.end(), [] (const auto& a, const auto& b) { return a.beat < b.beat; });
-        drawnPoints = stroke;
-    }
-
-    if (drawnPoints.empty())
-        return;
-
-    const BeatRange drawnRange { drawnPoints.front().beat, drawnPoints.back().beat }; // before the points move into the call
-    replaceDrawn (drawnRange, std::move (drawnPoints));
-}
-
-void Playlist::AutomationLaneView::paintTo (const juce::MouseEvent& e)
-{
-    // From where the drag began to the mouse, on the grid unless Alt is held, a cycle a grid step long.
-    const auto from = limitBeat (playlist.snap (xToBeat (start.x), e.mods));
-    const auto to = limitBeat (playlist.snap (xToBeat (e.position.x), e.mods));
-    const auto drawnRange = BeatRange::between (from, to);
-    const auto cycle = BeatDuration::fromBeats (playlist.getGridStepInBeats());
-    auto shape = drawnRange.isEmpty()
-                     ? std::vector<AutomationPoint> { { from, yToPosition (start.y) } }
-                     : makeAutomationShape (playlist.paintShape, drawnRange, cycle, yToPosition (start.y), yToPosition (e.position.y));
-    replaceDrawn (drawnRange, std::move (shape));
-}
-
-void Playlist::AutomationLaneView::replaceDrawn (BeatRange drawnRange, std::vector<AutomationPoint> newPoints)
-{
-    // What a drag drew before, outside what it draws now, goes back to the points that were there.
-    const auto replaced = drawn.has_value() ? drawn->getUnionWith (drawnRange) : drawnRange;
-
-    for (const auto& point : before)
-        if (point.beat >= replaced.getStart() && point.beat <= replaced.getEnd()
-            && (point.beat < drawnRange.getStart() || point.beat > drawnRange.getEnd()))
-            newPoints.push_back (point);
-
-    std::stable_sort (newPoints.begin(), newPoints.end(), [] (const auto& a, const auto& b) { return a.beat < b.beat; });
-    replaceAutomationPoints (playlist.context, parameter, replaced, newPoints);
-    drawn = replaced;
-    refreshPoints();
-}
-
-void Playlist::AutomationLaneView::selectIn (juce::Rectangle<float> area, bool addToSelection)
-{
-    // With Ctrl, added to what was selected when the drag began.
-    auto inside = addToSelection ? selectedBefore : std::vector<int>();
-
-    for (int i = 0; i < (int) points.size(); ++i)
-        if (area.contains (beatToX (points[(size_t) i].beat), positionToY (points[(size_t) i].position)))
-            inside.push_back (i);
-
-    playlist.selection.selectAutomationPoints (parameter, inside);
-}
-
-void Playlist::AutomationLaneView::eraseAt (juce::Point<float> position)
-{
-    refreshPoints();
-
-    if (const auto point = getPointAt (position))
-    {
-        deleteAutomationPoints (playlist.context, parameter, { *point });
-        refreshPoints();
-    }
+    // Where what it moves is now, for the hint bar; the playlist's own tools say theirs.
+    if (const auto readout = gesture->describe(); readout.isNotEmpty())
+        playlist.setDragReadout (readout);
 }
 
 void Playlist::AutomationLaneView::mouseUp (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
 
-    if (drag == Drag::forward)
+    if (gesture != nullptr && gesture->isPending())
     {
-        playlist.lanesMouseUp (e.getEventRelativeTo (playlist.lanes.get()));
-    }
-    else if (drag == Drag::pending)
-    {
-        if (pendingDrag == Drag::select)
+        if (clickAddsPoint)
             addPointAt (e.position, e.mods); // a click on empty space
         else if (clickSelectsAlone && pressed >= 0)
-        {
             playlist.selection.selectAutomationPoints (parameter, { pressed });
-        }
+    }
+    else if (gesture != nullptr)
+    {
+        gesture->finish (e); // Zoom: the playlist's mouse goes up
     }
 
-    gesture.endStep();
-    drag = pendingDrag = Drag::none;
+    gesture = nullptr; // its step is done
     rubberBand = {};
     playlist.setDragReadout ({});
     refreshPoints();
@@ -1014,20 +1093,17 @@ bool Playlist::AutomationLaneView::cancelDrag()
 {
     const juce::ScopeGuard readAfter { [this] { playlist.readSelectedPointsIfMoved(); } }; // the points it selected, shown at once
 
-    if (drag == Drag::none)
+    if (! isHeld())
         return false;
 
-    if (drag == Drag::forward)
+    if (dynamic_cast<const ForwardToPlaylist*> (gesture->getDrag()) != nullptr)
     {
-        drag = pendingDrag = Drag::none;
+        gesture = nullptr;
         return false; // the playlist's own gesture, which it takes back
     }
 
-    gesture.rollBack();
-
-    selectionAtPress.putBack (playlist.context); // whatever it was, a device or clips as much as points
-
-    drag = pendingDrag = Drag::none;
+    gesture->cancel (playlist.context); // whatever was selected, a device or clips as much as points, as it was
+    gesture = nullptr;
     clickSelectsAlone = false;
     rubberBand = {};
     playlist.setDragReadout ({});
@@ -1040,17 +1116,18 @@ void Playlist::AutomationLaneView::addPointAt (juce::Point<float> position, cons
     if (! playlist.context.hasProject())
         return;
 
-    gesture.beginStep (playlist.context, "Add Automation Point");
-    const auto beat = limitBeat (playlist.snap (xToBeat (position.x), mods));
-    const auto index = addAutomationPoint (playlist.context, parameter, { beat, yToPosition (position.y) });
-
-    if (index >= 0)
     {
-        playlist.selection.selectAutomationPoints (parameter, { index });
-        addedByClick = index;
+        const SongGesture step (playlist.context, "Add Automation Point");
+        const auto beat = limitBeat (playlist.snap (xToBeat (position.x), mods));
+        const auto index = addAutomationPoint (playlist.context, parameter, { beat, yToPosition (position.y) });
+
+        if (index >= 0)
+        {
+            playlist.selection.selectAutomationPoints (parameter, { index });
+            addedByClick = index;
+        }
     }
 
-    gesture.endStep();
     refreshPoints();
 }
 
@@ -1068,9 +1145,8 @@ void Playlist::AutomationLaneView::mouseDoubleClick (const juce::MouseEvent& e)
         return;
 
     // The press that came with it does nothing more when the mouse goes up.
-    drag = pendingDrag = Drag::none;
+    gesture = nullptr;
     clickSelectsAlone = false;
-    gesture.endStep();
 
     // A point goes; a bent line straightens at its handle. A double-click on empty space adds a point, as its first click
     // did: it doesn't take away what that click added, which made two undo steps for nothing (known bug 56 until
@@ -1089,9 +1165,8 @@ void Playlist::AutomationLaneView::mouseDoubleClick (const juce::MouseEvent& e)
     }
     else if (const auto line = getHandleAt (e.position))
     {
-        gesture.beginStep (playlist.context, "Straighten Automation");
+        const SongGesture step (playlist.context, "Straighten Automation");
         setAutomationCurve (playlist.context, parameter, *line, 0.0f);
-        gesture.endStep();
     }
 
     refreshPoints();

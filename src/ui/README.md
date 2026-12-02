@@ -118,7 +118,7 @@ What the playlist shares with the piano roll and the audio clip editor.
 | `SmartTool.*` | The tools: the Smart Tool, the default, whose drag does what the place it starts on says, and the others, each doing one thing, picked with FL Studio's letters (Esc returns to the Smart Tool). |
 | `SongPlaceText.*` | Places and lengths as text: "17.3.2" and "2 bars 1.5 beats". |
 | `TimelineView.*` | What an editor shows of the time line: the first beat in view and the zoom, and the column a line or an edge at a beat is drawn in, rounded from the beat's own place so that it moves with the song (`beatToColumn()`); a line that changes along the song, a lane's, goes through `getLineSamples()`. |
-| `TimelineGesture.*` | What the editors' tools share while the mouse is down: when a press becomes a drag, the drag's one undo step, and what it has done already. |
+| `TimelineGesture.*` | What the editors' tools share while the mouse is down: each kind of drag a class behind one interface (`TimelineDrag`: start, move, finish, cancel, which ways the view scrolls at the edges, the hint bar's words), which a press makes, running from the press or as a candidate that starts once the mouse has moved far enough (until then the press is a click); and the press (`TimelineGesture`), which drives it, with the drag's one undo step and what was selected as the mouse went down, which Escape puts back. Each editor's and lane's drags are in the files of its area. |
 | `TimelineOverview.*` | The whole time line in miniature along the time bar's top, which is the editor's horizontal scroll bar, with the editor's marks. |
 | `FrameLog.*` | What the display's frames did while the song played, written to Phazite's log as it stops. |
 
@@ -131,7 +131,8 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 | `Playlist.*` | The playlist. |
 | `PlaylistParts.h` | Its parts, declared. |
 | `PlaylistRows.cpp` | The tracks' rows and their clips. |
-| `PlaylistTools.cpp` | The tools. |
+| `PlaylistTools.cpp` | The tools: what a press in the lanes does, and the drag it makes. |
+| `PlaylistDrags.*` | The drags in the lanes, a class for each kind: clips moved, trimmed, faded, slipped, painted, muted or deleted, a crossfade, a time range, the Select and Zoom tools' rectangles, and the view panned. |
 | `PlaylistDrops.cpp` | What is dropped on it. |
 | `PlaylistAutomation.cpp` | The automation lanes under the tracks. |
 | `PlaylistTracks.cpp` | The track headers' clicks, drags and menus, with the playlist's commands. |
@@ -155,7 +156,8 @@ The piano roll, which reaches the notes by their IDs through the model's `src/mo
 | `PianoRollRows.cpp` | The rows. |
 | `PianoRollCommands.cpp` | The transforms, the toolbar's menus and the commands. |
 | `PianoRollNotes.cpp` | The note grid. |
-| `PianoRollNoteTools.cpp` | The note grid's tools. |
+| `PianoRollNoteTools.cpp` | The note grid's tools: what a press does, and the drag it makes. |
+| `PianoRollDrags.*` | The note grid's drags, a class for each kind: notes moved, resized, painted, deleted or muted, the Select and Zoom tools' rectangles, and the view panned. |
 | `PianoRollLanes.cpp` | The keys, the velocity lane and the transform bar. |
 | `PianoRollControlLane.cpp` | The controller lane, in the velocity lane's place while a controller is chosen, and the chooser of what that lane shows. |
 | `DrumRows.*` | Which rows a drum track shows, in what order. |

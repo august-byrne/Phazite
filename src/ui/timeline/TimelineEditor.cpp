@@ -208,6 +208,147 @@ void GridButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
 }
 
 //==============================================================================
+// The ruler's drags (TimelineGesture.h). Below the loop's lane, the playhead, from the press: snapping to the grid (Alt places
+// it freely), the song silent while it is held, paused where it was if it played, and playing on from where the playhead is
+// let go. While a take records, the press alone takes the playhead there: each move ends the take where it is and starts
+// another (phazite::movePlayhead()), which a drag would do at every line of the grid it crosses.
+struct TimelineRuler::MovePlayhead : public TimelineDrag
+{
+    explicit MovePlayhead (TimelineEditor& e)
+        : editor (e),
+          playheadAtPress (e.getPlayheadBeat()),
+          playStartAtPress (getPlayStart (e.getContext())),
+          pausedForDrag (pausePlayback (e.getContext()))
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        if (! isRecording (editor.getContext()))
+            place (e);
+
+        return true;
+    }
+
+    void place (const juce::MouseEvent& e) // the press, and each move
+    {
+        editor.movePlayheadTo (editor.snap (editor.getView().xToBeat (std::max (0.0f, e.position.x)), e.mods));
+    }
+
+    // The song plays on from where the playhead is let go, if the press paused it.
+    void finish (const juce::MouseEvent&) override
+    {
+        if (std::exchange (pausedForDrag, false))
+            resumePlayback (editor.getContext());
+    }
+
+    // The playhead where it was, playing on from there if it played; then where Stop goes back to, which moving the playhead
+    // moved too (while it played, the place it started from, not where it was). While a take records, the press alone moved
+    // the playhead, ending the take there: taken back, it would end the next one too.
+    void cancel() override
+    {
+        if (isRecording (editor.getContext()))
+            return;
+
+        editor.movePlayheadTo (playheadAtPress);
+
+        if (std::exchange (pausedForDrag, false))
+            resumePlayback (editor.getContext());
+
+        setPlayStart (editor.getContext(), playStartAtPress);
+    }
+
+    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
+    {
+        return isRecording (editor.getContext()) ? std::nullopt : std::optional (TimelineEditor::ScrollDirections::sideways);
+    }
+
+    TimelineEditor& editor;
+    const BeatPosition playheadAtPress, playStartAtPress; // where the playhead was, and where Stop went back to, for Escape
+    bool pausedForDrag;                                   // whether the press paused playback, to play on at its end
+};
+
+// What the loop's drags share: the loop as it was at the press, for Escape, and the beat where the press was, snapped. Not an
+// undo step, as a loop never is.
+struct TimelineRuler::LoopDrag : public TimelineDrag
+{
+    LoopDrag (TimelineRuler& r, const juce::MouseEvent& e)
+        : ruler (r),
+          loopAtPress (getLoopState (r.editor.getContext())),
+          anchor (r.getBeatAt (e))
+    {
+        if (const auto loop = getLoop (r.editor.getContext()))
+        {
+            startAtPress = loop->getStart().inBeats();
+            endAtPress = loop->getEnd().inBeats();
+        }
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        auto& timelineEditor = ruler.editor;
+
+        if (! timelineEditor.hasProject())
+            return true;
+
+        const auto [start, end] = getLoopTo (ruler.getBeatAt (e));
+        loopRange (timelineEditor.getContext(), { BeatPosition::fromBeats (start), BeatPosition::fromBeats (end) });
+        timelineEditor.getKeptSong().readLoop();
+        ruler.repaint();
+        return true;
+    }
+
+    void cancel() override { setLoopState (ruler.editor.getContext(), loopAtPress); }
+
+    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
+    {
+        return TimelineEditor::ScrollDirections::sideways;
+    }
+
+    // The loop's start and end with the pointer at a beat, snapped.
+    virtual std::pair<double, double> getLoopTo (double beat) const = 0;
+
+    TimelineRuler& ruler;
+    const LoopState loopAtPress;
+    const double anchor;
+    double startAtPress = 0.0, endAtPress = 0.0; // the loop's, where there is one
+};
+
+// A loop from where the press was to the pointer.
+struct TimelineRuler::MakeLoop : public LoopDrag
+{
+    using LoopDrag::LoopDrag;
+
+    std::pair<double, double> getLoopTo (double beat) const override { return { std::min (anchor, beat), std::max (anchor, beat) }; }
+};
+
+struct TimelineRuler::MoveLoopStart : public LoopDrag
+{
+    using LoopDrag::LoopDrag;
+
+    std::pair<double, double> getLoopTo (double beat) const override { return { std::min (beat, endAtPress), endAtPress }; }
+};
+
+struct TimelineRuler::MoveLoopEnd : public LoopDrag
+{
+    using LoopDrag::LoopDrag;
+
+    std::pair<double, double> getLoopTo (double beat) const override { return { startAtPress, std::max (beat, startAtPress) }; }
+};
+
+// The whole loop, by whole steps of the grid from where it was, and not before the song's start.
+struct TimelineRuler::MoveLoop : public LoopDrag
+{
+    using LoopDrag::LoopDrag;
+
+    std::pair<double, double> getLoopTo (double beat) const override
+    {
+        const auto distance = std::max (beat - anchor, -startAtPress);
+        return { startAtPress + distance, endAtPress + distance };
+    }
+};
+
+//==============================================================================
 TimelineRuler::TimelineRuler (TimelineEditor& e)
     : editor (e)
 {
@@ -218,6 +359,8 @@ TimelineRuler::TimelineRuler (TimelineEditor& e)
                     "Ctrl+drag makes a loop anywhere. It all snaps to the grid; hold Alt to place things freely. Roll the mouse "
                     "wheel to zoom.");
 }
+
+TimelineRuler::~TimelineRuler() = default;
 
 void TimelineRuler::paint (juce::Graphics& g)
 {
@@ -319,30 +462,30 @@ double TimelineRuler::getBeatAt (const juce::MouseEvent& e) const
     return editor.snap (editor.getView().xToBeat (std::max (0.0f, e.position.x)), e.mods).inBeats();
 }
 
-TimelineRuler::LoopDrag TimelineRuler::getLoopDragAt (const juce::MouseEvent& e) const
+TimelineRuler::Place TimelineRuler::getPlaceAt (const juce::MouseEvent& e) const
 {
     // Ctrl+drag makes a loop anywhere, as FL Studio's does; in the lane, a press on the loop changes it.
     const auto inLane = getLoopLane().contains (e.getPosition());
 
     if (! editor.hasProject() || ! (inLane || e.mods.isCommandDown()))
-        return LoopDrag::none;
+        return Place::belowLane;
 
     const auto loop = getLoop (editor.getContext());
 
     if (! loop.has_value() || ! inLane || e.mods.isCommandDown())
-        return LoopDrag::create;
+        return Place::newLoop;
 
     const auto& view = editor.getView();
     const auto startX = view.beatToX (loop->getStart()), endX = view.beatToX (loop->getEnd());
     const auto x = (double) e.position.x;
 
     if (std::abs (x - startX) <= LoopTint::edgeGrab)
-        return LoopDrag::moveStart;
+        return Place::loopStart;
 
     if (std::abs (x - endX) <= LoopTint::edgeGrab)
-        return LoopDrag::moveEnd;
+        return Place::loopEnd;
 
-    return x > startX && x < endX ? LoopDrag::move : LoopDrag::create;
+    return x > startX && x < endX ? Place::loop : Place::newLoop;
 }
 
 void TimelineRuler::mouseMove (const juce::MouseEvent& e)
@@ -354,17 +497,17 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
         repaint (getLoopLane());
     }
 
-    switch (getLoopDragAt (e))
+    switch (getPlaceAt (e))
     {
-        case LoopDrag::moveStart:
-        case LoopDrag::moveEnd:
+        case Place::loopStart:
+        case Place::loopEnd:
             setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
             break;
-        case LoopDrag::move:
+        case Place::loop:
             setMouseCursor (juce::MouseCursor::DraggingHandCursor);
             break;
-        case LoopDrag::create:
-        case LoopDrag::none:
+        case Place::newLoop:
+        case Place::belowLane:
             setMouseCursor (juce::MouseCursor::NormalCursor);
             break;
     }
@@ -381,6 +524,8 @@ void TimelineRuler::mouseExit (const juce::MouseEvent&)
 
 void TimelineRuler::mouseDown (const juce::MouseEvent& e)
 {
+    gesture = nullptr;
+
     if (e.mods.isPopupMenu())
     {
         editor.showRulerMenu (editor.getView().xToBeat (e.position.x));
@@ -388,148 +533,82 @@ void TimelineRuler::mouseDown (const juce::MouseEvent& e)
     }
 
     beginDragAutoRepeat (TimelineEditor::autoRepeatInterval);
-    loopDrag = getLoopDragAt (e);
-    loopDragged = false;
-    loopAtPress = getLoopState (editor.getContext());
-    playheadAtPress = editor.getPlayheadBeat();
-    playStartAtPress = getPlayStart (editor.getContext());
+    gesture = std::make_unique<TimelineGesture>();
 
-    // A press below the loop's lane takes the playhead there, and a drag takes it along, snapping to the grid (Alt places it
-    // freely). While it is held the song is silent, paused where it was if it played, and it plays on from where the
-    // playhead is let go.
-    if (loopDrag == LoopDrag::none)
+    switch (getPlaceAt (e))
     {
-        draggingPlayhead = true;
-        pausedForDrag = pausePlayback (editor.getContext());
-        movePlayhead (e);
-        return;
-    }
-
-    loopAnchor = getBeatAt (e);
-
-    if (const auto loop = getLoop (editor.getContext()))
-    {
-        loopStartAtPress = loop->getStart().inBeats();
-        loopEndAtPress = loop->getEnd().inBeats();
+        case Place::belowLane:
+        {
+            // A press below the loop's lane takes the playhead there, while a take records too, and a drag takes it along.
+            auto playhead = std::make_unique<MovePlayhead> (editor);
+            playhead->place (e);
+            gesture->begin (std::move (playhead));
+            return;
+        }
+        case Place::newLoop:
+            gesture->propose (std::make_unique<MakeLoop> (*this, e));
+            return;
+        case Place::loopStart:
+            gesture->propose (std::make_unique<MoveLoopStart> (*this, e));
+            return;
+        case Place::loopEnd:
+            gesture->propose (std::make_unique<MoveLoopEnd> (*this, e));
+            return;
+        case Place::loop:
+            gesture->propose (std::make_unique<MoveLoop> (*this, e));
+            return;
     }
 }
 
 void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu())
+    if (e.mods.isPopupMenu() || gesture == nullptr)
         return;
 
-    // Past an edge of what shows of the ruler (its window, a pixel narrower), the time line scrolls along.
-    const auto shown = getShownTimeline (*this).toNearestInt();
+    // Past an edge of what shows of the ruler (its window, a pixel narrower), the time line scrolls along: from the press, a
+    // loop's drag too.
+    if (const auto* drag = gesture->getDrag())
+        if (const auto directions = drag->getAutoScrollDirections())
+            editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions);
 
-    if (draggingPlayhead)
-    {
-        // While a take records, the press alone took the playhead there: each move ends the take where it is and starts
-        // another (phazite::movePlayhead()), which a drag would do at every line of the grid it crosses.
-        if (isRecording (editor.getContext()))
-            return;
-
-        editor.autoScroll (e, shown, TimelineEditor::ScrollDirections::sideways);
-        movePlayhead (e);
-        return;
-    }
-
-    if (loopDrag == LoopDrag::none)
-        return;
-
-    editor.autoScroll (e, shown, TimelineEditor::ScrollDirections::sideways);
-
-    if (! loopDragged && ! TimelineGesture::isPastDragThreshold (e))
-        return;
-
-    loopDragged = true;
-    dragLoop (e);
-}
-
-void TimelineRuler::dragLoop (const juce::MouseEvent& e)
-{
-    if (! editor.hasProject())
-        return;
-
-    const auto beat = getBeatAt (e);
-    const auto loop = [this] (double start, double end)
-    { loopRange (editor.getContext(), { BeatPosition::fromBeats (start), BeatPosition::fromBeats (end) }); };
-
-    switch (loopDrag)
-    {
-        case LoopDrag::create:
-            loop (std::min (loopAnchor, beat), std::max (loopAnchor, beat));
-            break;
-        case LoopDrag::moveStart:
-            loop (std::min (beat, loopEndAtPress), loopEndAtPress);
-            break;
-        case LoopDrag::moveEnd:
-            loop (loopStartAtPress, std::max (beat, loopStartAtPress));
-            break;
-        case LoopDrag::move:
-        {
-            // By whole steps of the grid from where it was, and not before the song's start.
-            const auto distance = std::max (beat - loopAnchor, -loopStartAtPress);
-            loop (loopStartAtPress + distance, loopEndAtPress + distance);
-            break;
-        }
-        case LoopDrag::none:
-            break;
-    }
-
-    editor.getKeptSong().readLoop();
-    repaint();
+    if (gesture->startIfFarEnough (e))
+        gesture->move (e);
 }
 
 void TimelineRuler::mouseUp (const juce::MouseEvent& e)
 {
-    // The playhead let go: the song plays on from there if the press paused it.
-    if (std::exchange (draggingPlayhead, false) && std::exchange (pausedForDrag, false))
-        resumePlayback (editor.getContext());
+    // A click in the lane, without a drag, turns looping on or off, as Logic Pro's does; the playhead let go, the song plays on
+    // from there if the press paused it.
+    if (gesture != nullptr && gesture->isPending())
+    {
+        if (! e.mods.isCommandDown() && ! e.mods.isPopupMenu())
+            toggleLoop (editor.getContext());
+    }
+    else if (gesture != nullptr)
+    {
+        gesture->finish (e);
+    }
 
-    // A click in the lane, without a drag, turns looping on or off, as Logic Pro's does.
-    if (loopDrag != LoopDrag::none && ! loopDragged && ! e.mods.isCommandDown() && ! e.mods.isPopupMenu())
-        toggleLoop (editor.getContext());
-
-    loopDrag = LoopDrag::none;
+    gesture = nullptr;
     editor.getKeptSong().readLoop();
     repaint();
 }
 
 bool TimelineRuler::cancelDrag()
 {
-    if (draggingPlayhead)
-    {
-        draggingPlayhead = false;
-
-        // While a take records, the press alone moved the playhead, ending the take there (phazite::movePlayhead()): taken
-        // back, it would end the next one too.
-        if (isRecording (editor.getContext()))
-            return true;
-
-        // The playhead where it was, playing on from there if it played; then where Stop goes back to, which moving the
-        // playhead moved too (while it played, the place it started from, not where it was).
-        editor.movePlayheadTo (playheadAtPress);
-
-        if (std::exchange (pausedForDrag, false))
-            resumePlayback (editor.getContext());
-
-        setPlayStart (editor.getContext(), playStartAtPress);
-
-        return true;
-    }
-
-    if (loopDrag == LoopDrag::none)
+    // Not dragged yet, a loop's press has changed nothing: the click that would turn looping on or off goes too.
+    if (gesture == nullptr)
         return false;
 
-    // Not dragged yet, the press has changed nothing: the click that would turn looping on or off goes too.
-    if (loopDragged)
-        setLoopState (editor.getContext(), loopAtPress);
+    const auto cancelled = std::move (gesture);
+    cancelled->cancel (editor.getContext());
 
-    loopDrag = LoopDrag::none;
-    loopDragged = false;
-    editor.getKeptSong().readLoop();
-    repaint();
+    if (dynamic_cast<const LoopDrag*> (cancelled->getDrag()) != nullptr)
+    {
+        editor.getKeptSong().readLoop();
+        repaint();
+    }
+
     return true;
 }
 
@@ -546,11 +625,6 @@ void TimelineRuler::mouseDoubleClick (const juce::MouseEvent& e)
 void TimelineRuler::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
     editor.zoomAround (e.position.x, std::pow (zoomPerNotch, wheel.deltaY / wheelNotch));
-}
-
-void TimelineRuler::movePlayhead (const juce::MouseEvent& e)
-{
-    editor.movePlayheadTo (editor.snap (editor.getView().xToBeat (std::max (0.0f, e.position.x)), e.mods));
 }
 
 //==============================================================================

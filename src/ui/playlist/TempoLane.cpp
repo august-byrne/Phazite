@@ -59,6 +59,117 @@ namespace
     }
 } // namespace
 
+//==============================================================================
+// A tempo change dragged: on the grid unless Alt is held, and up and down in whole beats per minute, or tenths with Shift.
+struct TempoLane::MoveTempoChange : public TimelineDrag
+{
+    MoveTempoChange (TempoLane& l, int index, juce::Point<float> pressedAt)
+        : lane (l),
+          pressed (index),
+          before (l.tempos),
+          pressPosition (pressedAt)
+    {
+    }
+
+    bool start (const juce::MouseEvent&) override
+    {
+        lane.gesture->beginStep (lane.context, "Move Tempo Change");   // or, for a tempo change pulled from the line, its step
+        lane.beginDragAutoRepeat (TimelineEditor::autoRepeatInterval); // the time line goes on scrolling while the mouse rests past an edge
+        return true;
+    }
+
+    bool move (const juce::MouseEvent&) override;
+
+    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
+    {
+        return TimelineEditor::ScrollDirections::sideways;
+    }
+
+    TempoLane& lane;
+    const int pressed;
+    const std::vector<TempoChange> before; // the tempos as the mouse went down
+    const juce::Point<float> pressPosition;
+};
+
+bool TempoLane::MoveTempoChange::move (const juce::MouseEvent& e)
+{
+    if (! juce::isPositiveAndBelow (pressed, (int) before.size()))
+        return true;
+
+    // The tempo changes are held by their places in the song's list: if something else added or took one away meanwhile, the
+    // one pressed may be another now, and the drag stops.
+    lane.refresh();
+
+    if (lane.tempos.size() != before.size())
+        return false;
+
+    const auto& from = before[(size_t) pressed];
+    auto beat = BeatPosition();
+
+    // The first stays at the song's start; the others go where the mouse takes them, by the grid's steps from where they were
+    // unless Alt is held (TimelineEditor::snapMove(): a tempo change off the grid stays as far off it, and a drag up or down
+    // alone moves it nothing in time, known bug 19 until 2026-11-14), between the tempos before and after them, which keep
+    // their order.
+    if (pressed > 0)
+    {
+        const auto target =
+            (from.beat + lane.editor.snapMove (from.beat, lane.xToBeat (e.position.x) - lane.gesture->startBeat, e.mods)).inBeats();
+        const auto earliest = before[(size_t) pressed - 1].beat.inBeats() + minimumGap;
+        const auto latest = pressed + 1 < (int) before.size() ? before[(size_t) pressed + 1].beat.inBeats() - minimumGap
+                                                              : std::numeric_limits<double>::max();
+        beat = BeatPosition::fromBeats (juce::jlimit (earliest, std::max (earliest, latest), target));
+    }
+
+    // Up and down in whole beats per minute, or a fifth as far in tenths with Shift.
+    const auto fine = e.mods.isShiftDown();
+    const auto dy = (e.position.y - pressPosition.y) * (fine ? fineFactor : 1.0f);
+    const auto step = fine ? 0.1 : 1.0;
+    const auto change = std::round ((lane.yToTempo (lane.tempoToY (from.bpm) + dy) - from.bpm) / step) * step;
+    moveTempoChange (lane.context, pressed, beat, juce::jlimit (minTempo, maxTempo, from.bpm + change));
+    lane.refresh();
+    return true;
+}
+
+//==============================================================================
+// A ramp bent by its handle: dragging up bows it up, whichever way it goes, as an automation lane's line bows.
+struct TempoLane::BendTempoRamp : public TimelineDrag
+{
+    BendTempoRamp (TempoLane& l, int bent, juce::Point<float> pressedAt)
+        : lane (l),
+          line (bent),
+          before (l.tempos),
+          pressPosition (pressedAt)
+    {
+    }
+
+    bool start (const juce::MouseEvent&) override
+    {
+        lane.gesture->beginStep (lane.context, "Bend Tempo Ramp");
+        return true;
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        if (! juce::isPositiveAndBelow (line + 1, (int) before.size()))
+            return true;
+
+        // A curve below 0 is quick at first, which bows a rising ramp up and a falling one down.
+        const auto& first = before[(size_t) line];
+        const auto rising = before[(size_t) line + 1].bpm > first.bpm;
+        const auto up = (pressPosition.y - e.position.y) / std::max (1.0f, lane.getLineArea().getHeight());
+        const auto bend = first.curve + (rising ? -up : up) * bendPerLaneHeight;
+        setTempoCurve (lane.context, line, juce::jlimit (-maxBend, maxBend, bend));
+        lane.refresh();
+        return true;
+    }
+
+    TempoLane& lane;
+    const int line;
+    const std::vector<TempoChange> before; // the tempos as the mouse went down
+    const juce::Point<float> pressPosition;
+};
+
+//==============================================================================
 TempoLane::TempoLane (TimelineEditor& e)
     : editor (e),
       context (e.getContext())
@@ -71,9 +182,8 @@ TempoLane::TempoLane (TimelineEditor& e)
 
 void TempoLane::showProject()
 {
-    drag = pendingDrag = Drag::none;
-    gesture = {};
-    pressed = selected = hovered = -1;
+    gesture = nullptr;
+    selected = hovered = -1;
     refresh();
 }
 
@@ -82,14 +192,24 @@ void TempoLane::tempoChanged()
     refresh();
 }
 
+bool TempoLane::isHeld() const
+{
+    return gesture != nullptr && gesture->isActive();
+}
+
+int TempoLane::getLineBent() const
+{
+    const auto* bend = isHeld() ? dynamic_cast<const BendTempoRamp*> (gesture->getDrag()) : nullptr;
+    return bend != nullptr ? bend->line : -1;
+}
+
 bool TempoLane::cancelDrag()
 {
-    if (drag == Drag::none)
+    if (! isHeld())
         return false;
 
-    gesture.rollBack();
-    drag = pendingDrag = Drag::none;
-    pressed = -1;
+    gesture->cancel (context);
+    gesture = nullptr;
     refresh();
     return true;
 }
@@ -103,7 +223,7 @@ void TempoLane::refresh()
     if (tempos.empty())
         tempos.push_back ({});
 
-    if (drag == Drag::none)
+    if (! isHeld())
         shown = fitTempos (tempos);
 
     if (selected >= (int) tempos.size())
@@ -340,11 +460,12 @@ void TempoLane::paint (juce::Graphics& g)
     }
 
     // The bend handle of the ramp under the mouse: hollow, and filled while it bends the ramp.
-    const auto bending = drag == Drag::bend || (drag == Drag::pending && pendingDrag == Drag::bend);
+    const auto bent = getLineBent();
+    const auto bending = bent >= 0;
 
-    if (bending || drag == Drag::none)
+    if (bending || ! isHeld())
     {
-        if (const auto centre = getHandle (bending ? pressed : hovered))
+        if (const auto centre = getHandle (bending ? bent : hovered))
         {
             const auto ring = juce::Rectangle<float> (LaneTint::handleRadius * 2.0f, LaneTint::handleRadius * 2.0f).withCentre (*centre);
             g.setColour (bending ? p.accent : p.background);
@@ -384,18 +505,13 @@ void TempoLane::mouseExit (const juce::MouseEvent&)
 
 void TempoLane::mouseDown (const juce::MouseEvent& e)
 {
-    drag = pendingDrag = Drag::none;
-    gesture = {};
-    gesture.startPosition = e.getPosition();
-    gesture.startBeat = xToBeat (e.position.x);
-    start = e.position;
-    pressed = -1;
+    gesture = nullptr;
+    clickAdds = false;
 
     if (! context.hasProject())
         return;
 
     refresh();
-    before = tempos;
 
     if (e.mods.isPopupMenu())
     {
@@ -403,17 +519,19 @@ void TempoLane::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    gesture = std::make_unique<TimelineGesture>();
+    gesture->startPosition = e.getPosition();
+    gesture->startBeat = xToBeat (e.position.x);
+
     // A point drags; the handle in a ramp's middle bends it; a press on the line puts a tempo change there; anywhere else, a
     // click adds one.
     if (const auto point = getPointAt (e.position))
     {
-        pressPoint (*point);
+        pressPoint (*point, e.position);
     }
     else if (const auto line = getHandleAt (e.position))
     {
-        pressed = *line;
-        pendingDrag = Drag::bend;
-        drag = Drag::pending;
+        gesture->propose (std::make_unique<BendTempoRamp> (*this, *line, e.position));
         repaint();
     }
     else if (isOnLine (e.position))
@@ -422,16 +540,14 @@ void TempoLane::mouseDown (const juce::MouseEvent& e)
     }
     else
     {
-        pendingDrag = Drag::add;
-        drag = Drag::pending;
+        clickAdds = true;
     }
 }
 
-void TempoLane::pressPoint (int index)
+void TempoLane::pressPoint (int index, juce::Point<float> pressedAt)
 {
-    selected = pressed = index;
-    pendingDrag = Drag::move;
-    drag = Drag::pending;
+    selected = index;
+    gesture->propose (std::make_unique<MoveTempoChange> (*this, index, pressedAt));
     repaint();
 }
 
@@ -445,127 +561,55 @@ void TempoLane::pullPointFrom (const juce::MouseEvent& e)
     {
         if (isSameBeat (tempos[(size_t) i].beat, beat))
         {
-            pressPoint (i);
+            pressPoint (i, e.position);
             return;
         }
     }
 
-    gesture.beginStep (context, "Add Tempo Change");
+    gesture->beginStep (context, "Add Tempo Change");
     const auto index = addTempoChange (context, beat);
     refresh();
-    before = tempos;
 
     if (index >= 0)
-        pressPoint (index);
+        pressPoint (index, e.position);
+    else
+        gesture->begin (nullptr); // none was added: the press does nothing more
 }
 
 void TempoLane::mouseDrag (const juce::MouseEvent& e)
 {
-    if (drag == Drag::pending)
-    {
-        if (! TimelineGesture::isPastDragThreshold (e))
-            return;
-
-        drag = pendingDrag;
-
-        if (drag == Drag::move)
-        {
-            gesture.beginStep (context, "Move Tempo Change");         // or, for a tempo change pulled from the line, its step
-            beginDragAutoRepeat (TimelineEditor::autoRepeatInterval); // the time line goes on scrolling while the mouse rests past an edge
-        }
-        else if (drag == Drag::bend)
-        {
-            gesture.beginStep (context, "Bend Tempo Ramp");
-        }
-        else
-        {
-            drag = Drag::none; // a drag from empty space adds nothing
-        }
-    }
-
-    if (drag == Drag::move)
-        movePoint (e);
-    else if (drag == Drag::bend)
-        bendLine (e);
-}
-
-void TempoLane::movePoint (const juce::MouseEvent& e)
-{
-    if (! juce::isPositiveAndBelow (pressed, (int) before.size()))
+    if (gesture == nullptr || ! gesture->startIfFarEnough (e))
         return;
 
-    // The tempo changes are held by their places in the song's list: if something else added or took one away meanwhile, the
-    // one pressed may be another now, and the drag stops.
-    refresh();
+    // Past an edge of what shows of it, the time line scrolls along.
+    if (const auto directions = gesture->getAutoScrollDirections())
+        editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions);
 
-    if (tempos.size() != before.size())
-    {
-        drag = Drag::none;
-        return;
-    }
-
-    editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), TimelineEditor::ScrollDirections::sideways);
-    const auto& from = before[(size_t) pressed];
-    auto beat = BeatPosition();
-
-    // The first stays at the song's start; the others go where the mouse takes them, by the grid's steps from where they were
-    // unless Alt is held (TimelineEditor::snapMove(): a tempo change off the grid stays as far off it, and a drag up or down
-    // alone moves it nothing in time, known bug 19 until 2026-11-14), between the tempos before and after them, which keep
-    // their order.
-    if (pressed > 0)
-    {
-        const auto target = (from.beat + editor.snapMove (from.beat, xToBeat (e.position.x) - gesture.startBeat, e.mods)).inBeats();
-        const auto earliest = before[(size_t) pressed - 1].beat.inBeats() + minimumGap;
-        const auto latest = pressed + 1 < (int) before.size() ? before[(size_t) pressed + 1].beat.inBeats() - minimumGap
-                                                              : std::numeric_limits<double>::max();
-        beat = BeatPosition::fromBeats (juce::jlimit (earliest, std::max (earliest, latest), target));
-    }
-
-    // Up and down in whole beats per minute, or a fifth as far in tenths with Shift.
-    const auto fine = e.mods.isShiftDown();
-    const auto dy = (e.position.y - start.y) * (fine ? fineFactor : 1.0f);
-    const auto step = fine ? 0.1 : 1.0;
-    const auto change = std::round ((yToTempo (tempoToY (from.bpm) + dy) - from.bpm) / step) * step;
-    moveTempoChange (context, pressed, beat, juce::jlimit (minTempo, maxTempo, from.bpm + change));
-    refresh();
-}
-
-void TempoLane::bendLine (const juce::MouseEvent& e)
-{
-    if (! juce::isPositiveAndBelow (pressed + 1, (int) before.size()))
-        return;
-
-    // Dragging up bows the ramp up, whichever way it goes, as an automation lane's line bows: a curve below 0 is quick at
-    // first, which bows a rising ramp up and a falling one down.
-    const auto& first = before[(size_t) pressed];
-    const auto rising = before[(size_t) pressed + 1].bpm > first.bpm;
-    const auto up = (start.y - e.position.y) / std::max (1.0f, getLineArea().getHeight());
-    const auto bend = first.curve + (rising ? -up : up) * bendPerLaneHeight;
-    setTempoCurve (context, pressed, juce::jlimit (-maxBend, maxBend, bend));
-    refresh();
+    gesture->move (e);
 }
 
 void TempoLane::mouseUp (const juce::MouseEvent& e)
 {
     // A click on empty space: a tempo change there, on the grid unless Alt is held, at the whole tempo clicked.
-    if (drag == Drag::pending && pendingDrag == Drag::add && context.hasProject())
+    if (gesture != nullptr && gesture->isPending() && clickAdds && context.hasProject())
     {
-        gesture.beginStep (context, "Add Tempo Change");
+        gesture->beginStep (context, "Add Tempo Change");
         const auto beat = std::max (BeatPosition(), editor.snap (xToBeat (e.position.x), e.mods));
         selected = addTempoChange (context, beat, std::round (yToTempo (e.position.y)));
     }
+    else if (gesture != nullptr)
+    {
+        gesture->finish (e);
+    }
 
-    gesture.endStep();
-    drag = pendingDrag = Drag::none;
-    pressed = -1;
+    gesture = nullptr; // its step is done
     refresh();
 }
 
 void TempoLane::mouseDoubleClick (const juce::MouseEvent& e)
 {
     // The press that came with it does nothing more when the mouse goes up.
-    drag = pendingDrag = Drag::none;
-    gesture.endStep();
+    gesture = nullptr;
     refresh();
 
     // A tempo change goes (never the first); a bent ramp straightens at its handle.

@@ -1110,6 +1110,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/pianoroll/PianoRoll.h
     src/ui/pianoroll/PianoRollCommands.cpp
     src/ui/pianoroll/PianoRollControlLane.cpp
+    src/ui/pianoroll/PianoRollDrags.cpp
+    src/ui/pianoroll/PianoRollDrags.h
     src/ui/pianoroll/PianoRollLanes.cpp
     src/ui/pianoroll/PianoRollNoteTools.cpp
     src/ui/pianoroll/PianoRollNotes.cpp
@@ -1124,6 +1126,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/playlist/Playlist.cpp
     src/ui/playlist/Playlist.h
     src/ui/playlist/PlaylistAutomation.cpp
+    src/ui/playlist/PlaylistDrags.cpp
+    src/ui/playlist/PlaylistDrags.h
     src/ui/playlist/PlaylistDrops.cpp
     src/ui/playlist/PlaylistParts.h
     src/ui/playlist/PlaylistRecording.cpp

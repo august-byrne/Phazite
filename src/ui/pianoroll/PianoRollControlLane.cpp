@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <iterator>
 #include <limits>
+#include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
@@ -33,6 +35,122 @@ namespace
         return joined;
     }
 } // namespace
+
+//==============================================================================
+// The controller lane's drags (ui/timeline/TimelineGesture.h), each from the press. What drawing and deleting share: the lane
+// they began in, its values in the clips shown as they began, and where the pointer was at the drag's last event. A drag that
+// leaves the values as they were (a click on the value there, a draw out and back) is no step: what it did on the way is
+// taken back as the mouse goes up, as a note's drag that went nowhere is.
+struct PianoRoll::ControlLaneView::ValuesDrag : public TimelineDrag
+{
+    ValuesDrag (ControlLaneView& v, juce::Point<float> pressedAt)
+        : view (v),
+          roll (v.roll),
+          dragged (*v.roll.laneShown),
+          valuesAtPress (v.getDrawn().points),
+          lastPosition (pressedAt)
+    {
+    }
+
+    void finish (const juce::MouseEvent&) override
+    {
+        if (! roll.hasProject())
+            return;
+
+        const auto& now = view.getDrawn().points;
+        const auto same = [] (const ControlPoint& a, const ControlPoint& b)
+        { return a.clip == b.clip && a.beat == b.beat && a.value == b.value && a.number == b.number; };
+
+        if (std::equal (now.begin(), now.end(), valuesAtPress.begin(), valuesAtPress.end(), same))
+            view.gesture->rollBack();
+    }
+
+    ControlLaneView& view;
+    PianoRoll& roll;
+    const ControlLane dragged;                     // the lane it began in
+    const std::vector<ControlPoint> valuesAtPress; // its values in the clips shown as it began
+    juce::Point<float> lastPosition;               // where the pointer was at the drag's last event
+};
+
+// A draw: the values across what the pointer passed replaced by those under it as it passed, one at each step of the grid
+// with Snap on, else one at each pixel (with Alt too), as the cells were when it began, whatever the view does after.
+struct PianoRoll::ControlLaneView::DrawValues : public ValuesDrag
+{
+    DrawValues (ControlLaneView& v, const juce::MouseEvent& e)
+        : ValuesDrag (v, e.position)
+    {
+        const auto first = v.getCell (v.roll.getView().xToBeat (e.position.x), e.mods);
+        cellOrigin = first.getStart();
+        cellLength = first.getLength();
+    }
+
+    bool move (const juce::MouseEvent&) override;
+
+    std::int64_t getCellNumber (BeatPosition) const;
+    BeatPosition getCellStart (std::int64_t) const;
+    void putCells (BeatRange);     // the cells drawn there, in place of the clips' values
+    void repaintDrawn (BeatRange); // the columns a step changed, and those of the value after them
+
+    std::map<std::int64_t, int> drawnCells; // the value at the start of each cell the pointer passed, by its number
+    BeatPosition cellOrigin;                // where cell 0 starts, and how long a cell is, as the draw began: a step of the
+    BeatDuration cellLength;                // grid, or a pixel (no shorter than a value's gap)
+    int songVersionDrawn = -1;              // the song's version after its last step, which repainted what it changed
+};
+
+// The right button: a straight ramp, as in the velocity lane and FL Studio's event editor: shown as it goes, put in place of
+// what is between its ends as the button comes up.
+struct PianoRoll::ControlLaneView::RampValues : public ValuesDrag
+{
+    RampValues (ControlLaneView& v, const juce::MouseEvent& e)
+        : ValuesDrag (v, e.position),
+          rampFrom (v.roll.snap (v.roll.getView().xToBeat (e.position.x), e.mods)),
+          rampTo (rampFrom),
+          rampFromValue (v.valueAt (e.position.y)),
+          rampToValue (rampFromValue)
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        rampTo = roll.snap (roll.getView().xToBeat (e.position.x), e.mods);
+        rampToValue = view.valueAt (e.position.y);
+        showWhere();
+        return true;
+    }
+
+    void finish (const juce::MouseEvent& e) override
+    {
+        putRamp();
+        ValuesDrag::finish (e);
+    }
+
+    void showWhere() // its end, in the hint bar, and the line
+    {
+        roll.setDragReadout (dragged.describeValue (rampToValue) + " at " + roll.describePlace (rampTo));
+        view.repaint();
+    }
+
+    void putRamp(); // between its ends, both included, in place of what was there
+
+    BeatPosition rampFrom, rampTo;          // its ends, snapped,
+    int rampFromValue = 0, rampToValue = 0; // and its values there
+};
+
+// The Delete tool: the values it passes over.
+struct PianoRoll::ControlLaneView::EraseValues : public ValuesDrag
+{
+    using ValuesDrag::ValuesDrag;
+
+    bool move (const juce::MouseEvent&) override;
+
+    std::optional<BeatRange> passed; // the cells passed so far
+};
+
+// A note's pressure can't be drawn yet: a drag that changes nothing.
+struct PianoRoll::ControlLaneView::DrawNothing : public TimelineDrag
+{
+    bool move (const juce::MouseEvent&) override { return true; }
+};
 
 //==============================================================================
 PianoRoll::LaneButton::LaneButton()
@@ -288,7 +406,7 @@ BeatRange PianoRoll::ControlLaneView::getCell (BeatPosition beat, juce::Modifier
     return { BeatPosition::fromBeats (start), BeatPosition::fromBeats (start + length) };
 }
 
-std::int64_t PianoRoll::ControlLaneView::getCellNumber (BeatPosition beat) const
+std::int64_t PianoRoll::ControlLaneView::DrawValues::getCellNumber (BeatPosition beat) const
 {
     // Counted from the draw's first cell, each as long as it was: a grid that changes as the view zooms in the middle of the
     // draw doesn't change its cells. (A hair over, so that a cell's own start, worked out again, is in it.)
@@ -296,7 +414,7 @@ std::int64_t PianoRoll::ControlLaneView::getCellNumber (BeatPosition beat) const
     return (std::int64_t) std::floor (along + 1.0e-9);
 }
 
-BeatPosition PianoRoll::ControlLaneView::getCellStart (std::int64_t number) const
+BeatPosition PianoRoll::ControlLaneView::DrawValues::getCellStart (std::int64_t number) const
 {
     return cellOrigin + cellLength * (double) number;
 }
@@ -375,88 +493,52 @@ void PianoRoll::ControlLaneView::mouseDown (const juce::MouseEvent& e)
     if (! roll.hasProject() || ! roll.laneShown.has_value() || roll.getClips().empty() || e.mods.isMiddleButtonDown())
         return;
 
-    dragged = *roll.laneShown;
-    valuesAtPress = getDrawn().points;
-    drawnCells.clear();
-    passed.reset();
-    lastPosition = e.position;
+    gesture = std::make_unique<TimelineGesture>();
+    const auto lane = *roll.laneShown;
 
     // The Delete tool deletes what it passes over.
     if (roll.getTool() == Tool::erase)
     {
-        drag = Drag::erase;
-        step = std::make_unique<SongGesture> (roll.context, "Delete " + dragged.getShortName());
-        eraseTo (e);
+        auto erase = std::make_unique<EraseValues> (*this, e.position);
+        gesture->beginStep (roll.context, "Delete " + lane.getShortName());
+        gesture->begin (std::move (erase));
+        gesture->move (e);
         return;
     }
 
-    if (! dragged.canDraw())
+    if (! lane.canDraw())
     {
-        drag = Drag::nothing;
+        gesture->begin (std::make_unique<DrawNothing>());
         roll.setDragReadout ("A note's pressure can't be drawn yet");
         return;
     }
 
-    step = std::make_unique<SongGesture> (roll.context, "Draw " + dragged.getShortName());
-
-    // The right button draws a straight ramp, as in the velocity lane and FL Studio's event editor: shown as it goes, put in
-    // place as the button comes up.
+    // The right button draws a straight ramp; otherwise, a drag draws.
     if (e.mods.isPopupMenu())
     {
-        drag = Drag::ramp;
-        rampFrom = rampTo = roll.snap (roll.getView().xToBeat (e.position.x), e.mods);
-        rampFromValue = rampToValue = valueAt (e.position.y);
-        roll.setDragReadout (dragged.describeValue (rampToValue) + " at " + roll.describePlace (rampTo));
-        repaint();
+        auto ramp = std::make_unique<RampValues> (*this, e);
+        gesture->beginStep (roll.context, "Draw " + lane.getShortName());
+        ramp->showWhere();
+        gesture->begin (std::move (ramp));
         return;
     }
 
-    drag = Drag::draw;
-    const auto first = getCell (roll.getView().xToBeat (e.position.x), e.mods);
-    cellOrigin = first.getStart();
-    cellLength = first.getLength();
-    drawTo (e);
+    auto draw = std::make_unique<DrawValues> (*this, e);
+    gesture->beginStep (roll.context, "Draw " + lane.getShortName());
+    gesture->begin (std::move (draw));
+    gesture->move (e);
 }
 
 void PianoRoll::ControlLaneView::mouseDrag (const juce::MouseEvent& e)
 {
-    switch (drag)
-    {
-        case Drag::draw:
-            drawTo (e);
-            break;
-        case Drag::erase:
-            eraseTo (e);
-            break;
-        case Drag::ramp:
-            rampTo = roll.snap (roll.getView().xToBeat (e.position.x), e.mods);
-            rampToValue = valueAt (e.position.y);
-            roll.setDragReadout (dragged.describeValue (rampToValue) + " at " + roll.describePlace (rampTo));
-            repaint();
-            break;
-        case Drag::nothing:
-        case Drag::none:
-        default:
-            break;
-    }
+    if (gesture != nullptr && gesture->startIfFarEnough (e))
+        gesture->move (e);
 }
 
-void PianoRoll::ControlLaneView::mouseUp (const juce::MouseEvent&)
+void PianoRoll::ControlLaneView::mouseUp (const juce::MouseEvent& e)
 {
-    if (drag == Drag::ramp)
-        putRamp();
-
-    // A drag that leaves the values as they were (a click on the value there, a draw out and back) is no step: what it did
-    // on the way is taken back, as a note's drag that went nowhere is.
-    if (step != nullptr && drag != Drag::none && roll.hasProject())
-    {
-        const auto& now = getDrawn().points;
-        const auto same = [] (const ControlPoint& a, const ControlPoint& b)
-        { return a.clip == b.clip && a.beat == b.beat && a.value == b.value && a.number == b.number; };
-
-        if (std::equal (now.begin(), now.end(), valuesAtPress.begin(), valuesAtPress.end(), same))
-            step->rollBack();
-    }
+    if (gesture != nullptr)
+        gesture->finish (e); // a ramp put in place; a drag that changed nothing taken back
 
     endDrag(); // the drag's undo step is done
     repaint();
@@ -464,34 +546,35 @@ void PianoRoll::ControlLaneView::mouseUp (const juce::MouseEvent&)
 
 void PianoRoll::ControlLaneView::cancelDrag()
 {
-    if (drag == Drag::none)
+    if (gesture == nullptr)
         return;
 
-    if (step != nullptr)
-        step->rollBack();
-
+    gesture->cancel (roll.context);
     endDrag();
     repaint();
 }
 
 void PianoRoll::ControlLaneView::endDrag()
 {
-    if (drag != Drag::none)
+    const auto wasDragging = gesture != nullptr;
+
+    if (wasDragging)
         roll.setDragReadout ({});
 
-    const auto wasDragging = drag != Drag::none;
-    step = nullptr;
-    drag = Drag::none;
-    valuesAtPress.clear();
-    drawnCells.clear();
-    songVersionDrawn = -1;
-    passed.reset();
+    gesture = nullptr;
 
     if (wasDragging)
         roll.updateLaneButton(); // which waited for the drag's end
 }
 
-void PianoRoll::ControlLaneView::drawTo (const juce::MouseEvent& e)
+bool PianoRoll::ControlLaneView::needsRepaintFor (int songVersion)
+{
+    songVersionHeard = songVersion;
+    const auto* draw = gesture != nullptr ? dynamic_cast<const DrawValues*> (gesture->getDrag()) : nullptr;
+    return ! (draw != nullptr && songVersion == draw->songVersionDrawn);
+}
+
+bool PianoRoll::ControlLaneView::DrawValues::move (const juce::MouseEvent& e)
 {
     // Each cell between where the pointer was and where it is now, with the value under the pointer as it passed its start
     // (the pointer's own in the cell it is in at a press).
@@ -506,7 +589,7 @@ void PianoRoll::ControlLaneView::drawTo (const juce::MouseEvent& e)
     {
         const auto x = juce::jlimit (left, right, (float) timeline.beatToX (getCellStart (number)));
         const auto along = std::abs (to.x - from.x) < 1.0f ? 1.0f : (x - from.x) / (to.x - from.x);
-        const auto value = valueAt (from.y + (to.y - from.y) * along);
+        const auto value = view.valueAt (from.y + (to.y - from.y) * along);
         const auto [cell, isNew] = drawnCells.try_emplace (number, value);
 
         if (! isNew && cell->second == value)
@@ -517,12 +600,12 @@ void PianoRoll::ControlLaneView::drawTo (const juce::MouseEvent& e)
         lastChanged = number;
     }
 
-    roll.setDragReadout (dragged.describeValue (valueAt (to.y)) + " at "
+    roll.setDragReadout (dragged.describeValue (view.valueAt (to.y)) + " at "
                          + roll.describePlace (getCellStart (getCellNumber (timeline.xToBeat (to.x)))));
 
     // The pointer still, or moved within a cell at the same value: nothing changes.
     if (! firstChanged.has_value() || ! lastChanged.has_value())
-        return;
+        return true;
 
     // The cells whose values changed, and the start of the next cell drawn after them: only that one can start or stop being a
     // repeat of the value before it, and so be put or left out. The cells after it are as they were.
@@ -532,13 +615,14 @@ void PianoRoll::ControlLaneView::drawTo (const juce::MouseEvent& e)
     // Where every change since the piano roll last heard of one is this draw's, the columns it repaints are all that changed.
     const auto versionBefore = roll.context.getSongVersion();
     putCells (rewritten);
-    songVersionDrawn = versionBefore == songVersionHeard || versionBefore == songVersionDrawn ? roll.context.getSongVersion() : -1;
+    songVersionDrawn = versionBefore == view.songVersionHeard || versionBefore == songVersionDrawn ? roll.context.getSongVersion() : -1;
     repaintDrawn (rewritten);
+    return true;
 }
 
-void PianoRoll::ControlLaneView::putCells (BeatRange range)
+void PianoRoll::ControlLaneView::DrawValues::putCells (BeatRange range)
 {
-    for (const auto& [clip, part] : getClipParts (range))
+    for (const auto& [clip, part] : view.getClipParts (range))
     {
         // The cells in the part, the first from the part's start where it began before it (a clip's start between lines).
         std::vector<ControlPoint> values;
@@ -551,20 +635,21 @@ void PianoRoll::ControlLaneView::putCells (BeatRange range)
     }
 }
 
-void PianoRoll::ControlLaneView::repaintDrawn (BeatRange range)
+void PianoRoll::ControlLaneView::DrawValues::repaintDrawn (BeatRange range)
 {
     // What changed is drawn from the first cell's column; up to where the value after them starts, which the last holds
     // until (and a value's dot shows by how far apart it is from its neighbours, so a dot's width more); and the dot of the
     // value before them. Found in what was drawn last, which is as the song is outside what this step changed.
     const auto& timeline = roll.getView();
     const auto margin = juce::roundToInt (ControlLaneTint::dot) + ControlLaneTint::dotSpacing;
+    const auto& shown = view.drawn;
     std::optional<int> before, after;
 
-    if (drawn.has_value() && drawn->lane == dragged)
+    if (shown.has_value() && shown->lane == dragged)
     {
-        for (const auto& clip : drawn->clips)
+        for (const auto& clip : shown->clips)
         {
-            const auto begin = drawn->points.begin() + (std::ptrdiff_t) clip.first, end = drawn->points.begin() + (std::ptrdiff_t) clip.end;
+            const auto begin = shown->points.begin() + (std::ptrdiff_t) clip.first, end = shown->points.begin() + (std::ptrdiff_t) clip.end;
             const auto byBeat = [] (const ControlPoint& point, BeatPosition beat) { return point.beat < beat; };
             const auto start = std::lower_bound (begin, end, range.getStart(), byBeat);
             const auto beyond = std::lower_bound (start, end, range.getEnd(), byBeat);
@@ -580,34 +665,35 @@ void PianoRoll::ControlLaneView::repaintDrawn (BeatRange range)
     }
 
     const auto left = timeline.beatToColumn (range.getStart()) - margin;
-    const auto right = std::max (timeline.beatToColumn (range.getEnd()), after.value_or (getWidth())) + margin;
-    repaint (juce::Rectangle<int>::leftTopRightBottom (left, 0, right, getHeight()));
+    const auto right = std::max (timeline.beatToColumn (range.getEnd()), after.value_or (view.getWidth())) + margin;
+    view.repaint (juce::Rectangle<int>::leftTopRightBottom (left, 0, right, view.getHeight()));
 
     if (before.has_value())
-        repaint (*before - margin, 0, margin * 2, getHeight());
+        view.repaint (*before - margin, 0, margin * 2, view.getHeight());
 }
 
-void PianoRoll::ControlLaneView::eraseTo (const juce::MouseEvent& e)
+bool PianoRoll::ControlLaneView::EraseValues::move (const juce::MouseEvent& e)
 {
+    // The cells passed since the last event.
     const auto& timeline = roll.getView();
     const auto from = lastPosition, to = e.position;
     lastPosition = to;
-    const BeatRange range { getCell (timeline.xToBeat (std::min (from.x, to.x)), e.mods).getStart(),
-                            getCell (timeline.xToBeat (std::max (from.x, to.x)), e.mods).getEnd() };
+    const BeatRange range { view.getCell (timeline.xToBeat (std::min (from.x, to.x)), e.mods).getStart(),
+                            view.getCell (timeline.xToBeat (std::max (from.x, to.x)), e.mods).getEnd() };
     passed = passed.has_value() ? passed->getUnionWith (range) : range;
     deleteControlValues (roll.context, roll.getClips(), dragged, { range.getStart(), range.getEnd() - tinyBeats });
     roll.setDragReadout ("Delete " + dragged.getShortName() + " from " + roll.describePlace (passed->getStart()) + " to "
                          + roll.describePlace (passed->getEnd()));
-    repaint();
+    view.repaint();
+    return true;
 }
 
-void PianoRoll::ControlLaneView::putRamp()
+void PianoRoll::ControlLaneView::RampValues::putRamp()
 {
-    // Between its ends, both included, in place of what was there.
     const auto points = makeControlRamp (dragged, rampFrom, rampFromValue, rampTo, rampToValue);
     const auto range = BeatRange::between (rampFrom, rampTo);
 
-    for (const auto& [clip, part] : getClipParts ({ range.getStart(), range.getEnd() + tinyBeats * 2.0 }))
+    for (const auto& [clip, part] : view.getClipParts ({ range.getStart(), range.getEnd() + tinyBeats * 2.0 }))
     {
         std::vector<ControlPoint> values;
 
@@ -665,15 +751,19 @@ void PianoRoll::ControlLaneView::paint (juce::Graphics& g)
         paintValues (g, shown, clip, area);
 
     // A ramp being drawn, and what the Delete tool has passed.
-    if (drag == Drag::ramp)
+    const auto* running = gesture != nullptr ? gesture->getDrag() : nullptr;
+
+    if (const auto* ramp = dynamic_cast<const RampValues*> (running))
     {
         g.setColour (p.accent);
-        g.drawLine ({ (float) timeline.beatToX (rampFrom), yOf (rampFromValue), (float) timeline.beatToX (rampTo), yOf (rampToValue) },
+        g.drawLine ({ (float) timeline.beatToX (ramp->rampFrom), yOf (ramp->rampFromValue), (float) timeline.beatToX (ramp->rampTo),
+                      yOf (ramp->rampToValue) },
                     ControlLaneTint::line);
     }
 
-    if (drag == Drag::erase && passed.has_value())
+    if (const auto* erase = dynamic_cast<const EraseValues*> (running); erase != nullptr && erase->passed.has_value())
     {
+        const auto& passed = erase->passed;
         const auto left = timeline.beatToColumn (passed->getStart()), right = timeline.beatToColumn (passed->getEnd());
         g.setColour (p.danger.withAlpha (ControlLaneTint::eraseWash));
         g.fillRect (left, 0, right - left, getHeight());

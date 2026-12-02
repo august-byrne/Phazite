@@ -21,6 +21,7 @@
 #include "model/transport/internal/Playback.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/components/Controls.h"
+#include "ui/input/Keymap.h"
 #include "ui/mixer/StripParts.h"
 #include "ui/playlist/ChordLane.h"
 #include "ui/playlist/SectionsStrip.h"
@@ -775,6 +776,96 @@ TEST_CASE ("Escape in the middle of a drag takes back all it did in every editor
         checkNothingLeft (screen.getSong());
     }
 
+    SUBCASE ("Clips in the playlist: muted and deleted by their tools, faded, slipped, and selected in a rectangle; and the view "
+             "panned by the middle button")
+    {
+        PlaylistScreen screen;
+        const auto midi = screen.addMidiClip (0, 0.0, 2.0);
+        const auto audio = screen.addAudioClip (1, 4.0, 2.0); // beats 4 to 8
+        phazite::test::dispatchPendingMessages();
+        screen.getSong().getHistory().clear();
+        screen.selection().clear();
+        const auto audioBefore = screen.get (audio);
+        const auto offsetBefore = phazite::getSlipOffset (screen.context, audio);
+        Mouse mouse (*screen.lanes);
+        UndoCheck undo (screen.getSong());
+
+        for (const auto tool : { Tool::mute, Tool::erase })
+        {
+            screen.playlist.setTool (tool);
+            undo.check ("the Mute or the Delete tool over both clips, then Escape",
+                        [&]
+                        {
+                            mouse.press (screen.lower (1.0, 0));
+                            mouse.dragTo (screen.lower (5.0, 1));
+                            screen.window.pressKey (escape);
+                            mouse.release();
+                            mouse.pause();
+                        });
+            phazite::test::deliverChanges();
+
+            CHECK (screen.has (midi));
+            CHECK (screen.has (audio));
+            CHECK_FALSE (screen.get (midi).muted);
+            CHECK_FALSE (screen.get (audio).muted);
+        }
+
+        screen.playlist.setTool (Tool::slip);
+        undo.check ("the Slip tool, then Escape",
+                    [&]
+                    {
+                        mouse.press (screen.lower (6.0, 1));
+                        mouse.dragTo (screen.lower (7.0, 1));
+                        phazite::test::deliverChanges();
+                        screen.window.pressKey (escape);
+                        mouse.release();
+                        mouse.pause();
+                    });
+        phazite::test::deliverChanges();
+        CHECK (phazite::getSlipOffset (screen.context, audio) == doctest::Approx (offsetBefore));
+
+        screen.playlist.setTool (Tool::smart);
+        undo.check ("a fade in, then Escape",
+                    [&]
+                    {
+                        const auto grip = screen.boundsOf (audio).getTopLeft().translated (4, 4);
+                        mouse.press (grip);
+                        mouse.dragTo (grip.translated (screen.widthOf (2.0), 0));
+                        phazite::test::deliverChanges();
+                        CHECK (screen.get (audio).fadeIn > 0.1); // the drag faded it, before Escape took it back
+                        screen.window.pressKey (escape);
+                        mouse.release();
+                        mouse.pause();
+                    });
+        phazite::test::deliverChanges();
+        CHECK (screen.get (audio) == audioBefore);
+
+        screen.playlist.setTool (Tool::select);
+        undo.check ("the Select tool's rectangle, then Escape",
+                    [&]
+                    {
+                        mouse.press (screen.at (9.0, 0).translated (0, -8));
+                        mouse.dragTo (screen.at (0.5, 1));
+                        CHECK (screen.selection().isSelected (midi));
+                        CHECK (screen.selection().isSelected (audio));
+                        screen.window.pressKey (escape);
+                        mouse.release();
+                        mouse.pause();
+                    });
+        CHECK (screen.selection().getClips().empty()); // as it was when the mouse went down
+
+        const auto viewStart = screen.playlist.getView().start;
+        mouse.press (screen.at (8.0, 1), juce::ModifierKeys::middleButtonModifier);
+        mouse.dragTo (screen.at (4.0, 1));
+        CHECK (screen.playlist.getView().start > viewStart);
+        screen.window.pressKey (escape);
+        mouse.release();
+        CHECK (screen.playlist.getView().start == viewStart);
+
+        CHECK (undo.getNumSteps() == 0);
+        checkNothingLeft (screen.getSong());
+    }
+
     SUBCASE ("A note in the piano roll, by the window's keys")
     {
         PianoRollScreen screen;
@@ -1088,6 +1179,604 @@ TEST_CASE ("Escape in the middle of a drag of the ruler's loop or playhead, a se
         Mouse plainMouse (plain);
         dragThenEscape (plainWindow, plainMouse, { 100, 20 }, { 160, 20 }, [&] { return heard > 0.5; });
         CHECK (plain.getValue() == doctest::Approx (heard)); // what it shows is what its owner heard
+    }
+}
+
+//==============================================================================
+TEST_CASE ("The playlist's Paint tool and an automation lane's Delete tool, with the mouse: each drag one named undo step")
+{
+    SUBCASE ("Copies of the clip used last painted along a row, end to end from the grid line before the press")
+    {
+        PlaylistScreen screen;
+        const auto clip = screen.addMidiClip (0, 0.0, 4.0);
+        phazite::test::dispatchPendingMessages();
+        screen.selection().selectOnly (clip); // the clip the Paint tool places copies of
+        phazite::test::dispatchPendingMessages();
+        screen.getSong().getHistory().clear();
+        screen.playlist.setTool (Tool::paint);
+        Mouse mouse (*screen.lanes);
+        UndoCheck undo (screen.getSong());
+
+        undo.check ("Paint Clips",
+                    [&]
+                    {
+                        mouse.press (screen.at (8.1, 0));
+                        mouse.dragTo (screen.at (12.5, 0));
+                        mouse.dragTo (screen.at (17.0, 0));
+                        mouse.release();
+                        mouse.pause();
+                    });
+        phazite::test::deliverChanges();
+
+        CHECK (screen.startsOn (0) == std::vector { 0.0, 8.0, 12.0, 16.0 });
+        CHECK (screen.describeUndo() == "Undo Paint Clips");
+        CHECK (undo.getNumSteps() == 1);
+        undo.walkBackAndForth();
+    }
+
+    SUBCASE ("Points deleted by the Delete tool, and by right-click in FL Studio's keymap, each point the pointer passes")
+    {
+        LanesScreen screen;
+        screen.playlist.zoomTo ({ beatAt (0.0), beatAt (16.0) });
+
+        for (const auto beat : { 2.0, 4.0, 6.0 })
+        {
+            phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (beat), 0.5f });
+            phazite::test::deliverChanges();
+        }
+
+        screen.getSong().getHistory().clear();
+        phazite::test::dispatchPendingMessages();
+        Mouse mouse (screen.playlist);
+        UndoCheck undo (screen.getSong());
+
+        screen.playlist.setTool (Tool::erase);
+        undo.check ("Delete Automation Points, by the Delete tool",
+                    [&]
+                    {
+                        mouse.press (screen.inLane (2.0, 0.5f));
+                        mouse.dragTo (screen.inLane (4.0, 0.5f));
+                        mouse.release();
+                        mouse.pause();
+                    });
+        phazite::test::deliverChanges();
+
+        REQUIRE (screen.getPoints().size() == 1);
+        CHECK (screen.getPoints()[0].beat.inBeats() == doctest::Approx (6.0));
+        CHECK (screen.describeUndo() == "Undo Delete Automation Points");
+
+        phazite::undo (screen.getSong());
+        phazite::test::deliverChanges();
+        REQUIRE (screen.getPoints().size() == 3);
+        screen.playlist.setTool (Tool::smart);
+        screen.commands.setKeymap (*phazite::ui::Keymap::findBuiltIn ("FL Studio"));
+        undo.check ("Delete Automation Points, by right-click",
+                    [&]
+                    {
+                        mouse.press (screen.inLane (4.0, 0.5f), juce::ModifierKeys::rightButtonModifier);
+                        mouse.dragTo (screen.inLane (6.0, 0.5f));
+                        mouse.release();
+                        mouse.pause();
+                    });
+        phazite::test::deliverChanges();
+
+        REQUIRE (screen.getPoints().size() == 1);
+        CHECK (screen.getPoints()[0].beat.inBeats() == doctest::Approx (2.0));
+        CHECK (screen.describeUndo() == "Undo Delete Automation Points");
+        undo.walkBackAndForth();
+    }
+}
+
+//==============================================================================
+TEST_CASE ("Escape in the middle of each other kind of drag takes back all it did, leaving nothing to undo or redo and what was "
+           "selected as it was")
+{
+    const auto checkNothingLeft = [] (phazite::Song& song)
+    {
+        CHECK_FALSE (song.getHistory().canUndo());
+        CHECK_FALSE (song.getHistory().canRedo());
+    };
+
+    SUBCASE ("The playlist: a crossfade, the Paint tool, a time range and the Zoom tool's range")
+    {
+        PlaylistScreen screen;
+        const auto first = screen.addAudioClip (1, 0.0, 4.0); // beats 0 to 8, split in two at beat 4
+        const auto halves = phazite::splitClips (screen.context, { first }, beatAt (4.0));
+        REQUIRE (halves.size() == 1);
+        const auto second = halves[0];
+        const auto midi = screen.addMidiClip (0, 0.0, 4.0);
+        phazite::test::dispatchPendingMessages();
+        screen.selection().selectOnly (midi); // the clip the Paint tool places copies of
+        phazite::test::dispatchPendingMessages();
+        screen.getSong().getHistory().clear();
+        const auto firstBefore = screen.get (first), secondBefore = screen.get (second);
+        Mouse mouse (*screen.lanes);
+        UndoCheck undo (screen.getSong());
+
+        // In the lower third of the second row, where the two meet.
+        const juce::Point<int> meeting (screen.xOf (4.0), screen.heightOf (0) + screen.heightOf (1) - 8);
+        undo.check ("a crossfade, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, meeting, { screen.xOf (5.0), meeting.y },
+                                        [&] { return ! (screen.get (first) == firstBefore) || ! (screen.get (second) == secondBefore); });
+                    });
+        CHECK (screen.get (first) == firstBefore);
+        CHECK (screen.get (second) == secondBefore);
+
+        screen.playlist.setTool (Tool::paint);
+        undo.check ("clips painted, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, screen.at (8.1, 0), screen.at (17.0, 0),
+                                        [&] { return screen.startsOn (0).size() > 1; });
+                    });
+        CHECK (screen.startsOn (0) == std::vector { 0.0 });
+        CHECK (screen.selection().getClips() == std::vector { midi });
+
+        screen.playlist.setTool (Tool::smart);
+        undo.check ("a time range, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, screen.at (10.0, 2), screen.at (14.0, 0),
+                                        [&] { return ! screen.context.getSongRange().isEmpty(); });
+                    });
+        CHECK (screen.context.getSongRange().isEmpty());
+        CHECK (screen.selection().getClips() == std::vector { midi });
+        CHECK (screen.selection().getTracks().empty());
+
+        const auto viewBefore = screen.playlist.getView();
+        screen.playlist.setTool (Tool::zoom);
+        undo.check ("the Zoom tool's range, then Escape",
+                    [&] { dragThenEscape (screen.window, mouse, screen.at (2.0, 0), screen.at (6.0, 0), [] { return true; }); });
+        CHECK (screen.playlist.getView().pixelsPerBeat == doctest::Approx (viewBefore.pixelsPerBeat));
+        CHECK (screen.playlist.getView().start.inBeats() == doctest::Approx (viewBefore.start.inBeats()));
+
+        CHECK (undo.getNumSteps() == 0);
+        checkNothingLeft (screen.getSong());
+    }
+
+    SUBCASE ("The piano roll: a note resized, the Select tool's rectangle, notes painted, deleted and muted, and the view panned")
+    {
+        PianoRollScreen screen;
+        const auto note = screen.addNote (1.0); // beats 1 to 2, on the middle row
+        screen.getSong().getHistory().clear();
+        const auto before = screen.get (note);
+        const auto y = screen.yOf (before.pitch);
+        Mouse mouse (*screen.notes);
+        UndoCheck undo (screen.getSong());
+
+        const auto isAsBefore = [&]
+        {
+            const auto all = screen.getAll();
+            return all.size() == 1 && all[0].getRef() == note && all[0].start == before.start && all[0].length == before.length
+                   && all[0].pitch == before.pitch && all[0].muted == before.muted;
+        };
+
+        undo.check ("a note's end, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, { screen.xOf (2.0) - 2, y }, { screen.xOf (4.0), y },
+                                        [&] { return screen.get (note).length.inBeats() > 1.5; });
+                    });
+        CHECK (isAsBefore());
+
+        screen.pianoRoll.setTool (Tool::select);
+        undo.check ("the Select tool's rectangle, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, { screen.xOf (4.5), y - 3 * screen.rowHeight() },
+                                        { screen.xOf (0.5), y + 2 * screen.rowHeight() },
+                                        [&] { return screen.getSelected() == std::vector { note }; });
+                    });
+        CHECK (screen.getSelected().empty());
+
+        screen.pianoRoll.setTool (Tool::paint);
+        undo.check ("notes painted, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, { screen.xOf (4.1), y }, { screen.xOf (7.5), y },
+                                        [&] { return screen.getAll().size() > 1; });
+                    });
+        CHECK (isAsBefore());
+        CHECK (screen.getSelected().empty());
+
+        for (const auto tool : { Tool::erase, Tool::mute })
+        {
+            screen.pianoRoll.setTool (tool);
+            undo.check ("a note deleted or muted, then Escape",
+                        [&]
+                        {
+                            dragThenEscape (screen.window, mouse, screen.middleOf (note), { screen.xOf (6.0), y },
+                                            [&] { return ! screen.has (note) || screen.get (note).muted; });
+                        });
+            CHECK (isAsBefore());
+        }
+
+        screen.pianoRoll.setTool (Tool::smart);
+        const auto viewStart = screen.pianoRoll.getView().start;
+        const auto scrollY = screen.pianoRoll.getScrollY();
+        undo.check ("the view panned, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (
+                            screen.window, mouse, screen.at (6.0), screen.at (3.0).translated (0, 40),
+                            [&] { return screen.pianoRoll.getView().start > viewStart; }, juce::ModifierKeys::middleButtonModifier);
+                    });
+        CHECK (screen.pianoRoll.getView().start == viewStart);
+        CHECK (screen.pianoRoll.getScrollY() == scrollY);
+
+        CHECK (undo.getNumSteps() == 0);
+        checkNothingLeft (screen.getSong());
+    }
+
+    SUBCASE ("An automation lane: a line bent, drawn, painted, points selected and deleted; and the tempo lane's ramp bent")
+    {
+        LanesScreen screen;
+        screen.playlist.zoomTo ({ beatAt (0.0), beatAt (16.0) });
+        phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (2.0), 0.2f });
+        phazite::test::deliverChanges();
+        phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (6.0), 0.6f });
+        phazite::test::deliverChanges();
+        phazite::setTempoCurve (screen.context, 0, phazite::tempoRamp);
+        phazite::test::deliverChanges();
+        screen.getSong().getHistory().clear();
+        phazite::test::dispatchPendingMessages();
+        const auto before = screen.getPoints();
+        Mouse mouse (screen.playlist);
+        UndoCheck undo (screen.getSong());
+
+        const auto isAsBefore = [&]
+        {
+            const auto now = screen.getPoints();
+
+            if (now.size() != before.size())
+                return false;
+
+            for (size_t i = 0; i < now.size(); ++i)
+                if (std::abs ((now[i].beat - before[i].beat).inBeats()) > 1.0e-6
+                    || std::abs (now[i].position - before[i].position) > 1.0e-6f || std::abs (now[i].curve - before[i].curve) > 1.0e-6f)
+                    return false;
+
+            return true;
+        };
+
+        const auto pointsSelected = [&screen] { return screen.context.getSongSelection().getSelectedAutomationPoints().indices.size(); };
+
+        // The handle in the middle of the line, halfway between the points.
+        undo.check ("a line bent, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, screen.inLane (4.0, 0.4f), screen.inLane (4.0, 0.9f),
+                                        [&] { return std::abs (screen.getPoints()[0].curve) > 0.01f; });
+                    });
+        CHECK (isAsBefore());
+
+        screen.playlist.setTool (Tool::draw);
+        undo.check ("steps drawn, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, screen.inLane (8.5, 0.25f), screen.inLane (10.5, 0.75f),
+                                        [&] { return screen.getPoints().size() > 2; });
+                    });
+        CHECK (isAsBefore());
+
+        screen.playlist.setTool (Tool::paint);
+        undo.check ("a shape painted, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, screen.inLane (8.0, 0.2f), screen.inLane (12.0, 0.8f),
+                                        [&] { return screen.getPoints().size() > 2; });
+                    });
+        CHECK (isAsBefore());
+
+        screen.playlist.setTool (Tool::smart);
+        undo.check ("points selected in a rectangle, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, screen.inLane (1.0, 0.95f), screen.inLane (7.0, 0.05f),
+                                        [&] { return pointsSelected() == 2; });
+                    });
+        CHECK (pointsSelected() == 0);
+        CHECK (isAsBefore());
+
+        screen.playlist.setTool (Tool::erase);
+        undo.check ("points deleted, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, screen.inLane (2.0, 0.2f), screen.inLane (6.0, 0.6f),
+                                        [&] { return screen.getPoints().size() < 2; });
+                    });
+        CHECK (isAsBefore());
+
+        const auto handle = screen.tempoLane->getHandle (0);
+        REQUIRE (handle.has_value());
+        Mouse tempoMouse (*screen.tempoLane);
+        undo.check ("a tempo ramp bent, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, tempoMouse, handle->roundToInt(), handle->roundToInt().translated (0, -10),
+                                        [&] { return std::abs (screen.getTempos()[0].curve - phazite::tempoRamp) > 0.01f; });
+                    });
+        CHECK (screen.getTempos()[0].curve == doctest::Approx (phazite::tempoRamp));
+
+        CHECK (undo.getNumSteps() == 0);
+        checkNothingLeft (screen.getSong());
+    }
+
+    SUBCASE ("The audio clip editor: a fade, a fade's bend and the audio slipped")
+    {
+        AudioScreen screen;
+        using Handle = phazite::ui::AudioClipEditor::Handle;
+        Mouse mouse (screen.waveform());
+
+        // The clip trimmed to beats 5 to 11 of its audio, which leaves audio either side to slip into, and a fade in over a beat,
+        // which has a handle to bend it.
+        phazite::trimClipStart (screen.context, screen.clip, beatAt (5.0));
+        phazite::trimClipEnd (screen.context, screen.clip, beatAt (11.0));
+        phazite::fadeClipTo (screen.context, screen.clip, true, beatAt (6.0));
+        phazite::test::dispatchPendingMessages();
+        screen.song->getHistory().clear();
+        const auto before = screen.get().clip;
+        UndoCheck undo (*screen.song);
+        const auto middleY = screen.waveform().getHeight() / 2;
+
+        undo.check ("a fade, then Escape",
+                    [&]
+                    {
+                        const auto grip = screen.editor.getHandleBounds (Handle::fadeIn).getCentre();
+                        dragThenEscape (screen.window, mouse, grip, { screen.xOf (8.0), grip.y },
+                                        [&] { return screen.get().clip.fadeIn > before.fadeIn + 0.1; });
+                    });
+        CHECK (screen.get().clip == before);
+
+        undo.check ("a fade's bend, then Escape",
+                    [&]
+                    {
+                        const auto grip = screen.editor.getHandleBounds (Handle::bendIn).getCentre();
+                        dragThenEscape (screen.window, mouse, grip, grip.translated (0, -middleY / 2),
+                                        [&] { return ! (screen.get().clip.fadeInCurve == before.fadeInCurve); });
+                    });
+        CHECK (screen.get().clip == before);
+
+        undo.check ("the audio slipped, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, { screen.xOf (8.0), middleY }, { screen.xOf (9.0), middleY },
+                                        [&] { return std::abs (screen.get().content.getStart().inBeats() - 4.0) > 0.5; });
+                    });
+        CHECK (screen.get().content.getStart().inBeats() == doctest::Approx (4.0));
+        CHECK (screen.get().clip == before);
+
+        CHECK (undo.getNumSteps() == 0);
+        checkNothingLeft (*screen.song);
+    }
+
+    SUBCASE ("The audio clip editor: a warp marker moved")
+    {
+        AudioScreen screen;
+        Mouse mouse (screen.waveform());
+        const auto stripY = phazite::ui::AudioClipTint::warpStrip / 2;
+        const auto markers = [&screen] { return phazite::getWarpMarkers (screen.context, screen.clip); };
+
+        // A marker at beat 10, as a double-click along the top pins one.
+        mouse.doubleClick ({ screen.xOf (10.0), stripY });
+        mouse.pause();
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (markers().size() == 1);
+        screen.song->getHistory().clear();
+        const auto before = screen.get().clip;
+        const auto markerBeat = markers()[0].beat.inBeats();
+        UndoCheck undo (*screen.song);
+
+        undo.check ("a warp marker moved, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, { screen.xOf (markerBeat), stripY }, { screen.xOf (11.0), stripY },
+                                        [&] { return markers().size() != 1 || std::abs (markers()[0].beat.inBeats() - markerBeat) > 0.5; });
+                    });
+        REQUIRE (markers().size() == 1);
+        CHECK (markers()[0].beat.inBeats() == doctest::Approx (markerBeat));
+        CHECK (screen.get().clip == before);
+
+        CHECK (undo.getNumSteps() == 0);
+        checkNothingLeft (*screen.song);
+    }
+
+    SUBCASE ("The velocity lane: the selected notes' velocities moved together, and a ramp drawn with the right button")
+    {
+        PianoRollScreen screen;
+        const auto note = screen.addNote (1.0);
+        const auto other = screen.addNote (3.0, 2);
+        Mouse gridMouse (*screen.notes);
+        gridMouse.click (screen.middleOf (note)); // selected alone
+        gridMouse.pause();
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (screen.getSelected() == std::vector { note });
+        screen.getSong().getHistory().clear();
+        Mouse mouse (*screen.velocity);
+        UndoCheck undo (screen.getSong());
+        const auto height = screen.velocity->getHeight();
+        const auto velocities = [&] { return std::pair (screen.get (note).velocity, screen.get (other).velocity); };
+
+        undo.check ("the selected notes' velocities moved, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (screen.window, mouse, { screen.xOf (1.0), 10 }, { screen.xOf (1.0), height - 10 },
+                                        [&] { return screen.get (note).velocity < 90; });
+                    });
+        CHECK (velocities() == std::pair (100, 100));
+
+        undo.check ("a ramp, then Escape",
+                    [&]
+                    {
+                        dragThenEscape (
+                            screen.window, mouse, { screen.xOf (0.5), 5 }, { screen.xOf (4.0), height - 5 },
+                            [&] { return velocities() != std::pair (100, 100); }, juce::ModifierKeys::rightButtonModifier);
+                    });
+        CHECK (velocities() == std::pair (100, 100));
+        CHECK (screen.getSelected() == std::vector { note });
+
+        CHECK (undo.getNumSteps() == 0);
+        checkNothingLeft (screen.getSong());
+    }
+}
+
+//==============================================================================
+TEST_CASE ("The song changed through the model while the mouse holds another kind of drag: the drag ends with the song as the model "
+           "has it, in one step")
+{
+    SUBCASE ("A clip's end trimmed in the playlist, the clip deleted")
+    {
+        PlaylistScreen screen;
+        const auto clip = screen.addMidiClip (0, 0.0, 2.0);
+        phazite::test::dispatchPendingMessages();
+        screen.getSong().getHistory().clear();
+        Mouse mouse (*screen.lanes);
+        UndoCheck undo (screen.getSong());
+
+        undo.check ("a trim whose clip goes",
+                    [&]
+                    {
+                        const auto edge = screen.boundsOf (clip);
+                        const juce::Point<int> grip (edge.getRight() - 2, edge.getBottom() - 4);
+                        mouse.press (grip);
+                        mouse.dragTo ({ screen.xOf (3.0), grip.y });
+                        phazite::deleteClips (screen.context, { clip }, false);
+                        phazite::test::dispatchPendingMessages();
+                        mouse.dragTo ({ screen.xOf (5.0), grip.y });
+                        mouse.release();
+                        mouse.pause();
+                    });
+        phazite::test::deliverChanges();
+
+        CHECK_FALSE (screen.has (clip));
+        CHECK (screen.startsOn (0).empty());
+        undo.walkBackAndForth();
+    }
+
+    SUBCASE ("A note's end in the piano roll, the note deleted; and its velocity drawn, the note deleted")
+    {
+        PianoRollScreen screen;
+        const auto note = screen.addNote (1.0);
+        const auto y = screen.yOf (screen.get (note).pitch);
+        screen.getSong().getHistory().clear();
+        Mouse mouse (*screen.notes);
+        UndoCheck undo (screen.getSong());
+
+        undo.check ("a resize whose note goes",
+                    [&]
+                    {
+                        mouse.press ({ screen.xOf (2.0) - 2, y });
+                        mouse.dragTo ({ screen.xOf (3.0), y });
+                        phazite::deleteNotes (screen.context, { note });
+                        phazite::test::deliverChanges();
+                        phazite::test::dispatchPendingMessages();
+                        mouse.dragTo ({ screen.xOf (5.0), y });
+                        mouse.release();
+                        mouse.pause();
+                    });
+        phazite::test::deliverChanges();
+        CHECK_FALSE (screen.has (note));
+        CHECK (screen.getAll().empty());
+
+        const auto second = screen.addNote (5.0);
+        Mouse velocityMouse (*screen.velocity);
+        undo.check ("a velocity drawn whose note goes",
+                    [&]
+                    {
+                        velocityMouse.press ({ screen.xOf (5.0), 10 });
+                        phazite::deleteNotes (screen.context, { second });
+                        phazite::test::deliverChanges();
+                        phazite::test::dispatchPendingMessages();
+                        velocityMouse.dragTo ({ screen.xOf (5.0), screen.velocity->getHeight() - 5 });
+                        velocityMouse.release();
+                        velocityMouse.pause();
+                    });
+        phazite::test::deliverChanges();
+        CHECK_FALSE (screen.has (second));
+        undo.walkBackAndForth();
+    }
+
+    SUBCASE ("Points deleted by the Delete tool, another deleted through the model; and a tempo ramp bent, a tempo change deleted")
+    {
+        LanesScreen screen;
+        screen.playlist.zoomTo ({ beatAt (0.0), beatAt (16.0) });
+
+        for (const auto beat : { 2.0, 4.0, 6.0 })
+        {
+            phazite::addAutomationPoint (screen.context, screen.volume, { beatAt (beat), 0.5f });
+            phazite::test::deliverChanges();
+        }
+
+        phazite::setTempoCurve (screen.context, 0, phazite::tempoRamp);
+        phazite::addTempoChange (screen.context, beatAt (16.0), 100.0);
+        phazite::test::deliverChanges();
+        screen.getSong().getHistory().clear();
+        phazite::test::dispatchPendingMessages();
+        Mouse mouse (screen.playlist);
+        UndoCheck undo (screen.getSong());
+
+        screen.playlist.setTool (Tool::erase);
+        undo.check ("points deleted while another goes",
+                    [&]
+                    {
+                        mouse.press (screen.inLane (2.0, 0.5f));
+                        phazite::deleteAutomationPoints (screen.context, screen.volume, { 1 }); // the one at beat 6, of two left
+                        phazite::test::deliverChanges();
+                        phazite::test::dispatchPendingMessages();
+                        mouse.dragTo (screen.inLane (4.0, 0.5f));
+                        mouse.release();
+                        mouse.pause();
+                    });
+        phazite::test::deliverChanges();
+        CHECK (screen.getPoints().empty());
+
+        const auto handle = screen.tempoLane->getHandle (0);
+        REQUIRE (handle.has_value());
+        Mouse tempoMouse (*screen.tempoLane);
+        undo.check ("a ramp bent while a tempo change goes",
+                    [&]
+                    {
+                        tempoMouse.press (handle->roundToInt());
+                        tempoMouse.dragTo (handle->roundToInt().translated (0, -5));
+                        phazite::deleteTempoChange (screen.context, 2);
+                        phazite::test::dispatchPendingMessages();
+                        tempoMouse.dragTo (handle->roundToInt().translated (0, -10));
+                        tempoMouse.release();
+                        tempoMouse.pause();
+                    });
+        phazite::test::deliverChanges();
+        REQUIRE (screen.getTempos().size() == 2);
+        CHECK (screen.getTempos()[0].curve < phazite::tempoRamp - 0.01f);
+        undo.walkBackAndForth();
+    }
+
+    SUBCASE ("A fade in in the audio clip editor, the fade out set through the model")
+    {
+        AudioScreen screen;
+        using Handle = phazite::ui::AudioClipEditor::Handle;
+        Mouse mouse (screen.waveform());
+        UndoCheck undo (*screen.song);
+
+        undo.check ("a fade in while the fade out changes",
+                    [&]
+                    {
+                        const auto grip = screen.editor.getHandleBounds (Handle::fadeIn).getCentre();
+                        mouse.press (grip);
+                        mouse.dragTo ({ screen.xOf (6.0), grip.y });
+                        phazite::fadeClipTo (screen.context, screen.clip, false, beatAt (10.0));
+                        phazite::test::dispatchPendingMessages();
+                        mouse.dragTo ({ screen.xOf (7.0), grip.y });
+                        mouse.release();
+                        mouse.pause();
+                    });
+        phazite::test::deliverChanges();
+
+        CHECK (screen.get().clip.fadeIn == doctest::Approx (3.0 / 8.0).epsilon (0.02));
+        CHECK (screen.get().clip.fadeOut == doctest::Approx (2.0 / 8.0).epsilon (0.02));
+        CHECK (undo.getNumSteps() == 1);
+        undo.walkBackAndForth();
     }
 }
 

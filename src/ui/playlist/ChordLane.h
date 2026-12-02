@@ -10,7 +10,9 @@
 #include "model/chords/ChordModel.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/timeline/TimelineEditor.h"
+#include "ui/timeline/TimelineGesture.h"
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -48,19 +50,15 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 
 private:
-    struct Drag
-    {
-        BeatPosition chordStart;
-        bool onEdge = false;
-        bool dragging = false;
-        std::optional<BeatPosition> target; // the new end
-    };
+    // A chord's right edge dragged (TimelineGesture.h): where it would go shows, and the chord ends there as the mouse goes up.
+    struct StretchChord;
 
     TimelineEditor& editor;
     ProjectContext& context;
-    std::optional<Drag> drag;
-    std::optional<BeatPosition> hovered; // the start of the chord under the pointer
-    std::vector<LaneChord> chords;       // as read last (chordsChanged()), which it paints
+    std::unique_ptr<TimelineGesture> gesture; // from the press until the mouse goes up: a click (the menu), or the drag
+    const StretchChord* getStretch() const;   // the drag, once the mouse has moved far enough
+    std::optional<BeatPosition> hovered;      // the start of the chord under the pointer
+    std::vector<LaneChord> chords;            // as read last (chordsChanged()), which it paints
     std::vector<LaneKeyChange> keyChanges;
 
     juce::Rectangle<int> getBlockArea (const LaneChord&) const;

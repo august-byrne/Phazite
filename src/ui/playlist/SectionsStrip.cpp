@@ -13,7 +13,6 @@ namespace phazite::ui
 namespace
 {
     constexpr int edgeWidth = 6; // dragging this close to a section's right edge resizes it
-    constexpr int dragThreshold = 4;
     constexpr float corner = 3.0f;
 
     const juce::String emptyHint ("The song's sections. Double-click to add one here, or right-click to lay out the song from an outline.");
@@ -28,6 +27,99 @@ namespace
     }
 } // namespace
 
+//==============================================================================
+// What a section's drags share: the section, and where it would go, which the strip and the playlist show while it drags
+// and the song takes as the mouse goes up.
+struct SectionsStrip::SectionDrag : public TimelineDrag
+{
+    SectionDrag (SectionsStrip& s, SectionID dragged)
+        : strip (s),
+          section (dragged)
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        if (const auto shown = getSongSection (strip.context, section))
+        {
+            target = findTarget (*shown, e);
+            strip.dragChanged();
+        }
+
+        return true;
+    }
+
+    void finish (const juce::MouseEvent& e) override
+    {
+        if (const auto shown = getSongSection (strip.context, section); shown.has_value() && target.has_value())
+            put (*shown, *target, e.mods);
+    }
+
+    // Sideways, while the section is there: once it is gone, nothing scrolls, and where it would go stays as it was.
+    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
+    {
+        if (! getSongSection (strip.context, section).has_value())
+            return std::nullopt;
+
+        return TimelineEditor::ScrollDirections::sideways;
+    }
+
+    virtual BeatPosition findTarget (const SongSection&, const juce::MouseEvent&) const = 0;
+    virtual void put (const SongSection&, BeatPosition, const juce::ModifierKeys&) = 0;
+
+    SectionsStrip& strip;
+    const SectionID section;
+    std::optional<BeatPosition> target; // where it would go
+};
+
+// The section with everything in it, to the boundary nearest the pointer; with Ctrl, a copy goes there, and with Ctrl and
+// Shift, a copy as aliases, which is selected.
+struct SectionsStrip::MoveSection : public SectionDrag
+{
+    using SectionDrag::SectionDrag;
+
+    BeatPosition findTarget (const SongSection& shown, const juce::MouseEvent& e) const override
+    {
+        return strip.findNearestBoundary (shown, e.position.x);
+    }
+
+    void put (const SongSection& shown, BeatPosition to, const juce::ModifierKeys& mods) override
+    {
+        const auto copy = mods.isCommandDown();
+        const auto alias = copy && mods.isShiftDown();
+
+        if (copy)
+        {
+            if (const auto copied = copySection (strip.context, shown.id, to, alias); copied.isValid())
+                strip.selection.selectOnly (copied);
+        }
+        else if (! isNear (to, shown.range.getStart()) && ! isNear (to, shown.range.getEnd()))
+        {
+            moveSection (strip.context, shown.id, to);
+        }
+    }
+};
+
+// Its right edge, on the grid unless Alt is held, at least a beat from its start; what comes after it moves along, unless
+// Shift is held as the mouse goes up.
+struct SectionsStrip::ResizeSection : public SectionDrag
+{
+    using SectionDrag::SectionDrag;
+
+    BeatPosition findTarget (const SongSection& shown, const juce::MouseEvent& e) const override
+    {
+        return std::max (shown.range.getStart() + BeatDuration::fromBeats (1.0),
+                         strip.editor.snap (strip.editor.getView().xToBeat (e.position.x), e.mods));
+    }
+
+    void put (const SongSection& shown, BeatPosition to, const juce::ModifierKeys& mods) override
+    {
+        if (! isNear (to, shown.range.getEnd()))
+            resizeSection (strip.context, shown.id, to - shown.range.getStart(), ! mods.isShiftDown());
+    }
+};
+
+//==============================================================================
 SectionsStrip::SectionsStrip (TimelineEditor& e)
     : editor (e),
       context (e.getContext()),
@@ -62,7 +154,7 @@ void SectionsStrip::showProject()
     // The other project's sections can have the same IDs.
     renaming = {};
     nameLabel.hideEditor (true);
-    drag.reset();
+    gesture = nullptr;
     selectedShown = selection.getSections();
     sectionsChanged();
 }
@@ -219,11 +311,12 @@ void SectionsStrip::paint (juce::Graphics& g)
     if (const auto target = getDragTarget())
     {
         const auto x = editor.getView().beatToColumn (*target);
+        const auto* dragged = getDrag();
 
         const auto section =
-            std::find_if (sections.begin(), sections.end(), [this] (const SongSection& s) { return s.id == drag->section; });
+            std::find_if (sections.begin(), sections.end(), [dragged] (const SongSection& s) { return s.id == dragged->section; });
 
-        if (section != sections.end() && drag->kind == Drag::Kind::resize)
+        if (section != sections.end() && dynamic_cast<const ResizeSection*> (dragged) != nullptr)
         {
             const auto end = getBlockArea (*section).getRight();
             g.setColour (p.accent.withAlpha (0.25f));
@@ -262,7 +355,7 @@ void SectionsStrip::mouseDown (const juce::MouseEvent& e)
     const juce::ScopeGuard readAfter { [this] { readOwnEdit(); } }; // what its edit or selection changed, shown at once
 
     nameLabel.hideEditor (false); // keeps a name being typed
-    drag.reset();
+    gesture = nullptr;
     const auto section = getSectionAt (e.getPosition());
 
     if (e.mods.isPopupMenu())
@@ -290,48 +383,42 @@ void SectionsStrip::mouseDown (const juce::MouseEvent& e)
     if (! e.mods.isCommandDown())
         selection.selectOnly (section->id);
 
-    drag = Drag { Drag::Kind::pending, section->id, isOnRightEdge (*section, e.getPosition()), {}, std::move (selectionAtPress) };
+    gesture = std::make_unique<TimelineGesture>();
+    gesture->selectionAtPress = std::move (selectionAtPress);
+    pressed = section->id;
+
+    if (isOnRightEdge (*section, e.getPosition()))
+        gesture->propose (std::make_unique<ResizeSection> (*this, section->id));
+    else
+        gesture->propose (std::make_unique<MoveSection> (*this, section->id));
+
     beginDragAutoRepeat (TimelineEditor::autoRepeatInterval); // the time line goes on scrolling while the mouse rests past an edge
+}
+
+const SectionsStrip::SectionDrag* SectionsStrip::getDrag() const
+{
+    return gesture != nullptr && ! gesture->isPending() ? dynamic_cast<const SectionDrag*> (gesture->getDrag()) : nullptr;
 }
 
 void SectionsStrip::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! drag.has_value())
-        return;
-
-    if (drag->kind == Drag::Kind::pending)
-    {
-        if (e.getDistanceFromDragStart() < dragThreshold)
-            return;
-
-        drag->kind = drag->onEdge ? Drag::Kind::resize : Drag::Kind::move;
-    }
-
-    const auto section = getSongSection (context, drag->section);
-
-    if (! section.has_value())
+    if (gesture == nullptr || ! gesture->startIfFarEnough (e))
         return;
 
     // Past an edge of what shows of it (its window, a pixel narrower), the time line scrolls along.
-    editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), TimelineEditor::ScrollDirections::sideways);
+    if (const auto directions = gesture->getAutoScrollDirections())
+        editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions);
 
-    if (drag->kind == Drag::Kind::resize)
-        drag->target = std::max (section->range.getStart() + BeatDuration::fromBeats (1.0),
-                                 editor.snap (editor.getView().xToBeat (e.position.x), e.mods));
-    else
-        drag->target = findNearestBoundary (*section, e.position.x);
-
-    dragChanged();
+    gesture->move (e);
 }
 
 bool SectionsStrip::cancelDrag()
 {
-    if (! drag.has_value())
+    if (gesture == nullptr)
         return false;
 
-    const auto cancelled = std::move (*drag);
-    drag.reset();
-    cancelled.selectionAtPress.putBack (context);
+    const auto cancelled = std::move (gesture);
+    cancelled->cancel (context); // what was selected as the mouse went down
     dragChanged();
     readOwnEdit();
     return true;
@@ -341,56 +428,25 @@ void SectionsStrip::mouseUp (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { readOwnEdit(); } }; // what its edit or selection changed, shown at once
 
-    if (! drag.has_value())
+    if (gesture == nullptr)
         return;
 
-    const auto finished = *drag;
-    drag.reset();
+    const auto finished = std::move (gesture);
     dragChanged();
 
-    const auto section = getSongSection (context, finished.section);
-
-    if (! section.has_value())
-        return;
-
-    if (finished.kind == Drag::Kind::pending)
+    if (! finished->isPending())
     {
-        // A Ctrl-click adds the section to the selection, or takes it out.
-        if (e.mods.isCommandDown())
-        {
-            if (selection.isSelected (section->id))
-                selection.remove (section->id);
-            else
-                selection.add (section->id);
-        }
-
+        finished->finish (e);
         return;
     }
 
-    if (! finished.target.has_value())
-        return;
-
-    const auto target = *finished.target;
-
-    if (finished.kind == Drag::Kind::resize)
+    // A Ctrl-click adds the section to the selection, or takes it out.
+    if (getSongSection (context, pressed).has_value() && e.mods.isCommandDown())
     {
-        if (! isNear (target, section->range.getEnd()))
-            resizeSection (context, section->id, target - section->range.getStart(), ! e.mods.isShiftDown());
-
-        return;
-    }
-
-    const auto copy = e.mods.isCommandDown();
-    const auto alias = copy && e.mods.isShiftDown();
-
-    if (copy)
-    {
-        if (const auto copied = copySection (context, section->id, target, alias); copied.isValid())
-            selection.selectOnly (copied);
-    }
-    else if (! isNear (target, section->range.getStart()) && ! isNear (target, section->range.getEnd()))
-    {
-        moveSection (context, section->id, target);
+        if (selection.isSelected (pressed))
+            selection.remove (pressed);
+        else
+            selection.add (pressed);
     }
 }
 
@@ -548,8 +604,8 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
 
 std::optional<BeatPosition> SectionsStrip::getDragTarget() const
 {
-    if (drag.has_value() && drag->kind != Drag::Kind::pending)
-        return drag->target;
+    if (const auto* dragged = getDrag())
+        return dragged->target;
 
     return std::nullopt;
 }

@@ -11,6 +11,7 @@
 #include "ui/timeline/TimelineEditor.h"
 #include "ui/timeline/TimelineGesture.h"
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -70,32 +71,23 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
 
 private:
-    // What the mouse is doing, from the moment it goes down until it goes up.
-    struct Drag
-    {
-        enum class Kind
-        {
-            pending, // not dragging yet
-            move,    // the section, to a boundary; with Ctrl, a copy
-            resize   // its right edge
-        };
-
-        Kind kind = Kind::pending;
-        SectionID section;
-        bool onEdge = false;
-        std::optional<BeatPosition> target; // move: the boundary it would go to; resize: the new end
-        SelectionAtPress selectionAtPress;  // which Escape puts back
-    };
+    // What the mouse does from the moment it goes down on a section until it goes up (TimelineGesture.h): a click, or a drag of
+    // the section or of its right edge, which shows where it would go and changes the song as the mouse goes up.
+    struct SectionDrag; // what they share
+    struct MoveSection; // to a boundary; with Ctrl, a copy
+    struct ResizeSection;
 
     TimelineEditor& editor;
     ProjectContext& context;
     SongSelection& selection;
     SongRange& range;
-    std::optional<Drag> drag;
-    std::vector<SongSection> sections;    // getSections()
-    std::vector<SectionID> selectedShown; // isSelectedAsShown()
-    int sectionsReadAt = -1;              // the song's version the sections were read at
-    juce::Label nameLabel;                // shown over a section while it is renamed
+    std::unique_ptr<TimelineGesture> gesture; // the press, which Escape takes back
+    SectionID pressed;                        // the section it went down on
+    const SectionDrag* getDrag() const;       // once the mouse has moved far enough
+    std::vector<SongSection> sections;        // getSections()
+    std::vector<SectionID> selectedShown;     // isSelectedAsShown()
+    int sectionsReadAt = -1;                  // the song's version the sections were read at
+    juce::Label nameLabel;                    // shown over a section while it is renamed
     SectionID renaming;
 
     juce::Rectangle<int> getBlockArea (const SongSection&) const; // where the section's block is drawn

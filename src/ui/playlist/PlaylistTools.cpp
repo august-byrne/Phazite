@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The playlist's tools: what the mouse does in the lanes (ui/timeline/SmartTool.h), and the edits of the selected clips
 // that the time line's commands make.
-#include "PlaylistParts.h"
+#include "PlaylistDrags.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/transport/RecordingModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
-#include <map>
+#include <algorithm>
 
 namespace phazite::ui
 {
@@ -172,49 +172,6 @@ ClipID Playlist::placeClip (int row, BeatPosition beat, bool snapStart)
     return phazite::placeClip (context, rows[(size_t) row].track.id, snapStart ? snapDown (beat, {}) : beat, lastClip);
 }
 
-void Playlist::muteOrDeleteClipAt (juce::Point<int> position, bool deleteIt)
-{
-    const auto* hit = getClipAt (position);
-
-    if (hit == nullptr || gesture == nullptr)
-        return;
-
-    // Each clip once per drag, however long the mouse stays on it.
-    const auto clip = hit->id;
-
-    if (! gesture->doOnce (clip))
-        return;
-
-    if (deleteIt)
-        deleteClips (context, { clip }, false);
-    else
-        toggleClipsMuted (context, { clip });
-}
-
-void Playlist::selectClipsIn (juce::Rectangle<int> area, bool addToSelection)
-{
-    range.clear();
-    readRange(); // shown at once
-    selection.clear();
-
-    if (addToSelection && gesture != nullptr)
-    {
-        for (const auto track : gesture->tracksBefore)
-            selection.add (track);
-
-        for (const auto clip : gesture->clipsBefore)
-            selection.add (clip);
-
-        for (const auto section : gesture->sectionsBefore)
-            selection.add (section);
-    }
-
-    // Every clip there, those scrolled out of view too.
-    for (const auto& clip : shownClips)
-        if (getClipBounds (clip).intersects (area))
-            selection.add (clip.id);
-}
-
 //==============================================================================
 bool Playlist::canNudgeSelection() const
 {
@@ -323,14 +280,22 @@ void Playlist::lanesMouseDown (const juce::MouseEvent& e)
     if (! context.hasProject())
         return;
 
+    pressLanes (e);
+
+    // A press that is a click until the mouse moves far enough: what a drag from it does.
+    if (gesture != nullptr && gesture->isPending())
+        gesture->propose (gesture->makeCandidate (*this));
+}
+
+void Playlist::pressLanes (const juce::MouseEvent& e)
+{
     // The middle button moves the view, as a page by hand, as it does in the piano roll; it never edits.
     if (e.mods.isMiddleButtonDown())
     {
         gesture = std::make_unique<Gesture>();
-        gesture->kind = Gesture::Kind::pan;
         gesture->startPosition = e.getPosition();
-        gesture->panViewStart = getView().start;
         gesture->startScrollY = scrollY;
+        gesture->begin (std::make_unique<Gesture::PanView> (*this));
         return;
     }
 
@@ -357,8 +322,8 @@ void Playlist::lanesMouseDown (const juce::MouseEvent& e)
         if (getCommands().getKeymap().rightClickDeletes && ! e.mods.isShiftDown())
         {
             gesture->beginStep (context, "Delete Clips");
-            gesture->kind = Gesture::Kind::erase;
-            muteOrDeleteClipAt (e.getPosition(), true);
+            gesture->begin (std::make_unique<Gesture::MuteOrDeleteClips> (*this, true));
+            gesture->move (e);
         }
         else
         {
@@ -420,19 +385,11 @@ void Playlist::lanesMouseDown (const juce::MouseEvent& e)
 
             selection.selectOnly (placed);
 
+            // With Draw, a drag that follows moves the new clip; with Paint, it places more.
             if (currentTool == Tool::draw)
-            {
-                // A drag that follows moves the new clip.
-                gesture->kind = Gesture::Kind::move;
-                gesture->clip = placed;
-                gesture->anchorStart = placedClip->range.getStart();
-                gesture->moving.push_back ({ placed, placedClip->range.getStart(), gesture->startRow });
-            }
+                gesture->begin (std::make_unique<Gesture::MoveClips> (*this, placed, placedClip->range.getStart()));
             else
-            {
-                gesture->kind = Gesture::Kind::paint;
-                gesture->nextPaintStart = placedClip->range.getEnd();
-            }
+                gesture->begin (std::make_unique<Gesture::PaintClips> (*this, placedClip->range.getEnd()));
 
             return;
         }
@@ -456,16 +413,14 @@ void Playlist::lanesMouseDown (const juce::MouseEvent& e)
 
             clipClicked (clip, {});
             gesture->beginStep (context, "Slip Clip");
-            gesture->kind = Gesture::Kind::slip;
-            gesture->clip = clip;
-            gesture->startOffset = getSlipOffset (context, clip);
+            gesture->begin (std::make_unique<Gesture::SlipClip> (*this, clip));
             return;
 
         case Tool::mute:
         case Tool::erase:
             gesture->beginStep (context, currentTool == Tool::mute ? "Mute Clips" : "Delete Clips");
-            gesture->kind = currentTool == Tool::mute ? Gesture::Kind::mute : Gesture::Kind::erase;
-            muteOrDeleteClipAt (e.getPosition(), currentTool == Tool::erase);
+            gesture->begin (std::make_unique<Gesture::MuteOrDeleteClips> (*this, currentTool == Tool::erase));
+            gesture->move (e);
             return;
 
         case Tool::select:
@@ -551,26 +506,8 @@ void Playlist::smartToolDown (const juce::MouseEvent& e)
 
 void Playlist::lanesMouseDrag (const juce::MouseEvent& e)
 {
-    if (gesture == nullptr || ! context.hasProject())
+    if (gesture == nullptr || ! context.hasProject() || ! gesture->startIfFarEnough (e))
         return;
-
-    if (gesture->kind == Gesture::Kind::pan)
-    {
-        // The song moves with the pointer, sideways and up and down; while it plays, following pauses, as a scroll pauses it.
-        // At the display's next frame, straight there (TimelineEditor::scrollViewTo()): what is held stays under the pointer.
-        pauseFollowing();
-        scrollViewTo (gesture->panViewStart - BeatDuration::fromBeats (e.getDistanceFromDragStartX() / getView().pixelsPerBeat), false);
-        scrollRowsTo (gesture->startScrollY - e.getDistanceFromDragStartY());
-        return;
-    }
-
-    if (gesture->kind == Gesture::Kind::pending)
-    {
-        if (! TimelineGesture::isPastDragThreshold (e))
-            return;
-
-        beginDrag (e);
-    }
 
     // Past an edge, the lanes scroll along, and the drag goes on from what is under the pointer then. Rows are
     // found where the pointer is, or at the edge it is past.
@@ -578,395 +515,8 @@ void Playlist::lanesMouseDrag (const juce::MouseEvent& e)
         if (autoScroll (e, getTimelineArea().withZeroOrigin().withTrimmedTop (pinnedHeight), *directions))
             clipsBehind = true; // until the change below reaches the playlist (frameComing())
 
-    const auto beat = getView().xToBeat (e.position.x);
-    const auto rowAtPointer = getRowAt (juce::jlimit (0, lanes->getHeight() - 1, e.y));
-    const auto clip = gesture->clip;
-
-    switch (gesture->kind)
-    {
-        case Gesture::Kind::move:
-        {
-            // The clips move by the grid's steps from where they were, so that a clip off the grid stays as far off it, and a
-            // drag to another track alone moves none in time (TimelineEditor::snapMove()); no clip moves before the start of
-            // the song.
-            auto delta = snapMove (gesture->anchorStart, beat - gesture->startBeat, e.mods);
-
-            for (const auto& moving : gesture->moving)
-                delta = std::max (delta, BeatPosition() - moving.start);
-
-            // Up or down by whole rows, as long as every clip lands on a track that can hold it: not a folder, a return or the
-            // master's row, and of its kind (audio and notes don't share a track: model/arrangement/PlaylistModel.h,
-            // canPlaceClips()). Where they can't go, they stay on the rows they can, and the hint bar says why.
-            gesture->refusal.clear();
-
-            if (const auto row = rowAtPointer; row >= 0 && gesture->startRow >= 0)
-            {
-                const auto offset = row - gesture->startRow;
-                std::map<int, std::vector<ClipID>> byTarget;
-                std::vector<ClipID> leaving;
-                auto fits = true;
-
-                // What leaves the tracks it is on: the clips moved, or a copy drag's copies once made; not the originals a copy
-                // drag holds until then, which stay where they are (a copy of audio went beside notes, 2026-11-14).
-                const auto originalsStay = gesture->copies && ! gesture->copying;
-
-                for (const auto& moving : gesture->moving)
-                {
-                    if (! originalsStay)
-                        leaving.push_back (moving.clip);
-
-                    const auto target = moving.row + offset;
-                    fits = fits && juce::isPositiveAndBelow (target, (int) rows.size());
-                    byTarget[target].push_back (moving.clip);
-                }
-
-                for (const auto& [target, clips] : byTarget)
-                {
-                    if (! fits)
-                        break;
-
-                    gesture->refusal = whyClipsCantGo (context, rows[(size_t) target].track.id, clips, leaving);
-                    fits = gesture->refusal.isEmpty();
-                }
-
-                if (fits)
-                    gesture->rowOffset = offset;
-            }
-
-            // Copies are made as the drag first takes them somewhere: until then, nothing changes. Back where they began, they go
-            // again, rather than lying on their originals, playing twice, until the mouse goes up (known bug 21 until
-            // 2026-11-14).
-            if (gesture->copies && gesture->copying && delta == BeatDuration() && gesture->rowOffset == 0)
-            {
-                removeCopies();
-                gesture->moved = {};
-                break;
-            }
-
-            if (gesture->copies && ! gesture->copying)
-            {
-                if (delta == BeatDuration() && gesture->rowOffset == 0)
-                    break;
-
-                copyMovingClips();
-            }
-
-            for (const auto& moving : gesture->moving)
-                if (const auto row = moving.row + gesture->rowOffset; juce::isPositiveAndBelow (row, (int) rows.size()))
-                    moveClip (context, moving.clip, moving.start + delta, rows[(size_t) row].track.id);
-
-            gesture->moved = delta;
-            break;
-        }
-
-        case Gesture::Kind::trimStart:
-            trimClipStart (context, clip, snap (beat, e.mods));
-            break;
-
-        case Gesture::Kind::trimEnd:
-            trimClipEnd (context, clip, snap (beat, e.mods));
-            break;
-
-        case Gesture::Kind::fadeIn:
-        case Gesture::Kind::fadeOut:
-            fadeClipTo (context, clip, gesture->kind == Gesture::Kind::fadeIn, beat);
-            break;
-
-        case Gesture::Kind::selectRange:
-        {
-            // From where the drag started to the pointer, across the rows between them.
-            const auto lastRow = (int) rows.size() - 1;
-            const auto from = snap (gesture->startBeat, e.mods), to = snap (beat, e.mods);
-            const auto row = rowAtPointer >= 0 ? rowAtPointer : lastRow; // below the last row: up to it
-
-            if (lastRow >= 0 && from != to)
-                selectRange (from, to, gesture->startRow >= 0 ? gesture->startRow : lastRow, row);
-
-            break;
-        }
-
-        case Gesture::Kind::crossfade:
-            setCrossfade (context, *gesture->crossfade, beat);
-            break;
-
-        case Gesture::Kind::slip:
-            // What is inside follows the mouse; the clip stays where it is.
-            slipClip (context, clip, gesture->startOffset, snap (gesture->startBeat, e.mods), snap (beat, e.mods));
-            break;
-
-        case Gesture::Kind::paint:
-            // Another copy each time the mouse passes the end of the last one.
-            while (beat >= gesture->nextPaintStart)
-            {
-                const auto placed = getClip (context, placeClip (gesture->startRow, gesture->nextPaintStart, false));
-
-                if (! placed.has_value())
-                    break;
-
-                selection.add (placed->id);
-                gesture->nextPaintStart = placed->range.getEnd();
-            }
-
-            break;
-
-        case Gesture::Kind::mute:
-        case Gesture::Kind::erase:
-            muteOrDeleteClipAt (e.getPosition(), gesture->kind == Gesture::Kind::erase);
-            break;
-
-        case Gesture::Kind::select:
-            rubberBand = juce::Rectangle<int> (getGestureStart(), e.getPosition());
-            selectClipsIn (rubberBand, e.mods.isCommandDown());
-            lanes->repaint();
-            break;
-
-        case Gesture::Kind::zoom:
-            rubberBand = juce::Rectangle<int> (getGestureStart(), e.getPosition()).withY (0).withHeight (lanes->getHeight());
-            lanes->repaint();
-            break;
-
-        case Gesture::Kind::pan:
-        case Gesture::Kind::pending:
-        default:
-            break;
-    }
-
-    setDragReadout (describeDrag());
-}
-
-juce::String Playlist::describeDrag() const
-{
-    // Where the clip under the pointer is now: its start, and its track while clips move between tracks; or the edge trimmed,
-    // with the clip's length.
-    const auto clip = gesture != nullptr ? getClip (context, gesture->clip) : std::nullopt;
-
-    if (! clip.has_value())
-        return {};
-
-    const auto start = clip->range.getStart(), end = clip->range.getEnd();
-
-    switch (gesture->kind)
-    {
-        case Gesture::Kind::move:
-        {
-            const auto track = getTrackRow (context, clip->track);
-            return "Starts at " + describePlace (start) + (track.has_value() && gesture->rowOffset != 0 ? " on " + track->name : "")
-                   + (gesture->refusal.isNotEmpty() ? " (" + gesture->refusal + ")" : "");
-        }
-
-        case Gesture::Kind::trimStart:
-            return "Starts at " + describeSpan (start, end);
-
-        case Gesture::Kind::trimEnd:
-            return "Ends at " + describePlace (end) + ", " + describeLength (start, end);
-
-        case Gesture::Kind::pending:
-        case Gesture::Kind::fadeIn:
-        case Gesture::Kind::fadeOut:
-        case Gesture::Kind::selectRange:
-        case Gesture::Kind::crossfade:
-        case Gesture::Kind::slip:
-        case Gesture::Kind::paint:
-        case Gesture::Kind::mute:
-        case Gesture::Kind::erase:
-        case Gesture::Kind::select:
-        case Gesture::Kind::zoom:
-        case Gesture::Kind::pan:
-        default:
-            return {};
-    }
-}
-
-void Playlist::beginDrag (const juce::MouseEvent& e)
-{
-    const auto clip = gesture->clip;
-    const auto waitedForClick = gesture->clickOnMouseUp;
-    gesture->clickOnMouseUp = false;
-
-    if (getTool() == Tool::select)
-    {
-        gesture->kind = Gesture::Kind::select;
-
-        if (e.mods.isCommandDown())
-        {
-            gesture->tracksBefore = selection.getTracks();
-            gesture->clipsBefore = selection.getClips();
-            gesture->sectionsBefore = selection.getSections();
-        }
-
-        return;
-    }
-
-    if (getTool() == Tool::zoom)
-    {
-        gesture->kind = Gesture::Kind::zoom;
-        return;
-    }
-
-    if (gesture->crossfade.has_value())
-    {
-        gesture->kind = Gesture::Kind::crossfade;
-        gesture->beginStep (context, "Crossfade");
-        return;
-    }
-
-    if (! clip.isValid() || ! gesture->zone.has_value() || *gesture->zone == ClipZone::selectRange)
-    {
-        // The range is the selection now. (Nothing else stays selected, so Delete can't take a whole track
-        // when a range was meant.)
-        gesture->kind = Gesture::Kind::selectRange;
-        selection.clear();
-        return;
-    }
-
-    switch (*gesture->zone)
-    {
-        case ClipZone::trimStart:
-            gesture->kind = Gesture::Kind::trimStart;
-            gesture->beginStep (context, "Trim Clip Start");
-            return;
-
-        case ClipZone::trimEnd:
-            gesture->kind = Gesture::Kind::trimEnd;
-            gesture->beginStep (context, "Trim Clip End");
-            return;
-
-        case ClipZone::fadeIn:
-            gesture->kind = Gesture::Kind::fadeIn;
-            gesture->beginStep (context, "Fade In");
-            return;
-
-        case ClipZone::fadeOut:
-            gesture->kind = Gesture::Kind::fadeOut;
-            gesture->beginStep (context, "Fade Out");
-            return;
-
-        case ClipZone::move:
-        case ClipZone::selectRange:
-        default:
-            break;
-    }
-
-    // Moving: the clip under the mouse goes with the rest of the selection. With Ctrl, copies of them
-    // move instead, and with Ctrl and Shift, aliases (copies that stay linked to their originals): made once the drag moves
-    // them (copyMovingClips()), so that a Ctrl+click whose pointer slipped a few pixels leaves no copies on the clips.
-    gesture->kind = Gesture::Kind::move;
-    gesture->pressed = clip;
-    gesture->waitedForClick = waitedForClick;
-    gesture->tracksBefore = selection.getTracks();
-    gesture->clipsBefore = selection.getClips();
-    gesture->sectionsBefore = selection.getSections();
-
-    if (! selection.isSelected (clip))
-        selection.add (clip);
-
-    const auto clips = selection.getClips();
-    gesture->aliases = e.mods.isCommandDown() && e.mods.isShiftDown();
-    gesture->copies = e.mods.isCommandDown();
-    const auto many = clips.size() > 1;
-    gesture->stepIsTheDrags = ! gesture->hasStep();
-    gesture->beginStep (context, gesture->aliases  ? (many ? "Make Aliases" : "Make Alias")
-                                 : gesture->copies ? (many ? "Copy Clips" : "Copy Clip")
-                                                   : (many ? "Move Clips" : "Move Clip"));
-    setMovingClips (clips);
-}
-
-void Playlist::setMovingClips (const std::vector<ClipID>& clips)
-{
-    const auto anchor = getClip (context, gesture->clip);
-    gesture->anchorStart = anchor.has_value() ? anchor->range.getStart() : gesture->startBeat;
-    gesture->moving.clear();
-
-    for (const auto id : clips)
-        if (const auto moving = getClip (context, id))
-            gesture->moving.push_back ({ id, moving->range.getStart(), getRowOf (moving->track), { moving->track, moving->range } });
-}
-
-void Playlist::copyMovingClips()
-{
-    // Copies of the clips where they are, which are what is selected and moves from here on.
-    std::vector<ClipID> clips;
-
-    for (const auto& moving : gesture->moving)
-        clips.push_back (moving.clip);
-
-    const auto anchorIndex = (size_t) (std::find (clips.begin(), clips.end(), gesture->clip) - clips.begin());
-    gesture->clipsBeforeCopies = selection.getClips();
-    clips = copyClips (context, clips, gesture->aliases);
-    gesture->clip = anchorIndex < clips.size() ? clips[anchorIndex] : ClipID();
-    gesture->copying = true;
-
-    selection.clear();
-
-    for (const auto c : clips)
-        selection.add (c);
-
-    setMovingClips (clips);
-}
-
-void Playlist::removeCopies()
-{
-    // In the drag's step, which a drag that ends where it began takes back whole; the originals move again from here on.
-    std::vector<ClipID> copies;
-
-    for (const auto& moving : gesture->moving)
-        copies.push_back (moving.clip);
-
-    deleteClips (context, copies, false);
-    gesture->copying = false;
-    gesture->clip = gesture->pressed;
-    selection.clear();
-
-    for (const auto clip : gesture->clipsBeforeCopies)
-        selection.add (clip);
-
-    setMovingClips (gesture->clipsBeforeCopies);
-}
-
-void Playlist::endMoveThatWentNowhere (const juce::ModifierKeys& mods)
-{
-    // The clips are where they began: a step the drag began is taken back, leaving nothing to undo or redo, and copies made
-    // on the way go, which would lie on their originals and play twice.
-    if (gesture->stepIsTheDrags)
-    {
-        gesture->rollBack();
-    }
-    else if (gesture->copying)
-    {
-        std::vector<ClipID> copies;
-
-        for (const auto& moving : gesture->moving)
-            copies.push_back (moving.clip);
-
-        deleteClips (context, copies, false);
-    }
-
-    if (gesture->copying)
-    {
-        selection.clear();
-
-        for (const auto clip : gesture->clipsBeforeCopies)
-            selection.add (clip);
-    }
-
-    // A Ctrl+click or a Shift+click whose pointer slipped still toggles the clip, as its click would. A plain press on a
-    // selected clip that became a drag leaves the selection as it was: a drag by less than half a grid step moves nothing,
-    // and isn't a click that selects the clip alone.
-    if (gesture->waitedForClick && (mods.isCommandDown() || mods.isShiftDown()) && getClip (context, gesture->pressed).has_value())
-    {
-        selection.clear();
-
-        for (const auto track : gesture->tracksBefore)
-            selection.add (track);
-
-        for (const auto clip : gesture->clipsBefore)
-            selection.add (clip);
-
-        for (const auto section : gesture->sectionsBefore)
-            selection.add (section);
-
-        clipClicked (gesture->pressed, mods);
-    }
+    gesture->move (e);
+    setDragReadout (gesture->describe());
 }
 
 bool Playlist::cancelDrag()
@@ -983,18 +533,7 @@ bool Playlist::cancelDrag()
     if (gesture == nullptr)
         return false;
 
-    gesture->rollBack();
-
-    if (gesture->kind == Gesture::Kind::pan)
-    {
-        setViewStart (gesture->panViewStart);
-        setScrollY (gesture->startScrollY);
-    }
-    else
-    {
-        gesture->selectionAtPress.putBack (context);
-    }
-
+    gesture->cancel (context); // a pan, the view as it was too
     gesture = nullptr;
     setDragReadout ({});
     rubberBand = {};
@@ -1002,17 +541,12 @@ bool Playlist::cancelDrag()
     return true;
 }
 
-juce::Point<int> Playlist::getGestureStart() const
-{
-    return gesture->getStart (getView(), scrollY, pinnedHeight); // the pinned band doesn't scroll up and down
-}
-
 void Playlist::lanesMouseUp (const juce::MouseEvent& e)
 {
     if (gesture == nullptr)
         return;
 
-    if (gesture->kind == Gesture::Kind::pending)
+    if (gesture->isPending())
     {
         // A click, not a drag.
         if (getTool() == Tool::zoom)
@@ -1030,26 +564,9 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
             selection.clear();
         }
     }
-    else if (gesture->kind == Gesture::Kind::zoom && rubberBand.getWidth() > TimelineGesture::dragThreshold)
+    else
     {
-        // Zoom to the dragged time.
-        zoomTo ({ getView().xToBeat (rubberBand.getX()), getView().xToBeat (rubberBand.getRight()) });
-    }
-    else if (gesture->kind == Gesture::Kind::move && gesture->moved == BeatDuration() && gesture->rowOffset == 0)
-    {
-        endMoveThatWentNowhere (e.mods);
-    }
-    else if (gesture->kind == Gesture::Kind::move && gesture->rowOffset == 0)
-    {
-        // Clips moved or copied along their tracks take the automation under them, once, in the drag's undo step; clips
-        // moved to other tracks leave it, as their devices are others.
-        std::vector<ClipPlace> places;
-
-        for (const auto& moving : gesture->moving)
-            places.push_back (moving.place);
-
-        moveAutomationWithClips (context, places, gesture->moved, gesture->copying);
-        readLanesPoints(); // its own edit, shown at once
+        gesture->finish (e);
     }
 
     gesture = nullptr;

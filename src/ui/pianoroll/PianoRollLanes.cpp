@@ -17,6 +17,121 @@ namespace
 } // namespace
 
 //==============================================================================
+// The velocity lane's drags, each from the press, one undo step ("Change Velocity"). Across the lane: the velocities of the
+// notes under the mouse follow it, of the selected ones if any are there.
+struct PianoRoll::VelocityLane::DrawVelocities : public TimelineDrag
+{
+    explicit DrawVelocities (VelocityLane& l)
+        : lane (l)
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        const auto velocity = lane.velocityAt (e.position.y);
+        setNoteVelocities (lane.roll.context, lane.getNotesAt (e.position.x), velocity);
+        lane.roll.setNextNote (lane.roll.lastLength, velocity); // new notes get the velocity set last
+        lane.repaint();
+        return true;
+    }
+
+    VelocityLane& lane;
+};
+
+// From a selected note's bar: every selected note's velocity moves by as much as the pointer, as Logic Pro's Velocity tool
+// moves them, as far as every one can go, so that their differences stay; notes with the same velocity change together.
+struct PianoRoll::VelocityLane::ShiftVelocities : public TimelineDrag
+{
+    ShiftVelocities (VelocityLane& l, float pressedAtY)
+        : lane (l),
+          before (l.roll.getAllNotes()),
+          pressY (pressedAtY)
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        const auto selected = lane.roll.getSelectedNoteRefs();
+        auto change = lane.velocityAt (e.position.y) - lane.velocityAt (pressY);
+        std::map<int, std::vector<NoteRef>> byVelocity;
+
+        for (const auto& note : before)
+        {
+            if (selected.contains (note.getRef()))
+            {
+                change = juce::jlimit (1 - note.velocity, 127 - note.velocity, change);
+                byVelocity[note.velocity].push_back (note.getRef());
+            }
+        }
+
+        for (const auto& [velocity, notes] : byVelocity)
+            setNoteVelocities (lane.roll.context, notes, velocity + change);
+
+        lane.repaint();
+        return true;
+    }
+
+    VelocityLane& lane;
+    const std::vector<NoteData> before; // the notes as they were when it began
+    const float pressY;
+};
+
+// The right button: a straight ramp from where it went down to the pointer, as in FL Studio: the velocities of the notes
+// between (of the selected ones, if any is selected). The others are as they were when it began.
+struct PianoRoll::VelocityLane::RampVelocities : public TimelineDrag
+{
+    RampVelocities (VelocityLane& l, juce::Point<float> pressedAt)
+        : lane (l),
+          before (l.roll.getAllNotes()),
+          rampStart (pressedAt),
+          rampEnd (pressedAt)
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        rampEnd = e.position;
+        const auto& timeline = lane.roll.getView();
+        const auto selected = lane.roll.getSelectedNoteRefs();
+        const auto left = std::min (rampStart.x, rampEnd.x) - (float) velocityHitDistance;
+        const auto right = std::max (rampStart.x, rampEnd.x) + (float) velocityHitDistance;
+        const auto width = rampEnd.x - rampStart.x;
+        std::unordered_map<NoteRef, int> now;
+
+        for (const auto& note : lane.roll.getAllNotes())
+            now[note.getRef()] = note.velocity;
+
+        std::map<int, std::vector<NoteRef>> byVelocity;
+
+        for (const auto& note : before)
+        {
+            const auto x = (float) timeline.beatToX (note.start);
+            auto velocity = note.velocity;
+
+            if (x >= left && x <= right && (selected.empty() || selected.contains (note.getRef())))
+            {
+                const auto along = std::abs (width) < 1.0f ? 1.0f : juce::jlimit (0.0f, 1.0f, (x - rampStart.x) / width);
+                velocity = lane.velocityAt (rampStart.y + (rampEnd.y - rampStart.y) * along);
+            }
+
+            if (const auto found = now.find (note.getRef()); found != now.end() && found->second != velocity)
+                byVelocity[velocity].push_back (note.getRef());
+        }
+
+        for (const auto& [velocity, notes] : byVelocity)
+            setNoteVelocities (lane.roll.context, notes, velocity);
+
+        lane.repaint();
+        return true;
+    }
+
+    VelocityLane& lane;
+    const std::vector<NoteData> before; // the notes as they were when it began
+    const juce::Point<float> rampStart;
+    juce::Point<float> rampEnd; // the pointer: the lane draws the line between
+};
+
+//==============================================================================
 PianoRoll::Keys::Keys (PianoRoll& r)
     : roll (r)
 {
@@ -298,10 +413,10 @@ void PianoRoll::VelocityLane::paint (juce::Graphics& g)
     }
 
     // The ramp being drawn.
-    if (drag == Drag::ramp)
+    if (const auto* ramp = gesture != nullptr ? dynamic_cast<const RampVelocities*> (gesture->getDrag()) : nullptr)
     {
         g.setColour (p.accent);
-        g.drawLine ({ rampStart, rampEnd }, VelocityTint::stem);
+        g.drawLine ({ ramp->rampStart, ramp->rampEnd }, VelocityTint::stem);
     }
 }
 
@@ -325,75 +440,6 @@ std::vector<NoteRef> PianoRoll::VelocityLane::getNotesAt (float x) const
     return selectedAtMouse.empty() ? atMouse : selectedAtMouse;
 }
 
-void PianoRoll::VelocityLane::setVelocitiesAt (const juce::MouseEvent& e)
-{
-    const auto velocity = velocityAt (e.position.y);
-    setNoteVelocities (roll.context, getNotesAt (e.position.x), velocity);
-    roll.setNextNote (roll.lastLength, velocity); // new notes get the velocity set last
-    repaint();
-}
-
-void PianoRoll::VelocityLane::shiftVelocities (const juce::MouseEvent& e)
-{
-    // By as much as the pointer moved, as far as every selected note can go, so that their differences stay; notes with the
-    // same velocity change together.
-    const auto selected = roll.getSelectedNoteRefs();
-    auto change = velocityAt (e.position.y) - velocityAt (pressY);
-    std::map<int, std::vector<NoteRef>> byVelocity;
-
-    for (const auto& note : before)
-    {
-        if (selected.contains (note.getRef()))
-        {
-            change = juce::jlimit (1 - note.velocity, 127 - note.velocity, change);
-            byVelocity[note.velocity].push_back (note.getRef());
-        }
-    }
-
-    for (const auto& [velocity, notes] : byVelocity)
-        setNoteVelocities (roll.context, notes, velocity + change);
-
-    repaint();
-}
-
-void PianoRoll::VelocityLane::drawRamp (const juce::MouseEvent& e)
-{
-    // From where the right button went down to the pointer, on a straight line: the velocities of the notes between (of the
-    // selected ones, if any is selected). The others are as they were when the drag began.
-    rampEnd = e.position;
-    const auto& timeline = roll.getView();
-    const auto selected = roll.getSelectedNoteRefs();
-    const auto left = std::min (rampStart.x, rampEnd.x) - (float) velocityHitDistance;
-    const auto right = std::max (rampStart.x, rampEnd.x) + (float) velocityHitDistance;
-    const auto width = rampEnd.x - rampStart.x;
-    std::unordered_map<NoteRef, int> now;
-
-    for (const auto& note : roll.getAllNotes())
-        now[note.getRef()] = note.velocity;
-
-    std::map<int, std::vector<NoteRef>> byVelocity;
-
-    for (const auto& note : before)
-    {
-        const auto x = (float) timeline.beatToX (note.start);
-        auto velocity = note.velocity;
-
-        if (x >= left && x <= right && (selected.empty() || selected.contains (note.getRef())))
-        {
-            const auto along = std::abs (width) < 1.0f ? 1.0f : juce::jlimit (0.0f, 1.0f, (x - rampStart.x) / width);
-            velocity = velocityAt (rampStart.y + (rampEnd.y - rampStart.y) * along);
-        }
-
-        if (const auto found = now.find (note.getRef()); found != now.end() && found->second != velocity)
-            byVelocity[velocity].push_back (note.getRef());
-    }
-
-    for (const auto& [velocity, notes] : byVelocity)
-        setNoteVelocities (roll.context, notes, velocity);
-
-    repaint();
-}
-
 void PianoRoll::VelocityLane::mouseDown (const juce::MouseEvent& e)
 {
     endBurst();
@@ -403,16 +449,14 @@ void PianoRoll::VelocityLane::mouseDown (const juce::MouseEvent& e)
 
     const auto selected = roll.getSelectedNoteRefs();
     const auto atMouse = getNotesAt (e.position.x);
-    before = roll.getAllNotes();
-    pressY = e.position.y;
-    step = std::make_unique<SongGesture> (roll.context, "Change Velocity");
+    gesture = std::make_unique<TimelineGesture>();
+    gesture->beginStep (roll.context, "Change Velocity");
 
     // The right button draws a straight ramp across the notes, as in FL Studio.
     if (e.mods.isPopupMenu())
     {
-        drag = Drag::ramp;
-        rampStart = rampEnd = e.position;
-        drawRamp (e);
+        gesture->begin (std::make_unique<RampVelocities> (*this, e.position));
+        gesture->move (e);
         return;
     }
 
@@ -420,53 +464,37 @@ void PianoRoll::VelocityLane::mouseDown (const juce::MouseEvent& e)
     // elsewhere, the velocities under the mouse follow it.
     if (std::any_of (atMouse.begin(), atMouse.end(), [&selected] (NoteRef note) { return selected.contains (note); }))
     {
-        drag = Drag::shift;
+        gesture->begin (std::make_unique<ShiftVelocities> (*this, e.position.y));
         return;
     }
 
-    drag = Drag::draw;
-    setVelocitiesAt (e);
+    gesture->begin (std::make_unique<DrawVelocities> (*this));
+    gesture->move (e);
 }
 
 void PianoRoll::VelocityLane::mouseDrag (const juce::MouseEvent& e)
 {
-    switch (drag)
-    {
-        case Drag::draw:
-            setVelocitiesAt (e);
-            break;
-        case Drag::shift:
-            shiftVelocities (e);
-            break;
-        case Drag::ramp:
-            drawRamp (e);
-            break;
-        case Drag::none:
-        default:
-            break;
-    }
+    if (gesture != nullptr && gesture->startIfFarEnough (e))
+        gesture->move (e);
 }
 
-void PianoRoll::VelocityLane::mouseUp (const juce::MouseEvent&)
+void PianoRoll::VelocityLane::mouseUp (const juce::MouseEvent& e)
 {
-    drag = Drag::none;
-    step = nullptr; // the drag's undo step is done
-    before.clear();
+    if (gesture != nullptr)
+        gesture->finish (e);
+
+    gesture = nullptr;       // the drag's undo step is done
     roll.updateLaneButton(); // which waited for the drag's end
     repaint();
 }
 
 void PianoRoll::VelocityLane::cancelDrag()
 {
-    if (drag == Drag::none)
+    if (gesture == nullptr)
         return;
 
-    if (step != nullptr)
-        step->rollBack();
-
-    step = nullptr;
-    drag = Drag::none;
-    before.clear();
+    gesture->cancel (roll.context);
+    gesture = nullptr;
     roll.updateLaneButton(); // which waited for the drag's end
     repaint();
 }
@@ -517,9 +545,7 @@ void PianoRoll::VelocityLane::mouseExit (const juce::MouseEvent&)
 void PianoRoll::VelocityLane::endDrag()
 {
     endBurst();
-    drag = Drag::none;
-    step = nullptr;
-    before.clear();
+    gesture = nullptr;
 }
 
 //==============================================================================

@@ -359,9 +359,9 @@ plays the earlier render at once.
 ## In the code
 
 - `src/ui/pianoroll/PianoRoll.h`, with its parts in `PianoRollParts.h`: rows (`PianoRollRows.cpp`), the note grid
-  (`PianoRollNotes.cpp`) and its tools (`PianoRollNoteTools.cpp`), the keys, the velocity lane and the transform bar
-  (`PianoRollLanes.cpp`), the controller lane and its chooser (`PianoRollControlLane.cpp`), and the transforms, menus
-  and commands (`PianoRollCommands.cpp`).
+  (`PianoRollNotes.cpp`) and its tools (`PianoRollNoteTools.cpp`, a class for each kind of drag in `PianoRollDrags.*`),
+  the keys, the velocity lane and the transform bar (`PianoRollLanes.cpp`), the controller lane and its chooser
+  (`PianoRollControlLane.cpp`), and the transforms, menus and commands (`PianoRollCommands.cpp`).
 - `src/ui/pianoroll/DrumRows.h`: which rows a drum track shows, and in what order.
 - `src/model/notes/NotesModel.h` (the notes and the controllers' values by IDs), `NoteValues.h` (notes as plain values,
   the transforms, keys and scales, chord stamps, and the controller lanes, `ControlLane`).

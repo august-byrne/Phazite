@@ -65,11 +65,8 @@ struct AudioClipEditor::Waveform : public juce::Component
     AudioClipEditor& editor;
     std::unique_ptr<ClipWaveform> drawing; // the shown clip's, made by the editor's maker (none without one)
     ClipID drawnClip;
-    Zone hovered = Zone::none, dragging = Zone::none;
-    std::unique_ptr<TimelineGesture> gesture; // from mouse down to mouse up
-    bool dragged = false;                     // past the threshold: not a click
-    double slipStartOffset = 0.0;             // the clip's offset when the drag began, for moving its part along the audio
-    FadeCurve curveAtStart;                   // the bent fade's, when the drag began
+    Zone hovered = Zone::none, dragging = Zone::none; // under the pointer, and what the mouse went down on, lit while it is down
+    std::unique_ptr<TimelineGesture> gesture;         // from mouse down to mouse up
 
     // Warping (AudioClipModel.h): the clip's markers and the hits in its audio as shown last (the hits once they are found),
     // and the time in the file of the marker or hit under the pointer, and of the one dragged.
@@ -459,7 +456,6 @@ struct AudioClipEditor::Waveform : public juce::Component
     void mouseDown (const juce::MouseEvent& e) override
     {
         hover (e.position);
-        dragged = false;
         dragging = Zone::none;
 
         if (! editor.info.has_value())
@@ -482,111 +478,213 @@ struct AudioClipEditor::Waveform : public juce::Component
         gesture = std::make_unique<TimelineGesture>();
         gesture->startPosition = e.getPosition();
         gesture->startBeat = xToBeat (e.position.x);
-        slipStartOffset = getSlipOffset (editor.context, editor.clip);
+        gesture->propose (makeDrag (dragging));
+    }
 
-        if (isBend (dragging))
-            curveAtStart = getCurve (dragging == Zone::bendIn);
+    //==============================================================================
+    // What a drag from a handle or the audio does (ui/timeline/TimelineGesture.h), each one undo step from where the mouse has
+    // moved far enough.
+    struct EditDrag : public TimelineDrag
+    {
+        EditDrag (Waveform& w, const char* stepName)
+            : waveform (w),
+              editor (w.editor),
+              name (stepName)
+        {
+        }
+
+        bool start (const juce::MouseEvent&) override
+        {
+            waveform.gesture->beginStep (editor.context, name);
+            return true;
+        }
+
+        Waveform& waveform;
+        AudioClipEditor& editor;
+        const char* const name;
+    };
+
+    // A clip's start or end, trimmed to the pointer, on the grid unless Alt is held; the hint bar says where it is, with the
+    // clip's length.
+    struct TrimEdge : public EditDrag
+    {
+        TrimEdge (Waveform& w, bool trimsStart)
+            : EditDrag (w, trimsStart ? "Trim Clip Start" : "Trim Clip End"),
+              atStart (trimsStart)
+        {
+        }
+
+        bool move (const juce::MouseEvent& e) override
+        {
+            const auto beat = editor.snap (waveform.xToBeat (e.position.x), e.mods);
+
+            if (atStart)
+                trimClipStart (editor.context, editor.clip, beat);
+            else
+                trimClipEnd (editor.context, editor.clip, beat);
+
+            return true;
+        }
+
+        juce::String describe() const override
+        {
+            const auto& shown = editor.info;
+
+            if (! shown.has_value())
+                return {};
+
+            const auto start = shown->clip.range.getStart(), end = shown->clip.range.getEnd();
+            return atStart ? "Starts at " + editor.describeSpan (start, end)
+                           : "Ends at " + editor.describePlace (end) + ", " + editor.describeLength (start, end);
+        }
+
+        const bool atStart;
+    };
+
+    // A fade, as long as the pointer is far from the clip's edge.
+    struct FadeEdge : public EditDrag
+    {
+        FadeEdge (Waveform& w, bool fadesIn)
+            : EditDrag (w, fadesIn ? "Fade In" : "Fade Out"),
+              fadeIn (fadesIn)
+        {
+        }
+
+        bool move (const juce::MouseEvent& e) override
+        {
+            fadeClipTo (editor.context, editor.clip, fadeIn, waveform.xToBeat (e.position.x));
+            return true;
+        }
+
+        const bool fadeIn;
+    };
+
+    // A fade's curve, by the handle in its middle: up bows the curve up, to full volume sooner, whichever way the fade goes;
+    // half the clip's height bends it all the way from straight.
+    struct BendFade : public EditDrag
+    {
+        BendFade (Waveform& w, bool fadesIn)
+            : EditDrag (w, fadesIn ? "Bend Fade In" : "Bend Fade Out"),
+              fadeIn (fadesIn),
+              curveAtStart (w.getCurve (fadesIn))
+        {
+        }
+
+        bool move (const juce::MouseEvent& e) override
+        {
+            const auto up =
+                ((float) waveform.gesture->startPosition.y - e.position.y) / std::max (1.0f, (float) waveform.getHeight() / 2.0f);
+            auto curve = curveAtStart;
+            curve.bend = juce::jlimit (-1.0f, 1.0f, curveAtStart.bend + up * AudioClipTint::bendPerHalfHeight);
+            setFadeCurve (editor.context, editor.clip, fadeIn, curve);
+            return true;
+        }
+
+        const bool fadeIn;
+        const FadeCurve curveAtStart; // the bent fade's, when the drag began
+    };
+
+    // The clip's part along the audio, which stays where it is on the screen (the view follows the audio): so by the pointer's
+    // distance from where it was pressed, and the audio the other way in the song.
+    struct SlipAudio : public EditDrag
+    {
+        explicit SlipAudio (Waveform& w)
+            : EditDrag (w, "Slip Clip"),
+              startOffset (getSlipOffset (w.editor.context, w.editor.clip))
+        {
+        }
+
+        bool move (const juce::MouseEvent& e) override
+        {
+            const auto& press = *waveform.gesture;
+            const auto along = BeatDuration::fromBeats ((e.position.x - (float) press.startPosition.x) / editor.getView().pixelsPerBeat);
+            slipClip (editor.context, editor.clip, startOffset, editor.snap (press.startBeat, e.mods),
+                      editor.snap (press.startBeat - along, e.mods));
+            return true;
+        }
+
+        const double startOffset; // the clip's offset when the drag began
+    };
+
+    // A warp marker, or a hit, which becomes a marker the drag moves, in its step; meanwhile the view stays as it is, the audio
+    // growing and shrinking in it.
+    struct MoveWarpMarker : public EditDrag
+    {
+        MoveWarpMarker (Waveform& w, bool fromHit)
+            : EditDrag (w, "Move Warp Marker"),
+              hit (fromHit),
+              time (w.draggedTime)
+        {
+        }
+
+        bool start (const juce::MouseEvent& e) override
+        {
+            EditDrag::start (e);
+            editor.viewHeld = true;
+
+            if (hit && ! addWarpMarker (editor.context, editor.clip, time))
+            {
+                waveform.dragging = Zone::none; // a marker is there already
+                return false;
+            }
+
+            return true;
+        }
+
+        bool move (const juce::MouseEvent& e) override
+        {
+            moveWarpMarker (editor.context, editor.clip, time, editor.snap (waveform.xToBeat (e.position.x), e.mods));
+            return true;
+        }
+
+        const bool hit;
+        const double time; // the marker's or the hit's time in the file
+    };
+
+    // What a press on a zone drags, if anything.
+    std::unique_ptr<TimelineDrag> makeDrag (Zone zone)
+    {
+        switch (zone)
+        {
+            case Zone::trimStart:
+            case Zone::trimEnd:
+                return std::make_unique<TrimEdge> (*this, zone == Zone::trimStart);
+            case Zone::fadeIn:
+            case Zone::fadeOut:
+                return std::make_unique<FadeEdge> (*this, zone == Zone::fadeIn);
+            case Zone::bendIn:
+            case Zone::bendOut:
+                return std::make_unique<BendFade> (*this, zone == Zone::bendIn);
+            case Zone::audio:
+                return std::make_unique<SlipAudio> (*this);
+            case Zone::warpMarker:
+            case Zone::hit:
+                return std::make_unique<MoveWarpMarker> (*this, zone == Zone::hit);
+            case Zone::warpStrip: // a double-click adds a marker; a drag there drags nothing, and opens no undo step
+            case Zone::none:
+            default:
+                return nullptr;
+        }
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (gesture == nullptr || dragging == Zone::none)
+        if (gesture == nullptr || dragging == Zone::none || ! gesture->startIfFarEnough (e))
             return;
 
-        if (! dragged)
-        {
-            if (! TimelineGesture::isPastDragThreshold (e))
-                return;
-
-            dragged = true;
-            const auto warps = dragging == Zone::warpMarker || dragging == Zone::hit;
-            gesture->beginStep (editor.context, dragging == Zone::trimStart ? "Trim Clip Start"
-                                                : dragging == Zone::trimEnd ? "Trim Clip End"
-                                                : dragging == Zone::fadeIn  ? "Fade In"
-                                                : dragging == Zone::fadeOut ? "Fade Out"
-                                                : dragging == Zone::bendIn  ? "Bend Fade In"
-                                                : dragging == Zone::bendOut ? "Bend Fade Out"
-                                                : warps                     ? "Move Warp Marker"
-                                                                            : "Slip Clip");
-
-            // A hit dragged becomes a marker, which the drag moves, in its step; meanwhile the view stays as it is, the audio
-            // growing and shrinking in it.
-            if (warps)
-            {
-                editor.viewHeld = true;
-
-                if (dragging == Zone::hit && ! addWarpMarker (editor.context, editor.clip, draggedTime))
-                    dragging = Zone::none; // a marker is there already
-            }
-        }
-
-        const auto beat = xToBeat (e.position.x);
-        auto& song = editor.context;
-        const auto edited = editor.clip;
-
-        switch (dragging)
-        {
-            case Zone::trimStart:
-                trimClipStart (song, edited, editor.snap (beat, e.mods));
-                break;
-
-            case Zone::trimEnd:
-                trimClipEnd (song, edited, editor.snap (beat, e.mods));
-                break;
-
-            case Zone::fadeIn:
-            case Zone::fadeOut:
-                fadeClipTo (song, edited, dragging == Zone::fadeIn, beat);
-                break;
-
-            case Zone::bendIn:
-            case Zone::bendOut:
-            {
-                // Up bows the curve up, to full volume sooner, whichever way the fade goes; half the clip's height bends it all
-                // the way from straight.
-                const auto up = ((float) gesture->startPosition.y - e.position.y) / std::max (1.0f, (float) getHeight() / 2.0f);
-                auto curve = curveAtStart;
-                curve.bend = juce::jlimit (-1.0f, 1.0f, curveAtStart.bend + up * AudioClipTint::bendPerHalfHeight);
-                setFadeCurve (song, edited, dragging == Zone::bendIn, curve);
-                break;
-            }
-
-            case Zone::audio:
-            {
-                // The clip's part goes along the audio, which stays where it is on the screen (the view follows the audio):
-                // so by the pointer's distance from where it was pressed, and the audio the other way in the song.
-                const auto along =
-                    BeatDuration::fromBeats ((e.position.x - (float) gesture->startPosition.x) / editor.getView().pixelsPerBeat);
-                slipClip (song, edited, slipStartOffset, editor.snap (gesture->startBeat, e.mods),
-                          editor.snap (gesture->startBeat - along, e.mods));
-                break;
-            }
-
-            case Zone::warpMarker:
-            case Zone::hit:
-                moveWarpMarker (song, edited, draggedTime, editor.snap (beat, e.mods));
-                break;
-
-            case Zone::warpStrip:
-            case Zone::none:
-            default:
-                break;
-        }
-
+        gesture->move (e);
         editor.refresh();
 
-        // Where a trimmed edge is now, with the clip's length, for the hint bar.
-        if (const auto& shown = editor.info; shown.has_value() && (dragging == Zone::trimStart || dragging == Zone::trimEnd))
-        {
-            const auto start = shown->clip.range.getStart(), end = shown->clip.range.getEnd();
-            editor.setDragReadout (dragging == Zone::trimStart
-                                       ? "Starts at " + editor.describeSpan (start, end)
-                                       : "Ends at " + editor.describePlace (end) + ", " + editor.describeLength (start, end));
-        }
+        // Where what it moves is now, for the hint bar: a trimmed edge.
+        if (const auto readout = gesture->describe(); readout.isNotEmpty())
+            editor.setDragReadout (readout);
     }
 
     void mouseUp (const juce::MouseEvent& e) override
     {
+        if (gesture != nullptr)
+            gesture->finish (e);
+
         endDrag(); // keeps the drag's change as its undo step
         hover (e.position);
     }
@@ -609,7 +707,7 @@ struct AudioClipEditor::Waveform : public juce::Component
         if (gesture == nullptr)
             return false;
 
-        gesture->rollBack();
+        gesture->cancel (editor.context);
         endDrag();
         return true;
     }

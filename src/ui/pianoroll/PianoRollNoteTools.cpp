@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The piano roll's tools: what the mouse does in the note grid, from adding and painting notes to moving, resizing,
-// deleting and muting them, with the selection rectangle and the grid's menu.
-#include "PianoRollParts.h"
+// deleting and muting them (each a drag of PianoRollDrags.h), with the selection rectangle and the grid's menu.
+#include "PianoRollDrags.h"
 #include "ui/input/CommandUI.h"
 
 #include <algorithm>
@@ -29,27 +29,36 @@ void PianoRoll::NoteGrid::mouseDown (const juce::MouseEvent& e)
     gesture->startBeat = roll.getView().xToBeat (e.position.x);
     gesture->startPosition = e.getPosition();
     gesture->startScrollY = roll.scrollY;
-    gesture->selectionBefore = roll.getSelectedRefsHere();
     gesture->selectionAtPress = SelectionAtPress::take (roll.context);
+    auto selectionBefore = roll.getSelectedRefsHere();
 
     // Where the shown clips end, before the press adds anything: a note the Draw tool's click adds past a clip's end grows the
     // clip, which a drag that brings it back takes back too.
+    ClipEnds clipEndsAtPress;
+
     {
         std::vector<ClipID> shownClips;
 
         for (const auto& clip : roll.getShownClips())
             shownClips.push_back (clip.id);
 
-        gesture->clipEndsAtPress = getClipEnds (roll.context, shownClips);
+        clipEndsAtPress = getClipEnds (roll.context, shownClips);
     }
 
     beginDragAutoRepeat (TimelineEditor::autoRepeatInterval); // so the grid goes on scrolling while the mouse rests past an edge
+    press (e);
 
+    // A press that is a click until the mouse moves far enough: what a drag from it does.
+    if (gesture != nullptr && gesture->isPending())
+        gesture->propose (gesture->makeCandidate (*this, std::move (selectionBefore), std::move (clipEndsAtPress)));
+}
+
+void PianoRoll::NoteGrid::press (const juce::MouseEvent& e)
+{
     // A middle drag moves the view, whatever the tool, as in FL Studio: it never edits.
     if (e.mods.isMiddleButtonDown())
     {
-        gesture->kind = Gesture::Kind::pan;
-        gesture->panViewStart = roll.getView().start;
+        gesture->begin (std::make_unique<Gesture::PanView> (*this));
         return;
     }
 
@@ -80,9 +89,8 @@ void PianoRoll::NoteGrid::mouseDown (const juce::MouseEvent& e)
         }
 
         gesture->beginStep (roll.context, "Delete Notes");
-        gesture->kind = Gesture::Kind::erase;
-        gesture->deselectIfNothingDeleted = ! hit.has_value();
-        eraseOrMuteAt (e.position, true);
+        gesture->begin (std::make_unique<Gesture::EraseOrMuteNotes> (*this, true, ! hit.has_value()));
+        gesture->move (e);
         return;
     }
 
@@ -109,8 +117,7 @@ void PianoRoll::NoteGrid::mouseDown (const juce::MouseEvent& e)
 
             if (e.mods.isCommandDown())
             {
-                gesture->kind = Gesture::Kind::select; // FL Studio's Ctrl+drag
-                gesture->selectedBefore = roll.getSelectedNoteRefs();
+                gesture->begin (std::make_unique<Gesture::SelectNotes> (*this, roll.getSelectedNoteRefs())); // FL Studio's Ctrl+drag
                 return;
             }
 
@@ -153,8 +160,8 @@ void PianoRoll::NoteGrid::mouseDown (const juce::MouseEvent& e)
         {
             const auto erase = roll.getTool() == Tool::erase;
             gesture->beginStep (roll.context, erase ? "Delete Notes" : "Mute Notes");
-            gesture->kind = erase ? Gesture::Kind::erase : Gesture::Kind::mute;
-            eraseOrMuteAt (e.position, erase);
+            gesture->begin (std::make_unique<Gesture::EraseOrMuteNotes> (*this, erase, false));
+            gesture->move (e);
             return;
         }
 
@@ -235,23 +242,6 @@ void PianoRoll::NoteGrid::addNoteAt (const juce::MouseEvent& e)
     gesture->zone = Zone::body;
 }
 
-void PianoRoll::NoteGrid::eraseOrMuteAt (juce::Point<float> position, bool erase)
-{
-    const auto hit = getNoteAt (position);
-
-    if (! hit.has_value() || gesture == nullptr)
-        return;
-
-    // Each note once per drag, however long the mouse stays on it.
-    if (! gesture->doOnce (hit->getRef()))
-        return;
-
-    if (erase)
-        deleteNotes (roll.context, { hit->getRef() });
-    else
-        toggleNotesMuted (roll.context, { hit->getRef() });
-}
-
 void PianoRoll::NoteGrid::beginPaint (const juce::MouseEvent& e)
 {
     auto pitch = roll.getPitchForRow (roll.getRowAt (e.y));
@@ -267,405 +257,27 @@ void PianoRoll::NoteGrid::beginPaint (const juce::MouseEvent& e)
         pitch = phazite::snapToKey (pitch, *key);
 
     gesture->beginStep (roll.context, "Paint Notes");
-    gesture->kind = Gesture::Kind::paint;
-    gesture->paintPitches =
-        roll.chordStamp.has_value() && ! roll.drumMode ? getChordPitches (pitch, *roll.chordStamp) : std::vector<int> { pitch };
-    gesture->paintOrigin = roll.snapDown (gesture->startBeat, e.mods);
-    paintAt (e);
-}
-
-void PianoRoll::NoteGrid::paintAt (const juce::MouseEvent& e)
-{
-    if (gesture == nullptr || gesture->paintPitches.empty())
-        return;
-
-    // The notes at each step of the grid from the step the drag began on to the pointer, either way, on the row it began on.
-    // The first replace the selection, as a click's note does; the rest join them.
-    const auto step = roll.getGridStepInBeats();
-
-    if (step <= 0.0)
-        return;
-
-    constexpr int maxStepsAtOnce = 512;
-    const auto steps = juce::jlimit (-maxStepsAtOnce, maxStepsAtOnce,
-                                     (int) std::floor ((roll.getView().xToBeat (e.position.x) - gesture->paintOrigin).inBeats() / step));
-    const auto from = std::min (0, steps), to = std::max (0, steps);
-    const auto notes = roll.getDrawnNotes().notes; // a copy: the steps below add notes
-    const auto length = BeatDuration::fromBeats (step);
-
-    for (auto i = from; i <= to; ++i)
-    {
-        if (i >= gesture->paintedFrom && i <= gesture->paintedTo)
-            continue; // painted already
-
-        const auto start = gesture->paintOrigin + BeatDuration::fromBeats (step * i);
-
-        // On a track without clips, the first note starts one.
-        auto clip = roll.getClipForNewNote (start);
-
-        if (! clip.isValid() && roll.getShownClips().empty())
-            clip = roll.makeClipForNewNotes();
-
-        if (! clip.isValid())
-            continue;
-
-        std::vector<NoteRef> added;
-
-        for (const auto pitch : gesture->paintPitches)
-        {
-            const auto taken = std::any_of (notes.begin(), notes.end(), [pitch, start] (const NoteData& note)
-                                            { return note.pitch == pitch && std::abs ((note.start - start).inBeats()) < 1.0e-6; });
-
-            if (! taken)
-                if (const auto note = addNote (roll.context, clip, pitch, start, length, roll.lastVelocity); note.isValid())
-                    added.push_back (note);
-        }
-
-        if (added.empty())
-            continue;
-
-        roll.selectNotes (added, gesture->paintedAny);
-
-        if (! gesture->paintedAny)
-            roll.audition (clip, gesture->paintPitches, roll.lastVelocity);
-
-        gesture->paintedAny = true;
-    }
-
-    gesture->paintedFrom = std::min (gesture->paintedFrom, from);
-    gesture->paintedTo = std::max (gesture->paintedTo, to);
+    gesture->begin (std::make_unique<Gesture::PaintNotes> (
+        *this, roll.chordStamp.has_value() && ! roll.drumMode ? getChordPitches (pitch, *roll.chordStamp) : std::vector<int> { pitch },
+        roll.snapDown (gesture->startBeat, e.mods)));
+    gesture->move (e);
 }
 
 //==============================================================================
-void PianoRoll::NoteGrid::beginDrag (const juce::MouseEvent& e)
-{
-    gesture->waitedForClick = gesture->clickOnMouseUp;
-    gesture->clickOnMouseUp = false;
-    gesture->kind = Gesture::Kind::none; // unless what follows finds something to drag
-
-    if (roll.getTool() == Tool::zoom)
-    {
-        gesture->kind = Gesture::Kind::zoom;
-        return;
-    }
-
-    if (roll.getTool() == Tool::select)
-    {
-        gesture->kind = Gesture::Kind::select;
-
-        if (e.mods.isCommandDown())
-            gesture->selectedBefore = roll.getSelectedNoteRefs();
-
-        return;
-    }
-
-    if (! roll.hasProject() || ! gesture->note.isValid())
-        return; // nothing under the mouse to drag
-
-    // The note pressed is dragged with the selected notes: pressed with Ctrl or Shift while unselected, it joins them first,
-    // as a clip does in the playlist.
-    if (! roll.getSelectedNoteRefs().contains (gesture->note))
-        roll.selectNotes ({ gesture->note }, true);
-
-    // Ctrl+drag moves copies of the notes, as the playlist copies clips (Phazite's one meaning for Ctrl): made once the drag
-    // moves them (copyDraggedNotes()), so that a Ctrl+click whose pointer slipped a few pixels leaves no copies on the notes.
-    gesture->pressed = gesture->note;
-    gesture->copies = gesture->zone == Zone::body && e.mods.isCommandDown();
-
-    // A note added by this click and the drag that moves it are one step, the click's.
-    gesture->stepIsTheDrags = ! gesture->hasStep();
-    gesture->beginStep (roll.context, gesture->zone != Zone::body ? "Resize Notes" : (gesture->copies ? "Copy Notes" : "Move Notes"));
-    setDraggedNotes (roll.getSelectedNotesHere());
-
-    if (gesture->anchor.note.isValid())
-        gesture->kind = gesture->zone == Zone::body ? Gesture::Kind::move
-                                                    : (gesture->zone == Zone::end ? Gesture::Kind::resizeEnd : Gesture::Kind::resizeStart);
-}
-
-void PianoRoll::NoteGrid::setDraggedNotes (const std::vector<NoteData>& notes)
-{
-    // Where each note's clip starts: no note goes before it.
-    const auto shownClips = roll.getShownClips();
-    gesture->originals.clear();
-    gesture->anchor = {};
-
-    for (const auto& n : notes)
-    {
-        const auto clip = std::find_if (shownClips.begin(), shownClips.end(), [&n] (const NoteClip& c) { return c.id == n.clip; });
-        const Gesture::Original original { n.getRef(),
-                                           n.start,
-                                           n.length,
-                                           n.pitch,
-                                           clip != shownClips.end() ? clip->range.getStart() : BeatPosition(),
-                                           clip != shownClips.end() ? clip->latestNoteStart : std::nullopt };
-        gesture->originals.push_back (original);
-
-        if (n.getRef() == gesture->note)
-            gesture->anchor = original;
-    }
-}
-
-void PianoRoll::NoteGrid::copyDraggedNotes()
-{
-    // Copies of the notes as they are, where they are, which are what is selected and moves from here on.
-    gesture->originalsOfCopies = gesture->originals;
-    gesture->anchorOfCopies = gesture->anchor;
-    std::vector<NoteData> notes;
-
-    for (const auto& original : gesture->originals)
-        if (const auto note = getNote (roll.context, original.note))
-            notes.push_back (*note);
-
-    const auto anchorIndex =
-        std::find_if (notes.begin(), notes.end(), [this] (const NoteData& n) { return n.getRef() == gesture->note; }) - notes.begin();
-    gesture->selectionBeforeCopies = roll.getSelectedRefsHere();
-    gesture->copied = replaceNotes (roll.context, {}, notes);
-    roll.selectNotes (gesture->copied, false);
-
-    if (juce::isPositiveAndBelow ((int) anchorIndex, (int) gesture->copied.size()))
-        gesture->note = gesture->copied[(size_t) anchorIndex];
-
-    notes.clear();
-
-    for (const auto& ref : gesture->copied)
-        if (const auto note = getNote (roll.context, ref))
-            notes.push_back (*note);
-
-    setDraggedNotes (notes);
-}
-
-void PianoRoll::NoteGrid::removeCopies()
-{
-    if (gesture->copied.empty())
-        return;
-
-    // In the drag's step, which a drag that ends where it began takes back whole.
-    deleteNotes (roll.context, gesture->copied);
-    gesture->copied.clear();
-    gesture->originals = gesture->originalsOfCopies;
-    gesture->anchor = gesture->anchorOfCopies;
-    gesture->note = gesture->pressed;
-    roll.selectNotes (gesture->selectionBeforeCopies, false);
-}
-
-void PianoRoll::NoteGrid::dragNotes (const juce::MouseEvent& e)
-{
-    const auto beat = roll.getView().xToBeat (e.position.x);
-    const auto snapped = [this, &e] (BeatPosition b) { return roll.snap (b, e.mods); };
-    const auto& anchor = gesture->anchor; // the note under the mouse, or its copy once copies move
-    std::vector<NoteData> moved;          // where the drag puts each note
-
-    // The clips as long as they were at the press, which grow again to hold where the notes go now.
-    restoreClipEnds (roll.context, gesture->clipEndsAtPress);
-
-    const auto add = [&moved] (const Gesture::Original& original, BeatPosition start, BeatDuration length, int pitch)
-    { moved.push_back ({ .clip = original.note.clip, .id = original.note.note, .pitch = pitch, .start = start, .length = length }); };
-
-    if (gesture->kind == Gesture::Kind::move)
-    {
-        // The notes move by the grid's steps from where they were, so that a note off the grid stays as far off it, and a
-        // drag up or down alone moves none in time (TimelineEditor::snapMove()); none goes before its clip's start, or on to
-        // where its clip doesn't play it.
-        auto delta = roll.snapMove (anchor.start, beat - gesture->startBeat, e.mods);
-
-        for (const auto& original : gesture->originals)
-        {
-            delta = std::max (delta, original.getRoomBefore());
-
-            if (const auto room = original.getRoomAfter())
-                delta = std::min (delta, *room);
-        }
-
-        // Up or down by rows, as far as every note stays on one. Past an edge, the row there counts (the rows
-        // scroll along).
-        const auto rowAtPointer = roll.getRowAt (juce::jlimit (0, getHeight() - 1, e.y));
-        const auto mouseRow = rowAtPointer >= 0 ? rowAtPointer : roll.getNumRows() - 1;
-        auto rowDelta = mouseRow - roll.getRowForPitch (anchor.pitch);
-
-        for (const auto& original : gesture->originals)
-            if (const auto row = roll.getRowForPitch (original.pitch); row >= 0)
-                rowDelta = juce::jlimit (-row, roll.getNumRows() - 1 - row, rowDelta);
-
-        // Copies are made as the drag first takes them somewhere: until then, nothing changes. Back where they began, they go
-        // again, rather than lying on their originals, unseen and playing twice, until the mouse goes up.
-        if (gesture->copies && delta == BeatDuration() && rowDelta == 0)
-        {
-            removeCopies();
-            gesture->movedBy = {};
-            gesture->movedRows = 0;
-            return;
-        }
-
-        if (gesture->copies && gesture->copied.empty())
-        {
-            copyDraggedNotes();
-
-            if (! anchor.note.isValid())
-            {
-                gesture->kind = Gesture::Kind::none;
-                return;
-            }
-        }
-
-        gesture->movedBy = delta;
-        gesture->movedRows = rowDelta;
-
-        for (const auto& original : gesture->originals)
-        {
-            const auto row = roll.getRowForPitch (original.pitch);
-
-            if (row < 0)
-                continue;
-
-            auto pitch = roll.getPitchForRow (row + rowDelta);
-
-            if (const auto key = roll.getKey(); roll.snapToKey && key.has_value() && ! roll.drumMode)
-                pitch = phazite::snapToKey (pitch, *key);
-
-            add (original, original.start + delta, original.length, pitch);
-        }
-
-        setNotes (roll.context, moved);
-
-        // The note under the mouse plays when it changes pitch.
-        if (const auto note = getNote (roll.context, anchor.note); note.has_value() && note->pitch != gesture->auditionedPitch)
-        {
-            gesture->auditionedPitch = note->pitch;
-            roll.audition (anchor.note.clip, note->pitch, note->velocity, note->channel);
-        }
-
-        return;
-    }
-
-    if (gesture->kind == Gesture::Kind::resizeEnd)
-    {
-        const auto end = snapped (anchor.start + anchor.length + (beat - gesture->startBeat));
-        const auto change = end - (anchor.start + anchor.length);
-
-        for (const auto& original : gesture->originals)
-            add (original, original.start, original.length + change, original.pitch);
-
-        setNotes (roll.context, moved);
-
-        if (const auto note = getNote (roll.context, anchor.note))
-            roll.lastLength = note->length;
-
-        return;
-    }
-
-    if (gesture->kind == Gesture::Kind::resizeStart)
-    {
-        // The starts move and the ends stay, but no note gets shorter than the minimum or starts before its clip.
-        auto change = snapped (anchor.start + (beat - gesture->startBeat)) - anchor.start;
-
-        for (const auto& original : gesture->originals)
-        {
-            change = std::min (change, original.length - getMinimumNoteLength());
-            change = std::max (change, original.getRoomBefore());
-
-            if (const auto room = original.getRoomAfter())
-                change = std::min (change, *room);
-        }
-
-        for (const auto& original : gesture->originals)
-            add (original, original.start + change, original.length - change, original.pitch);
-
-        setNotes (roll.context, moved);
-    }
-}
-
 void PianoRoll::NoteGrid::mouseDrag (const juce::MouseEvent& e)
 {
     const juce::ScopeGuard readAfter { [this] { roll.readShownAfterOwnEdit(); } }; // what its edit changed of what shows, at once
 
-    if (gesture == nullptr)
+    if (gesture == nullptr || ! gesture->startIfFarEnough (e))
         return;
-
-    if (gesture->kind == Gesture::Kind::pending)
-    {
-        if (! TimelineGesture::isPastDragThreshold (e))
-            return;
-
-        beginDrag (e);
-    }
 
     // Past an edge of what shows of the grid (its window, a pixel narrower), it scrolls along, and the drag goes on from what is
     // under the pointer then.
     if (const auto directions = gesture->getAutoScrollDirections())
         roll.autoScroll (e, roll.getTimelineParts().getArea (*this).withZeroOrigin(), *directions);
 
-    switch (gesture->kind)
-    {
-        case Gesture::Kind::move:
-        case Gesture::Kind::resizeStart:
-        case Gesture::Kind::resizeEnd:
-            dragNotes (e);
-            break;
-
-        case Gesture::Kind::select:
-        {
-            rubberBand = juce::Rectangle<int> (getGestureStart(), e.getPosition());
-            std::vector<NoteRef> inside;
-
-            for (const auto& note : roll.getDrawnNotes().notes) // as painted, the song's as it is now
-                if (roll.getNoteBounds (note).intersects (rubberBand.toFloat()) || gesture->selectedBefore.contains (note.getRef()))
-                    inside.push_back (note.getRef());
-
-            roll.selectNotes (inside, false);
-            repaint();
-            break;
-        }
-
-        case Gesture::Kind::paint:
-            paintAt (e);
-            break;
-
-        case Gesture::Kind::erase:
-        case Gesture::Kind::mute:
-            eraseOrMuteAt (e.position, gesture->kind == Gesture::Kind::erase);
-            break;
-
-        case Gesture::Kind::zoom:
-            rubberBand = juce::Rectangle<int> (getGestureStart(), e.getPosition()).withY (0).withHeight (getHeight());
-            repaint();
-            break;
-
-        case Gesture::Kind::pan:
-        {
-            // The notes follow the pointer, as a page dragged by hand does: at the display's next frame, straight there
-            // (TimelineEditor::scrollViewTo()).
-            roll.pauseFollowing();
-            roll.scrollViewTo (
-                gesture->panViewStart - BeatDuration::fromBeats (e.getDistanceFromDragStartX() / roll.getView().pixelsPerBeat), false);
-            roll.scrollRowsTo (gesture->startScrollY - e.getDistanceFromDragStartY());
-            break;
-        }
-
-        case Gesture::Kind::pending:
-        case Gesture::Kind::none:
-        default:
-            break;
-    }
-
-    roll.setDragReadout (describeDrag());
-}
-
-juce::String PianoRoll::NoteGrid::describeDrag() const
-{
-    // The note under the pointer: its pitch and where it starts, and while its edges move, how long it is.
-    if (gesture == nullptr
-        || (gesture->kind != Gesture::Kind::move && gesture->kind != Gesture::Kind::resizeStart
-            && gesture->kind != Gesture::Kind::resizeEnd))
-        return {};
-
-    const auto note = getNote (roll.context, gesture->anchor.note);
-
-    if (! note.has_value())
-        return {};
-
-    return roll.describePitch (note->pitch) + " at "
-           + (gesture->kind == Gesture::Kind::move ? roll.describePlace (note->start)
-                                                   : roll.describeSpan (note->start, note->start + note->length));
+    gesture->move (e);
+    roll.setDragReadout (gesture->describe());
 }
 
 void PianoRoll::NoteGrid::mouseUp (const juce::MouseEvent& e)
@@ -678,7 +290,7 @@ void PianoRoll::NoteGrid::mouseUp (const juce::MouseEvent& e)
     if (gesture == nullptr)
         return;
 
-    if (gesture->kind == Gesture::Kind::pending)
+    if (gesture->isPending())
     {
         const auto note = gesture->note;
         const auto noteIsThere = note.isValid() && getNote (roll.context, note).has_value();
@@ -696,25 +308,9 @@ void PianoRoll::NoteGrid::mouseUp (const juce::MouseEvent& e)
             roll.selectNotes ({}, false);
         }
     }
-    else if (gesture->kind == Gesture::Kind::move && endMoveThatWentNowhere())
+    else
     {
-        // A Ctrl+click or a Shift+click whose pointer slipped still toggles the note, as its click would. A plain press on a
-        // selected note that became a drag leaves the selection as it was: a drag by less than half a grid step moves
-        // nothing, and isn't a click that selects the note alone.
-        if (gesture->waitedForClick && (e.mods.isCommandDown() || e.mods.isShiftDown())
-            && getNote (roll.context, gesture->pressed).has_value())
-        {
-            roll.selectNotes (gesture->selectionBefore, false);
-            clickNote (gesture->pressed, e.mods);
-        }
-    }
-    else if (gesture->kind == Gesture::Kind::erase && gesture->deselectIfNothingDeleted && ! gesture->hasDoneAny())
-    {
-        roll.selectNotes ({}, false); // a right-click on empty grid
-    }
-    else if (gesture->kind == Gesture::Kind::zoom && rubberBand.getWidth() > TimelineGesture::dragThreshold)
-    {
-        roll.zoomTo ({ roll.getView().xToBeat (rubberBand.getX()), roll.getView().xToBeat (rubberBand.getRight()) });
+        gesture->finish (e);
     }
 
     gesture = nullptr;
@@ -748,29 +344,6 @@ void PianoRoll::NoteGrid::clickNote (NoteRef note, juce::ModifierKeys mods)
     roll.selectNotes (notes, false);
 }
 
-bool PianoRoll::NoteGrid::endMoveThatWentNowhere()
-{
-    if (gesture->movedBy != BeatDuration() || gesture->movedRows != 0)
-        return false;
-
-    // The notes are where they began: a step the drag began is taken back, leaving nothing to undo or redo, and copies made
-    // on the way go, which would lie on their originals, unseen and playing twice.
-    if (gesture->stepIsTheDrags)
-        gesture->rollBack();
-    else if (! gesture->copied.empty())
-        deleteNotes (roll.context, gesture->copied);
-
-    if (! gesture->copied.empty())
-        roll.selectNotes (gesture->selectionBeforeCopies, false);
-
-    return true;
-}
-
-juce::Point<int> PianoRoll::NoteGrid::getGestureStart() const
-{
-    return gesture->getStart (roll.getView(), roll.scrollY); // the grid may have scrolled since
-}
-
 void PianoRoll::NoteGrid::cancelGesture()
 {
     // What the drag did so far stays, as one undo step.
@@ -792,15 +365,7 @@ void PianoRoll::NoteGrid::cancelDrag()
 
     roll.stopAudition();
     roll.setDragReadout ({});
-    gesture->rollBack();
-    gesture->selectionAtPress.putBack (roll.context); // whatever it was: a clip selected in the playlist, a device
-
-    if (gesture->kind == Gesture::Kind::pan)
-    {
-        roll.setViewStart (gesture->panViewStart);
-        roll.setScrollY (gesture->startScrollY);
-    }
-
+    gesture->cancel (roll.context); // a pan, the view as it was too
     gesture = nullptr;
     roll.updateLaneButton(); // which waited for the drag's end
     rubberBand = {};

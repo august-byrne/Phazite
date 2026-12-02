@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The playlist's parts, for its own .cpp files: Playlist.cpp is the view (the lanes, the panel's layout, and what it
 // listens to), PlaylistRows.cpp lays out the tracks' rows and their clips, PlaylistTools.cpp is the tools (the mouse in
-// the lanes), PlaylistDrops.cpp takes files and browser items dropped on it, PlaylistAutomation.cpp shows the automation
-// lanes under the tracks and edits them, PlaylistTracks.cpp handles the track headers and their menus, and holds the
-// playlist's commands, and PlaylistRecording.cpp shows what is being recorded as it comes in.
+// the lanes) and PlaylistDrags.* their drags, PlaylistDrops.cpp takes files and browser items dropped on it,
+// PlaylistAutomation.cpp shows the automation lanes under the tracks and edits them, PlaylistTracks.cpp handles the track
+// headers and their menus, and holds the playlist's commands, and PlaylistRecording.cpp shows what is being recorded as it
+// comes in.
 #pragma once
 
 #include "Playlist.h"
@@ -11,8 +12,10 @@
 #include "ui/components/TypedField.h"
 #include "ui/timeline/TimelineGesture.h"
 
-#include <map>
+#include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -91,19 +94,16 @@ struct Playlist::AutomationLaneView : public juce::Component,
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
 
-    // What a press does once it drags.
-    enum class Drag
-    {
-        none,
-        pending, // not dragging yet: a click, unless the mouse moves far enough
-        movePoints,
-        bend,
-        draw,
-        paint,
-        select,
-        erase,
-        forward // to the playlist's own tools (Zoom)
-    };
+    // What a press does, from the moment the mouse goes down until it goes up, each kind a class (PlaylistAutomation.cpp).
+    struct PointsDrag; // what the kinds share
+    struct MovePoints;
+    struct BendLine;
+    struct ReplacePoints; // what Draw and Paint share
+    struct DrawPoints;
+    struct PaintShape;
+    struct SelectPoints;
+    struct ErasePoints;
+    struct ForwardToPlaylist; // to the playlist's own tools (Zoom)
 
     Playlist& playlist;
     const TrackID track;
@@ -122,22 +122,15 @@ struct Playlist::AutomationLaneView : public juce::Component,
     // and the line showed the new value only where the playhead had been.
     void timerCallback() override;
 
-    Drag drag = Drag::none, pendingDrag = Drag::none;
-    TimelineGesture gesture;
-    juce::Point<float> start;            // where the mouse went down
-    std::vector<AutomationPoint> before; // the points then
-    std::vector<int> moving;             // the points that move
-    int pressed = -1;                    // the point, or the line after the point, the mouse went down on
-    int hovered = -1;                    // the line, by the point it starts at, whose bend handle shows: the one under the mouse
-    bool clickSelectsAlone = false;      // a click on a selected point selects it alone, unless it starts a drag
-    float valueDrag = 0.0f;              // how far a drag has moved the points up or down, in pixels, each move a fifth with Shift
-    float lastDragY = 0.0f;              // and where the drag was last
-    std::optional<int> addedByClick;     // the point a click on empty space added, which a double-click it began leaves
-    std::map<double, float> steps;       // Draw: each grid cell's position, by its start in beats
-    std::vector<AutomationPoint> stroke; // Draw with Alt: the free line, by beat
-    std::optional<BeatRange> drawn;      // Draw and Paint: what they have replaced so far
-    std::vector<int> selectedBefore;     // Select with Ctrl: the points selected when it began
-    juce::Rectangle<float> rubberBand;   // Select
+    std::unique_ptr<TimelineGesture> gesture; // from the press until the mouse goes up
+    bool isHeld() const;                      // a press does something still: a click, or a drag
+    int getLineBent() const;                  // the line a press on its handle bends, or -1
+    int pressed = -1;                         // the point the mouse went down on
+    int hovered = -1;                         // the line, by the point it starts at, whose bend handle shows: the one under the mouse
+    bool clickSelectsAlone = false;           // a click on a selected point selects it alone, unless it starts a drag
+    bool clickAddsPoint = false;              // a click on empty space adds a point, unless it starts a drag
+    std::optional<int> addedByClick;          // the point a click on empty space added, which a double-click it began leaves
+    juce::Rectangle<float> rubberBand;        // Select
 
     // Geometry: the curve's area, and where positions along the control's travel (bottom to top) and beats are in it.
     juce::Rectangle<float> getCurveArea() const;
@@ -165,20 +158,11 @@ struct Playlist::AutomationLaneView : public juce::Component,
     // Escape while the mouse is down (Playlist::cancelDrag()): what the press and its drag did goes, leaving nothing to redo,
     // and what was selected is as it was. False if nothing was being done, or the playlist's own tools do it (Zoom).
     bool cancelDrag();
-    SelectionAtPress selectionAtPress;
 
-    void pressPoint (int index, const juce::ModifierKeys&); // selects it as a click does, ready to move it
-    void pullPointFrom (const juce::MouseEvent&);           // a press on the line: a point there, which a drag moves
-    void beginDrag (const juce::MouseEvent&);
-    void dragPoints (const juce::MouseEvent&);
-    void bendLine (const juce::MouseEvent&);
-    void drawTo (const juce::MouseEvent&);
-    void paintTo (const juce::MouseEvent&);
-    void selectIn (juce::Rectangle<float>, bool addToSelection);
-    void eraseAt (juce::Point<float>);
-    void replaceDrawn (BeatRange, std::vector<AutomationPoint>); // keeps what was there outside it, as it was
-    void refreshPoints();                                        // reads them, and repaints
-    void readPoints();                                           // as the song holds them now
+    void pressPoint (int index, const juce::MouseEvent&); // selects it as a click does, ready to move it
+    void pullPointFrom (const juce::MouseEvent&);         // a press on the line: a point there, which a drag moves
+    void refreshPoints();                                 // reads them, and repaints
+    void readPoints();                                    // as the song holds them now
 };
 
 //==============================================================================
@@ -250,93 +234,29 @@ struct Playlist::MakingPass
 };
 
 //==============================================================================
-// What the mouse is doing in the lanes, from the moment it goes down until it goes up.
+// What the mouse is doing in the lanes, from the moment it goes down until it goes up: what the press found, and the drag
+// it makes, each kind a class (PlaylistDrags.h). Pressed on a clip, a click that waited for the mouse to go up selects it.
 struct Playlist::Gesture : public TimelineGesture
 {
-    enum class Kind
-    {
-        pending, // not dragging yet: a click, unless the mouse moves far enough
-        move,
-        trimStart,
-        trimEnd,
-        fadeIn,
-        fadeOut,
-        selectRange,
-        crossfade,
-        slip,   // the Slip tool
-        paint,  // the Paint tool
-        mute,   // the Mute tool, over clips
-        erase,  // the Delete tool (or right-click, in FL Studio's keymap), over clips
-        select, // the Select tool's rectangle
-        zoom,   // the Zoom tool's range
-        pan     // the middle button: moves the view, as in the piano roll, and never edits
-    };
+    struct LanesDrag; // what the kinds share
+    struct MoveClips;
+    struct TrimClip;
+    struct FadeClip;
+    struct SelectRange;
+    struct DrawCrossfade;
+    struct SlipClip;
+    struct PaintClips;
+    struct MuteOrDeleteClips;
+    struct SelectClips;
+    struct ZoomToRange;
+    struct PanView;
 
-    // A clip being moved, and where it started: its row, and its track and place there, whose automation goes with it.
-    struct MovingClip
-    {
-        ClipID clip;
-        BeatPosition start;
-        int row = -1;
-        ClipPlace place {};
-    };
+    // The drag a press that is a click until the mouse moves far enough makes: what the tool, and what the press found, say.
+    std::unique_ptr<TimelineDrag> makeCandidate (Playlist&) const;
 
-    // Which ways the lanes scroll when this drags past their edges, if at all.
-    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const
-    {
-        switch (kind)
-        {
-            case Kind::move:
-            case Kind::selectRange:
-            case Kind::mute:
-            case Kind::erase:
-            case Kind::select:
-                return TimelineEditor::ScrollDirections::both;
-            case Kind::trimStart:
-            case Kind::trimEnd:
-            case Kind::paint:
-            case Kind::zoom:
-                return TimelineEditor::ScrollDirections::sideways;
-            case Kind::pending:
-            case Kind::fadeIn:
-            case Kind::fadeOut:
-            case Kind::crossfade:
-            case Kind::slip:
-            case Kind::pan:
-            default:
-                return std::nullopt;
-        }
-    }
-
-    Kind kind = Kind::pending;
-    ClipID clip;                  // the clip the mouse went down on, if any
-    std::optional<ClipZone> zone; // and where on it
-    int startRow = -1;            // the row it went down on
-
-    std::vector<MovingClip> moving;
-    BeatPosition anchorStart; // where the clip under the mouse (or its copy) started; it is the one that snaps
-    int rowOffset = 0;        // how many rows the moving clips have moved
-    juce::String refusal;     // why they can't go to the row under the pointer, for the hint bar; empty where they can
-    BeatDuration moved;       // and how far along
-    bool copying = false;     // copies (or aliases) of the clips move, and the originals stay
-
-    // A move that began as a drag (Playlist::beginDrag()): the clip the mouse went down on, also while its copy is what moves;
-    // whether its click waited for the mouse to go up (clickOnMouseUp, as it was); whether the drag began the undo step, so
-    // that one that moves nothing in the end is taken back; and with Ctrl, that copies move, or aliases, made once the drag
-    // moves them, with what was selected until then.
-    ClipID pressed;
-    bool waitedForClick = false, stepIsTheDrags = false, copies = false, aliases = false;
-    std::vector<ClipID> clipsBeforeCopies;
-
-    std::optional<CrossfadeSpot> crossfade; // where the mouse went down to draw a crossfade
-    double startOffset = 0.0;               // Slip: the clip's offset when the drag began, in seconds
-    BeatPosition panViewStart;              // the middle button: where the view started
-
-    // Select with Ctrl, and a move: what was selected already, as the drag began.
-    std::vector<TrackID> tracksBefore;
-    std::vector<ClipID> clipsBefore;
-    std::vector<SectionID> sectionsBefore;
-
-    SelectionAtPress selectionAtPress; // which Escape puts back (Playlist::cancelDrag())
+    int startRow = -1;                      // the row it went down on
+    ClipID clip;                            // the clip it went down on, if any
+    std::optional<ClipZone> zone;           // and where on it
+    std::optional<CrossfadeSpot> crossfade; // where two clips meet, where it went down to draw a crossfade
 };
 } // namespace phazite::ui

@@ -338,8 +338,9 @@ commands act on the editor used last.
 ## In the code
 
 - `src/ui/playlist/Playlist.h`, with its parts in `PlaylistParts.h`: rows and clips (`PlaylistRows.cpp`), tools
-  (`PlaylistTools.cpp`), drops (`PlaylistDrops.cpp`), automation lanes (`PlaylistAutomation.cpp`), track headers and
-  the playlist's commands (`PlaylistTracks.cpp`), recording (`PlaylistRecording.cpp`).
+  (`PlaylistTools.cpp`, a class for each kind of drag in `PlaylistDrags.*`), drops (`PlaylistDrops.cpp`), automation
+  lanes (`PlaylistAutomation.cpp`), track headers and the playlist's commands (`PlaylistTracks.cpp`), recording
+  (`PlaylistRecording.cpp`).
 - `src/ui/playlist/TrackHeader.h`, `ClipComponent.h`, `ClipWaveform.h`, `SectionsStrip.h`, `TempoLane.h`,
   `ChordLane.h`, `TrackHeights.h`.
 - `src/ui/timeline/TimelineEditor.h` (the time line, grid, tools, rulers and their commands), `SmartTool.h`,

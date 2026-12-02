@@ -14,6 +14,7 @@
 #include "ui/timeline/TimelineEditor.h"
 #include "ui/timeline/TimelineGesture.h"
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -64,28 +65,24 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
 
 private:
-    enum class Drag
-    {
-        none,
-        pending, // until the mouse moves past the drag threshold
-        add,     // a click on empty space adds a tempo change where it goes up
-        move,
-        bend
-    };
+    // What the mouse does from the press until it goes up (TimelineGesture.h): a tempo change dragged, or a ramp bent by its
+    // handle. A click on empty space adds a tempo change where the mouse goes up; a drag from there adds nothing.
+    struct MoveTempoChange;
+    struct BendTempoRamp;
 
     TimelineEditor& editor;
     ProjectContext& context;
-    std::vector<TempoChange> tempos, before;
+    std::vector<TempoChange> tempos;
     juce::Range<double> shown { 110.0, 130.0 }; // kept while a drag goes on, so that the lane doesn't rescale under it
-    TimelineGesture gesture;
-    Drag drag = Drag::none, pendingDrag = Drag::none;
-    juce::Point<float> start;
-    int pressed = -1;                       // the point pressed, or the line a bend bends
-    int selected = -1;                      // the point clicked last, shown larger
-    int hovered = -1;                       // the line under the pointer, whose handle shows
-    std::unique_ptr<TypedField> tempoField; // while it is open, and until a message after it closed
+    std::unique_ptr<TimelineGesture> gesture;   // from the press until the mouse goes up
+    bool clickAdds = false;                     // the press was on empty space
+    int selected = -1;                          // the point clicked last, shown larger
+    int hovered = -1;                           // the line under the pointer, whose handle shows
+    std::unique_ptr<TypedField> tempoField;     // while it is open, and until a message after it closed
 
-    void refresh(); // reads the tempos, and fits the tempos shown to them unless a drag goes on
+    void refresh();          // reads the tempos, and fits the tempos shown to them unless a drag goes on
+    bool isHeld() const;     // a press does something still: a click, or a drag
+    int getLineBent() const; // the ramp a press on its handle bends, or -1
 
     juce::Rectangle<float> getLineArea() const;
     float tempoToY (double bpm) const;
@@ -97,10 +94,8 @@ private:
     bool isOnLine (juce::Point<float>) const;
     juce::String describeHere (juce::Point<float>) const;
 
-    void pressPoint (int index);
+    void pressPoint (int index, juce::Point<float>); // selects it, ready to move it
     void pullPointFrom (const juce::MouseEvent&);
-    void movePoint (const juce::MouseEvent&);
-    void bendLine (const juce::MouseEvent&);
     void addLineMenu (juce::PopupMenu&, int line);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TempoLane)

@@ -11,8 +11,6 @@ namespace phazite::ui
 {
 namespace
 {
-    constexpr int dragThreshold = 4;
-
     const juce::String laneHint ("The song's chords, a guide to what plays over them: click a chord to change it, or the space "
                                  "between chords to add one. Right-click for the key and the progressions.");
     const juce::String chordHint ("Click to change the chord, or right-click for more. ");
@@ -82,6 +80,46 @@ namespace
     }
 } // namespace
 
+//==============================================================================
+// A chord's right edge, on the grid unless Alt is held, no nearer its start than a quarter beat.
+struct ChordLane::StretchChord : public TimelineDrag
+{
+    StretchChord (ChordLane& l, BeatPosition start)
+        : lane (l),
+          chordStart (start)
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        const auto& timelineEditor = lane.editor;
+        target = std::max (chordStart + BeatDuration::fromBeats (0.25),
+                           timelineEditor.snap (timelineEditor.getView().xToBeat (e.position.x), e.mods));
+        lane.repaint();
+        return true;
+    }
+
+    // The chord ends where it was dragged to, in a step of its own (the lane's own edit, shown in this frame, before the song's
+    // changes are told).
+    void finish (const juce::MouseEvent&) override
+    {
+        if (target.has_value())
+            setLaneChordEnd (lane.context, chordStart, *target);
+
+        lane.chordsChanged();
+    }
+
+    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
+    {
+        return TimelineEditor::ScrollDirections::sideways;
+    }
+
+    ChordLane& lane;
+    const BeatPosition chordStart;
+    std::optional<BeatPosition> target; // the new end
+};
+
+//==============================================================================
 ChordLane::ChordLane (TimelineEditor& e)
     : editor (e),
       context (e.getContext())
@@ -93,7 +131,7 @@ ChordLane::ChordLane (TimelineEditor& e)
 
 void ChordLane::showProject()
 {
-    drag.reset();
+    gesture = nullptr;
     hovered.reset();
     chordsChanged();
 }
@@ -130,10 +168,15 @@ bool ChordLane::isOnRightEdge (const LaneChord& chord, juce::Point<int> position
     return position.x >= block.getRight() - width && position.x < block.getRight();
 }
 
+const ChordLane::StretchChord* ChordLane::getStretch() const
+{
+    return gesture != nullptr && ! gesture->isPending() ? dynamic_cast<const StretchChord*> (gesture->getDrag()) : nullptr;
+}
+
 std::optional<BeatPosition> ChordLane::getDragTarget() const
 {
-    if (drag.has_value() && drag->dragging)
-        return drag->target;
+    if (const auto* stretch = getStretch())
+        return stretch->target;
 
     return std::nullopt;
 }
@@ -155,7 +198,7 @@ void ChordLane::paint (juce::Graphics& g)
     {
         auto shown = chord;
 
-        if (const auto target = getDragTarget(); target.has_value() && isNear (drag->chordStart, chord.range.getStart()))
+        if (const auto target = getDragTarget(); target.has_value() && isNear (getStretch()->chordStart, chord.range.getStart()))
             shown.range = { chord.range.getStart(), *target };
 
         const auto block = getBlockArea (shown);
@@ -237,7 +280,7 @@ void ChordLane::mouseExit (const juce::MouseEvent&)
 
 void ChordLane::mouseDown (const juce::MouseEvent& e)
 {
-    drag.reset();
+    gesture = nullptr;
 
     if (! context.hasProject())
         return;
@@ -248,58 +291,52 @@ void ChordLane::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    if (const auto chord = getChordAt (e.getPosition()))
-        drag = Drag { chord->range.getStart(), isOnRightEdge (*chord, e.getPosition()), false, {} };
-    else
-        drag = Drag { editor.getView().xToBeat (e.position.x), false, false, {} };
+    // A chord's right edge drags; anywhere else, a click shows the menu of what is there.
+    gesture = std::make_unique<TimelineGesture>();
+
+    if (const auto chord = getChordAt (e.getPosition()); chord.has_value() && isOnRightEdge (*chord, e.getPosition()))
+        gesture->propose (std::make_unique<StretchChord> (*this, chord->range.getStart()));
 
     beginDragAutoRepeat (TimelineEditor::autoRepeatInterval); // the time line goes on scrolling while the mouse rests past an edge
 }
 
 void ChordLane::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! drag.has_value() || ! drag->onEdge)
+    if (gesture == nullptr || ! gesture->startIfFarEnough (e))
         return;
 
-    if (! drag->dragging && e.getDistanceFromDragStart() < dragThreshold)
-        return;
+    if (const auto directions = gesture->getAutoScrollDirections())
+        editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions);
 
-    drag->dragging = true;
-    editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), TimelineEditor::ScrollDirections::sideways);
-    drag->target =
-        std::max (drag->chordStart + BeatDuration::fromBeats (0.25), editor.snap (editor.getView().xToBeat (e.position.x), e.mods));
-    repaint();
+    gesture->move (e);
 }
 
 void ChordLane::mouseUp (const juce::MouseEvent& e)
 {
-    if (! drag.has_value())
+    if (gesture == nullptr)
         return;
 
-    const auto finished = *drag;
-    drag.reset();
+    const auto finished = std::move (gesture);
+    const auto stretched = ! finished->isPending() && finished->getDrag() != nullptr;
     repaint();
 
-    if (finished.dragging)
+    if (stretched)
     {
-        if (finished.target.has_value())
-            setLaneChordEnd (context, finished.chordStart, *finished.target);
-
-        chordsChanged(); // its own edit, shown in this frame, before the song's changes are told
+        finished->finish (e);
         return;
     }
 
     // A click: the menu of what is there.
-    if (e.getDistanceFromDragStart() < dragThreshold)
+    if (e.getDistanceFromDragStart() < TimelineGesture::dragThreshold)
         getMenuAt (e.getMouseDownPosition()).showMenuAsync (juce::PopupMenu::Options());
 }
 
 bool ChordLane::cancelDrag()
 {
-    if (! drag.has_value())
+    if (gesture == nullptr)
         return false;
 
-    drag.reset();
+    gesture = nullptr;
     repaint();
     return true;
 }
