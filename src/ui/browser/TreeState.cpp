@@ -67,7 +67,13 @@ namespace
     }
 } // namespace
 
-bool OpenRow::operator== (const OpenRow&) const = default;
+// Written out, not defaulted: a row holds rows, and Clang 18 crashes working out a defaulted comparison's exception
+// specification through the vector of its own type.
+bool OpenRow::operator== (const OpenRow& other) const
+{
+    return name == other.name && within == other.within;
+}
+
 bool OpenRows::operator== (const OpenRows&) const = default;
 bool TreeState::operator== (const TreeState&) const = default;
 
