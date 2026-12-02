@@ -287,6 +287,11 @@ TEST_CASE ("The Project view asks the disk nothing on the message thread, and lo
     }
 
     REQUIRE (phazite::test::waitForVersionHistory (screen.session.getContext()));
+
+    // What refuses a look for the unused files (a file's copy still being made in the background, a version being written)
+    // is over before the view looks: a look refused is made at a later tick, once it can be (shouldLookAgain()), and the
+    // ticks counted below would find it under way, as they did once in CI's linux-asan run.
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return phazite::canCleanUpAudio (screen.session.getContext()); }));
     auto& view = screen.showView();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&view] { return ! view.isLooking(); }));
     REQUIRE (view.getNumAudioFiles() == 12);
