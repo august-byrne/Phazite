@@ -208,7 +208,8 @@ struct TitleBar::PanelSwitch : public juce::Button
 
 //==============================================================================
 TitleBar::TitleBar (CommandBridge& bridge)
-    : commands (bridge),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 4.0),
+      commands (bridge),
       logo (createLogo()),
       searchBox (std::make_unique<SearchBox> (bridge)),
       leftSwitch (std::make_unique<PanelSwitch> (bridge, Panel::left)),
@@ -249,7 +250,6 @@ TitleBar::TitleBar (CommandBridge& bridge)
 
     lookAndFeelChanged();
     refreshTooltips();
-    startTimerHz (4);
 }
 
 void TitleBar::lookAndFeelChanged()
@@ -348,7 +348,7 @@ void TitleBar::setWindowActions (std::optional<WindowActions> actions)
             addAndMakeVisible (*button);
     }
 
-    timerCallback();
+    tick();
     resized();
 }
 
@@ -419,10 +419,10 @@ void TitleBar::refreshTooltips()
         panelSwitch->setTooltip (withShortcut (commands, "Shows or hides " + describePanel (panelSwitch->panel),
                                                getPanelCommandID ("toggle", panelSwitch->panel)));
 
-    timerCallback();
+    tick();
 }
 
-void TitleBar::timerCallback()
+void TitleBar::tick()
 {
     // Undo and Redo name the step they take, and are greyed while there is none.
     for (const auto& [button, id] : { std::pair<IconButton*, const char*> { &undoButton, "edit.undo" },

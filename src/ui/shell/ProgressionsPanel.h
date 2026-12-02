@@ -6,6 +6,7 @@
 #pragma once
 
 #include "model/chords/Progressions.h"
+#include "ui/components/DisplayTicker.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -19,7 +20,7 @@ namespace phazite::ui
 {
 class ProgressionsPanel : public juce::Component,
                           private juce::ListBoxModel,
-                          private juce::Timer
+                          private DisplayTicker::Display
 {
 public:
     ProgressionsPanel (ProjectContext&, Previewer&);
@@ -88,7 +89,9 @@ private:
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override;
     juce::String getNameForRow (int row) override;
 
-    void timerCallback() override; // the play button, as the previewer plays
+    // The targets and the play button, as the previewer plays: about four times a second (every eighth tick of the displays'
+    // ticker) while it shows.
+    void tick() override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ProgressionsPanel)
 };

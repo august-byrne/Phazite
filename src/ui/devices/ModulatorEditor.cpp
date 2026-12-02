@@ -14,7 +14,7 @@ namespace phazite::ui
 {
 namespace
 {
-    constexpr int titleHeight = 24, graphHeight = 64, nameHeight = 16, refreshRateHz = 30;
+    constexpr int titleHeight = 24, graphHeight = 64, nameHeight = 16;
     constexpr double scopeSeconds = 2.0;
 
     // Where a value from -1 to 1 (or 0 to 1) is in an area, from its bottom to its top.
@@ -505,7 +505,8 @@ struct ModulatorEditor::Breakpoints : public juce::Component
 
 //==============================================================================
 ModulatorEditor::ModulatorEditor (ProjectContext& projectContext, ModulatorID id)
-    : context (projectContext),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
+      context (projectContext),
       modulator (id)
 {
     // Clear, over the frosted glass of the pop-up it shows in, as the window's other pop-ups are.
@@ -566,7 +567,6 @@ ModulatorEditor::ModulatorEditor (ProjectContext& projectContext, ModulatorID id
     setSize (columns * (knobSize + Space::s) + 2 * Space::m, titleHeight + graphs + rows * (knobSize + nameHeight) + 2 * Space::m);
 
     refresh();
-    startTimerHz (refreshRateHz);
 }
 
 ModulatorEditor::~ModulatorEditor() = default;
@@ -610,10 +610,9 @@ void ModulatorEditor::resized()
     }
 }
 
-void ModulatorEditor::timerCallback()
+void ModulatorEditor::tick()
 {
-    if (isShowing()) // nothing to show behind another tab of the Devices view
-        refresh();
+    refresh(); // only while it shows: nothing to show behind another tab of the Devices view
 }
 
 void ModulatorEditor::refresh()

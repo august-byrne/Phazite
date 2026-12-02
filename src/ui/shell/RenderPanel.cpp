@@ -10,7 +10,8 @@ namespace
 } // namespace
 
 RenderPanel::RenderPanel (std::unique_ptr<ProgressItem> r)
-    : render (std::move (r))
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 10.0),
+      render (std::move (r))
 {
     setTitle (render != nullptr ? render->getTitle() : juce::String());
     title.setText ((render != nullptr ? render->getTitle() : juce::String ("Rendering")) + "...", juce::dontSendNotification);
@@ -36,19 +37,15 @@ RenderPanel::RenderPanel (std::unique_ptr<ProgressItem> r)
     setWantsKeyboardFocus (true);
 
     setSize (width, height);
-    startTimerHz (10);
 }
 
 RenderPanel::~RenderPanel()
 {
-    stopTimer();
     render = nullptr; // cancels a render that is still going
 }
 
 void RenderPanel::cancel()
 {
-    stopTimer();
-
     if (render != nullptr)
         render->cancel();
 
@@ -106,7 +103,7 @@ bool RenderPanel::keyStateChanged (bool isKeyDown)
     return true;
 }
 
-void RenderPanel::timerCallback()
+void RenderPanel::tick()
 {
     if (render == nullptr)
         return;

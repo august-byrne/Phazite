@@ -241,7 +241,7 @@ TEST_CASE ("The settings read again what tells them it changed, and at the displ
     const auto aSecond = [&ticker]
     {
         for (int i = 0; i < phazite::ui::DisplayTicker::ticksPerSecond; ++i)
-            ticker.tickNow();
+            ticker.tickOnce(); // the timer's ticks, which serve each display at its rate
     };
 
     aSecond();

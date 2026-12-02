@@ -7,6 +7,7 @@
 #include "model/transport/TransportModel.h"
 #include "model/versions/VersionsModel.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/theme/Icons.h"
@@ -23,7 +24,7 @@ namespace phazite::ui
 // busy the engine is and Low Latency, which is set once and left, the status bar.)
 class TopBar : public juce::Component,
                private ProjectContext::Listener,
-               private juce::Timer
+               private DisplayTicker::Display
 {
 public:
     TopBar (CommandBridge&, ComputerKeyboard&, ProjectContext&);
@@ -36,9 +37,9 @@ public:
     // Puts the current shortcuts into the tooltips; call after adding commands or changing keymap.
     void refreshTooltips();
 
-    // What its timer does at each tick, done now: for tests, which hold the clock its tempo panel goes by
+    // What it does at each of its ticks, done now: for tests, which hold the clock its tempo panel goes by
     // (devices/core/Clock.h) and tick it as they move the clock on.
-    void tickNow() { timerCallback(); }
+    void tickNow() { tick(); }
 
 private:
     CommandBridge& commands;
@@ -117,7 +118,8 @@ private:
 
     void projectChanged() override;  // the tempo, the master volume and the meter follow the open project
     void versionsChanged() override; // which version is heard
-    void timerCallback() override;   // updates the readouts a few times a second; only changes repaint
+    // The readouts, about four times a second (every eighth tick of the displays' ticker) while it shows; only changes repaint.
+    void tick() override;
     void updateKeyboardButton();
     void updateTempo();
     void showTempoStretch(); // what the tempo stretches, as it starts to change

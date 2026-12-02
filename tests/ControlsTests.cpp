@@ -22,6 +22,11 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <cmath>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <tuple>
+#include <utility>
 
 TEST_CASE ("A slider linked to a track's volume sets it, one undo step per change")
 {
@@ -155,6 +160,188 @@ TEST_CASE ("A level meter repaints only while what it shows moves: a silent one 
     CHECK_FALSE (window.takeRepaintedArea().isEmpty());
     tick (30);
     CHECK (window.takeRepaintedArea().isEmpty());
+}
+
+namespace
+{
+// A display that counts its ticks, and the times it was shown again.
+struct CountedDisplay final : public juce::Component,
+                              public phazite::ui::DisplayTicker::Display
+{
+    explicit CountedDisplay (double timesPerSecond)
+        : Display (static_cast<juce::Component&> (*this), timesPerSecond)
+    {
+    }
+
+    void tick() override { ++ticks; }
+    void shownAgain() override { ++shownAgainCount; }
+    void tickAt (double timesPerSecond) { setTimesPerSecond (timesPerSecond); }
+
+    int ticks = 0, shownAgainCount = 0;
+};
+
+// A display that does something at each of its ticks: removes another, adds one.
+struct ActingDisplay final : public juce::Component,
+                             public phazite::ui::DisplayTicker::Display
+{
+    ActingDisplay()
+        : Display (static_cast<juce::Component&> (*this))
+    {
+    }
+
+    void tick() override
+    {
+        ++ticks;
+
+        if (onTick != nullptr)
+            std::exchange (onTick, nullptr)(); // once
+    }
+
+    std::function<void()> onTick;
+    int ticks = 0;
+};
+
+// A display that removes itself at its tick, as a part of an editor that rebuilds itself can.
+struct SelfRemovingDisplay final : public juce::Component,
+                                   public phazite::ui::DisplayTicker::Display
+{
+    explicit SelfRemovingDisplay (std::unique_ptr<SelfRemovingDisplay>& heldBy)
+        : Display (static_cast<juce::Component&> (*this)),
+          owner (heldBy)
+    {
+    }
+
+    void tick() override { owner.reset(); } // nothing of it is touched after
+
+    std::unique_ptr<SelfRemovingDisplay>& owner;
+};
+} // namespace
+
+TEST_CASE ("The displays' ticker ticks each display at the rate it asks for, those at one rate together, and none that is hidden")
+{
+    using phazite::ui::DisplayTicker;
+
+    // The whole number of ticks apart whose rate is nearest to the one asked for; a rate of none is a mistake.
+    CHECK (DisplayTicker::getTicksApart (30.0) == 1);
+    CHECK (DisplayTicker::getTicksApart (60.0) == 1);
+    CHECK (DisplayTicker::getTicksApart (15.0) == 2);
+    CHECK (DisplayTicker::getTicksApart (10.0) == 3);
+    CHECK (DisplayTicker::getTicksApart (8.0) == 4); // 7.5 a second, nearer than 10
+    CHECK (DisplayTicker::getTicksApart (5.0) == 6);
+    CHECK (DisplayTicker::getTicksApart (4.0) == 8); // 3.75 a second, nearer than 4.29
+    CHECK (DisplayTicker::getTicksApart (1.0) == 30);
+    CHECK (DisplayTicker::getTicksApart (1.0 / 60.0) == 1800);
+
+    {
+        const phazite::test::ExpectedAssertion noRate ("DisplayTicker.cpp");
+        CHECK (DisplayTicker::getTicksApart (0.0) == std::numeric_limits<int>::max());
+    }
+
+    juce::Component holder;
+    CountedDisplay every (30.0), half (15.0), slow (4.0), minute (1.0 / 60.0);
+
+    for (auto* display : std::initializer_list<juce::Component*> { &every, &half, &slow, &minute })
+        holder.addAndMakeVisible (display);
+
+    phazite::test::TestWindow window (holder, 100, 100);
+    juce::SharedResourcePointer<DisplayTicker> ticker;
+
+    // Each at its own rate, through a minute of the timer's ticks: every 4-a-second display's tick a tick of the others too.
+    auto slowTicksAlone = 0;
+
+    for (int i = 0; i < 60 * DisplayTicker::ticksPerSecond; ++i)
+    {
+        const auto before = std::tuple (every.ticks, half.ticks, slow.ticks);
+        ticker->tickOnce();
+
+        if (slow.ticks != std::get<2> (before) && (every.ticks == std::get<0> (before) || half.ticks == std::get<1> (before)))
+            ++slowTicksAlone;
+    }
+
+    CHECK (every.ticks == 1800);
+    CHECK (half.ticks == 900);
+    CHECK (slow.ticks == 225);
+    CHECK (minute.ticks == 1);
+    CHECK (slowTicksAlone == 0);
+
+    for (auto* display : { &every, &half, &slow, &minute })
+        CHECK (display->shownAgainCount == 1); // as it first showed
+
+    // Looking again now, for a test: each once, whatever its rate.
+    const auto counts = std::tuple (every.ticks, half.ticks, slow.ticks, minute.ticks);
+    ticker->tickNow();
+    CHECK (std::tuple (every.ticks, half.ticks, slow.ticks, minute.ticks)
+           == std::tuple (std::get<0> (counts) + 1, std::get<1> (counts) + 1, std::get<2> (counts) + 1, std::get<3> (counts) + 1));
+
+    // Hidden: not ticked, nor asked whether it shows but at its turns. Shown again: afresh at its next turn, once.
+    slow.setVisible (false);
+    const auto ticksHidden = slow.ticks;
+
+    for (int i = 0; i < 80; ++i)
+        ticker->tickOnce();
+
+    ticker->tickNow();
+    CHECK (slow.ticks == ticksHidden);
+    slow.setVisible (true);
+
+    for (int i = 0; i < 8; ++i)
+        ticker->tickOnce();
+
+    CHECK (slow.ticks == ticksHidden + 1);
+    CHECK (slow.shownAgainCount == 2);
+
+    // At another rate from the next tick on: every tick.
+    slow.tickAt (DisplayTicker::ticksPerSecond);
+    const auto ticksBefore = slow.ticks;
+    ticker->tickOnce();
+    ticker->tickOnce();
+    CHECK (slow.ticks == ticksBefore + 2);
+}
+
+TEST_CASE ("A display removed or added during a tick of the displays' ticker, by another or by itself, is safe")
+{
+    juce::Component holder;
+    phazite::test::TestWindow window (holder, 100, 100);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+
+    // In the order they tick: the first removes the third, the second removes itself, the fourth adds a fifth.
+    std::unique_ptr<SelfRemovingDisplay> second;
+    auto first = std::make_unique<ActingDisplay>();
+    second = std::make_unique<SelfRemovingDisplay> (second);
+    auto third = std::make_unique<ActingDisplay>();
+    auto fourth = std::make_unique<ActingDisplay>();
+    std::unique_ptr<ActingDisplay> fifth;
+
+    for (auto* display : std::initializer_list<juce::Component*> { first.get(), second.get(), third.get(), fourth.get() })
+        holder.addAndMakeVisible (display);
+
+    first->onTick = [&third] { third = nullptr; };
+    fourth->onTick = [&fifth, &holder]
+    {
+        fifth = std::make_unique<ActingDisplay>();
+        holder.addAndMakeVisible (*fifth);
+    };
+
+    // The removed ones aren't reached, and the one added waits for the next tick.
+    ticker->tickNow();
+    CHECK (third == nullptr);
+    CHECK (second == nullptr);
+    REQUIRE (fifth != nullptr);
+    CHECK (first->ticks == 1);
+    CHECK (fourth->ticks == 1);
+    CHECK (fifth->ticks == 0);
+
+    // The next tick reaches those that are left, the one added among them, in their order.
+    ticker->tickOnce();
+    CHECK (first->ticks == 2);
+    CHECK (fourth->ticks == 2);
+    CHECK (fifth->ticks == 1);
+
+    // And one removed outside a tick goes at once.
+    first = nullptr;
+    ticker->tickNow();
+    CHECK (fourth->ticks == 3);
+    CHECK (fifth->ticks == 2);
 }
 
 TEST_CASE ("A meter beside a fader shows each level where the fader's scale marks it")

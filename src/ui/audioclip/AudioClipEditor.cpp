@@ -829,7 +829,12 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
       fineField ("Fine tuning", fineInfo.minimum, fineInfo.maximum, 1.0, 0.0),
       tempoField ("Clip tempo", minClipTempo, maxClipTempo, 1.0, 120.0),
       waveform (std::make_unique<Waveform> (*this)),
-      preparingCheck ([this] { lookAgain(); })
+      preparingCheck (*this, 4.0,
+                      [this]
+                      {
+                          if (waitsForAudio)
+                              lookAgain();
+                      })
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle ("Audio clip editor");
@@ -1013,15 +1018,7 @@ void AudioClipEditor::refresh()
     // too, as the playlist's clip does.
     const auto waitsForRender = info.has_value() && (info->state == AudioState::preparing || info->state == AudioState::failed);
 
-    if (waitsForRender || (hasAudio && ! waveform->hits.has_value()))
-    {
-        if (! preparingCheck.isTimerRunning())
-            preparingCheck.startTimerHz (4);
-    }
-    else
-    {
-        preparingCheck.stopTimer();
-    }
+    waitsForAudio = waitsForRender || (hasAudio && ! waveform->hits.has_value());
 }
 
 void AudioClipEditor::lookAgain()

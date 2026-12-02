@@ -6,13 +6,14 @@
 #include "StripParts.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 
 namespace phazite::ui
 {
 class MasterStrip : public juce::Component,
                     public juce::DragAndDropTarget,
                     private ProjectContext::Listener,
-                    private juce::Timer
+                    private DisplayTicker::Display
 {
 public:
     static constexpr int width = 156;
@@ -50,7 +51,7 @@ private:
     void showEffects();
     void projectChanged() override { showProject(); }
     void songChanged (const SongChanges&) override;
-    void timerCallback() override; // the loudness readout and the controls' values
+    void tick() override; // the loudness readout and the controls' values, at the displays' ticks, 5 a second while it shows
 };
 
 } // namespace phazite::ui

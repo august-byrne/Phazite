@@ -79,14 +79,15 @@ namespace
     //==============================================================================
     // A plug-in's window button: it opens the plug-in's own window, shows while the window is opening that it is (known
     // bug 166: the plug-in still loads, or its helper makes its editor, which nothing waits for), looking ten times a second
-    // until it has opened (or was dropped), and, clicked again meanwhile, stops waiting (a helper that never makes the
-    // editor: the second review).
+    // at the displays' ticks until it has opened (or was dropped), and, clicked again meanwhile, stops waiting (a helper that
+    // never makes the editor: the second review).
     class PluginWindowButton final : public IconButton,
-                                     private juce::Timer
+                                     private DisplayTicker::Display
     {
     public:
         PluginWindowButton (ProjectContext& c, DeviceID d)
             : IconButton ("Open its window", Icon::detach),
+              DisplayTicker::Display (static_cast<juce::Component&> (*this), openingChecksPerSecond),
               context (c),
               id (d)
         {
@@ -117,17 +118,16 @@ namespace
                         : slow    ? "Still opening. Click to stop waiting."
                                   : "Opening the plug-in's own window: it shows once the plug-in has loaded and made it. Click to "
                                     "stop waiting.");
-
-            if (opening)
-                startTimerHz (openingChecksPerSecond);
-            else
-                stopTimer();
         }
 
         double openingSince = 0.0; // as it began to open (devices::Clock::getMilliseconds()), or 0
         static constexpr double slowOpeningMilliseconds = 5000.0;
 
-        void timerCallback() override { showOpening (isDeviceWindowOpening (context, id)); }
+        void tick() override
+        {
+            if (openingSince > 0.0) // nothing to look at while it isn't opening
+                showOpening (isDeviceWindowOpening (context, id));
+        }
     };
 
     //==============================================================================
@@ -1214,7 +1214,8 @@ struct DevicesView::ContainerFrame : public juce::Component,
 
 //==============================================================================
 DevicesView::DevicesView (CommandBridge& bridge, ProjectContext& projectContext)
-    : commands (bridge),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 15.0),
+      commands (bridge),
       context (projectContext)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
@@ -1243,7 +1244,6 @@ DevicesView::DevicesView (CommandBridge& bridge, ProjectContext& projectContext)
     context.addListener (this);
     context.getSongSelection().addChangeListener (this);
     followSelection();
-    startTimerHz (15);
 }
 
 DevicesView::~DevicesView()
@@ -1851,11 +1851,8 @@ void DevicesView::changeListenerCallback (juce::ChangeBroadcaster*)
         body->showSelection();
 }
 
-void DevicesView::timerCallback()
+void DevicesView::tick()
 {
-    if (! isShowing())
-        return;
-
     column->updateValues();
 
     if (body != nullptr)

@@ -234,7 +234,8 @@ private:
 
 //==============================================================================
 StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c)
-    : engine (e),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 4.0),
+      engine (e),
       commands (bridge),
       context (c),
       saveItem (std::make_unique<Item> ("Saved")),
@@ -285,8 +286,7 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
     showSelection();
     showBranch();
     refreshTooltips();
-    timerCallback();
-    startTimerHz (4);
+    tick();
 }
 
 void StatusBar::refreshTooltips()
@@ -600,7 +600,7 @@ void StatusBar::projectChanged()
     showSelection();
     showBranch();
     showDelay();
-    timerCallback();
+    tick();
 }
 
 void StatusBar::songChanged (const SongChanges& changes)
@@ -621,7 +621,7 @@ void StatusBar::changeListenerCallback (juce::ChangeBroadcaster*)
     showMidi(); // live MIDI follows the selected track
 }
 
-void StatusBar::timerCallback()
+void StatusBar::tick()
 {
     showRenders();
     showMidi();

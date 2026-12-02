@@ -465,7 +465,7 @@ struct Inspector::Page : public juce::Component
     }
 
     virtual void refresh() {}      // the song changed: what it shows, as it is now
-    virtual void updateValues() {} // a timer: the faders' and switches' values
+    virtual void updateValues() {} // the inspector's ticks: the faders' and switches' values
 
     // Shows what the selection points to now in place of what it showed, if it is of its kind (other notes, clips, or points
     // of the same parameter): true if it does.
@@ -1457,7 +1457,8 @@ namespace
 
 //==============================================================================
 Inspector::Inspector (CommandBridge& bridge, ProjectContext& projectContext)
-    : commands (bridge),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 10.0),
+      commands (bridge),
       context (projectContext)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
@@ -1469,7 +1470,6 @@ Inspector::Inspector (CommandBridge& bridge, ProjectContext& projectContext)
     context.addListener (this);
     context.getSongSelection().addChangeListener (this);
     showTarget();
-    startTimerHz (10);
 }
 
 Inspector::~Inspector()
@@ -1668,9 +1668,9 @@ void Inspector::showWhereStale()
         showTarget();
 }
 
-void Inspector::timerCallback()
+void Inspector::tick()
 {
-    if (page != nullptr && isShowing())
+    if (page != nullptr)
         page->updateValues();
 }
 } // namespace phazite::ui

@@ -10,6 +10,7 @@
 
 #include "model/devices/ParameterRef.h"
 #include "model/project/ProjectContext.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/components/SightWatcher.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -24,7 +25,7 @@ class CommandBridge;
 class Inspector : public juce::Component,
                   private ProjectContext::Listener,
                   private juce::ChangeListener,
-                  private juce::Timer
+                  private DisplayTicker::Display
 {
 public:
     Inspector (CommandBridge&, ProjectContext&);
@@ -93,6 +94,6 @@ private:
     void projectChanged() override;
     void songChanged (const SongChanges&) override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection changed
-    void timerCallback() override;                                   // the faders' and switches' values
+    void tick() override;                                            // the faders' and switches' values, 10 a second
 };
 } // namespace phazite::ui

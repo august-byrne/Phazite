@@ -13,6 +13,7 @@
 #include "model/project/ProjectContext.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/input/CommandBridge.h"
 
@@ -25,7 +26,7 @@ namespace phazite::ui
 class ChannelStrip : public juce::Component,
                      public juce::DragAndDropTarget,
                      private ProjectContext::Listener,
-                     private juce::Timer
+                     private DisplayTicker::Display
 {
 public:
     static constexpr int width = 128;
@@ -126,7 +127,9 @@ private:
 
     void projectChanged() override {} // the mixer or the inspector gives it a channel of the new project
     void songChanged (const SongChanges&) override;
-    void timerCallback() override; // the song's changes, and the controls' values (undo, automation, devices' windows)
+    // About eight times a second (every fourth tick of the displays' ticker) while it shows: the song's changes, and the
+    // controls' values (undo, automation, devices' windows).
+    void tick() override;
 };
 
 } // namespace phazite::ui

@@ -1533,7 +1533,7 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     const auto layoutsBefore = panel->getLooks().layouts;
 
     for (int i = 0; i < phazite::ui::DisplayTicker::ticksPerSecond; ++i)
-        ticker.tickNow();
+        ticker.tickOnce(); // the timer's ticks, which serve each display at its rate
 
     const auto layoutLooks = panel->getLooks().layouts - layoutsBefore;
     CHECK (layoutLooks >= 1);

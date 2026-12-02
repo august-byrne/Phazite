@@ -82,6 +82,7 @@
 #include "model/versions/internal/VersionStore.h"
 #include "services/Library.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/devices/EqEditor.h"
 #include "ui/devices/ReverbEditor.h"
 #include "ui/devices/SamplerEditor.h"
@@ -3095,12 +3096,20 @@ TEST_CASE ("Benchmark: what a branch switch and a merge spend on the message thr
 
 namespace
 {
-// The message thread's work the next ticks of the views' timers make: after a timer's period (the mixer's strips tick eight
-// times a second), what is due is run and timed, the wait apart.
-double nextTicks (int milliseconds = 130)
+// The message thread's work a tick of the strips makes: what was posted before delivered first, then every display looks
+// again (DisplayTicker::tickNow(): the mixer's strips and their meters are the displays there), timed.
+double nextTicks()
 {
-    std::this_thread::sleep_for (std::chrono::milliseconds (milliseconds));
-    return millisecondsOf ([] { phazite::test::dispatchPendingMessages(); });
+    phazite::test::dispatchPendingMessages();
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    return millisecondsOf ([&ticker] { ticker.tickNow(); });
+}
+
+// What JUCE's timers have due after a while, done (the mixer's outlines, a quarter of a second after its devices changed).
+void runTimersAfter (int milliseconds)
+{
+    std::this_thread::sleep_for (std::chrono::milliseconds (milliseconds)); // a lower bound only
+    phazite::test::dispatchPendingMessages();
 }
 
 // The song's plans not compiled from here on (its session lent, as to a render: PlaybackSession::lendToRender()), so that
@@ -3163,7 +3172,7 @@ TEST_CASE ("Benchmark: the mixer of 200 tracks" * doctest::test_suite ("benchmar
     // the mixer's outlines a quarter of a second later.
     for (const auto& [what, track] : { std::pair ("in view", tracks[1]), std::pair ("out of view", tracks[150]) })
     {
-        nextTicks (400); // what is due before is done
+        runTimersAfter (400); // what is due before is done
         double heard = 0.0, shown = 0.0;
 
         for (int i = 0; i < 5; ++i)
@@ -3175,7 +3184,7 @@ TEST_CASE ("Benchmark: the mixer of 200 tracks" * doctest::test_suite ("benchmar
                     phazite::test::dispatchPendingMessages();
                 });
             shown += nextTicks();
-            nextTicks (300);
+            runTimersAfter (300);
         }
 
         report << "| A device added to a track " << what << ": the change heard | " << milliseconds (heard / 5) << " |\n";

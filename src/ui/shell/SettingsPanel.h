@@ -335,13 +335,14 @@ private:
     void updateMidi();
     void refreshAll();
 
-    // What tells no one, looked at every few of the displays' ticks (DisplayTicker.h), and each row read again only once what
-    // it shows changed: as shown last, the delay the engine waits for and Low Latency's switch, the devices' delays, the
-    // layout's fingerprint and the track live MIDI plays.
-    struct Watch;
-    std::unique_ptr<Watch> watch;
-    static constexpr int ticksBetweenLooks = DisplayTicker::ticksPerSecond / 4, looksBetweenDeviceDelays = 4;
-    int ticks = 0;
+    // What tells no one, looked at about four times a second (every eighth tick of the displays' ticker: DisplayTicker.h), the
+    // devices' delays at every third look (at least once a second), and each row read again only once what it shows changed:
+    // as shown last, the delay the engine waits for and Low Latency's switch, the devices' delays, the layout's fingerprint
+    // and the track live MIDI plays.
+    std::unique_ptr<TickedLook> watch;
+    static constexpr double looksPerSecond = 4.0;
+    static constexpr int looksBetweenDeviceDelays = 3;
+    int looksSinceDeviceDelays = 0;
     SettingRow *keysRow = nullptr, *liveMidiRow = nullptr; // the computer keyboard's, and live MIDI's
     double polledDelay = 0.0;
     bool polledLowLatency = false;

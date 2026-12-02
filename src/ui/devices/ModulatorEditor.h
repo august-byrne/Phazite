@@ -8,6 +8,7 @@
 
 #include "model/modulation/ModulationModel.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/components/PowerSwitch.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -17,7 +18,7 @@
 namespace phazite::ui
 {
 class ModulatorEditor : public juce::Component,
-                        private juce::Timer
+                        private DisplayTicker::Display
 {
 public:
     ModulatorEditor (ProjectContext&, ModulatorID);
@@ -49,7 +50,7 @@ private:
     juce::OwnedArray<ParameterAttachment> attachments;
     juce::OwnedArray<juce::Label> names;
 
-    void refresh();                // the output, the steps and the knobs, as they are now
-    void timerCallback() override; // refresh(), while it shows
+    void refresh();       // the output, the steps and the knobs, as they are now
+    void tick() override; // refresh(), at each of the displays' ticks while it shows
 };
 } // namespace phazite::ui

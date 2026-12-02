@@ -84,7 +84,8 @@ namespace
 } // namespace
 
 ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double seconds, const juce::StringArray& stems, StartExport start)
-    : settings (s),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 10.0),
+      settings (s),
       startExport (std::move (start)),
       songSeconds (seconds),
       stemNames (stems),
@@ -213,8 +214,6 @@ ExportPanel::~ExportPanel()
 {
     if (keysWindow != nullptr)
         keysWindow->removeKeyListener (&escapeKeys);
-
-    stopTimer();
 
     // Its window closed with an export still going (the window's close button, another project opening): it stops, and says
     // so where the window was.
@@ -464,15 +463,11 @@ void ExportPanel::start()
                                    safeThis->finished (chosen, report);
                            });
 
-    if (running != nullptr)
-        startTimerHz (10);
-
     updateControls();
 }
 
 void ExportPanel::cancel()
 {
-    stopTimer();
     running = nullptr;
     status.setText ("Export cancelled.", juce::dontSendNotification);
     setThemeColour (status, juce::Label::textColourId, &Palette::textMuted);
@@ -481,7 +476,6 @@ void ExportPanel::cancel()
 
 void ExportPanel::finished (const ExportSettings& chosen, const ExportReport& report)
 {
-    stopTimer();
     running = nullptr;
 
     if (report.result.failed())
@@ -525,13 +519,15 @@ void ExportPanel::finished (const ExportSettings& chosen, const ExportReport& re
     updateControls();
 }
 
-void ExportPanel::timerCallback()
+void ExportPanel::tick()
 {
-    if (running != nullptr)
-        progress = running->getProgress();
+    if (running == nullptr) // nothing to look at between exports
+        return;
+
+    progress = running->getProgress();
 
     // A plug-in it has waited for as long as a hang takes live, named on the bar (known bug 42): Cancel is the user's.
-    RenderPanel::showWait (progressBar, shownWait, running != nullptr ? running->getWait() : std::nullopt);
+    RenderPanel::showWait (progressBar, shownWait, running->getWait());
 }
 
 void ExportPanel::lookAndFeelChanged()

@@ -908,20 +908,6 @@ struct SettingsPanel::SearchButtonKeys : public juce::KeyListener
     SettingsPanel& panel;
 };
 
-// Looks at what tells no one as the displays tick, while the settings show.
-struct SettingsPanel::Watch : public DisplayTicker::Display
-{
-    explicit Watch (SettingsPanel& p)
-        : Display (p),
-          panel (p)
-    {
-    }
-
-    void tick() override { panel.pollWhatTellsNoOne(); }
-
-    SettingsPanel& panel;
-};
-
 //==============================================================================
 SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboard& keyboard, ProjectContext& context, Settings& s,
                               Actions a)
@@ -1056,7 +1042,7 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     engine.addChangeListener (this);
     projectContext.addListener (this);
     refreshAll();
-    watch = std::make_unique<Watch> (*this);
+    watch = std::make_unique<TickedLook> (*this, looksPerSecond, [this] { pollWhatTellsNoOne(); });
 }
 
 SettingsPanel::~SettingsPanel()
@@ -1614,30 +1600,32 @@ void SettingsPanel::pollWhatTellsNoOne()
     // - the delay the engine waits for, which changes without the song (a plug-in that reports its latency late), and Low
     //   Latency's switch, told by the device's change only where it changes the buffer (none smaller, or none open);
     // - each device's delay, which a plug-in changes as it plays, telling only the song's playback session (a new plan),
-    //   once a second: the whole list worked out;
+    //   at every third look, at least once a second, unless the delay was worked out at this look anyway: the whole list
+    //   worked out;
     // - the layout in use, which the system tells no window JUCE makes as it is switched (WM_INPUTLANGCHANGE on Windows,
     //   which neither JUCE nor the computer keyboard hears);
     // - the track live MIDI plays, which the song's playback session moves to as the selection changes, telling no one (its
     //   name, a change of the song's, is told: songChanged()).
     // Each row read again, and the list laid out, only once what it shows changed.
-    if (++ticks % ticksBetweenLooks != 0)
-        return;
-
     auto changed = false;
     ++looks.delays;
+    const auto devicesDue = ++looksSinceDeviceDelays >= looksBetweenDeviceDelays;
 
     if (engine.isLowLatency() != polledLowLatency
         || ! juce::exactlyEqual (polledDelay, projectContext.hasProject() ? getEngineDelaySeconds (projectContext) : 0.0))
     {
         changed = updateDelay();
     }
-    else if ((ticks / ticksBetweenLooks) % looksBetweenDeviceDelays == 0)
+    else if (devicesDue)
     {
         ++looks.deviceDelays;
 
         if (! isSameDelay (getDelayCompensation (projectContext), shownCompensation))
             changed = updateDelay();
     }
+
+    if (devicesDue)
+        looksSinceDeviceDelays = 0;
 
     if (keysRow != nullptr)
     {

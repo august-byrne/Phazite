@@ -52,7 +52,8 @@ namespace
 } // namespace
 
 ProgressionsPanel::ProgressionsPanel (ProjectContext& c, Previewer& p)
-    : context (c),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 4.0),
+      context (c),
       previewer (p),
       previewFile (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Phazite chord progression.mid"))
 {
@@ -93,12 +94,10 @@ ProgressionsPanel::ProgressionsPanel (ProjectContext& c, Previewer& p)
 
     filterChanged();
     updateTargets();
-    startTimerHz (4);
 }
 
 ProgressionsPanel::~ProgressionsPanel()
 {
-    stopTimer();
     stop();
 }
 
@@ -263,7 +262,7 @@ void ProgressionsPanel::updateButtons()
     list.repaint(); // the chords' names, in the key where it would go
 }
 
-void ProgressionsPanel::timerCallback()
+void ProgressionsPanel::tick()
 {
     // The selection in the song, and the preview stopping elsewhere (the browser plays another sound).
     if (getTargets() != targets)

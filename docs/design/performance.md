@@ -74,8 +74,9 @@ The engine's design is in [engine.md](engine.md). The parts that matter for spee
 ## The window
 
 - **Nothing repaints in silence.** Meters, the playhead and other values that change many times a second are read
-  from small read-only sources, polled by one ticker for all displays, or, for the playhead while playing, at the
-  display's frames. A display repaints only when what it draws moved.
+  from small read-only sources, polled by one ticker for all displays, each at the rate it asks for and only while it
+  shows (a view's look at values that tell it nothing has no timer of its own), or, for the playhead while playing, at
+  the display's frames. A display repaints only when what it draws moved.
 - Such values are never stored in the project or sent as change messages.
 - A component that paints all of itself in opaque colours says so, so that what is behind it doesn't repaint with
   it.

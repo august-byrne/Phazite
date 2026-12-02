@@ -13,7 +13,8 @@ using namespace strip;
 
 //==============================================================================
 ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContext, TrackID firstTrack)
-    : commands (bridge),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 8.0),
+      commands (bridge),
       context (projectContext),
       instrument (DeviceSlots::Kind::instrument, projectContext, bridge),
       effects (DeviceSlots::Kind::effects, projectContext, bridge),
@@ -82,7 +83,6 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
 
     context.addListener (this);
     setTrack (firstTrack); // once: a strip made as its channel scrolls into view reads it once
-    startTimerHz (8);
 }
 
 ChannelStrip::~ChannelStrip()
@@ -315,11 +315,9 @@ juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel)
     return {};
 }
 
-void ChannelStrip::timerCallback()
+void ChannelStrip::tick()
 {
-    if (! isShowing()) // what is due waits until it shows (docs/archive/performance-audit.md, U5)
-        return;
-
+    // What is due waits until it shows: the ticker ticks it only then (docs/archive/performance-audit.md, U5).
     if (refreshDue)
         refreshIfChanged();
     else if (std::exchange (needDue, false))

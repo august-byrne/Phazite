@@ -5,6 +5,7 @@
 #pragma once
 
 #include "model/mixer/FreezeModel.h"
+#include "ui/components/DisplayTicker.h"
 
 #include <functional>
 
@@ -13,7 +14,7 @@
 namespace phazite::ui
 {
 class RenderPanel : public juce::Component,
-                    private juce::Timer
+                    private DisplayTicker::Display
 {
 public:
     explicit RenderPanel (std::unique_ptr<ProgressItem>);
@@ -57,7 +58,7 @@ private:
     bool keyStateChanged (bool isKeyDown) override;
     juce::String shownWait; // what the bar says of a plug-in the render waits for (showWait())
 
-    void timerCallback() override;
+    void tick() override; // the progress, 10 times a second while it shows
 
     JUCE_DECLARE_NON_COPYABLE (RenderPanel)
 };

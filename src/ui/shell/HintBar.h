@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include "ui/components/DisplayTicker.h"
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace phazite::ui
@@ -9,13 +11,13 @@ namespace phazite::ui
 // tooltip, or its description), and otherwise shows the default hint: the guide's next step, or a general tip. While a drag in
 // an editor moves something, it says where that is now instead (TimelineEditor::getDragReadout()).
 class HintBar : public juce::Component,
-                private juce::Timer
+                private DisplayTicker::Display
 {
 public:
     HintBar();
 
     // The hint for when the pointer is on nothing that explains itself, asked for each time the bar looks (ten times a
-    // second), so it follows the keys and the guide.
+    // second while it shows), so it follows the keys and the guide.
     void setDefaultHint (std::function<juce::String()>);
 
     juce::String getHint() const { return hint; } // what it shows now
@@ -38,14 +40,16 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 
 private:
-    // How often it looks for what to say: ten times a second, and while a drag's readout shows, as often as it changes.
-    static constexpr int hintHz = 10, dragReadoutHz = 30;
+    // How often it looks for what to say, at the displays' ticks: ten times a second, and while a drag's readout shows, at
+    // every tick, as often as it changes.
+    static constexpr double hintHz = 10.0, dragReadoutHz = DisplayTicker::ticksPerSecond;
 
     std::function<juce::String()> defaultHint;
     juce::String hint, alert, outcome;
     double outcomeUntil = 0.0; // when the outcome goes, in milliseconds (juce::Time::getMillisecondCounterHiRes())
     std::function<void()> fixAlert;
+    bool readingDrag = false; // at the drag readout's rate
 
-    void timerCallback() override; // checks the component under the pointer; repaints only on change
+    void tick() override; // checks the component under the pointer, while it shows; repaints only on change
 };
 } // namespace phazite::ui

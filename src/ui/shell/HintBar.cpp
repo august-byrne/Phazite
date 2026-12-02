@@ -6,16 +6,16 @@
 namespace phazite::ui
 {
 HintBar::HintBar()
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), hintHz)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle ("Hint bar");
-    startTimerHz (hintHz);
 }
 
 void HintBar::setDefaultHint (std::function<juce::String()> getText)
 {
     defaultHint = std::move (getText);
-    timerCallback();
+    tick();
 }
 
 void HintBar::paint (juce::Graphics& g)
@@ -56,7 +56,7 @@ void HintBar::showOutcome (const juce::String& text)
         if (auto* handler = getAccessibilityHandler())
             handler->postAnnouncement (outcome, juce::AccessibilityHandler::AnnouncementPriority::medium);
 
-    timerCallback();
+    tick();
 }
 
 void HintBar::mouseUp (const juce::MouseEvent& e)
@@ -75,7 +75,7 @@ void HintBar::mouseUp (const juce::MouseEvent& e)
     }
 }
 
-void HintBar::timerCallback()
+void HintBar::tick()
 {
     juce::String text;
     auto* under = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
@@ -86,8 +86,11 @@ void HintBar::timerCallback()
         if (auto* editor = dynamic_cast<TimelineEditor*> (c))
             text = editor->getDragReadout();
 
-    if (const auto rate = text.isNotEmpty() ? dragReadoutHz : hintHz; getTimerInterval() != 1000 / rate)
-        startTimerHz (rate);
+    if (const auto dragging = text.isNotEmpty(); dragging != readingDrag)
+    {
+        readingDrag = dragging;
+        setTimesPerSecond (dragging ? dragReadoutHz : hintHz);
+    }
 
     // Else what a command just made, for a while.
     if (outcome.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() >= outcomeUntil)

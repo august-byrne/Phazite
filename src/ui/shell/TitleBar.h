@@ -8,6 +8,7 @@
 #pragma once
 
 #include "PanelLayout.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/Icons.h"
 
@@ -19,7 +20,7 @@
 namespace phazite::ui
 {
 class TitleBar : public juce::Component,
-                 private juce::Timer
+                 private DisplayTicker::Display
 {
 public:
     explicit TitleBar (CommandBridge&);
@@ -84,7 +85,9 @@ private:
     std::optional<WindowActions> windowActions;
     bool active = true;
 
-    void timerCallback() override; // Undo's and Redo's step and whether there is one, and the maximise button, 4 times a second
+    // Undo's and Redo's step and whether there is one, and the maximise button: about four times a second (every eighth tick
+    // of the displays' ticker) while it shows, and as the window's buttons or the keys change.
+    void tick() override;
     void showFoldedMenus();
     void showLayoutMenu();
     int getMenusWidth() const;

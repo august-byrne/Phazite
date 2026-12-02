@@ -59,7 +59,8 @@ struct TopBar::OutsideClick : public juce::MouseListener
 };
 
 TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContext& context)
-    : commands (bridge),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 4.0),
+      commands (bridge),
       computerKeyboard (keyboard),
       projectContext (context),
       tempoField ("Tempo", minTempo, maxTempo, 1.0, 120.0),
@@ -250,7 +251,6 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     lookAndFeelChanged();
     projectContext.addListener (this);
     projectChanged();
-    startTimerHz (4);
 }
 
 void TopBar::versionsChanged()
@@ -301,7 +301,7 @@ void TopBar::projectChanged()
     tempo = getTempoHandle (projectContext); // ends a drag of the closing project's tempo
     masterVolumeAttachment.setParameter (getMasterVolume (projectContext));
     masterMeter.setSource (getMasterLevel (projectContext));
-    timerCallback();
+    tick();
     versionsChanged();
 }
 
@@ -620,7 +620,7 @@ void TopBar::resized()
     hearing.setBounds (area);
 }
 
-void TopBar::timerCallback()
+void TopBar::tick()
 {
     const auto open = projectContext.hasProject();
     const bool playing = isPlaying (projectContext);

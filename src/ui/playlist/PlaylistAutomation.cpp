@@ -386,19 +386,19 @@ struct Playlist::AutomationLaneView::ForwardToPlaylist : public TimelineDrag
 
 //==============================================================================
 Playlist::AutomationLaneView::AutomationLaneView (Playlist& p, TrackID t, const ParameterRef& shown)
-    : playlist (p),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 10.0),
+      playlist (p),
       track (t),
       parameter (shown)
 {
     setTitle ("Automation lane");
     setOpaque (false); // the playlist's grid shows through
     refreshPoints();
-    startTimerHz (10);
 }
 
-void Playlist::AutomationLaneView::timerCallback()
+void Playlist::AutomationLaneView::tick()
 {
-    if (! points.empty() || ! isShowing())
+    if (! points.empty())
         return;
 
     if (const auto value = handle.getValue(); ! juce::exactlyEqual (value, shownValue))

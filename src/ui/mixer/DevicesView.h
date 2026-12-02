@@ -21,6 +21,7 @@
 #include "ModulatorSlots.h"
 #include "StripParts.h"
 #include "model/project/ProjectContext.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/components/SectionHeader.h"
 #include "ui/components/SightWatcher.h"
 
@@ -37,7 +38,7 @@ class DevicesView : public juce::Component,
                     public juce::DragAndDropContainer,
                     private ProjectContext::Listener,
                     private juce::ChangeListener,
-                    private juce::Timer,
+                    private DisplayTicker::Display,
                     private juce::AsyncUpdater
 {
 public:
@@ -148,7 +149,7 @@ private:
     void projectChanged() override;
     void songChanged (const SongChanges&) override;
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection changed
-    void timerCallback() override;                                   // the knobs' values and the windows
+    void tick() override;                                            // the knobs' values and the windows, 15 a second
     void handleAsyncUpdate() override;                               // showWhereStale()'s
 };
 } // namespace phazite::ui

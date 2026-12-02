@@ -12,6 +12,7 @@
 #include "HintBar.h"
 #include "model/engine/EngineContext.h"
 #include "model/project/ProjectContext.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/input/CommandBridge.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -24,7 +25,7 @@ class StatusBar : public juce::Component,
                   private ProjectContext::Listener,
                   private CommandRegistry::Listener,
                   private juce::ChangeListener,
-                  private juce::Timer
+                  private DisplayTicker::Display
 {
 public:
     StatusBar (EngineContext&, CommandBridge&, ProjectContext&);
@@ -63,8 +64,8 @@ public:
     // Puts the current shortcuts into the tooltips; call after adding commands or changing keymap.
     void refreshTooltips();
 
-    // Brings what the timer shows up to date now: the CPU, the renders, where MIDI goes and the delay compensation. For tests.
-    void refreshNow() { timerCallback(); }
+    // Brings what its ticks show up to date now: the CPU, the renders, where MIDI goes and the delay compensation. For tests.
+    void refreshNow() { tick(); }
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -95,6 +96,7 @@ private:
     void commandAdded (const Command&) override {}
     void commandInvoked (const Command&) override;                   // what it made that its name doesn't say, in the hint bar
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection, or the range selected
-    void timerCallback() override;                                   // a few times a second
+    // About four times a second (every eighth tick of the displays' ticker) while it shows.
+    void tick() override;
 };
 } // namespace phazite::ui

@@ -22,6 +22,7 @@
 #include "model/commands/SongGesture.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/playlist/ClipWaveform.h"
 #include "ui/theme/Icons.h"
 #include "ui/timeline/TimelineEditor.h"
@@ -96,8 +97,11 @@ private:
     juce::TextButton reverseButton { "Reverse" }, followButton { "Follow tempo" };
     std::unique_ptr<SongGesture> fieldDrag; // while a field is dragged: the drag's one undo step
     std::unique_ptr<Waveform> waveform;
-    juce::TimedCallback preparingCheck; // while Phazite renders the clip's audio, or finds its hits, to show them once ready
-    bool viewHeld = false;              // while a warp marker is dragged, the view stays as it was (fitView())
+    // While Phazite renders the clip's audio, or finds its hits, a look about four times a second (every eighth tick of the
+    // displays' ticker) while the editor shows, to show them once ready.
+    bool waitsForAudio = false;
+    TickedLook preparingCheck;
+    bool viewHeld = false; // while a warp marker is dragged, the view stays as it was (fitView())
 
     //==============================================================================
     void projectChanged() override; // another project, or none

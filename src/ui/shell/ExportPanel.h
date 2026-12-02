@@ -8,13 +8,14 @@
 #include "model/project/Export.h"
 #include "services/Settings.h"
 #include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace phazite::ui
 {
 class ExportPanel : public juce::Component,
-                    private juce::Timer
+                    private DisplayTicker::Display
 {
 public:
     // Starts an export of the open project's song or stems with the settings to the file or folder; the export calls back
@@ -118,6 +119,6 @@ private:
     void start();
     void cancel();
     void finished (const ExportSettings&, const ExportReport&);
-    void timerCallback() override; // the progress
+    void tick() override; // the progress, 10 times a second while it exports
 };
 } // namespace phazite::ui

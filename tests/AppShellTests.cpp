@@ -16,12 +16,14 @@
 #include "services/Library.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/components/ViewTitle.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/InputGate.h"
 #include "ui/input/KeyDispatcher.h"
 #include "ui/input/KeyboardLayout.h"
 #include "ui/input/Keymap.h"
+#include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
 #include "ui/mixer/MixerView.h"
@@ -1181,4 +1183,67 @@ TEST_CASE ("While the window holds its input, a key runs only what runs while a 
     CHECK (asComponent.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
     CHECK (gone);
     CHECK_FALSE (panel.isRendering());
+}
+
+TEST_CASE ("What the window's views look at, each at its own rate on the displays' ticker, shows a change within a second and "
+           "repaints nothing at rest")
+{
+    // The title, top and status bars, the hint bar, the mixer's strips and its master, the inspector and the Devices view:
+    // each looks at values that tell it nothing as they change, at the displays' ticks, and repaints only what moved.
+    Screen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto* song = findSong (context);
+    REQUIRE (song != nullptr);
+    const auto track = phazite::addTrackAtEnd (*song, false, nullptr);
+    REQUIRE (track.isValid());
+    context.getSongSelection().selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+
+    screen.showView<phazite::ui::MixerView> ("view.mixer");
+    screen.showView<phazite::ui::DevicesView> ("view.effects");
+    auto& inspector = screen.showView<phazite::ui::Inspector> ("view.toggleInspector");
+    REQUIRE (inspector.getShown() == juce::String ("Track"));
+
+    // The timer's own ticks, which serve each display at its rate.
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    const auto tickFor = [&ticker] (int seconds)
+    {
+        for (int i = 0; i < seconds * phazite::ui::DisplayTicker::ticksPerSecond; ++i)
+            ticker.tickOnce();
+    };
+
+    tickFor (1);
+
+    // The track's volume changed through the model, as an undo step: its strip's fader, and Undo's name in the title bar,
+    // show it at their ticks within a second, and not before.
+    phazite::ui::ChannelStrip* strip = nullptr;
+
+    for (auto* each : phazite::test::findAll<phazite::ui::ChannelStrip> (screen.shell))
+        if (each->getTrack() == track && each->isShowing())
+            strip = each;
+
+    REQUIRE (strip != nullptr);
+    auto* fader = dynamic_cast<juce::Slider*> (phazite::test::findComponentWithTitle (*strip, "Volume"));
+    REQUIRE (fader != nullptr);
+    auto* undo = dynamic_cast<juce::TooltipClient*> (phazite::test::findComponentWithTitle (screen.shell.getTitleBar(), "Undo"));
+    REQUIRE (undo != nullptr);
+    const auto faderBefore = fader->getValue();
+    CHECK_FALSE (undo->getTooltip().contains ("Volume"));
+
+    auto volume = phazite::getVolume (context, track);
+    volume.setValue (volume.getValue() * 0.5f); // the fader's position, halved
+    CHECK (fader->getValue() == doctest::Approx (faderBefore));
+    CHECK_FALSE (undo->getTooltip().contains ("Volume"));
+    tickFor (1);
+    CHECK (fader->getValue() != doctest::Approx (faderBefore));
+    CHECK (undo->getTooltip().contains ("Volume"));
+
+    // Two seconds more at rest: nothing repaints.
+    phazite::test::dispatchPendingMessages();
+    tickFor (1);
+    screen.window.takeRepaintedArea();
+    tickFor (2);
+    CHECK (screen.window.takeRepaintedArea().isEmpty());
 }

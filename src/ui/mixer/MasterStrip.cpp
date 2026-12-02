@@ -10,7 +10,8 @@ namespace phazite::ui
 using namespace strip;
 
 MasterStrip::MasterStrip (CommandBridge& bridge, ProjectContext& projectContext)
-    : context (projectContext),
+    : DisplayTicker::Display (static_cast<juce::Component&> (*this), 5.0),
+      context (projectContext),
       effects (DeviceSlots::Kind::effects, projectContext, bridge)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
@@ -39,7 +40,6 @@ MasterStrip::MasterStrip (CommandBridge& bridge, ProjectContext& projectContext)
 
     context.addListener (this);
     showProject();
-    startTimerHz (5);
 }
 
 MasterStrip::~MasterStrip()
@@ -53,7 +53,9 @@ void MasterStrip::showProject()
     volumeAttachment.setParameter (getMasterVolume (context));
     meter.setSource (getMasterLevel (context));
     showEffects();
-    timerCallback();
+
+    if (isShowing()) // else at its first tick once it shows (docs/archive/performance-audit.md, U5)
+        tick();
 }
 
 void MasterStrip::showEffects()
@@ -70,11 +72,8 @@ void MasterStrip::songChanged (const SongChanges& changes)
     }
 }
 
-void MasterStrip::timerCallback()
+void MasterStrip::tick()
 {
-    if (! isShowing()) // docs/archive/performance-audit.md, U5
-        return;
-
     volumeAttachment.update();
 
     // LUFS to one decimal, or a dash until enough has been measured.
