@@ -595,6 +595,82 @@ TEST_CASE ("Folders open within a folder still being read open again once it is 
     library.setListsFromIndex (true);
 }
 
+TEST_CASE ("Folders open within a folder still being read as the index changes open once it is in")
+{
+    phazite::test::TemporaryFolder temp;
+    phazite::SoundPack soundPack { writeSoundPack (temp.folder) };
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, soundPack.getFolder());
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    phazite::Song::Ptr song = phazite::createSong();
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    setSong (context, song.get());
+    auto previewer = phazite::createPreviewer (phazite::test::getEngineContext());
+
+    // Drums opened within Sounds; the browser goes, keeping what is open.
+    {
+        phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
+        phazite::test::TestWindow window { browser, 320, 700 };
+        phazite::test::dispatchPendingMessages();
+        phazite::test::Mouse mouse (browser.getTree());
+        mouse.click (getRow (browser, "Drums").getCentre());
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (getRows (browser).contains ("Kick"));
+    }
+
+    // Made again, every folder read held; the index changes meanwhile, which lists the folders being read again.
+    library.setListsFromIndex (false);
+    HeldReads held (library);
+    phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
+    phazite::test::TestWindow window { browser, 320, 700 };
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (getRows (browser).contains ("Reading this folder..."));
+    library.noteDevicesChanged();
+    phazite::test::dispatchPendingMessages(); // the index's change told
+    CHECK (getRows (browser).contains ("Reading this folder..."));
+
+    held.letGo();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! browser.isReadingFolders() && getRows (browser).contains ("Kick"); }));
+    library.setListsFromIndex (true);
+}
+
+TEST_CASE ("The browser gone while filters are set opens the folders open before them the next time")
+{
+    phazite::test::TemporaryFolder temp;
+    phazite::SoundPack soundPack { writeSoundPack (temp.folder) };
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, soundPack.getFolder());
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    phazite::Song::Ptr song = phazite::createSong();
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    setSong (context, song.get());
+    auto previewer = phazite::createPreviewer (phazite::test::getEngineContext());
+
+    // Drums opened within Sounds, then the Loops filter set, under which places list sounds alone; the browser goes.
+    {
+        phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
+        phazite::test::TestWindow window { browser, 320, 700 };
+        phazite::test::dispatchPendingMessages();
+        phazite::test::Mouse mouse (browser.getTree());
+        mouse.click (getRow (browser, "Drums").getCentre());
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (getRows (browser).contains ("Kick"));
+
+        std::optional<juce::PopupMenu> menu;
+        browser.getFilterBar().askMenu (phazite::ui::FilterBar::Filter::loops, [&menu] (juce::PopupMenu made) { menu = std::move (made); });
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&menu] { return menu.has_value(); }));
+        REQUIRE (phazite::test::runMenuItem (*menu, { "Loops" }));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! browser.isWaitingForRows(); }));
+        REQUIRE_FALSE (getRows (browser).contains ("Kick"));
+    }
+
+    // Made again, without filters: Drums open within Sounds.
+    phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
+    phazite::test::TestWindow window { browser, 320, 700 };
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! browser.isReadingFolders(); }));
+    CHECK (getRows (browser).contains ("Kick"));
+}
+
 TEST_CASE ("A file added to an indexed folder from outside shows as the folder opens, and search and the filters find it; one removed goes")
 {
     // An indexed folder opens from the index at once, and is read from the disk all the same: what changed outside Phazite
@@ -734,6 +810,208 @@ TEST_CASE ("Open folders changed outside while the browser couldn't be seen show
     screen.window.setVisible (true);
     waitForFolders (screen);
     CHECK (screen.getRows().contains ("Clap"));
+}
+
+TEST_CASE ("The search taken away shows the places as they were, their folders open and their row selected; the same words again, "
+           "their results as they were")
+{
+    BrowserScreen screen;
+    phazite::test::Mouse mouse (screen.browser.getTree());
+    const auto selected = [&screen]
+    { return screen.browser.getSelectedItem().has_value() ? screen.browser.getSelectedItem()->name : juce::String ("none"); };
+    mouse.click (screen.getRow ("Drums").getCentre());
+    waitForFolders (screen);
+    mouse.click (screen.getRow ("Kick").getCentre());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (selected() == juce::String ("Kick"));
+
+    // A search, a row of its results selected.
+    auto& search = screen.browser.getSearchField();
+    search.setText ("snare", true);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.browser.isWaitingForRows(); }));
+    REQUIRE (screen.getRows().contains ("Snare"));
+    CHECK (selected() == juce::String ("none"));
+    mouse.click (screen.getRow ("Snare").getCentre());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (selected() == juce::String ("Snare"));
+
+    // Its words taken away: the places, Drums open, Kick selected.
+    search.setText ({}, true);
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.getRows().contains ("Kick"));
+    CHECK (selected() == juce::String ("Kick"));
+
+    // The same words again: their results, Snare selected.
+    search.setText ("snare", true);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.browser.isWaitingForRows(); }));
+    CHECK (selected() == juce::String ("Snare"));
+}
+
+TEST_CASE ("A folder selected and open that goes from its folder outside leaves nothing selected, and comes back closed and unselected")
+{
+    BrowserScreen screen;
+    phazite::test::HeldClock clock;
+    phazite::test::Mouse mouse (screen.browser.getTree());
+    const auto fills = screen.soundPack.getFolder().getChildFile ("Drums/Fills");
+    phazite::test::writeSound (fills.getChildFile ("Fill.wav"), 0.2);
+
+    // Drums open, looked at again: its Fills folder, opened and selected with a click.
+    mouse.click (screen.getRow ("Drums").getCentre());
+    waitForFolders (screen);
+    clock.advance (6000.0);
+    screen.browser.lookAgainAtOpenFolders (false);
+    waitForFolders (screen);
+    REQUIRE (screen.getRows().contains ("Fills"));
+    mouse.click (screen.getRow ("Fills").getCentre());
+    waitForFolders (screen);
+    REQUIRE (screen.getRows().contains ("Fill"));
+    REQUIRE (screen.browser.getSelectedItem().has_value());
+    REQUIRE (screen.browser.getSelectedItem()->name == juce::String ("Fills"));
+
+    // Taken away in Explorer, and Drums looked at again: gone, nothing selected, Drums open still.
+    REQUIRE (fills.deleteRecursively());
+    clock.advance (6000.0);
+    screen.browser.lookAgainAtOpenFolders (false);
+    waitForFolders (screen);
+    CHECK_FALSE (screen.getRows().contains ("Fills"));
+    CHECK_FALSE (screen.getRows().contains ("Fill"));
+    CHECK (screen.getRows().contains ("Kick"));
+    CHECK (screen.browser.getTree().getNumSelectedItems() == 0);
+
+    // Back: a new row, closed and not selected.
+    phazite::test::writeSound (fills.getChildFile ("Fill.wav"), 0.2);
+    clock.advance (6000.0);
+    screen.browser.lookAgainAtOpenFolders (false);
+    waitForFolders (screen);
+    CHECK (screen.getRows().contains ("Fills"));
+    CHECK_FALSE (screen.getRows().contains ("Fill"));
+    CHECK (screen.browser.getTree().getNumSelectedItems() == 0);
+
+    // A filter set and taken away, which opens again the folders open before it: Fills isn't, its row having gone. (Set as
+    // its menu sets it: a menu's counts are cancelled by the index's patch for the new sound, which may come later.)
+    phazite::BrowserFilters loops;
+    loops.loops = true;
+    screen.browser.setFilters (loops);
+    waitForFolders (screen);
+    REQUIRE_FALSE (screen.getRows().contains ("Fills"));
+    screen.browser.setFilters ({});
+    waitForFolders (screen);
+    CHECK (screen.getRows().contains ("Fills"));
+    CHECK_FALSE (screen.getRows().contains ("Fill"));
+}
+
+TEST_CASE ("A folder closed while its rows are being read forgets the folders asked to be open within it")
+{
+    phazite::test::TemporaryFolder temp;
+    phazite::SoundPack soundPack { writeSoundPack (temp.folder) };
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, soundPack.getFolder());
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    phazite::Song::Ptr song = phazite::createSong();
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    setSong (context, song.get());
+    auto previewer = phazite::createPreviewer (phazite::test::getEngineContext());
+
+    // Drums opened within Sounds; the browser goes, keeping what is open.
+    {
+        phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
+        phazite::test::TestWindow window { browser, 320, 700 };
+        phazite::test::dispatchPendingMessages();
+        phazite::test::Mouse mouse (browser.getTree());
+        mouse.click (getRow (browser, "Drums").getCentre());
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (getRows (browser).contains ("Kick"));
+    }
+
+    // Made again, every folder read held: Sounds, being read, closed by a click, then its read let go and Sounds opened
+    // again: Drums closed in it.
+    library.setListsFromIndex (false);
+    phazite::ui::Browser browser { library, *previewer, soundPack, settings, context };
+    phazite::test::TestWindow window { browser, 320, 700 };
+    phazite::test::Mouse mouse (browser.getTree());
+    {
+        HeldReads held (library);
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (getRows (browser).contains ("Reading this folder..."));
+        mouse.click (getRow (browser, "Sounds").getCentre());
+        phazite::test::dispatchPendingMessages();
+        CHECK_FALSE (getRows (browser).contains ("Reading this folder..."));
+    }
+
+    mouse.click (getRow (browser, "Sounds").getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! browser.isReadingFolders() && getRows (browser).contains ("Drums"); }));
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (getRows (browser).contains ("Kick"));
+    library.setListsFromIndex (true);
+}
+
+TEST_CASE ("A folder opened while filters are set is closed again as they are taken away")
+{
+    BrowserScreen screen;
+    auto& tree = screen.browser.getTree();
+    phazite::test::Mouse mouse (tree);
+    const auto isOpen = [&tree] (const juce::String& name)
+    {
+        for (int i = 0; i < tree.getNumRowsInTree(); ++i)
+            if (auto* item = tree.getItemOnRow (i); item->getAccessibilityName().upToFirstOccurrenceOf (",", false, false) == name)
+                return item->isOpen();
+
+        return false;
+    };
+
+    // Drums open within Sounds, then Sounds closed; the Loops filter set, and Sounds opened under it.
+    mouse.click (screen.getRow ("Drums").getCentre());
+    waitForFolders (screen);
+    mouse.click (screen.getRow ("Sounds").getCentre());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE_FALSE (isOpen ("Sounds"));
+
+    phazite::BrowserFilters loops;
+    loops.loops = true;
+    screen.browser.setFilters (loops);
+    waitForFolders (screen);
+    mouse.click (screen.getRow ("Sounds").getCentre());
+    waitForFolders (screen);
+    REQUIRE (isOpen ("Sounds"));
+
+    // Taken away: Sounds closed, as it was before them.
+    screen.browser.setFilters ({});
+    waitForFolders (screen);
+    CHECK_FALSE (isOpen ("Sounds"));
+    CHECK_FALSE (screen.getRows().contains ("Drums"));
+}
+
+TEST_CASE ("Down pressed in the tree while the search's results are to come goes to the first of them once they are in")
+{
+    BrowserScreen screen;
+    const phazite::test::HeldClock clock; // the key never too old to run
+    auto& tree = screen.browser.getTree();
+    phazite::test::Mouse mouse (tree);
+    mouse.click (screen.getRow ("Drums").getCentre());
+    waitForFolders (screen);
+    tree.grabKeyboardFocus();
+
+    // The search held on the library's thread, let go however the test ends: Down waits, on Drums still.
+    const auto letGo = std::make_shared<std::atomic<bool>> (false);
+    const juce::ScopeGuard alwaysLetGo { [letGo] { *letGo = true; } };
+    screen.library.setBeforeSearch (
+        [letGo]
+        {
+            while (! letGo->load())
+                juce::Thread::sleep (1);
+        });
+
+    screen.browser.getSearchField().setText ("snare", true);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.browser.isWaitingForRows());
+    screen.window.pressKey (downKey);
+    REQUIRE (screen.browser.getSelectedItem().has_value());
+    CHECK (screen.browser.getSelectedItem()->name == juce::String ("Drums"));
+
+    *letGo = true;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&screen] { return screen.browser.getSelectedItem().has_value() && screen.browser.getSelectedItem()->name == "Snare"; }));
+    screen.library.setBeforeSearch (nullptr);
 }
 
 TEST_CASE ("Performance gate: the open folders looked at again make no row and read no folder on the message thread")
@@ -1841,6 +2119,40 @@ TEST_CASE ("An open device's row lists its presets again as one is saved for it 
     CHECK (screen.rows().contains ("Acid Bass, Synth")); // Bass open still
     REQUIRE (screen.browser->getSelectedItem().has_value());
     CHECK (screen.browser->getSelectedItem()->name == juce::String ("My Synth"));
+}
+
+TEST_CASE ("A device's row left open while it has no presets forgets the folders that were open within it")
+{
+    // Bass opened within the synth's row; the browser goes, keeping what is open.
+    PresetScreen screen;
+    screen.makeBrowser();
+    screen.click ("Instruments");
+    screen.clickChevron ("Synth");
+    screen.click ("Bass");
+    REQUIRE (screen.rows().contains ("Acid Bass, Synth"));
+    screen.goBrowser();
+
+    // The synth's presets gone meanwhile: its row, open still, holds nothing; the browser goes again.
+    const auto moveAll = [&screen] (const juce::String& from, const juce::String& to)
+    {
+        for (const auto& folder : { screen.factory, screen.own })
+            REQUIRE (folder.getChildFile (from).moveFileTo (folder.getChildFile (to)));
+
+        screen.refresh();
+    };
+
+    moveAll ("Synth", "Away");
+    screen.makeBrowser();
+    CHECK_FALSE (screen.rows().contains ("Bass"));
+    screen.goBrowser();
+
+    // Back: the synth's row open, Bass closed in it.
+    moveAll ("Away", "Synth");
+    screen.makeBrowser();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen]
+                                                   { return ! screen.library.isReadingFolders() && screen.rows().contains ("Bass"); }));
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (screen.rows().contains ("Acid Bass, Synth"));
 }
 
 TEST_CASE (

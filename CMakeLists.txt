@@ -958,6 +958,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/browser/PluginPicker.h
     src/ui/browser/SoundView.cpp
     src/ui/browser/SoundView.h
+    src/ui/browser/TreeState.cpp
+    src/ui/browser/TreeState.h
     src/ui/components/ArmButton.cpp
     src/ui/components/ArmButton.h
     src/ui/components/Controls.cpp
@@ -1447,6 +1449,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/BrowserFilterTests.cpp
         tests/BrowserModelTests.cpp
         tests/BrowserTests.cpp
+        tests/BrowserTreeStateTests.cpp
         tests/ChordLaneTests.cpp
         tests/ChordLaneValueTests.cpp
         tests/CleanUpTests.cpp

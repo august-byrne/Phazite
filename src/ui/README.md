@@ -191,6 +191,7 @@ The mixer, the Devices view and the inspector.
 | `FilterBar.*` | The filters under its search. |
 | `SoundView.*` | What a sound selected in the browser holds, under its tree: its waveform, whether it is a loop (at what tempo, how many bars) or a one-shot, how long it lasts, and its format. |
 | `PluginPicker.*` | The plug-in picker (F8). |
+| `TreeState.*` | What the browser's tree shows of its rows, as a value: the rows open by their paths, the row selected and how far it is scrolled, which each of its roots holds and its tree is brought to; and the open rows as the settings keep them between sessions. |
 
 ## project/
 

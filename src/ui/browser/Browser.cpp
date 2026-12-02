@@ -8,6 +8,7 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace phazite::ui
@@ -30,22 +31,37 @@ namespace
         return juce::jmax (0, depth);
     }
 
-    // A row by its identifier string (juce::TreeViewItem::getItemIdentifierString()), under a row, or none.
-    juce::TreeViewItem* findRow (juce::TreeViewItem& under, const juce::String& id)
+    // A row's path (TreeState.h): the names of the rows from the tree's first level down to it.
+    RowPath getPath (const juce::TreeViewItem& row)
     {
-        const auto own = under.getItemIdentifierString();
+        RowPath path;
 
-        if (own == id)
-            return &under;
+        for (const auto* each = &row; each->getParentItem() != nullptr; each = each->getParentItem())
+            path.insert (0, each->getUniqueName());
 
-        if (! id.startsWith (own + "/"))
-            return nullptr;
+        return path;
+    }
 
-        for (int i = 0; i < under.getNumSubItems(); ++i)
-            if (auto* found = findRow (*under.getSubItem (i), id))
-                return found;
+    // A row by its path, under the hidden root, or none.
+    juce::TreeViewItem* findRow (juce::TreeViewItem& root, const RowPath& path)
+    {
+        auto* row = &root;
 
-        return nullptr;
+        for (const auto& name : path)
+        {
+            juce::TreeViewItem* next = nullptr;
+
+            for (int i = 0; i < row->getNumSubItems() && next == nullptr; ++i)
+                if (row->getSubItem (i)->getUniqueName() == name)
+                    next = row->getSubItem (i);
+
+            if (next == nullptr)
+                return nullptr;
+
+            row = next;
+        }
+
+        return row;
     }
 
     // Opens a row, and each folder in it and in those, as their rows are made.
@@ -126,16 +142,30 @@ struct Browser::Node : public juce::TreeViewItem
 
     void itemOpennessChanged (bool isNowOpen) override
     {
-        // Filled each time it opens, so that it shows what is there now; a listing still under way stops as it closes, and
-        // what waited for it is dropped.
-        stopOpening();
-        checker = nullptr;
-        wantedOpenness = nullptr;
-        afterFill.clear();
-        clearSubItems();
+        // Its root's state told first (Browser::noteOpenness()). Filled each time it opens, so that it shows what is there
+        // now; a listing still under way stops as it closes, and what waited for it is dropped.
+        browser.noteOpenness (*this, isNowOpen);
+        letGoOfRows();
 
         if (isNowOpen)
             populate();
+    }
+
+    // Its rows made anew, as its folder holds them now (a place whose list changed, the index changed): what its root's
+    // state says is open or selected within them is, once they are in (Browser::rowsCame()); what waited for its rows
+    // otherwise (a reveal) is dropped, and a row selected among them goes with it.
+    void listAnew()
+    {
+        letGoOfRows();
+        populate();
+    }
+
+    void letGoOfRows()
+    {
+        stopOpening();
+        checker = nullptr;
+        afterFill.clear();
+        clearSubItems();
     }
 
     // Its rows as the model opens it (BrowserModel::open()): at once (the index's), then brought up to date in place if its
@@ -158,13 +188,15 @@ struct Browser::Node : public juce::TreeViewItem
             browser.openingRows.erase (this);
     }
 
-    Opening checker;                                  // how it is looked at again, while it is open
-    std::unique_ptr<Library::FolderListing> listing;  // while its folder is read
-    bool filled = false, reading = false;             // its rows shown; its first rows still to come
-    std::unique_ptr<juce::XmlElement> wantedOpenness; // asked of it while it read (Browser::restoreOpenness())
-    std::vector<std::function<void()>> afterFill;     // what waits for its first rows (a reveal)
-    double checkedAt = 0.0;                           // when it was last looked at again (devices::Clock)
-    bool saidLate = false;                            // its line says its drive isn't answering
+    Opening checker;                                 // how it is looked at again, while it is open
+    std::unique_ptr<Library::FolderListing> listing; // while its folder is read
+    bool filled = false, reading = false;            // its rows shown; its first rows still to come
+    double checkedAt = 0.0;                          // when it was last looked at again (devices::Clock)
+    bool saidLate = false;                           // its line says its drive isn't answering
+
+    // What waits for its first rows by a rule rather than by rows named, which the tree's state can't say before they are
+    // in: the way down to a preset saved (Browser::revealIn()), every folder of a swap's presets (makeSwapRoot()).
+    std::vector<std::function<void()>> afterFill;
 
     void itemSelectionChanged (bool isNowSelected) override
     {
@@ -179,8 +211,7 @@ struct Browser::Node : public juce::TreeViewItem
         if (! isNowSelected)
             return;
 
-        if (! browser.restoringRows)
-            browser.userActed(); // the selection moved: a key or a selection waiting for rows was for another
+        browser.noteSelected (*this); // unless it is the row the state waited for, the user moved the selection
 
         // Until the click that selected it, if a click did, has been handled.
         browser.justSelected = this;
@@ -439,11 +470,8 @@ void Browser::Node::filledWith (const BrowserContents& contents)
     if (std::exchange (reading, false))
         browser.openingRows.erase (this);
 
-    // The folders asked to be open within it while it read, opened now, and their selection.
-    if (auto wanted = std::move (wantedOpenness))
-        browser.restoreOpenness (*this, *wanted);
-
-    browser.selectWanted();
+    // The folders its root's state says are open within it, opened now, and the row it waits to select.
+    browser.rowsCame (*this);
 
     // What waited for it (a key pressed on it, a reveal): later, once nothing is changing the tree.
     if (browser.queuedKey.row == this)
@@ -534,9 +562,13 @@ struct Browser::ItemNode : public Node
 
     void populate() override
     {
-        // A device's row with no presets any more, asked to be open (as the browser was left last time): nothing in it.
+        // A device's row with no presets any more, asked to be open (as the browser was left last time): nothing in it, and
+        // nothing open within it kept, as for any folder whose rows came without them.
         if (! mightContainSubItems())
+        {
+            browser.rowsCame (*this);
             return;
+        }
 
         openWith ([this] (std::function<void (BrowserContents)> opened) { return browser.model.open (item, std::move (opened)); },
                   [this] (std::function<void (BrowserContents)> opened) { return browser.model.check (item, std::move (opened)); });
@@ -606,7 +638,10 @@ struct Browser::PlaceNode : public Node
     {
         // With filters, as the places were listed; without, as its folder holds it now.
         if (! browser.listedPlaces.filters.isEmpty())
+        {
             browser.addRows (*this, browser.getPlaceContents (place));
+            browser.rowsCame (*this);
+        }
         else
             openWith ([this] (std::function<void (BrowserContents)> opened) { return browser.model.open (place, std::move (opened)); },
                       [this] (std::function<void (BrowserContents)> opened) { return browser.model.check (place, std::move (opened)); });
@@ -648,6 +683,13 @@ struct Browser::RootNode : public Node
     // Its rows are set from outside, and stay, also as layOutTreeNow() gives the tree its root again (which closes and
     // opens it). JUCE workaround W19 (docs/juce-workarounds.md).
     void itemOpennessChanged (bool) override {}
+
+    // What its tree shows of its rows (TreeState.h): the rows open, kept as each opens or closes, with what is asked of the
+    // rows of a folder still being read; and a row to select once it is in, while it waits for it. The row selected now is
+    // the tree's, which forgets it as its row goes (a row taken away, or made anew), as a path can't: it names rows, which
+    // come back. How far the tree is scrolled is the tree's too, read as its state is saved (Browser::getTreeState()).
+    OpenRows rowsOpen;
+    RowPath rowWaited;
 };
 
 //==============================================================================
@@ -997,21 +1039,17 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
         if (searchField.getText().trim().isNotEmpty())
             updateSearch (true);
 
-        // A folder being read from the disk, opened again: from this index, if it holds the folder whole now.
-        // Each still among them as its turn comes (one opened before may have taken another away), with what waited for it
-        // kept; nothing that waited run here, in the middle of the change.
+        // A folder being read from the disk, listed anew: from this index, if it holds the folder whole now (not a swap's
+        // presets' root, whose rows are set from its own listing). Each still among them as its turn comes (one listed before
+        // may have taken another away), with what waited for it kept; nothing that waited run here, in the middle of the
+        // change.
         for (auto* row : std::vector<Node*> (openingRows.begin(), openingRows.end()))
         {
-            if (! openingRows.count (row))
+            if (! openingRows.count (row) || dynamic_cast<RootNode*> (row) != nullptr)
                 continue;
 
-            auto wanted = std::move (row->wantedOpenness);
             auto waiting = std::exchange (row->afterFill, {}); // emptied, not moved from: more is added to it below
-            row->setOpen (false);
-            row->setOpen (true);
-
-            if (wanted != nullptr)
-                restoreOpenness (*row, *wanted);
+            row->listAnew();
 
             for (auto& then : waiting)
                 row->afterFill.push_back (std::move (then));
@@ -1046,8 +1084,8 @@ Browser::~Browser()
         swap->keep();
 
     // The folders open now open again next time: as they were without the filters, if any are set.
-    if (const auto openness = opennessUnfiltered != nullptr ? std::move (opennessUnfiltered) : getOpenness (*placesRoot))
-        settings.set (Settings::browserOpenness, openness->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader()));
+    settings.set (Settings::browserOpenness, writeOpenRows (openUnfiltered.has_value() ? *openUnfiltered : placesRoot->rowsOpen)
+                                                 ->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader()));
 
     if (nameField != nullptr)
         nameField->finished = true; // nothing is named as it goes
@@ -1120,6 +1158,20 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
         if (! wantedNames.count (parent.getSubItem (i)->getUniqueName()))
             parent.removeSubItem (i);
 
+    // What its root's state says is open of the rows that went, forgotten.
+    auto* root = findRoot (parent);
+    const auto path = getPath (parent);
+
+    if (root != nullptr && ! root->rowsOpen.getOpenWithin (path).empty())
+    {
+        juce::StringArray names;
+
+        for (const auto& each : wanted)
+            names.add (each.name);
+
+        root->rowsOpen.keepOpenOf (path, names);
+    }
+
     // A device's row that stays holds as many presets as it does now.
     const auto keep = [&contents] (juce::TreeViewItem* row)
     {
@@ -1144,6 +1196,16 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
         {
             if (auto* row = parent.getSubItem (j); row->getUniqueName() == each.name)
             {
+                // An open row put back in is opened again by the tree (TreeViewItem::addSubItem()), which lists it anew:
+                // nothing open within it stays.
+                if (root != nullptr && row->isOpen())
+                {
+                    auto rowPath = path;
+                    rowPath.add (each.name);
+                    root->rowsOpen.setOpen (rowPath, false);
+                    root->rowsOpen.setOpen (rowPath, true);
+                }
+
                 parent.removeSubItem (j, false);
                 parent.addSubItem (row, i);
                 keep (row);
@@ -1247,7 +1309,10 @@ void Browser::userActed()
 {
     // What waited for rows to come is for what the user looked at before: dropped.
     dropQueuedKey();
-    wantedSelection.clear();
+
+    for (auto* root : { placesRoot.get(), searchRoot.get(), swapRoot.get() })
+        if (root != nullptr)
+            root->rowWaited.clear();
 }
 
 void Browser::replayQueuedKey()
@@ -1265,134 +1330,129 @@ void Browser::replayQueuedKey()
         });
 }
 
-std::unique_ptr<juce::XmlElement> Browser::getOpenness (const juce::TreeViewItem& item) const
+Browser::RootNode* Browser::findRoot (juce::TreeViewItem& row) const
 {
-    // As JUCE's: an open row as OPEN with what is open within it, a closed one as nothing; the root always open.
-    const auto isRoot = dynamic_cast<const RootNode*> (&item) != nullptr;
+    auto* top = &row;
 
-    if (! isRoot && ! item.isOpen())
-        return nullptr;
+    while (top->getParentItem() != nullptr)
+        top = top->getParentItem();
 
-    auto element = std::make_unique<juce::XmlElement> ("OPEN");
-    element->setAttribute ("id", item.getUniqueName());
-
-    // A folder still being read: what was asked of what it holds, kept.
-    if (const auto* node = dynamic_cast<const Node*> (&item); node != nullptr && node->reading && node->wantedOpenness != nullptr)
-    {
-        for (const auto* child : node->wantedOpenness->getChildIterator())
-            element->addChildElement (new juce::XmlElement (*child));
-
-        return element;
-    }
-
-    for (int i = 0; i < item.getNumSubItems(); ++i)
-        if (auto child = getOpenness (*item.getSubItem (i)))
-            element->addChildElement (child.release());
-
-    return element;
+    return dynamic_cast<RootNode*> (top);
 }
 
-void Browser::restoreOpenness (juce::TreeViewItem& item, const juce::XmlElement& state)
+void Browser::noteOpenness (Node& row, bool isOpen)
 {
-    // As JUCE's TreeViewItem::restoreOpennessState(), but a folder still being read keeps what is asked of its rows until
-    // they are in.
-    if (state.hasTagName ("CLOSED"))
+    // Opened, a row is open in its root's rows open, with what they ask of its rows (brought to them as they come); closed,
+    // what was open within it is forgotten, as its rows go.
+    if (auto* root = findRoot (row))
+        root->rowsOpen.setOpen (getPath (row), isOpen);
+}
+
+void Browser::noteSelected (Node& row)
+{
+    // The row its root waited to select, come: selected as asked, not by the user. Any other: the user moved the
+    // selection, or the browser did for them (Down onto the first row, a reveal): what waited for rows is dropped.
+    if (auto* root = findRoot (row); root != nullptr && ! root->rowWaited.isEmpty() && root->rowWaited == getPath (row))
+        root->rowWaited.clear();
+    else
+        userActed();
+}
+
+void Browser::rowsCame (Node& folder)
+{
+    if (auto* root = findRoot (folder))
     {
-        item.setOpen (false);
+        showState (*root, folder, getPath (folder));
+        selectWaiting (*root);
+    }
+}
+
+void Browser::showState (RootNode& root, Node& folder, const RowPath& path)
+{
+    // A folder's rows brought to its root's rows open: those they name opened (their own rows brought to them as they
+    // come), the others closed; and what they name of rows the folder doesn't hold, forgotten. A folder still being read
+    // keeps what is asked of its rows until they are in. Its rows' names are asked only where some are to be open.
+    if (folder.reading)
         return;
+
+    const auto open = root.rowsOpen.getOpenWithin (path);
+    juce::StringArray names;
+
+    if (! open.empty())
+    {
+        for (int i = 0; i < folder.getNumSubItems(); ++i)
+            names.add (folder.getSubItem (i)->getUniqueName());
+
+        root.rowsOpen.keepOpenOf (path, names);
     }
 
-    if (! state.hasTagName ("OPEN"))
-        return;
-
-    if (dynamic_cast<RootNode*> (&item) == nullptr)
-        item.setOpen (true);
-
-    if (auto* node = dynamic_cast<Node*> (&item); node != nullptr && node->reading)
+    for (int i = 0; i < folder.getNumSubItems(); ++i)
     {
-        node->wantedOpenness = std::make_unique<juce::XmlElement> (state);
-        return;
-    }
+        auto* row = folder.getSubItem (i);
+        const auto* named = open.empty() ? nullptr : findOpenRow (open, names[i]);
 
-    juce::Array<juce::TreeViewItem*> rows;
-
-    for (int i = 0; i < item.getNumSubItems(); ++i)
-        rows.add (item.getSubItem (i));
-
-    for (const auto* child : state.getChildIterator())
-    {
-        const auto id = child->getStringAttribute ("id");
-
-        for (int i = 0; i < rows.size(); ++i)
+        if (named == nullptr)
         {
-            if (rows[i]->getUniqueName() == id)
-            {
-                restoreOpenness (*rows[i], *child);
-                rows.remove (i);
-                break;
-            }
+            if (row->isOpen())
+                row->setOpen (false);
+
+            continue;
+        }
+
+        if (! row->isOpen())
+        {
+            row->setOpen (true); // its rows, as they come (rowsCame())
+            continue;
+        }
+
+        if (auto* node = dynamic_cast<Node*> (row))
+        {
+            auto inside = path;
+            inside.add (names[i]);
+            showState (root, *node, inside);
         }
     }
-
-    // What wasn't mentioned, closed (JUCE's default openness).
-    for (auto* row : rows)
-        if (row->isOpen())
-            row->setOpen (false);
 }
 
-std::unique_ptr<juce::XmlElement> Browser::getTreeState() const
+void Browser::selectWaiting (RootNode& root)
 {
-    auto* root = tree->getRootItem();
+    // The row the root waits to select, once it is in (noteSelected() takes it from the root).
+    if (! root.rowWaited.isEmpty())
+        if (auto* row = findRow (root, root.rowWaited))
+            row->setSelected (true, true); // one row at a time: nothing else selected meanwhile stays
+}
 
-    if (root == nullptr)
-        return nullptr;
+TreeState Browser::getTreeState() const
+{
+    TreeState state;
 
-    auto state = getOpenness (*root);
+    if (auto* root = dynamic_cast<RootNode*> (tree->getRootItem()))
+    {
+        state.open = root->rowsOpen;
+        state.selected = root->rowWaited;
 
-    for (int i = 0; i < tree->getNumSelectedItems(); ++i)
-        if (auto* selected = tree->getSelectedItem (i))
-            state->createNewChildElement ("SELECTED")->setAttribute ("id", selected->getItemIdentifierString());
+        if (auto* selected = tree->getSelectedItem (0))
+            state.selected = getPath (*selected);
+    }
 
-    for (const auto& id : wantedSelection)
-        state->createNewChildElement ("SELECTED")->setAttribute ("id", id);
-
+    state.scroll = tree->getViewport()->getViewPositionY();
     return state;
 }
 
-void Browser::restoreTreeState (const juce::XmlElement& state)
+void Browser::showTreeState (const TreeState& state)
 {
-    auto* root = tree->getRootItem();
-
-    if (root == nullptr)
-        return;
-
-    wantedSelection.clear();
-    tree->clearSelectedItems();
-
-    for (const auto* selected : state.getChildWithTagNameIterator ("SELECTED"))
-        wantedSelection.addIfNotAlreadyThere (selected->getStringAttribute ("id"));
-
-    restoreOpenness (*root, state);
-    selectWanted();
-}
-
-void Browser::selectWanted()
-{
-    const juce::ScopedValueSetter<bool> restoring (restoringRows, true); // no key waiting is dropped for it
-    // The rows asked to be selected that are in now: selected (a folder being read keeps the others until its rows come).
-    auto* root = tree->getRootItem();
-
-    if (root == nullptr)
-        return;
-
-    for (int i = wantedSelection.size(); --i >= 0;)
+    // At once, though a folder still being read has fewer rows than it will: the scroll can fall short of where it was,
+    // and isn't made again as its rows come (docs/backlog.md: "The browser's scroll after a Swap ...").
+    if (auto* root = dynamic_cast<RootNode*> (tree->getRootItem()))
     {
-        if (auto* row = findRow (*root, wantedSelection[i]))
-        {
-            row->setSelected (true, true); // one row at a time: nothing else selected meanwhile stays
-            wantedSelection.remove (i);
-        }
+        tree->clearSelectedItems();
+        root->rowsOpen = state.open;
+        root->rowWaited = state.selected;
+        showState (*root, *root, {});
+        selectWaiting (*root);
     }
+
+    scrollTreeTo (state.scroll);
 }
 
 void Browser::rebuildPlaces()
@@ -1433,13 +1493,20 @@ BrowserContents Browser::getPlaceContents (const BrowserPlace& place) const
 
 void Browser::showPlaces (std::vector<BrowserPlace> places)
 {
-    // Folders open now stay open; at first, those open when Phazite last closed, or else Phazite's sounds.
-    std::unique_ptr<juce::XmlElement> openness;
+    // Folders open now stay open; at first, those open when Phazite last closed, or else Phazite's sounds. A row waiting to
+    // be selected waits on among the new rows; the one selected now goes with its row.
+    std::optional<OpenRows> open;
+    RowPath waiting;
 
     if (placesRoot != nullptr)
-        openness = getOpenness (*placesRoot);
-    else
-        openness = juce::parseXML (settings.get (Settings::browserOpenness));
+    {
+        open = placesRoot->rowsOpen;
+        waiting = placesRoot->rowWaited;
+    }
+    else if (const auto saved = juce::parseXML (settings.get (Settings::browserOpenness)))
+    {
+        open = readOpenRows (*saved);
+    }
 
     auto root = std::make_unique<RootNode> (*this);
     PlaceNode* sounds = nullptr;
@@ -1460,11 +1527,17 @@ void Browser::showPlaces (std::vector<BrowserPlace> places)
         tree->setRootItem (nullptr);
 
     placesRoot = std::move (root);
+    placesRoot->rowWaited = waiting;
 
-    if (openness != nullptr)
-        restoreOpenness (*placesRoot, *openness);
+    if (open.has_value())
+    {
+        placesRoot->rowsOpen = *open;
+        showState (*placesRoot, *placesRoot, {});
+    }
     else if (sounds != nullptr)
+    {
         sounds->setOpen (true);
+    }
 
     if (showing && searchField.getText().trim().isEmpty())
         tree->setRootItem (placesRoot.get());
@@ -1486,18 +1559,11 @@ void Browser::refreshPlace (BrowserPlace::Kind kind)
                 return;
             }
 
-            // Its folders open now stay open.
-            const auto reopen = [kind, &browser = *safeThis] (juce::TreeViewItem* item)
+            // Listed anew, its folders open now open again (Node::listAnew()).
+            const auto reopen = [kind] (juce::TreeViewItem* item)
             {
                 if (auto* place = dynamic_cast<PlaceNode*> (item); place != nullptr && place->place.kind == kind && place->isOpen())
-                {
-                    const auto openness = browser.getOpenness (*place);
-                    place->setOpen (false);
-                    place->setOpen (true);
-
-                    if (openness != nullptr)
-                        browser.restoreOpenness (*place, *openness);
-                }
+                    place->listAnew();
             };
 
             // The places at the top, and the collections under "Collections".
@@ -1581,17 +1647,18 @@ void Browser::setFilters (const BrowserFilters& changed)
 
     // The folders open without filters, kept while they are set, open again once they are all taken away.
     if (filters.isEmpty() && ! changed.isEmpty() && placesRoot != nullptr)
-        opennessUnfiltered = getOpenness (*placesRoot);
+        openUnfiltered = placesRoot->rowsOpen;
 
     model.cancelFilterOptions(); // counted for the filters before
     filters = changed;
     showFilters();
     rebuildPlaces();
 
-    if (filters.isEmpty() && opennessUnfiltered != nullptr)
+    if (filters.isEmpty() && openUnfiltered.has_value())
     {
-        restoreOpenness (*placesRoot, *opennessUnfiltered);
-        opennessUnfiltered = nullptr;
+        placesRoot->rowsOpen = std::move (*openUnfiltered);
+        openUnfiltered.reset();
+        showState (*placesRoot, *placesRoot, {});
     }
 
     if (searchField.getText().trim().isNotEmpty())
@@ -1638,6 +1705,7 @@ void Browser::updateSearch (bool again)
                        [this, query, searched = filters] (const BrowserContents& found)
                        {
                            searchRoot->clearSubItems();
+                           searchRoot->rowsOpen = {}; // new rows, none open
                            addRows (*searchRoot, found);
                            searchShown = query;
                            filtersShown = searched;
@@ -2167,8 +2235,7 @@ void Browser::startSwap (DeviceID device, int pad)
     }
 
     previewer.stop();
-    treeBeforeSwap = getTreeState(); // with the row selected
-    scrollBeforeSwap = tree->getViewport()->getViewPositionY();
+    treeBeforeSwap = getTreeState(); // its folders open, the row selected and how far it is scrolled
     searchBeforeSwap = searchField.getText();
     filtersBeforeSwap = filters;
     searchField.setText ({}, false);
@@ -2245,14 +2312,9 @@ void Browser::endSwap()
 
     // Onto the rows of the search before the swap, once they are back (found again if the index changed meanwhile).
     afterSearch (
-        [this, before = std::shared_ptr<juce::XmlElement> (std::move (treeBeforeSwap)), scroll = scrollBeforeSwap]
+        [this, before = std::exchange (treeBeforeSwap, {})]
         {
-            if (before != nullptr)
-                restoreTreeState (*before);
-
-            // At once, though a folder still being read has fewer rows than it will: the scroll can fall short of where it
-            // was, and isn't made again as its rows come (docs/backlog.md: "The browser's scroll after a Swap ...").
-            scrollTreeTo (scroll);
+            showTreeState (before);
             selectionMoved();
         });
 
@@ -2553,12 +2615,10 @@ void Browser::reveal (const juce::File& file)
         if (place == nullptr || place->place.kind != home->place)
             continue;
 
-        const auto openness = getOpenness (*place);
-        place->setOpen (false);
-        place->setOpen (true);
-
-        if (openness != nullptr)
-            restoreOpenness (*place, *openness);
+        if (place->isOpen())
+            place->listAnew();
+        else
+            place->setOpen (true);
 
         revealIn (file);
         return;

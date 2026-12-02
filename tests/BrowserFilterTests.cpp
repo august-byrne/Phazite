@@ -976,6 +976,124 @@ TEST_CASE ("A Swap asked for while the Keep before it still copies its sound in 
     CHECK (phazite::getDeviceHandle (song.context, drums).getPadName (36) == juce::String ("Kick One"));
 }
 
+TEST_CASE ("A row to be selected again as a Swap ends, its folder still being read, is once its rows are in, its folder open")
+{
+    phazite::test::TestSong song;
+    const auto drums = song.setInstrument (song.firstTrack, phazite::devices::DrumSampler::typeID);
+    const auto pack = song.getSoundsFolder().getChildFile ("Pack");
+    phazite::test::writeSound (pack.getChildFile ("Kick One.wav"), 0.2);
+    phazite::test::writeSound (pack.getChildFile ("Kick Two.wav"), 0.3);
+
+    phazite::test::TemporaryFolder temp;
+    phazite::SoundPack sounds { temp.folder.getChildFile ("Packs") };
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings);
+    library.addUserFolder (pack);
+    REQUIRE (waitForIndex (library));
+    const auto previewerOwner = phazite::createPreviewer (phazite::test::getEngineContext());
+    phazite::ui::Browser browser (library, *previewerOwner, sounds, settings, song.context);
+    phazite::test::TestWindow window (browser, 320, 700);
+    phazite::test::dispatchPendingMessages(); // the tree makes its rows' components
+
+    // Kick Two selected in the pack; a Swap on the kick's pad.
+    phazite::test::Mouse mouse (browser.getTree());
+    mouse.click (getRow (browser, "Pack").getCentre());
+    phazite::test::dispatchPendingMessages();
+    mouse.click (getRow (browser, "Kick Two").getCentre());
+    phazite::test::dispatchPendingMessages();
+    browser.startSwap (drums, 36);
+    waitForRows (browser);
+    REQUIRE (browser.isSwapping());
+
+    // Esc, the pack's read held (let go however the test ends): the pack open again, saying it is being read, nothing
+    // selected yet.
+    library.setListsFromIndex (false);
+    const auto going = std::make_shared<std::atomic<bool>> (false);
+    const juce::ScopeGuard alwaysLetGo { [going] { *going = true; } };
+    library.setBeforeListing (
+        [going, pack] (const juce::File& folder)
+        {
+            while (folder == pack && ! going->load())
+                juce::Thread::sleep (1);
+        });
+
+    window.pressKey (escapeKey);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&browser] { return getRows (browser).contains ("Reading this folder..."); }));
+    CHECK (browser.getTree().getNumSelectedItems() == 0);
+
+    // Its rows in: Kick Two selected again.
+    *going = true;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return ! library.isReadingFolders() && ! browser.isReadingFolders() && getRows (browser).contains ("Kick Two"); }));
+    phazite::test::dispatchPendingMessages();
+    library.setBeforeListing (nullptr);
+    library.setListsFromIndex (true);
+
+    REQUIRE (browser.getSelectedItem().has_value());
+    CHECK (browser.getSelectedItem()->name == juce::String ("Kick Two"));
+}
+
+TEST_CASE ("Down pressed as a Swap ends, while its search's results come again, moves on from the row selected again before it")
+{
+    // The browser selecting again the row selected before the swap isn't the user acting: the key waiting isn't dropped.
+    phazite::test::TestSong song;
+    const auto drums = song.setInstrument (song.firstTrack, phazite::devices::DrumSampler::typeID);
+    const auto pack = song.getSoundsFolder().getChildFile ("Pack");
+    phazite::test::writeSound (pack.getChildFile ("Kick One.wav"), 0.2);
+    phazite::test::writeSound (pack.getChildFile ("Kick Two.wav"), 0.3);
+
+    phazite::test::TemporaryFolder temp;
+    phazite::SoundPack sounds { temp.folder.getChildFile ("Packs") };
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings);
+    library.addUserFolder (pack);
+    REQUIRE (waitForIndex (library));
+    const auto previewerOwner = phazite::createPreviewer (phazite::test::getEngineContext());
+    phazite::ui::Browser browser (library, *previewerOwner, sounds, settings, song.context);
+    phazite::test::TestWindow window (browser, 320, 700);
+    const phazite::test::HeldClock clock; // the key never too old to run
+    const auto selected = [&browser] { return browser.getSelectedItem().has_value() ? browser.getSelectedItem()->name : juce::String(); };
+
+    // A search, its first row selected.
+    browser.getSearchField().setText ("kick", true);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&browser] { return ! browser.isWaitingForRows() && getRows (browser).size() >= 2; }));
+    const auto rows = getRows (browser);
+    const auto first = rows[0].upToFirstOccurrenceOf (",", false, false), second = rows[1].upToFirstOccurrenceOf (",", false, false);
+    phazite::test::Mouse mouse (browser.getTree());
+    mouse.click (getRow (browser, first).getCentre());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (selected() == first);
+
+    // A swap; the index changes meanwhile, so that the search's results are looked for again as it ends.
+    browser.startSwap (drums, 36);
+    waitForRows (browser);
+    REQUIRE (browser.isSwapping());
+    library.noteDevicesChanged();
+    phazite::test::dispatchPendingMessages(); // the index's change told
+    waitForRows (browser);
+
+    // Esc, the search held (let go however the test ends); Down meanwhile waits for its results.
+    const auto letGo = std::make_shared<std::atomic<bool>> (false);
+    const juce::ScopeGuard alwaysLetGo { [letGo] { *letGo = true; } };
+    library.setBeforeSearch (
+        [letGo]
+        {
+            while (! letGo->load())
+                juce::Thread::sleep (1);
+        });
+
+    window.pressKey (escapeKey);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE_FALSE (browser.isSwapping());
+    REQUIRE (browser.isWaitingForRows());
+    window.pressKey (downKey);
+
+    // The results in: the first selected again, then Down from it.
+    *letGo = true;
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! browser.isWaitingForRows() && selected() == second; }));
+    library.setBeforeSearch (nullptr);
+}
+
 TEST_CASE ("A row to be selected again as a Swap ends, its folder still being read, isn't once the user has selected another")
 {
     // A reviewer, of the known bugs' round (2026-11-16): the row selected before a Swap was selected once its folder's rows came,

@@ -14,6 +14,7 @@
 
 #include "FilterBar.h"
 #include "SoundView.h"
+#include "TreeState.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/devices/SwapModel.h"
 #include "model/engine/Preview.h"
@@ -33,6 +34,7 @@
 #include <set>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -178,8 +180,11 @@ private:
     SearchField searchField;
     FilterBar filterBar;
     BrowserFilters filters;
-    std::unique_ptr<juce::XmlElement> opennessUnfiltered; // the places' folders open before filters were set
-    std::set<Node*> openingRows;                          // whose folders are being read (Node::openWith())
+    std::optional<OpenRows> openUnfiltered; // the places' folders open before filters were set
+
+    // The rows whose folders are being read (Node::openWith()): the listings' state, not the tree's, which the timer asks
+    // ten times a second (Node::sayIfLate()) and the index's change lists anew.
+    std::set<Node*> openingRows;
     std::unique_ptr<Tree> tree;
     std::unique_ptr<RootNode> placesRoot, searchRoot;
     std::unique_ptr<RootNode> swapRoot;      // while a device's presets are swapped, they alone (makeSwapRoot())
@@ -192,8 +197,7 @@ private:
     std::unique_ptr<SwapStrip> swapStrip;
     juce::String searchBeforeSwap;
     BrowserFilters filtersBeforeSwap;
-    std::unique_ptr<juce::XmlElement> treeBeforeSwap;
-    int scrollBeforeSwap = 0;
+    TreeState treeBeforeSwap;
     mutable std::map<juce::String, bool> triable;
 
     // The field that names a new collection, or renames one, over its row.
@@ -210,8 +214,11 @@ private:
     SoundView soundView;             // under the tree: the sound selected
     juce::Rectangle<int> statusArea; // under it: what plays
     bool wasPlaying = false;
-    bool trackDropping = false;         // a track dragged over it, to save as a preset
-    const void* justSelected = nullptr; // the row the click being handled selected, if it did
+    bool trackDropping = false; // a track dragged over it, to save as a preset
+
+    // The row the click being handled selected, if it did: of that click alone, which the tree's state can't tell, as JUCE's
+    // tree selects a row before it tells the row of the click.
+    const void* justSelected = nullptr;
 
     // Icons are drawn often, so each is read once for each color and size (in whole pixels) it is drawn in: one drawn at
     // two sizes in turn would have its lines made again at each (ui::drawIconWithin()).
@@ -245,7 +252,8 @@ private:
     // A key that moves or Enter, pressed while the rows it is for are to come: the folder selected being read (row), or the
     // newest search's results or filters' places (none). Run on them once they are in, if they come within a moment of it
     // and nothing else was done first (a click, another key, the selection moved, text typed): else dropped. Never run in the
-    // middle of a change of the tree: later, on the message loop.
+    // middle of a change of the tree: later, on the message loop. A key, not the tree's state: what it moves to is the first
+    // of rows still to come, which the state can't name before they are in.
     struct QueuedKey
     {
         std::optional<juce::KeyPress> key;
@@ -261,16 +269,20 @@ private:
     void userActed(); // a click, a key, the selection moved, text typed: what waited for rows (a key, a selection) dropped
     void replayQueuedKey();
 
-    // The tree's openness, as JUCE's TreeViewItem::getOpennessState() and restoreOpennessState() keep it, but for a folder
-    // still being read: the openness asked of what it holds is kept on its row and given to its rows once they are in
-    // (Node::filledWith()), as is the selection (selectWanted()), so that nothing open within it comes back closed.
-    std::unique_ptr<juce::XmlElement> getOpenness (const juce::TreeViewItem&) const;
-    void restoreOpenness (juce::TreeViewItem&, const juce::XmlElement&);
-    std::unique_ptr<juce::XmlElement> getTreeState() const; // the root's, and the rows selected, as TreeView::getOpennessState (false)
-    void restoreTreeState (const juce::XmlElement&);
-    juce::StringArray wantedSelection; // rows to select once they are in, by their identifier strings
-    void selectWanted();
-    bool restoringRows = false; // selecting what was asked for, not the user
+    // The tree's state (TreeState.h): each hidden root holds which of its rows are open and the row it waits to select
+    // (RootNode::rowsOpen, rowWaited). What a row does tells its root at once: opened or closed (noteOpenness()), selected
+    // (noteSelected()). And the rows are brought to what the root holds in one place (showState()), as a state is set
+    // (showTreeState(), from getTreeState()) and again as rows come (rowsCame(): a folder read in the background, a place
+    // listed with the filters): what it names that isn't there yet is opened or selected once it is, and what it names that
+    // a folder no longer holds is forgotten.
+    RootNode* findRoot (juce::TreeViewItem&) const; // the hidden root a row is under, or itself
+    void noteOpenness (Node&, bool isOpen);
+    void noteSelected (Node&);
+    void rowsCame (Node& folder);
+    void showState (RootNode&, Node& folder, const RowPath&);
+    void selectWaiting (RootNode&);
+    TreeState getTreeState() const; // the shown root's: its rows open, the row selected and how far it is scrolled
+    void showTreeState (const TreeState&);
     // What search finds for the text in the field, found in the background (BrowserModel::startSearch()): the tree shows the
     // rows it showed until the newest text's arrive. Again, to look again for the same (the index changed).
     void updateSearch (bool again = false);
