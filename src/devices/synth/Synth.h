@@ -704,6 +704,29 @@ private:
     void stealVoice (Voice&); // what it plays fades out from a copy of it, so that it can start another note
     void render (float* left, float* right, int numSamples, std::span<const float> parameters, bool playing, std::int64_t songSample);
 
+    // The steps of render(), in its order (Synth.cpp): what it reads for a block (Block), and what a voice's control step
+    // works out for its parts in turn (VoiceStep).
+    struct Block;
+    struct VoiceStep;
+    void takeGivenTables() noexcept;
+    void playVoice (Voice&, const Block&, const dsp::ControlGrid::Stretch&, float glideStep, int start);
+    void setControlStep (Voice&, const Block&, int untilNextStep, float glideStep, int ageAtStretch);
+    void modulate (Voice&, VoiceStep&);
+    void setOscillators (Voice&, const VoiceStep&);
+    void setOscillator (Voice&, int osc, const VoiceStep&, const std::array<double, maxUnison>& unisonRatios);
+    static void placeReaders (OscillatorRun&, const VoiceStep&, const std::array<int, maxStackSteps>& mipLevels, bool wasOn,
+                              const Wavetable* wasTable) noexcept;
+    void setSubAndNoise (Voice&, const VoiceStep&);
+    void setFilter (Voice&, const VoiceStep&);
+    void setDrivenLoop (Voice&, const VoiceStep&, double frequency, float filterResonance, bool wasFiltering);
+    static void playOscillators (Voice&, int length, std::array<float, controlStep>& lefts,
+                                 std::array<float, controlStep>& rights) noexcept;
+    static void playOscillatorsWithFm (Voice&, int length, std::array<float, controlStep>& lefts,
+                                       std::array<float, controlStep>& rights) noexcept;
+    void playSamples (Voice&, const Block&, int start, int length, const std::array<float, controlStep>& lefts,
+                      const std::array<float, controlStep>& rights);
+    static void moveLinesOn (Voice&, int length, bool blockwise) noexcept;
+
     // The device's samples from `from` to `to` of a block, at the Quality's rate, brought down to the device's and added in
     // after the wait. At most `capacity` of them.
     void playOut (const ProcessContext&, int from, int to);

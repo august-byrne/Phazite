@@ -494,9 +494,9 @@ void Synth::DrivenGlide::advance (int samples) noexcept
         line->advance (samples);
 }
 
-// One oscillator's unison voice over a stretch, its warp chosen once rather than at each sample, as render() plays it sample
-// by sample. Not for FM, which reads the other oscillator's last sample. Its increment, its place in the table, what its warp
-// reads by and what it leaves off centre each where their lines have got to at each sample.
+// One oscillator's unison voice over a stretch, its warp chosen once rather than at each sample, as playOscillatorsWithFm()
+// plays it sample by sample. Not for FM, which reads the other oscillator's last sample. Its increment, its place in the
+// table, what its warp reads by and what it leaves off centre each where their lines have got to at each sample.
 void Synth::renderStep (const OscillatorRun& run, Reader& reader, float* out, int length) noexcept
 {
     const auto& table = *run.table;
@@ -575,7 +575,7 @@ void Synth::renderStep (const OscillatorRun& run, Reader& reader, float* out, in
 
             break;
 
-        case Warp::fm: // render() plays it sample by sample
+        case Warp::fm: // playOscillatorsWithFm() plays it sample by sample
         case Warp::none:
         case Warp::ringMod:
             for (int i = 0; i < length; ++i)
@@ -768,7 +768,7 @@ std::shared_ptr<const Wavetable> Synth::getTable (int osc) const
 
 double Synth::getFilterMagnitude (std::span<const float> values, double cutoffHertz, double frequency, double rate)
 {
-    // As render() sets its voices' filters up, before modulation, at the rate its Quality plays them at: Driven, its
+    // As setFilter() sets its voices' filters up, before modulation, at the rate its Quality plays them at: Driven, its
     // response to a quiet sound.
     const auto played = rate * getFactor (choice<Quality> (values, quality, numQualities));
     const dsp::FilterSettings settings { .mode = dsp::toFilterMode (values[filterType]),
@@ -1437,15 +1437,835 @@ namespace
     }
 } // namespace
 
+// What render() reads for a block: what its parameters say, read once for all its voices, and where its voices play.
+struct Synth::Block
+{
+    const Settings& settings;
+    float* left;
+    float* right;
+    double nyquistLimit;
+    std::array<float, numOscillators> otherRatios; // each oscillator's pitch as a ratio of the other's, for the warps that follow it
+};
+
+// What a voice's control step works out, for its parts in turn: the pitch, the modulation, the oscillators, the sub and the
+// noise, the filter and the gains.
+struct Synth::VoiceStep
+{
+    const Block& block;
+    int glideLength = 0;     // what the step works out goes there over this many samples
+    bool starts = false;     // the voice's first step since it (re)started: its values at once
+    int previousUnison = 1;  // the unison voices its step before set readers for
+    bool movesOnNow = false; // its control-rate parts move a step on (movesOn())
+    int ageAtStretch = 0;    // the samples since its note began, at this stretch's start
+
+    std::array<float, numModSlots> amounts {}; // each slot's amount, moved by the slots that aim at amounts
+    Moves moves {};
+    float basePitch = 0.0f; // both oscillators' and the sub's, in semitones
+
+    // What the step works out goes there in a straight line over the step (Line), or at once.
+    void setLine (Line& line, float value, bool atOnce) const noexcept
+    {
+        if (atOnce)
+            line.jump (value);
+        else
+            line.glide (value, glideLength);
+    }
+};
+
+// The step before is finished: what it read can go (setTable()), and this one takes the tables given since, if any were.
+// Counted first, so that the message thread's count after it gave one is of a step that takes it.
+void Synth::takeGivenTables() noexcept
+{
+    stepsBegun.fetch_add (1);
+
+    for (size_t osc = 0; osc < stepTables.size(); ++osc)
+        if (const auto* given = pending[osc].exchange (nullptr); given != nullptr)
+            stepTables[osc] = given;
+}
+
+// The steps of a voice below run for every voice at every control step and stretch, and are forced inline: as calls, with
+// the working state handed between them, they made the plain synth 12 to 14 % slower with several notes.
+
+// The modulation: its sources as the step finds them, then the slots that aim at other slots' amounts, then how far the
+// slots move each destination.
+forcedinline void Synth::modulate (Voice& voice, VoiceStep& step)
+{
+    const auto& settings = step.block.settings;
+    std::array<float, (size_t) ModSource::drift + 1> sources {};
+
+    if (step.movesOnNow)
+    {
+        voice.envelope2Now = voice.envelope2.next();
+        voice.envelope3Now = voice.envelope3.next();
+
+        for (size_t i = 0; i < voice.lfos.size(); ++i)
+            if (settings.lfoRetrigger[i])
+                voice.lfosNow[i] = voice.lfos[i].next (settings.lfoShapes[i]);
+
+        // Each slot's Drift, only while the slot plays it.
+        for (int slot = 0; slot < numModSlots; ++slot)
+            if (settings.wanders[(size_t) slot])
+                moveWander (voice, slot);
+    }
+
+    sources[(size_t) ModSource::envelope2] = voice.envelope2Now;
+    sources[(size_t) ModSource::envelope3] = voice.envelope3Now;
+
+    for (size_t i = 0; i < voice.lfos.size(); ++i)
+    {
+        sources[(size_t) ModSource::lfo1 + i] = settings.lfoRetrigger[i] ? voice.lfosNow[i] : freeLfoValues[i];
+
+        // Each note's share of the LFO comes in from nothing over its fade, from the note's start (a legato note
+        // in mono mode goes on with its voice's), whether the LFO starts with the note or runs on for every
+        // note.
+        if (const auto fade = settings.lfoFades[i]; fade > 0.0f)
+            sources[(size_t) ModSource::lfo1 + i] *= std::min (1.0f, (float) step.ageAtStretch / fade);
+    }
+
+    sources[(size_t) ModSource::velocity] = voice.velocity;
+    sources[(size_t) ModSource::note] = (voice.pitch - 60.0f) / 48.0f;
+    sources[(size_t) ModSource::modWheel] = modWheel;
+    sources[(size_t) ModSource::random] = voice.random;
+    // A slot's source, Drift being the slot's own wander.
+    const auto sourceOf = [&sources, &settings, &voice] (size_t slot)
+    { return settings.sources[slot] == ModSource::drift ? voice.slotWanders[slot].now : sources[(size_t) settings.sources[slot]]; };
+
+    // The slots that aim at other slots' amounts first, each by its own amount as set, so that nothing loops:
+    // one that aims at its own does nothing, and an amount moved stays within its range.
+    auto& amounts = step.amounts;
+    amounts = settings.amounts;
+
+    if (settings.movesAmounts)
+    {
+        for (size_t slot = 0; slot < (size_t) numModSlots; ++slot)
+        {
+            const auto target = settings.targets[slot];
+            const auto moved = (size_t) target - (size_t) ModTarget::slot1Amount;
+
+            if (settings.sources[slot] != ModSource::none && isAmountTarget (target) && moved != slot)
+                amounts[moved] += sourceOf (slot) * settings.amounts[slot];
+        }
+
+        for (auto& amount : amounts)
+            amount = std::clamp (amount, -1.0f, 1.0f);
+    }
+
+    auto& moves = step.moves;
+
+    for (size_t slot = 0; slot < (size_t) numModSlots; ++slot)
+        if (settings.sources[slot] != ModSource::none && settings.targets[slot] != ModTarget::none
+            && ! isAmountTarget (settings.targets[slot]))
+            moves[(size_t) settings.targets[slot]] += sourceOf (slot) * amounts[slot];
+}
+
+// Where each unison voice of an oscillator reads its table, at the level its pitch allows (mipLevels, for each step of the
+// stack), and what its warp leaves off centre there.
+forcedinline void Synth::placeReaders (OscillatorRun& run, const VoiceStep& step, const std::array<int, maxStackSteps>& mipLevels,
+                                       bool wasOn, const Wavetable* wasTable) noexcept
+{
+    const auto& settings = step.block.settings;
+    const auto* table = run.table;
+    const auto stackLength = settings.stack.size();
+    const auto lastFrame = table->getNumFrames() - 1;
+    const auto bendPlace = Wavetable::findBend (run.bend); // once an oscillator: its readers share its bend
+
+    for (int u = 0; u < settings.unison; ++u)
+    {
+        auto& reader = run.readers[(size_t) u];
+        const auto fresh = ! wasOn || u >= step.previousUnison;
+        const auto spread = settings.places[(size_t) u] * settings.positionSpread * 0.5f;
+        const auto frame = std::clamp (run.position + spread, 0.0f, 1.0f) * (float) lastFrame;
+        const auto firstFrame = std::min ((int) frame, lastFrame);
+        const auto mipLevel = mipLevels[(size_t) u % stackLength];
+        const auto nextFrame = std::min (firstFrame + 1, lastFrame);
+        const auto morph = frame - (float) firstFrame;
+
+        // Its place glides as one number, frame and morph, its frame pair looked up again where it crosses
+        // into another (place()), at the level chosen once a step; on another table, it starts there.
+        step.setLine (reader.frame, frame, fresh || table != wasTable);
+        reader.mipLevel = mipLevel;
+        reader.firstFrame = -1;
+        reader.left = settings.lefts[(size_t) u];
+        reader.right = settings.rights[(size_t) u];
+
+        // What its warp leaves off centre, which it takes away: every frame is centred over its whole cycle,
+        // but sync reads a part of its last cycle, bend reads the cycle unevenly, and pulse width holds the
+        // wave's start for the rest of the cycle (Wavetable::getArea(), getBentMean()). Worked out where the
+        // step takes its place, and glided to.
+        const auto morphed = [&] (auto&& of) { return (1.0f - morph) * of (firstFrame) + morph * of (nextFrame); };
+        auto offset = 0.0f;
+
+        switch (run.warp)
+        {
+            case Warp::sync:
+            {
+                const auto cut = run.syncRatio - std::floor (run.syncRatio);
+                offset = morphed ([&] (int each) { return table->getArea (each, mipLevel, cut); }) / run.syncRatio;
+                break;
+            }
+
+            case Warp::bendUp:
+            case Warp::bendDown:
+                offset = morphed ([&] (int each) { return table->getBentMean (each, mipLevel, bendPlace); });
+                break;
+
+            case Warp::pulseWidth:
+                offset = (1.0f - run.pulseWidth)
+                         * readAt (table->getLevel (firstFrame, mipLevel), table->getLevel (nextFrame, mipLevel), morph, 0.0f);
+                break;
+
+            case Warp::none:
+            case Warp::mirror:
+            case Warp::fm:
+            case Warp::ringMod:
+                break;
+        }
+
+        step.setLine (reader.offset, offset, fresh);
+    }
+}
+
+// An oscillator, on the table the step reads: its warp and what that reads by, its level, each unison voice's pitch, and
+// where its readers read.
+forcedinline void Synth::setOscillator (Voice& voice, int osc, const VoiceStep& step, const std::array<double, maxUnison>& unisonRatios)
+{
+    const auto& settings = step.block.settings;
+    const auto& moves = step.moves;
+    auto& run = voice.oscillators[(size_t) osc];
+    const auto* table = stepTables[(size_t) osc];
+    const auto wasOn = run.on && ! step.starts;
+    const auto wasWarp = run.warp;
+    const auto* wasTable = run.table;
+    run.on = settings.on[(size_t) osc] && table != nullptr;
+
+    if (! run.on)
+        return;
+
+    const auto targetOf = [osc] (ModTarget forFirst) { return (ModTarget) ((int) forFirst + osc * 4); };
+    run.warp = settings.warp[(size_t) osc];
+    run.table = table;
+    run.position = std::clamp (settings.position[(size_t) osc] + moveOf (moves, targetOf (ModTarget::osc1Position)), 0.0f, 1.0f);
+    // Sync's modulation reaches past the knob's end, to 16 times (maxSyncAmount).
+    run.warpAmount = std::clamp (settings.warpAmount[(size_t) osc] + moveOf (moves, targetOf (ModTarget::osc1Warp)), 0.0f,
+                                 run.warp == Warp::sync ? maxSyncAmount : 1.0f);
+    run.syncRatio = std::exp2 (3.0f * run.warpAmount);
+    run.bend = run.warp == Warp::bendUp ? 1.0f + 7.0f * run.warpAmount : 1.0f / (1.0f + 7.0f * run.warpAmount);
+    run.pulseWidth = 1.0f - 0.95f * run.warpAmount;
+
+    // Its level and what its warp reads by glide; a warp chosen anew starts at its value.
+    step.setLine (run.level, std::clamp (settings.level[(size_t) osc] + moveOf (moves, targetOf (ModTarget::osc1Level)), 0.0f, 1.0f),
+                  ! wasOn);
+
+    step.setLine (run.shape, getWarpShape (run.warp, run.warpAmount), ! wasOn || wasWarp != run.warp);
+
+    const auto semitones =
+        (double) (step.basePitch + settings.pitch[(size_t) osc] + pitchRange * moveOf (moves, targetOf (ModTarget::osc1Pitch)));
+    const auto speed = getWarpSpeed (run.warp, run.warpAmount, step.block.otherRatios[(size_t) osc]);
+
+    // Each unison voice's pitch, then the level that its fastest allows: for each step of the stack its
+    // own, so that the voices on the note keep the harmonics those above it can't play.
+    const auto oscillatorIncrement = dsp::noteToFrequency (semitones) / sampleRate;
+    const auto drifting = settings.drift > 0.0f;
+    const auto stackLength = settings.stack.size();
+    std::array<double, maxStackSteps> fastest {};
+
+    for (int u = 0; u < settings.unison; ++u)
+    {
+        auto ratio = unisonRatios[(size_t) u];
+
+        if (drifting)
+        {
+            // As far off as its wander has taken it: a few cents, so e^x by its first terms is within a
+            // hundredth of a cent.
+            const auto x = (double) (settings.drift * run.wanders[(size_t) u].now) * centsToLog;
+            ratio *= 1.0 + x + 0.5 * x * x;
+        }
+
+        const auto increment = std::min (0.49, oscillatorIncrement * ratio);
+        step.setLine (run.readers[(size_t) u].increment, (float) increment, ! wasOn || u >= step.previousUnison);
+        auto& ofStep = fastest[(size_t) u % stackLength];
+        ofStep = std::max (ofStep, increment);
+    }
+
+    std::array<int, maxStackSteps> mipLevels {};
+
+    for (size_t stackStep = 0; stackStep < stackLength; ++stackStep)
+        mipLevels[stackStep] = Wavetable::chooseLevel (aliasLimit / std::max (1.0e-9, fastest[stackStep] * (double) speed));
+
+    placeReaders (run, step, mipLevels, wasOn, wasTable);
+}
+
+// The oscillators: each unison voice's pitch as a ratio of its oscillator's, the unison's drift a step on, then each
+// oscillator.
+forcedinline void Synth::setOscillators (Voice& voice, const VoiceStep& step)
+{
+    const auto& settings = step.block.settings;
+    const auto detune = std::max (0.0f, settings.detune + detuneRange * moveOf (step.moves, ModTarget::unisonDetune));
+
+    // Each unison voice's pitch as a ratio of its oscillator's, the same for both (docs/archive/performance-audit.md, A4):
+    // its place in the detune, and the step of the stack it takes in its turn.
+    std::array<double, maxUnison> unisonRatios {};
+    const auto stackLength = settings.stack.size();
+
+    for (int u = 0; u < settings.unison; ++u)
+        unisonRatios[(size_t) u] =
+            std::exp2 (((double) (settings.places[(size_t) u] * detune) * 0.01 + (double) settings.stack[(size_t) u % stackLength]) / 12.0);
+
+    // The unison's drift: each voice of each oscillator a little further on its own way.
+    const auto drifting = settings.drift > 0.0f;
+
+    if (drifting && step.movesOnNow)
+        moveDrift (voice, settings.unison);
+
+    for (int osc = 0; osc < numOscillators; ++osc)
+        setOscillator (voice, osc, step, unisonRatios);
+}
+
+// The sub and the noise: their levels, and the sub's pitch.
+forcedinline void Synth::setSubAndNoise (Voice& voice, const VoiceStep& step)
+{
+    const auto& settings = step.block.settings;
+    const auto subGain = std::clamp (settings.subLevel + moveOf (step.moves, ModTarget::subLevel), 0.0f, 1.0f);
+    step.setLine (voice.subGain, subGain, step.starts);
+    step.setLine (voice.noiseGain, std::clamp (settings.noiseLevel + moveOf (step.moves, ModTarget::noiseLevel), 0.0f, 1.0f), step.starts);
+
+    // The sub's pitch glides as the readers' do (its line from where it was sounding; one that comes in starts
+    // at its pitch), its wave's band limit chosen once a step.
+    if (const auto wasSounding = voice.subGain.now() > 0.0f && ! step.starts; subGain > 0.0f || wasSounding)
+    {
+        voice.sub.setFrequency (dsp::noteToFrequency ((double) step.basePitch - 12.0 * settings.subOctaves), sampleRate, factor);
+        step.setLine (voice.subIncrement, voice.sub.getIncrement(), ! wasSounding);
+    }
+}
+
+// The Driven filter's loop, from the step's cutoff and resonance, as the filter is on.
+forcedinline void Synth::setDrivenLoop (Voice& voice, const VoiceStep& step, double frequency, float filterResonance, bool wasFiltering)
+{
+    const auto& settings = step.block.settings;
+
+    // Driven: the loop's coefficients from the same cutoff and resonance, gliding across the step as the
+    // Clean sections' do, at once as the note starts or the loop comes in; the drive into it gliding too. A
+    // voice that starts, or whose filter comes on, plays its character at once. A change of Character as the
+    // note sounds crossfades from the other, which hands the sound its sections hold to the loop (or back):
+    // started from rest, a resonant filter's ring would take tens of milliseconds to build again, a dip and a
+    // ping under the fade. Scaled by the drive into the loop (the half given back comes after it): for a
+    // quiet sound under a Resonance of 90 % both then play what they would have played, and the fade
+    // covers what differs (Clean's drive shapes what goes into its sections, the loop its resonance).
+    // (Scaled instead so that their outputs met at the switch, the incoming one rang up to 2.4 dB over
+    // both, driven 12 dB.)
+    const auto wasDriven = voice.drivenWanted && wasFiltering;
+    voice.drivenWanted = settings.driven && hasDriven (settings.filterMode);
+
+    if (! wasFiltering)
+        voice.drivenBlend = voice.drivenWanted ? 1.0f : 0.0f;
+
+    if (voice.drivenWanted || voice.drivenBlend > 0.0f)
+    {
+        const auto loopComesIn = ! wasFiltering || (! wasDriven && voice.drivenBlend <= 0.0f);
+
+        if (loopComesIn && ! step.starts)
+        {
+            for (auto& side : voice.filters)
+            {
+                if (wasFiltering)
+                    side.handToDriven (settings.driveGain);
+                else
+                    side.resetDriven();
+            }
+
+            for (auto& ceiling : voice.ceilings)
+                ceiling.reset();
+        }
+
+        const auto loop =
+            dsp::makeDriven ({ .mode = settings.filterMode, .frequency = frequency, .resonance = filterResonance, .steep = settings.steep },
+                             sampleRate, dsp::getSynthResonanceQ);
+        // Another type or slope (another mix, front or damping for a loud sound) goes there at once, as the
+        // Clean sections do; a section in front that comes back (12 dB to 24 dB) from rest.
+        const auto& was = voice.drivenGlide.target;
+        const auto sameKind = loop.hasFront == was.hasFront && juce::exactlyEqual (loop.kLarge, was.kLarge)
+                              && juce::exactlyEqual (loop.mx, was.mx) && juce::exactlyEqual (loop.mlp, was.mlp)
+                              && juce::exactlyEqual (loop.md, was.md);
+
+        if (loop.hasFront && ! was.hasFront && ! loopComesIn)
+            for (auto& side : voice.filters)
+                side.resetDrivenFront();
+
+        voice.drivenGlide.set (loop, settings.filterMode, step.glideLength, loopComesIn || ! sameKind);
+        step.setLine (voice.drivenDrive, settings.driveGain, loopComesIn);
+    }
+
+    // Back to Clean from Driven alone: its sections take what the loop holds, scaled back by the drive the
+    // loop was given, and its drive starts from rest, under the crossfade.
+    if (wasDriven && ! voice.drivenWanted && voice.drivenBlend >= 1.0f)
+    {
+        for (auto& side : voice.filters)
+            side.handToClean (voice.drivenDrive.now());
+
+        for (auto& shaper : voice.drives)
+            shaper.reset();
+    }
+}
+
+// The filter: its cutoff and resonance as the step moves them, the Clean sections' coefficients, and the Driven loop's.
+forcedinline void Synth::setFilter (Voice& voice, const VoiceStep& step)
+{
+    const auto& settings = step.block.settings;
+    const auto& moves = step.moves;
+    const auto wasFiltering = voice.filtering && ! step.starts;
+    voice.filtering = settings.filterOn;
+
+    if (settings.filterOn)
+    {
+        // The same filter on both sides; a comb's delay glides to its new length over the step.
+        const auto moved = settings.keyTracking * (voice.pitch - 60.0f) + cutoffRange * moveOf (moves, ModTarget::cutoff);
+        const auto frequency =
+            std::clamp ((double) settings.cutoff * std::exp2 ((double) moved / 12.0), lowestCutoff, step.block.nyquistLimit);
+        const auto filterResonance = settings.resonance + moveOf (moves, ModTarget::resonance);
+        const auto coefficients = dsp::makeMultimode ({ .mode = settings.filterMode,
+                                                        .frequency = frequency,
+                                                        .resonance = filterResonance,
+                                                        .steep = settings.steep,
+                                                        .q = dsp::getSynthResonanceQ (filterResonance) },
+                                                      sampleRate);
+
+        // Glided to over the step, and after a step of one sample (the grid cut it short), over the next one too:
+        // a comb's delay by each side, the sections' coefficients by both together (FilterGlide); at once as the
+        // note starts or the filter comes on.
+        for (auto& side : voice.filters)
+            side.set (coefficients, step.glideLength);
+
+        voice.filterGlide.set (coefficients, step.glideLength, ! wasFiltering);
+
+        voice.driveGain = settings.driveGain;
+        voice.cutoffNow = (float) frequency;
+
+        // What the editor centres the matrix's ring on the Cutoff on: the cutoff of the knob, key tracking and
+        // the velocity's slots, which hold still for the note, alone.
+        auto byVelocity = 0.0f;
+
+        for (size_t slot = 0; slot < (size_t) numModSlots; ++slot)
+            if (settings.sources[slot] == ModSource::velocity && settings.targets[slot] == ModTarget::cutoff)
+                byVelocity += voice.velocity * step.amounts[slot];
+
+        voice.cutoffCentre =
+            (float) std::clamp ((double) settings.cutoff
+                                    * std::exp2 ((double) (settings.keyTracking * (voice.pitch - 60.0f) + cutoffRange * byVelocity) / 12.0),
+                                lowestCutoff, step.block.nyquistLimit);
+
+        setDrivenLoop (voice, step, frequency, filterResonance, wasFiltering);
+    }
+    else
+    {
+        voice.drivenWanted = false;
+        voice.drivenBlend = 0.0f;
+    }
+}
+
+// Once a control step, and when the voice (re)starts: the pitch, the modulation, the oscillators' frames and levels, the
+// filter and gains. A stretch that goes on with a step keeps them.
+forcedinline void Synth::setControlStep (Voice& voice, const Block& block, int untilNextStep, float glideStep, int ageAtStretch)
+{
+    const auto& settings = block.settings;
+
+    // Its own control-rate parts (Envelopes 2 and 3, its LFOs, its drift) move a step at each step and as it
+    // starts, kept up with the samples it plays where a step runs short (movesOn()).
+    const auto movesOnNow = movesOn (voice.controlAhead, voice.stepPending);
+
+    // What the step works out goes there in a straight line over the step (Line); a note's first step starts at
+    // its values, as do unison voices and oscillators that come in and a warp chosen anew.
+    VoiceStep step { .block = block,
+                     .glideLength = untilNextStep > 1 ? untilNextStep : untilNextStep + controlStep,
+                     .starts = voice.stepPending,
+                     .previousUnison = voice.unison,
+                     .movesOnNow = movesOnNow,
+                     .ageAtStretch = ageAtStretch };
+
+    voice.stepPending = false;
+    voice.unison = settings.unison;
+
+    // A slide moves evenly until it gets there, a glide part of the way each step.
+    if (voice.slidePerSample > 0.0f)
+    {
+        const auto slide = voice.slidePerSample * (float) untilNextStep;
+        const auto gap = voice.target - voice.pitch;
+        voice.pitch = std::abs (gap) <= slide ? voice.target : voice.pitch + std::copysign (slide, gap);
+        voice.slidePerSample = std::abs (gap) <= slide ? 0.0f : voice.slidePerSample;
+    }
+    else
+    {
+        voice.pitch += (voice.target - voice.pitch) * glideStep;
+    }
+
+    // The pitch first, which the note's source reads; then the modulation, which moves what each part after it works out,
+    // the oscillators and the sub from the pitch it moves.
+    modulate (voice, step);
+    step.basePitch = voice.pitch + settings.bent + pitchRange * moveOf (step.moves, ModTarget::pitch);
+    setOscillators (voice, step);
+    setSubAndNoise (voice, step);
+    setFilter (voice, step);
+
+    // Its volume and pan.
+    const auto volume = std::clamp (1.0f + moveOf (step.moves, ModTarget::volume), 0.0f, 2.0f);
+    const auto angle = 0.78539816f * (1.0f + std::clamp (moveOf (step.moves, ModTarget::pan), -1.0f, 1.0f));
+    step.setLine (voice.gainLeft, volume * 1.41421356f * std::cos (angle), step.starts);
+    step.setLine (voice.gainRight, volume * 1.41421356f * std::sin (angle), step.starts);
+}
+
+// The oscillators without FM: each unison voice's run of each oscillator through the stretch (renderStep()), mixed onto
+// the sides after.
+forcedinline void Synth::playOscillators (Voice& voice, int length, std::array<float, controlStep>& stepLefts,
+                                          std::array<float, controlStep>& stepRights) noexcept
+{
+    auto& osc1Run = voice.oscillators[0];
+    auto& osc2Run = voice.oscillators[1];
+    const auto unison = voice.unison;
+
+    for (int u = 0; u < unison; ++u)
+    {
+        std::array<std::array<float, controlStep>, numOscillators> raws {};
+
+        for (int osc = 0; osc < numOscillators; ++osc)
+            if (auto& run = voice.oscillators[(size_t) osc]; run.on)
+                renderStep (run, run.readers[(size_t) u], raws[(size_t) osc].data(), length);
+
+        const auto& panned = osc1Run.on ? osc1Run.readers[(size_t) u] : osc2Run.readers[(size_t) u];
+
+        for (int i = 0; i < length; ++i)
+        {
+            // Ring modulation: by the other oscillator as it is now.
+            auto out1 = raws[0][(size_t) i], out2 = raws[1][(size_t) i];
+
+            if (osc1Run.on && osc1Run.warp == Warp::ringMod && osc2Run.on)
+            {
+                const auto amount = osc1Run.shape.at (i + 1);
+                out1 *= 1.0f - amount + amount * raws[1][(size_t) i];
+            }
+
+            if (osc2Run.on && osc2Run.warp == Warp::ringMod && osc1Run.on)
+            {
+                const auto amount = osc2Run.shape.at (i + 1);
+                out2 *= 1.0f - amount + amount * raws[0][(size_t) i];
+            }
+
+            const auto sound =
+                (osc1Run.on ? out1 * osc1Run.level.at (i + 1) : 0.0f) + (osc2Run.on ? out2 * osc2Run.level.at (i + 1) : 0.0f);
+            stepLefts[(size_t) i] += sound * panned.left;
+            stepRights[(size_t) i] += sound * panned.right;
+        }
+
+        if (length > 0)
+        {
+            osc1Run.readers[(size_t) u].last = raws[0][(size_t) length - 1];
+            osc2Run.readers[(size_t) u].last = raws[1][(size_t) length - 1];
+        }
+    }
+}
+
+// The oscillators with FM, which reads the other oscillator sample by sample: every unison voice of both a sample at a
+// time, mixed onto the sides as it goes.
+forcedinline void Synth::playOscillatorsWithFm (Voice& voice, int length, std::array<float, controlStep>& stepLefts,
+                                                std::array<float, controlStep>& stepRights) noexcept
+{
+    auto& osc1Run = voice.oscillators[0];
+    auto& osc2Run = voice.oscillators[1];
+    const auto unison = voice.unison;
+
+    for (int i = 0; i < length; ++i)
+    {
+        auto soundLeft = stepLefts[(size_t) i], soundRight = stepRights[(size_t) i];
+
+        for (int u = 0; u < unison; ++u)
+        {
+            std::array<float, numOscillators> raw {};
+
+            for (int osc = 0; osc < numOscillators; ++osc)
+            {
+                auto& run = voice.oscillators[(size_t) osc];
+
+                if (! run.on)
+                    continue;
+
+                auto& reader = run.readers[(size_t) u];
+                const auto& other = voice.oscillators[(size_t) (1 - osc)];
+                const auto otherLast = other.on ? other.readers[(size_t) u].last : 0.0f;
+                const auto t = reader.phase, dt = reader.increment.at (i + 1), amount = run.shape.at (i + 1);
+                Synth::place (*run.table, reader, reader.frame.at (i + 1));
+                auto at = t;
+
+                // What its warp reads by, gliding: the shape's line is sync's ratio, bend's, the pulse width or the
+                // amount.
+                switch (run.warp)
+                {
+                    case Warp::sync:
+                        at = getSyncedPlace (t, amount);
+                        break;
+
+                    case Warp::bendUp:
+                    case Warp::bendDown:
+                        at = getBentPlace (t, amount);
+                        break;
+
+                    case Warp::pulseWidth:
+                        at = getPulsePlace (t, amount);
+                        break;
+
+                    case Warp::fm:
+                        at = wrap (t + amount * otherLast);
+                        break;
+
+                    case Warp::none:
+                    case Warp::mirror:
+                    case Warp::ringMod:
+                        break;
+                }
+
+                auto value = readAt (reader.from, reader.to, reader.morph, at);
+
+                if (run.warp == Warp::mirror && amount > 0.0f)
+                {
+                    // Read forward to the middle, then back: heard as much as the amount says.
+                    const auto mirrored = readAt (reader.from, reader.to, reader.morph, getMirroredPlace (t));
+                    value += amount * (mirrored - value);
+                }
+                else if (run.warp == Warp::sync && (t < dt || t > 1.0f - dt))
+                {
+                    // The jump back to the wave's start when the note's cycle ends, smoothed (PolyBLEP).
+                    const auto jump =
+                        readAt (reader.from, reader.to, reader.morph, 0.0f) - readAt (reader.from, reader.to, reader.morph, wrap (amount));
+                    value += 0.5f * jump * dsp::polyBlep (t, dt);
+                }
+
+                raw[(size_t) osc] = value - reader.offset.at (i + 1);
+                reader.phase = t + dt < 1.0f ? t + dt : t + dt - 1.0f;
+            }
+
+            // Ring modulation: by the other oscillator as it is now.
+            auto out1 = raw[0], out2 = raw[1];
+
+            if (osc1Run.on && osc1Run.warp == Warp::ringMod && osc2Run.on)
+            {
+                const auto amount = osc1Run.shape.at (i + 1);
+                out1 *= 1.0f - amount + amount * raw[1];
+            }
+
+            if (osc2Run.on && osc2Run.warp == Warp::ringMod && osc1Run.on)
+            {
+                const auto amount = osc2Run.shape.at (i + 1);
+                out2 *= 1.0f - amount + amount * raw[0];
+            }
+
+            osc1Run.readers[(size_t) u].last = raw[0];
+            osc2Run.readers[(size_t) u].last = raw[1];
+
+            const auto sound =
+                (osc1Run.on ? out1 * osc1Run.level.at (i + 1) : 0.0f) + (osc2Run.on ? out2 * osc2Run.level.at (i + 1) : 0.0f);
+            const auto& panned = osc1Run.on ? osc1Run.readers[(size_t) u] : osc2Run.readers[(size_t) u];
+            soundLeft += sound * panned.left;
+            soundRight += sound * panned.right;
+        }
+
+        stepLefts[(size_t) i] = soundLeft;
+        stepRights[(size_t) i] = soundRight;
+    }
+}
+
+// Each sample of a voice's stretch, after its oscillators: the sub and the noise in the middle, the filter, and its level,
+// added into the block on each side.
+forcedinline void Synth::playSamples (Voice& voice, const Block& block, int start, int length,
+                                      const std::array<float, controlStep>& stepLefts, const std::array<float, controlStep>& stepRights)
+{
+    auto* const left = block.left;
+    auto* const right = block.right;
+    const auto subWave = block.settings.subWave;
+    const auto outputGain = block.settings.outputGain;
+    const auto stereo = voice.unison > 1 && right != nullptr;
+
+    for (int i = 0; i < length; ++i)
+    {
+        auto soundLeft = stepLefts[(size_t) i], soundRight = stepRights[(size_t) i];
+
+        // Without unison, one sound in the middle.
+        if (! stereo)
+            soundRight = soundLeft;
+
+        // The sub and the noise, in the middle.
+        auto centre = 0.0f;
+
+        if (const auto subGain = voice.subGain.at (i + 1); subGain > 0.0f)
+        {
+            // As Oscillator::next() plays it, by its gliding increment.
+            const auto t = voice.sub.getPhase(), dt = voice.subIncrement.at (i + 1);
+            centre += subGain * voice.sub.valueAt (subWave, t);
+            voice.sub.setPhase (t + dt < 1.0f ? t + dt : t + dt - 1.0f);
+        }
+
+        if (const auto noiseGain = voice.noiseGain.at (i + 1); noiseGain > 0.0f)
+            centre += noiseGain * voice.noise.next();
+
+        soundLeft += centre;
+        soundRight += centre;
+
+        // The filter, its drive saturating what goes in (its quiet parts keeping their level) at twice the rate so
+        // that it doesn't alias, faded in and out over driveFadeSeconds as it comes on or off: both sides through it
+        // while unison spreads the voice, otherwise one.
+        const auto channels = stereo ? 2 : 1;
+        std::array<float, 2> sides { soundLeft, soundRight };
+        const auto driveWanted = voice.filtering && voice.driveGain > 1.0001f ? 1.0f : 0.0f;
+        voice.driveBlend += std::clamp (driveWanted - voice.driveBlend, -driveFadeStep, driveFadeStep);
+
+        // Driven: the loop's coefficients where their lines have got to, and the drive into it, half of it, in
+        // decibels, given back after it, as the Filter device's; crossfaded from or to Clean along an S over
+        // drivenFadeSeconds as the Character changes.
+        const dsp::DrivenCoefficients* loop = nullptr;
+        auto drivenWeight = 0.0f, driveIn = 1.0f, giveBack = 1.0f;
+
+        if (voice.filtering && (voice.drivenWanted || voice.drivenBlend > 0.0f))
+        {
+            voice.drivenBlend = std::clamp (voice.drivenBlend + (voice.drivenWanted ? drivenFadeStep : -drivenFadeStep), 0.0f, 1.0f);
+            drivenWeight = voice.drivenBlend >= 1.0f ? 1.0f : 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * voice.drivenBlend);
+            loop = voice.drivenGlide.isMoving() ? &voice.drivenGlide.at (i + 1) : &voice.drivenGlide.target;
+            driveIn = voice.drivenDrive.at (i + 1);
+            giveBack = 1.0f / std::sqrt (driveIn);
+        }
+
+        // The Clean sections' coefficients where their lines have got to, worked out once for both sides, while
+        // Clean is heard.
+        const auto* gliding =
+            voice.filtering && drivenWeight < 1.0f && voice.filterGlide.isMoving() ? &voice.filterGlide.at (i + 1) : nullptr;
+
+        for (int channel = 0; channel < channels; ++channel)
+        {
+            auto x = sides[(size_t) channel];
+
+            if (voice.filtering)
+            {
+                auto& filter = voice.filters[(size_t) channel];
+                auto clean = x;
+
+                if (drivenWeight < 1.0f)
+                {
+                    if (voice.driveBlend > 0.0f)
+                    {
+                        const auto gain = std::max (1.0f, voice.driveGain);
+                        const auto driven = voice.drives[(size_t) channel].process (clean * gain, dsp::SoftCurve {}) / gain;
+                        clean += voice.driveBlend * (driven - clean);
+                    }
+
+                    clean = gliding != nullptr ? filter.processSections (clean, *gliding) : filter.process (clean);
+                }
+
+                if (loop != nullptr)
+                {
+                    // The ceiling: the Filter device's knee, at twice the rate, after the loop, at a voice's scale
+                    // (straight to 1, rounding off to 2): a voice is louder than a track's sound (two oscillators
+                    // at their default Level peak near 1.5), and at no Drive the ceiling leaves its shape alone.
+                    const auto looped = filter.processDriven (x * driveIn, *loop) * giveBack;
+                    const auto driven = 2.0f * voice.ceilings[(size_t) channel].process (0.5f * looped, dsp::KneeCurve {});
+                    x = drivenWeight >= 1.0f ? driven : clean + drivenWeight * (driven - clean);
+                }
+                else
+                {
+                    x = clean;
+                }
+            }
+
+            sides[(size_t) channel] = x;
+        }
+
+        if (! stereo)
+            sides[1] = sides[0];
+
+        const auto gain = voice.amp.next() * voice.velocityGain * outputGain * voice.fade;
+
+        // A voice taken for another note, or cut as playback stopped, fades out; faded, it is free.
+        if (voice.fadeStep > 0.0f && (voice.fade -= voice.fadeStep) <= 0.0f)
+        {
+            voice.fade = 1.0f;
+            voice.fadeStep = 0.0f;
+            voice.amp.reset();
+        }
+        left[start + i] += sides[0] * gain * voice.gainLeft.at (i + 1);
+
+        if (right != nullptr)
+            right[start + i] += sides[1] * gain * voice.gainRight.at (i + 1);
+    }
+}
+
+// Its lines move on by the stretch (its readers' in renderStep(), unless FM played them sample by sample).
+forcedinline void Synth::moveLinesOn (Voice& voice, int length, bool blockwise) noexcept
+{
+    for (auto& run : voice.oscillators)
+    {
+        if (! run.on)
+            continue;
+
+        run.level.advance (length);
+        run.shape.advance (length);
+
+        for (int u = 0; u < voice.unison && ! blockwise; ++u)
+        {
+            auto& reader = run.readers[(size_t) u];
+            reader.increment.advance (length);
+            reader.frame.advance (length);
+            reader.offset.advance (length);
+        }
+    }
+
+    voice.subGain.advance (length);
+    voice.subIncrement.advance (length);
+    voice.filterGlide.advance (length);
+    voice.drivenGlide.advance (length);
+    voice.drivenDrive.advance (length);
+    voice.noiseGain.advance (length);
+    voice.gainLeft.advance (length);
+    voice.gainRight.advance (length);
+}
+
+// A sounding voice through a stretch: its control step's values when one is due, then its oscillators, then each sample's
+// sub, noise, filter and level; and its lines move on by the stretch.
+forcedinline void Synth::playVoice (Voice& voice, const Block& block, const dsp::ControlGrid::Stretch& stretch, float glideStep, int start)
+{
+    const auto length = stretch.length;
+    const auto ageAtStretch = voice.age; // the samples since its note began, at this stretch's start
+    voice.age = std::min (voice.age + length, 1 << 30);
+
+    if (stretch.newStep || voice.stepPending)
+        setControlStep (voice, block, stretch.untilNextStep, glideStep, ageAtStretch);
+
+    voice.controlAhead -= length;
+
+    // Each sample: as many unison voices as the step set readers for, spread across the sides if more than one. Each
+    // oscillator's unison voices play the stretch first, and are mixed after: without FM each voice's run at a time
+    // (renderStep()), with FM, which reads the other oscillator sample by sample, all of them a sample at a time; the
+    // same sums, in the same order (docs/archive/performance-audit.md, A6).
+    const auto& osc1Run = voice.oscillators[0];
+    const auto& osc2Run = voice.oscillators[1];
+    const auto blockwise = ! ((osc1Run.on && osc1Run.warp == Warp::fm) || (osc2Run.on && osc2Run.warp == Warp::fm));
+    std::array<float, controlStep> stepLefts {}, stepRights {};
+
+    if (blockwise)
+        playOscillators (voice, length, stepLefts, stepRights);
+    else
+        playOscillatorsWithFm (voice, length, stepLefts, stepRights);
+
+    playSamples (voice, block, start, length, stepLefts, stepRights);
+    moveLinesOn (voice, length, blockwise);
+
+    if (! voice.amp.isActive())
+        voice.note = -1;
+}
+
 void Synth::render (float* left, float* right, int numSamples, std::span<const float> values, bool playing, std::int64_t songSample)
 {
     const auto settings = readSettings (values, bend, right != nullptr, sampleRate);
     const auto glideSamples = (double) values[glide] * 0.001 * sampleRate;
-    const auto nyquistLimit = 0.45 * sampleRate;
-
-    // Each oscillator's pitch as a ratio of the other's, for the warps that follow it.
-    const std::array<float, numOscillators> otherRatios { std::exp2 ((settings.pitch[1] - settings.pitch[0]) / 12.0f),
-                                                          std::exp2 ((settings.pitch[0] - settings.pitch[1]) / 12.0f) };
+    const Block block { .settings = settings,
+                        .left = left,
+                        .right = right,
+                        .nyquistLimit = 0.45 * sampleRate,
+                        .otherRatios = { std::exp2 ((settings.pitch[1] - settings.pitch[0]) / 12.0f),
+                                         std::exp2 ((settings.pitch[0] - settings.pitch[1]) / 12.0f) } };
 
     grid.startBlock (playing, songSample);
 
@@ -1455,703 +2275,23 @@ void Synth::render (float* left, float* right, int numSamples, std::span<const f
         // that the modulators and the glide move at their rate however the samples come and however the passage was reached:
         // a step a block's end or an event cuts short goes on in the next stretch.
         const auto stretch = grid.next (numSamples - start);
-        const auto newStep = stretch.newStep;
-        const auto length = stretch.length;
-        const auto untilNextStep = stretch.untilNextStep;
-        const auto glideStep = glideSamples <= 1.0 ? 1.0f : (float) (1.0 - std::exp (-untilNextStep / glideSamples));
+        const auto glideStep = glideSamples <= 1.0 ? 1.0f : (float) (1.0 - std::exp (-stretch.untilNextStep / glideSamples));
 
-        if (newStep)
-        {
-            // The step before is finished: what it read can go (setTable()), and this one takes the tables given since, if any
-            // were. Counted first, so that the message thread's count after it gave one is of a step that takes it.
-            stepsBegun.fetch_add (1);
-
-            for (size_t osc = 0; osc < stepTables.size(); ++osc)
-                if (const auto* given = pending[osc].exchange (nullptr); given != nullptr)
-                    stepTables[osc] = given;
-        }
+        if (stretch.newStep)
+            takeGivenTables();
 
         // The LFOs that run free, a step each control step, kept up with the samples played where the grid cuts one short.
-        if (newStep && movesOn (freeLfosAhead))
+        if (stretch.newStep && movesOn (freeLfosAhead))
             for (size_t i = 0; i < freeLfos.size(); ++i)
                 freeLfoValues[i] = freeLfos[i].next (settings.lfoShapes[i]);
 
-        freeLfosAhead -= length;
+        freeLfosAhead -= stretch.length;
 
         for (auto& voice : voices)
-        {
-            if (! voice.amp.isActive())
-                continue;
+            if (voice.amp.isActive())
+                playVoice (voice, block, stretch, glideStep, start);
 
-            const auto ageAtStretch = voice.age; // the samples since its note began, at this stretch's start
-            voice.age = std::min (voice.age + length, 1 << 30);
-
-            //==================================================================
-            // Once a control step, and when the voice (re)starts: the pitch, the modulation, the oscillators' frames and
-            // levels, the filter and gains. A stretch that goes on with a step keeps them.
-            if (newStep || voice.stepPending)
-            {
-                // Its own control-rate parts (Envelopes 2 and 3, its LFOs, its drift) move a step at each step and as it
-                // starts, kept up with the samples it plays where a step runs short (movesOn()).
-                const auto movesOnNow = movesOn (voice.controlAhead, voice.stepPending);
-
-                // What the step works out goes there in a straight line over the step (Line); a note's first step starts at
-                // its values, as do unison voices and oscillators that come in and a warp chosen anew.
-                const auto starts = voice.stepPending;
-                const auto previousUnison = voice.unison;
-                const auto glideLength = untilNextStep > 1 ? untilNextStep : untilNextStep + controlStep;
-                const auto setLine = [glideLength] (Line& line, float value, bool atOnce)
-                {
-                    if (atOnce)
-                        line.jump (value);
-                    else
-                        line.glide (value, glideLength);
-                };
-
-                voice.stepPending = false;
-                voice.unison = settings.unison;
-
-                // A slide moves evenly until it gets there, a glide part of the way each step.
-                if (voice.slidePerSample > 0.0f)
-                {
-                    const auto step = voice.slidePerSample * (float) untilNextStep;
-                    const auto gap = voice.target - voice.pitch;
-                    voice.pitch = std::abs (gap) <= step ? voice.target : voice.pitch + std::copysign (step, gap);
-                    voice.slidePerSample = std::abs (gap) <= step ? 0.0f : voice.slidePerSample;
-                }
-                else
-                {
-                    voice.pitch += (voice.target - voice.pitch) * glideStep;
-                }
-
-                std::array<float, (size_t) ModSource::drift + 1> sources {};
-                if (movesOnNow)
-                {
-                    voice.envelope2Now = voice.envelope2.next();
-                    voice.envelope3Now = voice.envelope3.next();
-
-                    for (size_t i = 0; i < voice.lfos.size(); ++i)
-                        if (settings.lfoRetrigger[i])
-                            voice.lfosNow[i] = voice.lfos[i].next (settings.lfoShapes[i]);
-
-                    // Each slot's Drift, only while the slot plays it.
-                    for (int slot = 0; slot < numModSlots; ++slot)
-                        if (settings.wanders[(size_t) slot])
-                            moveWander (voice, slot);
-                }
-
-                sources[(size_t) ModSource::envelope2] = voice.envelope2Now;
-                sources[(size_t) ModSource::envelope3] = voice.envelope3Now;
-
-                for (size_t i = 0; i < voice.lfos.size(); ++i)
-                {
-                    sources[(size_t) ModSource::lfo1 + i] = settings.lfoRetrigger[i] ? voice.lfosNow[i] : freeLfoValues[i];
-
-                    // Each note's share of the LFO comes in from nothing over its fade, from the note's start (a legato note
-                    // in mono mode goes on with its voice's), whether the LFO starts with the note or runs on for every
-                    // note.
-                    if (const auto fade = settings.lfoFades[i]; fade > 0.0f)
-                        sources[(size_t) ModSource::lfo1 + i] *= std::min (1.0f, (float) ageAtStretch / fade);
-                }
-
-                sources[(size_t) ModSource::velocity] = voice.velocity;
-                sources[(size_t) ModSource::note] = (voice.pitch - 60.0f) / 48.0f;
-                sources[(size_t) ModSource::modWheel] = modWheel;
-                sources[(size_t) ModSource::random] = voice.random;
-                // A slot's source, Drift being the slot's own wander.
-                const auto sourceOf = [&sources, &settings, &voice] (size_t slot)
-                {
-                    return settings.sources[slot] == ModSource::drift ? voice.slotWanders[slot].now
-                                                                      : sources[(size_t) settings.sources[slot]];
-                };
-
-                // The slots that aim at other slots' amounts first, each by its own amount as set, so that nothing loops:
-                // one that aims at its own does nothing, and an amount moved stays within its range.
-                auto amounts = settings.amounts;
-
-                if (settings.movesAmounts)
-                {
-                    for (size_t slot = 0; slot < (size_t) numModSlots; ++slot)
-                    {
-                        const auto target = settings.targets[slot];
-                        const auto moved = (size_t) target - (size_t) ModTarget::slot1Amount;
-
-                        if (settings.sources[slot] != ModSource::none && isAmountTarget (target) && moved != slot)
-                            amounts[moved] += sourceOf (slot) * settings.amounts[slot];
-                    }
-
-                    for (auto& amount : amounts)
-                        amount = std::clamp (amount, -1.0f, 1.0f);
-                }
-
-                Moves moves {};
-
-                for (size_t slot = 0; slot < (size_t) numModSlots; ++slot)
-                    if (settings.sources[slot] != ModSource::none && settings.targets[slot] != ModTarget::none
-                        && ! isAmountTarget (settings.targets[slot]))
-                        moves[(size_t) settings.targets[slot]] += sourceOf (slot) * amounts[slot];
-
-                const auto basePitch = voice.pitch + settings.bent + pitchRange * moveOf (moves, ModTarget::pitch);
-                const auto detune = std::max (0.0f, settings.detune + detuneRange * moveOf (moves, ModTarget::unisonDetune));
-
-                // Each unison voice's pitch as a ratio of its oscillator's, the same for both (docs/archive/performance-audit.md, A4):
-                // its place in the detune, and the step of the stack it takes in its turn.
-                std::array<double, maxUnison> unisonRatios {};
-                const auto stackLength = settings.stack.size();
-
-                for (int u = 0; u < settings.unison; ++u)
-                    unisonRatios[(size_t) u] = std::exp2 (
-                        ((double) (settings.places[(size_t) u] * detune) * 0.01 + (double) settings.stack[(size_t) u % stackLength])
-                        / 12.0);
-
-                // The unison's drift: each voice of each oscillator a little further on its own way.
-                const auto drifting = settings.drift > 0.0f;
-
-                if (drifting && movesOnNow)
-                    moveDrift (voice, settings.unison);
-
-                for (int osc = 0; osc < numOscillators; ++osc)
-                {
-                    auto& run = voice.oscillators[(size_t) osc];
-                    const auto* table = stepTables[(size_t) osc];
-                    const auto wasOn = run.on && ! starts;
-                    const auto wasWarp = run.warp;
-                    const auto* wasTable = run.table;
-                    run.on = settings.on[(size_t) osc] && table != nullptr;
-
-                    if (! run.on)
-                        continue;
-
-                    const auto targetOf = [osc] (ModTarget forFirst) { return (ModTarget) ((int) forFirst + osc * 4); };
-                    run.warp = settings.warp[(size_t) osc];
-                    run.table = table;
-                    run.position =
-                        std::clamp (settings.position[(size_t) osc] + moveOf (moves, targetOf (ModTarget::osc1Position)), 0.0f, 1.0f);
-                    // Sync's modulation reaches past the knob's end, to 16 times (maxSyncAmount).
-                    run.warpAmount = std::clamp (settings.warpAmount[(size_t) osc] + moveOf (moves, targetOf (ModTarget::osc1Warp)), 0.0f,
-                                                 run.warp == Warp::sync ? maxSyncAmount : 1.0f);
-                    run.syncRatio = std::exp2 (3.0f * run.warpAmount);
-                    run.bend = run.warp == Warp::bendUp ? 1.0f + 7.0f * run.warpAmount : 1.0f / (1.0f + 7.0f * run.warpAmount);
-                    run.pulseWidth = 1.0f - 0.95f * run.warpAmount;
-
-                    // Its level and what its warp reads by glide; a warp chosen anew starts at its value.
-                    setLine (run.level,
-                             std::clamp (settings.level[(size_t) osc] + moveOf (moves, targetOf (ModTarget::osc1Level)), 0.0f, 1.0f),
-                             ! wasOn);
-
-                    setLine (run.shape, getWarpShape (run.warp, run.warpAmount), ! wasOn || wasWarp != run.warp);
-
-                    const auto semitones =
-                        (double) (basePitch + settings.pitch[(size_t) osc] + pitchRange * moveOf (moves, targetOf (ModTarget::osc1Pitch)));
-                    const auto speed = getWarpSpeed (run.warp, run.warpAmount, otherRatios[(size_t) osc]);
-
-                    // Each unison voice's pitch, then the level that its fastest allows: for each step of the stack its
-                    // own, so that the voices on the note keep the harmonics those above it can't play.
-                    const auto oscillatorIncrement = dsp::noteToFrequency (semitones) / sampleRate;
-                    std::array<double, maxStackSteps> fastest {};
-
-                    for (int u = 0; u < settings.unison; ++u)
-                    {
-                        auto ratio = unisonRatios[(size_t) u];
-
-                        if (drifting)
-                        {
-                            // As far off as its wander has taken it: a few cents, so e^x by its first terms is within a
-                            // hundredth of a cent.
-                            const auto x = (double) (settings.drift * run.wanders[(size_t) u].now) * centsToLog;
-                            ratio *= 1.0 + x + 0.5 * x * x;
-                        }
-
-                        const auto increment = std::min (0.49, oscillatorIncrement * ratio);
-                        setLine (run.readers[(size_t) u].increment, (float) increment, ! wasOn || u >= previousUnison);
-                        auto& ofStep = fastest[(size_t) u % stackLength];
-                        ofStep = std::max (ofStep, increment);
-                    }
-
-                    std::array<int, maxStackSteps> mipLevels {};
-
-                    for (size_t step = 0; step < stackLength; ++step)
-                        mipLevels[step] = Wavetable::chooseLevel (aliasLimit / std::max (1.0e-9, fastest[step] * (double) speed));
-
-                    const auto lastFrame = table->getNumFrames() - 1;
-                    const auto bendPlace = Wavetable::findBend (run.bend); // once an oscillator: its readers share its bend
-
-                    for (int u = 0; u < settings.unison; ++u)
-                    {
-                        auto& reader = run.readers[(size_t) u];
-                        const auto fresh = ! wasOn || u >= previousUnison;
-                        const auto spread = settings.places[(size_t) u] * settings.positionSpread * 0.5f;
-                        const auto frame = std::clamp (run.position + spread, 0.0f, 1.0f) * (float) lastFrame;
-                        const auto firstFrame = std::min ((int) frame, lastFrame);
-                        const auto mipLevel = mipLevels[(size_t) u % stackLength];
-                        const auto nextFrame = std::min (firstFrame + 1, lastFrame);
-                        const auto morph = frame - (float) firstFrame;
-
-                        // Its place glides as one number, frame and morph, its frame pair looked up again where it crosses
-                        // into another (place()), at the level chosen once a step; on another table, it starts there.
-                        setLine (reader.frame, frame, fresh || table != wasTable);
-                        reader.mipLevel = mipLevel;
-                        reader.firstFrame = -1;
-                        reader.left = settings.lefts[(size_t) u];
-                        reader.right = settings.rights[(size_t) u];
-
-                        // What its warp leaves off centre, which it takes away: every frame is centred over its whole cycle,
-                        // but sync reads a part of its last cycle, bend reads the cycle unevenly, and pulse width holds the
-                        // wave's start for the rest of the cycle (Wavetable::getArea(), getBentMean()). Worked out where the
-                        // step takes its place, and glided to.
-                        const auto morphed = [&] (auto&& of) { return (1.0f - morph) * of (firstFrame) + morph * of (nextFrame); };
-                        auto offset = 0.0f;
-
-                        switch (run.warp)
-                        {
-                            case Warp::sync:
-                            {
-                                const auto cut = run.syncRatio - std::floor (run.syncRatio);
-                                offset = morphed ([&] (int each) { return table->getArea (each, mipLevel, cut); }) / run.syncRatio;
-                                break;
-                            }
-
-                            case Warp::bendUp:
-                            case Warp::bendDown:
-                                offset = morphed ([&] (int each) { return table->getBentMean (each, mipLevel, bendPlace); });
-                                break;
-
-                            case Warp::pulseWidth:
-                                offset =
-                                    (1.0f - run.pulseWidth)
-                                    * readAt (table->getLevel (firstFrame, mipLevel), table->getLevel (nextFrame, mipLevel), morph, 0.0f);
-                                break;
-
-                            case Warp::none:
-                            case Warp::mirror:
-                            case Warp::fm:
-                            case Warp::ringMod:
-                                break;
-                        }
-
-                        setLine (reader.offset, offset, fresh);
-                    }
-                }
-
-                const auto subGain = std::clamp (settings.subLevel + moveOf (moves, ModTarget::subLevel), 0.0f, 1.0f);
-                setLine (voice.subGain, subGain, starts);
-                setLine (voice.noiseGain, std::clamp (settings.noiseLevel + moveOf (moves, ModTarget::noiseLevel), 0.0f, 1.0f), starts);
-
-                // The sub's pitch glides as the readers' do (its line from where it was sounding; one that comes in starts
-                // at its pitch), its wave's band limit chosen once a step.
-                if (const auto wasSounding = voice.subGain.now() > 0.0f && ! starts; subGain > 0.0f || wasSounding)
-                {
-                    voice.sub.setFrequency (dsp::noteToFrequency ((double) basePitch - 12.0 * settings.subOctaves), sampleRate, factor);
-                    setLine (voice.subIncrement, voice.sub.getIncrement(), ! wasSounding);
-                }
-
-                const auto wasFiltering = voice.filtering && ! starts;
-                voice.filtering = settings.filterOn;
-
-                if (settings.filterOn)
-                {
-                    // The same filter on both sides; a comb's delay glides to its new length over the step.
-                    const auto moved = settings.keyTracking * (voice.pitch - 60.0f) + cutoffRange * moveOf (moves, ModTarget::cutoff);
-                    const auto frequency =
-                        std::clamp ((double) settings.cutoff * std::exp2 ((double) moved / 12.0), lowestCutoff, nyquistLimit);
-                    const auto filterResonance = settings.resonance + moveOf (moves, ModTarget::resonance);
-                    const auto coefficients = dsp::makeMultimode ({ .mode = settings.filterMode,
-                                                                    .frequency = frequency,
-                                                                    .resonance = filterResonance,
-                                                                    .steep = settings.steep,
-                                                                    .q = dsp::getSynthResonanceQ (filterResonance) },
-                                                                  sampleRate);
-
-                    // Glided to over the step, and after a step of one sample (the grid cut it short), over the next one too:
-                    // a comb's delay by each side, the sections' coefficients by both together (FilterGlide); at once as the
-                    // note starts or the filter comes on.
-                    for (auto& side : voice.filters)
-                        side.set (coefficients, glideLength);
-
-                    voice.filterGlide.set (coefficients, glideLength, ! wasFiltering);
-
-                    voice.driveGain = settings.driveGain;
-                    voice.cutoffNow = (float) frequency;
-
-                    // What the editor centres the matrix's ring on the Cutoff on: the cutoff of the knob, key tracking and
-                    // the velocity's slots, which hold still for the note, alone.
-                    auto byVelocity = 0.0f;
-
-                    for (size_t slot = 0; slot < (size_t) numModSlots; ++slot)
-                        if (settings.sources[slot] == ModSource::velocity && settings.targets[slot] == ModTarget::cutoff)
-                            byVelocity += voice.velocity * amounts[slot];
-
-                    voice.cutoffCentre = (float) std::clamp (
-                        (double) settings.cutoff
-                            * std::exp2 ((double) (settings.keyTracking * (voice.pitch - 60.0f) + cutoffRange * byVelocity) / 12.0),
-                        lowestCutoff, nyquistLimit);
-
-                    // Driven: the loop's coefficients from the same cutoff and resonance, gliding across the step as the
-                    // Clean sections' do, at once as the note starts or the loop comes in; the drive into it gliding too. A
-                    // voice that starts, or whose filter comes on, plays its character at once. A change of Character as the
-                    // note sounds crossfades from the other, which hands the sound its sections hold to the loop (or back):
-                    // started from rest, a resonant filter's ring would take tens of milliseconds to build again, a dip and a
-                    // ping under the fade. Scaled by the drive into the loop (the half given back comes after it): for a
-                    // quiet sound under a Resonance of 90 % both then play what they would have played, and the fade
-                    // covers what differs (Clean's drive shapes what goes into its sections, the loop its resonance).
-                    // (Scaled instead so that their outputs met at the switch, the incoming one rang up to 2.4 dB over
-                    // both, driven 12 dB.)
-                    const auto wasDriven = voice.drivenWanted && wasFiltering;
-                    voice.drivenWanted = settings.driven && hasDriven (settings.filterMode);
-
-                    if (! wasFiltering)
-                        voice.drivenBlend = voice.drivenWanted ? 1.0f : 0.0f;
-
-                    if (voice.drivenWanted || voice.drivenBlend > 0.0f)
-                    {
-                        const auto loopComesIn = ! wasFiltering || (! wasDriven && voice.drivenBlend <= 0.0f);
-
-                        if (loopComesIn && ! starts)
-                        {
-                            for (auto& side : voice.filters)
-                            {
-                                if (wasFiltering)
-                                    side.handToDriven (settings.driveGain);
-                                else
-                                    side.resetDriven();
-                            }
-
-                            for (auto& ceiling : voice.ceilings)
-                                ceiling.reset();
-                        }
-
-                        const auto loop = dsp::makeDriven (
-                            { .mode = settings.filterMode, .frequency = frequency, .resonance = filterResonance, .steep = settings.steep },
-                            sampleRate, dsp::getSynthResonanceQ);
-                        // Another type or slope (another mix, front or damping for a loud sound) goes there at once, as the
-                        // Clean sections do; a section in front that comes back (12 dB to 24 dB) from rest.
-                        const auto& was = voice.drivenGlide.target;
-                        const auto sameKind = loop.hasFront == was.hasFront && juce::exactlyEqual (loop.kLarge, was.kLarge)
-                                              && juce::exactlyEqual (loop.mx, was.mx) && juce::exactlyEqual (loop.mlp, was.mlp)
-                                              && juce::exactlyEqual (loop.md, was.md);
-
-                        if (loop.hasFront && ! was.hasFront && ! loopComesIn)
-                            for (auto& side : voice.filters)
-                                side.resetDrivenFront();
-
-                        voice.drivenGlide.set (loop, settings.filterMode, glideLength, loopComesIn || ! sameKind);
-                        setLine (voice.drivenDrive, settings.driveGain, loopComesIn);
-                    }
-
-                    // Back to Clean from Driven alone: its sections take what the loop holds, scaled back by the drive the
-                    // loop was given, and its drive starts from rest, under the crossfade.
-                    if (wasDriven && ! voice.drivenWanted && voice.drivenBlend >= 1.0f)
-                    {
-                        for (auto& side : voice.filters)
-                            side.handToClean (voice.drivenDrive.now());
-
-                        for (auto& shaper : voice.drives)
-                            shaper.reset();
-                    }
-                }
-                else
-                {
-                    voice.drivenWanted = false;
-                    voice.drivenBlend = 0.0f;
-                }
-
-                const auto volume = std::clamp (1.0f + moveOf (moves, ModTarget::volume), 0.0f, 2.0f);
-                const auto angle = 0.78539816f * (1.0f + std::clamp (moveOf (moves, ModTarget::pan), -1.0f, 1.0f));
-                setLine (voice.gainLeft, volume * 1.41421356f * std::cos (angle), starts);
-                setLine (voice.gainRight, volume * 1.41421356f * std::sin (angle), starts);
-            }
-
-            voice.controlAhead -= length;
-
-            //==================================================================
-            // Each sample: as many unison voices as the step set readers for, spread across the sides if more than one.
-            auto& osc1Run = voice.oscillators[0];
-            auto& osc2Run = voice.oscillators[1];
-            const auto unison = voice.unison;
-            const auto stereo = unison > 1 && right != nullptr;
-
-            // Without FM, which reads the other oscillator sample by sample, each oscillator's unison voices play the stretch
-            // first (renderStep()), and are mixed after: the same sums, in the same order (docs/archive/performance-audit.md, A6).
-            const auto blockwise = ! ((osc1Run.on && osc1Run.warp == Warp::fm) || (osc2Run.on && osc2Run.warp == Warp::fm));
-            std::array<float, controlStep> stepLefts {}, stepRights {};
-
-            if (blockwise)
-            {
-                for (int u = 0; u < unison; ++u)
-                {
-                    std::array<std::array<float, controlStep>, numOscillators> raws {};
-
-                    for (int osc = 0; osc < numOscillators; ++osc)
-                        if (auto& run = voice.oscillators[(size_t) osc]; run.on)
-                            renderStep (run, run.readers[(size_t) u], raws[(size_t) osc].data(), length);
-
-                    const auto& panned = osc1Run.on ? osc1Run.readers[(size_t) u] : osc2Run.readers[(size_t) u];
-
-                    for (int i = 0; i < length; ++i)
-                    {
-                        // Ring modulation: by the other oscillator as it is now.
-                        auto out1 = raws[0][(size_t) i], out2 = raws[1][(size_t) i];
-
-                        if (osc1Run.on && osc1Run.warp == Warp::ringMod && osc2Run.on)
-                        {
-                            const auto amount = osc1Run.shape.at (i + 1);
-                            out1 *= 1.0f - amount + amount * raws[1][(size_t) i];
-                        }
-
-                        if (osc2Run.on && osc2Run.warp == Warp::ringMod && osc1Run.on)
-                        {
-                            const auto amount = osc2Run.shape.at (i + 1);
-                            out2 *= 1.0f - amount + amount * raws[0][(size_t) i];
-                        }
-
-                        const auto sound =
-                            (osc1Run.on ? out1 * osc1Run.level.at (i + 1) : 0.0f) + (osc2Run.on ? out2 * osc2Run.level.at (i + 1) : 0.0f);
-                        stepLefts[(size_t) i] += sound * panned.left;
-                        stepRights[(size_t) i] += sound * panned.right;
-                    }
-
-                    if (length > 0)
-                    {
-                        osc1Run.readers[(size_t) u].last = raws[0][(size_t) length - 1];
-                        osc2Run.readers[(size_t) u].last = raws[1][(size_t) length - 1];
-                    }
-                }
-            }
-
-            for (int i = 0; i < length; ++i)
-            {
-                auto soundLeft = stepLefts[(size_t) i], soundRight = stepRights[(size_t) i];
-
-                for (int u = 0; u < unison && ! blockwise; ++u)
-                {
-                    std::array<float, numOscillators> raw {};
-
-                    for (int osc = 0; osc < numOscillators; ++osc)
-                    {
-                        auto& run = voice.oscillators[(size_t) osc];
-
-                        if (! run.on)
-                            continue;
-
-                        auto& reader = run.readers[(size_t) u];
-                        const auto& other = voice.oscillators[(size_t) (1 - osc)];
-                        const auto otherLast = other.on ? other.readers[(size_t) u].last : 0.0f;
-                        const auto t = reader.phase, dt = reader.increment.at (i + 1), amount = run.shape.at (i + 1);
-                        Synth::place (*run.table, reader, reader.frame.at (i + 1));
-                        auto at = t;
-
-                        // What its warp reads by, gliding: the shape's line is sync's ratio, bend's, the pulse width or the
-                        // amount.
-                        switch (run.warp)
-                        {
-                            case Warp::sync:
-                                at = getSyncedPlace (t, amount);
-                                break;
-
-                            case Warp::bendUp:
-                            case Warp::bendDown:
-                                at = getBentPlace (t, amount);
-                                break;
-
-                            case Warp::pulseWidth:
-                                at = getPulsePlace (t, amount);
-                                break;
-
-                            case Warp::fm:
-                                at = wrap (t + amount * otherLast);
-                                break;
-
-                            case Warp::none:
-                            case Warp::mirror:
-                            case Warp::ringMod:
-                                break;
-                        }
-
-                        auto value = readAt (reader.from, reader.to, reader.morph, at);
-
-                        if (run.warp == Warp::mirror && amount > 0.0f)
-                        {
-                            // Read forward to the middle, then back: heard as much as the amount says.
-                            const auto mirrored = readAt (reader.from, reader.to, reader.morph, getMirroredPlace (t));
-                            value += amount * (mirrored - value);
-                        }
-                        else if (run.warp == Warp::sync && (t < dt || t > 1.0f - dt))
-                        {
-                            // The jump back to the wave's start when the note's cycle ends, smoothed (PolyBLEP).
-                            const auto jump = readAt (reader.from, reader.to, reader.morph, 0.0f)
-                                              - readAt (reader.from, reader.to, reader.morph, wrap (amount));
-                            value += 0.5f * jump * dsp::polyBlep (t, dt);
-                        }
-
-                        raw[(size_t) osc] = value - reader.offset.at (i + 1);
-                        reader.phase = t + dt < 1.0f ? t + dt : t + dt - 1.0f;
-                    }
-
-                    // Ring modulation: by the other oscillator as it is now.
-                    auto out1 = raw[0], out2 = raw[1];
-
-                    if (osc1Run.on && osc1Run.warp == Warp::ringMod && osc2Run.on)
-                    {
-                        const auto amount = osc1Run.shape.at (i + 1);
-                        out1 *= 1.0f - amount + amount * raw[1];
-                    }
-
-                    if (osc2Run.on && osc2Run.warp == Warp::ringMod && osc1Run.on)
-                    {
-                        const auto amount = osc2Run.shape.at (i + 1);
-                        out2 *= 1.0f - amount + amount * raw[0];
-                    }
-
-                    osc1Run.readers[(size_t) u].last = raw[0];
-                    osc2Run.readers[(size_t) u].last = raw[1];
-
-                    const auto sound =
-                        (osc1Run.on ? out1 * osc1Run.level.at (i + 1) : 0.0f) + (osc2Run.on ? out2 * osc2Run.level.at (i + 1) : 0.0f);
-                    const auto& panned = osc1Run.on ? osc1Run.readers[(size_t) u] : osc2Run.readers[(size_t) u];
-                    soundLeft += sound * panned.left;
-                    soundRight += sound * panned.right;
-                }
-
-                // Without unison, one sound in the middle.
-                if (! stereo)
-                    soundRight = soundLeft;
-
-                // The sub and the noise, in the middle.
-                auto centre = 0.0f;
-
-                if (const auto subGain = voice.subGain.at (i + 1); subGain > 0.0f)
-                {
-                    // As Oscillator::next() plays it, by its gliding increment.
-                    const auto t = voice.sub.getPhase(), dt = voice.subIncrement.at (i + 1);
-                    centre += subGain * voice.sub.valueAt (settings.subWave, t);
-                    voice.sub.setPhase (t + dt < 1.0f ? t + dt : t + dt - 1.0f);
-                }
-
-                if (const auto noiseGain = voice.noiseGain.at (i + 1); noiseGain > 0.0f)
-                    centre += noiseGain * voice.noise.next();
-
-                soundLeft += centre;
-                soundRight += centre;
-
-                // The filter, its drive saturating what goes in (its quiet parts keeping their level) at twice the rate so
-                // that it doesn't alias, faded in and out over driveFadeSeconds as it comes on or off: both sides through it
-                // while unison spreads the voice, otherwise one.
-                const auto channels = stereo ? 2 : 1;
-                std::array<float, 2> sides { soundLeft, soundRight };
-                const auto driveWanted = voice.filtering && voice.driveGain > 1.0001f ? 1.0f : 0.0f;
-                voice.driveBlend += std::clamp (driveWanted - voice.driveBlend, -driveFadeStep, driveFadeStep);
-
-                // Driven: the loop's coefficients where their lines have got to, and the drive into it, half of it, in
-                // decibels, given back after it, as the Filter device's; crossfaded from or to Clean along an S over
-                // drivenFadeSeconds as the Character changes.
-                const dsp::DrivenCoefficients* loop = nullptr;
-                auto drivenWeight = 0.0f, driveIn = 1.0f, giveBack = 1.0f;
-
-                if (voice.filtering && (voice.drivenWanted || voice.drivenBlend > 0.0f))
-                {
-                    voice.drivenBlend =
-                        std::clamp (voice.drivenBlend + (voice.drivenWanted ? drivenFadeStep : -drivenFadeStep), 0.0f, 1.0f);
-                    drivenWeight =
-                        voice.drivenBlend >= 1.0f ? 1.0f : 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * voice.drivenBlend);
-                    loop = voice.drivenGlide.isMoving() ? &voice.drivenGlide.at (i + 1) : &voice.drivenGlide.target;
-                    driveIn = voice.drivenDrive.at (i + 1);
-                    giveBack = 1.0f / std::sqrt (driveIn);
-                }
-
-                // The Clean sections' coefficients where their lines have got to, worked out once for both sides, while
-                // Clean is heard.
-                const auto* gliding =
-                    voice.filtering && drivenWeight < 1.0f && voice.filterGlide.isMoving() ? &voice.filterGlide.at (i + 1) : nullptr;
-
-                for (int channel = 0; channel < channels; ++channel)
-                {
-                    auto x = sides[(size_t) channel];
-
-                    if (voice.filtering)
-                    {
-                        auto& filter = voice.filters[(size_t) channel];
-                        auto clean = x;
-
-                        if (drivenWeight < 1.0f)
-                        {
-                            if (voice.driveBlend > 0.0f)
-                            {
-                                const auto gain = std::max (1.0f, voice.driveGain);
-                                const auto driven = voice.drives[(size_t) channel].process (clean * gain, dsp::SoftCurve {}) / gain;
-                                clean += voice.driveBlend * (driven - clean);
-                            }
-
-                            clean = gliding != nullptr ? filter.processSections (clean, *gliding) : filter.process (clean);
-                        }
-
-                        if (loop != nullptr)
-                        {
-                            // The ceiling: the Filter device's knee, at twice the rate, after the loop, at a voice's scale
-                            // (straight to 1, rounding off to 2): a voice is louder than a track's sound (two oscillators
-                            // at their default Level peak near 1.5), and at no Drive the ceiling leaves its shape alone.
-                            const auto looped = filter.processDriven (x * driveIn, *loop) * giveBack;
-                            const auto driven = 2.0f * voice.ceilings[(size_t) channel].process (0.5f * looped, dsp::KneeCurve {});
-                            x = drivenWeight >= 1.0f ? driven : clean + drivenWeight * (driven - clean);
-                        }
-                        else
-                        {
-                            x = clean;
-                        }
-                    }
-
-                    sides[(size_t) channel] = x;
-                }
-
-                if (! stereo)
-                    sides[1] = sides[0];
-
-                const auto gain = voice.amp.next() * voice.velocityGain * settings.outputGain * voice.fade;
-
-                // A voice taken for another note, or cut as playback stopped, fades out; faded, it is free.
-                if (voice.fadeStep > 0.0f && (voice.fade -= voice.fadeStep) <= 0.0f)
-                {
-                    voice.fade = 1.0f;
-                    voice.fadeStep = 0.0f;
-                    voice.amp.reset();
-                }
-                left[start + i] += sides[0] * gain * voice.gainLeft.at (i + 1);
-
-                if (right != nullptr)
-                    right[start + i] += sides[1] * gain * voice.gainRight.at (i + 1);
-            }
-
-            // Its lines move on by the stretch (its readers' in renderStep(), unless FM played them sample by sample).
-            for (auto& run : voice.oscillators)
-            {
-                if (! run.on)
-                    continue;
-
-                run.level.advance (length);
-                run.shape.advance (length);
-
-                for (int u = 0; u < unison && ! blockwise; ++u)
-                {
-                    auto& reader = run.readers[(size_t) u];
-                    reader.increment.advance (length);
-                    reader.frame.advance (length);
-                    reader.offset.advance (length);
-                }
-            }
-
-            voice.subGain.advance (length);
-            voice.subIncrement.advance (length);
-            voice.filterGlide.advance (length);
-            voice.drivenGlide.advance (length);
-            voice.drivenDrive.advance (length);
-            voice.noiseGain.advance (length);
-            voice.gainLeft.advance (length);
-            voice.gainRight.advance (length);
-
-            if (! voice.amp.isActive())
-                voice.note = -1;
-        }
-
-        start += length;
+        start += stretch.length;
     }
 }
 
