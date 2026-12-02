@@ -236,6 +236,20 @@ private:
     };
 
     void compress (const ProcessContext&);
+
+    // The steps of compress(), in its order (Compressor.cpp): what it works out once for a block (Compressing), which they
+    // read; then, for each sample, the level its detector hears, how far it turns that down, the gains, the drive, and each
+    // channel turned.
+    struct Compressing;
+    struct Turned;
+    Compressing startCompressing (const ProcessContext&);
+    void startDrive (Compressing&) noexcept;
+    float hear (const Compressing&, int sample, std::array<float, 2>& key) noexcept;
+    float reduce (const Compressing&, float level) noexcept;
+    Turned turnGains (const Compressing&, float amount) noexcept;
+    void moveDrive (const Compressing&) noexcept;
+    void playChannels (const Compressing&, int sample, const Turned&, const std::array<float, 2>& key) noexcept;
+
     void duck (const ProcessContext&);
 
     // From the mode it last played in to another: the gain goes on from where it was, and what is on its way is turned by the

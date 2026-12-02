@@ -302,6 +302,27 @@ private:
     float getJoinCornerAfter (float corner) const noexcept; // a joining DC blocker's corner a sample on
     bool canSwapSlots (float targetBias) const noexcept;    // the fade to a new shape done, and its DC blocker joined or unheard
     void playPath (Path&, float* const* channels, float* const* dry, int numChannels, int length, bool usesDry);
+
+    // The steps of play(), in its order (Saturator.cpp): the first stretch since a reset, what its values ask for that it
+    // fades to, the stretch through the paths, and what has finished fading.
+    Step getEdgesNow() const noexcept; // where the band's edges are
+    template <typename Action>
+    void forEachPlaying (Action&&);
+    void startWhereSet (Shape wanted, float targetBias, bool wantsBand, std::span<const float> values) noexcept;
+    void startShape (Shape wanted, float targetBias) noexcept;
+    void startBand() noexcept;
+    void startQuality (int wanted) noexcept;
+    void playPaths (float* const* channels, float* const* dry, int numChannels, int length, bool usesDry);
+    void endFades (float targetBias, bool wantsBand) noexcept;
+
+    // The steps of playPath() (Saturator.cpp): what it plays each sample of the sound's rate by (PathSample), what moves on
+    // a path besides the sound, the sound at the curve's rate, and the wait for the latency.
+    struct PathSample;
+    static void startDryWay (Path&) noexcept;
+    void followFades (Path&, int sample, const PathSample&) noexcept;
+    void playAtCurveRate (Path&, int sample, const PathSample&) noexcept;
+    static void delayToLatency (Path&, float* const* channels, float* const* dry, int numChannels, int length, bool usesDry) noexcept;
+
     bool isLopsided (int index, float targetBias) const noexcept; // a slot's curve, which leaves an offset
     void updateSlopes (int index, float atBias) noexcept;
     int getBandSettling() const noexcept; // samples the band's filters take to settle from rest, as they are

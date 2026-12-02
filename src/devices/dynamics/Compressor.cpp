@@ -816,7 +816,43 @@ void Compressor::workOutTail (Mode shownMode, std::span<const float> values) noe
     tail.store (std::min (maxTailSeconds, seconds), std::memory_order_relaxed);
 }
 
-void Compressor::compress (const ProcessContext& block)
+// What compress() works out once for a block, which its steps read for each sample.
+struct Compressor::Compressing
+{
+    const ProcessContext& block;
+    std::span<const float> values;
+    int numChannels = 0;
+    Character type = Character::clean;
+
+    // What the detector hears, and through what.
+    const float* const* heard = nullptr;
+    int numHeard = 0;
+    bool keyed = false;
+
+    // Where its gains go, how its character hears, its cuts, the drive's colour and its Hold.
+    float targetMakeup = 0.0f, targetInput = 0.0f;
+    bool hearsAverage = false;
+    dsp::FilterCoefficients lowCut {};
+    bool cutsHigh = false;
+    std::array<dsp::FilterCoefficients, 2> highCut {};
+    float keyWanted = 0.0f; // 1 while it plays what it hears, to listen to
+    float colourOf = 0.0f, even = 0.0f;
+    dsp::FilterCoefficients dcBlocker {};
+    int holdMilliseconds = 0;
+    float knobShareWanted = 0.0f;
+
+    // Whether the sound goes through the drive, and its curves (startDrive()).
+    bool shaped = false, drivesRun = false;
+    DriveCurve curve {}, nextCurve {};
+
+    // The rest of the latency over the drive's, and whether the copy of what came in goes through the drive's filters.
+    int rest = 0;
+    bool turnsDry = false;
+};
+
+// What compress() works out once for a block: what its detector hears and through what, where its gains go, and their
+// times.
+Compressor::Compressing Compressor::startCompressing (const ProcessContext& block)
 {
     const auto& values = block.parameters;
     const auto numChannels = std::min (block.numChannels, 2);
@@ -868,13 +904,40 @@ void Compressor::compress (const ProcessContext& block)
     if (! makeupDecibels.isAimed())
         startGlides (values, targetMakeup);
 
+    return { .block = block,
+             .values = values,
+             .numChannels = numChannels,
+             .type = type,
+             .heard = heard,
+             .numHeard = numHeard,
+             .keyed = keyed,
+             .targetMakeup = targetMakeup,
+             .targetInput = targetInput,
+             .hearsAverage = hearsAverage,
+             .lowCut = lowCut,
+             .cutsHigh = cutsHigh,
+             .highCut = highCut,
+             .keyWanted = keyWanted,
+             .colourOf = colourOf,
+             .even = even,
+             .dcBlocker = dcBlocker,
+             .holdMilliseconds = holdMilliseconds,
+             .knobShareWanted = knobShareWanted };
+}
+
+// Whether the sound goes through the drive, and which curves it plays.
+void Compressor::startDrive (Compressing& compressing) noexcept
+{
+    const auto& values = compressing.values;
+    const auto even = compressing.even;
+
     // Whether the sound goes through the drive: while its knob is up or the character has a colour of its own, whether or not
     // that colours the sound now (the straight line alone meanwhile), and until a drive turned off has faded out. Coming on,
     // it starts from silence, plays a while for what its filters start with to ring out (longer for a curve with an offset to
     // take out, unless the curve's share starts at none, so that the filter settles as it comes in), and is faded in; from a
     // reset, with silence in all of it, at once. Another curve, while the drive is heard, warms up beside the one playing,
     // on the same sound, and the sound fades from one to the other: it stays driven all through, and no offset comes in.
-    const auto shaped = values[drive] > 0.0f || colourOf > 0.0f || driveAmount.value > 1.0e-4f;
+    const auto shaped = values[drive] > 0.0f || compressing.colourOf > 0.0f || driveAmount.value > 1.0e-4f;
     const auto drivesRun = shaped || driveBlend > 0.0f;
 
     if (drivesRun && ! drivesRan)
@@ -934,28 +997,263 @@ void Compressor::compress (const ProcessContext& block)
         }
     }
 
-    DriveCurve curve { playingEven };
-    const DriveCurve nextCurve { nextEven };
+    compressing.shaped = shaped;
+    compressing.drivesRun = drivesRun;
+    compressing.curve = DriveCurve { playingEven };
+    compressing.nextCurve = DriveCurve { nextEven };
+}
+
+// The per-sample steps of compress() below are forced inline, each reading what it needs of the block's working state into
+// locals before it stores anything, so that the loop does no more a sample than one function would.
+
+// The level its detector hears in a sample, through its cuts, as its character's ear hears it, held over its Hold; and what
+// it heard on each channel, to listen to.
+forcedinline float Compressor::hear (const Compressing& compressing, int i, std::array<float, 2>& key) noexcept
+{
+    const auto* const* heard = compressing.heard;
+    const auto numHeard = compressing.numHeard;
+    const auto keyed = compressing.keyed, cutsHigh = compressing.cutsHigh, hearsAverage = compressing.hearsAverage;
+    const auto& lowCut = compressing.lowCut;
+    const auto& highCut = compressing.highCut;
+    const auto holdMilliseconds = compressing.holdMilliseconds;
+    const auto input = lastInput;
+
+    // What it hears, through its cuts.
+    auto peak = 0.0f, squares = 0.0f;
+
+    for (int channel = 0; channel < numHeard; ++channel)
+    {
+        auto& cut = highCuts[(size_t) channel];
+        auto x = lowCuts[(size_t) channel].process (keyed ? soundOf (heard[channel][i]) : heard[channel][i] * input, lowCut);
+
+        if (cutsHigh)
+            x = cut[1].process (cut[0].process (x, highCut[0]), highCut[1]);
+
+        key[(size_t) channel] = x;
+        peak = std::max (peak, std::abs (x));
+        squares = std::max (squares, x * x);
+    }
+
+    // An average ear hears the mean square, as loud as a sine's peak is for a steady sine (twice its mean square).
+    auto level = peak;
+
+    if (hearsAverage)
+    {
+        meanSquare += (squares - meanSquare) * rmsSmoothing;
+        level = std::sqrt (2.0f * meanSquare);
+    }
+
+    // Held: the loudest it heard over the Hold, as Duck's ear holds its key's, so that its reduction stays down that long
+    // after a peak, and a curve that gates stays open that long after the sound falls under it.
+    if (const auto held = levelPeak.process (level, std::max (1, holdMilliseconds)); holdMilliseconds > 0)
+        level = held;
+
+    return level;
+}
+
+// How far it turns a level heard down (below 0, up): as far as its curve wants, through its attack and release.
+forcedinline float Compressor::reduce (const Compressing& compressing, float level) noexcept
+{
+    const auto isOpto = compressing.type == Character::opto;
+
+    // How far its curve turns the level down (below 0, up), worked out again only when the level changes.
+    if (! juce::exactlyEqual (level, lastLevel))
+    {
+        lastLevel = level;
+        lastWanted = -gains.getDecibels (level);
+    }
+
+    const auto wanted = lastWanted;
+    const auto previous = reduction.getValue();
+    auto amount = reduction.process (wanted);
+
+    // Opto lets go of a reduction at the release set for the first half of the way, as the LA-2A's cell does in its first
+    // 60 ms, then slowly.
+    if (isOpto)
+    {
+        if (amount >= previous)
+            releaseStart = amount; // gripping, or holding: where a release would start from
+        else if (previous > 0.0f && previous < 0.5f * releaseStart)
+            amount = wanted + (previous - wanted) * opticalCoefficient;
+
+        reduction.reset (amount);
+        const auto holds = amount > memoryHold;
+        memory += ((holds ? 1.0f : 0.0f) - memory) * (holds ? memoryRise : memoryFall);
+    }
+
+    return amount;
+}
+
+// The gains for a sample: its makeup and its drive gliding, the gain its reduction and makeup make, and what each mode turns
+// the sample going out by.
+forcedinline Compressor::Turned Compressor::turnGains (const Compressing& compressing, float amount) noexcept
+{
+    const auto targetMakeup = compressing.targetMakeup;
+    const auto driveWanted = compressing.values[drive];
+    makeupDecibels.step (targetMakeup, makeupSmoothing);
+    driveAmount.step (driveWanted, makeupSmoothing);
+
+    if (const auto gainDecibels = makeupDecibels.value - amount; ! juce::exactlyEqual (gainDecibels, lastGainDecibels))
+    {
+        lastGainDecibels = gainDecibels;
+        lastGain = dsp::decibelsToGain (gainDecibels);
+    }
+
+    if (! juce::exactlyEqual (makeupDecibels.value, lastMakeupDecibels))
+    {
+        lastMakeupDecibels = makeupDecibels.value;
+        makeupGain = dsp::decibelsToGain (makeupDecibels.value);
+    }
+
+    // The gain for the sound as late as the Look-Ahead leaves it, the place it is read from gliding to where the Look-Ahead
+    // puts it; and as late, its reduction, which FET's and Tube's colour follows, and its makeup, which the drive takes off
+    // and puts back, so that each is the one worked out for the sound it turns.
+    // Duck's gain is the one it had, held, for samples Duck owns that are still on their way, which it turns as they leave
+    // the drive's delay (route()).
+    const auto turned = route (true, lastGain, makeupGain, amount, duckGain);
+    colourAmount += (std::max (0.0f, turned.amount) - colourAmount) * makeupSmoothing;
+    return turned;
+}
+
+// The drive a sample on: how hard it drives, how far its curve is in, and how far it is faded in, and another curve faded to.
+forcedinline void Compressor::moveDrive (const Compressing& compressing) noexcept
+{
+    const auto colourOf = compressing.colourOf, knobShareWanted = compressing.knobShareWanted;
+    const auto drivesRun = compressing.drivesRun, shaped = compressing.shaped;
+
+    // The drive: the knob's, and FET's and Tube's colour's as far as they turn down.
+    const auto colouring = std::min (1.0f, colourAmount / colourReduction);
+    const auto drivenBy = std::min (1.0f, driveAmount.value + colourOf * colouring);
+
+    if (! juce::exactlyEqual (drivenBy, lastDriveAmount))
+    {
+        lastDriveAmount = drivenBy;
+        driveGain = dsp::decibelsToGain (drivenBy * mostDrive);
+    }
+
+    knobShare.stepAndRest (knobShareWanted, makeupSmoothing, 1.0e-6f);
+
+    curveShare = colourOf > 0.0f ? std::max (knobShare.value, std::min (1.0f, colourAmount / colourCurveReduction)) : knobShare.value;
+
+    // Faded in once it has warmed up; and another curve, once it has, faded to.
+    driveWarm = std::min (driveWarm + (drivesRun ? 1 : 0), warmUp);
+    const auto blendTarget = shaped && driveWarm >= warmUp ? 1.0f : 0.0f;
+    driveBlend += std::clamp (blendTarget - driveBlend, -driveBlendStep, driveBlendStep);
+
+    if (changesCurve)
+    {
+        nextWarm = std::min (nextWarm + 1, nextWarmUp);
+
+        if (nextWarm >= nextWarmUp)
+            nextBlend = std::min (1.0f, nextBlend + driveBlendStep);
+    }
+}
+
+// Each channel's sample, turned: the sound, turned down and driven into its curve (the makeup after it), then by Duck's gain;
+// or what it hears, to listen to, faded in and out; and the copy of what came in, as late, the same way. What it reads of the
+// working state and of the compressor, which nothing here changes, is read before the first sample it stores.
+forcedinline void Compressor::playChannels (const Compressing& compressing, int i, const Turned& turned,
+                                            const std::array<float, 2>& key) noexcept
+{
+    auto* const* channels = compressing.block.channels;
+    auto* const* dry = compressing.block.dry;
+    const auto numChannels = compressing.numChannels, numHeard = compressing.numHeard;
+    const auto rest = compressing.rest;
+    const auto drivesRun = compressing.drivesRun, turnsDry = compressing.turnsDry;
+    const auto curve = compressing.curve, nextCurve = compressing.nextCurve;
+    const auto& dcBlocker = compressing.dcBlocker;
+    const auto input = lastInput, drivenGain = driveGain, share = curveShare, blend = driveBlend, toNext = nextBlend;
+    const auto heardShare = keyShare;
+    const auto playingBlocks = playingEven > 0.0f, nextBlocks = nextEven > 0.0f, warmsNext = changesCurve;
+    const auto keyLatency = latency, drivesLatency = driveLatency;
+    const auto gain = turned.curve;
+    const auto lateMakeup = turned.makeup;
+    const auto duckedBefore = turned.duck;
+
+    for (int channel = 0; channel < numChannels; ++channel)
+    {
+        // The sound, as late as the rest of the latency, turned down, and as late again as the drive plays it.
+        const auto c = (size_t) channel;
+        auto in = channels[channel][i] * input;
+
+        if (rest > 0)
+        {
+            soundDelays[c].push (in);
+            in = soundDelays[c].read (rest);
+        }
+
+        const auto turnedDown = in * gain;
+        undriven[c].push (turnedDown);
+        auto sound = undriven[c].read (drivesLatency);
+
+        if (drivesRun)
+        {
+            // Without the makeup, into the curve and back out at the level it came in at, as far as the drive has faded
+            // the curve in; then the makeup. While nothing drives it, the straight line alone, through the same filters.
+            const auto plain = turnedDown / lateMakeup;
+            auto y = drives[c].play (plain, drivenGain, curve, share, dcBlocker, playingBlocks);
+
+            if (warmsNext)
+                y += toNext * (nextDrives[c].play (plain, drivenGain, nextCurve, share, dcBlocker, nextBlocks) - y);
+
+            sound += blend * (y * lateMakeup - sound);
+        }
+
+        sound *= duckedBefore;
+
+        // What it hears, as late, to listen to.
+        keyDelays[c].push (key[(size_t) std::min (channel, numHeard - 1)]);
+        channels[channel][i] = sound + heardShare * (keyDelays[c].read (keyLatency) - sound);
+
+        // The copy of what came in, as late, the same way; and turned as the drive's filters turn the sound.
+        if (dry != nullptr)
+        {
+            auto& came = dry[channel][i];
+            auto early = came;
+
+            if (rest > 0)
+            {
+                dryRests[c].push (early);
+                early = dryRests[c].read (rest);
+            }
+
+            dryDelays[c].push (early);
+            auto late = dryDelays[c].read (drivesLatency);
+
+            if (turnsDry)
+                late += blend * (dryDrives[c].process (early, dsp::StraightCurve {}) - late);
+
+            came = late;
+        }
+    }
+}
+
+void Compressor::compress (const ProcessContext& block)
+{
+    auto compressing = startCompressing (block);
+    startDrive (compressing);
 
     // The sound, after the input gain, goes through a delay for the rest of the latency over the drive's (its Look-Ahead, or
     // Duck's look-ahead while automation has it compress), and is turned by the gain the detector worked out as many samples
     // after it less the Look-Ahead: so that the gain is down as a peak the detector heard ahead plays. The copy of what came in
     // for the mix goes through the same delay, then through filters like the drive's with the sound, while the drive plays,
     // so that they are ready whenever the mix leaves 100 %.
-    const auto rest = latency - driveLatency;
-    const auto ahead = std::clamp ((int) std::lround (values[lookahead] * 0.001 * sampleRate), 0, rest);
-    const auto targetLate = (float) (rest - ahead);
+    compressing.rest = latency - driveLatency;
+    const auto ahead = std::clamp ((int) std::lround (compressing.values[lookahead] * 0.001 * sampleRate), 0, compressing.rest);
+    const auto targetLate = (float) (compressing.rest - ahead);
 
     if (curveLate < 0.0f)
         curveLate = targetLate;
 
     curveTarget = targetLate;
-    const auto turnsDry = block.dry != nullptr && drivesRun;
+    compressing.turnsDry = block.dry != nullptr && compressing.drivesRun;
+    const auto targetInput = compressing.targetInput, keyWanted = compressing.keyWanted;
+    const auto numSamples = block.numSamples;
 
     // The gain is worked out again only when it changes (docs/archive/performance-audit.md, A5).
     auto loudestPeak = 0.0f, most = 0.0f, least = 0.0f;
 
-    for (int i = 0; i < block.numSamples; ++i)
+    for (int i = 0; i < numSamples; ++i)
     {
         // The input gain, gliding to where it is set.
         inputDecibels.step (targetInput, makeupSmoothing);
@@ -966,183 +1264,24 @@ void Compressor::compress (const ProcessContext& block)
             lastInput = dsp::decibelsToGain (inputDecibels.value);
         }
 
-        // What it hears, through its cuts.
-        auto peak = 0.0f, squares = 0.0f;
         std::array<float, 2> key {};
-
-        for (int channel = 0; channel < numHeard; ++channel)
-        {
-            auto& cut = highCuts[(size_t) channel];
-            auto x = lowCuts[(size_t) channel].process (keyed ? soundOf (heard[channel][i]) : heard[channel][i] * lastInput, lowCut);
-
-            if (cutsHigh)
-                x = cut[1].process (cut[0].process (x, highCut[0]), highCut[1]);
-
-            key[(size_t) channel] = x;
-            peak = std::max (peak, std::abs (x));
-            squares = std::max (squares, x * x);
-        }
-
-        // An average ear hears the mean square, as loud as a sine's peak is for a steady sine (twice its mean square).
-        auto level = peak;
-
-        if (hearsAverage)
-        {
-            meanSquare += (squares - meanSquare) * rmsSmoothing;
-            level = std::sqrt (2.0f * meanSquare);
-        }
-
-        // Held: the loudest it heard over the Hold, as Duck's ear holds its key's, so that its reduction stays down that long
-        // after a peak, and a curve that gates stays open that long after the sound falls under it.
-        if (const auto held = levelPeak.process (level, std::max (1, holdMilliseconds)); holdMilliseconds > 0)
-            level = held;
-
-        // How far its curve turns the level down (below 0, up), worked out again only when the level changes.
-        if (! juce::exactlyEqual (level, lastLevel))
-        {
-            lastLevel = level;
-            lastWanted = -gains.getDecibels (level);
-        }
-
-        const auto wanted = lastWanted;
-        const auto previous = reduction.getValue();
-        auto amount = reduction.process (wanted);
-
-        // Opto lets go of a reduction at the release set for the first half of the way, as the LA-2A's cell does in its first
-        // 60 ms, then slowly.
-        if (type == Character::opto)
-        {
-            if (amount >= previous)
-                releaseStart = amount; // gripping, or holding: where a release would start from
-            else if (previous > 0.0f && previous < 0.5f * releaseStart)
-                amount = wanted + (previous - wanted) * opticalCoefficient;
-
-            reduction.reset (amount);
-            const auto holds = amount > memoryHold;
-            memory += ((holds ? 1.0f : 0.0f) - memory) * (holds ? memoryRise : memoryFall);
-        }
-
-        makeupDecibels.step (targetMakeup, makeupSmoothing);
-        driveAmount.step (values[drive], makeupSmoothing);
-
-        if (const auto gainDecibels = makeupDecibels.value - amount; ! juce::exactlyEqual (gainDecibels, lastGainDecibels))
-        {
-            lastGainDecibels = gainDecibels;
-            lastGain = dsp::decibelsToGain (gainDecibels);
-        }
-
-        if (! juce::exactlyEqual (makeupDecibels.value, lastMakeupDecibels))
-        {
-            lastMakeupDecibels = makeupDecibels.value;
-            makeupGain = dsp::decibelsToGain (makeupDecibels.value);
-        }
-
-        // The gain for the sound as late as the Look-Ahead leaves it, the place it is read from gliding to where the Look-Ahead
-        // puts it; and as late, its reduction, which FET's and Tube's colour follows, and its makeup, which the drive takes off
-        // and puts back, so that each is the one worked out for the sound it turns.
-        // Duck's gain is the one it had, held, for samples Duck owns that are still on their way, which it turns as they leave
-        // the drive's delay (route()).
-        const auto turned = route (true, lastGain, makeupGain, amount, duckGain);
-        const auto gain = turned.curve;
-        const auto lateMakeup = turned.makeup;
-        colourAmount += (std::max (0.0f, turned.amount) - colourAmount) * makeupSmoothing;
+        const auto level = hear (compressing, i, key);
+        const auto amount = reduce (compressing, level);
+        const auto turned = turnGains (compressing, amount);
 
         // The sound, turned down and driven into its curve (the makeup after it); or what it hears, to listen to, faded in and
         // out.
         keyShare += std::clamp (keyWanted - keyShare, -keyStep, keyStep);
 
-        const auto duckedBefore = turned.duck;
-
-        // The drive: the knob's, and FET's and Tube's colour's as far as they turn down.
-        const auto colouring = std::min (1.0f, colourAmount / colourReduction);
-        const auto drivenBy = std::min (1.0f, driveAmount.value + colourOf * colouring);
-
-        if (! juce::exactlyEqual (drivenBy, lastDriveAmount))
-        {
-            lastDriveAmount = drivenBy;
-            driveGain = dsp::decibelsToGain (drivenBy * mostDrive);
-        }
-
-        knobShare.stepAndRest (knobShareWanted, makeupSmoothing, 1.0e-6f);
-
-        curveShare = colourOf > 0.0f ? std::max (knobShare.value, std::min (1.0f, colourAmount / colourCurveReduction)) : knobShare.value;
-
-        // Faded in once it has warmed up; and another curve, once it has, faded to.
-        driveWarm = std::min (driveWarm + (drivesRun ? 1 : 0), warmUp);
-        const auto blendTarget = shaped && driveWarm >= warmUp ? 1.0f : 0.0f;
-        driveBlend += std::clamp (blendTarget - driveBlend, -driveBlendStep, driveBlendStep);
-
-        if (changesCurve)
-        {
-            nextWarm = std::min (nextWarm + 1, nextWarmUp);
-
-            if (nextWarm >= nextWarmUp)
-                nextBlend = std::min (1.0f, nextBlend + driveBlendStep);
-        }
-
-        for (int channel = 0; channel < numChannels; ++channel)
-        {
-            // The sound, as late as the rest of the latency, turned down, and as late again as the drive plays it.
-            const auto c = (size_t) channel;
-            auto in = block.channels[channel][i] * lastInput;
-
-            if (rest > 0)
-            {
-                soundDelays[c].push (in);
-                in = soundDelays[c].read (rest);
-            }
-
-            const auto turnedDown = in * gain;
-            undriven[c].push (turnedDown);
-            auto sound = undriven[c].read (driveLatency);
-
-            if (drivesRun)
-            {
-                // Without the makeup, into the curve and back out at the level it came in at, as far as the drive has faded
-                // the curve in; then the makeup. While nothing drives it, the straight line alone, through the same filters.
-                const auto plain = turnedDown / lateMakeup;
-                auto y = drives[c].play (plain, driveGain, curve, curveShare, dcBlocker, playingEven > 0.0f);
-
-                if (changesCurve)
-                    y += nextBlend * (nextDrives[c].play (plain, driveGain, nextCurve, curveShare, dcBlocker, nextEven > 0.0f) - y);
-
-                sound += driveBlend * (y * lateMakeup - sound);
-            }
-
-            sound *= duckedBefore;
-
-            // What it hears, as late, to listen to.
-            keyDelays[c].push (key[(size_t) std::min (channel, numHeard - 1)]);
-            block.channels[channel][i] = sound + keyShare * (keyDelays[c].read (latency) - sound);
-
-            // The copy of what came in, as late, the same way; and turned as the drive's filters turn the sound.
-            if (block.dry != nullptr)
-            {
-                auto& came = block.dry[channel][i];
-                auto early = came;
-
-                if (rest > 0)
-                {
-                    dryRests[c].push (early);
-                    early = dryRests[c].read (rest);
-                }
-
-                dryDelays[c].push (early);
-                auto late = dryDelays[c].read (driveLatency);
-
-                if (turnsDry)
-                    late += driveBlend * (dryDrives[c].process (early, dsp::StraightCurve {}) - late);
-
-                came = late;
-            }
-        }
+        moveDrive (compressing);
+        playChannels (compressing, i, turned, key);
 
         // Faded to the other curve whole: it plays on.
         if (changesCurve && nextBlend >= 1.0f)
         {
             std::swap (drives, nextDrives);
             playingEven = nextEven;
-            curve.even = nextEven;
+            compressing.curve.even = nextEven;
             changesCurve = false;
             nextBlend = 0.0f;
         }

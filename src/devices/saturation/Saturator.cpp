@@ -636,127 +636,98 @@ Played Saturator::process (const ProcessContext& block)
     return restsOnceQuiet;
 }
 
-int Saturator::play (float* const* channels, float* const* dry, int numChannels, int most, std::span<const float> values, bool usesDry)
+Saturator::Step Saturator::getEdgesNow() const noexcept
 {
-    const auto wantedShape = getShape (values);
-    const auto targetBias = wantedShape == Shape::crush ? 0.0f : mostBias * std::clamp (values[colour], 0.0f, 1.0f);
-    const auto wantsBand = isOn (values, band);
-    const auto edges = getBand (values);
-    low.on = edges.hasLow;
-    low.target = edges.hasLow ? edges.from : low.off;
-    high.on = edges.hasHigh;
-    high.target = edges.hasHigh ? edges.to : high.off;
-    const auto current = [this]
-    {
-        Step now;
-        now.low = low.frequency;
-        now.high = high.frequency;
-        return now;
-    };
+    Step now;
+    now.low = low.frequency;
+    now.high = high.frequency;
+    return now;
+}
 
-    const Targets targets { .decibels = values[drive],
-                            .autoShare = isOn (values, autoGain) ? 1.0f : 0.0f,
-                            .output = dsp::decibelsToGain (values[output]),
-                            .bias = targetBias,
-                            .tilt = std::clamp (values[tone], -1.0f, 1.0f) };
+// A path that plays, and one warming up beside it.
+template <typename Action>
+void Saturator::forEachPlaying (Action&& action)
+{
+    action (paths[(size_t) active]);
 
-    // The first stretch since a reset (its glides not yet aimed): the glides start where they are set, and the rest with
-    // them.
-    const auto starts = ! driveDecibels.isAimed();
-    driveDecibels.aim (targets.decibels);
-    autoShare.aim (targets.autoShare);
-    outputGain.aim (targets.output);
-    bias.aim (targets.bias);
-    tilt.aim (targets.tilt);
+    if (next >= 0)
+        action (paths[(size_t) next]);
+}
 
-    if (starts)
-    {
-        driveGain = dsp::decibelsToGain (driveDecibels.value);
-        slotShapes[(size_t) slot] = wantedShape;
-        dcShares[(size_t) slot] = isLopsided (slot, targetBias) ? 1.0f : 0.0f;
-        bandShare = wantsBand ? 1.0f : 0.0f;
-        splitting = wantsBand;
-        listenShare = 0.0f;
-        low.snap();
-        high.snap();
-        active = getQualityIndex (values);
-        auto& path = paths[(size_t) active];
-        path.reset();
-        path.startSlot (slot, wantedShape, bias.value);
-        path.setStep (current());
-        path.setTilt (tilt.value);
+// The first stretch since a reset (its glides not yet aimed): the glides start where they are set, and the rest with them.
+void Saturator::startWhereSet (Shape wantedShape, float targetBias, bool wantsBand, std::span<const float> values) noexcept
+{
+    driveGain = dsp::decibelsToGain (driveDecibels.value);
+    slotShapes[(size_t) slot] = wantedShape;
+    dcShares[(size_t) slot] = isLopsided (slot, targetBias) ? 1.0f : 0.0f;
+    bandShare = wantsBand ? 1.0f : 0.0f;
+    splitting = wantsBand;
+    listenShare = 0.0f;
+    low.snap();
+    high.snap();
+    active = getQualityIndex (values);
+    auto& path = paths[(size_t) active];
+    path.reset();
+    path.startSlot (slot, wantedShape, bias.value);
+    path.setStep (getEdgesNow());
+    path.setTilt (tilt.value);
 
-        if (splitting)
-            path.startSplit (current());
-    }
+    if (splitting)
+        path.startSplit (getEdgesNow());
+}
 
-    // While the band's filters are out, its edges are where they are set, ready for it.
-    if (! splitting)
-    {
-        low.snap();
-        high.snap();
-    }
+// Another shape: it starts in the other slot, its DC blocker joining the one playing's (Path::startJoining()), plays unheard
+// while its curve settles, and the sound fades to it.
+void Saturator::startShape (Shape wantedShape, float targetBias) noexcept
+{
+    const auto other = 1 - slot;
+    slotShapes[(size_t) other] = wantedShape;
+    slotFading = true;
+    slotFade = 0.0f;
+    slotWarmed = 0;
+    dcShares[(size_t) other] = isLopsided (other, targetBias) ? 1.0f : 0.0f;
+    forEachPlaying (
+        [&] (Path& path)
+        {
+            path.startSlot (other, wantedShape, bias.value);
+            path.startJoining();
+        });
+    joining = true;
+    joinCorner = (float) joinStartFrequency;
+}
 
-    // A path that plays, and one warming up beside it.
-    const auto forEachPlaying = [this] (auto&& action)
-    {
-        action (paths[(size_t) active]);
+// The band switched on: its filters start, and the sound fades to it.
+void Saturator::startBand() noexcept
+{
+    splitting = true;
+    forEachPlaying ([&] (Path& path) { path.startSplit (getEdgesNow()); });
+}
 
-        if (next >= 0)
-            action (paths[(size_t) next]);
-    };
+// Another Quality: it starts beside the one playing, plays unheard while its filters settle (the band's, from rest, as long
+// as the lowest takes), takes the DC blockers of the one playing as they are then, and the sound fades to it.
+void Saturator::startQuality (int wanted) noexcept
+{
+    next = wanted;
+    warmed = 0;
+    qualityFade = 0.0f;
+    qualityWarmUp = std::max (warmUp, getBandSettling());
+    auto& path = paths[(size_t) next];
+    path.reset();
+    path.startSlot (slot, slotShapes[(size_t) slot], bias.value);
 
-    // Another shape: it starts in the other slot, its DC blocker joining the one playing's (Path::startJoining()), plays
-    // unheard while its curve settles, and the sound fades to it.
-    if (! slotFading && wantedShape != slotShapes[(size_t) slot])
-    {
-        const auto other = 1 - slot;
-        slotShapes[(size_t) other] = wantedShape;
-        slotFading = true;
-        slotFade = 0.0f;
-        slotWarmed = 0;
-        dcShares[(size_t) other] = isLopsided (other, targetBias) ? 1.0f : 0.0f;
-        forEachPlaying (
-            [&] (Path& path)
-            {
-                path.startSlot (other, wantedShape, bias.value);
-                path.startJoining();
-            });
-        joining = true;
-        joinCorner = (float) joinStartFrequency;
-    }
+    if (slotFading)
+        path.startSlot (1 - slot, slotShapes[(size_t) (1 - slot)], bias.value);
 
-    // The band switched on: its filters start, and the sound fades to it.
-    if (wantsBand && ! splitting)
-    {
-        splitting = true;
-        forEachPlaying ([&] (Path& path) { path.startSplit (current()); });
-    }
+    path.setStep (getEdgesNow());
+    path.setTilt (tilt.value);
 
-    // Another Quality: it starts beside the one playing, plays unheard while its filters settle (the band's, from rest, as
-    // long as the lowest takes), takes the DC blockers of the one playing as they are then, and the sound fades to it.
-    if (const auto wanted = getQualityIndex (values); next < 0 && wanted != active)
-    {
-        next = wanted;
-        warmed = 0;
-        qualityFade = 0.0f;
-        qualityWarmUp = std::max (warmUp, getBandSettling());
-        auto& path = paths[(size_t) next];
-        path.reset();
-        path.startSlot (slot, slotShapes[(size_t) slot], bias.value);
+    if (splitting)
+        path.startSplit (getEdgesNow());
+}
 
-        if (slotFading)
-            path.startSlot (1 - slot, slotShapes[(size_t) (1 - slot)], bias.value);
-
-        path.setStep (current());
-        path.setTilt (tilt.value);
-
-        if (splitting)
-            path.startSplit (current());
-    }
-
-    const auto length = workOutControls (most, values, targets);
-
+// The stretch through the Quality that plays, and through one warming up beside it, which the sound fades to.
+void Saturator::playPaths (float* const* channels, float* const* dry, int numChannels, int length, bool usesDry)
+{
     // What came in, for the one warming up.
     if (next >= 0)
     {
@@ -789,10 +760,13 @@ int Saturator::play (float* const* channels, float* const* dry, int numChannels,
             }
         }
     }
+}
 
-    // What has finished fading. A new shape's DC blocker joining the one playing's needs the old shape played until it has
-    // (Path::startJoining()), while either is heard; while neither is (two even shapes), the new shape takes the old one's
-    // as it is, settled on the sound, and the slots swap as the fade ends.
+// What has finished fading. A new shape's DC blocker joining the one playing's needs the old shape played until it has
+// (Path::startJoining()), while either is heard; while neither is (two even shapes), the new shape takes the old one's as it
+// is, settled on the sound, and the slots swap as the fade ends.
+void Saturator::endFades (float targetBias, bool wantsBand) noexcept
+{
     if (canSwapSlots (targetBias))
     {
         if (joining)
@@ -816,7 +790,56 @@ int Saturator::play (float* const* channels, float* const* dry, int numChannels,
 
     if (splitting && ! wantsBand && bandShare <= 0.0f)
         splitting = false;
+}
 
+int Saturator::play (float* const* channels, float* const* dry, int numChannels, int most, std::span<const float> values, bool usesDry)
+{
+    const auto wantedShape = getShape (values);
+    const auto targetBias = wantedShape == Shape::crush ? 0.0f : mostBias * std::clamp (values[colour], 0.0f, 1.0f);
+    const auto wantsBand = isOn (values, band);
+    const auto edges = getBand (values);
+    low.on = edges.hasLow;
+    low.target = edges.hasLow ? edges.from : low.off;
+    high.on = edges.hasHigh;
+    high.target = edges.hasHigh ? edges.to : high.off;
+
+    const Targets targets { .decibels = values[drive],
+                            .autoShare = isOn (values, autoGain) ? 1.0f : 0.0f,
+                            .output = dsp::decibelsToGain (values[output]),
+                            .bias = targetBias,
+                            .tilt = std::clamp (values[tone], -1.0f, 1.0f) };
+
+    // Its glides aimed where its values set them; not aimed before, this is the first stretch since a reset.
+    const auto starts = ! driveDecibels.isAimed();
+    driveDecibels.aim (targets.decibels);
+    autoShare.aim (targets.autoShare);
+    outputGain.aim (targets.output);
+    bias.aim (targets.bias);
+    tilt.aim (targets.tilt);
+
+    if (starts)
+        startWhereSet (wantedShape, targetBias, wantsBand, values);
+
+    // While the band's filters are out, its edges are where they are set, ready for it.
+    if (! splitting)
+    {
+        low.snap();
+        high.snap();
+    }
+
+    // What its values ask for that it fades to: another shape, the band, another Quality.
+    if (! slotFading && wantedShape != slotShapes[(size_t) slot])
+        startShape (wantedShape, targetBias);
+
+    if (wantsBand && ! splitting)
+        startBand();
+
+    if (const auto wanted = getQualityIndex (values); next < 0 && wanted != active)
+        startQuality (wanted);
+
+    const auto length = workOutControls (most, values, targets);
+    playPaths (channels, dry, numChannels, length, usesDry);
+    endFades (targetBias, wantsBand);
     return length;
 }
 
@@ -962,6 +985,286 @@ int Saturator::workOutControls (int length, std::span<const float> values, const
     return length;
 }
 
+// What a path plays a sample of the sound's rate by, at the curve's rate: the stretch's slots and band, its samples at the
+// curve's rate, and the sample's controls (Controls).
+struct Saturator::PathSample
+{
+    int numChannels = 0;
+    bool usesDry = false;
+    int playing = 0, other = 1; // the slot that plays, and the other
+    Shape playingShape = Shape::soft, otherShape = Shape::soft;
+    bool both = false;                     // the other fades in
+    bool split = false;                    // the band's filters play
+    int factor = 2;                        // the path's, samples at the curve's rate to one of the sound's
+    std::array<float*, 2> fast {}, dry {}; // each channel's samples at the curve's rate, and the copy's
+
+    size_t at = 0; // the sample, in the stretch
+    float gain = 1.0f, out = 1.0f, point = 0.0f, fade = 0.0f, share = 0.0f, lowShare = 0.0f, highShare = 0.0f, heard = 1.0f;
+    float straightGain = 1.0f, highPassShare = 0.0f;
+};
+
+// The copy of what came in, for the mix, going through a path's filters again: from rest, as the sound did.
+void Saturator::startDryWay (Path& path) noexcept
+{
+    path.dryFilters->reset();
+
+    for (auto& channel : path.channels)
+    {
+        channel.dryStraight.reset();
+        channel.dryLow.reset();
+        channel.dryHigh.reset();
+        channel.dryPadded.fill (0.0f);
+        channel.dryLate.reset();
+    }
+}
+
+// The two per-sample steps of playPath() below are forced inline, each reading what it needs of PathSample into locals
+// before it stores anything, so that the loop does no more a sample than one function would.
+
+// What moves on a path at a sample of the sound's rate besides the sound: the working point, a Quality's hand-over and a
+// shape's joining DC blocker.
+forcedinline void Saturator::followFades (Path& path, int i, const PathSample& now) noexcept
+{
+    const auto point = now.point;
+    const auto playing = now.playing, other = now.other;
+    const auto both = now.both;
+
+    // The working point glides where Colour puts it: what the curve makes of it alone is taken off what it makes of the
+    // sound there, played the same way beside it while the point moves, so that it is as late and as smooth.
+    if (! juce::exactlyEqual (point, path.lastBias))
+    {
+        path.lastBias = point;
+        path.restedFor.fill (0);
+    }
+
+    // A Quality warmed up beside the one playing takes its DC blockers as they are here, settled on the sound.
+    if (i == handOverAt)
+    {
+        if (&path == &paths[(size_t) active])
+            path.save (handedOver);
+        else
+            path.load (handedOver);
+    }
+
+    // A shape's DC blocker joining the one playing glides down to its corner; there the two become the new shape's own.
+    if (path.joins)
+    {
+        if (! both)
+        {
+            path.joins = false;
+        }
+        else if (path.joinCorner <= (float) dcBlockerFrequency)
+        {
+            // The same filter now, and a linear one: the sum of what the two hold is what one fed the sum holds.
+            for (auto& channel : path.channels)
+            {
+                channel.offsets[(size_t) other].ic1 = channel.offsets[(size_t) playing].ic1 + channel.joining.ic1;
+                channel.offsets[(size_t) other].ic2 = channel.offsets[(size_t) playing].ic2 + channel.joining.ic2;
+            }
+
+            path.joins = false;
+        }
+        else
+        {
+            path.setJoinCorner (getJoinCornerAfter (path.joinCorner));
+        }
+    }
+}
+
+// A sample of the sound's rate, at the curve's rate: each of its samples there through the band, the curve and the tone, on
+// each channel, and the copy of what came in the same way.
+forcedinline void Saturator::playAtCurveRate (Path& path, int i, const PathSample& now) noexcept
+{
+    const auto factor = now.factor;
+    const auto fastChannels = now.fast, fastDryChannels = now.dry;
+    const auto numChannels = now.numChannels;
+    const auto usesDry = now.usesDry;
+    const auto playing = now.playing, other = now.other;
+    const auto playingShape = now.playingShape, otherShape = now.otherShape;
+    const auto both = now.both;
+    const auto split = now.split;
+    const auto at = now.at;
+    const auto gain = now.gain, out = now.out, point = now.point;
+    const auto fade = now.fade, share = now.share;
+    const auto lowShare = now.lowShare, highShare = now.highShare, heard = now.heard;
+    const auto straightGain = now.straightGain;
+    const auto highPassShare = now.highPassShare;
+    const auto joins = path.joins;
+
+    for (int k = 0; k < factor; ++k)
+    {
+        const auto j = (size_t) (i * factor + k);
+
+        for (int s = 0; s < 2; ++s)
+        {
+            const auto slotShape = slotShapes[(size_t) s];
+
+            if ((s == other && ! both) || slotShape == Shape::crush || path.restedFor[(size_t) s] >= 2 * dsp::AntialiasedCurve::delay)
+                continue;
+
+            path.pointLevels[(size_t) s] = playShape (slotShape, path.points[(size_t) s], point);
+            ++path.restedFor[(size_t) s];
+        }
+
+        ++path.paddedAt;
+
+        for (int c = 0; c < numChannels; ++c)
+        {
+            auto& state = path.channels[(size_t) c];
+            auto* samples = fastChannels[(size_t) c];
+            const auto x = samples[j];
+            auto into = x, outside = 0.0f;
+
+            // The band, split off at its edges: what is above From and below To goes into the curve, and what is outside
+            // it waits beside the curve as a straight line, turned by the other crossover's all-pass as the band is.
+            if (split)
+            {
+                auto above = x, below = 0.0f;
+
+                if (lowShare > 0.0f)
+                {
+                    const auto bands = state.low.process (x);
+                    above = x + lowShare * (bands.high - x);
+                    below = lowShare * bands.low;
+                }
+
+                auto inBand = above, top = 0.0f;
+
+                if (highShare > 0.0f)
+                {
+                    const auto bands = state.high.process (above);
+                    inBand = above + highShare * (bands.low - above);
+                    top = highShare * bands.high;
+                    below += highShare * (state.high.processAllPass (below) - below);
+                }
+
+                into = x + share * (inBand - x);
+                outside = share * (below + top);
+            }
+
+            // Into the curve, around its working point, or rounded to Crush's steps; its offset taken off where it is
+            // lopsided; the drive taken back off as Auto Gain says; faded from one shape to another. The DC blocker
+            // plays all along, so that it has settled on the sound when the curve becomes lopsided and the sound fades
+            // to its way; while the curve is even, the sound goes round it, as it came.
+            const auto playCurveOf = [&] (int s, Shape slotShape)
+            {
+                const auto index = (size_t) s;
+                auto& curve = state.curves[index];
+
+                if (slotShape == Shape::crush)
+                {
+                    const auto step = gain / crushLevels;
+                    return playShape (slotShape, curve, into / step) * step;
+                }
+
+                return (playShape (slotShape, curve, into * gain + point) - path.pointLevels[index]) * controls.steepness[index][at];
+            };
+
+            const auto finish = [&] (int s, float y, float blockedY)
+            {
+                const auto index = (size_t) s;
+
+                if (const auto blocked = controls.dcShare[index][at]; blocked > 0.0f)
+                    y += blocked * (blockedY - y);
+
+                return y * controls.back[index][at];
+            };
+
+            const auto playingY = playCurveOf (playing, playingShape);
+            const auto playingBlocked = state.offsets[(size_t) playing].process (playingY, path.offsetFilter);
+            auto played = finish (playing, playingY, playingBlocked);
+
+            if (both)
+            {
+                // A shape joining: the one playing's DC blocker, and another on what it plays differently.
+                const auto otherY = playCurveOf (other, otherShape);
+                const auto otherBlocked = joins ? playingBlocked + state.joining.process (otherY - playingY, path.joinFilter)
+                                                : state.offsets[(size_t) other].process (otherY, path.offsetFilter);
+                const auto otherPlayed = finish (other, otherY, otherBlocked);
+                played += fade * (otherPlayed - played);
+            }
+
+            auto sound = played, around = 0.0f;
+
+            // What the curve bent of the band (what it played, less the band as a straight line would play it) through a
+            // high-pass at From, so that what it makes under the band stays out; the band itself as it came.
+            if (split)
+            {
+                const auto straight = state.straight.process (into, dsp::StraightCurve {}) * straightGain;
+                auto bent = played - straight;
+
+                if (highPassShare > 0.0f)
+                    bent += highPassShare * (state.bentHighPass.process (bent, path.highPass) - bent);
+
+                sound = straight + bent;
+                around = state.outside.process (outside, dsp::StraightCurve {});
+            }
+
+            sound = state.highTilt.process (state.lowTilt.process (sound, path.lowTilt), path.highTilt);
+            auto y = sound * out + heard * around;
+
+            // As many samples later as make its way a whole number of the sound's samples.
+            if (path.padding > 0)
+            {
+                state.padded[path.paddedAt & 7u] = y;
+                y = state.padded[(path.paddedAt - (unsigned) path.padding) & 7u];
+            }
+
+            samples[j] = y;
+
+            if (usesDry)
+            {
+                auto* drySamples = fastDryChannels[(size_t) c];
+                auto v = drySamples[j];
+
+                if (split)
+                {
+                    auto turned = v;
+
+                    if (lowShare > 0.0f)
+                        turned += lowShare * (state.dryLow.processAllPass (turned) - turned);
+
+                    if (highShare > 0.0f)
+                        turned += highShare * (state.dryHigh.processAllPass (turned) - turned);
+
+                    v += share * (turned - v);
+                }
+
+                v = state.dryStraight.process (v, dsp::StraightCurve {});
+
+                if (path.padding > 0)
+                {
+                    state.dryPadded[path.paddedAt & 7u] = v;
+                    v = state.dryPadded[(path.paddedAt - (unsigned) path.padding) & 7u];
+                }
+
+                drySamples[j] = v;
+            }
+        }
+    }
+}
+
+// As late as the latency set by hand, where a path's Quality comes sooner.
+void Saturator::delayToLatency (Path& path, float* const* channels, float* const* dry, int numChannels, int length, bool usesDry) noexcept
+{
+    for (int c = 0; c < numChannels; ++c)
+    {
+        auto& state = path.channels[(size_t) c];
+
+        for (int i = 0; i < length; ++i)
+        {
+            state.late.push (channels[c][i]);
+            channels[c][i] = state.late.read (path.delay);
+
+            if (usesDry)
+            {
+                state.dryLate.push (dry[c][i]);
+                dry[c][i] = state.dryLate.read (path.delay);
+            }
+        }
+    }
+}
+
 void Saturator::playPath (Path& path, float* const* channels, float* const* dry, int numChannels, int length, bool usesDry)
 {
     juce::dsp::AudioBlock<float> audio (channels, (size_t) numChannels, (size_t) length);
@@ -970,18 +1273,7 @@ void Saturator::playPath (Path& path, float* const* channels, float* const* dry,
     // The copy of what came in, for the mix: through the same filters, as late as the sound and its phase turned alike, a
     // straight line in the curve's place and the band's all-passes in its split's.
     if (usesDry && ! path.dryInStep)
-    {
-        path.dryFilters->reset();
-
-        for (auto& channel : path.channels)
-        {
-            channel.dryStraight.reset();
-            channel.dryLow.reset();
-            channel.dryHigh.reset();
-            channel.dryPadded.fill (0.0f);
-            channel.dryLate.reset();
-        }
-    }
+        startDryWay (path);
 
     juce::dsp::AudioBlock<float> came;
     juce::dsp::AudioBlock<float> fastDry;
@@ -992,11 +1284,24 @@ void Saturator::playPath (Path& path, float* const* channels, float* const* dry,
         fastDry = path.dryFilters->processSamplesUp (came);
     }
 
-    const auto factor = path.factor;
-    const auto playing = slot, other = 1 - slot;
-    const auto playingShape = slotShapes[(size_t) playing], otherShape = slotShapes[(size_t) other];
-    const auto both = slotFading;
-    const auto split = splitting;
+    PathSample now { .numChannels = numChannels,
+                     .usesDry = usesDry,
+                     .playing = slot,
+                     .other = 1 - slot,
+                     .playingShape = slotShapes[(size_t) slot],
+                     .otherShape = slotShapes[(size_t) (1 - slot)],
+                     .both = slotFading,
+                     .split = splitting,
+                     .factor = path.factor };
+
+    for (int c = 0; c < numChannels; ++c)
+    {
+        now.fast[(size_t) c] = fast.getChannelPointer ((size_t) c);
+
+        if (usesDry)
+            now.dry[(size_t) c] = fastDry.getChannelPointer ((size_t) c);
+    }
+
     auto stepIndex = 0;
 
     for (int i = 0; i < length; ++i)
@@ -1005,208 +1310,23 @@ void Saturator::playPath (Path& path, float* const* channels, float* const* dry,
             path.setStep (steps[(size_t) stepIndex++]);
 
         const auto at = (size_t) i;
+        const auto playing = (size_t) now.playing, other = (size_t) now.other;
         path.setTilt (controls.tilt[at]);
-        const auto gain = controls.drive[at], out = controls.output[at], point = controls.bias[at];
-        const auto fade = controls.slotFade[at], share = controls.bandShare[at];
-        const auto lowShare = controls.lowShare[at], highShare = controls.highShare[at], heard = 1.0f - controls.listen[at];
-        const auto straightGain = controls.straightGain[(size_t) playing][at]
-                                  + fade * (controls.straightGain[(size_t) other][at] - controls.straightGain[(size_t) playing][at]);
-        const auto highPassShare = share * lowShare;
+        now.at = at;
+        now.gain = controls.drive[at];
+        now.out = controls.output[at];
+        now.point = controls.bias[at];
+        now.fade = controls.slotFade[at];
+        now.share = controls.bandShare[at];
+        now.lowShare = controls.lowShare[at];
+        now.highShare = controls.highShare[at];
+        now.heard = 1.0f - controls.listen[at];
+        now.straightGain =
+            controls.straightGain[playing][at] + now.fade * (controls.straightGain[other][at] - controls.straightGain[playing][at]);
+        now.highPassShare = now.share * now.lowShare;
 
-        // The working point glides where Colour puts it: what the curve makes of it alone is taken off what it makes of the
-        // sound there, played the same way beside it while the point moves, so that it is as late and as smooth.
-        if (! juce::exactlyEqual (point, path.lastBias))
-        {
-            path.lastBias = point;
-            path.restedFor.fill (0);
-        }
-
-        // A Quality warmed up beside the one playing takes its DC blockers as they are here, settled on the sound.
-        if (i == handOverAt)
-        {
-            if (&path == &paths[(size_t) active])
-                path.save (handedOver);
-            else
-                path.load (handedOver);
-        }
-
-        // A shape's DC blocker joining the one playing glides down to its corner; there the two become the new shape's own.
-        if (path.joins)
-        {
-            if (! both)
-            {
-                path.joins = false;
-            }
-            else if (path.joinCorner <= (float) dcBlockerFrequency)
-            {
-                // The same filter now, and a linear one: the sum of what the two hold is what one fed the sum holds.
-                for (auto& channel : path.channels)
-                {
-                    channel.offsets[(size_t) other].ic1 = channel.offsets[(size_t) playing].ic1 + channel.joining.ic1;
-                    channel.offsets[(size_t) other].ic2 = channel.offsets[(size_t) playing].ic2 + channel.joining.ic2;
-                }
-
-                path.joins = false;
-            }
-            else
-            {
-                path.setJoinCorner (getJoinCornerAfter (path.joinCorner));
-            }
-        }
-
-        const auto joins = path.joins;
-
-        for (int k = 0; k < factor; ++k)
-        {
-            const auto j = (size_t) (i * factor + k);
-
-            for (int s = 0; s < 2; ++s)
-            {
-                const auto slotShape = slotShapes[(size_t) s];
-
-                if ((s == other && ! both) || slotShape == Shape::crush || path.restedFor[(size_t) s] >= 2 * dsp::AntialiasedCurve::delay)
-                    continue;
-
-                path.pointLevels[(size_t) s] = playShape (slotShape, path.points[(size_t) s], point);
-                ++path.restedFor[(size_t) s];
-            }
-
-            ++path.paddedAt;
-
-            for (int c = 0; c < numChannels; ++c)
-            {
-                auto& state = path.channels[(size_t) c];
-                auto* samples = fast.getChannelPointer ((size_t) c);
-                const auto x = samples[j];
-                auto into = x, outside = 0.0f;
-
-                // The band, split off at its edges: what is above From and below To goes into the curve, and what is outside
-                // it waits beside the curve as a straight line, turned by the other crossover's all-pass as the band is.
-                if (split)
-                {
-                    auto above = x, below = 0.0f;
-
-                    if (lowShare > 0.0f)
-                    {
-                        const auto bands = state.low.process (x);
-                        above = x + lowShare * (bands.high - x);
-                        below = lowShare * bands.low;
-                    }
-
-                    auto inBand = above, top = 0.0f;
-
-                    if (highShare > 0.0f)
-                    {
-                        const auto bands = state.high.process (above);
-                        inBand = above + highShare * (bands.low - above);
-                        top = highShare * bands.high;
-                        below += highShare * (state.high.processAllPass (below) - below);
-                    }
-
-                    into = x + share * (inBand - x);
-                    outside = share * (below + top);
-                }
-
-                // Into the curve, around its working point, or rounded to Crush's steps; its offset taken off where it is
-                // lopsided; the drive taken back off as Auto Gain says; faded from one shape to another. The DC blocker
-                // plays all along, so that it has settled on the sound when the curve becomes lopsided and the sound fades
-                // to its way; while the curve is even, the sound goes round it, as it came.
-                const auto playCurveOf = [&] (int s, Shape slotShape)
-                {
-                    const auto index = (size_t) s;
-                    auto& curve = state.curves[index];
-
-                    if (slotShape == Shape::crush)
-                    {
-                        const auto step = gain / crushLevels;
-                        return playShape (slotShape, curve, into / step) * step;
-                    }
-
-                    return (playShape (slotShape, curve, into * gain + point) - path.pointLevels[index]) * controls.steepness[index][at];
-                };
-
-                const auto finish = [&] (int s, float y, float blockedY)
-                {
-                    const auto index = (size_t) s;
-
-                    if (const auto blocked = controls.dcShare[index][at]; blocked > 0.0f)
-                        y += blocked * (blockedY - y);
-
-                    return y * controls.back[index][at];
-                };
-
-                const auto playingY = playCurveOf (playing, playingShape);
-                const auto playingBlocked = state.offsets[(size_t) playing].process (playingY, path.offsetFilter);
-                auto played = finish (playing, playingY, playingBlocked);
-
-                if (both)
-                {
-                    // A shape joining: the one playing's DC blocker, and another on what it plays differently.
-                    const auto otherY = playCurveOf (other, otherShape);
-                    const auto otherBlocked = joins ? playingBlocked + state.joining.process (otherY - playingY, path.joinFilter)
-                                                    : state.offsets[(size_t) other].process (otherY, path.offsetFilter);
-                    const auto otherPlayed = finish (other, otherY, otherBlocked);
-                    played += fade * (otherPlayed - played);
-                }
-
-                auto sound = played, around = 0.0f;
-
-                // What the curve bent of the band (what it played, less the band as a straight line would play it) through a
-                // high-pass at From, so that what it makes under the band stays out; the band itself as it came.
-                if (split)
-                {
-                    const auto straight = state.straight.process (into, dsp::StraightCurve {}) * straightGain;
-                    auto bent = played - straight;
-
-                    if (highPassShare > 0.0f)
-                        bent += highPassShare * (state.bentHighPass.process (bent, path.highPass) - bent);
-
-                    sound = straight + bent;
-                    around = state.outside.process (outside, dsp::StraightCurve {});
-                }
-
-                sound = state.highTilt.process (state.lowTilt.process (sound, path.lowTilt), path.highTilt);
-                auto y = sound * out + heard * around;
-
-                // As many samples later as make its way a whole number of the sound's samples.
-                if (path.padding > 0)
-                {
-                    state.padded[path.paddedAt & 7u] = y;
-                    y = state.padded[(path.paddedAt - (unsigned) path.padding) & 7u];
-                }
-
-                samples[j] = y;
-
-                if (usesDry)
-                {
-                    auto* drySamples = fastDry.getChannelPointer ((size_t) c);
-                    auto v = drySamples[j];
-
-                    if (split)
-                    {
-                        auto turned = v;
-
-                        if (lowShare > 0.0f)
-                            turned += lowShare * (state.dryLow.processAllPass (turned) - turned);
-
-                        if (highShare > 0.0f)
-                            turned += highShare * (state.dryHigh.processAllPass (turned) - turned);
-
-                        v += share * (turned - v);
-                    }
-
-                    v = state.dryStraight.process (v, dsp::StraightCurve {});
-
-                    if (path.padding > 0)
-                    {
-                        state.dryPadded[path.paddedAt & 7u] = v;
-                        v = state.dryPadded[(path.paddedAt - (unsigned) path.padding) & 7u];
-                    }
-
-                    drySamples[j] = v;
-                }
-            }
-        }
+        followFades (path, i, now);
+        playAtCurveRate (path, i, now);
     }
 
     path.filters->processSamplesDown (audio);
@@ -1216,25 +1336,7 @@ void Saturator::playPath (Path& path, float* const* channels, float* const* dry,
 
     path.dryInStep = usesDry;
 
-    // As late as the latency set by hand, where this Quality comes sooner.
     if (path.delay > 0)
-    {
-        for (int c = 0; c < numChannels; ++c)
-        {
-            auto& state = path.channels[(size_t) c];
-
-            for (int i = 0; i < length; ++i)
-            {
-                state.late.push (channels[c][i]);
-                channels[c][i] = state.late.read (path.delay);
-
-                if (usesDry)
-                {
-                    state.dryLate.push (dry[c][i]);
-                    dry[c][i] = state.dryLate.read (path.delay);
-                }
-            }
-        }
-    }
+        delayToLatency (path, channels, dry, numChannels, length, usesDry);
 }
 } // namespace phazite::devices
