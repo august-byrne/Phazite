@@ -310,9 +310,9 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
     Where: `AppShell.cpp`, 1,648 lines: it owns every view, wires about two dozen callbacks, registers about two dozen commands and turns version and MIDI-learn events into notices (near 356 to 393). Why: it gains code with every feature. Done when: a layout controller owns `PanelLayout` and `ViewPlaces`, the event-to-notice code is beside `Notices`, and `AppShell` is the wiring alone.
 
-- [ ] **L.** The browser's tree state is a value the browser owns.
+- [x] **L.** The browser's tree state is a value the browser owns.
 
-    Where: `Browser.cpp` (2,885 lines) keeps the state of rows that arrive later in flags: `openingRows`, `queuedKey`, `wantedOpenness`, `afterFill`, `wantedSelection`, `restoringRows`, `justSelected` (`Browser.h` near 181 to 272), with JUCE workarounds W19 and W20 for the tree. Why: with open keys, the selected key and the scroll held as one value, and the tree's items drawn from it, most of the flags go. Done when: the browser's tests pass on the new state. It is a large rework of code that works, so do it when the browser next gains a feature.
+    Where: `Browser.cpp` (2,885 lines) keeps the state of rows that arrive later in flags: `openingRows`, `queuedKey`, `wantedOpenness`, `afterFill`, `wantedSelection`, `restoringRows`, `justSelected` (`Browser.h` near 181 to 272), with JUCE workarounds W19 and W20 for the tree. Why: with open keys, the selected key and the scroll held as one value, and the tree's items drawn from it, most of the flags go. Done when: the browser's tests pass on the new state. It is a large rework of code that works, so do it when the browser next gains a feature. Done in part (2026-12-01): which rows are open, the row selected and the scroll are one value (`TreeState`, `OpenRows`: `src/ui/browser/TreeState.h`), which each root of the tree keeps and the tree is brought to as its rows come; `wantedOpenness`, `wantedSelection` and `restoringRows` are gone. `openingRows`, `queuedKey`, `justSelected` and `afterFill` stay, each for a reason its comment gives (folders being read in the background, a key pressed before its rows came, JUCE's doubled selection message, what waits for a fill).
 
 ### 8d. ui/timeline, playlist, pianoroll, audioclip (19,400 lines)
 
@@ -340,9 +340,9 @@ The way the UI is built on JUCE is right: views hold plain copies by ID, hit-tes
 
     Where: `src/ui/timeline/TimelineEditor.h` lines 138 to 560, one class with about 100 members: the view, scrolling, following the playhead, the grid, the tools, the zoom history, the overview and the frame log. Done when: each is a part the editor holds, and the three editors' tests pass.
 
-- [ ] **L.** A class for each kind of drag.
+- [x] **L.** A class for each kind of drag.
 
-    Where: one `Gesture` struct with a `Kind` enum and fields for every kind (`PlaylistParts.h` near 258 to 345), driven by switches in the mouse callbacks (`PlaylistTools.cpp` near 374 and 578, `PianoRollNoteTools.cpp` near 92); separate `Drag` enums in the automation, velocity and controller lanes and the ruler. Why: adding a drag means touching every switch; a class with start, move, finish and cancel keeps each drag's state to itself (Ardour's editor is built this way). Done when: each drag is a class behind one interface that `TimelineGesture` drives, and `tests/EditorDragTests.cpp` passes.
+    Where: one `Gesture` struct with a `Kind` enum and fields for every kind (`PlaylistParts.h` near 258 to 345), driven by switches in the mouse callbacks (`PlaylistTools.cpp` near 374 and 578, `PianoRollNoteTools.cpp` near 92); separate `Drag` enums in the automation, velocity and controller lanes and the ruler. Why: adding a drag means touching every switch; a class with start, move, finish and cancel keeps each drag's state to itself (Ardour's editor is built this way). Done when: each drag is a class behind one interface that `TimelineGesture` drives, and `tests/EditorDragTests.cpp` passes. Done (2026-12-01): each kind of drag in the playlist, the piano roll, the audio clip editor, the lanes (automation, tempo, velocity, controllers), the chord lane, the sections' strip and the ruler is a `TimelineDrag` (`src/ui/timeline/TimelineGesture.h`: start, move, finish, cancel), which the editor's `TimelineGesture` drives; the playlist's are in `PlaylistDrags.cpp` and the piano roll's in `PianoRollDrags.cpp`. The time bar's overview and a track's header keep a small `Drag` enum of their own (two and three kinds, outside this item's list).
 
 - [ ] **L.** A view shows its own edit in the frame it made it.
 
