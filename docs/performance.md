@@ -69,34 +69,44 @@ instruments hold their notes. The figure is the share of one core's time.
 
 | Device, and what it plays | % of a core | From |
 |---|---|---|
-| Synth: 1 note / 8 notes / 8 notes with full unison | 0.27 / 1.96 / 6.42 | 2026-11-19 |
-| Synth: 8 notes, full unison, stacked and drifting | 6.61 | 2026-11-19 |
-| Synth, idle | 0.031 | 2026-11-19 |
-| Synth: 1 note at 2x / at 4x | 0.65 / 1.31 | 2026-11-19 |
-| Synth: 16 notes at 1x / 2x / 4x | 3.89 / 7.89 / 15.9 | 2026-11-19 |
-| Synth: 1 note Driven at 1x / 2x / 4x; 16 notes Driven | 0.63 / 1.38 / 2.83; 9.45 | 2026-11-19 |
-| Drum Sampler: 4 pads every 16th / idle | 0.293 / 0.004 | 2026-11-19 |
-| Sampler: 1 note / 8 notes / 16 notes filtered, looping | 0.095 / 4.54 / 11.9 | 2026-11-16 |
-| Sampler, idle | 0.03 | 2026-11-16 |
-| FM: 1 note / 8 notes / 16 notes filtered, held | 0.63 / 5.33 / 12.1 | 2026-11-16 |
-| FM: 8 notes held, with Spread, against the same without it in that run | 10.9 against 5.3 | 2026-11-16 |
-| FM, idle | 0.03 | 2026-11-16 |
-| EQ | 0.04 | 2026-11-19 |
-| EQ, linear phase, eight bands on | 0.89 | 2026-11-19 |
-| Filter | 0.13 | 2026-11-19 |
-| Compressor | 0.45 | 2026-11-19 |
-| Multiband: sound in / silence in | 1.46 / 1.22 | 2026-11-16 |
-| Limiter | 0.35 | 2026-11-16 |
-| Saturator / its Band from 1 to 8 kHz, Tube with Colour | 1.17 / 1.96 | 2026-11-19 |
-| Age, a record: stopped / playing, everything on / silence in, stopped; a tape, playing, everything on | 1.36 / 1.47 / 0.013; 1.76 | 2026-11-19 |
-| Delay | 0.24 | 2026-11-19 |
-| Reverb: room / plate / room with silence in | 0.89 / 0.40 / 0.93 | 2026-11-16 |
-| Reverb: hall | 1.45 | 2026-11-19 |
-| Stereo, spreading | 0.27 | 2026-11-16 |
-| Motion, phaser, six notches (then the Phaser) | 0.49 | 2026-11-16 |
-| Motion, flanger (then the Flanger) | 0.20 | 2026-11-16 |
-| Motion, chorus (then the Chorus): three voices with Shimmer / eight voices spread | 0.36 / 0.71 | 2026-11-16 |
-| Vocoder, 40 bands | 3.24 | 2026-11-16 |
+| Synth: 1 note / 8 notes / 8 notes with full unison | 0.27 / 1.95 / 6.61 | 2026-12-01 |
+| Synth: 8 notes, full unison, stacked and drifting | 6.54 | 2026-12-01 |
+| Synth, idle | 0.032 | 2026-12-01 |
+| Synth: 1 note at 2x / at 4x | 0.64 / 1.31 | 2026-12-01 |
+| Synth: 16 notes at 1x / 2x / 4x | 3.86 / 7.88 / 15.9 | 2026-12-01 |
+| Synth: 1 note Driven at 1x / 2x / 4x; 16 notes Driven | 0.62 / 1.36 / 2.75; 9.58 | 2026-12-01 |
+| Drum Sampler: 4 pads every 16th / idle | 0.321 / 0.005 | 2026-12-01 |
+| Sampler: 1 note / 8 notes / 16 notes filtered, looping | 0.096 / 4.36 / 11.8 | 2026-12-01 |
+| Sampler, idle | 0.03 | 2026-12-01 |
+| FM: 1 note / 8 notes / 16 notes filtered, held | 0.65 / 5.23 / 11.8 | 2026-12-01 |
+| FM: 8 notes held, with Spread, against the same without it in that run | 10.9 against 5.2 | 2026-12-01 |
+| FM, idle | 0.03 | 2026-12-01 |
+| EQ | 0.04 | 2026-12-01 |
+| EQ, linear phase, eight bands on | 0.90 | 2026-12-01 |
+| Filter | 0.13 | 2026-12-01 |
+| Compressor | 0.45 | 2026-12-01 |
+| Multiband: sound in / silence in | 1.44 / 1.30 | 2026-12-01 |
+| Limiter | 0.33 | 2026-12-01 |
+| Saturator / its Band from 1 to 8 kHz, Tube with Colour | 1.14 / 1.97 | 2026-12-01 |
+| Age, a record: stopped / playing, everything on / silence in, stopped; a tape, playing, everything on | 1.34 / 1.46 / 0.011; 1.79 | 2026-12-01 |
+| Delay | 0.23 | 2026-12-01 |
+| Reverb: room / plate / room with silence in | 0.90 / 0.41 / 0.89 | 2026-12-01 |
+| Reverb: hall | 1.41 | 2026-12-01 |
+| Stereo, spreading | 0.29 | 2026-12-01 |
+| Motion, phaser, six notches (then the Phaser) | 0.49 | 2026-12-01 |
+| Motion, flanger (then the Flanger) | 0.18 | 2026-12-01 |
+| Motion, chorus (then the Chorus): three voices with Shimmer / eight voices spread | 0.38 / 0.75 | 2026-12-01 |
+| Vocoder, 40 bands | 3.25 | 2026-12-01 |
+
+The run of 2026-12-01 is the median of three on a quiet machine, taken to check the layer audit's work on the devices
+(their parameters' tables and readers, the shared glides and voice pools, what a device says of resting after each
+block, and the longest functions split into named steps). The pieces before the split were compared with the devices
+as they were before them, two runs each, and no row was slower. For the split, the test program without it and the
+one with it ran in turns, and no row moved by more than the turns differ among themselves (the Synth's 16 notes 3.86
+before and 3.86 after, at 4x 15.7 and 15.9; the Compressor 0.445 and 0.448; the Saturator 1.16 and 1.14). The split
+cost the Synth 12 to 14 % with several notes until its steps were forced inline: as plain functions a voice's control
+step made about 13 calls and handed its working state between them in memory. Measure a device's split the same way:
+single runs differ by 3 to 5 %, and other programs' load by far more.
 
 Stage 6 made some of these dearer (the run of 2026-11-19, a quiet machine, once; not run beside `main`, so the older rows
 are the comparison): the Synth by about 40 % a note and 60 % with full unison (its modulation, its filter and its sub glide
