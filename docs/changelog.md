@@ -10,6 +10,20 @@ The full text of every step, as it was written when it was built, is in the
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 
+- **The layer audit's sections 7 and 8** ([layer-audit-checklist.md](layer-audit-checklist.md)): the devices and the
+  window's code put in order, most of it showing nowhere (2026-12-01). What a user can meet: a sound dropped on a drum
+  pad while a hit plays can no longer be freed under it; a device's graph lights one handle at a time and finds the one
+  under the pointer again after an Undo; the value under a knob says the same as its knob, and the Synth's Phase and the
+  Saturator's To say what they do; the loop shows on every ruler at once; the playlist's Add Track button brings the new
+  track into view, as its key does; four settings' words are their commands' words. Underneath: every device's
+  parameters are one table checked as it compiles, the glides and the voice pools are shared, a device says after each
+  block whether it may rest, and the three longest functions are named steps at the speed they had; the time line's
+  editors paint from copies they keep and read only what a change names, each kind of drag is a class, a view shows
+  its own drag's edit in the frame it made it, the browser's tree is a value, the Versions view draws what the model
+  describes, the window's layout has a class of its own, and everything that follows values looks on one ticker. The
+  instruments were profiled ([performance.md](performance.md), "Where the instruments' time goes"): in everyday use
+  none is near a limit; the Synth's heaviest patch at 4x is past one core, which opens a backlog row and a decision
+  on vector code for the owner.
 - **The layer audit's sections 1 to 6** ([layer-audit-checklist.md](layer-audit-checklist.md)): the folders beside the
   model put in order, most of it showing nowhere. What a user can meet: a crashed plug-in is noticed at once; a key a
   plug-in's window hands back no longer plays or starts the song behind the settings, nor Space during a save that

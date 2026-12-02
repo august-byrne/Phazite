@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Benchmarks (docs/performance.md): what each device costs and how soon it sounds, how soon a live note sounds through
-// Phazite's engine, what a project costs stopped and playing (and a song of 100 tracks at 128 and 512 samples), how long
-// saving, opening and the UI's work take, what scrolling and zooming a big song cost, and the mixer's and the playlist's work
-// on a song of 200 tracks.
+// Benchmarks (docs/performance.md): what each device costs and how soon it sounds, where the instruments' time goes by
+// step (sampled, SamplingProfile.h), how soon a live note sounds through Phazite's engine, what a project costs stopped
+// and playing (and a song of 100 tracks at 128 and 512 samples), how long saving, opening and the UI's work take, what
+// scrolling and zooming a big song cost, and the mixer's and the playlist's work on a song of 200 tracks.
 // ctest and CI skip them; run them from an optimised build (windows-profile or windows-release) with
 //   phazite_tests.exe --test-suite=benchmark --no-skip
 // and record the numbers in docs/performance.md. Times depend on the machine: compare runs on the same one. What can be
@@ -14,6 +14,7 @@
 #include "GoldenFiles.h"
 #include "HostedDevice.h"
 #include "ProcessMemory.h"
+#include "SamplingProfile.h"
 #include "SandboxedPlugins.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
@@ -106,6 +107,7 @@
 #include <numeric>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -483,6 +485,368 @@ TEST_CASE ("Benchmark: each device's CPU, latency and time to sound" * doctest::
         }
 
         report << " |\n";
+    }
+
+    MESSAGE (report);
+}
+
+//==============================================================================
+namespace
+{
+// A sound for the sampler's heavy patch: 20 seconds of stereo at 48 kHz, a few partials each side and some noise, with
+// its octaves made as a sound's are as it loads.
+std::shared_ptr<const dev::Sampler::Sound> makeLongStereoSound()
+{
+    auto sound = std::make_shared<dev::Sampler::Sound>();
+    constexpr int length = 20 * 48000;
+    sound->sampleRate = 48000.0;
+    sound->audio.setSize (2, length);
+    juce::Random random (11);
+
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        auto* samples = sound->audio.getWritePointer (channel);
+        const auto spread = 1.0 + 0.003 * channel;
+
+        for (int i = 0; i < length; ++i)
+        {
+            const auto t = (double) i / sound->sampleRate;
+            samples[i] = (float) (0.3 * std::sin (juce::MathConstants<double>::twoPi * 110.0 * spread * t)
+                                  + 0.15 * std::sin (juce::MathConstants<double>::twoPi * 331.0 * spread * t)
+                                  + 0.08 * std::sin (juce::MathConstants<double>::twoPi * 1210.0 * spread * t))
+                         + 0.05f * (random.nextFloat() * 2.0f - 1.0f);
+        }
+    }
+
+    dev::Sampler::makeOctaves (*sound);
+    return sound;
+}
+
+// Where an instrument's time goes: played as the devices' benchmark plays it (its notes held from the first block, blocks
+// of benchBlock at benchRate, one after another), on this thread, which a SamplingProfile samples every half millisecond
+// until 20,500 of its samples fell in process(), after 20 blocks to warm up. A profile that takes no sample within a
+// second of its start (the thread could not be held), or not enough within the tests' hang limit, fails and says which.
+phazite::test::SamplingProfile::Result profileOf (const DeviceCase& c, std::string_view within)
+{
+    constexpr int wanted = 20500, room = 60000;
+    phazite::test::SamplingProfile profile (room, 500.0);
+    auto processor = c.make();
+    auto values = defaultsOf (*c.info);
+
+    if (c.set)
+        c.set (values);
+
+    processor->takeValuesBeforePrepare (values);
+    processor->prepare (benchRate, benchBlock);
+    juce::AudioBuffer<float> buffer (2, benchBlock);
+    std::vector<dev::NoteEvent> notes;
+
+    for (int n = 0; n < c.notes; ++n)
+        notes.push_back ({ dev::NoteEvent::Type::noteOn, 0, 48 + n * 3, 0.8f });
+
+    constexpr int warmUp = 20;
+    auto started = std::chrono::steady_clock::now();
+    juce::String failure;
+
+    for (int b = 0; profile.getSamplesMarked() < wanted && profile.getSamplesTaken() < room; ++b)
+    {
+        if (b == warmUp)
+        {
+            profile.start();
+            started = std::chrono::steady_clock::now();
+        }
+        else if (b > warmUp)
+        {
+            const auto seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - started).count();
+
+            if (seconds > 1.0 && profile.getSamplesTaken() == 0)
+            {
+                failure = "no sample was taken in a second: the playing thread could not be held (OpenThread, SuspendThread or "
+                          "GetThreadContext failed)";
+                break;
+            }
+
+            if (seconds * 1000.0 > phazite::test::hangTimeout)
+            {
+                failure = "only " + juce::String (profile.getSamplesMarked()) + " of " + juce::String (wanted)
+                          + " samples fell inside process() within the hang limit";
+                break;
+            }
+        }
+
+        buffer.clear();
+        const dev::ProcessContext context { .channels = buffer.getArrayOfWritePointers(),
+                                            .numChannels = 2,
+                                            .numSamples = benchBlock,
+                                            .events = b == 0 ? std::span<const dev::NoteEvent> (notes) : std::span<const dev::NoteEvent>(),
+                                            .parameters = values,
+                                            .beat = b * benchBlock * 2.0 / benchRate,
+                                            .bars = b * benchBlock * 2.0 / benchRate / 4.0 };
+        profile.markInside (true);
+        processor->process (context);
+        profile.markInside (false);
+    }
+
+    profile.stop();
+
+    if (failure.isNotEmpty())
+        FAIL_CHECK (failure);
+
+    return profile.resolve (within);
+}
+
+// A function's name as the table shows it: without Phazite's devices' namespace, nor an unnamed namespace's (which
+// dbghelp names "?A0x" and a number).
+juce::String stepName (const std::string& name)
+{
+    auto shown = juce::String (name).replace ("phazite::devices::", "").replace ("`anonymous namespace'::", "");
+
+    for (auto at = shown.indexOf ("?A0x"); at >= 0; at = shown.indexOf ("?A0x"))
+    {
+        const auto end = shown.indexOf (at, "::");
+
+        if (end < 0)
+            break;
+
+        shown = shown.replaceSection (at, end + 2 - at, {});
+    }
+
+    return shown;
+}
+
+double shareOf (int count, int of)
+{
+    return of > 0 ? 100.0 * count / of : 0.0;
+}
+} // namespace
+
+TEST_CASE ("Benchmark: where the instruments' time goes, by step" * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    if (! phazite::test::SamplingProfile::canSample())
+    {
+        MESSAGE ("No samples are taken in this build (only on Windows on x64, without AddressSanitizer): nothing measured.");
+        return;
+    }
+
+    using Synth = dev::Synth;
+    using Fm = dev::FmSynth;
+    using Sampler = dev::Sampler;
+    const auto sound = makeLongStereoSound();
+
+    const auto heldFm = [] (std::vector<float>& v)
+    {
+        for (int op = 0; op < Fm::numOperators; ++op)
+            v[(size_t) Fm::getParameterIndex (op, Fm::sustain)] = 1.0f;
+    };
+
+    const auto mod = [] (std::vector<float>& v, int slot, Synth::ModSource source, Synth::ModTarget target, float amount)
+    {
+        v[(size_t) Synth::getModParameter (slot, Synth::modSource)] = (float) source;
+        v[(size_t) Synth::getModParameter (slot, Synth::modTarget)] = (float) target;
+        v[(size_t) Synth::getModParameter (slot, Synth::modAmount)] = amount;
+    };
+
+    struct Profiled
+    {
+        DeviceCase device {};
+        const char* within = nullptr; // its process(), as dbghelp names it
+        const char* patch = nullptr;  // in words
+    };
+
+    const std::vector<Profiled> profiled {
+        { { "Synth, 16 notes", maker<Synth>(), &Synth::info, 16 },
+          "phazite::devices::Synth::process",
+          "the devices' benchmark's: its defaults (Osc 1 alone, a saw, no unison, the filter Clean at 24 dB, Envelope 2 to the cutoff), 1x" },
+        { { "Synth, 16 notes, heavy", maker<Synth>(), &Synth::info, 16,
+            [mod] (std::vector<float>& v)
+            {
+                v[Synth::osc1On] = 1.0f;
+                v[Synth::osc1Warp] = (float) Synth::Warp::fm;
+                v[Synth::osc1WarpAmount] = 0.5f;
+                v[Synth::osc1Position] = 0.5f;
+                v[Synth::osc2On] = 1.0f;
+                v[Synth::osc2Warp] = (float) Synth::Warp::mirror;
+                v[Synth::osc2WarpAmount] = 0.5f;
+                v[Synth::osc2Pitch] = 7.0f;
+                v[Synth::osc2Position] = 0.3f;
+                v[Synth::subLevel] = 0.5f;
+                v[Synth::noiseLevel] = 0.2f;
+                v[Synth::unisonVoices] = (float) (Synth::maxUnison - 1);
+                v[Synth::unisonDetune] = 30.0f;
+                v[Synth::unisonPosition] = 0.5f;
+                v[Synth::unisonDrift] = 25.0f;
+                v[Synth::filterOn] = 1.0f;
+                v[Synth::filterSlope] = 1.0f;
+                v[Synth::resonance] = 0.5f;
+                v[Synth::drive] = 12.0f;
+                v[Synth::filterCharacter] = (float) Synth::FilterCharacter::driven;
+                v[Synth::quality] = (float) Synth::Quality::fourTimes;
+                v[Synth::lfo1Rate] = 5.0f;
+                mod (v, 1, Synth::ModSource::lfo1, Synth::ModTarget::cutoff, 0.2f);
+                mod (v, 2, Synth::ModSource::lfo2, Synth::ModTarget::osc1Position, 0.3f);
+                mod (v, 3, Synth::ModSource::lfo2, Synth::ModTarget::osc2Position, 0.3f);
+                mod (v, 4, Synth::ModSource::lfo1, Synth::ModTarget::osc1Warp, 0.2f);
+                mod (v, 5, Synth::ModSource::lfo2, Synth::ModTarget::osc2Warp, 0.3f);
+                mod (v, 6, Synth::ModSource::lfo1, Synth::ModTarget::unisonDetune, 0.2f);
+                mod (v, 7, Synth::ModSource::drift, Synth::ModTarget::pitch, 0.02f);
+            } },
+          "phazite::devices::Synth::process",
+          "both oscillators on, Osc 1 FM from Osc 2 (50 %), Osc 2 Mirror (50 %) a fifth up, eight unison copies of each "
+          "(detune 30 cents, position spread 50 %, drift 25 cents), the sub (50 %) and the noise (20 %), the filter Driven, "
+          "low-pass 24 dB, resonance 50 %, drive 12 dB, at 4x; Envelope 2 to the cutoff (as by default), LFO 1 (5 Hz) to the "
+          "cutoff, Osc 1's warp and the unison detune, LFO 2 to both positions and Osc 2's warp, Drift to the pitch" },
+        { { "FM, 16 notes, held, filtered", maker<Fm>(), &Fm::info, 16,
+            [heldFm] (std::vector<float>& v)
+            {
+                heldFm (v);
+                v[Fm::filterOn] = 1.0f;
+            } },
+          "phazite::devices::FmSynth::process",
+          "the devices' benchmark's: its defaults (the electric piano: Two Pairs, sines) with every operator's sustain at full, "
+          "the filter on (low-pass 24 dB)" },
+        { { "FM, 16 notes, heavy", maker<Fm>(), &Fm::info, 16,
+            [heldFm] (std::vector<float>& v)
+            {
+                heldFm (v);
+                v[Fm::algorithm] = 0.0f; // Stack: 4 > 3 > 2 > 1
+
+                for (int op = 0; op < Fm::numOperators; ++op)
+                {
+                    v[(size_t) Fm::getParameterIndex (op, Fm::wave)] = (float) Fm::Wave::square;
+                    v[(size_t) Fm::getParameterIndex (op, Fm::feedback)] = 0.4f;
+                    v[(size_t) Fm::getParameterIndex (op, Fm::level)] = op == 0 ? 1.0f : 0.6f;
+                    v[(size_t) Fm::getParameterIndex (op, Fm::ratio)] = op == 0 ? 1.0f : (float) op;
+                }
+
+                v[Fm::spread] = 12.0f;
+                v[Fm::filterOn] = 1.0f;
+                v[Fm::filterSlope] = 1.0f;
+                v[Fm::resonance] = 0.4f;
+                v[Fm::filterEnvelope] = 24.0f;
+                v[Fm::lfoOn] = 1.0f;
+                v[Fm::lfoTarget] = (float) Fm::LfoTarget::cutoff;
+                v[Fm::lfoDepth] = 0.5f;
+            } },
+          "phazite::devices::FmSynth::process",
+          "the Stack algorithm (4 > 3 > 2 > 1), every operator a square (two reads of its band-limited saw a sample) with "
+          "feedback 40 %, ratios 1, 1, 2, 3, the modulators at 60 %, every sustain at full; Spread 12 cents (each note two "
+          "lanes); the filter low-pass 24 dB, resonance 40 %, its envelope 24 semitones, the LFO (5 Hz, 50 %) to the cutoff" },
+        { { "Sampler, 16 notes, looping, filtered", maker<Sampler>(), &Sampler::info, 16,
+            [] (std::vector<float>& v)
+            {
+                v[Sampler::loopOn] = 1.0f;
+                v[Sampler::filterOn] = 1.0f;
+            } },
+          "phazite::devices::Sampler::process",
+          "the devices' benchmark's: its default sound (the first factory sound), its loop on, the filter on (low-pass 12 dB)" },
+        { { "Sampler, 16 notes, heavy",
+            [sound]
+            {
+                auto sampler = std::make_unique<Sampler>();
+                sampler->setSound (sound);
+                return std::unique_ptr<dev::Processor> (std::move (sampler));
+            },
+            &Sampler::info, 16,
+            [] (std::vector<float>& v)
+            {
+                v[Sampler::root] = 36.0f;
+                v[Sampler::fine] = -10.0f;
+                v[Sampler::startRandom] = 0.5f;
+                v[Sampler::loopOn] = 1.0f;
+                v[Sampler::loopStart] = 0.25f;
+                v[Sampler::loopEnd] = 0.75f;
+                v[Sampler::loopCrossfade] = 0.5f;
+                v[Sampler::filterOn] = 1.0f;
+                v[Sampler::filterSlope] = 1.0f;
+                v[Sampler::resonance] = 0.4f;
+                v[Sampler::filterVelocity] = 0.5f;
+                v[Sampler::filterEnvelopeOn] = 1.0f;
+                v[Sampler::lfoOn] = 1.0f;
+                v[Sampler::lfoTarget] = (float) Sampler::LfoTarget::cutoff;
+                v[Sampler::lfoDepth] = 0.5f;
+            } },
+          "phazite::devices::Sampler::process",
+          "a stereo sound of 20 s at 48 kHz, its root at 36 and Fine at -10 cents, so that the notes (48 to 93, every third "
+          "key) play 11.9 to 56.9 semitones above it: each reads its sound, or the octave made "
+          "under its pitch, by the windowed sinc, its taps growing with how fast it reads: 64 a channel for the four notes "
+          "just under an octave, 38 to 54 for the others up to four octaves, and 76, 90 and 108 for the three past the fourth "
+          "octave, where no octave is made (59 on average); the loop the middle half, crossfaded over half of it (the most), "
+          "Start Random 50 %; the filter low-pass 24 dB, resonance 40 %, its envelope (24 semitones) and Filter Velocity on, "
+          "the LFO (5 Hz, 50 %) to the cutoff" },
+    };
+
+    juce::String report;
+
+    for (const auto& p : profiled)
+    {
+        report << "\n### " << p.device.name << "\n\nThe patch: " << p.patch
+               << ".\n\n% of a core (20 s of audio, not sampled): " << juce::String (percentOfCore (p.device), 2) << "\n";
+
+        std::array<phazite::test::SamplingProfile::Result, 2> runs;
+
+        for (size_t run = 0; run < runs.size(); ++run)
+        {
+            runs[run] = profileOf (p.device, p.within);
+            const auto& result = runs[run];
+            CHECK (result.inside >= 20000);
+            report << "\nRun " << (int) run + 1 << ": " << result.samples << " samples, " << result.inside << " inside process(), "
+                   << result.outside << " outside it (the harness: " << juce::String (shareOf (result.outside, result.samples), 1)
+                   << " %).\n\n| Step | Self | Inside |\n|---|---|---|\n";
+
+            for (const auto& step : result.steps)
+            {
+                const auto self = shareOf (step.self, result.inside), inside = shareOf (step.inside, result.inside);
+
+                if (self >= 1.0 || inside >= 1.0)
+                    report << "| " << stepName (step.name) << " | " << juce::String (self, 1) << " % | " << juce::String (inside, 1)
+                           << " % |\n";
+            }
+        }
+
+        // How far each step's shares moved between the two runs, the most.
+        auto most = 0.0;
+        juce::String movedMost;
+
+        for (const auto& step : runs[0].steps)
+        {
+            const auto other = std::find_if (runs[1].steps.begin(), runs[1].steps.end(),
+                                             [&step] (const phazite::test::SamplingProfile::Step& s) { return s.name == step.name; });
+            const auto otherSelf = other != runs[1].steps.end() ? other->self : 0;
+            const auto otherInside = other != runs[1].steps.end() ? other->inside : 0;
+            const auto moved = std::max (std::abs (shareOf (step.self, runs[0].inside) - shareOf (otherSelf, runs[1].inside)),
+                                         std::abs (shareOf (step.inside, runs[0].inside) - shareOf (otherInside, runs[1].inside)));
+
+            if (moved > most)
+            {
+                most = moved;
+                movedMost = stepName (step.name);
+            }
+        }
+
+        report << "\nThe most a share moved between the runs: " << juce::String (most, 2) << " points (" << movedMost << ").\n";
+
+        if (&p == &profiled[1])
+        {
+            // What its Quality makes of it: the same patch at each.
+            report << "\nThe same patch at 1x / 2x / 4x, % of a core:";
+
+            for (int q = 0; q < Synth::numQualities; ++q)
+            {
+                auto atQuality = p.device;
+                atQuality.set = [set = p.device.set, q] (std::vector<float>& v)
+                {
+                    set (v);
+                    v[Synth::quality] = (float) q;
+                };
+
+                report << (q == 0 ? " " : " / ") << juce::String (percentOfCore (atQuality), 2);
+            }
+
+            report << "\n\nA sample's frames, its innermost inlined (inline frames named, each with its place):\n";
+
+            for (const auto& frame : runs[0].example)
+                report << "    " << frame << "\n";
+        }
     }
 
     MESSAGE (report);

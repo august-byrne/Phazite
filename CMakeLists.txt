@@ -1631,6 +1631,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/SamplerEditorTests.cpp
         tests/SamplerModelTests.cpp
         tests/SamplerTests.cpp
+        tests/SamplingProfile.cpp
+        tests/SamplingProfile.h
         tests/SandboxBenchmarks.cpp
         tests/SandboxTests.cpp
         tests/SandboxedPluginTests.cpp

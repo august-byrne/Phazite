@@ -113,7 +113,8 @@ are the comparison): the Synth by about 40 % a note and 60 % with full unison (i
 for every sample, and its tables keep 16 samples a cycle); the Saturator from 0.74 to 1.17 (its Quality's three rates are
 kept ready, and the lower ones wait in a delay); the Compressor from 0.35 to 0.45 (its mode's hand-over ring and its
 look-ahead line); the Delay from 0.14 to 0.24 (a line and a time for each side, its duck's follower). Each is a backlog
-row's worth of looking at before 1.0, none is near a limit: a Synth voice at 4x costs 1.3 % of a core, sixteen 16 %.
+row's worth of looking at before 1.0, none is near a limit at these settings: a Synth voice at 4x costs 1.3 % of a core,
+sixteen 16 %. A heavy patch is another matter ([Where the instruments' time goes](#where-the-instruments-time-goes)).
 
 Three of these were higher in the run of 2026-11-16 than the audit's numbers that stood here before (the Compressor
 0.35 against 0.19 of section 7, the Drum Sampler's beat 0.384 against 0.312 of section 18, the Vinyl (now Age) with silence in
@@ -143,6 +144,259 @@ and silent (2026-11-16), so its stopped cost there is none.
 
 The instruments sound 0.04 to 0.06 ms after their note to -60 dB, and 0.15 to 0.25 ms after it to -30 dB (2026-11-16; the Synth 2026-11-19, later by its 5 samples of latency:
 the Synth 0.17 / 0.25 ms, the Sampler 0.04 / 0.15, the FM synth 0.06 / 0.25). The Drum Sampler's and the effects' times to sound are not recorded.
+
+### Where the instruments' time goes
+
+`Benchmark: where the instruments' time goes, by step` plays the Synth, the FM synth and the Sampler as the benchmark
+above plays them (16 notes held from the first block, blocks of 480 samples at 48 kHz, one after another), each with a
+plain patch (the benchmark's own "16 notes") and a heavy one, the heaviest a user could reasonably play, and samples the
+thread that plays them every half millisecond (`tests/SamplingProfile.h`, Windows only) until 20,500 of its samples fall
+inside the device's `process()`. Each sample is named by its frames, the inline frames included (most of a device's steps
+are inlined: the Synth's are `forcedinline`), so a step's **self** share is the samples in its own code and its
+**inside** share those in it or in what it calls or inlines; the tables list each step with 1 % or more of the device's
+samples, the most self first. A step's shares hold under load where its times don't: the case profiles each patch twice,
+and it ran twice (on 2026-12-01, in the `windows-profile` build, **while other agents' builds and tests loaded the
+machine**); no share moved by more than 1 point between a run's two profiles, nor by more than 1.4 points across all
+four. The tables are the first profiles of the second run. Outside `process()` (the harness) fell 1 to 15 samples of each
+profile's 20,500, 0.1 % at most.
+
+What each costs, as a share of a core (20 s of audio, not sampled), was measured by the case on a quiet machine on
+2026-12-01; the loaded runs, high by up to half (the plain Synth's 4.70 and 7.44 against 4.07), are beside it. The
+devices' benchmark the same day: the Synth's 16 notes 3.86, at 2x 7.88, at 4x 15.9.
+
+| Instrument, patch | Quiet machine | Loaded machine (two runs) |
+|---|---|---|
+| Synth, 16 notes, plain | 4.07 | 4.70, 7.44 |
+| Synth, 16 notes, heavy, at 4x | 218.24 | 233.69, 231.94 |
+| Synth, 16 notes, heavy, at 1x / 2x / 4x | 54.47 / 110.10 / 219.17 | 55.79 / 112.38 / 223.82 |
+| FM, 16 notes, plain | 11.76 | 12.29, 12.14 |
+| FM, 16 notes, heavy | 29.15 | 31.61, 29.77 |
+| Sampler, 16 notes, plain | 11.89 | 12.59, 11.93 |
+| Sampler, 16 notes, heavy | 22.83 | 24.07, 23.06 |
+
+#### The Synth
+
+The plain patch: its defaults (Osc 1 alone, a saw, no unison; the filter Clean, low-pass 24 dB; Envelope 2 to the
+cutoff), 1x.
+
+The heavy patch, and what each part costs: both oscillators on, Osc 1's warp FM from Osc 2 at 50 % (which plays every
+oscillator a sample at a time, `playOscillatorsWithFm()`, rather than each copy's stretch at once) and Osc 2's Mirror at
+50 % (two reads of its frames a sample), Osc 2 a fifth up; Unison at eight copies of each (sixteen readers a voice),
+detune 30 cents, position spread 50 % (each copy between two frames: two reads), drift 25 cents (each copy's pitch moves
+each control step); the sub at 50 % and the noise at 20 %; the filter Driven (its loop solved by Newton's steps each
+sample, a ceiling at twice the rate after it), low-pass 24 dB, resonance 50 %, drive 12 dB; Quality 4x (every sample
+four times); and the modulation that moves a line every sample: Envelope 2 to the cutoff (as by default), LFO 1 (5 Hz)
+to the cutoff, Osc 1's warp and the unison detune, LFO 2 (0.5 Hz) to both positions and Osc 2's warp, Drift to the
+pitch, so that the filter's coefficients, the readers' places and their increments glide at every sample.
+
+| Step, heavy patch | Self | Inside |
+|---|---|---|
+| `readCubic` (a frame read between its samples) | 19.3 % | 19.3 % |
+| `Synth::playOscillatorsWithFm` | 14.3 % | 58.9 % |
+| `readAt` (a frame pair read and morphed) | 13.0 % | 32.2 % |
+| `dsp::MultimodeFilter::processDriven` | 5.3 % | 10.2 % |
+| `dsp::Oversampler2x::runChain` (the ceiling's 2x: its half-band sections) | 5.3 % | 5.3 % |
+| `Synth::place` (a reader's frame pair, where its frame moved) | 4.3 % | 5.2 % |
+| `LineGlide::at` | 4.0 % | 4.0 % |
+| `dsp::MultimodeFilter::curveAndSlope` | 3.7 % | 4.4 % |
+| `dsp::AntialiasedCurve::process<KneeCurve>` (the ceiling) | 2.6 % | 8.1 % |
+| `Synth::render` | 2.1 % | 99.8 % |
+| `Synth::playSamples` | 1.8 % | 30.0 % |
+| `dsp::AntialiasedCurve::level` | 1.8 % | 1.8 % |
+| `exp`, `log` | 1.2 %, 1.1 % | 1.2 %, 1.1 % |
+| `Synth::placeReaders` | 1.1 % | 1.7 % |
+| `Synth::wrap` | 1.0 % | 2.1 % |
+| `dsp::KneeCurve::integral` | 0.8 % | 3.7 % |
+| `Synth::setOscillator` | 0.7 % | 3.8 % |
+| `dsp::Oversampler2x::up`, `down` | 0.6 %, 0.6 % | 4.3 %, 2.2 % |
+| `Synth::getMirroredPlace` | 0.6 % | 2.0 % |
+| `Synth::setOscillators` | 0.5 % | 4.8 % |
+| `log1p` | 0.4 % | 1.7 % |
+| `dsp::AntialiasedShaper::process` (the ceiling at 2x) | 0.4 % | 14.0 % |
+| `dsp::Noise::next` | 0.2 % | 1.7 % |
+| `Synth::setFilter`, `floor`, `pow` | 0.2 % each | 2.5 %, 1.2 %, 1.0 % |
+| `dsp::makeDriven`, `Synth::setDrivenLoop` | 0.1 %, 0.0 % | 1.1 %, 1.2 % |
+| `Synth::setControlStep` | 0.0 % | 8.3 % |
+| `Synth::playVoice` | 0.0 % | 97.7 % |
+
+The half-band filters that bring the 4x down (`Synth::playOut()`, JUCE's oversampler) take under 1 %.
+
+| Step, plain patch (those with 2 % or more self, or 10 % inside) | Self | Inside |
+|---|---|---|
+| `Synth::playSamples` (the filter, the gains) | 14.6 % | 34.2 % |
+| `dsp::Filter::process` (a section) | 9.2 % | 9.2 % |
+| `readCubic` | 7.1 % | 7.1 % |
+| `LineGlide::at` | 6.3 % | 6.3 % |
+| `Synth::playOscillators` | 5.0 % | 27.4 % |
+| `dsp::MultimodeFilter::process` | 4.7 % | 14.5 % |
+| `Synth::place` | 3.8 % | 4.5 % |
+| `readAt` | 3.6 % | 10.7 % |
+| `Synth::renderStep` | 2.9 % | 21.5 % |
+| `Synth::setFilter` | 2.5 % | 18.6 % |
+| `exp`, `tan`, `exp2`, `pow`, `log`, `cos` (the control step's) | 7.9 % together | |
+| `dsp::makeMultimode` | 1.6 % | 10.3 % |
+| `Synth::setOscillators` | 1.3 % | 10.3 % |
+| `Synth::setControlStep` | 0.5 % | 33.8 % |
+
+The plain patch spends a third of its time in the control step (`setControlStep()`, every 16 samples for each voice: the
+filter's coefficients from the modulated cutoff, through `tan`, `pow`, `exp`), a third in the filter and the gains, and a
+quarter in its one oscillator; the heavy patch spends nine tenths in its 256 oscillators' copies and its 16 voices'
+filters, and the control step falls to 8 %.
+
+#### The FM synth
+
+The plain patch: its defaults (the electric piano: Two Pairs, four sines) with every operator's sustain at full, the
+filter on (low-pass 24 dB).
+
+The heavy patch: the Stack algorithm (4 > 3 > 2 > 1, three modulations in a row; every algorithm runs every operator that
+is on, so the most modulating one costs about what any does), every operator a square (two reads of its band-limited saw a
+sample, where a sine is a polynomial) with feedback at 40 %, ratios 1, 1, 2, 3, the modulators at 60 %, every sustain at
+full; Spread at 12 cents (each note two lanes, left and right: the FM synth's only unison); the filter low-pass 24 dB,
+resonance 40 %, its envelope 24 semitones, the LFO (5 Hz, 50 %) to the cutoff, so that the filter's coefficients are
+worked out again at every control step. Phase modulation runs at twice the rate in any patch.
+
+| Step | Plain: self | Plain: inside | Heavy: self | Heavy: inside |
+|---|---|---|---|---|
+| `runOperators` (a lane's four operators, a sample at 2x) | 28.2 % | 77.3 % | 34.5 % | 75.5 % |
+| `dsp::sineOfPhase` | 35.5 % | 41.3 % | | |
+| `readLevel` (a band-limited wave's table) | | | 31.0 % | 31.0 % |
+| `FmSynth::render` (its envelopes, the DC blocker, the mix) | 7.3 % | 99.9 % | 10.4 % | 100.0 % |
+| `floor`, through the C library's `floorf` | 12.7 % | 12.7 % | about 9 % | 9.1 % |
+| `dsp::Oversampler2x` (down from 2x) | 4.8 % | 4.8 % | 4.3 % | 4.3 % |
+| `dsp::MultimodeFilter::process`, with `dsp::Filter::process` | 4.6 % | 4.6 % | 4.0 % | 4.0 % |
+| `dsp::Adsr::next` | 2.1 % | 2.1 % | 1.1 % | 1.1 % |
+| `dsp::makeMultimode` | | under 1 % | 0.2 % | 1.4 % |
+
+#### The Sampler
+
+The plain patch: its default sound (the first factory sound, stereo and seamless, which reads round its ends), its loop
+on, the filter on (low-pass 12 dB).
+
+The heavy patch: a stereo sound of 20 seconds at 48 kHz; its root at 36 and Fine at -10 cents, so that the notes (48 to
+93, every third key) play 11.9 to 56.9 semitones above it. The Sampler has one way of reading between samples, the
+windowed sinc (`dsp/SincReader.h`), whose taps grow with how fast a sound is read: 32 a channel at the sound's rate or
+slower, toward 64 just under an octave up. Past an octave it reads the octave made under its pitch (`Sound::octaves`,
+three of them, so up to four octaves up), where the taps start again from 32; so 10 cents under an octave is the most a
+note reads below four octaves up. Four of the notes sit there (64 taps), the others up to four octaves read 38, 46 or 54,
+and the three highest, past the fourth octave, where no octave is made, read 76, 90 and 108: 59 a channel on average,
+against 32 for a sound at its own pitch. The loop is the middle half of the sound, crossfaded over half
+its length (the most: two reads a sample for half of it, with a `cos` and a `sin`); Start Random 50 %; the filter
+low-pass 24 dB, resonance 40 %, its envelope (24 semitones) and Filter Velocity on, the LFO (5 Hz, 50 %) to the cutoff.
+It has no stretch and no quality setting.
+
+| Step | Plain: self | Plain: inside | Heavy: self | Heavy: inside |
+|---|---|---|---|---|
+| `dsp::SincReader::read` | 81.5 % | 84.3 % | 78.3 % | 84.2 % |
+| `std::abs` in its loop (`fabsf`, inlined) | | | 4.5 % | 4.5 % |
+| `Sampler::render` | 5.5 % | 99.8 % | 3.0 % | 99.9 % |
+| `Sampler::readAt` | 4.0 % | 88.9 % | 2.5 % | 87.0 % |
+| `dsp::MultimodeFilter::process`, with `dsp::Filter::process` | 2.1 % | 2.1 % | 4.2 % | 4.4 % |
+| `cos`, `sin` (the crossfade's) | | | 2.1 % | 2.1 % |
+| `dsp::Adsr::next` | 1.5 % | 1.5 % | under 1 % | |
+| `ceil` (a read's reach) | 0.9 % | 1.9 % | 0.5 % | 1.2 % |
+
+#### What vector code could gain
+
+The steps that loop over independent lanes, which vector code could pack four or eight to a register, and their share
+of each heavy patch:
+- **The Synth: 89 %.** The oscillators (`playOscillatorsWithFm()`, 58.9 % inside): each voice's unison copies, 8 of each
+  oscillator, 16 voices. Within a sample every copy of each oscillator depends only on itself and on what the same copy
+  of the other oscillator played the sample before (FM reads its `last`, which both set once both have played), so the
+  two oscillators are independent too: 256 lanes a sample. The voices' filters and drives (`playSamples()`, 30.0 %): 16
+  voices on two sides, 32 lanes, each serial in time (a filter's state, the Newton steps of the Driven loop, the 2x shapers' half-band
+  sections), independent across voices. What is left is the control step (8.3 %, per voice too, but made of `tan`,
+  `pow` and `exp` from the C library), the block's own work and the 4x's way down (2 %).
+- **The FM synth: 75 % to 95 %.** `runOperators()` (75.5 %): a lane's four operators, serial within a sample in the Stack
+  (each takes the one above it into its phase), but independent across the 16 voices and their two lanes, 32 lanes;
+  with the rest of the per-sample loop of a voice (its envelopes, the DC blocker, the way down from 2x and the filter,
+  about 20 % more), 95 %.
+- **The Sampler: 84 %.** `SincReader::read()`: a dot product over 32 to 108 taps of each of two channels, every tap
+  independent; the 16 voices are lanes too.
+
+Amdahl's rule: a device whose share p runs s times faster takes 1 - p + p / s of its time. With p = 0.89 (the Synth),
+2x, 3x and 4x faster lanes make the whole device 1 / (0.11 + 0.445) = 1.80, 1 / (0.11 + 0.297) = 2.46 and
+1 / (0.11 + 0.2225) = 3.01 times as fast; the FM synth, p from 0.75 to 0.95, 1.60 to 1.90, 2.00 to 2.73 and 2.29 to
+3.48 times; the Sampler, p = 0.84, 1.72, 2.27 and 2.70 times. So the "2 to 4 times" that packing was guessed to give is
+1.6 to 3.5 times for a whole instrument, and that only if the packed steps themselves run 2 to 4 times as fast. The
+table reads and the instruction set below may keep them nearer 2 than 4 (an estimate, not measured).
+
+What stands in the way, in the code as it is:
+- **Table reads at indices each lane computes:** `readCubic()` reads four samples at a place that depends on the copy's
+  phase, from a frame pair each copy chose (`place()`), and `readLevel()` and the sinc's kernel (`SincReader::read()`,
+  a kernel point and the next at each tap's own distance) the same. Packed, each is a gather (a load for each lane), or
+  another layout: the sinc's kernel kept for each of a few hundred fractions (polyphase), so that a read's weights lie
+  side by side.
+- **The instruction set:** no flag in `CMakeLists.txt`, `CMakePresets.json` or `cmake/` chooses one, so MSVC builds
+  Windows on x64 for SSE2: four float lanes, no gather, and no instruction that rounds (SSE4.1's `roundss`), which is why
+  `std::floor` is a call to the C library's `floorf` (9 to 13 % of the FM synth). Eight lanes and a gather need AVX2:
+  either the processor Phazite asks for at least is raised to one with AVX2, or the packed loops are built twice and one
+  is chosen as the program starts. JUCE doesn't choose at run time: `juce_dsp`'s `dsp::SIMDRegister<T>` wraps the
+  instructions the build targets (AVX2's where `__AVX2__` is defined, SSE's otherwise on x64, NEON's on ARM), and loads
+  only lanes that lie side by side (`fromRawArray()`), with no gather; a loop built twice could use it in each. Which way
+  is the owner's to decide before the rewrite. It bears most on the Synth: of its oscillator step's 58.9 %, 36.6 points
+  are the own time of `readCubic()` (19.3 %), `readAt()` (13.0 %) and `place()` (4.3 %), the reads at places each copy
+  computes and the arithmetic on what they read. With SSE2 those reads stay a load for each lane (eight for a copy's
+  read between two frames), and only the arithmetic around them packs, four to a register: the oscillator step would
+  gain under 2 times (an estimate, not measured), the table's s = 2 below at best.
+- **Branches each sample:** `playOscillatorsWithFm()` switches on each oscillator's warp for every copy and every sample,
+  and tests whether each oscillator is on, mirror's amount and sync's jump; `playSamples()` tests the sub's and the
+  noise's levels, the drive's blend, Driven against Clean and the glide; `runOperators()` switches on each operator's
+  wave and tests whether it is on and silent at every sample. Each is the same for a whole block (or a control step), so
+  it can be chosen once, outside the loop, as `renderStep()` already does for a warp.
+- **State per voice in separate objects:** a voice's copies are `Reader` objects inside `OscillatorRun` inside `Voice`
+  (each copy's phase, three `LineGlide`s, its frame pair and its pan, about 120 bytes apart), an FM lane's operators are
+  `Oscillator` objects in `Lane` in `Voice`, a sampler voice's position and step are in its `Voice`: packing needs the
+  same field of every lane side by side (a structure of arrays), a rewrite of each voice's state.
+- **Serial loops in time:** each filter, the Driven loop's Newton steps (`curveAndSlope()`, a division each), the 2x
+  shapers' half-band sections (`Oversampler2x::runChain()`) and the FM feedback carry state from sample to sample, so they
+  pack across voices only, never across a block's samples, and voices start and stop: a pack of four must handle the
+  voices that are free.
+- **The order of the sums:** the copies are mixed one after another, and the sinc's taps summed one after another; packed,
+  the sums come in another order, so every golden render of these instruments changes.
+- No `std::function` or function pointer is called in these loops, and the 4x's half-band filters are JUCE's polyphase
+  IIR, under 1 % of the time: neither stands in the way.
+
+#### Against the limits
+
+The limit is a block's length on one thread: past 100 % of a core a device can't keep up, at any block size (the
+device's work is per sample; the song of 100 tracks below costs about the same share of a block on one thread at 128
+samples as at 512, 175 % and 166 %). A track's devices play on one thread whatever the number of threads (each strip is
+one task of the engine's workers, [design/engine.md](design/engine.md)), so a device alone over 100 % can't play live
+at all. On the quiet machine:
+- **The Synth, heavy, at 4x: past the limit.** 218 % of a core: no block of 128 or 512 samples fits even one such track.
+  At 2x the same patch takes 110 %, at the limit, and at 1x 54 %, one to a core (each step of Quality doubles the cost).
+- **The FM synth, heavy: not near it.** 29 %: three such tracks fit a core's block, at 128 samples as at 512.
+- **The Sampler, heavy: not near it.** 23 %: four fit a core's block.
+
+The heavy patch is far from an everyday one. The Synth's cost grows with the voices that sound: `render()` plays each
+sounding voice in turn, and what a block does besides (its settings read once, each voice's envelopes set, the way down
+from its Quality) is small, 0.031 % of a core with no voice sounding; the devices' benchmark shows it, 0.27 % for one
+note, 1.96 for 8, 3.89 for 16. So the same patch as a chord of 4 notes costs about a quarter: 55 % at 4x, 28 % at 2x,
+14 % at 1x. The plain patch's 16 notes cost 4 % (16 % at 4x): the heavy patch is about 54 times the plain one (218.24
+against 4.07).
+
+What packing would reach, by these shares and the quiet numbers. The whole device takes 1 - p + p / s of its time when
+a share p of it runs s times faster: with the oscillators alone packed, p = 0.589, so at s = 2 it takes
+0.411 + 0.589 / 2 = 0.706 of its time (1.42 times as fast), and the heavy patch at 4x 219.17 × 0.706 = 155 %.
+
+| The heavy Synth patch, % of a core | Now | Oscillators packed (p = 0.589), s = 2 / 3 / 4 | Filters and drives too (p = 0.89), s = 2 / 3 / 4 |
+|---|---|---|---|
+| The whole device, times as fast | 1 | 1.42 / 1.65 / 1.79 | 1.80 / 2.46 / 3.01 |
+| At 4x | 219.2 | 155 / 133 / 122 | 122 / 89 / 73 |
+| At 2x | 110.1 | 78 / 67 / 61 | 61 / 45 / 37 |
+| At 1x | 54.5 | 38 / 33 / 30 | 30 / 22 / 18 |
+
+So the vector work opens for the Synth alone, and stays closed for the FM synth and the Sampler; and what it buys is
+the 2x setting of this patch, which comes under a core with the oscillators packed, and this patch's smaller chords at
+half their cost or less with the filters and drives packed too (the chord of 4 at 4x from 55 % to 30 to 18 %). The
+plain patch gains less: a third of its time is its control step, so its lanes are 62 % of it (`playOscillators()` 27.4 %,
+`playSamples()` 34.2 %), 1.44 times at s = 2. It doesn't make 4x of this patch playable: the oscillators packed leave it over a core at any
+speed-up, and with the filters and drives packed across voices too it comes under one only at 3 times or more, which the
+instruction set above makes unlikely with SSE2. Its first step: the unison copies of an oscillator packed in
+`playOscillatorsWithFm()` and `renderStep()`, a voice's readers held as a structure of arrays (each field of eight
+copies side by side), the warp chosen once a stretch rather than each sample, and `readCubic()`'s reads gathered, after
+the owner has chosen the instruction set; measured against this profile, and the golden renders of the Synth made again
+on purpose.
 
 ### Benchmark: each device's reset, as Play and a jump reset every device in the block that starts or lands
 
@@ -744,23 +998,34 @@ headers rather than 200; the rest is older, and grows with the song's clips (in 
 
 200 tracks, each with a synth and an EQ, in a mixer 1600 pixels wide (about a dozen strips in view). The song's plans
 aren't compiled (its session is lent, as to a render), so that the times are the mixer's work alone; a strip shows a
-change at its next tick, eight times a second. Measured on 2026-11-15 from `windows-profile` on the PC above, **while
+change at its next tick, about eight times a second (7.5: every fourth tick of the displays' ticker, since 2026-12-01).
+Measured on 2026-11-15 from `windows-profile` on the PC above, **while
 other builds loaded the machine**, before and after the fix of known bugs 127 and 144 (only the strips in view, and
-only the changed channel's brought up to date). "Now" is the run of 2026-11-16 on a quiet machine.
+only the changed channel's brought up to date). "Now" is the run of 2026-11-16 on a quiet machine, and the last column
+the run of 2026-12-01 on a quiet machine (twice; both where they differ), after the layer audit's work on the mixer
+(its strips', sends' and device lists' components kept across changes) and with the strips on the displays' ticker.
 
-| What | Before | After | Now |
-|---|---|---|---|
-| Opened: its strips made and laid out | 546 ms | 16.5 to 16.8 ms | 5.6 ms |
-| Strips made / components | 200 / 6,025 | 13 / 415 | 13 / 415 |
-| At rest: a tick of the strips, eight a second | 42.7 ms | 1.5 ms | 0.83 ms |
-| A device added to a track in view: the change heard / shown at the next tick | 0.20 / 84.4 ms | 0.25 / 0.5 to 4.2 ms | 0.41 / 0.58 ms |
-| A device added to a track out of view: the same | 0.24 / 171 ms | 0.29 to 0.68 / 0.9 to 2.0 ms | 0.35 / 0.28 ms |
-| A fader's drag: a step / the next tick | 19.7 / 18.1 ms | 0.10 to 0.63 / 1.1 to 2.5 ms | 0.76 / 0.11 ms |
-| Scrolled a strip sideways | 0.02 ms | 1.6 to 2.7 ms, a strip made as it comes into view | 0.72 ms |
-| The scroll bar's thumb dragged end to end in 60 events: each event / the worst | | 6.9 / 11.1 ms; 9.2 / 33.7 ms under a heavier load | 4.85 / 10.68 ms |
-| ... each event with what it left for the next turns of the message loop | | 9.7 ms; 18.4 ms under the heavier load | 5.00 ms |
+| What | Before | After | Now | 2026-12-01 |
+|---|---|---|---|---|
+| Opened: its strips made and laid out | 546 ms | 16.5 to 16.8 ms | 5.6 ms | 1.5 / 2.0 ms |
+| Strips made / components | 200 / 6,025 | 13 / 415 | 13 / 415 | 13 / 415 |
+| At rest: a tick of the strips, eight a second | 42.7 ms | 1.5 ms | 0.83 ms | 0.01 ms |
+| A device added to a track in view: the change heard / shown at the next tick | 0.20 / 84.4 ms | 0.25 / 0.5 to 4.2 ms | 0.41 / 0.58 ms | 0.28 / 0.10 ms |
+| A device added to a track out of view: the same | 0.24 / 171 ms | 0.29 to 0.68 / 0.9 to 2.0 ms | 0.35 / 0.28 ms | 0.26 to 0.29 / 0.03 ms |
+| A fader's drag: a step / the next tick | 19.7 / 18.1 ms | 0.10 to 0.63 / 1.1 to 2.5 ms | 0.76 / 0.11 ms | 0.03 / 0.02 ms |
+| Scrolled a strip sideways | 0.02 ms | 1.6 to 2.7 ms, a strip made as it comes into view | 0.72 ms | 0.11 ms |
+| The scroll bar's thumb dragged end to end in 60 events: each event / the worst | | 6.9 / 11.1 ms; 9.2 / 33.7 ms under a heavier load | 4.85 / 10.68 ms | 0.25 to 0.38 / 0.46 to 0.74 ms |
+| ... each event with what it left for the next turns of the message loop | | 9.7 ms; 18.4 ms under the heavier load | 5.00 ms | 0.27 to 0.41 ms |
 
 What is left of a tick, about 0.06 ms a strip, is the model's lookups of each strip's values by ID (known bug 122).
+
+The run of 2026-12-01 times a tick itself (every strip in view looks again, `DisplayTicker::tickNow()`), where the runs
+before it timed 130 ms of the message loop with the strips' own timers in it. Measured that older way on the same day,
+the build before the strips moved to the ticker took 0.15 ms for a tick at rest, 0.20 ms to show a device added in
+view, 0.30 ms for a fader's step, and the same as the last column for the thumb's drag: so what the thumb's drag
+gained since 2026-11-16 came before the ticker (from the work between the two runs, not traced to one change), and
+the tick's and the fader's rows are in part the tick timed alone. The opening differs from run to run by what the
+process has already loaded (36 ms in that build's one run).
 
 A device added in view and a fader's step move from run to run more than "after" and "now" differ: the builds before
 and after the round's last fixes, run in turns on a busy machine (2026-11-16), took 0.21 to 0.99 ms for the device
