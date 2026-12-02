@@ -806,9 +806,11 @@ if(NOT MSVC)
     set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp PROPERTIES COMPILE_OPTIONS "-w")
 endif()
 
-# The drum sampler names its 128 pads' parameters at compile time (constexpr), in about four million of Clang's evaluation
-# steps, past its default limit of about one million (GCC's and MSVC's are far higher). tools/clang-tidy.sh gives an MSVC
-# build's clang-tidy the same.
+# The drum sampler names its 128 pads' parameters and makes its table of 3,329 as the program compiles: within half a
+# million of Clang's evaluation steps, whose default limit is about one million (GCC's and MSVC's are far higher), as
+# core/ParameterTexts.h copies its texts by index. The limit is raised for room all the same: a standard library whose
+# iterators check (MSVC's, in a debug build) multiplies the count. tools/clang-tidy.sh gives an MSVC build's clang-tidy
+# the same.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     set_source_files_properties(src/devices/drums/DrumSampler.cpp PROPERTIES COMPILE_OPTIONS "-fconstexpr-steps=16777216")
 endif()
@@ -1766,6 +1768,12 @@ if(PHAZITE_BUILD_TESTS)
     phazite_add_sanitizer_runtime(phazite_tests)
     target_include_directories(phazite_tests SYSTEM PRIVATE external/doctest) # its warnings off: it is third-party
     phazite_precompile_juce(phazite_tests ${PHAZITE_UI_MODULES} juce_cryptography)
+
+    # The performance gates' file makes more sections than an object file holds by default, in a build with symbols
+    # (windows-profile: C1128).
+    if(MSVC)
+        set_source_files_properties(tests/PerformanceGateTests.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+    endif()
 
     # On Linux the test program exports its symbols (-rdynamic): its own malloc and free, which the real-time audit counts
     # allocations with in place of glibc's, and its functions' names, which name where they came from

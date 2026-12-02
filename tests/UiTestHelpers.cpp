@@ -263,6 +263,16 @@ TestWindow::TestWindow (juce::Component& content, int width, int height)
     content.setBounds (getLocalBounds());
     setVisible (true);
     addToDesktop (0);
+
+    // The pointer nowhere in the window as it opens. JUCE's mouse keeps where the last event put the pointer and the peer it
+    // came through, checked only by its address: a window opened where an earlier test's closed one's peer was takes that
+    // place as the pointer's, and the first move JUCE makes up after a component of it moves or shows enters what is there.
+    // An overlay scroll bar there faded in, during a test that counts what repaints. JUCE workaround T9
+    // (docs/juce-workarounds.md).
+    if (auto* peer = getPeer())
+        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, { -10000.0f, -10000.0f }, {},
+                                juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
+                                juce::Time::currentTimeMillis());
 }
 
 TestWindow::~TestWindow()
