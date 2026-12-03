@@ -249,6 +249,11 @@ private:
     void reveal (const juce::File& preset);      // a preset where it shows (BrowserModel::findHome()): its rows opened, it selected
     void revealIn (const juce::File& preset);    // the rows opened down to it, each once its rows are in
     std::optional<juce::File> revealWhenIndexed; // a preset saved: once the index has it
+
+    // The presets of the user's renamed (to the second) or deleted (to none) that the index hasn't caught up with: once it
+    // has, the rows that showed them are listed again from it (relistMovedPresets()).
+    std::vector<std::pair<juce::File, juce::File>> movedPresets;
+    void relistMovedPresets();
     void addRows (juce::TreeViewItem& parent, const BrowserContents&);
     void updateRows (juce::TreeViewItem& parent, const BrowserContents&); // in place: only what differs added, moved or taken away
     bool wasFocused = false, wasInFront = false;                          // at the timer's last look

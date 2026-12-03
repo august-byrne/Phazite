@@ -1066,6 +1066,9 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
         refreshDevices();
         refreshOtherPresets();
 
+        // The rows of a preset renamed or deleted, listed again once the index has it so.
+        relistMovedPresets();
+
         // A preset just saved, shown where it belongs, selected, once the index has it (another change of it, a folder
         // patched, may come first).
         if (revealWhenIndexed.has_value() && library.getWholeIndex()->find (revealWhenIndexed->getFullPathName()).has_value())
@@ -2213,22 +2216,59 @@ void Browser::presetFileChanged (const juce::File& from, const juce::File& to)
     if (to != juce::File())
         library.notePresetSaved (to);
 
-    // The rows that showed it, under a device or in a folder, looked at again from the disk at once, where the count of
-    // their presets alone wouldn't list them again (a rename); and the sets that show it.
-    std::set<Node*> folders;
-
-    for (int i = 0; i < tree->getNumRowsInTree(); ++i)
-        if (auto* node = dynamic_cast<Node*> (tree->getItemOnRow (i)))
-            if (const auto* item = node->getItem(); item != nullptr && item->kind == LibraryItem::Kind::preset && item->file == from)
-                if (auto* parent = dynamic_cast<Node*> (node->getParentItem()))
-                    folders.insert (parent);
-
-    for (auto* folder : folders)
-        folder->lookAgain (true);
+    // The rows that showed it, under a device or in a folder, listed again once the index has it so, where the count of
+    // their presets alone wouldn't list them again (a rename). Not at once from the disk: a look again tells only what differs
+    // from the index, which may have it so already (the patch's thread and the listing's race), and then tells nothing.
+    movedPresets.emplace_back (from, to);
+    relistMovedPresets();
 
     refreshPlace (BrowserPlace::Kind::favorites);
     refreshPlace (BrowserPlace::Kind::collection);
     refreshPlace (BrowserPlace::Kind::recent);
+}
+
+void Browser::relistMovedPresets()
+{
+    if (movedPresets.empty() || tree == nullptr)
+        return;
+
+    // Those the index has as they are now: the old path gone, the new one in (paths as spelled: on Windows a name changed in
+    // its case alone is the same file, and the index holds it by its new spelling once its patch is in).
+    const auto indexed = library.getWholeIndex();
+    std::vector<juce::String> done;
+
+    for (auto moved = movedPresets.begin(); moved != movedPresets.end();)
+    {
+        const auto& [from, to] = *moved;
+
+        if (indexed->find (from.getFullPathName()).has_value()
+            || (to != juce::File() && ! indexed->find (to.getFullPathName()).has_value()))
+        {
+            ++moved;
+            continue;
+        }
+
+        done.push_back (from.getFullPathName());
+        moved = movedPresets.erase (moved);
+    }
+
+    if (done.empty())
+        return;
+
+    // The folders whose rows show one of them (by its path as spelled), each listed again: not the search's results, which
+    // the index's change searches again.
+    std::set<Node*> folders;
+
+    for (int i = 0; i < tree->getNumRowsInTree(); ++i)
+        if (auto* node = dynamic_cast<Node*> (tree->getItemOnRow (i)))
+            if (const auto* item = node->getItem(); item != nullptr && item->kind == LibraryItem::Kind::preset
+                                                    && std::find (done.begin(), done.end(), item->file.getFullPathName()) != done.end())
+                if (auto* parent = dynamic_cast<Node*> (node->getParentItem());
+                    parent != nullptr && dynamic_cast<RootNode*> (parent) == nullptr)
+                    folders.insert (parent);
+
+    for (auto* folder : folders)
+        folder->listAnew();
 }
 
 void Browser::showPresetProblem (const juce::String& heading, const juce::String& reason)

@@ -28,6 +28,9 @@
 #include "ui/playlist/Playlist.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <functional>
+#include <optional>
+
 namespace
 {
 const juce::KeyPress downKey (juce::KeyPress::downKey), returnKey (juce::KeyPress::returnKey), escapeKey (juce::KeyPress::escapeKey);
@@ -2206,6 +2209,34 @@ struct PresetScreen
     std::unique_ptr<phazite::test::TestWindow> window;
 };
 
+// A folder's listings held, on their listing thread, until the library's index is as a test waits for it to be (a preset
+// renamed or deleted, patched in by notePresetSaved()): so that the index changes before the disk is read again, as it may
+// on any machine (on CI's Linux it did), and a look at the folder that finds the disk as the index has it tells nothing.
+struct ListingsHeldUntil
+{
+    ListingsHeldUntil (const phazite::Library& held, const juce::File& folder, std::function<bool (const phazite::LibraryIndex&)> ready)
+        : library (held)
+    {
+        library.setBeforeListing (
+            [&held, path = folder.getFullPathName(), ready] (const juce::File& listed)
+            {
+                if (listed.getFullPathName() != path)
+                    return;
+
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+
+                while (! ready (*held.getWholeIndex()) && juce::Time::getMillisecondCounterHiRes() - start < phazite::test::hangTimeout)
+                    juce::Thread::sleep (1);
+            });
+    }
+
+    ~ListingsHeldUntil() { library.setBeforeListing (nullptr); }
+
+    const phazite::Library& library;
+
+    JUCE_DECLARE_NON_COPYABLE (ListingsHeldUntil)
+};
+
 // A plug-in the scan found, in the engine's list (which every test shares): taken away again as it goes.
 struct ScannedPlugin
 {
@@ -2299,8 +2330,12 @@ TEST_CASE ("A preset of the user's is renamed over its row and deleted from its 
     field->selectAll();
     field->insertTextAtCaret ("Lead Synth");
     phazite::test::dispatchPendingMessages();
-    screen.window->pressKey (returnKey);
     const auto renamed = screen.own.getChildFile ("Synth/Lead Synth.phazitepreset");
+    std::optional<ListingsHeldUntil> held;
+    held.emplace (library, renamed.getParentDirectory(),
+                  [old = mine->file.getFullPathName(), now = renamed.getFullPathName()] (const phazite::LibraryIndex& index)
+                  { return ! index.find (old).has_value() && index.find (now).has_value(); });
+    screen.window->pressKey (returnKey);
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&] { return shows ("Lead Synth") && ! shows ("My Synth") && ! library.isIndexing() && ! library.isReadingFolders(); }));
     CHECK (renamed.existsAsFile());
@@ -2318,6 +2353,8 @@ TEST_CASE ("A preset of the user's is renamed over its row and deleted from its 
     CHECK (library.getCollection ("Leads")[0].file == renamed);
 
     // Deleted, as Delete Preset does once asked: its row goes, and neither its favorites nor its collection show it.
+    held.emplace (library, renamed.getParentDirectory(),
+                  [gone = renamed.getFullPathName()] (const phazite::LibraryIndex& index) { return ! index.find (gone).has_value(); });
     browser.deletePreset (renamed);
     CHECK_FALSE (renamed.exists());
     REQUIRE (phazite::test::dispatchMessagesUntil (
@@ -2329,7 +2366,8 @@ TEST_CASE ("A preset of the user's is renamed over its row and deleted from its 
 
 TEST_CASE ("A preset of the user's renamed in its case alone shows one row, of its new name")
 {
-    // On Windows the two names are one file: the index may hold both spellings for a moment, and ends with one.
+    // On Windows the two names are one file, and on Linux two: either way the index ends with the new spelling alone, and so do
+    // the rows, the index patched before the folder is read again (ListingsHeldUntil).
     PresetScreen screen;
     auto& library = screen.library;
     screen.makeBrowser();
@@ -2356,6 +2394,10 @@ TEST_CASE ("A preset of the user's renamed in its case alone shows one row, of i
     field->selectAll();
     field->insertTextAtCaret ("my synth");
     phazite::test::dispatchPendingMessages();
+    const auto renamed = screen.own.getChildFile ("Synth/my synth.phazitepreset");
+    const ListingsHeldUntil held (library, renamed.getParentDirectory(),
+                                  [old = mine->file.getFullPathName(), now = renamed.getFullPathName()] (const phazite::LibraryIndex& index)
+                                  { return ! index.find (old).has_value() && index.find (now).has_value(); });
     screen.window->pressKey (returnKey);
 
     const auto shownAsNew = [&screen]
