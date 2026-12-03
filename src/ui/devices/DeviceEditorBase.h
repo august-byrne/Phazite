@@ -9,6 +9,7 @@
 #include "DeviceEditors.h"
 #include "DeviceLayout.h"
 #include "ParameterControls.h"
+#include "devices/core/DeviceParameter.h"
 #include "model/devices/DeviceHandle.h"
 #include "ui/theme/DesignTokens.h"
 
@@ -30,7 +31,7 @@ public:
     const DeviceHandle& getDevice() const noexcept { return device; }
 
     // A parameter's control, by the device's enum (a Knob, a juce::ComboBox or a juce::ToggleButton), or nullptr.
-    juce::Component* findControl (int parameter) const;
+    juce::Component* findControl (devices::DeviceParameter) const;
 
     // The same, by the parameter's ID as projects save it: for tests, which name parameters so. Editors name them by the enum.
     juce::Component* findControlForTests (std::string_view parameterID) const;
@@ -73,12 +74,12 @@ protected:
                                          ParameterControls::Size = ParameterControls::Size::compact);
 
     // A control the editor places itself (a knob in a graph), so that findControl() finds it too.
-    void addControl (int parameter, juce::Component&);
+    void addControl (devices::DeviceParameter, juce::Component&);
 
     // A part's on/off switch, for its title's row (DeviceLayout::Part::titleSwitch): a PowerSwitch attached to the parameter
     // that switches the part, which shows the part's content faint while it is off, as Serum greys a section that is off.
     // findControl() finds it by the parameter.
-    juce::Component& makePartSwitch (int parameter, juce::Component& partContent);
+    juce::Component& makePartSwitch (devices::DeviceParameter, juce::Component& partContent);
 
     // A part showing a picture over its controls: the picture as tall as given (shrinking to its least, growing with what the
     // column has to spare), the controls under it at their own size.
@@ -106,7 +107,8 @@ protected:
     // and shows its parts; the mode set elsewhere (an undo, automation) shows them as the ticker refreshes the tabs. A part
     // may be in several modes (a graph they share). The editor is as wide and as tall as its widest and tallest mode, so that
     // it keeps its size from mode to mode.
-    void setModes (int modeParameter, std::vector<std::vector<DeviceLayout::Column>> modes, const std::vector<juce::String>& tooltips = {});
+    void setModes (devices::DeviceParameter modeParameter, std::vector<std::vector<DeviceLayout::Column>> modes,
+                   const std::vector<juce::String>& tooltips = {});
 
     // Called as a mode's parts show, after they are laid out (and once as setModes() shows the first).
     virtual void modeShown (int) {}
@@ -115,7 +117,7 @@ private:
     std::vector<std::unique_ptr<DeviceLayout>> layouts; // one, or one for each mode
     std::vector<std::unique_ptr<juce::Component>> keptComponents;
     std::vector<ParameterControls*> controls;
-    std::vector<std::pair<int, juce::Component*>> ownControls; // by the device's enum
+    std::vector<std::pair<int, juce::Component*>> ownControls; // by their parameters' places
     ChoiceTabs* modeTabs = nullptr;
     int shownMode = 0;
 

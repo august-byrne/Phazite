@@ -70,9 +70,9 @@ public:
     static constexpr int fieldsPerOperator = 19;
     static constexpr int firstOperatorParameter = 2;
 
-    static constexpr int getParameterIndex (int op, Field field) noexcept
+    static constexpr DeviceParameter getParameterIndex (int op, Field field) noexcept
     {
-        return firstOperatorParameter + op * fieldsPerOperator + (int) field;
+        return DeviceParameter::atIndex (firstOperatorParameter + op * fieldsPerOperator + (int) field);
     }
 
     // The parameters, in the order of the description's, as the editor shows them; the operators' between timbre and
@@ -312,4 +312,8 @@ private:
     void stealVoice (Voice&); // what it plays fades out from a copy of it, so that it can start another note
     void render (float* left, float* right, int numSamples, std::span<const float> parameters, bool playing, std::int64_t songSample);
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<FmSynth::Parameter> = true;
 } // namespace phazite::devices

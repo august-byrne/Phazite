@@ -104,4 +104,8 @@ private:
 
     void setFrequency (float hertz) noexcept;
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Stereo::Parameter> = true;
 } // namespace phazite::devices

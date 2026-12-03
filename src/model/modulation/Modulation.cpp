@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Modulation.h"
+#include "devices/core/Values.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/Numbers.h"
@@ -304,7 +305,8 @@ bool isBipolar (const ModulatorValue& value)
         case devices::ModulatorKind::lfo:
         case devices::ModulatorKind::random:
         case devices::ModulatorKind::breakpoints:
-            return value.getParameterValue (devices::findModulatorParameter (*value.kind, "bipolar")) >= 0.5f;
+            // Its Polarity, Unipolar or Bipolar, read as the modulator reads it.
+            return devices::choice<int> (value.getParameterValue (devices::findModulatorParameter (*value.kind, "bipolar")), 2) == 1;
         case devices::ModulatorKind::steps:
             return true; // steps go from -1 to 1
         case devices::ModulatorKind::envelopeFollower:

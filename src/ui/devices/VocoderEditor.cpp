@@ -3,6 +3,7 @@
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
 #include "SidechainMenus.h"
+#include "devices/core/Values.h"
 #include "devices/vocoder/Vocoder.h"
 #include "model/base/Numbers.h"
 #include "model/project/ProjectContext.h"
@@ -73,7 +74,7 @@ public:
 
     juce::String getCarrierText() const
     {
-        switch ((Vocoder::Carrier) juce::jlimit (0, (int) Vocoder::Carrier::track, juce::roundToInt (values[Vocoder::carrier])))
+        switch (devices::choice<Vocoder::Carrier> (values, Vocoder::carrier, (int) Vocoder::Carrier::track + 1))
         {
             case Vocoder::Carrier::buzz:
                 return "Buzz " + juce::MidiMessage::getMidiNoteName (buzzNote + juce::roundToInt (values[Vocoder::pitch]), true, true, 4);
@@ -94,7 +95,7 @@ public:
 
     bool needsTrack() const
     {
-        return juce::roundToInt (values[Vocoder::carrier]) == (int) Vocoder::Carrier::track
+        return devices::choice<Vocoder::Carrier> (values, Vocoder::carrier) == Vocoder::Carrier::track
                && ! device.getSidechainSource().track.isValid();
     }
 

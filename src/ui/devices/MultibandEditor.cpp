@@ -3,6 +3,7 @@
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
 #include "SidechainMenus.h"
+#include "devices/core/Values.h"
 #include "devices/dynamics/Multiband.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -41,9 +42,9 @@ namespace
         return juce::Colour (partColours[(size_t) band]);
     }
 
-    const devices::ParameterInfo& getInfo (int index)
+    const devices::ParameterInfo& getInfo (devices::DeviceParameter parameter)
     {
-        return Multiband::info.parameters[(size_t) index];
+        return Multiband::info.parameters[(size_t) parameter.getIndex()];
     }
 
     int getLabelHeight()
@@ -562,14 +563,14 @@ public:
         auto soloed = false;
 
         for (int band = Multiband::low; band <= Multiband::high; ++band)
-            soloed = soloed || (valueOf (Multiband::getSoloParameter (band)) > 0.5f && ! isOff (band));
+            soloed = soloed || (devices::isOn (valueOf (Multiband::getSoloParameter (band))) && ! isOff (band));
 
         for (int band = Multiband::low; band <= Multiband::high; ++band)
         {
             const auto [left, right] = getSpan (band);
-            const auto mode = juce::roundToInt (valueOf (Multiband::getBandParameter (band, Multiband::mode)));
-            const auto silent =
-                mode == (int) Multiband::Mode::muted || isOff (band) || (soloed && valueOf (Multiband::getSoloParameter (band)) <= 0.5f);
+            const auto mode = devices::choice<Multiband::Mode> (valueOf (Multiband::getBandParameter (band, Multiband::mode)));
+            const auto silent = mode == Multiband::Mode::muted || isOff (band)
+                                || (soloed && ! devices::isOn (valueOf (Multiband::getSoloParameter (band))));
             const auto top = yForLevel (valueOf (Multiband::getBandParameter (band, Multiband::post)));
             const auto colour = getBandColour (band);
             g.setColour (colour.withAlpha (silent                        ? GraphTint::spectrumFill
@@ -696,10 +697,10 @@ private:
 
     bool isOff (int band) const
     {
-        return juce::roundToInt (valueOf (Multiband::getBandParameter (band, Multiband::mode))) == (int) Multiband::Mode::off;
+        return devices::choice<Multiband::Mode> (valueOf (Multiband::getBandParameter (band, Multiband::mode))) == Multiband::Mode::off;
     }
 
-    int getParameter (Target target) const
+    devices::DeviceParameter getParameter (Target target) const
     {
         switch (target.kind)
         {
@@ -1272,14 +1273,14 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
 
     // The bands' part: the graph, the crossovers' slopes in its top corners, over its knobs: the low cut, the crossovers and
     // LMH Delay; the bands' levels and LMH Mix.
-    const auto makeSlope = [this] (int index, const juce::String& which) -> ChoiceButtons&
+    const auto makeSlope = [this] (Multiband::Global slopeParameter, const juce::String& which) -> ChoiceButtons&
     {
         auto& slope = keep (std::make_unique<ChoiceButtons> (
-            device, index, ChoiceButtons::Direction::across,
+            device, slopeParameter, ChoiceButtons::Direction::across,
             std::vector<juce::String> { "The " + which + " crossover's slope: 12 dB per octave, gentler",
                                         "The " + which + " crossover's slope: 24 dB per octave, the bands kept further apart" },
             std::vector<juce::String> { "12", "24" }));
-        addControl (index, slope);
+        addControl (slopeParameter, slope);
         return slope;
     };
 
@@ -1305,7 +1306,8 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
     auto& panel = keep (std::make_unique<BandPanel> (*this, shownCurve, monitorPart, *sidechain));
     bandPanel = &panel;
 
-    const auto makeSwitch = [this] (int parameter, const juce::String& text, const juce::String& tooltip) -> juce::TextButton&
+    const auto makeSwitch = [this] (devices::DeviceParameter parameter, const juce::String& text,
+                                    const juce::String& tooltip) -> juce::TextButton&
     {
         auto& made = keep (std::make_unique<ParameterSwitch> (device, parameter, text, tooltip));
         addControl (parameter, made);
@@ -1530,7 +1532,7 @@ juce::String MultibandEditor::describeListeners() const
     juce::StringArray bands;
 
     for (int band = 0; band < Multiband::numBands; ++band)
-        if (values[(size_t) Multiband::getBandParameter (band, Multiband::key)] > 0.5f)
+        if (devices::isOn (values, Multiband::getBandParameter (band, Multiband::key)))
             bands.add (juce::String (bandNames[band]).toLowerCase());
 
     if (bands.isEmpty())
@@ -1597,7 +1599,7 @@ void MultibandEditor::refresh()
     }
 
     sidechain->showListeners (describeListeners());
-    const auto hearsKey = values[(size_t) Multiband::getBandParameter (selectedBand, Multiband::key)] > 0.5f;
+    const auto hearsKey = devices::isOn (values, Multiband::getBandParameter (selectedBand, Multiband::key));
     analysis->setKey (hearsKey && source.track.isValid() ? source.name : juce::String(), source.colour);
 
     // The curve, lit up to the level heard, the bands and Monitor's level marks, repainted when they move.

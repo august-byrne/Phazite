@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ValueText.h"
+#include "devices/core/Values.h"
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
 
@@ -362,7 +363,7 @@ juce::String formatParameterValue (const devices::ParameterInfo& parameter, floa
         }
 
         case Unit::toggle:
-            return value > 0.5f ? "On" : "Off";
+            return devices::isOn (value) ? "On" : "Off";
 
         case Unit::none:
             break;

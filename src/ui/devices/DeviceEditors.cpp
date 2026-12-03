@@ -72,7 +72,8 @@ namespace
 
                 // Each named whole, as the part's title is no part of the names.
                 for (size_t i = first; i < first + count; ++i)
-                    entries.emplace_back (shown[i], toString (device.getInfo()->parameters[(size_t) shown[i]].name));
+                    entries.emplace_back (devices::DeviceParameter::atIndex (shown[i]),
+                                          toString (device.getInfo()->parameters[(size_t) shown[i]].name));
 
                 columns.push_back ({ makeControlsPart (getPartTitle (first, count, shown.size()), entries, (int) std::min (count, perRow),
                                                        ParameterControls::Size::compact) });

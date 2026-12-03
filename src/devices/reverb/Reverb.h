@@ -215,4 +215,8 @@ private:
     void resetHall();
     void resetPlate();
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Reverb::Parameter> = true;
 } // namespace phazite::devices

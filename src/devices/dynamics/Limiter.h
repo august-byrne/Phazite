@@ -84,4 +84,8 @@ private:
     float hold (float required) noexcept;
     float average (float value) noexcept;
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Limiter::Parameter> = true;
 } // namespace phazite::devices

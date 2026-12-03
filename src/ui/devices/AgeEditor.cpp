@@ -4,6 +4,7 @@
 #include "DeviceTint.h"
 #include "GraphDot.h"
 #include "devices/age/Age.h"
+#include "devices/core/Values.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -72,14 +73,14 @@ namespace
         return tape ? tapeAbout : recordAbout;
     }
 
-    const devices::ParameterInfo& getInfo (int index)
+    const devices::ParameterInfo& getInfo (devices::DeviceParameter parameter)
     {
-        return Age::info.parameters[(size_t) index];
+        return Age::info.parameters[(size_t) parameter.getIndex()];
     }
 
-    std::unique_ptr<Knob> makeKnob (int index)
+    std::unique_ptr<Knob> makeKnob (devices::DeviceParameter shown)
     {
-        const auto& parameter = getInfo (index);
+        const auto& parameter = getInfo (shown);
         auto knob = std::make_unique<Knob> (juce::String (parameter.name.data(), parameter.name.size()), parameter.defaultValue);
         showAsParameter (*knob, parameter);
         return knob;
@@ -123,8 +124,8 @@ public:
 
         addAndMakeVisible (bandControls);
 
-        for (auto [knob, attachment, index] : { std::tuple { &lowCutKnob, &lowCutAttachment, (int) Age::lowCut },
-                                                std::tuple { &highCutKnob, &highCutAttachment, (int) Age::highCut } })
+        for (auto [knob, attachment, index] :
+             { std::tuple { &lowCutKnob, &lowCutAttachment, Age::lowCut }, std::tuple { &highCutKnob, &highCutAttachment, Age::highCut } })
         {
             *knob = makeKnob (index);
             *attachment = std::make_unique<ParameterAttachment> (**knob);
@@ -176,7 +177,7 @@ public:
     int getNumReadings() const noexcept { return readingsTaken; }
     int getNumSpecks() const noexcept { return (int) specks.size(); }
     bool isBroken() const noexcept { return broken > 0.0f; }
-    bool showsTape() const noexcept { return values[Age::medium] > 0.5f; }
+    bool showsTape() const noexcept { return Age::getMedium (values) == Age::Medium::tape; }
 
     juce::Rectangle<int> getBandArea() const
     {
@@ -641,7 +642,7 @@ private:
         graph::paintFrequencyGrid (g, p, axis, false);
 
         // Faint while the Band is off, as a part that is off shows.
-        const auto bandTint = values[Age::band] > 0.5f ? tint : tint.withMultipliedAlpha (SwitchTint::partOff);
+        const auto bandTint = devices::isOn (values, Age::band) ? tint : tint.withMultipliedAlpha (SwitchTint::partOff);
         const auto lowX = axis.xFor (values[Age::lowCut]), highX = axis.xFor (values[Age::highCut]);
         const auto kept = area.withX (lowX).withRight (std::max (lowX + 1.0f, highX)).reduced (0.0f, 6.0f);
         g.setColour (bandTint.withMultipliedAlpha (GraphTint::partCurve));
@@ -676,7 +677,7 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
     shown.setBandSwitch (makePartSwitch (Age::band, shown.getBandControls()));
 
     // A part with its switch at its title's right end.
-    const auto switched = [this] (DeviceLayout::Part part, int partSwitch)
+    const auto switched = [this] (DeviceLayout::Part part, devices::DeviceParameter partSwitch)
     {
         part.titleSwitch = &makePartSwitch (partSwitch, *part.content);
         return part;

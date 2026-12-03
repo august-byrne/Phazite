@@ -2,6 +2,7 @@
 #include "StereoEditor.h"
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "devices/core/Values.h"
 #include "devices/stereo/Stereo.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -63,10 +64,11 @@ public:
     // leaves of its side, and the sides' names swapped with Swap Sides.
     StereoEditor::Fan getFan() const
     {
-        const auto opening =
-            mono.getValue() > 0.5f ? 0.0f : juce::jlimit (0.0f, 1.0f, width.getValue() * 0.5f) * juce::MathConstants<float>::halfPi;
+        const auto opening = devices::isOn (mono.getValue())
+                                 ? 0.0f
+                                 : juce::jlimit (0.0f, 1.0f, width.getValue() * 0.5f) * juce::MathConstants<float>::halfPi;
         return { opening, Stereo::getBalanceGain (balance.getValue(), 0), Stereo::getBalanceGain (balance.getValue(), 1),
-                 swap.getValue() > 0.5f };
+                 devices::isOn (swap.getValue()) };
     }
 
     float getCorrelation() const noexcept { return correlation; }

@@ -3,6 +3,7 @@
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
 #include "ParameterControls.h"
+#include "devices/core/Values.h"
 #include "ui/components/TypedField.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -224,7 +225,8 @@ juce::String DynamicsCurve::describeRatio (int point) const
     // ends, its slope on the axes, which are the same in decibels across and up.
     const auto next = point + 1;
 
-    if (point < 0 || next >= getCount() || juce::roundToInt (getValue (next, curves::pointType)) != (int) curves::PointType::singleCurve)
+    if (point < 0 || next >= getCount()
+        || devices::choice<curves::PointType> (getValue (next, curves::pointType)) != curves::PointType::singleCurve)
         return {};
 
     const auto fromX = getValue (point, curves::pointX), toX = getValue (next, curves::pointX);
@@ -515,7 +517,7 @@ std::unique_ptr<juce::AccessibilityHandler> DynamicsCurve::createAccessibilityHa
                                                          juce::AccessibilityHandler::Interfaces { std::make_unique<Value> (*this) });
 }
 
-void DynamicsCurve::setCurve (int firstParameter, std::optional<juce::Colour> newColour)
+void DynamicsCurve::setCurve (devices::DeviceParameter firstParameter, std::optional<juce::Colour> newColour)
 {
     // A run of arrow presses on the curve shown before is a step of its own, ended before the curve's points are another's.
     endKeyRun();
@@ -612,9 +614,9 @@ bool DynamicsCurve::isOutSilent (int point) const
     return getValue (point, curves::pointY) <= 0.0f && curves::getPlayedAt (curve, getValue (point, curves::pointX)) <= 0.0f;
 }
 
-int DynamicsCurve::getParameter (int point, curves::PointField field) const
+devices::DeviceParameter DynamicsCurve::getParameter (int point, curves::PointField field) const
 {
-    return first + curves::getPointParameter (point, field);
+    return devices::DeviceParameter::atIndex (first + curves::getPointParameter (point, field));
 }
 
 std::vector<curves::Point> DynamicsCurve::getPoints() const
@@ -995,7 +997,7 @@ void DynamicsCurve::mouseUp (const juce::MouseEvent&)
 void DynamicsCurve::showPointMenu (int point, juce::Point<int> at)
 {
     juce::PopupMenu menu;
-    const auto current = juce::roundToInt (getValue (point, curves::pointType));
+    const auto current = devices::choice<int> (getValue (point, curves::pointType));
 
     // Its levels typed, first, as an automation point's value is.
     menu.addItem (juce::PopupMenu::Item ("Type Values...").setID (typeValuesItem));

@@ -77,9 +77,17 @@ public:
     };
 
     static constexpr int fieldsPerPad = 26;
-    static constexpr int outputParameter = numPads * fieldsPerPad;
-    static constexpr int numParameters = outputParameter + 1;
-    static constexpr int getParameterIndex (int pad, Field field) noexcept { return pad * fieldsPerPad + (int) field; }
+    static constexpr DeviceParameter getParameterIndex (int pad, Field field) noexcept
+    {
+        return DeviceParameter::atIndex (pad * fieldsPerPad + (int) field);
+    }
+
+    // Its parameters after its pads'.
+    enum Parameter
+    {
+        outputParameter = numPads * fieldsPerPad,
+        numParameters
+    };
 
     enum class Mode
     {
@@ -248,4 +256,8 @@ private:
     void findLongestSound();
     void measurePlayingTail() noexcept; // the audio thread's, after each block
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<DrumSampler::Parameter> = true;
 } // namespace phazite::devices

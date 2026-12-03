@@ -327,4 +327,8 @@ private:
     void updateSlopes (int index, float atBias) noexcept;
     int getBandSettling() const noexcept; // samples the band's filters take to settle from rest, as they are
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Saturator::Parameter> = true;
 } // namespace phazite::devices

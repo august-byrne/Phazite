@@ -283,4 +283,8 @@ private:
     float getTurnNow() const noexcept; // 0 to 1
     void setSplit (double frequency) noexcept;
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Age::Parameter> = true;
 } // namespace phazite::devices

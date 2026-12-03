@@ -43,7 +43,7 @@ public:
 
     // Where the drawing has a marker for a parameter (start, end, loopStart, loopEnd), and each slice after the first, in the
     // drawing's own coordinates: for tests and screen readers.
-    float getMarkerX (int parameter) const;
+    float getMarkerX (devices::DeviceParameter) const;
     std::vector<float> getSliceXs() const;
 
     // Shows what changed elsewhere (undo, the sound, the mode); the ticker does it.

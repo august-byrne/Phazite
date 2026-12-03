@@ -108,14 +108,18 @@ public:
     };
 
     static constexpr int numParameters = numGlobals + (int) numBands * bandFields;
-    static constexpr int getBandParameter (int band, BandField field) noexcept { return numGlobals + band * bandFields + field; }
-    static constexpr int getPointParameter (int band, int point, curves::PointField field) noexcept
+    static constexpr DeviceParameter getBandParameter (int band, BandField field) noexcept
     {
-        return getBandParameter (band, points) + curves::getPointParameter (point, field);
+        return DeviceParameter::atIndex (numGlobals + band * bandFields + field);
+    }
+
+    static constexpr DeviceParameter getPointParameter (int band, int point, curves::PointField field) noexcept
+    {
+        return DeviceParameter::atIndex (getBandParameter (band, points) + curves::getPointParameter (point, field));
     }
 
     // The low, mid or high band's solo.
-    static constexpr int getSoloParameter (int band) noexcept { return lowSolo + band; }
+    static constexpr DeviceParameter getSoloParameter (int band) noexcept { return DeviceParameter::atIndex (lowSolo + band); }
 
     // A band's curve, among the parameters' values in the device's order.
     static std::span<const float> getCurve (std::span<const float> parameters, int band)
@@ -256,4 +260,9 @@ private:
     float compress (Compressor&, std::span<const float> values, int band, float level, bool compresses) noexcept;
     void resetKey() noexcept;
 };
+
+// Its enum of the parameters outside its bands, which editors name them by (DeviceParameter.h); its bands' are worked out
+// (getBandParameter()).
+template <>
+inline constexpr bool namesParameters<Multiband::Global> = true;
 } // namespace phazite::devices

@@ -369,4 +369,8 @@ private:
     void readAt (const Voice&, double position, float& left, float& right) const noexcept;
     void render (float* left, float* right, int numSamples, std::span<const float> parameters, bool playing, std::int64_t songSample);
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Sampler::Parameter> = true;
 } // namespace phazite::devices

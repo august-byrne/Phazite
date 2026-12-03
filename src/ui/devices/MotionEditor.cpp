@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MotionEditor.h"
 #include "SweepPicture.h"
+#include "devices/core/Values.h"
 #include "devices/motion/Motion.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -112,7 +113,7 @@ public:
                 readValues();
                 repaint();
             });
-        dot.setWheel ([this] { return sync.getValue() > 0.5f ? &division : &rate; });
+        dot.setWheel ([this] { return devices::isOn (sync.getValue()) ? &division : &rate; });
     }
 
     std::array<float, Chorus::mix + 1> getEngineValues() const { return Motion::getChorusValues (values); }
@@ -149,7 +150,7 @@ public:
     {
         const auto faster = wheel.deltaY > 0.0f;
 
-        if (sync.getValue() > 0.5f)
+        if (devices::isOn (sync.getValue()))
         {
             const auto range = division.getRange();
             wheelGesture.turn (division, juce::jlimit (range.start, range.end, division.getBaseValue() + (faster ? -1.0f : 1.0f)));
@@ -563,7 +564,7 @@ protected:
         // The dot: the frequency, as high as the feedback.
         dot.paint (g, p, tint);
 
-        const auto notches = juce::roundToInt (values[Motion::notches]) + 1;
+        const auto notches = devices::choice<int> (values, Motion::notches) + 1;
         graph::paintReadouts (g, p, area,
                               juce::String (notches) + (notches == 1 ? " notch  " : " notches  ")
                                   + graph::formatFrequency (values[Motion::frequency]) + "  Depth " + toPercent (values[Motion::depth]),
@@ -691,7 +692,7 @@ float MotionEditor::getShownTeeth() const
 void MotionEditor::refresh()
 {
     // One voice a side has no others to be a phase from, or to share the sweep with: those two controls faint.
-    const auto severalVoices = juce::roundToInt (getParameterOf (device, Motion::voices).getValue()) > 0;
+    const auto severalVoices = devices::choice<int> (getParameterOf (device, Motion::voices).getValue()) > 0;
 
     for (const auto parameter : { Motion::voicePhase, Motion::spread })
         if (auto* control = findControl (parameter))

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "model/base/internal/DevicesValue.h"
+#include "devices/core/Values.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
@@ -754,7 +755,8 @@ namespace
 
             if (parameter.unit == devices::Unit::choice)
             {
-                if (const auto choice = devices::getChoiceName (parameter, juce::roundToInt (*held - parameter.minimum)); ! choice.empty())
+                if (const auto choice = devices::getChoiceName (parameter, devices::choice<int> (*held - parameter.minimum));
+                    ! choice.empty())
                 {
                     if (! saved.isString() || std::string_view (saved.toString().toRawUTF8()) != choice)
                         return false;

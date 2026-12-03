@@ -2,6 +2,7 @@
 #include "SweepPicture.h"
 #include "DeviceTint.h"
 #include "ParameterControls.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/NoteValues.h"
 #include "devices/dsp/SyncedLfo.h"
 #include "devices/motion/Motion.h"
@@ -71,7 +72,7 @@ double SweepPicture::getVoicePhase (int channel, int) const
 
 float SweepPicture::getSweepValue (double at) const
 {
-    return Lfo::getValue (values[Motion::shape] > 0.5f ? Lfo::Shape::triangle : Lfo::Shape::sine, at);
+    return Lfo::getValue (devices::choice<Lfo::Shape> (values, Motion::shape, (int) Lfo::Shape::triangle + 1), at);
 }
 
 double SweepPicture::getSampleRate() const
@@ -140,10 +141,9 @@ void SweepPicture::paintLfo (juce::Graphics& g, const Palette& p, juce::Colour t
 
 juce::String SweepPicture::getRateText() const
 {
-    if (values[Motion::sync] > 0.5f)
+    if (devices::isOn (values, Motion::sync))
     {
-        const auto index =
-            juce::jlimit (0, (int) std::size (devices::dsp::noteValueNames) - 1, juce::roundToInt (values[Motion::division]));
+        const auto index = devices::choice<int> (values, Motion::division, (int) std::size (devices::dsp::noteValueNames));
         const auto name = devices::dsp::noteValueNames[(size_t) index];
         return juce::String (name.data(), name.size());
     }

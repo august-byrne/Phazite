@@ -3,6 +3,7 @@
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
 #include "GraphDot.h"
+#include "devices/core/Values.h"
 #include "devices/saturation/Saturator.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -122,7 +123,7 @@ private:
     std::vector<float> lefts, rights;   // pulled from the taps
     DrawnNumbers drawn;
 
-    Saturator::Shape getShape() const { return (Saturator::Shape) juce::roundToInt (shape.getValue()); }
+    Saturator::Shape getShape() const { return devices::choice<Saturator::Shape> (shape.getValue()); }
     float getDriveGain() const { return juce::Decibels::decibelsToGain (drive.getValue()); }
 
     // Takes a tap's newest samples into a store of the last ones, both channels averaged.
@@ -321,7 +322,7 @@ public:
 
     void tick() override
     {
-        const auto chosen = juce::roundToInt (shape.getValue());
+        const auto chosen = devices::choice<int> (shape.getValue());
 
         for (int i = 0; i < buttons.size(); ++i)
             buttons[i]->setToggleState (i == chosen, juce::dontSendNotification);

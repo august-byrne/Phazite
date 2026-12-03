@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DrumSamplerEditor.h"
 #include "GraphDot.h"
+#include "devices/core/Values.h"
 #include "model/base/Numbers.h"
 #include "model/notes/NoteValues.h"
 #include "ui/input/LibraryDrag.h"
@@ -431,8 +432,8 @@ public:
             for (int layer = 1; layer < DrumSampler::numLayers && name.isEmpty() && count > 0; ++layer)
                 name = editor.device.getPadName (number, layer);
 
-            pad.show (count > 1 ? name + " +" + juce::String (count - 1) : name, juce::roundToInt (chokes[i].getValue()),
-                      mutes[i].getValue() > 0.5f, solos[i].getValue() > 0.5f);
+            pad.show (count > 1 ? name + " +" + juce::String (count - 1) : name, devices::choice<int> (chokes[i].getValue()),
+                      devices::isOn (mutes[i].getValue()), devices::isOn (solos[i].getValue()));
             pad.light (hits[(size_t) number]);
         }
 
@@ -524,7 +525,7 @@ public:
 
         auto* drums = editor.device.getProcessor<DrumSampler>();
         const auto* sound = drums != nullptr ? drums->getPadSound (pad) : nullptr;
-        const auto reversed = others[(size_t) Field::reverse].getValue() > 0.5f;
+        const auto reversed = devices::isOn (others[(size_t) Field::reverse].getValue());
 
         if (sound != shownSound || reversed != shownReversed)
         {
@@ -1286,7 +1287,7 @@ void DrumSamplerEditor::selectPad (int pad)
 
     for (const auto& [shown, fields] : padControls)
     {
-        std::vector<int> parameters;
+        std::vector<devices::DeviceParameter> parameters;
 
         for (const auto field : fields)
             parameters.push_back (DrumSampler::getParameterIndex (selectedPad, field));

@@ -2,12 +2,21 @@
 // How devices describe themselves and their parameters, without any engine (src/devices/core/DeviceInfo.h).
 #include "TestHelpers.h"
 #include "devices/core/DeviceInfo.h"
+#include "devices/core/DeviceParameter.h"
 #include "devices/core/ParameterTable.h"
 #include "devices/core/ParameterTexts.h"
 #include "devices/core/Values.h"
+#include "devices/drums/DrumSampler.h"
+#include "devices/dynamics/Multiband.h"
+#include "devices/eq/Equalizer.h"
+#include "devices/fm/FmSynth.h"
+#include "devices/stereo/Stereo.h"
+#include "devices/synth/Synth.h"
 
 #include <array>
+#include <cstddef>
 #include <limits>
+#include <type_traits>
 #include <utility>
 
 namespace
@@ -317,4 +326,83 @@ TEST_CASE ("A switch reads as on or off and a choice as its enum, kept within it
     CHECK (devices::isOn (unconstrained, 0));
     CHECK_FALSE (devices::isOn (unconstrained, 3));
     CHECK_FALSE (devices::isOn (unconstrained, 7));
+
+    // A value read alone (a parameter's handle's, as an editor reads it): a switch on above a half, a choice the nearest whole
+    // number, a half away from 0; with the count, kept within the choices, and the first for no number at all.
+    constexpr auto noNumber = std::numeric_limits<float>::quiet_NaN();
+    CHECK_FALSE (devices::isOn (0.0f));
+    CHECK_FALSE (devices::isOn (0.49f));
+    CHECK_FALSE (devices::isOn (0.5f));
+    CHECK (devices::isOn (0.51f));
+    CHECK (devices::isOn (1.0f));
+    CHECK_FALSE (devices::isOn (noNumber));
+    CHECK (devices::choice<int> (0.0f) == 0);
+    CHECK (devices::choice<int> (0.49f) == 0);
+    CHECK (devices::choice<int> (0.5f) == 1);
+    CHECK (devices::choice<int> (0.51f) == 1);
+    CHECK (devices::choice<int> (1.0f) == 1);
+    CHECK (devices::choice<int> (2.5f) == 3);
+    CHECK (devices::choice<Shape> (2.0f) == Shape::square);
+    CHECK (devices::choice<Shape> (0.5f, 3) == Shape::saw);
+    CHECK (devices::choice<Shape> (2.6f, 3) == Shape::square);
+    CHECK (devices::choice<Shape> (-0.5f, 3) == Shape::sine);
+    CHECK (devices::choice<Shape> (noNumber, 3) == Shape::sine);
+}
+
+namespace
+{
+// Whether a value and a Count read as a choice with that count: an int does, a parameter's enumerator doesn't.
+template <typename Count>
+concept ReadsAsCount = requires (float value, Count count) { devices::choice<int> (value, count); };
+
+static_assert (ReadsAsCount<int>);
+static_assert (! ReadsAsCount<devices::Stereo::Parameter>);
+static_assert (! ReadsAsCount<devices::Equalizer::Parameter>);
+static_assert (! ReadsAsCount<devices::DeviceParameter>);
+} // namespace
+
+TEST_CASE ("A device's parameter is made from its enum or its own function, never from a field, a band's number or a number")
+{
+    using devices::DeviceParameter, devices::DrumSampler, devices::Equalizer, devices::FmSynth, devices::Multiband, devices::Stereo,
+        devices::Synth;
+
+    // From the device's enum of its parameters, and from what its function that works one out from a part gives.
+    static_assert (std::is_convertible_v<Stereo::Parameter, DeviceParameter>);
+    static_assert (std::is_convertible_v<Synth::Parameter, DeviceParameter>);
+    static_assert (std::is_convertible_v<Equalizer::Parameter, DeviceParameter>);
+    static_assert (std::is_convertible_v<DrumSampler::Parameter, DeviceParameter>);
+    static_assert (std::is_convertible_v<Multiband::Global, DeviceParameter>);
+    static_assert (std::is_same_v<decltype (Equalizer::getParameterIndex (0, Equalizer::gain)), DeviceParameter>);
+    static_assert (std::is_same_v<decltype (DrumSampler::getParameterIndex (0, DrumSampler::level)), DeviceParameter>);
+    static_assert (std::is_same_v<decltype (FmSynth::getParameterIndex (0, FmSynth::ratio)), DeviceParameter>);
+    static_assert (std::is_same_v<decltype (Synth::getParameter (0, Synth::oscPitch)), DeviceParameter>);
+    static_assert (std::is_same_v<decltype (Synth::getEnvelopeParameter (0, Synth::envAttack)), DeviceParameter>);
+    static_assert (std::is_same_v<decltype (Synth::getLfoParameter (0, Synth::lfoRate)), DeviceParameter>);
+    static_assert (std::is_same_v<decltype (Synth::getModParameter (0, Synth::modAmount)), DeviceParameter>);
+    static_assert (std::is_same_v<decltype (Multiband::getBandParameter (0, Multiband::post)), DeviceParameter>);
+    static_assert (std::is_same_v<decltype (Multiband::getPointParameter (0, 0, devices::curves::pointX)), DeviceParameter>);
+    static_assert (std::is_same_v<decltype (Multiband::getSoloParameter (0)), DeviceParameter>);
+
+    // Never from a part's field, a band's number or a plain number, made or passed.
+    static_assert (! std::is_constructible_v<DeviceParameter, Equalizer::Field>);
+    static_assert (! std::is_convertible_v<Equalizer::Field, DeviceParameter>);
+    static_assert (! std::is_constructible_v<DeviceParameter, DrumSampler::Field>);
+    static_assert (! std::is_constructible_v<DeviceParameter, FmSynth::Field>);
+    static_assert (! std::is_constructible_v<DeviceParameter, Synth::OscillatorField>);
+    static_assert (! std::is_constructible_v<DeviceParameter, Synth::EnvelopeField>);
+    static_assert (! std::is_constructible_v<DeviceParameter, Synth::LfoField>);
+    static_assert (! std::is_constructible_v<DeviceParameter, Synth::ModField>);
+    static_assert (! std::is_constructible_v<DeviceParameter, Multiband::BandField>);
+    static_assert (! std::is_constructible_v<DeviceParameter, Multiband::Band>);
+    static_assert (! std::is_constructible_v<DeviceParameter, devices::curves::PointField>);
+    static_assert (! std::is_constructible_v<DeviceParameter, int>);
+    static_assert (! std::is_convertible_v<int, DeviceParameter>);
+    static_assert (! std::is_constructible_v<DeviceParameter, std::size_t>);
+    static_assert (std::is_trivially_copyable_v<DeviceParameter>);
+
+    // At the place its enum or the device's function names, which it reads as.
+    CHECK (DeviceParameter (Stereo::gain).getIndex() == (int) Stereo::gain);
+    CHECK (Equalizer::getParameterIndex (2, Equalizer::gain).getIndex() == 2 * Equalizer::fieldsPerBand + (int) Equalizer::gain);
+    CHECK (Multiband::getSoloParameter (Multiband::mid).getIndex() == (int) Multiband::midSolo);
+    CHECK ((int) DeviceParameter::atIndex (7) == 7);
 }

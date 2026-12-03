@@ -5,6 +5,7 @@
 #include "TypedField.h"
 #include "ValueText.h"
 #include "devices/core/Clock.h"
+#include "devices/core/Values.h"
 #include "model/automation/AutomationModel.h"
 #include "model/midi/MidiLinkModel.h"
 #include "model/mixer/MixerModel.h"
@@ -1300,7 +1301,7 @@ void ChoiceAttachment::update()
     box.setEnabled (handle.isValid());
 
     if (handle.isValid())
-        box.setSelectedItemIndex (juce::roundToInt (handle.getValue() - minimum), juce::dontSendNotification);
+        box.setSelectedItemIndex (devices::choice<int> (handle.getValue() - minimum), juce::dontSendNotification);
 }
 
 //==============================================================================
@@ -1322,7 +1323,7 @@ ToggleAttachment::ToggleAttachment (juce::Button& b)
 
         // Switched from what it was without its modulation (a lane's value included), as a modulated knob moves that.
         if (handle.isValid())
-            handle.setValue (handle.getBaseValue() > 0.5f ? 0.0f : 1.0f);
+            handle.setValue (devices::isOn (handle.getBaseValue()) ? 0.0f : 1.0f);
 
         update();
 
@@ -1342,7 +1343,7 @@ void ToggleAttachment::update()
     button.setEnabled (handle.isValid());
 
     if (handle.isValid())
-        button.setToggleState (handle.getValue() > 0.5f, juce::dontSendNotification);
+        button.setToggleState (devices::isOn (handle.getValue()), juce::dontSendNotification);
 }
 
 //==============================================================================

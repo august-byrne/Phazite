@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SynthParts.h"
 #include "DeviceTint.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/Oscillators.h"
 #include "ui/theme/LookAndFeel.h"
@@ -478,7 +479,7 @@ void LfoView::mouseUp (const juce::MouseEvent&)
 
 ParameterHandle* LfoView::getWheelParameter()
 {
-    if (sync.exists() && sync.getValue() >= 0.5f && division.exists())
+    if (sync.exists() && devices::isOn (sync.getValue()) && division.exists())
         return &division;
 
     return rate.exists() ? &rate : nullptr;
@@ -681,8 +682,8 @@ SynthEditorBase::MadeEnvelope SynthEditorBase::makeEnvelopePart (const EnvelopeP
 
     auto part = makePicturePart (envelope.title, view, envelope.pictureHeight, envelope.pictureMinimumHeight, shown, 4);
 
-    if (envelope.partSwitch >= 0)
-        part.titleSwitch = &makePartSwitch (envelope.partSwitch, *part.content);
+    if (envelope.partSwitch.has_value())
+        part.titleSwitch = &makePartSwitch (*envelope.partSwitch, *part.content);
 
     return { part, view };
 }
@@ -691,16 +692,17 @@ DeviceLayout::Part SynthEditorBase::makeLfoPart (const LfoPart& lfo)
 {
     auto shape = std::make_shared<ParameterHandle> (getParameterOf (device, lfo.shape));
     auto& view = keep (std::make_unique<LfoView> (
-        lfo.pictureTitle, [shape] (float phase) { return getDrawnLfoValue (juce::roundToInt (shape->getValue()), phase); }, lfo.phase));
+        lfo.pictureTitle, [shape] (float phase) { return getDrawnLfoValue (devices::choice<int> (shape->getValue()), phase); }, lfo.phase));
 
     // An empty handle for what it hasn't.
-    const auto handleOf = [this] (int parameter) { return parameter >= 0 ? getParameterOf (device, parameter) : ParameterHandle(); };
+    const auto handleOf = [this] (std::optional<devices::DeviceParameter> parameter)
+    { return parameter.has_value() ? getParameterOf (device, *parameter) : ParameterHandle(); };
     view.setControls (handleOf (lfo.depth), handleOf (lfo.rate), handleOf (lfo.sync), handleOf (lfo.division));
 
     auto part = makePicturePart (lfo.title, view, lfo.pictureHeight, lfo.pictureMinimumHeight, lfo.controls, lfo.columns);
 
-    if (lfo.partSwitch >= 0)
-        part.titleSwitch = &makePartSwitch (lfo.partSwitch, *part.content);
+    if (lfo.partSwitch.has_value())
+        part.titleSwitch = &makePartSwitch (*lfo.partSwitch, *part.content);
 
     return part;
 }

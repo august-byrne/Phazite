@@ -9,6 +9,7 @@
 #include "DeviceEditorBase.h"
 #include "DeviceGraph.h"
 #include "GraphDot.h"
+#include "devices/core/DeviceParameter.h"
 #include "model/devices/ParameterHandle.h"
 #include "ui/components/DisplayTicker.h"
 
@@ -202,7 +203,7 @@ protected:
     // (the FM synth's and the Sampler's envelope and velocity, the Synth's drive).
     struct FilterParameters
     {
-        int on, type, cutoff, resonance, keyTracking, slope;
+        devices::DeviceParameter on, type, cutoff, resonance, keyTracking, slope;
         std::vector<ParameterEntry> more {};
     };
 
@@ -223,10 +224,10 @@ protected:
     struct EnvelopePart
     {
         juce::String title, pictureTitle;
-        int attack, decay, sustain, release, attackCurve, decayCurve, releaseCurve;
+        devices::DeviceParameter attack, decay, sustain, release, attackCurve, decayCurve, releaseCurve;
         std::function<float()> level;
         std::vector<ParameterEntry> more {};
-        int partSwitch = -1; // none
+        std::optional<devices::DeviceParameter> partSwitch {};
         int pictureHeight = 56, pictureMinimumHeight = 32;
     };
 
@@ -244,12 +245,11 @@ protected:
     struct LfoPart
     {
         juce::String title, pictureTitle;
-        int shape, rate;
+        devices::DeviceParameter shape, rate;
         std::vector<ParameterEntry> controls;
         int columns;
         std::function<float()> phase;
-        int depth = -1, sync = -1, division = -1; // none
-        int partSwitch = -1;
+        std::optional<devices::DeviceParameter> depth {}, sync {}, division {}, partSwitch {};
         int pictureHeight = 56, pictureMinimumHeight = 32;
     };
 

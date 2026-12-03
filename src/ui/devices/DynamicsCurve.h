@@ -36,6 +36,7 @@
 #pragma once
 
 #include "DeviceGraph.h"
+#include "devices/core/DeviceParameter.h"
 #include "devices/dynamics/DynamicsCurve.h"
 #include "model/devices/DeviceHandle.h"
 #include "ui/theme/DesignTokens.h"
@@ -62,8 +63,8 @@ public:
     DynamicsCurve (const DeviceHandle&, const std::vector<float>& values);
     ~DynamicsCurve() override;
 
-    // Which curve shows, and in what colour (by default the device's).
-    void setCurve (int firstParameter, std::optional<juce::Colour> = {});
+    // Which curve shows, by its first parameter (its count of points), and in what colour (by default the device's).
+    void setCurve (devices::DeviceParameter firstParameter, std::optional<juce::Colour> = {});
 
     // The level its compressor hears now, in decibels, as far as the area under the curve is lit; -90 dB or less, silence.
     void setHeardLevel (float decibels);
@@ -148,7 +149,7 @@ private:
 
     DeviceHandle device;
     const std::vector<float>& values;
-    int first = 0;
+    devices::DeviceParameter first = devices::DeviceParameter::atIndex (0);
     std::optional<juce::Colour> colour;
     float heard = -120.0f;
     bool frozen = false;
@@ -175,7 +176,7 @@ private:
     // Whether a point's level out is silence as the device plays it, at the point's level in: at the bottom, where the curve
     // lies along it (a gate's floor); not at the bottom left where a line rises from it, which plays -60 dB as -60 dB.
     bool isOutSilent (int point) const;
-    int getParameter (int point, devices::curves::PointField) const; // a point's field's, by the device's enum
+    devices::DeviceParameter getParameter (int point, devices::curves::PointField) const; // a point's field's, by the device's enum
     std::vector<graph::Handle> makeHandles();
     juce::String describeGesture (Target) const; // what a handle is and what a drag of it does
     std::optional<Target> findTarget (juce::Point<float>) const;

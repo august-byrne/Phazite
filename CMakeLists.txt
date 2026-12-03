@@ -128,6 +128,7 @@ target_sources(phazite_core PRIVATE
     src/devices/core/Clock.h
     src/devices/core/DeviceInfo.cpp
     src/devices/core/DeviceInfo.h
+    src/devices/core/DeviceParameter.h
     src/devices/core/DeviceScope.h
     src/devices/core/FallingValue.h
     src/devices/core/Glide.h

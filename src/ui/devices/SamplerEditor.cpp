@@ -2,6 +2,7 @@
 #include "SamplerEditor.h"
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "devices/core/Values.h"
 #include "devices/sampler/FactorySamples.h"
 #include "devices/sampler/SampleAnalysis.h"
 #include "devices/sampler/Sampler.h"
@@ -98,14 +99,14 @@ public:
 
     float value (int parameter) const { return values[(size_t) parameter]; }                     // as it plays, for the drawing
     float setByHand (int parameter) const { return handles[(size_t) parameter].getBaseValue(); } // for a drag's limits
-    int getMode() const { return juce::roundToInt (value (Sampler::mode)); }
+    Sampler::Mode getMode() const { return devices::choice<Sampler::Mode> (value (Sampler::mode)); }
 
     // The drawing's area, and where a part of the sound is across it.
     juce::Rectangle<float> getWaveArea() const
     {
         auto area = getLocalBounds().toFloat().reduced (2.0f);
 
-        if (getMode() == (int) Sampler::Mode::slice)
+        if (getMode() == Sampler::Mode::slice)
             area.removeFromBottom ((float) sliceStripHeight);
 
         return area;
@@ -183,7 +184,7 @@ public:
 
         if (drawn.changed (std::move (numbers)))
         {
-            slicesToClip.setVisible (getMode() == (int) Sampler::Mode::slice);
+            slicesToClip.setVisible (getMode() == Sampler::Mode::slice);
             repaint();
         }
 
@@ -216,7 +217,7 @@ public:
         updatePeaks ((int) area.getWidth());
 
         // The loop's band, under the sound.
-        if (playMode == (int) Sampler::Mode::classic && value (Sampler::loopOn) > 0.5f)
+        if (playMode == Sampler::Mode::classic && devices::isOn (value (Sampler::loopOn)))
         {
             const auto band = juce::Rectangle<float>::leftTopRightBottom (xFor (value (Sampler::loopStart)), area.getY(),
                                                                           xFor (value (Sampler::loopEnd)), area.getBottom());
@@ -244,7 +245,7 @@ public:
         }
 
         // One-Shot's fades, as ramps at the ends of what plays.
-        if (playMode == (int) Sampler::Mode::oneShot)
+        if (playMode == Sampler::Mode::oneShot)
         {
             const auto perMillisecond = (float) (sound->sampleRate * 0.001 / frames);
             const auto inEnd = std::min (to, from + value (Sampler::fadeIn) * perMillisecond);
@@ -254,14 +255,14 @@ public:
             g.drawLine (xFor (outStart), area.getY(), xFor (to), area.getBottom(), 1.5f);
         }
 
-        if (playMode == (int) Sampler::Mode::slice)
+        if (playMode == Sampler::Mode::slice)
             paintSlices (g, p, tint, area);
 
         // The start and end markers, each a line with a flag at its top pointing into what plays.
         paintMarker (g, p.text, xFor (from), area, true);
         paintMarker (g, p.text, xFor (to), area, false);
 
-        if (playMode == (int) Sampler::Mode::classic && value (Sampler::loopOn) > 0.5f)
+        if (playMode == Sampler::Mode::classic && devices::isOn (value (Sampler::loopOn)))
         {
             paintMarker (g, p.loop, xFor (value (Sampler::loopStart)), area, true);
             paintMarker (g, p.loop, xFor (value (Sampler::loopEnd)), area, false);
@@ -283,12 +284,12 @@ public:
         const auto corner = area.reduced ((float) Space::xs);
         auto info = juce::String (frames / std::max (1.0, sound->sampleRate), 2) + " s";
 
-        if (value (Sampler::reverse) > 0.5f)
+        if (devices::isOn (value (Sampler::reverse)))
             info = "Reversed  " + info;
 
         g.drawText (info, corner, juce::Justification::bottomRight, false);
 
-        if (playMode != (int) Sampler::Mode::slice)
+        if (playMode != Sampler::Mode::slice)
             g.drawText ("Root " + juce::MidiMessage::getMidiNoteName (juce::roundToInt (value (Sampler::root)), true, true, 4), corner,
                         juce::Justification::topLeft, false);
 
@@ -340,8 +341,8 @@ public:
         // A press on the sound plays it at its root, or the slice under the pointer.
         if (auto* sampler = editor.getDevice().getProcessor<Sampler>())
         {
-            auditioned = getMode() == (int) Sampler::Mode::slice ? Sampler::firstSliceNote + findSliceAt (fractionAt (e.position.x))
-                                                                 : juce::roundToInt (value (Sampler::root));
+            auditioned = getMode() == Sampler::Mode::slice ? Sampler::firstSliceNote + findSliceAt (fractionAt (e.position.x))
+                                                           : juce::roundToInt (value (Sampler::root));
             sampler->audition (auditioned, auditionVelocity);
         }
     }
@@ -613,7 +614,7 @@ private:
                                    .revertsOnDoubleClick = ! isThing };
         };
 
-        if (playMode == (int) Sampler::Mode::slice)
+        if (playMode == Sampler::Mode::slice)
         {
             shown.push_back ({ .id = stripID,
                                .shape = Shape::area,
@@ -627,7 +628,7 @@ private:
         for (const auto marker : { Sampler::start, Sampler::end })
             shown.push_back (lineOf (marker, getMarkerX (marker), { &handles[(size_t) marker] }));
 
-        if (playMode == (int) Sampler::Mode::classic && value (Sampler::loopOn) > 0.5f)
+        if (playMode == Sampler::Mode::classic && devices::isOn (value (Sampler::loopOn)))
         {
             for (const auto marker : { Sampler::loopStart, Sampler::loopEnd })
                 shown.push_back (lineOf (marker, getMarkerX (marker), { &handles[(size_t) marker] }));
@@ -709,9 +710,9 @@ public:
     // Which of the controls show: Classic's, One-Shot's, then Slice's for each way to slice, in SliceBy's order.
     static constexpr int numControls = 6;
 
-    static int getShown (int mode, int sliceBy)
+    static int getShown (Sampler::Mode mode, int sliceBy)
     {
-        return mode == (int) Sampler::Mode::classic ? 0 : (mode == (int) Sampler::Mode::oneShot ? 1 : 2 + std::clamp (sliceBy, 0, 3));
+        return mode == Sampler::Mode::classic ? 0 : (mode == Sampler::Mode::oneShot ? 1 : 2 + std::clamp (sliceBy, 0, 3));
     }
 
     SamplePart (SamplerEditor& e, ChoiceButtons& m, SampleView& v, ParameterSwitch& r, std::array<ParameterControls*, numControls> c)
@@ -963,11 +964,11 @@ juce::Button& SamplerEditor::getSoundButton() const
 
 juce::Component& SamplerEditor::getModeControls (int mode) const
 {
-    const auto sliceBy = juce::roundToInt (getParameterOf (device, Sampler::sliceBy).getValue());
-    return samplePart->getControls (SamplePart::getShown (mode, sliceBy));
+    const auto sliceBy = devices::choice<int> (getParameterOf (device, Sampler::sliceBy).getValue());
+    return samplePart->getControls (SamplePart::getShown (static_cast<Sampler::Mode> (mode), sliceBy));
 }
 
-float SamplerEditor::getMarkerX (int parameter) const
+float SamplerEditor::getMarkerX (devices::DeviceParameter parameter) const
 {
     return sampleView->getMarkerX (parameter);
 }
@@ -1052,9 +1053,9 @@ void SamplerEditor::refresh()
 {
     // The sound's name, the mode's controls, and the parts the mode doesn't use faint: the amp envelope outside Classic, the
     // root key and the voices' mode and glide in Slice mode, where each slice plays at its own pitch and choke cuts them.
-    const auto playMode = juce::roundToInt (getParameterOf (device, Sampler::mode).getValue());
+    const auto playMode = devices::choice<Sampler::Mode> (getParameterOf (device, Sampler::mode).getValue());
     samplePart->showSound (device.getSampleName());
-    samplePart->show (SamplePart::getShown (playMode, juce::roundToInt (getParameterOf (device, Sampler::sliceBy).getValue())));
+    samplePart->show (SamplePart::getShown (playMode, devices::choice<int> (getParameterOf (device, Sampler::sliceBy).getValue())));
     sampleView->refresh();
 
     const auto faintUnless = [] (juce::Component* control, bool used)
@@ -1063,9 +1064,9 @@ void SamplerEditor::refresh()
             control->setAlpha (used ? 1.0f : SwitchTint::partOff);
     };
 
-    faintUnless (ampContent, playMode == (int) Sampler::Mode::classic);
-    faintUnless (findControl (Sampler::root), playMode != (int) Sampler::Mode::slice);
-    faintUnless (findControl (Sampler::voiceMode), playMode != (int) Sampler::Mode::slice);
-    faintUnless (findControl (Sampler::glide), playMode != (int) Sampler::Mode::slice);
+    faintUnless (ampContent, playMode == Sampler::Mode::classic);
+    faintUnless (findControl (Sampler::root), playMode != Sampler::Mode::slice);
+    faintUnless (findControl (Sampler::voiceMode), playMode != Sampler::Mode::slice);
+    faintUnless (findControl (Sampler::glide), playMode != Sampler::Mode::slice);
 }
 } // namespace phazite::ui

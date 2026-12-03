@@ -450,4 +450,8 @@ private:
 
     static_assert (std::atomic<double>::is_always_lock_free);
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Compressor::Parameter> = true;
 } // namespace phazite::devices

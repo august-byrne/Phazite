@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "FmEditor.h"
 #include "DeviceTint.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/fm/FmSynth.h"
 #include "ui/theme/LookAndFeel.h"
@@ -24,9 +25,9 @@ namespace
     constexpr int tabHeight = 20, tabGap = 4, groupGap = 3, groupRowGap = 4;
     constexpr int bendWidth = 32; // a stage's bend, beside its time
 
-    juce::String getParameterName (int parameter)
+    juce::String getParameterName (devices::DeviceParameter parameter)
     {
-        const auto name = FmSynth::info.parameters[(size_t) parameter].name;
+        const auto name = FmSynth::info.parameters[(size_t) parameter.getIndex()].name;
         return { name.data(), name.size() };
     }
 
@@ -360,13 +361,13 @@ namespace
             bend
         };
 
-        ParameterStrip (const DeviceHandle& device, int parameter, const juce::String& shownName, Look shownAs)
+        ParameterStrip (const DeviceHandle& device, devices::DeviceParameter parameter, const juce::String& shownName, Look shownAs)
             : ValueSlider (RotaryHorizontalVerticalDrag, getParameterName (parameter),
-                           FmSynth::info.parameters[(size_t) parameter].defaultValue),
+                           FmSynth::info.parameters[(size_t) parameter.getIndex()].defaultValue),
               caption (shownName),
               look (shownAs)
         {
-            const auto& info = FmSynth::info.parameters[(size_t) parameter];
+            const auto& info = FmSynth::info.parameters[(size_t) parameter.getIndex()];
             setTextBoxStyle (NoTextBox, false, 0, 0);
             setPopupDisplayEnabled (false, false, nullptr);
             setMouseDragSensitivity (200);
@@ -493,7 +494,7 @@ namespace
                 button->setTooltip (tooltips[i]);
                 button->onClick = [this, i]
                 {
-                    if (juce::roundToInt (wave.getValue()) != i)
+                    if (devices::choice<int> (wave.getValue()) != i)
                         wave.setValue ((float) i);
 
                     update();
@@ -506,7 +507,7 @@ namespace
 
         void update()
         {
-            const auto played = juce::roundToInt (wave.getValue());
+            const auto played = devices::choice<int> (wave.getValue());
 
             for (int i = 0; i < buttons.size(); ++i)
                 buttons[i]->setToggleState (i == played, juce::dontSendNotification);
@@ -680,7 +681,7 @@ public:
         refresh();
     }
 
-    int getChosen() const { return std::clamp (juce::roundToInt (algorithm.getValue()), 0, FmSynth::numAlgorithms - 1); }
+    int getChosen() const { return devices::choice<int> (algorithm.getValue(), FmSynth::numAlgorithms); }
 
     juce::Button& getStep (bool forward) { return forward ? next : previous; }
 
@@ -810,7 +811,7 @@ public:
         for (int op = 0; op < FmSynth::numOperators; ++op)
         {
             looks[(size_t) op].lit = lit[(size_t) op];
-            looks[(size_t) op].on = parameters[(size_t) FmSynth::getParameterIndex (op, Field::on)].getValue() > 0.5f;
+            looks[(size_t) op].on = devices::isOn (parameters[(size_t) FmSynth::getParameterIndex (op, Field::on)].getValue());
             looks[(size_t) op].feedback = parameters[(size_t) FmSynth::getParameterIndex (op, Field::feedback)].getValue();
             looks[(size_t) op].hovered = editor.getHoveredOperator() == op;
         }
@@ -937,7 +938,7 @@ public:
 
         for (int op = 0; op < FmSynth::numOperators; ++op)
         {
-            looks[(size_t) op].on = getParameterOf (e.getDevice(), FmSynth::getParameterIndex (op, Field::on)).getValue() > 0.5f;
+            looks[(size_t) op].on = devices::isOn (getParameterOf (e.getDevice(), FmSynth::getParameterIndex (op, Field::on)).getValue());
             looks[(size_t) op].feedback = getParameterOf (e.getDevice(), FmSynth::getParameterIndex (op, Field::feedback)).getValue();
         }
 
@@ -952,7 +953,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto& p = getPalette (*this);
-        const auto chosen = juce::roundToInt (algorithm.getValue());
+        const auto chosen = devices::choice<int> (algorithm.getValue());
 
         for (int index = 0; index < FmSynth::numAlgorithms; ++index)
         {
@@ -995,7 +996,7 @@ public:
         if (index < 0 || e.mods.isPopupMenu())
             return;
 
-        if (index != juce::roundToInt (algorithm.getValue()))
+        if (index != devices::choice<int> (algorithm.getValue()))
             algorithm.setValue ((float) index);
 
         if (editor != nullptr)
@@ -1164,16 +1165,16 @@ public:
 
         wave->update();
 
-        const auto isFixed = fixed.getValue() > 0.5f;
+        const auto isFixed = devices::isOn (fixed.getValue());
         ratio->setVisible (! isFixed);
         fine->setVisible (! isFixed);
         frequency->setVisible (isFixed);
-        const auto alpha = on.getValue() > 0.5f ? 1.0f : SwitchTint::partOff;
+        const auto alpha = devices::isOn (on.getValue()) ? 1.0f : SwitchTint::partOff;
         header.setAlpha (alpha);
         groupArea.setAlpha (alpha);
 
         // Where its wave starts means something only while each note starts its waves again.
-        startPhase->setAlpha (juce::roundToInt (phaseMode.getValue()) == (int) FmSynth::Phase::reset ? 1.0f : SwitchTint::partOff);
+        startPhase->setAlpha (devices::choice<FmSynth::Phase> (phaseMode.getValue()) == FmSynth::Phase::reset ? 1.0f : SwitchTint::partOff);
 
         const auto carrier = FmSynth::isCarrier (algorithm, op);
 
@@ -1717,6 +1718,6 @@ void FmEditor::refresh()
 
     // The filter's envelope does nothing while the filter is off, and shows faint with it.
     if (filterEnvelopePart != nullptr)
-        filterEnvelopePart->setAlpha (filterOn.getValue() > 0.5f ? 1.0f : SwitchTint::partOff);
+        filterEnvelopePart->setAlpha (devices::isOn (filterOn.getValue()) ? 1.0f : SwitchTint::partOff);
 }
 } // namespace phazite::ui

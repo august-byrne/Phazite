@@ -2,6 +2,7 @@
 #include "EqEditor.h"
 #include "DeviceTint.h"
 #include "ParameterControls.h"
+#include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 #include "devices/eq/Equalizer.h"
 #include "ui/theme/LookAndFeel.h"
@@ -53,12 +54,12 @@ namespace
         return juce::String (text.data(), text.size());
     }
 
-    const devices::ParameterInfo& getInfo (int index)
+    const devices::ParameterInfo& getInfo (devices::DeviceParameter parameter)
     {
-        return Eq::info.parameters[(size_t) index];
+        return Eq::info.parameters[(size_t) parameter.getIndex()];
     }
 
-    int indexOf (int band, Eq::Field field)
+    devices::DeviceParameter indexOf (int band, Eq::Field field)
     {
         return Eq::getParameterIndex (band, field);
     }
@@ -92,9 +93,9 @@ namespace
         float gain, dynamic;
 
         BandValues (const std::vector<float>& values, int band)
-            : on (values[(size_t) indexOf (band, Eq::on)] > 0.5f),
-              type (juce::roundToInt (values[(size_t) indexOf (band, Eq::type)])),
-              placement ((Placement) juce::jlimit (0, 4, juce::roundToInt (values[(size_t) indexOf (band, Eq::placement)]))),
+            : on (devices::isOn (values, indexOf (band, Eq::on))),
+              type (devices::choice<int> (values, indexOf (band, Eq::type))),
+              placement (devices::choice<Placement> (values, indexOf (band, Eq::placement), (int) Placement::right + 1)),
               gain (values[(size_t) indexOf (band, Eq::gain)]),
               dynamic (values[(size_t) indexOf (band, Eq::dynamic)])
         {
@@ -271,7 +272,7 @@ public:
     juce::Point<float> getDot (int band) const
     {
         const auto& shown = editor.values;
-        const auto type = juce::roundToInt (shown[(size_t) indexOf (band, Eq::type)]);
+        const auto type = devices::choice<int> (shown, indexOf (band, Eq::type));
         const auto gain = hasGain (type) ? (double) shown[(size_t) indexOf (band, Eq::gain)] : 0.0;
         return { xFor (shown[(size_t) indexOf (band, Eq::frequency)]), yForGain (juce::jlimit (-gainRange, gainRange, gain)) };
     }
@@ -472,7 +473,7 @@ private:
     // What a drag of a band's dot moves: its frequency and, for a shelf or a bell, its gain.
     std::vector<ParameterHandle*> getDotParameters (int band)
     {
-        if (hasGain (juce::roundToInt (editor.values[(size_t) indexOf (band, Eq::type)])))
+        if (hasGain (devices::choice<int> (editor.values, indexOf (band, Eq::type))))
             return { &bandFrequencies[(size_t) band], &gains[(size_t) band] };
 
         return { &bandFrequencies[(size_t) band] };
@@ -671,7 +672,7 @@ private:
 
         for (int band = 0; band < Eq::numBands; ++band)
         {
-            const auto on = editor.values[(size_t) indexOf (band, Eq::on)] > 0.5f;
+            const auto on = devices::isOn (editor.values, indexOf (band, Eq::on));
             const auto colour = getBandColour (band);
             const auto dot = juce::Rectangle<float> (2.0f * GraphTint::dotRadius, 2.0f * GraphTint::dotRadius).withCentre (getDot (band));
 
@@ -693,10 +694,10 @@ private:
     // a shelf that isn't dynamic, and Turn On or Off; each one undo step.
     void addBandItems (juce::PopupMenu& menu, int band)
     {
-        const auto type = juce::roundToInt (editor.values[(size_t) indexOf (band, Eq::type)]);
-        const auto slope = juce::roundToInt (editor.values[(size_t) indexOf (band, Eq::slope)]);
-        const auto placement = juce::roundToInt (editor.values[(size_t) indexOf (band, Eq::placement)]);
-        const auto on = editor.values[(size_t) indexOf (band, Eq::on)] > 0.5f;
+        const auto type = devices::choice<int> (editor.values, indexOf (band, Eq::type));
+        const auto slope = devices::choice<int> (editor.values, indexOf (band, Eq::slope));
+        const auto placement = devices::choice<int> (editor.values, indexOf (band, Eq::placement));
+        const auto on = devices::isOn (editor.values, indexOf (band, Eq::on));
         const auto& types = getInfo (indexOf (band, Eq::type)).choices;
         const auto& slopes = getInfo (indexOf (band, Eq::slope)).choices;
         const auto& placements = getInfo (indexOf (band, Eq::placement)).choices;
@@ -1024,7 +1025,7 @@ void EqEditor::refresh()
     }
 
     for (int band = 0; band < Eq::numBands; ++band)
-        bandButtons[band]->setAlpha (values[(size_t) indexOf (band, Eq::on)] > 0.5f ? 1.0f : GraphTint::partOff);
+        bandButtons[band]->setAlpha (devices::isOn (values, indexOf (band, Eq::on)) ? 1.0f : GraphTint::partOff);
 
     // What each knob is set to, under its name (none for a knob that doesn't apply).
     Knob* const knobs[] = { &frequencyKnob, &gainKnob, &qKnob, &dynamicKnob, &thresholdKnob, &outputKnob };

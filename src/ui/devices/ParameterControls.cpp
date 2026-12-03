@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ParameterControls.h"
 #include "DeviceLayout.h"
+#include "devices/core/Values.h"
 #include "ui/components/WheelBurst.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -31,7 +32,7 @@ namespace
     // right-click's showed the menu, and picks nothing. Compared without the modulation, as a click on a modulated switch is.
     void pickOption (ParameterHandle& parameter, const ParameterMenuClicks& menuClicks, int option)
     {
-        if (! menuClicks.isMenuClick() && juce::roundToInt (parameter.getBaseValue() - parameter.getRange().start) != option)
+        if (! menuClicks.isMenuClick() && devices::choice<int> (parameter.getBaseValue() - parameter.getRange().start) != option)
         {
             WheelBurst::endAll(); // a choice made is a step of its own
             parameter.setValue (parameter.getRange().start + (float) option);
@@ -39,17 +40,17 @@ namespace
     }
 } // namespace
 
-const devices::ParameterInfo* findParameterInfo (const DeviceHandle& device, int parameter)
+const devices::ParameterInfo* findParameterInfo (const DeviceHandle& device, devices::DeviceParameter parameter)
 {
     const auto* info = device.getInfo();
-    return info != nullptr && juce::isPositiveAndBelow (parameter, info->parameters.size()) ? &info->parameters[(size_t) parameter]
-                                                                                            : nullptr;
+    const auto index = parameter.getIndex();
+    return info != nullptr && juce::isPositiveAndBelow (index, info->parameters.size()) ? &info->parameters[(size_t) index] : nullptr;
 }
 
-ParameterHandle getParameterOf (const DeviceHandle& device, int parameter, const juce::String& undoName)
+ParameterHandle getParameterOf (const DeviceHandle& device, devices::DeviceParameter parameter, const juce::String& undoName)
 {
     const auto* info = findParameterInfo (device, parameter);
-    jassert (info != nullptr || device.getInfo() == nullptr); // a place the device hasn't: a number of another enum
+    jassert (info != nullptr || device.getInfo() == nullptr); // a place beyond the device's parameters
     return info != nullptr ? device.getParameter (info->id, undoName) : ParameterHandle();
 }
 
@@ -96,13 +97,13 @@ juce::String describeParameter (const devices::ParameterInfo& parameter, const P
             for (const auto& choice : parameter.choices)
                 choices.add (toString (choice));
 
-            const auto first = (int) std::lround (parameter.defaultValue - parameter.minimum);
+            const auto first = devices::choice<int> (parameter.defaultValue - parameter.minimum);
             return choices.joinIntoString (", ")
                    + (juce::isPositiveAndBelow (first, choices.size()) ? ", " + choices[first] + " at first" : juce::String());
         }
 
         if (parameter.unit == devices::Unit::toggle)
-            return juce::String ("on or off, ") + (parameter.defaultValue > 0.5f ? "on" : "off") + " at first";
+            return juce::String ("on or off, ") + (devices::isOn (parameter.defaultValue) ? "on" : "off") + " at first";
 
         return "from " + handle.getText (parameter.minimum) + " to " + handle.getText (parameter.maximum) + ", "
                + handle.getText (parameter.defaultValue)
@@ -136,7 +137,7 @@ juce::String getShownName (const juce::String& name, const juce::String& partTit
 //==============================================================================
 struct ParameterControls::Control
 {
-    int parameter = -1; // by the device's enum
+    int parameter = -1; // its place among the device's
     std::unique_ptr<Knob> knob;
     std::unique_ptr<juce::ComboBox> box;
     std::unique_ptr<juce::ToggleButton> toggle; // for a parameter that is on or off
@@ -177,7 +178,7 @@ ParameterControls::ParameterControls (const DeviceHandle& device, const std::vec
         auto handle = device.getParameter (parameter.id);
         const auto help = describeParameter (parameter, handle, entry.help);
         auto control = std::make_unique<Control>();
-        control->parameter = entry.parameter;
+        control->parameter = entry.parameter.getIndex();
         control->name = makeLabel (entry.shownName.isNotEmpty() ? entry.shownName : getShownName (fullName, dropFromNames));
         addAndMakeVisible (*control->name);
 
@@ -240,7 +241,7 @@ int ParameterControls::getWidthOf (const Control& control) const
     return control.box != nullptr ? getCellWidth (Size::compact) * 3 / 2 + Space::s : getCellWidth (size);
 }
 
-void ParameterControls::showParameters (const DeviceHandle& device, const std::vector<int>& parameters)
+void ParameterControls::showParameters (const DeviceHandle& device, const std::vector<devices::DeviceParameter>& parameters)
 {
     for (size_t n = 0; n < controls.size() && n < parameters.size(); ++n)
     {
@@ -257,7 +258,7 @@ void ParameterControls::showParameters (const DeviceHandle& device, const std::v
         const auto fullName = toString (parameter.name);
         auto handle = device.getParameter (parameter.id);
         const auto help = describeParameter (parameter, handle);
-        control.parameter = parameters[n];
+        control.parameter = parameters[n].getIndex();
 
         if (control.box != nullptr)
         {
@@ -287,11 +288,11 @@ void ParameterControls::showParameters (const DeviceHandle& device, const std::v
     refresh();
 }
 
-juce::Component* ParameterControls::findControl (int parameter) const
+juce::Component* ParameterControls::findControl (devices::DeviceParameter parameter) const
 {
     for (const auto& control : controls)
     {
-        if (control->parameter == parameter)
+        if (control->parameter == parameter.getIndex())
         {
             if (control->knob != nullptr)
                 return control->knob.get();
@@ -367,7 +368,8 @@ void ParameterControls::resized()
 }
 
 //==============================================================================
-ParameterSwitch::ParameterSwitch (const DeviceHandle& device, int parameter, const juce::String& buttonText, const juce::String& tooltip)
+ParameterSwitch::ParameterSwitch (const DeviceHandle& device, devices::DeviceParameter parameter, const juce::String& buttonText,
+                                  const juce::String& tooltip)
     : juce::TextButton (buttonText),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
@@ -387,10 +389,10 @@ int ParameterSwitch::getPreferredWidth()
 }
 
 //==============================================================================
-ChoiceButtons::ChoiceButtons (const DeviceHandle& device, int parameterIndex, Direction d, const std::vector<juce::String>& tooltips,
-                              const std::vector<juce::String>& shownTexts)
+ChoiceButtons::ChoiceButtons (const DeviceHandle& device, devices::DeviceParameter choiceParameter, Direction d,
+                              const std::vector<juce::String>& tooltips, const std::vector<juce::String>& shownTexts)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
-      parameter (getParameterOf (device, parameterIndex)),
+      parameter (getParameterOf (device, choiceParameter)),
       direction (d)
 {
     const auto info = parameter.getInfo();
@@ -457,7 +459,7 @@ int ChoiceButtons::getPreferredHeight() const
 
 void ChoiceButtons::refresh()
 {
-    const auto chosen = juce::roundToInt (parameter.getValue() - parameter.getRange().start);
+    const auto chosen = devices::choice<int> (parameter.getValue() - parameter.getRange().start);
 
     for (int i = 0; i < buttons.size(); ++i)
         buttons[i]->setToggleState (i == chosen, juce::dontSendNotification);
@@ -537,9 +539,9 @@ namespace
     };
 } // namespace
 
-ChoiceTabs::ChoiceTabs (const DeviceHandle& device, int parameterIndex, const std::vector<juce::String>& tooltips)
+ChoiceTabs::ChoiceTabs (const DeviceHandle& device, devices::DeviceParameter choiceParameter, const std::vector<juce::String>& tooltips)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
-      parameter (getParameterOf (device, parameterIndex))
+      parameter (getParameterOf (device, choiceParameter))
 {
     const auto info = parameter.getInfo();
 
@@ -572,7 +574,7 @@ ChoiceTabs::~ChoiceTabs() = default;
 
 void ChoiceTabs::refresh()
 {
-    const auto now = juce::jlimit (0, std::max (0, tabs.size() - 1), juce::roundToInt (parameter.getValue() - parameter.getRange().start));
+    const auto now = devices::choice<int> (parameter.getValue() - parameter.getRange().start, std::max (1, tabs.size()));
 
     for (int i = 0; i < tabs.size(); ++i)
         tabs[i]->setToggleState (i == now, juce::dontSendNotification);

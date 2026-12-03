@@ -206,14 +206,25 @@ public:
         modFields
     };
 
-    static constexpr int getParameter (int osc, OscillatorField field) noexcept { return osc1On + osc * oscFields + field; }
-    static constexpr int getEnvelopeParameter (int envelope, EnvelopeField field) noexcept
+    static constexpr DeviceParameter getParameter (int osc, OscillatorField field) noexcept
     {
-        return env1Attack + envelope * envFields + field;
+        return DeviceParameter::atIndex (osc1On + osc * oscFields + field);
     }
 
-    static constexpr int getLfoParameter (int lfo, LfoField field) noexcept { return lfo1Shape + lfo * lfoFields + field; }
-    static constexpr int getModParameter (int slot, ModField field) noexcept { return mod1Source + slot * modFields + field; }
+    static constexpr DeviceParameter getEnvelopeParameter (int envelope, EnvelopeField field) noexcept
+    {
+        return DeviceParameter::atIndex (env1Attack + envelope * envFields + field);
+    }
+
+    static constexpr DeviceParameter getLfoParameter (int lfo, LfoField field) noexcept
+    {
+        return DeviceParameter::atIndex (lfo1Shape + lfo * lfoFields + field);
+    }
+
+    static constexpr DeviceParameter getModParameter (int slot, ModField field) noexcept
+    {
+        return DeviceParameter::atIndex (mod1Source + slot * modFields + field);
+    }
 
     enum class Warp
     {
@@ -740,4 +751,8 @@ private:
     // crosses into another frame, or its firstFrame was set to -1.
     static void place (const Wavetable&, Reader&, float frame) noexcept;
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Synth::Parameter> = true;
 } // namespace phazite::devices

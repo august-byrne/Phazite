@@ -5,6 +5,8 @@
 // (engine/nodes/DeviceRunner.h). Type and parameter IDs are saved in projects (model/base/internal/Schema.h).
 #pragma once
 
+#include "DeviceParameter.h"
+
 #include <juce_core/juce_core.h>
 
 #include <optional>

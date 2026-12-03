@@ -2,6 +2,7 @@
 #include "SynthEditor.h"
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "devices/core/Values.h"
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/FactoryWavetables.h"
 #include "ui/input/LibraryDrag.h"
@@ -418,7 +419,7 @@ public:
         tick();
     }
 
-    juce::Component* findControl (int parameter)
+    juce::Component* findControl (devices::DeviceParameter parameter)
     {
         for (int slot = 0; slot < Synth::numModSlots; ++slot)
         {
@@ -725,12 +726,12 @@ void SynthEditor::refresh()
         tableButtons[(size_t) osc]->setButtonText (name);
         views[(size_t) osc]->setTable (device.getWavetable (osc), name);
 
-        const auto on = getParameterOf (device, Synth::getParameter (osc, Synth::oscOn)).getValue() > 0.5f;
+        const auto on = devices::isOn (getParameterOf (device, Synth::getParameter (osc, Synth::oscOn)).getValue());
         const auto position = synth != nullptr ? synth->getPlayedPosition (osc)
                                                : getParameterOf (device, Synth::getParameter (osc, Synth::oscPosition)).getValue();
 
         // Its warp at the knob's amount, or while a note plays at the amount the newest note plays it at (its modulation's).
-        const auto warp = (Synth::Warp) juce::roundToInt (getParameterOf (device, Synth::getParameter (osc, Synth::oscWarp)).getValue());
+        const auto warp = devices::choice<Synth::Warp> (getParameterOf (device, Synth::getParameter (osc, Synth::oscWarp)).getValue());
         const auto amount = synth != nullptr && synth->getActiveVoices() > 0
                                 ? synth->getShown().warpAmounts[(size_t) osc].get()
                                 : getParameterOf (device, Synth::getParameter (osc, Synth::oscWarpAmount)).getValue();
@@ -793,7 +794,7 @@ namespace
     struct RingTarget
     {
         Synth::ModTarget target;
-        int parameter; // its knob's, by the synth's enum
+        devices::DeviceParameter parameter; // its knob's
         Moves moves;
     };
 
@@ -900,8 +901,8 @@ void SynthEditor::showOwnModulation()
     // as the synth moves it), and each target's least and most move: the sum over the slots on it of each one's amount over
     // its source's range. The velocity's on the cutoff apart: while a note plays, the ring is about the cutoff they make.
     const auto slotValue = [this] (int slot, int field) { return ringInputs[(size_t) (slot * numFields + field)]; };
-    const auto sourceOf = [&slotValue] (int slot) { return (Synth::ModSource) juce::roundToInt (slotValue (slot, 0)); };
-    const auto targetOf = [&slotValue] (int slot) { return (size_t) juce::roundToInt (slotValue (slot, 1)); };
+    const auto sourceOf = [&slotValue] (int slot) { return devices::choice<Synth::ModSource> (slotValue (slot, 0)); };
+    const auto targetOf = [&slotValue] (int slot) { return devices::choice<size_t> (slotValue (slot, 1)); };
     const auto aims = [&] (int slot)
     {
         const auto target = targetOf (slot);

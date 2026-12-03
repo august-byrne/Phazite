@@ -125,4 +125,8 @@ private:
     void makeBands (std::span<const float> parameters, int count);
     float getCarrierSample (Carrier, float voice, const ProcessContext&, int sample);
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Vocoder::Parameter> = true;
 } // namespace phazite::devices

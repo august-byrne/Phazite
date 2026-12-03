@@ -139,4 +139,8 @@ private:
 
     static_assert (std::atomic<int>::is_always_lock_free);
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Motion::Parameter> = true;
 } // namespace phazite::devices

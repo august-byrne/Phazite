@@ -3,6 +3,7 @@
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
 #include "GraphDot.h"
+#include "devices/core/Values.h"
 #include "devices/delay/Delay.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -44,14 +45,14 @@ namespace
         return about;
     }
 
-    const devices::ParameterInfo& getInfo (int index)
+    const devices::ParameterInfo& getInfo (devices::DeviceParameter parameter)
     {
-        return Delay::info.parameters[(size_t) index];
+        return Delay::info.parameters[(size_t) parameter.getIndex()];
     }
 
-    std::unique_ptr<Knob> makeKnob (int index)
+    std::unique_ptr<Knob> makeKnob (devices::DeviceParameter shown)
     {
-        const auto& parameter = getInfo (index);
+        const auto& parameter = getInfo (shown);
         auto knob = std::make_unique<Knob> (juce::String (parameter.name.data(), parameter.name.size()), parameter.defaultValue);
         showAsParameter (*knob, parameter);
         return knob;
@@ -82,8 +83,8 @@ public:
 
         parameters = getAllParameters (device, Delay::info);
 
-        for (auto [knob, attachment, index] : { std::tuple { &lowCutKnob, &lowCutAttachment, (int) Delay::lowCut },
-                                                std::tuple { &highCutKnob, &highCutAttachment, (int) Delay::highCut } })
+        for (auto [knob, attachment, index] : { std::tuple { &lowCutKnob, &lowCutAttachment, Delay::lowCut },
+                                                std::tuple { &highCutKnob, &highCutAttachment, Delay::highCut } })
         {
             *knob = makeKnob (index);
             *attachment = std::make_unique<ParameterAttachment> (**knob);
@@ -150,9 +151,9 @@ public:
 
             if (isSynced())
             {
-                const auto index = (int) (side == 0 ? Delay::note : Delay::noteRight);
+                const auto index = side == 0 ? Delay::note : Delay::noteRight;
                 const auto& choices = getInfo (index).choices;
-                const auto chosen = juce::jlimit (0, (int) choices.size() - 1, juce::roundToInt (parameters[(size_t) index].getValue()));
+                const auto chosen = devices::choice<int> (parameters[(size_t) index].getValue(), (int) choices.size());
                 text = juce::String (choices[(size_t) chosen].data(), choices[(size_t) chosen].size()) + "  " + text;
             }
 
@@ -328,13 +329,13 @@ private:
         return delay != nullptr ? juce::Decibels::decibelsToGain (-delay->getShownDuck().get()) : 1.0f;
     }
 
-    bool isSynced() const { return parameters[Delay::sync].getValue() > 0.5f; }
-    bool isLinked() const { return parameters[Delay::link].getValue() > 0.5f; }
-    bool bounces() const { return parameters[Delay::pingPong].getValue() > 0.5f; }
-    bool isFrozen() const { return parameters[Delay::freeze].getValue() > 0.5f; }
+    bool isSynced() const { return devices::isOn (parameters[Delay::sync].getValue()); }
+    bool isLinked() const { return devices::isOn (parameters[Delay::link].getValue()); }
+    bool bounces() const { return devices::isOn (parameters[Delay::pingPong].getValue()); }
+    bool isFrozen() const { return devices::isOn (parameters[Delay::freeze].getValue()); }
     bool isSplit() const { return bounces() || ! isLinked(); } // the left's above the middle line, the right's below
 
-    int timeParameter (int side) const
+    devices::DeviceParameter timeParameter (int side) const
     {
         if (side == 0)
             return isSynced() ? Delay::note : Delay::time;
@@ -679,7 +680,7 @@ juce::String DelayEditor::getReadout() const
 void DelayEditor::refresh()
 {
     // The right's own time does nothing while Link is on: faint.
-    const auto linked = getParameterOf (device, Delay::link).getValue() > 0.5f;
+    const auto linked = devices::isOn (getParameterOf (device, Delay::link).getValue());
 
     for (const auto parameter : { Delay::noteRight, Delay::timeRight })
         if (auto* control = findControl (parameter))

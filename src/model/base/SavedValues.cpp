@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "model/base/internal/SavedValues.h"
+#include "devices/core/Values.h"
 #include "model/base/Numbers.h"
 #include "model/base/internal/SongText.h"
 
@@ -18,7 +19,7 @@ bool isDefaultValue (const devices::ParameterInfo& info, float value)
 juce::var toSavedValue (const devices::ParameterInfo& info, float value)
 {
     if (info.unit == devices::Unit::choice)
-        if (const auto name = devices::getChoiceName (info, juce::roundToInt (value - info.minimum)); ! name.empty())
+        if (const auto name = devices::getChoiceName (info, devices::choice<int> (value - info.minimum)); ! name.empty())
             return juce::String::fromUTF8 (name.data(), (int) name.size());
 
     return value;

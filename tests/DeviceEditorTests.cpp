@@ -42,6 +42,7 @@
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <type_traits>
 #include <typeinfo>
 
 namespace
@@ -206,13 +207,26 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
 TEST_CASE ("Editors reach a device's parameters by its enum: a parameter's description and handle, and its values as one list")
 {
     using phazite::devices::Compressor;
+
+    // A grid's entry names a parameter by its device's enum, or as a DeviceParameter; a field's enum or a plain number isn't one.
+    using phazite::ui::ParameterEntry;
+    static_assert (std::is_constructible_v<ParameterEntry, Compressor::Parameter>);
+    static_assert (std::is_constructible_v<ParameterEntry, Equalizer::Parameter, juce::String>);
+    static_assert (std::is_constructible_v<ParameterEntry, phazite::devices::DeviceParameter>);
+    static_assert (! std::is_constructible_v<ParameterEntry, int>);
+    static_assert (! std::is_constructible_v<ParameterEntry, int, juce::String>);
+    static_assert (! std::is_constructible_v<ParameterEntry, Equalizer::Field>);
+    static_assert (! std::is_constructible_v<ParameterEntry, Equalizer::Field, juce::String>);
+    static_assert (! std::is_convertible_v<Equalizer::Field, ParameterEntry>);
+
     SongWithDevice song (Compressor::typeID);
     const auto device = phazite::makeDeviceHandle (*song.song, song.id);
 
     // By its place among the device's parameters; nothing for a place it hasn't.
     CHECK (phazite::ui::findParameterInfo (device, Compressor::attack) == &Compressor::info.parameters[Compressor::attack]);
-    CHECK (phazite::ui::findParameterInfo (device, -1) == nullptr);
-    CHECK (phazite::ui::findParameterInfo (device, (int) Compressor::info.parameters.size()) == nullptr);
+    CHECK (phazite::ui::findParameterInfo (device, phazite::devices::DeviceParameter::atIndex (-1)) == nullptr);
+    CHECK (phazite::ui::findParameterInfo (device, phazite::devices::DeviceParameter::atIndex ((int) Compressor::info.parameters.size()))
+           == nullptr);
     REQUIRE (phazite::ui::getParameterOf (device, Compressor::release).isValid());
     CHECK (phazite::ui::getParameterOf (device, Compressor::release).getInfo()->id == "release");
     CHECK_FALSE (phazite::ui::getParameterOf (phazite::DeviceHandle(), Compressor::release).isValid()); // gone: none, silently

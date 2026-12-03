@@ -76,11 +76,19 @@ public:
     };
 
     static constexpr int fieldsPerBand = 9;
-    static constexpr int outputParameter = numBands * fieldsPerBand;
-    static constexpr int phaseParameter = outputParameter + 1; // Phase
-    static constexpr int mixParameter = outputParameter + 2;   // applied by its runner (DeviceInfo.h, mixParameterID)
-    static constexpr int numParameters = outputParameter + 3;
-    static constexpr int getParameterIndex (int band, Field field) noexcept { return band * fieldsPerBand + (int) field; }
+    static constexpr DeviceParameter getParameterIndex (int band, Field field) noexcept
+    {
+        return DeviceParameter::atIndex (band * fieldsPerBand + (int) field);
+    }
+
+    // Its parameters after its bands'.
+    enum Parameter
+    {
+        outputParameter = numBands * fieldsPerBand,
+        phaseParameter, // Phase
+        mixParameter,   // applied by its runner (DeviceInfo.h, mixParameterID)
+        numParameters
+    };
 
     // How far above its Threshold the sound in a dynamic band must be for its gain to move by the whole Dynamic: from none
     // at the Threshold to all of it this many decibels above.
@@ -233,4 +241,8 @@ private:
     void play (Band&, int numChannels, float* const* channels, int length);
     void playOn (int where, Filters&, const Band&, int numChannels, float* const* channels, int length);
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Equalizer::Parameter> = true;
 } // namespace phazite::devices

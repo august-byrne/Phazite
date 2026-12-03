@@ -82,7 +82,7 @@ juce::String getShownName (juce::Component& control)
 }
 
 // What a control's tooltip says besides its parameter's range, if anything.
-juce::String describeHelp (juce::Component& control, const phazite::DeviceHandle& device, int parameter)
+juce::String describeHelp (juce::Component& control, const phazite::DeviceHandle& device, phazite::devices::DeviceParameter parameter)
 {
     auto* client = dynamic_cast<juce::SettableTooltipClient*> (&control);
     const auto* info = phazite::ui::findParameterInfo (device, parameter);
@@ -146,7 +146,7 @@ struct Describer
         auto line =
             getShownName (control) + " | " + toString (device.getInfo()->parameters[(size_t) parameter].id) + " | " + getKind (control);
 
-        if (const auto help = describeHelp (control, device, parameter); help.isNotEmpty())
+        if (const auto help = describeHelp (control, device, phazite::devices::DeviceParameter::atIndex (parameter)); help.isNotEmpty())
             line << " | " << help;
 
         return line;
@@ -224,11 +224,11 @@ juce::StringArray describeEditor (const phazite::devices::DeviceInfo& info)
 
     for (auto* grid : grids)
         for (int parameter = 0; parameter < count; ++parameter)
-            if (auto* control = grid->findControl (parameter))
+            if (auto* control = grid->findControl (phazite::devices::DeviceParameter::atIndex (parameter)))
                 describer.parameters.emplace (control, parameter);
 
     for (int parameter = 0; parameter < count; ++parameter)
-        if (auto* control = base->findControl (parameter))
+        if (auto* control = base->findControl (phazite::devices::DeviceParameter::atIndex (parameter)))
             describer.parameters.emplace (control, parameter);
 
     if (auto* tabs = base->getModeTabs())

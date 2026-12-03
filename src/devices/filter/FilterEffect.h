@@ -213,4 +213,8 @@ private:
     void playCleanFilter (std::span<const float> values, int length, float startOctaves, int numChannels) noexcept;
     static void late (const Path&, juce::AudioBuffer<float>&, std::array<dsp::DelayLine, 2>&, int numChannels, int length) noexcept;
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<FilterEffect::Parameter> = true;
 } // namespace phazite::devices

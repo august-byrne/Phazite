@@ -166,4 +166,8 @@ private:
     float followDuck (float level) noexcept;    // the duck's follower a sample on, from what comes in
     void restDuck() noexcept;
 };
+
+// Its enum of its parameters, which editors name them by (DeviceParameter.h).
+template <>
+inline constexpr bool namesParameters<Delay::Parameter> = true;
 } // namespace phazite::devices

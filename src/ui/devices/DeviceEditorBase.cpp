@@ -20,7 +20,7 @@ DeviceEditorBase::DeviceEditorBase (const DeviceHandle& d)
 
 DeviceEditorBase::~DeviceEditorBase() = default;
 
-juce::Component* DeviceEditorBase::findControl (int parameter) const
+juce::Component* DeviceEditorBase::findControl (devices::DeviceParameter parameter) const
 {
     // Where several show it (in each of a device's modes), the one that shows now.
     const auto isShown = [this] (const juce::Component& control)
@@ -43,7 +43,7 @@ juce::Component* DeviceEditorBase::findControl (int parameter) const
         consider (each->findControl (parameter));
 
     for (const auto& [index, control] : ownControls)
-        if (index == parameter)
+        if (index == parameter.getIndex())
             consider (control);
 
     return found;
@@ -53,13 +53,13 @@ juce::Component* DeviceEditorBase::findControlForTests (std::string_view paramet
 {
     const auto* info = device.getInfo();
     const auto index = info != nullptr ? devices::findParameter (*info, parameterID) : -1;
-    return index >= 0 ? findControl (index) : nullptr;
+    return index >= 0 ? findControl (devices::DeviceParameter::atIndex (index)) : nullptr;
 }
 
-void DeviceEditorBase::addControl (int parameter, juce::Component& control)
+void DeviceEditorBase::addControl (devices::DeviceParameter parameter, juce::Component& control)
 {
     jassert (findParameterInfo (device, parameter) != nullptr); // the device has no such parameter
-    ownControls.emplace_back (parameter, &control);
+    ownControls.emplace_back (parameter.getIndex(), &control);
 }
 
 ParameterControls& DeviceEditorBase::makeControls (const std::vector<ParameterEntry>& parameters, int columns, ParameterControls::Size size,
@@ -88,7 +88,7 @@ namespace
                        private DisplayTicker::Display
     {
     public:
-        PartSwitch (const DeviceHandle& device, int parameter, juce::Component& content)
+        PartSwitch (const DeviceHandle& device, devices::DeviceParameter parameter, juce::Component& content)
             : PowerSwitch (getParameterName (device, parameter)),
               DisplayTicker::Display (static_cast<juce::Component&> (*this)),
               part (&content)
@@ -103,7 +103,7 @@ namespace
         ToggleAttachment attachment { *this };
         juce::Component::SafePointer<juce::Component> part;
 
-        static juce::String getParameterName (const DeviceHandle& device, int parameter)
+        static juce::String getParameterName (const DeviceHandle& device, devices::DeviceParameter parameter)
         {
             if (const auto* info = findParameterInfo (device, parameter))
                 return { info->name.data(), info->name.size() };
@@ -148,7 +148,7 @@ namespace
     };
 } // namespace
 
-juce::Component& DeviceEditorBase::makePartSwitch (int parameter, juce::Component& partContent)
+juce::Component& DeviceEditorBase::makePartSwitch (devices::DeviceParameter parameter, juce::Component& partContent)
 {
     auto& made = keep (std::make_unique<PartSwitch> (device, parameter, partContent));
     addControl (parameter, made);
@@ -183,7 +183,7 @@ void DeviceEditorBase::setParts (std::vector<DeviceLayout::Column> columns, std:
     setSize (width, getHeightForWidth (width));
 }
 
-void DeviceEditorBase::setModes (int modeParameter, std::vector<std::vector<DeviceLayout::Column>> modes,
+void DeviceEditorBase::setModes (devices::DeviceParameter modeParameter, std::vector<std::vector<DeviceLayout::Column>> modes,
                                  const std::vector<juce::String>& tooltips)
 {
     auto& tabs = keep (std::make_unique<ChoiceTabs> (device, modeParameter, tooltips));
