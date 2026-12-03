@@ -28,7 +28,8 @@ onto another's beat does. 249 and 250 were found by the review of Phazite's own 
 waits for the owner's choice of what the user is told, 250 for the owner's choice of the rule. 251 was seen once, in CI's full run before
 the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was. 259 was
 seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
-find it.
+find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 261 was seen once in CI's `linux-clang` run on
+the sweep's first batch.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -346,6 +347,17 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   and the centre (after the activity bar, the margins and the cards' gaps), with a test that a panel dragged to its
   limit leaves the other side panel's width as it was.
 
+- **260. Closing a project waits for a waveform's file being opened on a drive that doesn't answer.** The window stands
+  still as a project closes or another opens, for as long as the drive takes. Why: when the last clip's waveform goes,
+  `ClipWaveforms::Levels` is destroyed on the message thread (`src/ui/playlist/ClipWaveform.cpp`): its cache's thread
+  is stopped with `stopThread (-1)`, which waits for the slice being read through an open reader (up to 65,536
+  samples), and its `openings` jobs (two threads) are waited for, each a hash, an open and a header's read of a file.
+  To fix: hand the last reference of `Levels` to a job that nothing waits for (`BackgroundJobs.h`, a thread left
+  behind), after `openings.dropWaiting()`, never a forced stop; check first that JUCE's `AudioThumbnailCache` may go
+  off the message thread, and what the leak detector says at a quit while a drive never answers; test it with
+  `ClipWaveforms::setBeforeFileOpens()` holding an open while the last waveform goes. Found by reading (the backlog's
+  sweep, 2026-12-03), not measured.
+
 ## Tests
 
 - **191. `SandboxedPluginTests`: under AddressSanitizer on CI, a plug-in's load now and then ends without the
@@ -419,7 +431,17 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   out: a race that needs the machine as loaded as the whole run makes it, in the sweep's pieces or older. How to find
   it: CI's `linux-asan` and `linux-tsan` run the same file and name the place if it happens there; here, run the file
   under `windows-asan`, or with the debug heap checked at every allocation (`_CrtSetDbgFlag` with
-  `_CRTDBG_CHECK_ALWAYS_DF` in `tests/TestMain.cpp` for one run), beside a build.
+  `_CRTDBG_CHECK_ALWAYS_DF` in `tests/TestMain.cpp` for one run), beside a build. CI's `windows-asan` job, started by hand on
+  `fb9818b7`, ran the whole suite and reported nothing (2026-12-03).
+
+- **261. `SandboxedPluginTests` on Linux: a close didn't wait for a slow plug-in's settings, once** (2026-12-03, CI's
+  `linux-clang` on `fb9818b7`, in "The computer's session ending asks the save question at once, a close that waits
+  for a plug-in's settings too": after `closeThen()` and ten turns of the message loop, `session.isClosing()` was
+  false and the save question had been asked once, where the close should still have been waiting behind the
+  stand-in's shut gate). The next run of the same test on the commit after it passed, and nothing of that commit
+  touches it. Not found why. The test counts turns of the message loop (`turnMessageLoop (10)`) where it should wait
+  for a condition, as the backlog's row on such waits says of this file: with that changed it would say which of the
+  two it is, a gate that let the state through or a close that gave up the wait.
 
 ## The build
 

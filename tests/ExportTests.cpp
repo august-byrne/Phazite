@@ -626,20 +626,30 @@ TEST_CASE ("An export cancelled while it makes a clip's render stops between the
 
 namespace
 {
-// A sound file in Ogg Vorbis, of what another holds.
+// A sound file in Ogg Vorbis, of what another at 44.1 kHz holds, at half its rate: every second sample of it, so that it
+// lasts as long and sounds at the same pitch (what lies above 11 kHz folds down, which the tests that use it don't mind).
+// The encoder JUCE brings reads one past the end of a table of 17 as it is set up for a rate whose bands reach 16 kHz
+// (psy.c, `_vp_psy_init()`: the value read is multiplied by nothing), which the sanitizer of undefined behaviour reports
+// and CI's linux-asan build stops at; at 22.05 kHz its bands end lower. JUCE workaround T10 (docs/juce-workarounds.md).
 juce::File writeOggOf (const juce::File& sound, const juce::File& file)
 {
     const auto reader = phazite::makeAudioReader (sound);
     REQUIRE (reader != nullptr);
+    REQUIRE (reader->sampleRate == doctest::Approx (44100.0));
     juce::AudioBuffer<float> audio ((int) reader->numChannels, (int) reader->lengthInSamples);
     REQUIRE (reader->read (&audio, 0, audio.getNumSamples(), 0, true, true));
+    juce::AudioBuffer<float> halved (audio.getNumChannels(), audio.getNumSamples() / 2);
+
+    for (int channel = 0; channel < halved.getNumChannels(); ++channel)
+        for (int i = 0; i < halved.getNumSamples(); ++i)
+            halved.setSample (channel, i, audio.getSample (channel, 2 * i));
+
     std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
-    auto writer = juce::OggVorbisAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions {}
-                                                                            .withSampleRate (reader->sampleRate)
-                                                                            .withNumChannels (audio.getNumChannels())
-                                                                            .withBitsPerSample (16));
+    auto writer = juce::OggVorbisAudioFormat().createWriterFor (
+        stream,
+        juce::AudioFormatWriterOptions {}.withSampleRate (22050.0).withNumChannels (halved.getNumChannels()).withBitsPerSample (16));
     REQUIRE (writer != nullptr);
-    REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
+    REQUIRE (writer->writeFromAudioSampleBuffer (halved, 0, halved.getNumSamples()));
     return file;
 }
 } // namespace
@@ -680,7 +690,7 @@ TEST_CASE ("JUCE's Ogg Vorbis reader gives a place read again the samples it gav
     REQUIRE (formatReader->getFormatName() == "Ogg-Vorbis file");
     const auto reader = phazite::makeSampleReader (std::move (formatReader));
     const auto length = reader->getLength();
-    REQUIRE (length >= written);
+    REQUIRE (length >= written / 2); // the Ogg file holds every second sample (writeOggOf())
 
     const auto readAt = [&reader] (std::int64_t start, std::int64_t numSamples)
     {

@@ -35,6 +35,33 @@ Before it every row was checked against the code: finished rows went, and the re
   numbers of their own) and a typed value opens on the handle it sets; the Saturator's curve narrows with the dock as
   far as its shapes' names stay whole; a device says its family in its own description, which colours its editor;
   every tab is painted by one painter; and the Synth's Phase has its help in its description.
+- **Plug-ins** (2026-12-03): a plug-in's program picked in its own window, by a preset or by Undo is set to the
+  song's again where playback next jumps, and a jump with nothing changed sends nothing; a plug-in's two-way
+  parameter is a switch in the Devices view that says the plug-in's own word for the value it has; the status bar
+  says "Loading N plug-ins" while a project's plug-ins load; and a plug-in opened again with a program and a state
+  takes both within one minute, not one each. Fixed with them: a render's block asked the helper for its program
+  twice, and the second answer could put back a program over one picked by hand.
+- **The settings, the menus and the presets' lists** (2026-12-03): the Settings card refreshes once for all that
+  changed in a turn (a device change made seven), and a setting whose command can't run now is greyed (Count-In with
+  no song open); a menu opened by a press opens where that press was, a pen's and a finger's too; the Devices view's
+  Presets menu is one list, yours and Phazite's by name, as Swap shows them; and a plug-in window's Load Preset is
+  built from what the library knows, checked again in the background at each use, so the window never waits for the
+  disk as the menu opens.
+- **The controls, the mixer and the inspector** (2026-12-03): Shift pressed or let go in the middle of a drag changes
+  the speed from where the value is, with no jump; a knob's or a number's drag goes on past the screen's edge, the
+  pointer hidden and put back where it was pressed, and turns back at once from an end of its range; with Windows'
+  animation effects off, a scroll's glide and the scroll bars' fade are instant and the lesson's ring stands still;
+  another track selected points the inspector's page at it, where the page was made anew (no component made between
+  two plain tracks); a send's control is kept while other returns come and go; and the inspector's "+ Send" says what
+  the strip's says. Fixed with them: a send's row added while the inspector showed stayed unplaced, and its label kept
+  a renamed return's old name.
+- **Saving, and no user's name in a project** (2026-12-03): Save As copies the project's folders in the background,
+  in the progress window with Cancel, and goes on in the copy only once it is whole; an automatic save's backup is
+  made on the writer's thread, so it never holds the window; a file under the user's home folder is written from
+  there (`~/...`) in a project and its versions, a plug-in's file too, so that a project passed on doesn't name its
+  maker. And every path a file brings is judged by where it leads before any file is made of it: a path that climbs
+  out of its folder, its home or its drive, or that names a network share by any spelling, names no file, in a
+  project, a preset and a version's record alike (a full path that climbed past its drive reached a share before).
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 
