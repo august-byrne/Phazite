@@ -134,14 +134,13 @@ TEST_CASE ("Phazite's engine loops the range the song loops, and stops at the so
     CHECK (beat >= 1.0);
     CHECK (beat < 2.1);
 
-    // Without the loop, playback stops at the song's end, and goes back: the session's timer sees the playhead cross it.
-    const auto followTheSong = [] { phazite::test::dispatchMessagesUntil ([] { return false; }, 100); }; // at 30 Hz
-
+    // Without the loop, playback stops at the song's end, and goes back: the session's timer sees the playhead cross it, once
+    // it has seen it before the end.
     song.run ("transport.playStop");
     song.setSwitch ("transport.loop", false);
     song.run ("transport.playStop");
     playback.play (1.9);
-    followTheSong();
+    CHECK (phazite::test::dispatchMessagesUntil ([&song] { return phazite::getSession (song.context)->getPlayheadSeen().has_value(); }));
     CHECK (phazite::isPlaying (song.context));
     playback.play (0.2);
     CHECK (phazite::test::dispatchMessagesUntil ([&song] { return ! phazite::isPlaying (song.context); }));
@@ -1756,7 +1755,8 @@ TEST_CASE ("Playing past the song's end goes back to where playback started, lea
 
     song.run ("transport.playStop");
     playback.play (1.9);
-    phazite::test::dispatchMessagesUntil ([] { return false; }, 100); // the session's timer sees where the song is
+    REQUIRE (phazite::test::dispatchMessagesUntil ( // the session's timer sees where the song is, before its end
+        [&song] { return phazite::getSession (song.context)->getPlayheadSeen().has_value(); }));
     REQUIRE (phazite::isPlaying (song.context));
     playback.play (0.2);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return ! phazite::isPlaying (song.context); }));

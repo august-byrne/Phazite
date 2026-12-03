@@ -781,26 +781,34 @@ namespace
     };
 
     // While the slow gate is shut (TestPlugins::getSlowGate()), as a plug-in that takes long to load, to give its state or to
-    // close does.
-    void waitAtSlowGate (bool closing = false)
+    // close does; its file that says it is held there meanwhile (TestPlugins::getSlowHeld()).
+    void waitAtSlowGate (Kind which, bool closing = false)
     {
+        const auto held = TestPlugins::getSlowHeld (which);
+
         while (TestPlugins::getSlowGate (closing).existsAsFile())
+        {
+            if (! held.existsAsFile())
+                held.create();
+
             juce::Thread::sleep (2);
+        }
     }
 
     class TestSlow final : public StandIn
     {
     public:
         explicit TestSlow (Kind which)
-            : StandIn (which, stereoEffect())
+            : StandIn (which, stereoEffect()),
+              slowKind (which)
         {
             level = add ("60", "Level", 1.0f);
-            level->beforeText = [] { waitAtSlowGate(); }; // as a plug-in slow to write or read a value's text
+            level->beforeText = [which] { waitAtSlowGate (which); }; // as a plug-in slow to write or read a value's text
             TestPlugins::getSlowWaiting (which).create();
-            waitAtSlowGate();
+            waitAtSlowGate (which);
         }
 
-        ~TestSlow() override { waitAtSlowGate (true); }
+        ~TestSlow() override { waitAtSlowGate (slowKind, true); }
 
         using StandIn::processBlock;
         void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override { buffer.applyGain (level->getValue()); }
@@ -810,13 +818,13 @@ namespace
         // As a plug-in slow to make its editor.
         juce::AudioProcessorEditor* createEditor() override
         {
-            waitAtSlowGate();
+            waitAtSlowGate (slowKind);
             return StandIn::createEditor();
         }
 
         void getStateInformation (juce::MemoryBlock& data) override
         {
-            waitAtSlowGate();
+            waitAtSlowGate (slowKind);
             StandIn::getStateInformation (data);
 
             // As a plug-in with samples in its state: 20 MB more, while the bulk file is there (TestPlugins::getSlowBulk()).
@@ -842,6 +850,7 @@ namespace
         }
 
     private:
+        const Kind slowKind;
         StandInParameter* level = nullptr;
         bool prepared = false;
     };
@@ -1054,6 +1063,11 @@ juce::File TestPlugins::getProgramSetting()
 juce::File TestPlugins::getSlowWaiting (Kind kind)
 {
     return getSlowGate().getSiblingFile (juce::String ("PhaziteTestSlowWaiting-") + juce::String (describe (kind).uniqueId));
+}
+
+juce::File TestPlugins::getSlowHeld (Kind kind)
+{
+    return getSlowGate().getSiblingFile (juce::String ("PhaziteTestSlowHeld-") + juce::String (describe (kind).uniqueId));
 }
 
 std::vector<juce::MidiMessage> TestPlugins::readMidiLog (const juce::MemoryBlock& state)

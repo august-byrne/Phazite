@@ -17,6 +17,7 @@ namespace phazite
 {
 namespace
 {
+    std::function<void()> betweenAskAndLook; // the tests' (PluginInstances::setBetweenAskAndLook()); message thread
     constexpr double defaultSampleRate = 44100.0;
     constexpr int openBlockSize = 512;     // what a new instance is opened for, before the engine prepares it
     constexpr int lookMilliseconds = 10;   // how often what opens in the background, and the states asked for, are looked at
@@ -398,6 +399,8 @@ juce::StringArray PluginInstances::getLoading() const
 
 void PluginInstances::timerCallback()
 {
+    ++looks;
+
     // Those opened in the background, each coming in as it is ready: what plays the song makes its plan again, and the
     // views hear of it as of a plug-in reloaded.
     auto anyOpening = false, anyOpened = false;
@@ -434,22 +437,14 @@ void PluginInstances::timerCallback()
 
         pruneReports (id, *entry.instance);
 
-        // At once while a save waits: one it waits for whose answer (to an ask before it: a store's, or one unasked) is older
-        // than its changes as the save asked, is asked again, once. The save waits for its own asks alone (known bug 166:
-        // one asked unasked meanwhile held it off).
-        const auto wanted = waitingForStates.empty() ? wantedStates.end() : wantedStates.find (id);
-        const auto waitedFor = wanted != wantedStates.end();
+        // At once while a save waits: one it waits for whose answer is older than its changes as the save asked is asked
+        // again, once (askAgainIfOlder()). The save waits for its own asks alone (known bug 166: one asked unasked meanwhile
+        // held it off).
+        const auto waitedFor = ! waitingForStates.empty() && wantedStates.contains (id);
+        const auto askedAgain = waitedFor && askAgainIfOlder (id, *entry.instance);
 
-        if (waitedFor && ! wanted->second.askedAgain && ! entry.instance->isAskingState()
-            && ! entry.instance->hasGivenStateSince (wanted->second.changes))
-        {
-            wanted->second.askedAgain = true;
-            entry.instance->askState (SandboxedInstance::Ask::all);
-        }
-        else if (entry.instance->shouldBeAsked())
-        {
+        if (! askedAgain && entry.instance->shouldBeAsked())
             entry.instance->askState (SandboxedInstance::Ask::changedAndAnswering, true);
-        }
 
         statesIn = statesIn && ! (waitedFor && entry.instance->isAskingState());
         anyUnasked = anyUnasked || entry.instance->isAskingState() || entry.instance->isStateUnasked();
@@ -510,14 +505,32 @@ bool PluginInstances::askStates (SandboxedInstance::Ask which)
             entry.instance->takeAskedStateIfIn(); // never given up on here: it would be asked again at once, for ever
             entry.instance->askState (which);
 
+            if (betweenAskAndLook != nullptr)
+                std::exchange (betweenAskAndLook, nullptr)();
+
             if (entry.instance->isAskingState() && ! wantedStates.contains (id))
                 wantedStates[id] = { entry.instance->countStateChanges(), false };
 
-            statesIn = entry.instance->takeAskedState() && statesIn;
+            // An answer to an earlier ask that came since the look above is in only if it is as new as the changes asked for.
+            const auto in = entry.instance->takeAskedState() && ! askAgainIfOlder (id, *entry.instance);
+            statesIn = in && statesIn;
         }
     }
 
     return statesIn;
+}
+
+bool PluginInstances::askAgainIfOlder (DeviceID id, SandboxedInstance& instance)
+{
+    const auto wanted = wantedStates.find (id);
+
+    if (wanted == wantedStates.end() || wanted->second.askedAgain || instance.isAskingState()
+        || instance.hasGivenStateSince (wanted->second.changes))
+        return false;
+
+    wanted->second.askedAgain = true;
+    instance.askState (SandboxedInstance::Ask::all);
+    return instance.isAskingState(); // not one whose helper has gone
 }
 
 void PluginInstances::whenStatesIn (bool all, std::function<void (bool)> then)
@@ -771,6 +784,11 @@ void PluginInstances::setSoonAfterReload (double milliseconds) noexcept
 double PluginInstances::getSoonAfterReload() noexcept
 {
     return soonAfterReload.load();
+}
+
+void PluginInstances::setBetweenAskAndLook (std::function<void()> call)
+{
+    betweenAskAndLook = std::move (call);
 }
 
 bool PluginInstances::wasReloadedFromSong (DeviceID id) const

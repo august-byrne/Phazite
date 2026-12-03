@@ -99,6 +99,14 @@ public:
     juce::StringArray getOlderStates() const;
     juce::StringArray getAsked() const; // those whose answers are still to come, by name
 
+    // Whether it still looks at its plug-ins (one opening, asked for its state, answering a store, or still to be asked): for
+    // the tests, which wait until it doesn't, when whatever was to come of them has come.
+    bool isLooking() const noexcept { return isTimerRunning(); }
+
+    // For the tests: its timer's looks so far, and whether anything waits for the states (whenStatesIn()).
+    int countLooks() const noexcept { return looks; }
+    bool isWaitingForStates() const noexcept { return ! waitingForStates.empty(); }
+
     // The same asked for, again as they change (none asked twice while its answer is to come), without a call: whether every
     // answer is in, or given up on, now.
     bool askStates (bool all);
@@ -132,6 +140,11 @@ public:
     // How many of the changes a plug-in told the store still keeps, to say how far a state holds them (the tests' measure).
     size_t countReportsKept (DeviceID) const;
     static double getSoonAfterReload() noexcept;
+
+    // For the tests: what is called once, on the message thread, as a wait for the states (whenStatesIn(), Auto Save's
+    // askStates()) has asked a plug-in and before it looks at the answer, where an answer to an earlier ask can land (a test
+    // lets one through there); then forgotten.
+    static void setBetweenAskAndLook (std::function<void()>);
 
     // What the plug-ins keep of their own, stored into their elements in the song, outside the undo history, where it
     // differs from what is there: a plug-in's state, its program, and the values set by hand of the parameters automation or
@@ -196,6 +209,7 @@ private:
     std::map<DeviceID, Entry> entries;
     bool storing = false; // while it writes into the song, which it doesn't take back from it
     bool synced = false;  // the first sync() done
+    int looks = 0;        // countLooks()
     std::vector<std::function<void (bool)>> waitingForStates;
     std::vector<std::function<void()>> waitingForLoads;
 
@@ -248,6 +262,12 @@ private:
 
     std::map<DeviceID, Wanted> wantedStates;
     bool askStates (SandboxedInstance::Ask);
+
+    // A plug-in a wait wants whose answer, taken in, is older than its changes as the wait asked (an answer to an ask before
+    // it: a store's, or one asked unasked) asked again, once: whether it was. The one rule of both the first look
+    // (askStates()) and the timer's (known bug 261: an older answer that came between the first look's ask and its look was
+    // taken for the wait's, which went on with the state from before the change).
+    bool askAgainIfOlder (DeviceID, SandboxedInstance&);
     // What the song changed of a plug-in (a preset loaded into it, an Undo, a version applied, a value set by hand), given to
     // its instance from the store as it is handed: its program if it differs, then its state (takeFromSong()); a value set by
     // hand, or the value an Undo of a first one gives back (takeValueFromSong()). Its own writes, inside storing, aside.

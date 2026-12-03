@@ -50,6 +50,7 @@ public:
     bool tryHold() noexcept;
     void hold() noexcept;
     void let() noexcept;
+    bool isHeld() const noexcept { return held.load (std::memory_order_acquire); } // for the tests (a render that waits holds it)
 
     // The blocks handed over to its helper so far, by whatever plays it (live playback, a render: any thread), so that one
     // that handed a block over can tell whether others went through the channel before it took the answer.
@@ -90,6 +91,9 @@ public:
     // the helper, which can't prepare it until it gives the block back.
     bool isPreparing() const noexcept { return preparing.load (std::memory_order_acquire); }
     bool finishPreparing (const std::atomic<bool>* cancelled = nullptr); // whether it is prepared then, for what was asked
+
+    // The message thread's looks at a channel still to come, so far (for the tests).
+    int countPreparingLooks() const noexcept { return preparingLooks; }
 
     // A render has given it back (message thread): the plug-in told now that it plays live again, not as the first live block
     // comes, which the switch would make late (a post: nothing waits for the helper).
@@ -143,6 +147,7 @@ public:
     void readValue (int parameter, const juce::String& text, std::function<void (std::optional<float>)> then);
     void answerTextsAsGone();
     bool isAskingTexts() const noexcept { return ! textAsks.empty() || ! valueAsks.empty(); } // for the tests
+    int countTextLooks() const noexcept { return textLooks; } // the looks at their answers so far (for the tests)
 
     // What the plug-in changes itself, told on the message thread: a value of its own, as its window or a program of its own
     // set it (and as it opens again after a crash), by the parameter's place; what its own window grabs and lets go of, a
@@ -332,6 +337,7 @@ private:
     std::atomic<bool> preparing { false };
     std::atomic<std::int64_t> preparingSince { 0 }; // set as preparing begins, with the channel held or not (prepareToPlay())
     std::unique_ptr<sandbox::RemoteInstance::Preparing> prepareAsked; // the channel asked of the helper, until it comes (held)
+    int preparingLooks = 0;                                           // countPreparingLooks()
 
     // What came from the helper, for the message thread.
     juce::CriticalSection lock;
@@ -414,6 +420,7 @@ private:
     std::vector<ValueAsk> valueAsks;
     std::map<std::pair<int, float>, juce::String> texts;
     TextAnswers textAnswers { *this };
+    int textLooks = 0; // countTextLooks()
     void takeTextAnswers();
 
     void parameterChanged (int index, float value) override;

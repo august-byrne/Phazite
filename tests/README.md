@@ -128,7 +128,8 @@ What a change must keep true, and where each net is:
 The tests' helper program, `phazite_test_host`, which every plug-in in the tests loads in (its path is
 `PHAZITE_TEST_HOST`): it hosts VST3s and the stand-ins of `host/TestPlugins.h`, a format of their own, "Test"
 (`host/TestFormats.cpp`), among them a slow one (held by a gate as it is made, gives its state, writes or reads a value's
-text, makes its editor, or goes), an effect whose programs wait at a gate of their own, shell files that hold a
+text, makes its editor, or goes, leaving a file meanwhile that says it is held, so that a test that checks something
+hasn't happened waits for that rather than for time), an effect whose programs wait at a gate of their own, shell files that hold a
 thousand plug-ins and more than Phazite takes from a file, and one that tells nonsense (values that are no number, texts of any length, two
 parameter IDs that are the same once cut to 128 characters). `host/SandboxTestHelpers.h`
 opens the stand-ins in a helper and plays blocks through them;

@@ -774,6 +774,8 @@ bool DeviceWindows::isOpening (DeviceID id) const
 
 void DeviceWindows::lookAtOpening()
 {
+    ++openingLooks;
+
     // Each plug-in's window to open: dropped once its device has gone or is frozen, or once its plug-in didn't load or makes
     // no editor; its editor asked for once its plug-in has loaded; and the window shown once the editor has come.
     auto* song = findSong (context);

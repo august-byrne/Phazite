@@ -73,6 +73,10 @@ public:
     void returnTo (BeatPosition);
     BeatPosition getPlayhead() const;
 
+    // For tests: where the session's timer last saw the playhead while the song plays on with nothing looped and nothing
+    // recorded (nothing otherwise): the song's end stops playback only once the timer has seen the playhead before it.
+    std::optional<BeatPosition> getPlayheadSeen() const noexcept { return lastPlayhead; }
+
     // What is heard at a moment left the engine this many milliseconds before: the delay compensation that lines up its
     // devices, and the audio output's latency as the device reports it (a Bluetooth output's radio adds more, which Windows
     // doesn't report). The playhead heard at a moment (milliseconds by devices::Clock (JUCE's getMillisecondCounterHiRes() unless a test holds it)) is where

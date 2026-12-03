@@ -75,6 +75,7 @@
 #include <algorithm>
 #include <atomic>
 #include <functional>
+#include <initializer_list>
 #include <limits>
 #include <map>
 #include <optional>
@@ -82,6 +83,7 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <vector>
 
 // Last, so that its macros can't change the headers above.
 #if JUCE_WINDOWS
@@ -2083,14 +2085,17 @@ using Status = phazite::PluginInstances::Status;
 // conditions, never for time.
 constexpr int longWait = phazite::test::hangTimeout;
 
+constexpr Kind slowKinds[] = { Kind::slow, Kind::slowToo, Kind::slowSibling };
+
 // A slow stand-ins' gate (host/TestPlugins.h), for being made and giving a state or for closing: shut while this lives,
-// unless opened, and open again as it goes; the files they leave as they begin to wait cleared first.
+// unless opened, and open again as it goes; the files they leave as they begin to wait as they are made cleared first, and
+// those that say they are held at the gate each time it shuts.
 struct SlowGate
 {
     explicit SlowGate (bool forClosing = false)
         : closing (forClosing)
     {
-        for (const auto kind : { Kind::slow, Kind::slowToo, Kind::slowSibling })
+        for (const auto kind : slowKinds)
             phazite::test::TestPlugins::getSlowWaiting (kind).deleteFile();
 
         shut();
@@ -2098,7 +2103,14 @@ struct SlowGate
 
     ~SlowGate() { open(); }
 
-    void shut() const { REQUIRE (phazite::test::TestPlugins::getSlowGate (closing).create()); }
+    void shut() const
+    {
+        for (const auto kind : slowKinds)
+            phazite::test::TestPlugins::getSlowHeld (kind).deleteFile();
+
+        REQUIRE (phazite::test::TestPlugins::getSlowGate (closing).create());
+    }
+
     void open() const { phazite::test::TestPlugins::getSlowGate (closing).deleteFile(); }
 
     const bool closing;
@@ -2139,12 +2151,107 @@ struct TypedValueHold : public juce::Component,
     JUCE_DECLARE_NON_COPYABLE (TypedValueHold)
 };
 
-// So many turns of the message loop (each a dispatch of what waits, as the window's paints and timers come), while what a
-// test waits for may come meanwhile: whether all of them came.
-bool turnMessageLoop (int turns)
+// So many turns of the message loop (each a dispatch of what waits, and of the timers due) while slow stand-ins are held at
+// their gate: for a test whose point is that nothing keeps the message thread waiting for a plug-in meanwhile. Whether all
+// of them came within the tests' hang limit; what is still held is checked after.
+bool turnWhileHeld (int turns)
 {
     auto turned = 0;
     return phazite::test::dispatchMessagesUntil ([&turned, turns] { return ++turned >= turns; }, longWait);
+}
+
+// The slow stand-ins of the kinds given each held at a shut gate in its helper (TestPlugins::getSlowHeld(): being made,
+// giving its state, writing or reading a value's text, making its editor, going), then every message queued for the message
+// thread delivered: what such a helper would answer can't have come, and what came before has been taken. For a check that
+// something hasn't happened while they are held.
+void waitUntilHeld (std::initializer_list<Kind> kinds = { Kind::slow })
+{
+    const std::vector<Kind> held (kinds);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&held]
+        {
+            return std::all_of (held.begin(), held.end(),
+                                [] (Kind kind) { return phazite::test::TestPlugins::getSlowHeld (kind).existsAsFile(); });
+        }));
+    phazite::test::dispatchPendingMessages();
+}
+
+// waitUntilHeld(), then a look of the song's plug-ins' timer made after it (PluginInstances::countLooks(); unless it has
+// nothing left to look at), and what that look posted delivered: what the plug-ins do on their timer (a wait for their states
+// going on, a reload or a load coming in) has had its turn while they were held. One look is enough: the timer looks on the
+// message thread, so none is under way as the count is read.
+void waitUntilHeldAndLookedAt (const phazite::Song& song, std::initializer_list<Kind> kinds = { Kind::slow })
+{
+    waitUntilHeld (kinds);
+    auto* session = phazite::findSession (song);
+    REQUIRE (session != nullptr);
+    auto& plugins = session->getPlugins();
+    const auto looks = plugins.countLooks();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&plugins, looks] { return plugins.countLooks() > looks || ! plugins.isLooking(); }));
+    phazite::test::dispatchPendingMessages();
+}
+
+// The message thread's look at a plug-in's texts still to come (SandboxedInstance::countTextLooks()) made since this was called,
+// unless none is to come any more, and what it posted delivered.
+void waitForTextLook (const phazite::SandboxedInstance& instance)
+{
+    const auto looks = instance.countTextLooks();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&instance, looks]
+                                                   { return instance.countTextLooks() > looks || ! instance.isAskingTexts(); }));
+    phazite::test::dispatchPendingMessages();
+}
+
+// Whether the song's plug-ins hold nothing of a device any more, no instance and nothing opening (PluginInstances::getSerial():
+// every entry has one): they let go of it as the session syncs after the song changed.
+bool isLetGo (const phazite::Song& song, phazite::DeviceID device)
+{
+    auto* session = phazite::findSession (song);
+    return session != nullptr && session->getPlugins().getSerial (device) == 0;
+}
+
+// A plug-in's helper asked for the plug-in's state now, and its answer come, then every message queued for the message thread
+// delivered: a helper takes what it is asked in turn, so what it was asked before has been done, and what it told of that
+// has reached Phazite. (Not of a slow stand-in while its gate is shut: it gives no state then.)
+void waitForHelperToCatchUp (phazite::SandboxedInstance& instance)
+{
+    const auto asked = instance.getRemote().askState();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&asked] { return asked->isDone(); }));
+    phazite::test::dispatchPendingMessages();
+}
+
+// What plays the song has prepared a plug-in, for the rate it opened at (which asks nothing of its helper): its first
+// preparing, which the plan that takes it in makes.
+void waitUntilPrepared (const phazite::SandboxedInstance& instance)
+{
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.getPreparedRate() > 0.0 && ! instance.isPreparing(); }));
+}
+
+// A plug-in's own state, asked for as it joined the song from none of the song's (or once it was quiet after a change),
+// given: what a test asks of it next is asked anew, not taken for that ask.
+void waitUntilQuiet (const phazite::SandboxedInstance& instance)
+{
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return ! instance.isStateUnasked() && ! instance.isAskingState(); }));
+}
+
+// The song's plug-ins with nothing left to look at (none opening, asked for its state, answering a store, or still to be
+// asked: PluginInstances::isLooking()), then every message queued delivered: what was to come of them has come.
+void waitUntilPluginsSettled (TestSong& song)
+{
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&song]
+        {
+            auto* session = phazite::getSession (song.context);
+            return session != nullptr && ! session->getPlugins().isLooking();
+        }));
+    phazite::test::dispatchPendingMessages();
+}
+
+// The message thread's timer has looked at a plug-in's preparing since this was called, or its preparing is over.
+void waitForPreparingLook (const phazite::SandboxedInstance& instance)
+{
+    const auto looks = instance.countPreparingLooks();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&instance, looks]
+                                                   { return instance.countPreparingLooks() > looks || ! instance.isPreparing(); }));
 }
 
 // A slow stand-in at the end of a track's effects, as a device list adds one, by its description (the slow one and its
@@ -2195,15 +2302,16 @@ TEST_CASE (
         longWait));
 
     // The message loop turns on while they load, and the song is used: a change undone and made again; one of them taken
-    // away and back by undo, which loads it again in the background.
-    CHECK (turnMessageLoop (100));
+    // away (once the song's plug-ins have let go of it) and back by undo, which loads it again in the background.
+    CHECK (turnWhileHeld (100));
     song.setVolume (track, -6.0f);
     phazite::undo (opened);
     phazite::redo (opened);
     phazite::removeDevice (song.context, slow);
-    CHECK (turnMessageLoop (10));
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return isLetGo (opened, slow); }));
     phazite::undo (opened);
-    CHECK (turnMessageLoop (10));
+    CHECK (phazite::test::dispatchMessagesUntil (
+        [&] { return phazite::getPluginStatus (opened, slow) == Status::loading && phazite::getPluginsLoading (opened).size() == 2; }));
     CHECK (phazite::getPluginStatus (opened, slow) == Status::loading);
     CHECK (phazite::getPluginsLoading (opened).size() == 2);
 
@@ -2316,7 +2424,7 @@ TEST_CASE ("A plug-in added, or brought back by an undo, loads in the background
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [] { return SandboxedPlugins::getHost().getNumLoading (phazite::test::TestPlugins::getDescription (Kind::slow)) == 0; }, longWait));
-    CHECK (turnMessageLoop (20));
+    waitUntilPluginsSettled (song);
     CHECK (phazite::getPluginsLoading (opened).isEmpty());
 
     // A project closed while one loads waits for it neither (structural: closed while the gate is shut, which a wait for the
@@ -2366,10 +2474,10 @@ TEST_CASE ("A crashed plug-in reloads in the background: nothing waits for its h
     CHECK_FALSE (phazite::getEffects (song.context, track).back().crashed);
     CHECK (phazite::getPluginsLoading (opened) == juce::StringArray ("Test Slow"));
 
-    // Asked again meanwhile, nothing more happens; nothing is said until it is in.
+    // Asked again meanwhile, nothing more happens; nothing is said until it is in (held as it is made in its new helper).
     auto again = std::make_shared<bool> (false);
     phazite::reloadDevice (song.context, slow, [again] (std::optional<juce::String>) { *again = true; });
-    CHECK (turnMessageLoop (50));
+    waitUntilHeldAndLookedAt (getSong (song));
     CHECK_FALSE (reloaded->has_value());
 
     // Open: it is in, the same instance, its windows told to make their editors again.
@@ -2379,7 +2487,9 @@ TEST_CASE ("A crashed plug-in reloads in the background: nothing waits for its h
     CHECK (phazite::getPluginStatus (opened, slow) == Status::playing);
     CHECK (&getSandboxed (song, slow) == &instance);
     CHECK (plugins.getGeneration (slow) == generation + 1);
-    CHECK (turnMessageLoop (10));
+    // The second ask's call was let go of as it was made (reloadDevice() keeps none for a plug-in that isn't crashed): nothing
+    // holds it, on any timer or in any message, to call it.
+    CHECK (again.use_count() == 1);
     CHECK_FALSE (*again);
 
     // A state the song gives it while it reloads (as a preset loaded into it does: its Level at a fifth), which reached only
@@ -2442,7 +2552,7 @@ TEST_CASE ("A crashed plug-in reloads in the background: nothing waits for its h
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [] { return SandboxedPlugins::getHost().getNumLoading (phazite::test::TestPlugins::getDescription (Kind::slow)) == 0; }, longWait));
-    CHECK (turnMessageLoop (20));
+    waitUntilPluginsSettled (song);
     CHECK_FALSE (*told);
     CHECK (phazite::getPluginsLoading (opened).isEmpty());
 }
@@ -2470,7 +2580,10 @@ TEST_CASE ("A plug-in's value's text and a value typed are asked of its helper w
     // A value typed, which the plug-in reads once it can: nothing is set meanwhile.
     auto read = std::make_shared<std::optional<std::optional<float>>>();
     handle.readText ("25 %", [read] (std::optional<float> value) { *read = value; }); // returns before it is read (below)
-    CHECK (turnMessageLoop (50));
+
+    // Held writing the text, and its answers looked at since: neither has come.
+    waitUntilHeld();
+    waitForTextLook (getSandboxed (song, slow));
     CHECK (*known == 0);
     CHECK_FALSE (read->has_value());
 
@@ -2504,7 +2617,9 @@ TEST_CASE ("A plug-in's value's text and a value typed are asked of its helper w
         auto told = std::make_shared<bool> (false);
         CHECK (handle.getText (0.3f, [told] { *told = true; }) == juce::String ("0.30"));
         clock.advance (phazite::SandboxedInstance::getStateMilliseconds() - 1.0);
-        CHECK (turnMessageLoop (20));
+        auto& asking = getSandboxed (song, slow);
+        const auto looks = asking.countTextLooks();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&asking, looks, told] { return asking.countTextLooks() > looks || *told; }));
         CHECK_FALSE (*told);
 
         // Past the time, not onto it: the clock counts whole ticks, so the two moves together can come out a part of a tick
@@ -2596,7 +2711,8 @@ TEST_CASE ("A value typed into a plug-in's control waits for as long as the plug
                                  });
     CHECK (hold.isHolding());
     CHECK (hold.title == "Waiting for the plug-in to read the value. Press Esc to stop waiting.");
-    CHECK (turnMessageLoop (20));
+    waitUntilHeld(); // reading the value
+    waitForTextLook (getSandboxed (song, slow));
     CHECK_FALSE (read->has_value());
     REQUIRE (hold.escape != nullptr);
 
@@ -2607,7 +2723,7 @@ TEST_CASE ("A value typed into a plug-in's control waits for as long as the plug
     CHECK_FALSE (hold.isHolding());
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! getSandboxed (song, slow).isAskingTexts(); }, longWait));
-    CHECK (turnMessageLoop (5));
+    phazite::test::dispatchPendingMessages(); // what taking the answer in posted
     CHECK (*calls == 1);
     CHECK (handle.getValue() == doctest::Approx (before));
     CHECK (phazite::describeUndo (&getSong (song)) == lastStep);
@@ -2868,7 +2984,8 @@ TEST_CASE ("A helper that floods Phazite with what it tells keeps a value for ea
     MESSAGE ("The turn of the message loop that took them took " << turn << " ms");
     CHECK (instance.getParameterValue (told) == doctest::Approx (0.991f));
     CHECK (model.getChangesOutsideHistory (crash.getRaw()) - changesBefore <= 2);
-    CHECK (turnMessageLoop (5)); // the ends, a message later
+    // The ends, a message later.
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return heldGestures[told] == 0 && heldGestures[other] == 0; }));
     CHECK (heldGestures[told] == 0);
     CHECK (heldGestures[other] == 0);
     instance.onGesture = listening;
@@ -2893,8 +3010,10 @@ TEST_CASE ("A plug-in's window opens without waiting for its helper to make its 
     CHECK_FALSE (phazite::isDeviceWindowOpen (song.context, effect));
     phazite::showDeviceWindow (song.context, effect);
     CHECK_FALSE (phazite::isDeviceWindowOpening (song.context, effect));
-    CHECK (turnMessageLoop (20));
-    CHECK_FALSE (phazite::isDeviceWindowOpen (song.context, effect)); // what it made for the wait given up is dropped
+
+    // What it made for the wait given up, made and closed in its helper, is dropped.
+    waitForHelperToCatchUp (getSandboxed (song, effect));
+    CHECK_FALSE (phazite::isDeviceWindowOpen (song.context, effect));
     phazite::showDeviceWindow (song.context, effect);
     CHECK (phazite::isDeviceWindowOpening (song.context, effect));
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::isDeviceWindowOpen (song.context, effect); }, longWait));
@@ -2909,7 +3028,10 @@ TEST_CASE ("A plug-in's window opens without waiting for its helper to make its 
     const auto kept = timeKept ([&] { phazite::showDeviceWindow (song.context, hanging); });
     MESSAGE ("The message thread was kept for " << kept << " ms");
     CHECK (kept < phazite::test::hangTimeout / 2.0); // a wait for the stalled helper would last until it is ended
-    CHECK (turnMessageLoop (20));
+    const auto looks = windows.countOpeningLooks();
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return windows.countOpeningLooks() > looks || ! phazite::isDeviceWindowOpening (song.context, hanging); }));
+    phazite::test::dispatchPendingMessages();
     CHECK (phazite::isDeviceWindowOpening (song.context, hanging));
     phazite::showDeviceWindow (song.context, hanging); // asked again: the wait given up, as its button says
     CHECK_FALSE (phazite::isDeviceWindowOpening (song.context, hanging));
@@ -3028,13 +3150,16 @@ TEST_CASE ("A plug-in's window stays while its device comes back as another inst
     gate.shut();
     phazite::showDeviceWindow (song.context, slow);
     CHECK (phazite::isDeviceWindowOpening (song.context, slow));
-    CHECK (turnMessageLoop (10));
+    waitUntilHeld(); // making its editor
     phazite::removeDevice (song.context, slow);
     session->update(); // its instance goes
     phazite::undo (opened);
     session->update();
     CHECK (phazite::getPluginStatus (opened, slow) == Status::loading);
-    CHECK (turnMessageLoop (10));
+    const auto looks = windows.countOpeningLooks(); // the window opening looked at with the instance replaced
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return windows.countOpeningLooks() > looks || ! phazite::isDeviceWindowOpening (song.context, slow); }));
+    phazite::test::dispatchPendingMessages();
     CHECK (phazite::isDeviceWindowOpening (song.context, slow));
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil (
@@ -3088,7 +3213,7 @@ TEST_CASE ("A render of a song no session plays opens its plug-ins in the backgr
     MESSAGE ("The message thread was kept for " << kept << " ms");
     CHECK (phazite::test::dispatchMessagesUntil ([] { return phazite::test::TestPlugins::getSlowWaiting (Kind::slow).existsAsFile(); }));
     // (structural: it returned while the gate keeps its plug-in from being made, which it would never have done had it waited)
-    CHECK (turnMessageLoop (20));
+    waitUntilHeld();
     CHECK_FALSE (report.has_value());
 
     gate.open();
@@ -3115,7 +3240,7 @@ TEST_CASE ("A save asks slow plug-ins for their states at once while the message
     auto saved = false;
     phazite::whenPluginStatesIn (opened, true, [&song, &saved] (bool) { saved = song.getProject().save().wasOk(); });
     CHECK_FALSE (saved);
-    CHECK (turnMessageLoop (100));
+    waitUntilHeldAndLookedAt (opened, { Kind::slow, Kind::slowToo }); // each giving its state
     CHECK_FALSE (saved);
 
     gate.open();
@@ -3135,7 +3260,9 @@ TEST_CASE ("A save asks slow plug-ins for their states at once while the message
     song.setParameter (slow, "60", 0.75f);
     auto& slowInstance = getSandboxed (song, slow);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&slowInstance] { return slowInstance.isAskingState(); }, longWait));
-    CHECK (turnMessageLoop (100));
+    waitUntilHeldAndLookedAt (opened); // giving its state
+    timer.tickNow();                   // and Auto Save looked again since
+    phazite::test::dispatchPendingMessages();
     CHECK (slowInstance.isAskingState());
     CHECK (song.getProject().hasUnsavedChanges());
     gate.open();
@@ -3193,7 +3320,7 @@ TEST_CASE ("Closing a project lets go of its slow plug-ins' helpers at once: the
     SlowGate gate (true);
     song = nullptr;
     REQUIRE (phazite::test::dispatchMessagesUntil ([] { return SandboxedPlugins::getHost().getNumHelpers() == 0; }, longWait));
-    CHECK (turnMessageLoop (100));
+    waitUntilHeld ({ Kind::slow, Kind::slowToo }); // each going
     CHECK (SandboxedPlugins::getHost().getNumHelpersEnding() == 2);
 
     gate.open();
@@ -3588,13 +3715,13 @@ TEST_CASE ("A store that isn't a save waits for no plug-in: what it gave last is
     CHECK (storedLevel() == doctest::Approx (0.5f));
     CHECK (instance.isAskingState());
 
-    // Taken away meanwhile, and its answer comes: into the store by its ID, which the undo finds, and the plug-in opened
-    // again for it plays it.
+    // Taken away meanwhile (once the song's plug-ins have let go of it), and its answer comes: into the store by its ID, which
+    // the undo finds, and the plug-in opened again for it plays it.
     phazite::removeDevice (song.context, slow);
-    CHECK (turnMessageLoop (10));
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return isLetGo (getSong (song), slow); }));
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! instance.isAskingState(); }, longWait));
-    CHECK (turnMessageLoop (10));
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return storedLevel() == doctest::Approx (0.25f); }));
     CHECK (storedLevel() == doctest::Approx (0.25f));
     phazite::undo (getSong (song));
     CHECK (readLevel (phazite::test::copyDevice (getSong (song), slow)[phazite::schema::pluginState]) == doctest::Approx (0.25f));
@@ -3625,18 +3752,20 @@ TEST_CASE ("A store's answer that comes after its device was taken away and the 
     session->getPlugins().storeTrack (song.firstTrack);
     CHECK (readLevel (phazite::test::copyDevice (getSong (song), slow)[phazite::schema::pluginState]) == doctest::Approx (0.5f));
     REQUIRE (asked->isAskingState());
-    phazite::removeDevice (song.context, slow);
-    CHECK (turnMessageLoop (10));
+    phazite::removeDevice (song.context, slow); // let go of by the song's plug-ins, then back, loading in the background
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return isLetGo (getSong (song), slow); }));
     phazite::undo (getSong (song));
-    CHECK (turnMessageLoop (10));
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return phazite::getPluginStatus (getSong (song), slow) == Status::loading; }));
+    waitUntilHeldAndLookedAt (getSong (song)); // giving the store its state
     CHECK (asked->isAskingState());
 
     // Its answer comes: into the song's device, which plays it.
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! asked->isAskingState(); }, longWait));
     song.waitForPlugins();
-    CHECK (turnMessageLoop (10));
-    CHECK (readLevel (phazite::test::copyDevice (getSong (song), slow)[phazite::schema::pluginState]) == doctest::Approx (0.25f));
+    const auto storedLevel = [&] { return readLevel (phazite::test::copyDevice (getSong (song), slow)[phazite::schema::pluginState]); };
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return storedLevel() == doctest::Approx (0.25f); }));
+    CHECK (storedLevel() == doctest::Approx (0.25f));
     auto& back = getSandboxed (song, slow);
     CHECK (&back != asked.get());
     const auto played = back.getRemote().getState (longWait); // the plug-in's own, its Level first
@@ -3691,7 +3820,7 @@ TEST_CASE ("A store's answer from the instance it asked, which comes after a pre
     // The answer comes: dropped, the song's state the preset's still.
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return ! instance.isAskingState(); }, longWait));
-    CHECK (turnMessageLoop (10));
+    phazite::test::dispatchPendingMessages(); // what taking the answer in posted
     CHECK (phazite::getPluginsAnswering (getSong (song)).isEmpty());
     CHECK (storedLevel() == doctest::Approx (0.75f));
 }
@@ -3704,7 +3833,8 @@ TEST_CASE ("A plug-in prepared for another sample rate waits for no helper: it i
     TestSong song;
     const auto slow = addSlow (song, song.firstTrack);
     auto& instance = getSandboxed (song, slow);
-    CHECK (turnMessageLoop (10)); // what plays the song prepared it, for the rate it opened at
+    waitUntilPrepared (instance); // what plays the song prepared it, for the rate it opened at
+    waitUntilQuiet (instance);
     const auto rate = instance.getRemote().getSampleRate();
     const auto otherRate = juce::exactlyEqual (rate, 96000.0) ? 44100.0 : 96000.0;
 
@@ -3713,7 +3843,8 @@ TEST_CASE ("A plug-in prepared for another sample rate waits for no helper: it i
     instance.askState (phazite::SandboxedInstance::Ask::all);
     instance.prepareToPlay (otherRate, 512); // returned while the helper can't answer: it waited for none of it (below)
     CHECK (instance.isPreparing());
-    CHECK (turnMessageLoop (10));
+    waitUntilHeld();                 // giving its state
+    waitForPreparingLook (instance); // and its preparing looked at since
     CHECK (instance.isPreparing());
 
     gate.open();
@@ -3766,7 +3897,7 @@ TEST_CASE ("A command that reads the plug-ins' states runs once one changed in i
         song.context.getSongSelection().selectOnly (track);
         song.run ("edit.duplicate");
         CHECK (song.commands.isWaitingForPluginStates());
-        CHECK (turnMessageLoop (10));
+        waitUntilHeldAndLookedAt (getSong (song)); // giving its state
         CHECK (phazite::getMixerChannels (song.context).tracks.size() == 1);
         CHECK_FALSE (song.commands.invoke ("track.add"));
     }
@@ -3793,19 +3924,24 @@ TEST_CASE ("A command that reads the plug-ins' states runs once one changed in i
 
     commit();
     REQUIRE_FALSE (phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (song.context)));
-    turnInItsWindow (instance, 0.25f);
-
-    // Nothing else changed, nothing stored or saved yet: the change shows at once, and Commit is there.
-    REQUIRE (phazite::test::waitForVersionHistory (song.context));
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&] { return phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (song.context)); }, longWait));
-    CHECK (phazite::canSaveVersion (phazite::test::withChangesIn (song.context)));
     const auto versions = phazite::getVersions (song.context).size();
+    waitUntilQuiet (instance);
 
     {
+        // The gate shut before the turn: the plug-in, asked for its state once it is quiet after it, can't give it before the
+        // version is saved, which waits for it.
         SlowGate gate;
+        turnInItsWindow (instance, 0.25f);
+
+        // Nothing else changed, nothing stored or saved yet: the change shows at once, and Commit is there.
+        REQUIRE (phazite::test::waitForVersionHistory (song.context));
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&] { return phazite::hasChangesSinceLastVersion (phazite::test::withChangesIn (song.context)); }, longWait));
+        CHECK (phazite::canSaveVersion (phazite::test::withChangesIn (song.context)));
+
         song.run ("version.save");
-        CHECK (turnMessageLoop (10));
+        CHECK (song.commands.isWaitingForPluginStates());
+        waitUntilHeldAndLookedAt (getSong (song)); // giving its state
         CHECK (phazite::getVersions (song.context).size() == versions);
     }
 
@@ -4071,7 +4207,7 @@ TEST_CASE ("An answer of a plug-in an undo replaced leaves the new instance's ow
     REQUIRE (back != &old);
     back->setParameterValue (gain, 0.125f);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! old.isAskingState(); }));
-    CHECK (turnMessageLoop (10));
+    waitForHelperToCatchUp (*back); // whatever the old one's answer gave the new one has reached its helper, and come back
 
     // The new one keeps its own.
     CHECK (back->getParameterValue (gain) == doctest::Approx (0.125f));
@@ -4216,10 +4352,56 @@ TEST_CASE ("A save waits for its own asks alone, and asks again, once, a plug-in
     instance.setParameterValue (instance.findParameter ("60"), 0.25f); // after the store's ask
     auto saved = false;
     phazite::whenPluginStatesIn (getSong (song), true, [&] (bool) { saved = song.getProject().save().wasOk(); });
-    CHECK (turnMessageLoop (10));
+    waitUntilHeldAndLookedAt (getSong (song)); // giving the store its state
     CHECK_FALSE (saved);
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&saved] { return saved; }, longWait));
+    CHECK (getStoredLevel (getSong (song), slow) == doctest::Approx (0.25f));
+}
+
+TEST_CASE ("A save waits for a plug-in's state from after its last change, an answer to an earlier ask landing as the save asks")
+{
+    // Known bug 261: the save's ask asks nothing of a plug-in whose earlier answer is still to come; that answer, landing
+    // before the save looked at it, was taken for the save's, which went on at once with the state from before the change.
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    const auto slow = addSlow (song, song.firstTrack);
+    auto& instance = getSandboxed (song, slow);
+    waitUntilQuiet (instance);
+    const auto level = instance.findParameter ("60");
+    instance.setParameterValue (level, 0.5f);
+    waitUntilQuiet (instance);
+
+    // Asked while it can't answer (its Level at 0.5 then), and set to 0.25 after the ask went out.
+    SlowGate gate;
+    instance.askState (phazite::SandboxedInstance::Ask::all);
+    REQUIRE (instance.isAskingState());
+    waitUntilHeld(); // giving that state
+    instance.setParameterValue (level, 0.25f);
+
+    // Saved: between the save's ask and its look, the earlier ask's answer comes (the gate let open until the helper has
+    // answered it, and whatever was asked after it) and the gate shuts again.
+    phazite::PluginInstances::setBetweenAskAndLook (
+        [&]
+        {
+            gate.open();
+            REQUIRE (instance.getRemote().getState (longWait).has_value()); // asked after it: answered after it
+            gate.shut();
+        });
+    auto saved = false;
+    phazite::whenPluginStatesIn (getSong (song), true, [&] (bool) { saved = song.getProject().save().wasOk(); });
+    phazite::PluginInstances::setBetweenAskAndLook ({});
+
+    // The save waits, asking again: held at the gate.
+    CHECK_FALSE (saved);
+    waitUntilHeld(); // giving the save its state
+    CHECK_FALSE (saved);
+
+    // Open: the save comes with the Level as set after the earlier ask, in the song and in its file.
+    gate.open();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&saved] { return saved; }));
+    CHECK (getStoredLevel (getSong (song), slow) == doctest::Approx (0.25f));
+    REQUIRE (song.reopenAs (TestSong::Reopening::withoutSaving)); // what the file holds
     CHECK (getStoredLevel (getSong (song), slow) == doctest::Approx (0.25f));
 }
 
@@ -4251,7 +4433,8 @@ TEST_CASE ("A render waits for a plug-in's channel for its rate, cancelled at on
     const auto track = addToneTrack (song, song.firstTrack, "Tone");
     const auto slow = addSlow (song, track);
     auto& instance = getSandboxed (song, slow);
-    CHECK (turnMessageLoop (10));
+    waitUntilPrepared (instance); // what plays the song prepared it, for the rate it opened at
+    waitUntilQuiet (instance);
     const auto rate = instance.getRemote().getSampleRate();
     const auto otherRate = juce::exactlyEqual (rate, 96000.0) ? 48000.0 : 96000.0;
     song.context.getSongSelection().selectOnly (track);
@@ -4266,9 +4449,10 @@ TEST_CASE ("A render waits for a plug-in's channel for its rate, cancelled at on
         phazite::test::RenderHost host;
         phazite::toggleFreeze (song.context, host);
         REQUIRE (host.render != nullptr);
-        // It waits for the channel, which the helper can't make while its gate is shut (named once it has waited as long as a
-        // block takes to be a hang, which the tests' long limit puts past the prepare's minute: not waited for here).
-        CHECK (turnMessageLoop (10));
+        // It waits for the channel, holding it, which the helper can't make while its gate is shut (named once it has waited as
+        // long as a block takes to be a hang, which the tests' long limit puts past the prepare's minute: not waited for here).
+        waitUntilHeld(); // giving its state, the channel asked for behind it
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.isHeld() || ! host.finished.isEmpty(); }));
         REQUIRE (host.render != nullptr);
         REQUIRE (host.finished.isEmpty());
         // (a wait for the channel would last the prepare's minute: half a minute tells them apart however busy the machine)
@@ -4284,7 +4468,8 @@ TEST_CASE ("A render waits for a plug-in's channel for its rate, cancelled at on
         phazite::test::RenderHost host;
         phazite::toggleFreeze (song.context, host);
         REQUIRE (host.render != nullptr);
-        CHECK (turnMessageLoop (10));
+        // Begun: it holds the channel as it waits for it (unless it is over already).
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.isHeld() || ! host.finished.isEmpty(); }));
         gate.open();
         REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, longWait));
         CHECK (phazite::isFrozen (song.context, track));
@@ -4331,7 +4516,7 @@ TEST_CASE ("A song's plug-ins in one helper open one at a time; one taken away f
         auto& opened = getSong (song);
         REQUIRE (phazite::test::dispatchMessagesUntil (
             [] { return phazite::test::TestPlugins::getSlowWaiting (Kind::slow).existsAsFile(); }, longWait));
-        CHECK (turnMessageLoop (100));
+        waitUntilHeld(); // being made
         CHECK (SandboxedPlugins::getHost().getNumLoading (slowDescription) == 1);
 
         // The second taken away while it waits its turn: its job finds it gone, and opens nothing. What plays the song lets
@@ -4449,7 +4634,7 @@ TEST_CASE ("A plug-in still loading is silent in its place, an effect too, and i
     // It comes in: no step larger than the tone's own, as its sound fades in over 5 ms.
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&opened] { return phazite::getPluginsLoading (opened).isEmpty(); }, longWait));
-    CHECK (turnMessageLoop (10)); // the plan made again with it
+    waitUntilPrepared (getSandboxed (song, slow)); // the plan made again with it, which prepares it
     audio = playback.play (0.6);
     CHECK (getLargestStep (audio, 0, 0) < 0.02f);
     CHECK (levelOf (audio, 0, 0.3, 0.55) == doctest::Approx (toneLevel).epsilon (0.002));
@@ -4478,7 +4663,7 @@ TEST_CASE ("What waits for a song's plug-ins' states is told once, with not all 
                                      ++calls;
                                      allIn = in;
                                  });
-    CHECK (turnMessageLoop (10));
+    waitUntilHeldAndLookedAt (getSong (song)); // giving its state
     CHECK (calls == 0);
 
     phazite::setSong (song.context, nullptr);
@@ -4486,7 +4671,7 @@ TEST_CASE ("What waits for a song's plug-ins' states is told once, with not all 
     CHECK_FALSE (allIn);
     gate.open();
     phazite::setSong (song.context, &project.getSong());
-    CHECK (turnMessageLoop (10));
+    waitUntilPluginsSettled (song); // its plug-in opened again, and what its helper still had to answer answered
     CHECK (calls == 1);
 }
 
@@ -4565,12 +4750,12 @@ TEST_CASE ("A close and a save that wait on a slow plug-in each go on once, for 
         });
 
     session.saveProject();
-    CHECK (turnMessageLoop (100));
+    waitUntilHeldAndLookedAt (session.getProject()->getSong()); // giving its state
     CHECK (closes == 0);
 
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&closes] { return closes > 0; }, longWait));
-    CHECK (turnMessageLoop (100));
+    phazite::test::dispatchPendingMessages(); // the save's wait, over with the close's, goes on a message later
     CHECK (closes == 1);
     CHECK (changes == 0); // the save was for the project closed: it saved no other
     CHECK (session.getProject()->getFile() != file);
@@ -4617,22 +4802,39 @@ TEST_CASE ("The computer's session ending asks the save question at once, a clos
                                                    longWait));
     auto* instance = phazite::findPluginInstance (session.getProject()->getSong(), slow);
     REQUIRE (instance != nullptr);
+
+    // Its first state, asked for as it joined the song, in before the change and the gate (known bug 261: an answer to that
+    // ask that came in the middle of the close's asks was taken for the close's, which went on at once).
+    waitUntilQuiet (*instance);
     instance->setParameterValue (instance->findParameter ("60"), 0.5f); // its settings may have changed
     auto volume = phazite::getVolume (session.getContext(), phazite::getTrackIDs (session.getProject()->getSong()).front());
     REQUIRE (volume.exists());
     volume.setValue (0.5f); // an unsaved change
 
-    // A close waits for the slow plug-in's settings, which don't come while its gate is shut.
+    // A close waits for the slow plug-in's settings, which don't come while its gate is shut: once the plug-in is held there
+    // giving them, the close still waits (or, if it went on, what it did instead is said).
     SlowGate gate;
     auto closes = 0;
     auto closed = false;
+    const auto answersBefore = instance->countAnswers();
     session.closeThen (
         [&] (bool wasClosed)
         {
             ++closes;
             closed = wasClosed;
         });
-    CHECK (turnMessageLoop (10));
+    const auto wentOnAtOnce = ! session.isClosing();
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return phazite::test::TestPlugins::getSlowHeld (Kind::slow).existsAsFile() || ! session.isClosing(); }));
+
+    if (session.isClosing())
+        waitUntilHeldAndLookedAt (session.getProject()->getSong()); // and the song's plug-ins looked at since
+
+    const auto told = juce::String ("The close went on ") + (wentOnAtOnce ? "within closeThen()" : "later") + ", the plug-in "
+                      + (phazite::test::TestPlugins::getSlowHeld (Kind::slow).existsAsFile() ? "held" : "not held") + " at its gate, asked "
+                      + (instance->isAskingState() ? "still" : "no more") + ", " + juce::String (instance->countAnswers() - answersBefore)
+                      + " answers taken since";
+    INFO (told.toStdString());
     CHECK (session.isClosing());
     CHECK (questions == 0);
 
@@ -4640,7 +4842,7 @@ TEST_CASE ("The computer's session ending asks the save question at once, a clos
     // plug-ins again.
     session.setSessionEnding (true);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return questions > 0; }, longWait));
-    CHECK (turnMessageLoop (10));
+    phazite::test::dispatchPendingMessages(); // a second question would be on its way
     CHECK (questions == 1);
     CHECK_FALSE (session.isClosing());
     answer (phazite::ProjectSession::UnsavedChanges::cancel);
@@ -4853,7 +5055,8 @@ TEST_CASE ("A command's wait offers to go on without the plug-ins or to drop the
 
         s.host.render = nullptr; // the window goes
         REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return ! s.registry.isWaitingForPluginStates(); }, longWait));
-        CHECK (turnMessageLoop (10));
+        phazite::test::dispatchPendingMessages(); // what the wait's end posted
+        CHECK (phazite::test::dispatchMessagesUntil ([&s, goOn] { return s.hasTrack() == ! goOn; }));
         CHECK (s.hasTrack() == ! goOn);
         phazite::test::checkSessionIdle (s.session);
     }
@@ -4870,7 +5073,7 @@ TEST_CASE ("A close whose project another took the place of while it waited for 
     {
         SlowGate gate;
         s.session.closeThen ([&closed] (bool wasClosed) { closed = wasClosed; });
-        CHECK (turnMessageLoop (10));
+        waitUntilHeldAndLookedAt (s.getSong()); // giving its state
         CHECK (s.session.isClosing());
         CHECK (s.session.getState().isDoing (phazite::SessionState::Doing::closing, phazite::SessionState::Waiting::pluginStates));
 
@@ -4898,10 +5101,13 @@ TEST_CASE ("A session that goes while a close and a command wait for the plug-in
     CHECK (s->session.getState().isDoing (phazite::SessionState::Doing::closing, phazite::SessionState::Waiting::pluginStates));
     CHECK (s->session.isWaitingForPluginStates());
 
-    // Gone in the middle: what its waits were to go on with comes to nothing, and nothing it held is left held.
+    // Gone in the middle: what its waits were to go on with comes to nothing, and nothing it held is left held (once its
+    // plug-in's helper has answered and ended).
     s = nullptr;
     gate.open();
-    CHECK (turnMessageLoop (20));
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [] { return SandboxedPlugins::getHost().getNumHelpers() == 0 && SandboxedPlugins::getHost().getNumHelpersEnding() == 0; }));
+    phazite::test::dispatchPendingMessages();
     CHECK (closes == 0);
     CHECK (juce::Component::getCurrentlyModalComponent() == nullptr);
 }
@@ -4929,7 +5135,7 @@ TEST_CASE ("A preset loaded or a chain duplicated or a version saved straight af
     {
         SlowGate gate;
         phazite::loadPresetWithPluginStates (song.context, slow, preset, [&loaded] (bool done) { loaded = done; });
-        CHECK (turnMessageLoop (10));
+        waitUntilHeldAndLookedAt (getSong (song)); // giving its state
         CHECK_FALSE (loaded);
     }
 
@@ -4971,7 +5177,7 @@ TEST_CASE ("A preset loaded or a chain duplicated or a version saved straight af
     {
         SlowGate gate;
         phazite::duplicateChainWithPluginStates (song.context, chains.front().id);
-        CHECK (turnMessageLoop (10));
+        waitUntilHeldAndLookedAt (getSong (song)); // giving its state
         CHECK (phazite::getChains (song.context, container).size() == 1);
     }
 
@@ -5036,7 +5242,11 @@ TEST_CASE ("A branch merged from the branch picker straight after a change in a 
         phazite::ui::BranchPicker picker (bridge, song.context, phazite::ui::BranchPicker::Mode::merge);
         REQUIRE (picker.getNumRows() == 1);
         picker.choose (0);
-        CHECK (turnMessageLoop (10));
+        phazite::test::dispatchPendingMessages(); // the picker acts a message after it has gone
+
+        // It waits through the context's gate for the states (no command of the registry's), held giving its state.
+        CHECK (phazite::getSession (song.context)->getPlugins().isWaitingForStates());
+        waitUntilHeldAndLookedAt (getSong (song));
         CHECK (phazite::getMergeLines (song.context).empty());
     }
 
@@ -5124,7 +5334,7 @@ TEST_CASE ("The changes a plug-in tells are kept only as far as its answers need
     }
 
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! instance.isStateUnasked() && ! instance.isAskingState(); }));
-    CHECK (turnMessageLoop (10));
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return session->getPlugins().countReportsKept (effect) <= 1; }));
     CHECK (session->getPlugins().countReportsKept (effect) <= 1);
 }
 
@@ -5136,7 +5346,7 @@ TEST_CASE ("A channel its helper refuses leaves the plug-in unprepared, and a re
     TestSong song;
     const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
     auto& instance = getSandboxed (song, effect);
-    CHECK (turnMessageLoop (10));
+    waitUntilPrepared (instance); // what plays the song prepared it, for the rate it opened at
     const auto rate = instance.getRemote().getSampleRate();
 
     // A rate no plug-in plays at, which the helper refuses: it stops preparing, unprepared, the channel as it was.
@@ -5205,7 +5415,8 @@ TEST_CASE ("A render whose plug-in's channel doesn't come in the prepare's time 
     const auto track = addToneTrack (song, song.firstTrack, "Tone");
     const auto slow = addSlow (song, track);
     auto& instance = getSandboxed (song, slow);
-    CHECK (turnMessageLoop (10));
+    waitUntilPrepared (instance); // what plays the song prepared it, for the rate it opened at
+    waitUntilQuiet (instance);
     const auto rate = instance.getRemote().getSampleRate();
     song.context.getSongSelection().selectOnly (track);
 
@@ -5404,7 +5615,7 @@ TEST_CASE ("A plug-in prepared again at its rate while the audio thread holds it
     TestSong song;
     const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
     auto& instance = getSandboxed (song, effect);
-    CHECK (turnMessageLoop (10)); // what plays the song prepared it, for the rate it opened at
+    waitUntilPrepared (instance); // what plays the song prepared it, for the rate it opened at
     const auto rate = instance.getRemote().getSampleRate();
 
     // The audio thread holds the channel for a moment, as it does as it plays a block.
@@ -5529,7 +5740,7 @@ TEST_CASE ("A plug-in prepared while a render holds its channel waits for no ren
     TestSong song;
     const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
     auto& instance = getSandboxed (song, effect);
-    CHECK (turnMessageLoop (10)); // what plays the song prepared it, for the rate it opened at
+    waitUntilPrepared (instance); // what plays the song prepared it, for the rate it opened at
     const auto rate = instance.getRemote().getSampleRate();
     const auto otherRate = juce::exactlyEqual (rate, 96000.0) ? 44100.0 : 96000.0;
 
@@ -5557,7 +5768,11 @@ TEST_CASE ("A plug-in prepared while a render holds its channel waits for no ren
     // render lets go: half of that tells them apart however busy the machine is); the engine skips it until it is prepared.
     CHECK (timeKept ([&] { instance.prepareToPlay (otherRate, 512); }) < heldFor / 2.0);
     CHECK (instance.isPreparing());
-    CHECK (turnMessageLoop (10));
+    // Its timer looks (a look is what prepares it), what such a look could have asked of the helper is answered, and it looks
+    // again: still to come while the render holds the channel.
+    waitForPreparingLook (instance);
+    waitForHelperToCatchUp (instance);
+    waitForPreparingLook (instance);
     CHECK (instance.isPreparing());
 
     // The render lets go: prepared then, by the message thread's timer.

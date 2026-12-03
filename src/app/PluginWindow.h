@@ -78,6 +78,9 @@ public:
     // A device's window while it shows, or nullptr.
     juce::DocumentWindow* findWindow (DeviceID) const;
 
+    // How often the windows still opening have been looked at so far (for the tests).
+    int countOpeningLooks() const noexcept { return openingLooks; }
+
 private:
     ProjectContext& context;
     juce::Component* const openOver;
@@ -94,6 +97,7 @@ private:
 
     std::map<DeviceID, Opening> opening;
     static constexpr int lookMilliseconds = 20; // how often what opens is looked at
+    int openingLooks = 0;                       // countOpeningLooks()
 
     juce::Point<int> choosePosition (const juce::Component& window) const;
     void place (DeviceID, std::unique_ptr<juce::DocumentWindow>);

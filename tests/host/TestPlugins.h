@@ -64,10 +64,13 @@ struct TestPlugins
 
     // While this file is there, the slow stand-ins wait, in their helpers: as one is made and as its state is taken, or (the
     // closing gate's) as it goes. In the temporary folder, which the helpers share with the tests' process. And the file each
-    // slow one leaves as it begins to wait as it is made, so that a test sees it has begun.
+    // slow one leaves as it begins to wait as it is made, so that a test sees it has begun; and the file each leaves while it
+    // waits at a shut gate, for whatever it waits (made, giving its state, writing or reading a value's text, making its
+    // editor, going), left again if a test clears it meanwhile, so that a test sees its helper is held there.
     static juce::File getSlowGate (bool closing = false);
     static juce::File getSlowBulk(); // while it is there, a slow stand-in's state is 20 MB larger, as one with samples in it
     static juce::File getSlowWaiting (Kind);
+    static juce::File getSlowHeld (Kind);
 
     // The file the hanging stand-in leaves while it keeps a block (its Hang on), for a test to see it has begun to keep one.
     static juce::File getHangKeeping();

@@ -413,6 +413,8 @@ void SandboxedInstance::readValue (int parameter, const juce::String& text, std:
 
 void SandboxedInstance::takeTextAnswers()
 {
+    ++textLooks;
+
     // Each answer that came, or that won't (its helper gone, or past its time: a value's text a state's time, a value read
     // a typed value's), taken out before what waits for it is called, which may ask again.
     const auto now = devices::Clock::getMilliseconds();
@@ -714,6 +716,8 @@ bool SandboxedInstance::finishPreparing (const std::atomic<bool>* cancelled)
 
 void SandboxedInstance::timerCallback()
 {
+    ++preparingLooks;
+
     // One whose helper has gone prepares as it is reloaded (replaceRemote()).
     if (! isPreparing() || hasCrashed())
     {
