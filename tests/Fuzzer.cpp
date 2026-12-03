@@ -44,7 +44,42 @@ namespace
     {
         return juce::SystemStats::getEnvironmentVariable (name, {});
     }
+
+    // Whether a text holds a hexadecimal character reference ("&#x41;") that doesn't end in its ';' within eight digits.
+    // JUCE's reader of XML steps over the character that ends such a reference wrongly without looking at it
+    // (XmlDocument::readEntity()), and where that is the text's end it reads on past the text: the sanitizer stops the run
+    // there (known bug 266). So the tests hand that reader no such text (parseXmlWithJuce()): the mutator, which takes a text
+    // apart with it, leaves such a text as it is, and what is fuzzed, Phazite's own readers, is fed it all the same. JUCE
+    // workaround T11 (docs/juce-workarounds.md).
+    bool holdsUnendedHexReference (const juce::String& text)
+    {
+        const auto* bytes = text.toRawUTF8();
+        const auto size = text.getNumBytesAsUTF8();
+
+        for (size_t i = 0; i + 2 < size; ++i)
+        {
+            if (bytes[i] != '&' || bytes[i + 1] != '#' || (bytes[i + 2] != 'x' && bytes[i + 2] != 'X'))
+                continue;
+
+            const auto isDigit = [bytes] (size_t place)
+            { return juce::CharacterFunctions::getHexDigitValue ((juce::juce_wchar) (unsigned char) bytes[place]) >= 0; };
+            auto at = i + 3;
+
+            while (at < size && at - (i + 3) < 8 && isDigit (at))
+                ++at;
+
+            if (at >= size || bytes[at] != ';')
+                return true;
+        }
+
+        return false;
+    }
 } // namespace
+
+std::unique_ptr<juce::XmlElement> parseXmlWithJuce (const juce::String& text)
+{
+    return holdsUnendedHexReference (text) ? nullptr : juce::parseXML (text);
+}
 
 juce::MemoryBlock toBlock (const juce::String& text)
 {
@@ -185,7 +220,7 @@ juce::MemoryBlock Mutator::mutateBytes (const juce::MemoryBlock& input)
 
 juce::String Mutator::mutateXml (const juce::String& text)
 {
-    auto xml = juce::parseXML (text);
+    auto xml = parseXmlWithJuce (text);
 
     if (xml == nullptr)
         return text;

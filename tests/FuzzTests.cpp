@@ -868,7 +868,7 @@ TEST_CASE ("Fuzz: a song's merge waiting, damaged, waits whole or not at all, an
                    song.removeChild (song.getChildWithName (schema::MERGING), nullptr);
 
                    // Its attributes, as a file's reader takes them: the element's type and names checked, never fromXml().
-                   if (const auto xml = juce::parseXML (input.toString());
+                   if (const auto xml = fuzz::parseXmlWithJuce (input.toString());
                        xml != nullptr && xml->getTagName() == schema::MERGING.toString())
                    {
                        juce::ValueTree merging (schema::MERGING);

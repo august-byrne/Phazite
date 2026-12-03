@@ -82,4 +82,8 @@ Totals runRounds (const juce::String& name, int ownRounds, const Round&);
 std::string joinProblems (const std::vector<std::string>&);
 
 juce::MemoryBlock toBlock (const juce::String&);
+
+// A text read by JUCE's reader of XML, as the tests use it on texts the fuzzer made: none for a text that reader can't be
+// handed (Fuzzer.cpp: one that holds a hexadecimal character reference without its end, past which it reads).
+std::unique_ptr<juce::XmlElement> parseXmlWithJuce (const juce::String& text);
 } // namespace phazite::test::fuzz

@@ -29,7 +29,8 @@ waits for the owner's choice of what the user is told, 250 for the owner's choic
 the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was. 259 was
 seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
 find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 265 by the review of the fix of the bug that was 261
-(a close that took a plug-in's older answer for its own). 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
+(a close that took a plug-in's older answer for its own). 266 was found by the nightly's fuzzer once it ran to its end
+(2026-12-03). 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -169,6 +170,23 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   to Now runs after a version was opened in place, which then writes something outside the history in a release
   build. As 262, the song holds a value (here a modulation's) that its own writers and readers don't give back. Not
   found which edit. Neither round is among the nightly's.
+
+- **266. JUCE's reader of XML reads past the end of a text that ends inside a hexadecimal character reference**
+  (2026-12-03, found by the nightly's fuzzer in its own harness, under AddressSanitizer: a heap-buffer-overflow in
+  `juce::XmlDocument::readChildElements()`). `XmlDocument::readEntity()` (JUCE 9.0.5, `juce_XmlDocument.cpp`) reads
+  the digits of `&#x41;` until a `;`, stops at a character that is no digit, and then steps over that character
+  without looking at it: where it is the text's end (`...&#x41` and nothing after), the reader goes on reading the
+  memory after the text until it meets a `<`, an `&` or a zero, and may take what it read there for text. Phazite's
+  own reader of XML (`XmlReader.h`), which reads projects, versions and DAWprojects, refuses such a text. JUCE's
+  still reads these from outside the program: a VST3 preset's state (`src/sandbox/core/Vst3State.cpp`), a keymap
+  (`src/ui/input/KeymapStore.cpp`), what the settings file holds of the audio device, the known plug-ins and the
+  browser's open rows (`src/app/AppServices.cpp`, `src/ui/browser/Browser.cpp`), a helper's description of a
+  plug-in (`src/model/engine/PluginScanner.cpp`, `src/host/core/Host.cpp`) and a dragged plug-in's text
+  (`src/ui/input/LibraryDrag.cpp`). A file made to end so is needed, and what is read is not sent anywhere; a crash
+  is the likely worst. To fix: each of those reads the text with Phazite's reader first, or through one function
+  that refuses a text holding a reference without its end before JUCE sees it (as the tests' `parseXmlWithJuce()`
+  does, `tests/Fuzzer.cpp`), with that text as a seed of each reader's fuzz case; and report it to JUCE. The rows of
+  the backlog on what still holds JUCE's XML take these readers off it for good.
 
 ## Versions
 
