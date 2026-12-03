@@ -155,6 +155,14 @@ public:
     // while it is written by hand.
     void takeValueSetByHand (const ParameterRef&, float value);
 
+    // A sound file found written again in its place (model/engine/AudioFiles.h: FileIdentityListener), as its playback session
+    // hears it: the next plan loads again the sounds of each of Phazite's own devices whose sounds name the file (a sampler's
+    // sound, a drum sampler's pads', a synth's oscillators' tables), which read it as it is now, the device playing its sound
+    // as it was until then; the song names the same file, and doesn't change. Whether any of its devices names it. And
+    // whether its plans played a file or named a render for it (its audio clips': the next plan asks about it again).
+    bool soundFileChanged (const juce::File&);
+    bool playsFile (const juce::File&) const;
+
     // The plug-ins it plays told that nothing of them moves now, before it goes while their instances stay.
     void letGoOfPlugins();
 
@@ -349,11 +357,13 @@ private:
     // itself, so that every player's plans follow it), which a node read again loads again: sounds that came whole or
     // otherwise changed under it (an undo, a song applied); those set by hand (a property of SOUNDS itself); and of those,
     // the ones its session has loaded at once (takeDevice()), which aren't loaded again. Two kinds apart, and what was
-    // loaded, so that the order the song's listeners hear a change in (the player's own, the session's) doesn't matter.
-    // Taken whole as a compile starts (compiling), so that a change heard meanwhile is the next plan's.
+    // loaded, so that the order the song's listeners hear a change in (the player's own, the session's) doesn't matter. And
+    // the devices whose sounds name a file found written again in its place (soundFileChanged()), whose sounds are loaded
+    // again though their value is the same. Taken whole as a compile starts (compiling), so that a change heard meanwhile is
+    // the next plan's.
     struct Changes
     {
-        std::set<std::int64_t> sounds, soundsSet, soundsTaken;
+        std::set<std::int64_t> sounds, soundsSet, soundsTaken, filesWritten;
     };
 
     Changes changes, compiling;

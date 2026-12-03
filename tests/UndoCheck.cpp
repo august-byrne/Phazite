@@ -153,11 +153,8 @@ UndoCheck::~UndoCheck() = default;
 void UndoCheck::compilePlan()
 {
     // As a render compiles it, keeping what didn't change from the plan before; compared with a fresh player's whole compile
-    // of the song as it is now.
-    const auto plan = player->compile (44100.0, 512, std::nullopt);
-    const auto whole = SongPlayer (song).compile (44100.0, 512, std::nullopt);
-
-    if (const auto differences = describePlanDifferences (*plan, *whole); ! differences.isEmpty())
+    // of the song as it is now, which sees the disk as the first did (PlanCheck.h).
+    if (const auto differences = describeKeptPlanDifferences (*player, song); ! differences.isEmpty())
         fail ("After \"" + song.getHistory().getUndoName()
               + "\", the plan compiled from what changed doesn't play as a "
                 "whole compile does: "

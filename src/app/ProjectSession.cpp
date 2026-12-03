@@ -2,6 +2,7 @@
 #include "ProjectSession.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/base/BackgroundJobs.h"
+#include "model/engine/AudioFiles.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/LiveInput.h"
 #include "model/mixer/FreezeModel.h"
@@ -1445,6 +1446,13 @@ void ProjectSession::setProject (std::unique_ptr<Project> newProject, std::uniqu
         onProjectClosing();
 
     setSong (context, nullptr);
+
+    // What is known of the closed project's files forgotten (model/engine/AudioFiles.h: forgetKnownFiles()), here, where the
+    // one project the app plays is swapped, not wherever a song leaves a context (an example song is built in one of its
+    // own, while this one may play): nothing that went with the project holds anything of the record, and what the next
+    // one's parts need of it they find again (its first plan asks, its devices' sounds as they load).
+    forgetKnownFiles();
+
     project = std::move (newProject);                    // the previous project closes here, deleting its autosave
     projectUnsavedFolder = std::move (newUnsavedFolder); // and then the folder it was made in, if it was untitled
 

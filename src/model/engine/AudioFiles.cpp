@@ -545,9 +545,19 @@ int clearWhatIsNotSound (juce::AudioBuffer<float>& audio) noexcept
     return cleared;
 }
 
+namespace
+{
+    // What getAudioFileInfo() read of each file, by its path (forgetKnownFiles() empties it).
+    std::map<juce::String, Read>& getFilesRead()
+    {
+        static std::map<juce::String, Read> read;
+        return read;
+    }
+} // namespace
+
 AudioFileInfo getAudioFileInfo (const juce::File& file)
 {
-    static std::map<juce::String, Read> read;
+    auto& read = getFilesRead();
     const auto size = file.getSize();
     const auto modified = file.getLastModificationTime();
     auto& entry = read[file.getFullPathName()];
@@ -584,6 +594,7 @@ namespace
         std::map<juce::String, KnownIdentity> known;
         std::uint64_t writtenSeen = 0;
         juce::ListenerList<FileIdentityListener> listeners;
+        int held = 0; // HeldFileIdentities alive
     };
 
     Identities& getIdentities()
@@ -595,44 +606,105 @@ namespace
 
 namespace
 {
-    // A file's identity as the disk says now, and whether it is there (one that isn't has no time and no length).
-    struct DiskIdentity
+    // From when what a read found may be trusted as the disk is now: from when the read began, where the file was there and
+    // Phazite has written no sound file since it began (one that isn't there is asked about every time: a render not made yet
+    // is looked for again).
+    std::optional<juce::uint32> getTrustedFrom (const FoundIdentity& found)
     {
-        juce::String identity;
-        bool there = false;
-    };
+        return found.there && found.start.filesWritten == filesWritten.load() ? std::optional (found.start.at) : std::nullopt;
+    }
 
-    DiskIdentity readDiskIdentity (const juce::File& file)
+    // What a read of the disk found of a file, known from now on, and counted; the listeners told where it differs from what
+    // was known.
+    void keepFound (const juce::File& file, const FoundIdentity& found)
     {
-        // By its path, when it was written and how long it is: a file written again at the same path (a track frozen again)
-        // is another.
-        const auto modified = file.getLastModificationTime().toMilliseconds();
-        const auto size = file.getSize();
-        return { file.getFullPathName() + "|" + juce::String (modified) + "|" + juce::String (size), modified != 0 || size != 0 };
+        ++identitiesAsked;
+        auto& identities = getIdentities();
+        auto& known = identities.known[file.getFullPathName()];
+        const auto changed = known.identity.isNotEmpty() && known.identity != found.identity;
+        known.identity = found.identity;
+        known.askedAt = getTrustedFrom (found);
+        known.foundGoneAt = found.there ? std::nullopt : std::optional (identitiesAsked);
+
+        if (changed)
+            identities.listeners.call ([&file] (FileIdentityListener& l) { l.fileIdentityChanged (file); });
     }
 } // namespace
 
+FileReadStart startFileRead() noexcept
+{
+    return { devices::Clock::getMillisecondCounter(), filesWritten.load() };
+}
+
+FoundIdentity makeFoundIdentity (const juce::File& file, juce::int64 size, juce::int64 modifiedMilliseconds, FileReadStart start)
+{
+    // By its path, when it was written and how long it is: a file written again at the same path (a track frozen again) is
+    // another.
+    return { file.getFullPathName() + "|" + juce::String (modifiedMilliseconds) + "|" + juce::String (size),
+             modifiedMilliseconds != 0 || size != 0, start };
+}
+
+FoundIdentity findFileIdentity (const juce::File& file)
+{
+    const auto start = startFileRead();
+    const auto modified = file.getLastModificationTime().toMilliseconds();
+    return makeFoundIdentity (file, file.getSize(), modified, start);
+}
+
 juce::String readFileIdentity (const juce::File& file)
 {
-    return readDiskIdentity (file).identity;
+    return findFileIdentity (file).identity;
 }
 
 juce::String askFileIdentity (const juce::File& file)
 {
-    ++identitiesAsked;
-    const auto [identity, there] = readDiskIdentity (file);
-    auto& known = getIdentities().known[file.getFullPathName()];
-    const auto changed = known.identity.isNotEmpty() && known.identity != identity;
+    // Held for a test's check (HeldFileIdentities): what is known of it, where anything is.
+    if (const auto& identities = getIdentities(); identities.held > 0)
+        if (const auto known = identities.known.find (file.getFullPathName());
+            known != identities.known.end() && known->second.identity.isNotEmpty())
+            return known->second.identity;
 
-    // One that isn't there is asked about every time: a render not made yet is looked for again.
-    known.identity = identity;
-    known.askedAt = there ? std::optional (devices::Clock::getMillisecondCounter()) : std::nullopt;
-    known.foundGoneAt = there ? std::nullopt : std::optional (identitiesAsked);
+    const auto found = findFileIdentity (file);
+    keepFound (file, found);
+    return found.identity;
+}
 
-    if (changed)
-        getIdentities().listeners.call ([&file] (FileIdentityListener& l) { l.fileIdentityChanged (file); });
+void takeFileIdentity (const juce::File& file, const FoundIdentity& found)
+{
+    auto& identities = getIdentities();
 
-    return identity;
+    // The same as what is known: trusted from the read, so that a plan made after it asks the disk nothing more.
+    if (const auto known = identities.known.find (file.getFullPathName());
+        known != identities.known.end() && known->second.identity.isNotEmpty() && known->second.identity == found.identity)
+    {
+        if (const auto from = getTrustedFrom (found))
+            known->second.askedAt = from;
+
+        return;
+    }
+
+    keepFound (file, found);
+}
+
+void forgetKnownFiles()
+{
+    getIdentities().known.clear();
+    getFilesRead().clear();
+}
+
+std::size_t countKnownFiles()
+{
+    return getIdentities().known.size() + getFilesRead().size();
+}
+
+HeldFileIdentities::HeldFileIdentities()
+{
+    ++getIdentities().held;
+}
+
+HeldFileIdentities::~HeldFileIdentities()
+{
+    --getIdentities().held;
 }
 
 juce::String getFileIdentity (const juce::File& file, bool* asked)

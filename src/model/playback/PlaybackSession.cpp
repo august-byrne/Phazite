@@ -42,6 +42,7 @@ PlaybackSession::PlaybackSession (Song& s, PlaybackHost& h)
     song->addParameterListener (this);
     song->addHistoryListener (this);
     song->getValues()->addListener (this);
+    addFileIdentityListener (*this);
     getSessions().push_back (this);
     host.add (*this);
 
@@ -64,6 +65,7 @@ PlaybackSession::~PlaybackSession()
     song->removeParameterListener (this);
     song->removeHistoryListener (this);
     song->getValues()->removeListener (this);
+    removeFileIdentityListener (*this);
     plugins.setListener (nullptr);
     recorder = nullptr; // what it opened for the tracks closes
 
@@ -696,6 +698,7 @@ void PlaybackSession::update()
                 live.armed.insert (track);
 
         plugins.setSampleRate (engine.getSampleRate());
+        const juce::ScopedValueSetter<bool> compiling (updating, true);
         auto plan = player.compile (engine.getSampleRate(), engine.getMaximumBlockSize(), live);
 
         // A take loops the range looped on purpose, or nothing (Take.h).
@@ -710,6 +713,12 @@ void PlaybackSession::update()
     }
 
     followLiveMidi();
+}
+
+void PlaybackSession::fileIdentityChanged (const juce::File& file)
+{
+    if (const auto devicesName = player.soundFileChanged (file); devicesName || (! updating && player.playsFile (file)))
+        triggerAsyncUpdate();
 }
 
 bool PlaybackSession::lendToRender (bool lent)

@@ -173,10 +173,18 @@ private:
                std::function<void()> action = {});
     ui::TitleBar::WindowActions getWindowActions(); // what the title bar's own window buttons do
 
+    // Phazite back in front from another program (juce::Process::isForegroundProcess(), as the browser asks it): the open
+    // song's sound files looked at again, so that one written again in its place meanwhile plays as it is now
+    // (model/project/internal/ProjectContext.h: lookAgainAtFiles()). Asked as this window becomes active, and at each tick,
+    // which catches a return through another of Phazite's windows.
+    bool wasInFront = true;
+    void lookAgainIfBackInFront();
+
     void timerCallback() override
     {
         updateTitle();
         showNextRender(); // one waiting its turn, if the window before went without saying so
+        lookAgainIfBackInFront();
     }
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the keys changed, or the update check
 

@@ -241,9 +241,7 @@ TEST_CASE ("Random songs: each edit's plan, compiled from what the edit changed,
             // is kept.
             phazite::renderMissingClipAudio (*song);
 
-            const auto plan = kept.compile (44100.0, 512, std::nullopt);
-            const auto whole = phazite::SongPlayer (*song).compile (44100.0, 512, std::nullopt);
-            const auto differences = describePlanDifferences (*plan, *whole);
+            const auto differences = describeKeptPlanDifferences (kept, *song);
             CHECK_MESSAGE (differences.isEmpty(), differences.joinIntoString ("\n").toStdString());
         }
     }

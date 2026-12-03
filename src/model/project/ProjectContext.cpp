@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ProjectContext.h"
 #include "internal/ProjectContext.h"
+#include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Clipboard.h"
@@ -10,12 +11,15 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/arrangement/internal/Transients.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/BackgroundJobs.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongHistory.h"
 #include "model/base/internal/SongOwnArea.h"
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/TracksArea.h"
+#include "model/devices/internal/DeviceFiles.h"
+#include "model/engine/AudioFiles.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Freeze.h"
@@ -29,6 +33,7 @@
 #include "model/versions/internal/VersionHistory.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -603,6 +608,101 @@ namespace
         // the view that changes nothing of it.
         void tracksViewChanged (const std::vector<TrackID>&, bool) override { add (pending.view); }
     };
+
+    //==============================================================================
+    std::function<void()> filesLookSeam;    // setFilesLookSeam()
+    std::atomic<int> filesLooksEnded { 0 }; // countFilesLooksEnded()
+
+    // The sound files a song plays, each once: its audio clips' files and those the sounds of Phazite's own devices name, as
+    // their paths lead (AudioClips.h: findAudioFilePaths(); DeviceFiles.h: findProjectFile()). Asks the disk nothing.
+    std::vector<juce::File> getFilesPlayed (const Song& song)
+    {
+        std::vector<juce::File> played;
+
+        for (const auto& path : findAudioFilePaths (song))
+            if (const auto file = findProjectFile (song, path); file != juce::File())
+                played.push_back (file);
+
+        return played;
+    }
+
+    // The look at the files a song plays (lookAgainAtFiles()), one at a time: their identities read on a thread of its own,
+    // which owns what it reads, is left behind as the look goes with its project, and stops reading then; and taken on the
+    // message thread, where the thread finds the look again through a weak reference, if it is still there.
+    class FilesLook
+    {
+    public:
+        explicit FilesLook (const Song& s)
+            : song (s)
+        {
+        }
+
+        ~FilesLook()
+        {
+            dropped->store (true);
+            masterReference.clear();
+        }
+
+        bool isLooking() const noexcept { return looking; }
+
+        void start()
+        {
+            if (looking)
+                return;
+
+            auto toRead = getFilesPlayed (song);
+
+            if (toRead.empty())
+                return;
+
+            // The tests' seam copied here, on the message thread, for the thread to call.
+            looking = runLeftBehind (
+                "Phazite files' look",
+                [files = std::move (toRead), look = juce::WeakReference<FilesLook> (this), stop = dropped, seam = filesLookSeam]
+                {
+                    if (seam != nullptr)
+                        seam();
+
+                    std::vector<std::pair<juce::File, FoundIdentity>> read;
+
+                    for (const auto& file : files)
+                    {
+                        if (stop->load())
+                            break;
+
+                        read.emplace_back (file, findFileIdentity (file));
+                    }
+
+                    if (! stop->load())
+                        juce::MessageManager::callAsync (
+                            [look, found = std::move (read)]
+                            {
+                                if (auto* whose = look.get())
+                                    whose->take (found);
+                            });
+
+                    ++filesLooksEnded;
+                });
+        }
+
+    private:
+        const Song& song;
+        bool looking = false;
+        const std::shared_ptr<std::atomic<bool>> dropped = std::make_shared<std::atomic<bool>> (false); // the look went
+
+        // Each identity read taken as an ask of the disk takes it, trusted from when it was read (AudioFiles.h:
+        // takeFileIdentity()): one found changed tells what follows its file.
+        void take (const std::vector<std::pair<juce::File, FoundIdentity>>& found)
+        {
+            looking = false;
+
+            for (const auto& [file, identity] : found)
+                takeFileIdentity (file, identity);
+        }
+
+        JUCE_DECLARE_WEAK_REFERENCEABLE (FilesLook)
+        JUCE_DECLARE_NON_COPYABLE (FilesLook)
+    };
 } // namespace
 
 //==============================================================================
@@ -629,6 +729,7 @@ struct ProjectContext::Impl
     std::unique_ptr<MidiLinker> midiLinks;         // what learns and turns its MIDI links
     std::unique_ptr<PlaybackSession> playback;     // the song as Phazite's engine plays it
     std::unique_ptr<VersionHistory> versions;      // the project's versions, beside its file
+    std::unique_ptr<FilesLook> filesLook;          // the look at the files the song plays (lookAgainAtFiles())
     DeviceWindowHost* windows = nullptr;           // what shows the devices' windows, the app's
     ProblemReporter problems;                      // what tells the user of a problem with the song, the app's
     Clipboard clipboard;                           // what Cut and Copy keep for Paste
@@ -639,6 +740,7 @@ struct ProjectContext::Impl
 
     void dropSong()
     {
+        filesLook = nullptr; // its thread left to end, its look taken by no one
         versions = nullptr;  // a version being written is finished first
         midiLinks = nullptr; // its burst kept, its learning ended, before its session goes
         playback = nullptr;
@@ -902,10 +1004,33 @@ void setSong (ProjectContext& context, Song* song)
         };
         impl.versions = std::make_unique<VersionHistory> (
             *song, [&impl] { impl.listeners.call ([] (ProjectContext::Listener& l) { l.versionsChanged(); }); });
+        impl.filesLook = std::make_unique<FilesLook> (*song);
     }
 
     impl.songWatcher->setSong (song);
     impl.listeners.call ([] (ProjectContext::Listener& l) { l.projectChanged(); });
+}
+
+void lookAgainAtFiles (ProjectContext& context)
+{
+    if (auto* look = context.getImpl().filesLook.get())
+        look->start();
+}
+
+bool isLookingAtFiles (const ProjectContext& context)
+{
+    const auto* look = context.getImpl().filesLook.get();
+    return look != nullptr && look->isLooking();
+}
+
+void setFilesLookSeam (std::function<void()> seam)
+{
+    filesLookSeam = std::move (seam);
+}
+
+int countFilesLooksEnded() noexcept
+{
+    return filesLooksEnded.load();
 }
 
 bool switchSongInPlace (ProjectContext& context, const std::function<bool()>& apply)

@@ -45,7 +45,11 @@ namespace
         };
 
         static std::map<FileKey, std::weak_ptr<const DrumSampler::Sound>> read; // message thread
+        const auto start = startFileRead();
         const FileKey key { file.getFullPathName(), file.getSize(), file.getLastModificationTime().toMilliseconds() };
+
+        // The file as read here, or as what is kept was read, known to the record of files from now on (readSampleSound()).
+        takeFileIdentity (file, makeFoundIdentity (file, key.size, key.written, start));
 
         if (const auto found = read.find (key); found != read.end())
             if (auto sound = found->second.lock())

@@ -16,6 +16,7 @@
 #include "model/base/Song.h"
 #include "model/base/internal/SongHistory.h"
 #include "model/base/internal/SongValues.h"
+#include "model/engine/AudioFiles.h"
 #include "model/plugins/internal/PluginInstances.h"
 
 #include <cstdint>
@@ -37,6 +38,7 @@ class PlaybackSession : private Song::ParameterListener,
                         private Song::HistoryListener,
                         private SongValues::Listener,
                         private PluginInstances::Listener,
+                        private FileIdentityListener,
                         private juce::AsyncUpdater,
                         private juce::Timer // which stops playback at the song's end
 {
@@ -182,6 +184,7 @@ private:
     Song::Ptr song;
     PlaybackHost& host;
     bool lentToRender = false;
+    bool updating = false;     // update() compiles a plan (fileIdentityChanged())
     bool latencyWaits = false; // a new plan for a device's latency waits for the gesture that drags it (devicesChanged())
     // An undo or a redo set a value by hand that plays at once: what writes automation follows it once the move is whole
     // (historyMoved()).
@@ -327,6 +330,13 @@ private:
     void pluginGestureChanged (const ParameterRef&, bool starting) override;
     void pluginLatencyChanged() override { triggerAsyncUpdate(); }
     void pluginProgramChanged (DeviceID) override;
+
+    // A sound file found written again in its place, by whatever asked the disk or looked (model/engine/AudioFiles.h): a new
+    // plan where the song plays it, which plays it as it is now (an audio clip's track made again, SongPlayer::getFileKey(); a
+    // device's sounds loaded again, SongPlayer::soundFileChanged()). Not where this session's own plan found it as it
+    // compiled, which plays its clips' audio as it is now already, unless one of its devices names the file, whose sounds
+    // that plan may have loaded before it found it.
+    void fileIdentityChanged (const juce::File&) override;
 
     JUCE_DECLARE_NON_COPYABLE (PlaybackSession)
 };

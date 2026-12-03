@@ -16,6 +16,7 @@
 #include "model/base/internal/TrackSwitchesValue.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/base/internal/TracksValue.h"
+#include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
@@ -571,6 +572,29 @@ std::shared_ptr<const engine::NoteSequence> SongPlayer::getNotes (const TrackVal
     return compiled;
 }
 
+bool SongPlayer::soundFileChanged (const juce::File& file)
+{
+    // Of the devices it plays, those of Phazite's own whose sounds name the file, as the song holds them now: walked only as a
+    // file is found written again, which is rare, so that no plan keeps which files each device names.
+    auto named = false;
+
+    for (const auto& sound : getDeviceSoundFiles (song))
+    {
+        if (const auto id = (std::int64_t) sound.device.getRaw(); devices.contains (id) && findProjectFile (song, sound.path) == file)
+        {
+            changes.filesWritten.insert (id);
+            named = true;
+        }
+    }
+
+    return named;
+}
+
+bool SongPlayer::playsFile (const juce::File& file) const
+{
+    return fileKeys.contains (file.getFullPathName());
+}
+
 void SongPlayer::letGoOfPlugins()
 {
     for (const auto& [id, node] : devices)
@@ -937,10 +961,18 @@ std::shared_ptr<engine::DeviceNode> SongPlayer::getDevice (const DeviceValue& de
     used.insert (id);
 
     // One whose node was set from what the song holds of it now plays on as it is: reading every device's values again for
-    // each plan was most of a big song's compile (known bug 145).
+    // each plan was most of a big song's compile (known bug 145). Its sounds loaded again where a file they name was found
+    // written again in its place (soundFileChanged()), which read it as it is now.
+    const auto fileWritten = compiling.filesWritten.contains (id);
+
     if (const auto from = deviceFrom.find (id);
         node != nullptr && &node->getDeviceInfo() == info && from != deviceFrom.end() && from->second == deviceState)
+    {
+        if (fileWritten)
+            loadSounds (*node, deviceState);
+
         return node;
+    }
 
     const auto values = readValues (*info, deviceState);
     ++devicesRead;
@@ -955,7 +987,7 @@ std::shared_ptr<engine::DeviceNode> SongPlayer::getDevice (const DeviceValue& de
         node->getRunner().prepare (preparedRate, preparedBlockSize);
         loadSounds (*node, deviceState);
     }
-    else if (compiling.sounds.contains (id) || (compiling.soundsSet.contains (id) && ! compiling.soundsTaken.contains (id)))
+    else if (fileWritten || compiling.sounds.contains (id) || (compiling.soundsSet.contains (id) && ! compiling.soundsTaken.contains (id)))
     {
         // Its sounds changed since the plan before: as the song holds them now. Not a sound set by hand that its session loaded
         // at once (takeValue()): read again, every pad's or oscillator's, a sound file's comes back as a new sound, and every hit
@@ -2689,8 +2721,10 @@ std::shared_ptr<engine::AudioFile> SongPlayer::getAudioFile (const juce::File& f
     {
         // A file that can't be read (gone, or a render not made yet) plays nothing until a plan finds it; nor one that says
         // it has no rate, or one beyond any sound's, or no length, as one from another program might (makeAudioReader():
-        // where it plays would be no number, or its resampler's ratio thousands).
-        auto formatReader = makeAudioReader (file);
+        // where it plays would be no number, or its resampler's ratio thousands). Nor one the ask its key came from found not
+        // there (AudioFiles.h: findWhenFoundGone()), though it came a moment later (a render a job made meanwhile): the plan
+        // plays what its asks found, which the next plan's ask finds there.
+        auto formatReader = findWhenFoundGone (file).has_value() ? nullptr : makeAudioReader (file);
 
         if (formatReader == nullptr)
         {

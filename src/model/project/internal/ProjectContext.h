@@ -67,6 +67,22 @@ void setSong (ProjectContext&, Song*);
 // told them what changed in it, and the clipboard keeps what it holds, to paste on this branch.
 bool switchSongInPlace (ProjectContext&, const std::function<bool()>& apply);
 
+// The sound files the open song plays looked at again, for one written again in its place by another program meanwhile: as
+// Phazite comes back to the front (the app calls it). Each audio clip's file and each file a device of Phazite's own plays
+// (a sampler's sound, a drum sampler's pads', a synth's oscillators' tables) has its identity read on a thread of its own
+// (model/engine/AudioFiles.h: readFileIdentity()), and taken on the message thread (takeFileIdentity()): one found changed
+// tells what follows the file (FileIdentityListener: its clips' tracks and the devices that play it, in a new plan; its
+// waveform drawn again, its hits found again, its renders made again), and one not changed tells nothing. The message thread
+// asks the disk nothing. Nothing while no project is open, or while a look is under way (isLookingAtFiles()); a project that
+// closes meanwhile takes its look with it, which is never waited for: its thread ends when it has read what it reads.
+void lookAgainAtFiles (ProjectContext&);
+bool isLookingAtFiles (const ProjectContext&);
+
+// For the tests: what is called on a look's thread as it starts, before it reads anything (set while none runs); and how many
+// looks' threads have ended since the program started.
+void setFilesLookSeam (std::function<void()>);
+int countFilesLooksEnded() noexcept;
+
 // What shows the devices' windows: a plug-in's own editor, or Phazite's editor of one of its own devices, each in a window
 // of its own. The app's (src/app/PluginWindow.h), which it sets as it starts; without one (as in most tests), no device
 // shows a window.

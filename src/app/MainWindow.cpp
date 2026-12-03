@@ -361,6 +361,18 @@ void MainWindow::activeWindowStatusChanged()
 
     if (shell != nullptr)
         shell->getTitleBar().setWindowActive (isActiveWindow());
+
+    lookAgainIfBackInFront();
+}
+
+void MainWindow::lookAgainIfBackInFront()
+{
+    const auto inFront = juce::Process::isForegroundProcess();
+
+    if (inFront && ! wasInFront)
+        lookAgainAtFiles (session.getContext());
+
+    wasInFront = inFront;
 }
 
 auto MainWindow::findControlAtPoint (juce::Point<float> point) const -> WindowControlKind

@@ -5,6 +5,7 @@
 #include "GoldenFiles.h"
 #include "HeldFile.h"
 #include "SessionIdle.h"
+#include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
@@ -23,6 +24,8 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
+#include "model/commands/internal/Undo.h"
+#include "model/engine/AudioFiles.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/LiveInput.h"
@@ -116,6 +119,48 @@ TEST_CASE ("The session opens and saves a project")
         CHECK (closed);
         phazite::test::checkSessionIdle (session);
     }
+}
+
+TEST_CASE ("The session forgets what is known of the sound files of the project it closes, and knows the next one's")
+{
+    // What is known of files (model/engine/AudioFiles.h) would otherwise grow by every file of every project opened since
+    // Phazite started.
+    auto& engine = phazite::test::getEngineContext();
+    phazite::test::TemporaryFolder temp;
+    const auto first = createClosedProject (temp.folder, "First");
+    const auto second = createClosedProject (temp.folder, "Second");
+    phazite::Settings settings;
+    phazite::RecentProjects recent (settings);
+    phazite::ProjectSession session (engine, recent, temp.folder, temp.folder.getChildFile ("Unsaved"));
+
+    // A clip of each project's own file, played.
+    const auto playClip = [&session, &temp] (const juce::String& name)
+    {
+        auto& song = session.getProject()->getSong();
+        const auto sound = phazite::test::writeSound (temp.folder.getChildFile (name + ".wav"), 0.5);
+        const auto track = phazite::ensureTracks (song, 1).front();
+
+        {
+            const phazite::UndoStep step (song, "Add Clip");
+            REQUIRE (phazite::test::addAudioClip (song, track, name, sound, 0.0, 0.5).isValid());
+        }
+
+        phazite::test::dispatchPendingMessages(); // its plan, which asks about the file
+        return sound;
+    };
+
+    session.openProject (first);
+    REQUIRE (session.getProject() != nullptr);
+    const auto firstSound = playClip ("One");
+    REQUIRE (phazite::findKnownFileIdentity (firstSound).isNotEmpty());
+    REQUIRE (session.getProject()->save().wasOk()); // so that opening the next asks nothing
+
+    session.openProject (second);
+    REQUIRE (session.getProject() != nullptr);
+    CHECK (phazite::findKnownFileIdentity (firstSound).isEmpty());
+    const auto secondSound = playClip ("Two");
+    CHECK (phazite::findKnownFileIdentity (secondSound).isNotEmpty());
+    CHECK (phazite::findKnownFileIdentity (firstSound).isEmpty());
 }
 
 TEST_CASE ("A problem with the open song that the model can't show itself shows as an error")

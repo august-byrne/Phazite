@@ -2,6 +2,7 @@
 // The song as Phazite's own engine plays it (model/playback/): the plan the model compiles from the song, and the transport
 // the model's commands drive through it while it plays the project.
 #include "EnginePlayback.h"
+#include "PerformanceCounts.h"
 #include "PlaybackConditions.h"
 #include "RenderHarness.h"
 #include "TestDevices.h"
@@ -9,6 +10,7 @@
 #include "TestSong.h"
 #include "UndoCheck.h"
 #include "devices/delay/Delay.h"
+#include "devices/drums/DrumSampler.h"
 #include "devices/dsp/ClearedSamples.h"
 #include "devices/dsp/NoteValues.h"
 #include "devices/eq/Equalizer.h"
@@ -29,8 +31,12 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DeviceHandle.h"
+#include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/devices/internal/SamplerSound.h"
+#include "model/devices/internal/Wavetables.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/internal/LiveInput.h"
 #include "model/mixer/ContainerModel.h"
@@ -51,6 +57,8 @@
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -2570,6 +2578,299 @@ TEST_CASE ("Two tracks that play one file play it alike after a plan finds it wr
     CHECK (third != now);
     CHECK (third->getLength() == 66150);
     CHECK (fileOf (song.firstTrack) == third);
+}
+
+namespace
+{
+// A song that plays one file in two ways or three, each on a track of its own, at 120 BPM: an audio clip from 0 s (or none), a
+// sampler's note at the file's own pitch from 2 s, and a drum sampler's pad from 4 s; the file a tone of 440 Hz, a second
+// long, the project's copy of it.
+struct OneFile
+{
+    enum class Clip
+    {
+        with,
+        without
+    };
+
+    explicit OneFile (Clip clip = Clip::with)
+        : withClip (clip == Clip::with)
+    {
+        song.setTempo (120.0);
+        auto& model = *phazite::findSong (song.context);
+        file = phazite::test::writeSound (song.getSoundsFolder().getChildFile ("Tone.wav"), 1.0, 440.0, 0.25f);
+
+        if (withClip)
+        {
+            song.addAudioClip (song.firstTrack, file, 0.0);
+            phazite::test::waitForAudioWork (song.context);
+            file = phazite::getClipFile (model, phazite::getAudioClips (model).front()); // the project's copy
+        }
+
+        const auto samplerTrack = song.addTrack ("Sampler");
+        sampler = song.setInstrument (samplerTrack, phazite::devices::Sampler::typeID);
+        REQUIRE (phazite::setSampleFile (model, sampler, file));
+        file = phazite::findProjectFile (model, phazite::findAudioFilePaths (model)[0]); // the project's copy, whichever made it
+        const auto root = (int) std::lround (phazite::getValueSetByHand (model, { sampler, "root" })); // the file's own pitch
+        song.addNote (song.addMidiClip (samplerTrack, 4.0, 4.0), root, 4.0, 2.0);
+
+        const auto drumsTrack = song.addTrack ("Drums");
+        drums = song.setInstrument (drumsTrack, phazite::devices::DrumSampler::typeID);
+        REQUIRE (phazite::setPadSound (model, drums, 36, file));
+        song.addNote (song.addMidiClip (drumsTrack, 8.0, 4.0), 36, 8.0, 0.5);
+
+        // All of them play the one file.
+        REQUIRE (phazite::findAudioFilePaths (model).size() == 1);
+        REQUIRE (file.isAChildOf (song.getProject().getAudioFolder()));
+    }
+
+    // The frequency each plays, from its zero crossings from 0.2 s to 0.8 s after it starts: the clip's (if there is one), the
+    // sampler's and the pad's.
+    std::vector<double> getFrequencies()
+    {
+        phazite::movePlayhead (song.context, phazite::BeatPosition());
+        EnginePlayback::waitForFiles();
+        song.run ("transport.playStop");
+        const auto audio = playback.play (5.0);
+        song.run ("transport.playStop");
+        std::vector<double> found;
+
+        for (const auto start : withClip ? std::vector { 0.0, 2.0, 4.0 } : std::vector { 2.0, 4.0 })
+        {
+            auto crossings = 0;
+
+            for (auto i = (int) ((start + 0.2) * EnginePlayback::sampleRate) + 1; i < (int) ((start + 0.8) * EnginePlayback::sampleRate);
+                 ++i)
+                if ((audio.getSample (0, i - 1) < 0.0f) != (audio.getSample (0, i) < 0.0f))
+                    ++crossings;
+
+            found.push_back (crossings / (2.0 * 0.6));
+        }
+
+        return found;
+    }
+
+    // The file written again in its place by another program, a tone of another pitch and length, an hour later.
+    void writeAgain (double frequency)
+    {
+        const auto written = file.getLastModificationTime();
+        phazite::test::writeSound (file, 1.5, frequency, 0.25f);
+        REQUIRE (file.setLastModificationTime (written + juce::RelativeTime::hours (1.0)));
+    }
+
+    // Phazite's look at the song's files, as it comes to the front, until it has been taken.
+    void lookAgain()
+    {
+        phazite::lookAgainAtFiles (song.context);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([this] { return ! phazite::isLookingAtFiles (song.context); }));
+    }
+
+    const bool withClip;
+    TestSong song;
+    juce::File file;
+    phazite::DeviceID sampler, drums;
+    EnginePlayback playback;
+};
+
+bool areAll (const std::vector<double>& frequencies, double frequency)
+{
+    return std::all_of (frequencies.begin(), frequencies.end(),
+                        [frequency] (double each) { return std::abs (each - frequency) < frequency * 0.02; });
+}
+
+// A seam that holds a look at the files on its thread until it is let go, as the test that makes it goes too.
+struct HeldLook
+{
+    HeldLook()
+    {
+        phazite::setFilesLookSeam (
+            [this]
+            {
+                ++entered;
+                go.wait (-1);
+            });
+    }
+
+    ~HeldLook()
+    {
+        letGo();
+        CHECK (phazite::test::dispatchMessagesUntil ([this] { return phazite::countFilesLooksEnded() >= endedBefore + entered.load(); }));
+        phazite::setFilesLookSeam ({});
+    }
+
+    void letGo() { go.signal(); }
+
+    const int endedBefore = phazite::countFilesLooksEnded();
+    std::atomic<int> entered { 0 };
+    juce::WaitableEvent go { true };
+};
+} // namespace
+
+TEST_CASE ("A sound file written again in its place by another program, nothing edited, plays as it is now in a clip, on a sampler "
+           "and on a drum pad once Phazite has looked at its files again, as it comes to the front")
+{
+    // Nothing in the song changes, so no edit makes a plan that would find the file changed: the look as Phazite comes to the
+    // front (lookAgainAtFiles()) must, and what plays the song then plays the clip's file as it is now and loads the devices'
+    // sounds again, while the song stays as it was (no undo step, no unsaved change).
+    phazite::test::HeldClock clock;
+    OneFile three;
+    REQUIRE (areAll (three.getFrequencies(), 440.0));
+    auto& model = *phazite::findSong (three.song.context);
+    const auto steps = model.getHistory().countDone();
+    const auto unsaved = three.song.getProject().hasUnsavedChanges();
+
+    three.writeAgain (660.0);
+    three.lookAgain();
+    const auto now = three.getFrequencies();
+    CAPTURE (now);
+    CHECK (areAll (now, 660.0));
+    CHECK (model.getHistory().countDone() == steps);
+    CHECK (three.song.getProject().hasUnsavedChanges() == unsaved);
+
+    // And again, with nothing else between.
+    three.writeAgain (330.0);
+    three.lookAgain();
+    CHECK (areAll (three.getFrequencies(), 330.0));
+}
+
+TEST_CASE ("A sound file a sampler and a drum pad play, and no clip, written again in its place, plays as it is now once Phazite "
+           "has looked at its files again, also where the sound was kept from before as the project opened again")
+{
+    // What is known of the file comes from the devices' loaders alone, as they read it (or find it read already): the look
+    // compares with that, so that the first change after the project opens is heard.
+    phazite::test::HeldClock clock;
+    OneFile two (OneFile::Clip::without);
+    REQUIRE (areAll (two.getFrequencies(), 440.0));
+    two.writeAgain (660.0);
+    two.lookAgain();
+    CHECK (areAll (two.getFrequencies(), 660.0));
+
+    // The project opened again, as Phazite forgets what it knew of files when it closes one (ProjectSession::setProject()),
+    // while the sound read before is still held: the devices take it from their loaders' kept sounds, which name the file as
+    // it was read, so that the next change is heard too.
+    const auto kept = phazite::readSampleSound (two.file);
+    REQUIRE (kept != nullptr);
+    phazite::forgetKnownFiles();
+    two.song.reopen();
+    REQUIRE (areAll (two.getFrequencies(), 660.0));
+    CHECK (phazite::findKnownFileIdentity (two.file).isNotEmpty());
+    two.writeAgain (330.0);
+    two.lookAgain();
+    CHECK (areAll (two.getFrequencies(), 330.0));
+}
+
+TEST_CASE ("A synth's wavetable file, played by no clip, written again in its place, is what the synth plays once Phazite has "
+           "looked at its files again")
+{
+    TestSong song;
+    auto& model = *phazite::findSong (song.context);
+    const auto synth = song.setInstrument (song.firstTrack, phazite::devices::Synth::typeID);
+    REQUIRE (phazite::setWavetableFile (model, synth, 0,
+                                        phazite::test::writeSound (song.getSoundsFolder().getChildFile ("Table.wav"), 0.5, 440.0, 0.25f)));
+    const auto paths = phazite::findAudioFilePaths (model);
+    REQUIRE (paths.size() == 1);
+    const auto file = phazite::findProjectFile (model, paths[0]);
+    phazite::test::dispatchPendingMessages(); // its plan, which loads the table
+
+    // The table the engine's synth plays for the first oscillator.
+    const auto played = [&song, synth]
+    {
+        auto* session = phazite::getSession (song.context);
+        REQUIRE (session != nullptr);
+        const auto* node = session->getPlayer().findDevice ((std::int64_t) synth.getRaw());
+        REQUIRE (node != nullptr);
+        const auto* processor = dynamic_cast<const phazite::devices::Synth*> (&node->getRunner().getProcessor());
+        REQUIRE (processor != nullptr);
+        return processor->getTable (0);
+    };
+
+    const auto before = played();
+    REQUIRE (before != nullptr);
+    REQUIRE (before == phazite::readWavetable (file));
+
+    const auto written = file.getLastModificationTime();
+    phazite::test::writeSound (file, 0.75, 660.0, 0.25f);
+    REQUIRE (file.setLastModificationTime (written + juce::RelativeTime::hours (1.0)));
+    phazite::lookAgainAtFiles (song.context);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return ! phazite::isLookingAtFiles (song.context); }));
+    phazite::test::dispatchPendingMessages();
+
+    const auto after = played();
+    CHECK (after != before);
+    CHECK (after == phazite::readWavetable (file)); // the table its loader keeps of the file as it is now
+}
+
+TEST_CASE ("A look at the song's files asks the disk nothing on the message thread, makes no plan where none changed, and the plan "
+           "after one that changed asks the disk again about none")
+{
+    // The look reads every file the song plays on its own thread; what it read is trusted from when it read it, as an ask of
+    // the disk on the message thread is, so the plan it starts asks nothing again, a second after the last plan asked.
+    phazite::test::HeldClock clock;
+    OneFile three;
+    three.getFrequencies();
+    phazite::test::PlanCounter plans (three.song.context);
+    plans.take();
+    const auto asked = phazite::countFileIdentityAsks();
+    auto askedForPlans = phazite::SongPlayer::countFilesAsked();
+    three.lookAgain();
+    phazite::test::dispatchPendingMessages();
+    CHECK (plans.take() == 0);
+    CHECK (phazite::countFileIdentityAsks() == asked);
+    CHECK (phazite::SongPlayer::countFilesAsked() == askedForPlans);
+
+    clock.advance (1000.0);
+    three.writeAgain (660.0);
+    askedForPlans = phazite::SongPlayer::countFilesAsked();
+    three.lookAgain();
+    CHECK (plans.take() == 1);
+    CHECK (phazite::SongPlayer::countFilesAsked() == askedForPlans);
+    CHECK (areAll (three.getFrequencies(), 660.0));
+}
+
+TEST_CASE ("A look at the song's files under way isn't started again, and one whose project closes meanwhile goes with it")
+{
+    OneFile three;
+    three.getFrequencies();
+    HeldLook held;
+    phazite::lookAgainAtFiles (three.song.context);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&held] { return held.entered.load() == 1; }));
+    CHECK (phazite::isLookingAtFiles (three.song.context));
+    phazite::lookAgainAtFiles (three.song.context); // under way: not started again
+    CHECK (phazite::isLookingAtFiles (three.song.context));
+
+    // Written again, and the project closed, while the look waits on its thread: what it reads is taken by no one, so what is
+    // known of the file stays as it was.
+    const auto known = phazite::findKnownFileIdentity (three.file);
+    REQUIRE (known.isNotEmpty());
+    three.writeAgain (660.0);
+    phazite::setSong (three.song.context, nullptr);
+    CHECK_FALSE (phazite::isLookingAtFiles (three.song.context));
+    const auto ended = phazite::countFilesLooksEnded();
+    held.letGo();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([ended] { return phazite::countFilesLooksEnded() > ended; }));
+    phazite::test::dispatchPendingMessages();
+    CHECK (held.entered.load() == 1);
+    CHECK (phazite::findKnownFileIdentity (three.file) == known);
+}
+
+TEST_CASE ("A song built in a project context of its own leaves what is known of the open project's files as it is")
+{
+    // As an example song is built (ExampleSongs.h: getExampleSongContent()), in a context that opens it and closes it again,
+    // while another project may be open: the open project's look compares with what is known of its files, so the other
+    // context mustn't take it away.
+    OneFile three;
+    three.getFrequencies();
+    const auto known = phazite::findKnownFileIdentity (three.file);
+    REQUIRE (known.isNotEmpty());
+
+    {
+        const auto built = phazite::createSong();
+        phazite::ProjectContext building { phazite::test::getEngineContext() };
+        phazite::setSong (building, built.get());
+        phazite::setSong (building, nullptr);
+    }
+
+    CHECK (phazite::findKnownFileIdentity (three.file) == known);
 }
 
 TEST_CASE ("A device asleep on silence plays its modulation into the values it shows without playing a sound")

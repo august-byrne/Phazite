@@ -16,6 +16,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <tuple>
 #include <vector>
 
@@ -1075,15 +1076,22 @@ std::vector<ClipID> getAudioClips (const Song& song)
 
 juce::StringArray findAudioFilePaths (const Song& song)
 {
+    // Each once, by a set of those found so far: a song of thousands of clips plays a few hundred files.
     juce::StringArray paths;
+    std::set<juce::String> found;
+
+    const auto add = [&paths, &found] (const juce::String& path)
+    {
+        if (path.isNotEmpty() && found.insert (path).second)
+            paths.add (path);
+    };
 
     for (const auto& clip : getClipValues (song))
-        if (clip.sound.file.isNotEmpty())
-            paths.addIfNotAlreadyThere (clip.sound.file);
+        add (clip.sound.file);
 
     // The devices' sound files, by their devices' IDs (Mixer.h: getDeviceSoundFiles()).
     for (const auto& sound : getDeviceSoundFiles (song))
-        paths.addIfNotAlreadyThere (sound.path);
+        add (sound.path);
 
     return paths;
 }

@@ -127,7 +127,14 @@ sends, and the buses and the master they reach.
   meanwhile, as any render not made yet); the old render is asked for no more, and goes as the cache is purged when the
   project closes. A change of a source's modification time alone (files restored without their times) makes its
   stretched clips' renders anew too. A clip's waveform follows its file the same way: a paint never asks the disk, and
-  the waveform shows the file again once a plan (or anything else that asks) finds it changed. Its file is opened in
+  the waveform shows the file again once a plan (or anything else that asks) finds it changed. With nothing edited, the
+  files the song plays are looked at again as Phazite comes back to the front (`lookAgainAtFiles()`,
+  `src/model/project/internal/ProjectContext.h`): their identities read on a thread of its own, and one found changed
+  makes a plan, which plays its clips' file as it is now and loads again the sounds of Phazite's own devices that name
+  it (a sampler's, a drum pad's, an oscillator's table), each read as it first was, at the plan, the old sound playing
+  until then. What a device's loader read a file by (its size and time) is what is known of it, so a file only a device
+  plays is compared too; and what the look read is trusted as an ask is, so the plan it starts asks the disk nothing
+  again. What is known of files is forgotten as the app closes a project (`ProjectSession::setProject()`). Its file is opened in
   the background, never in a paint (`src/ui/playlist/ClipWaveform.cpp`), and the clip draws its waveform once it is open. Each job of a render
   (an export's stems, one after another) makes the clip renders it needs as its turn comes. Phazite's own renders, recordings, consolidations and imports take names that are free; a freeze
   writes its new file over the track's frozen one in its place, which the player asks about at every plan; and a writer

@@ -13,6 +13,7 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/Outlines.h"
+#include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Outlines.h"
 #include "model/arrangement/internal/Sections.h"
@@ -22,6 +23,7 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/SamplerSound.h"
+#include "model/engine/AudioFiles.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/FreezeModel.h"
 #include "model/mixer/MixerModel.h"
@@ -516,9 +518,7 @@ struct TwoSynths
 
 juce::String comparePlans (phazite::SongPlayer& kept, phazite::Song& song)
 {
-    const auto plan = kept.compile (44100.0, 512, std::nullopt);
-    const auto whole = phazite::SongPlayer (song).compile (44100.0, 512, std::nullopt);
-    return phazite::test::describePlanDifferences (*plan, *whole).joinIntoString ("\n");
+    return phazite::test::describeKeptPlanDifferences (kept, song).joinIntoString ("\n");
 }
 } // namespace
 
@@ -618,6 +618,49 @@ TEST_CASE ("A tempo change places every kept audio clip again, where the new tem
     CHECK_MESSAGE (differences.isEmpty(), differences.toStdString());
 }
 
+TEST_CASE ("A check of a kept plan against a whole compile sees one state of the disk: a clip's render that lands between the two "
+           "compiles is in neither")
+{
+    // A reversed clip plays Phazite's render of its file, which a job makes in the background while the song is checked, and a
+    // file that isn't there yet is asked about at every plan. The check's two compiles must see the disk alike, or a render
+    // that lands between them is in one plan alone and the check reports a difference the player didn't make. Here the render
+    // is made between them; and the next check finds it in both.
+    phazite::test::TemporaryFolder temp;
+    const auto song = phazite::createSong();
+    song->setCacheFolder (temp.folder.getChildFile ("Cache"));
+    const auto track = phazite::ensureTracks (*song, 1).front();
+    const auto tone = phazite::test::writeSound (temp.folder.getChildFile ("Tone.wav"), 1.0);
+    const auto clip = phazite::test::addAudioClip (*song, track, "Tone", tone, 0.0, 1.0);
+    REQUIRE (clip.isValid());
+
+    {
+        const phazite::UndoStep step (*song, "Reverse");
+        phazite::setClipReversed (*song, clip, true);
+    }
+
+    // Its render named for the file as the disk says now: an earlier test's file may have had its path within the second
+    // (TemporaryFolder), whose identity would be trusted.
+    phazite::askFileIdentity (tone);
+    const auto render = phazite::getPlayedFile (*song, clip);
+    REQUIRE (render != tone);
+    REQUIRE_FALSE (render.existsAsFile());
+
+    phazite::SongPlayer kept (*song);
+    auto differences =
+        phazite::test::describeKeptPlanDifferences (kept, *song, [&song] { CHECK (phazite::renderMissingClipAudio (*song)); });
+    REQUIRE (render.existsAsFile());
+    CHECK_MESSAGE (differences.isEmpty(), differences.joinIntoString ("\n").toStdString());
+
+    // The next check finds it there in both, and plays it.
+    differences = phazite::test::describeKeptPlanDifferences (kept, *song);
+    CHECK_MESSAGE (differences.isEmpty(), differences.joinIntoString ("\n").toStdString());
+    const auto plan = kept.compile (44100.0, 512, std::nullopt);
+    const auto strip = std::find_if (plan->strips.begin(), plan->strips.end(),
+                                     [track] (const auto& each) { return each.id == (std::int64_t) track.getRaw(); });
+    REQUIRE (strip != plan->strips.end());
+    CHECK (strip->audio.size() == 1);
+}
+
 namespace
 {
 // The plan the song's playback session's player compiles next, from what it kept, against a fresh player's whole compile:
@@ -637,7 +680,9 @@ juce::String compareSessionPlan (phazite::test::TestSong& s)
     session->lendToRender (true);
 
     {
+        // The whole compile sees the disk as the first saw it (PlanCheck.h: describeKeptPlanDifferences()).
         const auto kept = session->getPlayer().compile (rate, block, phazite::SongPlayer::Live {});
+        const phazite::HeldFileIdentities held;
         const auto whole = phazite::SongPlayer (song, &session->getPlugins()).compile (rate, block, phazite::SongPlayer::Live {});
         differences = phazite::test::describePlanDifferences (*kept, *whole);
     }

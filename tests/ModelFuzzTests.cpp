@@ -160,10 +160,7 @@ struct Run
     // fresh player's whole compile of the song as it is now: the two play alike (PlanCheck.h).
     void checkPlan (const char* after)
     {
-        auto& now = getSong();
-        const auto plan = player->compile (44100.0, 512, std::nullopt);
-        const auto whole = phazite::SongPlayer (now).compile (44100.0, 512, std::nullopt);
-        const auto differences = describePlanDifferences (*plan, *whole);
+        const auto differences = describeKeptPlanDifferences (*player, getSong());
         CHECK_MESSAGE (differences.isEmpty(), "after " << after << ": " << differences.joinIntoString ("\n").toStdString());
     }
 

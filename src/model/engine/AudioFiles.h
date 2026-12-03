@@ -7,6 +7,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -76,6 +77,30 @@ inline constexpr juce::uint32 trustFilesMilliseconds = 1000;
 // (model/arrangement/internal/Transients.h). Any thread.
 juce::String readFileIdentity (const juce::File&);
 
+// When a read of the disk began, by Phazite's clock, and how many times Phazite had written sound files by then
+// (noteFilesWritten()): from when what it found may be trusted. Any thread.
+struct FileReadStart
+{
+    juce::uint32 at = 0;
+    std::uint64_t filesWritten = 0;
+};
+
+FileReadStart startFileRead() noexcept;
+
+// A file's identity as one read of the disk found it, whether the file was there then (one that isn't has no time and no
+// length), and when that read began: read now (findFileIdentity(), any thread), or made of the size and the time a reader
+// read the file by (makeFoundIdentity(): a device's sound, kept by those, model/devices/internal/SamplerSound.h), which asks
+// the disk nothing more. What takeFileIdentity() takes.
+struct FoundIdentity
+{
+    juce::String identity;
+    bool there = false;
+    FileReadStart start;
+};
+
+FoundIdentity findFileIdentity (const juce::File&);
+FoundIdentity makeFoundIdentity (const juce::File&, juce::int64 size, juce::int64 modifiedMilliseconds, FileReadStart);
+
 // The identity an ask of the disk (above) last found for a file, however long ago, without asking: nothing for a file never
 // asked about. For what paints, which never asks the disk (a clip's waveform: src/ui/playlist/ClipWaveform.cpp), and learns of a
 // file written again from the listeners below. Message thread.
@@ -83,7 +108,8 @@ juce::String findKnownFileIdentity (const juce::File&);
 
 // Whether the last ask of the disk about a file (above) found it not there, and if so, the count of asks then
 // (countFileIdentityAsks()); nothing for a file found there, or never asked about. Without asking: for what keeps which of its
-// own files are there (ClipRenders.h), which an ask by what plays them may find gone. Message thread.
+// own files are there (ClipRenders.h), which an ask by what plays them may find gone; and for what plays a file, which plays
+// none that its ask found not there (model/playback/internal/SongPlayer.h). Message thread.
 std::optional<std::uint64_t> findWhenFoundGone (const juce::File&);
 
 // An identity read on another thread (readFileIdentity()) kept as the one known for a file none is known for yet, so that a
@@ -91,16 +117,50 @@ std::optional<std::uint64_t> findWhenFoundGone (const juce::File&);
 // Message thread.
 void keepFileIdentity (const juce::File&, const juce::String& identity);
 
-// How many times the disk was asked about a file's identity (askFileIdentity()), for tests and for findWhenFoundGone().
+// An identity found by a read made elsewhere (FoundIdentity: a look at the files a song plays on a thread of its own,
+// model/project/internal/ProjectContext.h: lookAgainAtFiles(); a device's sound loaded, model/devices/internal/) taken as an
+// ask of the disk takes what it finds, and trusted as one from when the read began (getFileIdentity() asks no more within
+// trustFilesMilliseconds, unless Phazite wrote a sound file since): one of a file nothing is known of is known from then on;
+// one that differs from what is known is too, counted as an ask (countFileIdentityAsks(), findWhenFoundGone()), and told to
+// the listeners below, as askFileIdentity() tells them. Message thread.
+void takeFileIdentity (const juce::File&, const FoundIdentity&);
+
+// Everything known of files (their identities, above, and what getAudioFileInfo() read of them) forgotten, as the app's
+// session closes a project (src/app/ProjectSession.h: setProject()), so that the record holds the files of the song open and
+// of what was asked about since, not those of every song opened since Phazite started: what the one open project's parts
+// hold of it they find again (a plan asks, a device's sound loaded takes it). Only there: a context made to build a song
+// (an example song's, model/project/ExampleSongs.h) leaves it as it is. And how many entries the two hold now, for the tests.
+// Message thread.
+void forgetKnownFiles();
+std::size_t countKnownFiles();
+
+// For the tests' checks that a plan compiled from what changed plays as a fresh player's whole compile (tests/PlanCheck.h),
+// set by nothing else, for the second compile of one comparison: while one lives, an ask of the disk about a file
+// (askFileIdentity(), and so getFileIdentity()) answers what is known of it, and asks the disk only about a file nothing is
+// known of, once. So the two compiles see one state of the disk: a clip's render that a job made in the background lands
+// between them (ClipRenders.h) is in neither, where the first found it not there, not in the second alone. Message thread.
+class HeldFileIdentities
+{
+public:
+    HeldFileIdentities();
+    ~HeldFileIdentities();
+
+    JUCE_DECLARE_NON_COPYABLE (HeldFileIdentities)
+};
+
+// How many times the disk was asked about a file's identity (askFileIdentity()), with the reads taken that changed what was
+// known (takeFileIdentity()), for tests and for findWhenFoundGone().
 std::uint64_t countFileIdentityAsks() noexcept;
 
 // Phazite wrote a sound file where a song may play one already (a DAWproject's audio unpacked at a path that was free): the
 // disk is asked again about each file at its next getFileIdentity(). Any thread.
 void noteFilesWritten() noexcept;
 
-// Hears of a file whose identity was found changed by an ask of the disk (above): ClipRenders, which a source written again
-// gives another render to make (model/arrangement/internal/ClipRenders.h), and a clip's waveform, which shows the file
-// again. Told on the message thread, as the ask is made.
+// Hears of a file whose identity was found changed by an ask of the disk, or by a read taken (takeFileIdentity()): ClipRenders,
+// which a source written again gives another render to make (model/arrangement/internal/ClipRenders.h), the hits found in
+// files (Transients.h), which drop the file's, a clip's waveform, which shows the file again, and a song's playback session,
+// whose next plan plays the file as it is now (model/playback/internal/PlaybackSession.h). Told on the message thread, as the
+// ask is made.
 class FileIdentityListener
 {
 public:

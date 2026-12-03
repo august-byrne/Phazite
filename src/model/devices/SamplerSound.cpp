@@ -348,7 +348,13 @@ std::shared_ptr<const Sampler::Sound> readSampleSound (const juce::File& file)
     };
 
     static std::map<FileKey, std::weak_ptr<const Sampler::Sound>> read;
+    const auto start = startFileRead();
     const FileKey key { file.getFullPathName(), file.getSize(), file.getLastModificationTime().toMilliseconds() };
+
+    // The file as it is read here, or as what is kept was read, is what the record of files knows of it from now on
+    // (model/engine/AudioFiles.h), with no other ask of the disk: a look that finds it written again since tells what plays it,
+    // whose loader keys it afresh by its new size and time.
+    takeFileIdentity (file, makeFoundIdentity (file, key.size, key.written, start));
 
     if (const auto found = read.find (key); found != read.end())
         if (auto sound = found->second.lock())

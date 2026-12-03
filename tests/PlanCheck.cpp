@@ -4,7 +4,10 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/Wavetable.h"
+#include "model/engine/AudioFiles.h"
+#include "model/playback/internal/SongPlayer.h"
 
+#include <optional>
 #include <span>
 #include <string>
 
@@ -289,5 +292,17 @@ juce::StringArray describePlanDifferences (const engine::Plan& kept, const engin
     }
 
     return found.lines;
+}
+
+juce::StringArray describeKeptPlanDifferences (SongPlayer& kept, Song& song, const std::function<void()>& between)
+{
+    const auto plan = kept.compile (44100.0, 512, std::nullopt);
+
+    if (between != nullptr)
+        between();
+
+    const HeldFileIdentities held;
+    const auto whole = SongPlayer (song).compile (44100.0, 512, std::nullopt);
+    return describePlanDifferences (*plan, *whole);
 }
 } // namespace phazite::test
