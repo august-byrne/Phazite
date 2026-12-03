@@ -7,6 +7,31 @@
 
 namespace phazite::ui
 {
+class TintedIcon; // Icons.h
+
+// How a tab paintTab() paints looks, where tabs differ: a juce::TabbedButtonBar's (LookAndFeel::drawTabButton()), its pill
+// inset from its ends, in body text; a choice's along an editor's top (ui/devices/ParameterControls.h: ChoiceTabs) as tall,
+// in body text; a device layout's pages' (ui/devices/DeviceLayout.h), smaller, in small text, cut with an ellipsis where too
+// narrow, and the More tab's with its icon.
+struct TabLook
+{
+    float pillHeight = 0.0f;    // the tallest its pill is, in the middle of the tab
+    float pillInset = 0.0f;     // between the tab's ends and its pill's
+    float textSize = 0.0f;      // its name's
+    bool ellipsis = false;      // whether a name that doesn't fit is cut with an ellipsis
+    TintedIcon* icon = nullptr; // at the pill's right end, inside the inset, the name beside it (the More tab's)
+    float iconSize = 0.0f;      // the icon's square
+    float iconTextInset = 0.0f; // where there is an icon: between the pill's ends and the icon and the name
+
+    // Its name's font, as paintTab() draws it and a tab measures its name by.
+    juce::Font getFont() const { return juce::Font (juce::FontOptions (textSize)); }
+};
+
+// A tab as VS Code's panels' are drawn (TabTint), in an area of it: a pill behind it while it is in front or under the pointer,
+// ringed while it has the keyboard focus, and its name (trimmed) centred on it, brighter in front and under the pointer.
+void paintTab (juce::Graphics&, juce::Button& tab, juce::Rectangle<float> area, bool front, bool isMouseOver, bool isMouseDown,
+               const TabLook&);
+
 // Colours Phazite's look takes from a control where they are set on it (setThemeColour()), beyond JUCE's own IDs: a tick box's
 // fill and edge (with an edge set, it doesn't brighten under the pointer, as VS Code's settings' tick boxes don't), and a
 // number field's edge (ui::NumberField, whose fill is juce::Slider::textBoxBackgroundColourId). The settings' controls take

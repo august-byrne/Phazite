@@ -773,7 +773,6 @@ private:
             return graph::Handle { .id = indexOf (target),
                                    .parameters = { &handles[(size_t) indexOf (target)] },
                                    .within = area,
-                                   .fieldAtPointer = true,
                                    .cursor = juce::MouseCursor::LeftRightResizeCursor,
                                    .tooltip = [this, target] { return describeGesture (target); } };
         };
@@ -788,13 +787,14 @@ private:
             level.shape = graph::Handle::Shape::area;
             level.across = { left, right };
             level.cursor = juce::MouseCursor::UpDownResizeCursor;
+            level.fieldAtPointer = true; // a value typed opens where the band was taken
             shown.push_back (std::move (level));
         }
 
         auto lowCut = handleOf ({ Target::Kind::lowCut, 0 });
         lowCut.shape = graph::Handle::Shape::verticalLine;
         lowCut.at.x = getLowCutX();
-        lowCut.reach = GraphTint::grabDistance;
+        lowCut.reach = GraphTint::grabDistance * 0.5f; // a line's, as every graph's: half a dot's
         lowCut.rank = 1;
         shown.push_back (std::move (lowCut));
 
@@ -803,7 +803,7 @@ private:
             auto line = handleOf ({ Target::Kind::crossover, crossover });
             line.shape = graph::Handle::Shape::verticalLine;
             line.at.x = getSpan (crossover).second;
-            line.reach = GraphTint::grabDistance;
+            line.reach = GraphTint::grabDistance * 0.5f;
             line.rank = 2;
             shown.push_back (std::move (line));
         }

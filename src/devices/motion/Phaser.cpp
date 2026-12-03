@@ -84,7 +84,11 @@ namespace
     constexpr float outputGain = 0.5f;
 } // namespace
 
-const DeviceInfo Phaser::info { .typeID = typeID, .name = "Phaser", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Phaser::info { .typeID = typeID,
+                                .name = "Phaser",
+                                .kind = DeviceKind::effect,
+                                .family = DeviceFamily::motion,
+                                .parameters = parameters };
 
 double Phaser::getSweptCentre (std::span<const float> values, float lfoValue, double rate)
 {

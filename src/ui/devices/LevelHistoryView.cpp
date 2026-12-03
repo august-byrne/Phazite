@@ -77,12 +77,6 @@ void LevelHistoryView::describe()
                     + (line != nullptr ? " Drag the " + lineName.toLowerCase() + "'s line up or down to move it." : juce::String()));
 }
 
-void LevelHistoryView::push (double milliseconds, const SongTime& song, float input, float output, float reduction, float key)
-{
-    const Levels levels[] = { { input, output, reduction, key } };
-    push (milliseconds, song, levels);
-}
-
 void LevelHistoryView::push (double milliseconds, const SongTime& song, std::span<const Levels> levels)
 {
     // Two bars at the tempo where the playhead is.

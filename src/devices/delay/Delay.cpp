@@ -135,7 +135,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo Delay::info { .typeID = typeID, .name = "Delay", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Delay::info { .typeID = typeID,
+                               .name = "Delay",
+                               .kind = DeviceKind::effect,
+                               .family = DeviceFamily::space,
+                               .parameters = parameters };
 
 double Delay::getDelaySeconds (std::span<const float> values, double tempo, double barLength, int side)
 {

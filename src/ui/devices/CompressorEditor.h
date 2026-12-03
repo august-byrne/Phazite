@@ -81,11 +81,8 @@ private:
     std::vector<float> values;
     ParameterHandle threshold; // Duck's, which the history's line drags
     float shownLevel, shownReduction = 0.0f, shownBoost = 0.0f;
-    std::vector<devices::LevelReading> pulled;           // from the compressor's trail, at each refresh,
-    std::vector<LevelHistoryView::Levels> historyLevels; // and as its history takes them
-    int emptyRefreshes = 0;                              // refreshes in a row that brought no reading
-    static constexpr int refreshesToSilence = 4;         // after which the device is taken to sleep
-    DrawnNumbers drawnCurve;                             // what its curve and meter show
+    TrailReader trailReader; // the compressor's trail into its history, at each refresh
+    DrawnNumbers drawnCurve; // what its curve and meter show
     int shownSongVersion = -1;
     bool knobsChosen = false; // Compress's knobs shown first, where its column shows its parts under tabs
 

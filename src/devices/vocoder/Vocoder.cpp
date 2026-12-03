@@ -103,6 +103,7 @@ namespace
 const DeviceInfo Vocoder::info { .typeID = typeID,
                                  .name = "Vocoder",
                                  .kind = DeviceKind::effect,
+                                 .family = DeviceFamily::voice,
                                  .parameters = parameters,
                                  .hasSidechain = true };
 

@@ -1119,7 +1119,8 @@ class SteadyLevel final : public devices::Processor
 public:
     static inline const devices::DeviceInfo info { .typeID = "testSteadyLevel",
                                                    .name = "Steady Level",
-                                                   .kind = devices::DeviceKind::instrument };
+                                                   .kind = devices::DeviceKind::instrument,
+                                                   .family = devices::DeviceFamily::instrument };
 
     void prepare (double, int) override {}
     void reset() override {}

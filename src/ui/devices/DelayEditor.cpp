@@ -247,9 +247,12 @@ private:
         return now;
     }
 
-    // In the band, its nearer end, by its parameter (of two as near, the low cut); under the middle line while the sides
+    // In the band, its nearer end, by its parameter, anywhere in it, as the band is one control of two ends; of two as near, the
+    // low cut, which can always still move from where they meet (each end moves within its own range, past the other: down
+    // from 2 kHz, its top, either way below it), so that two ends together never lock. Under the middle line while the sides
     // differ, the right's first echo; elsewhere, the left's: its time and the feedback. Over the echoes, the grabbing hand, and
-    // the first echo a press there moves lit; over the band, the pointer that moves sideways, and its nearer end lit.
+    // the first echo a press there moves lit; over the band, the pointer that moves sideways, and its nearer end lit. A value
+    // typed opens on what it sets: an end's on its line at the pointer's height, an echo's on the first echo.
     std::vector<graph::Handle> makeHandles()
     {
         placed = getPlacing();
@@ -284,7 +287,6 @@ private:
                                  .at = { axis.xFor (parameters[(size_t) cut].getValue()), 0.0f },
                                  .within = getBandArea().toFloat(),
                                  .rank = 2,
-                                 .fieldAtPointer = true,
                                  .cursor = juce::MouseCursor::LeftRightResizeCursor,
                                  .about = [cut] { return describe (cut); } });
 

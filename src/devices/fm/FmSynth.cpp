@@ -361,7 +361,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo FmSynth::info { .typeID = typeID, .name = "FM", .kind = DeviceKind::instrument, .parameters = parameters };
+const DeviceInfo FmSynth::info { .typeID = typeID,
+                                 .name = "FM",
+                                 .kind = DeviceKind::instrument,
+                                 .family = DeviceFamily::instrument,
+                                 .parameters = parameters };
 
 const FmSynth::Algorithm& FmSynth::getAlgorithm (int index) noexcept
 {

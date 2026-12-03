@@ -17,8 +17,8 @@ namespace
     constexpr int partGap = Space::s, columnGap = Space::m;
     constexpr int tabBarHeight = 22, sideTabHeight = 24;
 
-    // A page's tab, as a view area's tabs are (LookAndFeel::drawTabButton()), smaller: a pill behind the page that shows and
-    // under the pointer, its name brighter. Never narrower than its name. The arrows move the keyboard focus along the bar, and
+    // A page's tab, a pill as the editors' and a tab bar's tabs are (paintTab()), smaller: a pill behind the page that shows
+    // and under the pointer, its name brighter. Never narrower than its name. The arrows move the keyboard focus along the bar, and
     // Space clicks it, as Enter does. The bar's More tab shows its icon after its name, which is the page shown while that is
     // one of those in its menu, and none otherwise.
     class PageTab : public juce::Button
@@ -77,7 +77,7 @@ namespace
         {
             auto shown = look;
             shown.icon = more ? &icon : nullptr;
-            paintTab (g, *this, isMouseOver, isMouseDown, shown);
+            paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), isMouseOver, isMouseDown, shown);
         }
 
     private:
@@ -170,39 +170,6 @@ namespace
         void valueChanged (juce::Value&) override { onSwitched(); }
     };
 } // namespace
-
-void paintTab (juce::Graphics& g, juce::Button& tab, bool isMouseOver, bool isMouseDown, const TabLook& look)
-{
-    const auto& p = getPalette (tab);
-    const auto front = tab.getToggleState();
-    const auto area = tab.getLocalBounds().toFloat();
-    const auto pill = area.withSizeKeepingCentre (area.getWidth(), std::min (look.pillHeight, area.getHeight()));
-
-    if (front || isMouseOver || isMouseDown)
-    {
-        g.setColour (front ? p.selectedInactive : p.hover);
-        g.fillRoundedRectangle (pill, cornerRadius);
-    }
-
-    if (tab.hasKeyboardFocus (false))
-    {
-        g.setColour (p.focus);
-        g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
-    }
-
-    const auto ink = front ? p.textBright : isMouseOver ? p.text : p.textMuted;
-    auto nameArea = pill;
-
-    if (look.icon != nullptr)
-    {
-        nameArea = pill.reduced (look.iconTextInset, 0.0f);
-        look.icon->draw (g, nameArea.removeFromRight (look.iconSize).withSizeKeepingCentre (look.iconSize, look.iconSize), ink);
-    }
-
-    g.setColour (ink);
-    g.setFont (look.getFont());
-    g.drawText (tab.getButtonText(), nameArea, juce::Justification::centred, look.ellipsis);
-}
 
 struct DeviceLayout::ColumnState
 {

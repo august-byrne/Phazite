@@ -169,6 +169,7 @@ namespace
 const DeviceInfo Saturator::info { .typeID = typeID,
                                    .name = "Saturator",
                                    .kind = DeviceKind::effect,
+                                   .family = DeviceFamily::drive,
                                    .parameters = parameters,
                                    .traits = { .delaysDry = true } }; // its copy for the mix through its half-band filters
 

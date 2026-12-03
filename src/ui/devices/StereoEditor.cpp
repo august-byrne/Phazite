@@ -358,7 +358,7 @@ StereoEditor::StereoEditor (const DeviceHandle& handle)
                                          .height = 196,
                                          .minimumHeight = 120,
                                          .grows = true,
-                                         .minimumWidth = 160 };
+                                         .minimumWidth = GraphTint::stereoMinimumWidth };
     setParts ({ { imagePart }, { widthPart, bass }, { sides, output } });
 }
 

@@ -54,7 +54,7 @@ namespace
     }
 
     constexpr ParameterInfo makeChoice (std::string_view id, std::string_view name, std::span<const std::string_view> choices,
-                                        float defaultValue)
+                                        float defaultValue, std::string_view help = {})
     {
         return { .id = id,
                  .name = name,
@@ -62,7 +62,8 @@ namespace
                  .maximum = (float) choices.size() - 1.0f,
                  .defaultValue = defaultValue,
                  .unit = Unit::choice,
-                 .choices = choices };
+                 .choices = choices,
+                 .help = help };
     }
 
     constexpr ParameterInfo makePercent (std::string_view id, std::string_view name, float defaultValue, float minimum = 0.0f)
@@ -217,7 +218,10 @@ namespace
             .unit = Unit::milliseconds,
             .midpoint = 200.0f } },
         { Synth::glideMode, makeChoice ("glideMode", "Glide Mode", glideModes, 0.0f) },
-        { Synth::phase, makeChoice ("phase", "Phase", phases, 0.0f) },
+        { Synth::phase,
+          makeChoice ("phase", "Phase", phases, 0.0f,
+                      "Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every "
+                      "time; Free lets the oscillators run on from where they were") },
         { Synth::bendRange,
           { .id = "bendRange", .name = "Bend Range", .minimum = 0.0f, .maximum = 24.0f, .defaultValue = 2.0f, .unit = Unit::semitones } },
         { Synth::velocity, makePercent ("velocity", "Velocity", 0.6f) },
@@ -606,7 +610,11 @@ void Synth::renderStep (const OscillatorRun& run, Reader& reader, float* out, in
     reader.offset.advance (length);
 }
 
-const DeviceInfo Synth::info { .typeID = typeID, .name = "Synth", .kind = DeviceKind::instrument, .parameters = parameters };
+const DeviceInfo Synth::info { .typeID = typeID,
+                               .name = "Synth",
+                               .kind = DeviceKind::instrument,
+                               .family = DeviceFamily::instrument,
+                               .parameters = parameters };
 
 std::span<const float> Synth::getStackSteps (Stack stack) noexcept
 {

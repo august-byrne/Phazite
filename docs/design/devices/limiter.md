@@ -61,10 +61,10 @@ down, and the loudest sample going out.
   that looks more finely can read a true peak that much over the ceiling.
 - The gain change is not oversampled.
 - No switch to hear the limiting at unity gain.
-- The history takes the meters once at each refresh of the display, the most they reached since the last: a short peak
-  shows at its depth, but the release's shape within a refresh draws as a straight line (the Compressor's history has a
-  reading every half millisecond: `devices/core/LevelTrail.h`). Shown again after it was hidden, its
-  meters and its history start from the sound now.
+- The history has a reading every half millisecond, as the Compressor's (`devices/core/LevelTrail.h`): what came in, what
+  went out (2 ms after it came in: the look-ahead) and how far it turned down, the loudest of each in each; a peak shorter
+  than that shows as that half millisecond's. The meters take the most they reached since the last refresh. Shown again
+  after it was hidden, its meters and its history start from the sound now.
 - A drag of the ceiling's line starts from the Ceiling as modulation plays it, and sets that as the value by hand.
 
 ## Listening set

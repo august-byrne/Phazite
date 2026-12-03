@@ -512,8 +512,8 @@ void ChoiceButtons::resized()
 //==============================================================================
 namespace
 {
-    // A tab, as the dock's are drawn (LookAndFeel::drawTabButton()): a pill behind the one in front and under the pointer, its
-    // name brighter.
+    // A tab, a pill as a tab bar's are (paintTab()), without their inset: a pill behind the one in front and under the pointer,
+    // its name brighter.
     class TabPill : public juce::Button
     {
     public:
@@ -529,7 +529,7 @@ namespace
 
         void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
         {
-            paintTab (g, *this, isMouseOver, isMouseDown, look);
+            paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), isMouseOver, isMouseDown, look);
         }
 
     private:

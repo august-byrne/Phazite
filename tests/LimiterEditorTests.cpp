@@ -48,6 +48,14 @@ void playLoud (Limiter& limiter, int numSamples)
     block.parameters = values;
     limiter.process (block);
 }
+
+// A reading pushed alone, in decibels, as a tick of a device's editor would push one.
+void pushReading (phazite::ui::LevelHistoryView& history, double milliseconds, const phazite::ui::LevelHistoryView::SongTime& song,
+                  float input, float output, float reduction, float key = -200.0f)
+{
+    const phazite::ui::LevelHistoryView::Levels levels[] = { { input, output, reduction, key } };
+    history.push (milliseconds, song, levels);
+}
 } // namespace
 
 TEST_CASE ("A value meter jumps up and falls back smoothly, and screen readers read it")
@@ -138,10 +146,10 @@ TEST_CASE ("A dynamics history draws each reading across the time since the one 
     // Readings a tick apart (a 30th of a second), then one that came three ticks late, loud: it covers the whole time since
     // the one before, three times as wide as a tick's.
     constexpr double tick = 1000.0 / 30.0;
-    history.push (1000.0, song, -48.0f, -48.0f, 0.0f);
-    history.push (1000.0 + tick, song, -48.0f, -48.0f, 0.0f);
-    history.push (1000.0 + 2.0 * tick, song, -48.0f, -48.0f, 0.0f);
-    history.push (1000.0 + 5.0 * tick, song, -6.0f, -9.0f, 3.0f);
+    pushReading (history, 1000.0, song, -48.0f, -48.0f, 0.0f);
+    pushReading (history, 1000.0 + tick, song, -48.0f, -48.0f, 0.0f);
+    pushReading (history, 1000.0 + 2.0 * tick, song, -48.0f, -48.0f, 0.0f);
+    pushReading (history, 1000.0 + 5.0 * tick, song, -6.0f, -9.0f, 3.0f);
     REQUIRE (history.getNumReadings() == 4);
 
     const auto perMillisecond = (float) (history.getWidth() - 2) / (float) history.getSpanMilliseconds();
@@ -153,7 +161,7 @@ TEST_CASE ("A dynamics history draws each reading across the time since the one 
     // Emptied, as an editor shown again empties it: nothing drawn until the next reading, which starts afresh.
     history.clear();
     CHECK (history.getNumReadings() == 0);
-    history.push (1000.0 + 60.0 * tick, song, -48.0f, -48.0f, 0.0f);
+    pushReading (history, 1000.0 + 60.0 * tick, song, -48.0f, -48.0f, 0.0f);
     CHECK (history.getNumReadings() == 1);
     CHECK (history.getReadingSpan (0).getLength() == doctest::Approx (0.0f));
 }
@@ -192,6 +200,34 @@ TEST_CASE ("The limiter's history shows a short hit between two ticks at its dep
     CHECK (history.getNumReadings() == 1);
     CHECK (history.getNewestReduction() == doctest::Approx (0.0f));
     CHECK (history.getNewestInput() < -100.0f);
+}
+
+TEST_CASE ("The limiter's editor draws its history from the limiter's trail, a reading every half millisecond, while it is open")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = phazite::test::addOwnDevice (s, phazite::getMasterID (s), Limiter::typeID);
+    REQUIRE (id.isValid());
+    phazite::getSession (song.context)->update();
+    const auto device = phazite::makeDeviceHandle (s, id);
+    auto* limiter = device.getProcessor<Limiter>();
+    REQUIRE (limiter != nullptr);
+    limiter->prepare (48000.0, 48000);
+    std::vector<phazite::devices::LevelReading> readings ((size_t) phazite::devices::LevelTrail::capacity);
+
+    {
+        phazite::ui::LimiterEditor editor (device);
+        phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        CHECK (limiter->getTrail().isListening()); // from when it opens
+
+        // A loud sound: the history takes every reading of it, as far down as the limiter turned it, and leaves none.
+        playLoud (*limiter, 4800);
+        editor.refresh();
+        CHECK (editor.getDisplay().getHistory().getNewestReduction() == doctest::Approx (13.0f).epsilon (0.03));
+        CHECK (limiter->getTrail().pull (readings.data(), (int) readings.size()) == 0);
+    }
+
+    CHECK_FALSE (limiter->getTrail().isListening()); // closed, it takes no readings
 }
 
 TEST_CASE (
@@ -244,7 +280,7 @@ TEST_CASE ("A dynamics history's beat and bar lines are where the song passed th
         song.beat = 0.1 * reading;
         song.barStart = 4.0 * std::floor (song.beat / 4.0 + 1.0e-9);
         const auto onBeat = reading % 10 == 0;
-        history.push (1000.0 + 50.0 * reading, song, onBeat ? -6.0f : -48.0f, -48.0f, 0.0f);
+        pushReading (history, 1000.0 + 50.0 * reading, song, onBeat ? -6.0f : -48.0f, -48.0f, 0.0f);
     };
 
     for (int reading = 0; reading <= 50; ++reading)
@@ -280,7 +316,7 @@ TEST_CASE ("A dynamics history's beat and bar lines are where the song passed th
     // A loop going round, back to the first bar: a bar's line where the song came back to its start.
     song.beat = 0.04;
     song.barStart = 0.0;
-    history.push (1000.0 + 50.0 * 61, song, -48.0f, -48.0f, 0.0f);
+    pushReading (history, 1000.0 + 50.0 * 61, song, -48.0f, -48.0f, 0.0f);
     lines = history.getLines();
     REQUIRE (lines.size() == 7);
     CHECK (lines.back().bar);
@@ -288,7 +324,7 @@ TEST_CASE ("A dynamics history's beat and bar lines are where the song passed th
 
     // Stopped, the song passes no beats: the lines scroll on, but none comes.
     song.playing = false;
-    history.push (1000.0 + 50.0 * 62, song, -48.0f, -48.0f, 0.0f);
+    pushReading (history, 1000.0 + 50.0 * 62, song, -48.0f, -48.0f, 0.0f);
     CHECK (history.getLines().size() == 7);
 }
 
@@ -304,7 +340,8 @@ TEST_CASE ("Listening to a key, a dynamics history shows the sound's dips under 
     for (int reading = 0; reading <= 80; ++reading)
     {
         const auto ducked = reading >= 35 && reading < 45;
-        history.push (1000.0 + 50.0 * reading, song, -12.0f, ducked ? -26.0f : -12.0f, ducked ? 14.0f : 0.0f, ducked ? -6.0f : -40.0f);
+        pushReading (history, 1000.0 + 50.0 * reading, song, -12.0f, ducked ? -26.0f : -12.0f, ducked ? 14.0f : 0.0f,
+                     ducked ? -6.0f : -40.0f);
     }
 
     // Red, as the palette's danger colour (how far it turned down) is: far more red in a pixel than green or blue.

@@ -123,7 +123,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo Motion::info { .typeID = typeID, .name = "Motion", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Motion::info { .typeID = typeID,
+                                .name = "Motion",
+                                .kind = DeviceKind::effect,
+                                .family = DeviceFamily::motion,
+                                .parameters = parameters };
 
 Motion::Mode Motion::getMode (std::span<const float> values)
 {

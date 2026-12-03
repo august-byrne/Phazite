@@ -1482,7 +1482,7 @@ TEST_SUITE ("realtime-audit")
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
-    TEST_CASE ("Real-time audit: Phazite's limiter on the master, pushed 12 dB, with its meters read")
+    TEST_CASE ("Real-time audit: Phazite's limiter on the master, pushed 12 dB, with its meters and its trail read")
     {
         using phazite::devices::Limiter;
         TestSong song;
@@ -1490,10 +1490,21 @@ TEST_SUITE ("realtime-audit")
         const auto limiter = song.addEffect ({}, Limiter::typeID); // the master's
         song.setParameter (limiter, "gain", 12.0f);
 
-        const auto meter = [&song, limiter]() -> auto&
-        { return dynamic_cast<Limiter&> (getPlayed (song, limiter).getProcessor()).getReductionMeter(); };
-        const auto m = playAndMeasure (song, [&meter] { meter().take(); }, [&meter] { CHECK (meter().take() > 1.0f); });
-        report ("Phazite's limiter on the master, pushed 12 dB, with its meters read", m);
+        const auto played = [&song, limiter]() -> auto& { return dynamic_cast<Limiter&> (getPlayed (song, limiter).getProcessor()); };
+        std::vector<phazite::devices::LevelReading> readings ((size_t) phazite::devices::LevelTrail::capacity);
+        const auto m = playAndMeasure (
+            song,
+            [&played]
+            {
+                played().getReductionMeter().take();
+                played().getTrail().setListening (true); // the history's trail
+            },
+            [&played, &readings]
+            {
+                CHECK (played().getReductionMeter().take() > 1.0f);
+                CHECK (played().getTrail().pull (readings.data(), (int) readings.size()) > 0);
+            });
+        report ("Phazite's limiter on the master, pushed 12 dB, with its meters and its trail read", m);
         CHECK (m.peakLevel > 0.01f);
         CHECK (m.peakLevel < juce::Decibels::decibelsToGain (-1.0f) * 1.001f); // its ceiling
         checkSteadyPlaybackDoesNotAllocate (m);
@@ -3048,7 +3059,8 @@ TEST_SUITE ("realtime-audit")
         static constexpr const char* typeID = "phaziteTestAsserting";
         static constexpr phazite::devices::DeviceInfo info { .typeID = typeID,
                                                              .name = "Test Asserting",
-                                                             .kind = phazite::devices::DeviceKind::effect };
+                                                             .kind = phazite::devices::DeviceKind::effect,
+                                                             .family = phazite::devices::DeviceFamily::instrument };
         static inline std::atomic<int> blocksToAssertion { -1 }; // the blocks before the one it asserts in; none below 0
 
         void prepare (double, int) override {}

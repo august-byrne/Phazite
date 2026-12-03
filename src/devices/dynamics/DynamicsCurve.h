@@ -80,6 +80,15 @@ int getStairs (float tension) noexcept;
 // Where a curve puts out (from 0 to 1) what comes in at a place across (from 0 to 1), from its parameters' values.
 float getAt (std::span<const float> curve, float place) noexcept;
 
+// The least place over the bottom, which comes out as a level and not as silence (-60 dB, to a hundredth of a decibel): what
+// a level in at the bottom, -60 dB and under, is played as (Gains), so that a line rising from the corner leaves those levels
+// as they are and only one along the bottom silences them.
+inline constexpr float justOverBottom = 1.0e-4f;
+
+// Where a curve puts out, as the device plays it, what comes in at a place across: at the bottom, what it puts out just over
+// it. Silence (0) where the curve lies along the bottom there.
+float getPlayedAt (std::span<const float> curve, float place) noexcept;
+
 // A point by its fields, in PointField's order.
 using Point = std::array<float, pointFields>;
 

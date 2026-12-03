@@ -36,6 +36,7 @@
 #include "ui/devices/SidechainMenus.h"
 #include "ui/devices/StereoEditor.h"
 #include "ui/devices/VocoderEditor.h"
+#include "ui/theme/LookAndFeel.h"
 
 namespace
 {
@@ -958,6 +959,94 @@ TEST_CASE ("Stereo's fan opens by its Width, closes to a line with Mono, leans w
     set ("balance", 0.25f);
     ticker.tickNow();
     CHECK_FALSE (window.takeRepaintedArea().isEmpty());
+}
+
+TEST_CASE (
+    "The Saturator's editor in the default dock shows its curve and its shapes beside Drive and Colour; narrower, the curve narrows first")
+{
+    Song song (Saturator::typeID);
+    phazite::ui::SaturatorEditor editor (song.getDevice());
+    constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
+    REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
+    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    auto& layout = editor.getLayout();
+
+    // Two pages, their tabs whole in the bar: the curve and its shapes beside Drive and Colour, then the Band.
+    CHECK (layout.getNumPages() == 2);
+    REQUIRE (layout.getMoreTab() != nullptr);
+    CHECK_FALSE (layout.getMoreTab()->isVisible());
+    CHECK (layout.getShownPage() == 0);
+    CHECK (editor.getCurve().isShowing());
+    CHECK (editor.getCurve().getWidth() == 300);
+    CHECK (editor.findControlForTests ("drive")->isShowing());
+    CHECK (editor.findControlForTests ("colour")->isShowing());
+
+    // Narrower, the curve and its shapes narrow, as every graph does, to keep Drive and Colour beside them: as far as the
+    // shapes' names let them (their own test), then the columns go into a page each.
+    auto narrowest = dockWidth;
+
+    while (narrowest > 300)
+    {
+        editor.setSize (narrowest - 1, dockHeight);
+
+        if (layout.getNumPages() != 2)
+            break;
+
+        --narrowest;
+    }
+
+    editor.setSize (narrowest, dockHeight);
+    CHECK (narrowest < dockWidth - 40);
+    CHECK (editor.getCurve().getWidth() < 300);
+    CHECK (editor.getCurve().getWidth() >= phazite::ui::GraphTint::minimumWidth);
+    CHECK (editor.findControlForTests ("drive")->isShowing());
+    MESSAGE ("The curve beside Drive and Colour down to " << narrowest << " pixels, " << editor.getCurve().getWidth() << " wide there");
+
+    editor.setSize (460, dockHeight);
+    MESSAGE ("At 460 pixels: " << layout.getNumPages() << " pages, the curve " << editor.getCurve().getWidth() << " wide");
+}
+
+TEST_CASE ("The Saturator's shapes' names show whole at every width its editor is given, down to its least")
+{
+    // The Shape part narrows with the curve, its six buttons sharing its width: never so far that a name is cut off. In JUCE's
+    // look and in Phazite's, each measuring its own font.
+    for (const auto phazitesLook : { false, true })
+    {
+        CAPTURE (phazitesLook);
+        phazite::ui::LookAndFeel lookAndFeel;
+
+        if (phazitesLook)
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+
+        const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+        Song song (Saturator::typeID);
+        phazite::ui::SaturatorEditor editor (song.getDevice());
+        constexpr int dockHeight = 268;
+        phazite::test::TestWindow window (editor, 552, dockHeight);
+        const juce::Font nameFont { juce::FontOptions (phazite::ui::TextSize::small) };
+        const auto least = editor.getMinimumWidth();
+
+        for (auto width = 552; width >= least; width -= 2)
+        {
+            CAPTURE (width);
+            editor.setSize (width, dockHeight);
+
+            for (int shape = 0; shape < 6; ++shape)
+            {
+                auto& button = editor.getShapeButton (shape);
+
+                if (! button.isShowing())
+                    continue;
+
+                CAPTURE (button.getName());
+                CHECK (editor.getShapeNameArea (shape).getWidth() >= juce::GlyphArrangement::getStringWidth (nameFont, button.getName()));
+            }
+        }
+
+        editor.setSize (least, dockHeight);
+        MESSAGE ("The Saturator's least width " << least << ", its shapes " << editor.getShapeButton (0).getParentComponent()->getWidth()
+                                                << " wide there");
+    }
 }
 
 TEST_CASE ("Stereo's editor shows its picture and its four parts at once in the default dock, each control titled")

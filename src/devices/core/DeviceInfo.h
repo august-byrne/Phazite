@@ -118,6 +118,20 @@ enum class DeviceKind
     effect      // changes the sound that comes in
 };
 
+// What a device does to the sound, by kind: the family it is of, as a user would group it (a compressor and a limiter are both
+// dynamics). Every description says its own: there is no default.
+enum class DeviceFamily
+{
+    instrument, // an instrument, or a device of none of these kinds (a plug-in)
+    dynamics,   // the Compressor, the Multiband, the Limiter
+    tone,       // the EQ, the Filter
+    drive,      // the Saturator, Age
+    space,      // the Delay, the Reverb
+    motion,     // Motion
+    stereo,     // Stereo
+    voice       // the Vocoder
+};
+
 // How a kind of device is played, which never changes while it lives, read by what plays it (engine/nodes/DeviceRunner.h,
 // engine/core/Engine.cpp) without asking the device: none of them for most devices, which leave these as they are.
 struct DeviceTraits
@@ -148,6 +162,9 @@ struct DeviceInfo
     std::string_view typeID; // saved in projects as the device's type
     std::string_view name;   // what menus and the mixer call it, such as "Synth"
     DeviceKind kind = DeviceKind::effect;
+    // No default: CI's GCC builds refuse a description by name without it (-Wmissing-field-initializers, as an error), where
+    // MSVC takes the first, instrument; tests/DeviceEditorTests.cpp checks that each of Phazite's own effects says another.
+    DeviceFamily family;
     std::span<const ParameterInfo> parameters {};
 
     // Whether the device listens to a sidechain: another track's sound, such as a kick that a compressor turns a bass

@@ -12,10 +12,11 @@
 // threshold) moves with a drag up or down near it, as one undo step, and keeps every graph's grammar there (graph::HandleDrag:
 // Shift fine, a double-click for its default, a right-click for its menu): there the pointer becomes an up-and-down arrow,
 // the line lights up, and the hint bar says what a drag does. Its editor pushes the readings since the last tick at each
-// tick: the compressor's a reading every half millisecond (devices/core/LevelTrail.h), the limiter's one.
+// tick: the compressor's and the limiter's, a reading every half millisecond (devices/core/LevelTrail.h), through TrailReader.
 #pragma once
 
 #include "DeviceGraph.h"
+#include "devices/core/LevelTrail.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/ParameterHandle.h"
 #include "ui/components/DisplayTicker.h"
@@ -48,13 +49,11 @@ public:
 
     // A tick's readings, oldest first, taken at a moment (milliseconds, by juce::Time::getMillisecondCounterHiRes()) with where
     // the song was then (DeviceHandle::getSongTime()), each over an even share of the time since the tick before (a device's
-    // meters give the most since they were last read; its trail, devices/core/LevelTrail.h, a reading every half
-    // millisecond), which it is drawn across: a tick that came late draws as wide as it lasted, and a short peak between two
-    // ticks shows. It keeps a reading for each half pixel column at most, the loudest and deepest of those that fall in it,
-    // and draws a line through them, each in the middle of its time, so that readings fewer than its columns draw as lines
-    // between them, not as steps.
+    // trail, devices/core/LevelTrail.h, gives a reading every half millisecond), which it is drawn across: a tick that came
+    // late draws as wide as it lasted, and a short peak between two ticks shows. It keeps a reading for each half pixel column
+    // at most, the loudest and deepest of those that fall in it, and draws a line through them, each in the middle of its
+    // time, so that readings fewer than its columns draw as lines between them, not as steps.
     void push (double milliseconds, const SongTime&, std::span<const Levels>);
-    void push (double milliseconds, const SongTime&, float input, float output, float reduction, float key = -200.0f);
 
     // Afresh: no readings and no lines, until the next push (an editor shown again: DisplayTicker::Display::shownAgain()), so
     // that nothing is drawn across the time nobody looked.
@@ -147,5 +146,52 @@ private:
     void addLines (double fromMilliseconds, double toMilliseconds, const SongTime&);
     bool isFlat() const; // nothing in view but silence, without lines: a picture that doesn't move
     juce::Path makeTrace (float Reading::* value, const std::function<float (float)>& yFor) const; // through its readings
+};
+
+//==============================================================================
+// A dynamics device's trail (devices/core/LevelTrail.h) brought into its history at each refresh, the same for every device
+// that keeps one (the Compressor, the Limiter): the trail listened to from the first refresh on, and the readings it took
+// since the last pushed, each as the device's editor reads it. A refresh between two of the device's blocks brings none (a
+// block can be longer than a refresh), and draws nothing; only after several in a row (the device asleep), or where the
+// history has nothing yet (shown again), is it silence.
+class TrailReader
+{
+public:
+    TrailReader()
+        : pulled ((size_t) devices::LevelTrail::capacity),
+          levels ((size_t) devices::LevelTrail::capacity)
+    {
+    }
+
+    // The trail's readings since the last refresh (none for a device that isn't there), each as toLevels makes it of a
+    // devices::LevelReading, into the history at a moment, where the song was then; silent, silence as the device's editor shows it.
+    template <typename ToLevels>
+    void push (devices::LevelTrail* trail, LevelHistoryView& history, double milliseconds, const LevelHistoryView::SongTime& song,
+               const LevelHistoryView::Levels& silent, ToLevels&& toLevels)
+    {
+        auto numPulled = 0;
+
+        if (trail != nullptr)
+        {
+            trail->setListening (true);
+            numPulled = trail->pull (pulled.data(), (int) pulled.size());
+        }
+
+        for (int i = 0; i < numPulled; ++i)
+            levels[(size_t) i] = toLevels (pulled[(size_t) i]);
+
+        emptyRefreshes = numPulled == 0 ? emptyRefreshes + 1 : 0;
+
+        if (emptyRefreshes > refreshesToSilence || (numPulled == 0 && history.getNumReadings() == 0))
+            levels[(size_t) numPulled++] = silent; // the trail holds one reading fewer than its capacity: there is room
+
+        history.push (milliseconds, song, std::span (levels).first ((size_t) numPulled));
+    }
+
+private:
+    std::vector<devices::LevelReading> pulled;
+    std::vector<LevelHistoryView::Levels> levels;
+    int emptyRefreshes = 0;                      // refreshes in a row that brought no reading
+    static constexpr int refreshesToSilence = 4; // after which the device is taken to sleep
 };
 } // namespace phazite::ui

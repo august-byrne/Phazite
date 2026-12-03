@@ -7,6 +7,8 @@
 // (licenses/VSCode.txt). The high contrast theme is Phazite's own.
 #pragma once
 
+#include "devices/core/DeviceInfo.h"
+
 #include <juce_graphics/juce_graphics.h>
 
 #include <optional>
@@ -513,21 +515,11 @@ namespace Shell
     inline constexpr double mixEditorShare = 0.4; // in the Mix layout, which gives the mixer more
 } // namespace Shell
 
-// Each kind of built-in device's colour (ui/devices/DeviceTint.h), so that each has a character of its own and its kind shows at
-// a glance: the dynamics warm, the EQ and the filter cyan, the saturator and Age red, the delay and the
-// reverb blue, the phaser and the flanger green, Stereo teal and the vocoder pink; instruments keep the accent.
-// Each is at least 3:1 against the surface in every theme, and apart from the modulation colour, which rings their knobs.
-enum class DeviceFamily
-{
-    instrument,
-    dynamics, // compressor, limiter, maximizer, multiband
-    tone,     // EQ, filter
-    drive,    // saturator, Age
-    space,    // delay, reverb
-    motion,   // phaser, flanger
-    stereo,   // Stereo
-    voice     // vocoder
-};
+// Each family of built-in device's colour (its description says its family: devices::DeviceFamily; ui/devices/DeviceTint.h), so
+// that each has a character of its own and its kind shows at a glance: the dynamics warm, the EQ and the filter cyan, the
+// saturator and Age red, the delay and the reverb blue, Motion green, Stereo teal and the vocoder pink; instruments keep the
+// accent. Each is at least 3:1 against the surface in every theme, and apart from the modulation colour, which rings their knobs.
+using DeviceFamily = devices::DeviceFamily;
 
 inline std::optional<juce::Colour> getFamilyColour (DeviceFamily family, ThemeName theme)
 {
@@ -663,8 +655,11 @@ namespace GraphTint
     inline constexpr float curveWidth = 2.0f;
     inline constexpr float dotRadius = 8.0f;
     inline constexpr int height = 280;
-    inline constexpr int minimumHeight = 120;     // the least a graph shrinks to, in a Devices view shorter than its editor
-    inline constexpr int minimumWidth = 200;      // and narrows to, in one narrower, before its editor shows its parts in pages
+    inline constexpr int minimumHeight = 120; // the least a graph shrinks to, in a Devices view shorter than its editor
+    inline constexpr int minimumWidth = 200;  // and narrows to, in one narrower, before its editor shows its parts in pages
+    // Stereo's image narrows further: in the default dock (552 pixels wide) its three columns fit side by side only with the
+    // image 184 pixels wide, and at the others' least they would go into pages there.
+    inline constexpr int stereoMinimumWidth = 160;
     inline constexpr float levelDotRadius = 5.0f; // a dot that rides a curve at a level, such as a synth's filter at its cutoff
     inline constexpr float curveWash = 0.15f;     // under a dynamics curve, as Maximus shades it
     inline constexpr float heardWash = 0.55f;     // and up to the level its compressor hears, which moves with the sound

@@ -10,6 +10,7 @@
 #include "TruePeak.h"
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/Glide.h"
+#include "devices/core/LevelTrail.h"
 #include "devices/core/MeterValue.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/DelayLine.h"
@@ -42,6 +43,11 @@ public:
     MeterValue& getReductionMeter() noexcept { return reductionMeter; }
     MeterValue& getOutputMeter() noexcept { return outputMeter; }
 
+    // How its levels went, a reading every half millisecond, for its editor's history (devices/core/LevelTrail.h), as the
+    // Compressor's: what came in (after the gain), what went out, how far it turned the sound down, and the loudest peak it
+    // heard (between the samples too).
+    LevelTrail& getTrail() noexcept { return trail; }
+
     void prepare (double sampleRate, int maximumBlockSize) override;
     void reset() override;
     Played process (const ProcessContext&) override;
@@ -73,6 +79,7 @@ private:
     std::array<dsp::DelayLine, 2> delays;
     MeterValue inputMeter { -120.0f }, reductionMeter { 0.0f }, outputMeter { -120.0f };
     FallingValue gainReduction { reductionFallPerSecond };
+    LevelTrail trail; // getTrail()
 
     float hold (float required) noexcept;
     float average (float value) noexcept;

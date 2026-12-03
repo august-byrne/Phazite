@@ -19,29 +19,6 @@
 
 namespace phazite::ui
 {
-class TintedIcon;
-
-// How a tab paintTab() paints looks, where tabs differ: a choice's along an editor's top (ChoiceTabs) as tall as the dock's,
-// in body text; a layout's pages', smaller, in small text, cut with an ellipsis where too narrow, and the More tab's with
-// its icon.
-struct TabLook
-{
-    float pillHeight = 0.0f;    // the tallest its pill is, in the middle of the tab
-    float textSize = 0.0f;      // its name's
-    bool ellipsis = false;      // whether a name that doesn't fit is cut with an ellipsis
-    TintedIcon* icon = nullptr; // at the pill's right end, inside the inset, the name beside it (the More tab's)
-    float iconSize = 0.0f;      // the icon's square
-    float iconTextInset = 0.0f; // where there is an icon: between the pill's ends and the icon and the name
-
-    // Its name's font, as paintTab() draws it and a tab measures its name by.
-    juce::Font getFont() const { return juce::Font (juce::FontOptions (textSize)); }
-};
-
-// A tab as the dock's tabs are drawn (LookAndFeel::drawTabButton()): a pill behind it while it is in front (toggled on) or
-// under the pointer, ringed while it has the keyboard focus, and its name centred on it, brighter in front and under the
-// pointer.
-void paintTab (juce::Graphics&, juce::Button&, bool isMouseOver, bool isMouseDown, const TabLook&);
-
 class DeviceLayout
 {
 public:

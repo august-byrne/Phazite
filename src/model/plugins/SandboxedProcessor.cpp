@@ -108,6 +108,7 @@ SandboxedProcessor::SandboxedProcessor (std::shared_ptr<SandboxedInstance> sandb
     info.typeID = typeID;
     info.name = name;
     info.kind = instance.getDescription().isInstrument ? devices::DeviceKind::instrument : devices::DeviceKind::effect;
+    info.family = devices::DeviceFamily::instrument; // of none of the kinds of Phazite's own: its editor is its own
     info.traits = { .takesWholeBlocks = true, .startsEarly = info.kind == devices::DeviceKind::instrument, .playsChannelsApart = true };
 
     // The plug-in's parameters, by their own IDs in their places, then an effect's mix with what came in, which the engine
@@ -667,6 +668,7 @@ LoadingPlugin::LoadingPlugin (bool isInstrument)
     info.typeID = "pluginLoading";
     info.name = "Loading";
     info.kind = isInstrument ? devices::DeviceKind::instrument : devices::DeviceKind::effect;
+    info.family = devices::DeviceFamily::instrument;
 }
 
 devices::Played LoadingPlugin::process (const devices::ProcessContext& context)

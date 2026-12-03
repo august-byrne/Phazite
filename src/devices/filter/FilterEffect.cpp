@@ -157,6 +157,7 @@ namespace
 const DeviceInfo FilterEffect::info { .typeID = typeID,
                                       .name = "Filter",
                                       .kind = DeviceKind::effect,
+                                      .family = DeviceFamily::tone,
                                       .parameters = parameters,
                                       .traits = { .delaysDry = true } }; // its copy for the mix through its rate and back
 

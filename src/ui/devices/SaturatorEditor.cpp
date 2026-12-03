@@ -296,13 +296,27 @@ public:
 
     juce::Button& getButton (int index) const { return *buttons[index]; }
 
+    // The least it narrows to: as wide as its buttons need for their names to show whole, the widest of them in each.
+    int getLeastWidth() const
+    {
+        auto widest = 0.0f;
+
+        for (auto* button : buttons)
+            widest = std::max (widest, juce::GlyphArrangement::getStringWidth (ShapeButton::getNameFont(), button->getName()));
+
+        return buttons.size() * ((int) std::ceil (widest + 2.0f * ShapeButton::labelInset) + 2 * buttonGap);
+    }
+
+    // Where a button draws its name, in its own coordinates.
+    juce::Rectangle<float> getNameArea (int index) const { return buttons[index]->getNameArea(); }
+
     void resized() override
     {
         auto area = getLocalBounds();
         const auto width = area.getWidth() / std::max (1, buttons.size());
 
         for (auto* button : buttons)
-            button->setBounds (area.removeFromLeft (width).reduced (1, 0));
+            button->setBounds (area.removeFromLeft (width).reduced (buttonGap, 0));
     }
 
     void tick() override
@@ -322,6 +336,15 @@ private:
         {
             setTitle (name);
             setTooltip (name + ": " + describe (s));
+        }
+
+        static constexpr float labelInset = 4.0f; // between its edges and its curve and name
+
+        static juce::Font getNameFont() { return juce::Font (juce::FontOptions (TextSize::small)); }
+
+        juce::Rectangle<float> getNameArea() const
+        {
+            return getLocalBounds().toFloat().reduced (labelInset).removeFromBottom (TextSize::small);
         }
 
         static juce::String describe (Saturator::Shape s)
@@ -359,14 +382,14 @@ private:
                 g.drawRoundedRectangle (area.reduced (0.5f), cornerRadius, 1.0f);
             }
 
-            auto inner = area.reduced (4.0f);
-            const auto label = inner.removeFromBottom (TextSize::small);
+            auto inner = area.reduced (labelInset);
+            const auto label = inner.removeFromBottom (TextSize::small); // getNameArea()
             g.setColour (getToggleState() ? tint : p.textMuted);
             // Driven as far as shows its bend, Crush as far as shows its steps.
             g.strokePath (makeShape (curve, curve == Saturator::Shape::crush ? 24.0f : 8.0f, 0.0f, inner, 1.0f),
                           juce::PathStrokeType (1.5f));
             g.setColour (p.text);
-            g.setFont (juce::FontOptions (TextSize::small));
+            g.setFont (getNameFont());
             g.drawText (getName(), label, juce::Justification::centred, false);
 
             if (hasKeyboardFocus (false))
@@ -378,6 +401,8 @@ private:
 
         const Saturator::Shape curve;
     };
+
+    static constexpr int buttonGap = 1; // either side of each button
 
     ParameterHandle shape;
     juce::OwnedArray<ShapeButton> buttons;
@@ -410,7 +435,8 @@ public:
             repaint();
         };
 
-        // The nearer edge, anywhere on it; of two as near, From.
+        // The nearer edge, anywhere on it, as the band is one control of two edges; of two as near, From, which can always move:
+        // To shows an octave above From at least (Saturator::getBand()), and one held there by From doesn't move down.
         drag.makeHandles = [this]
         {
             std::vector<graph::Handle> edges;
@@ -693,8 +719,15 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
                                               .width = displayWidth,
                                               .height = 140,
                                               .minimumHeight = 80,
-                                              .grows = true };
-    const DeviceLayout::Part shapePart { .title = "Shape", .content = &buttons, .width = displayWidth, .height = 48, .minimumHeight = 48 };
+                                              .grows = true,
+                                              .minimumWidth = GraphTint::minimumWidth };
+    // Its buttons share its width: it narrows with the curve, but never so far that a shape's name is cut off.
+    const DeviceLayout::Part shapePart { .title = "Shape",
+                                         .content = &buttons,
+                                         .width = displayWidth,
+                                         .height = 48,
+                                         .minimumHeight = 48,
+                                         .minimumWidth = std::max (GraphTint::minimumWidth, buttons.getLeastWidth()) };
     setParts ({ { saturationPart, shapePart }, { driveControl, colour }, { band, quality } });
 }
 
@@ -708,6 +741,11 @@ juce::Component& SaturatorEditor::getCurve() const noexcept
 juce::Button& SaturatorEditor::getShapeButton (int shape) const
 {
     return shapes->getButton (shape);
+}
+
+juce::Rectangle<float> SaturatorEditor::getShapeNameArea (int shape) const
+{
+    return shapes->getNameArea (shape);
 }
 
 float SaturatorEditor::getShownReach() const

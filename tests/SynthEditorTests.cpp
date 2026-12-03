@@ -751,6 +751,9 @@ TEST_CASE ("The synth's matrix ring adds what a slot on another's amount moves, 
 
 TEST_CASE ("The synth's Phase says what its two ways do, before its choices")
 {
+    // From its description, as every parameter's help is: not from the editor.
+    CHECK (Synth::info.parameters[(size_t) Synth::phase].help.starts_with ("Reset starts every oscillator"));
+
     Screen screen;
     auto* phase = dynamic_cast<juce::SettableTooltipClient*> (screen.editor->findControlForTests ("phase"));
     REQUIRE (phase != nullptr);

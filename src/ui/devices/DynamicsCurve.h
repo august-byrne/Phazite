@@ -171,6 +171,10 @@ private:
     float acrossAt (float x) const;
     float upAt (float y) const;
     float getValue (int point, devices::curves::PointField) const;
+
+    // Whether a point's level out is silence as the device plays it, at the point's level in: at the bottom, where the curve
+    // lies along it (a gate's floor); not at the bottom left where a line rises from it, which plays -60 dB as -60 dB.
+    bool isOutSilent (int point) const;
     int getParameter (int point, devices::curves::PointField) const; // a point's field's, by the device's enum
     std::vector<graph::Handle> makeHandles();
     juce::String describeGesture (Target) const; // what a handle is and what a drag of it does

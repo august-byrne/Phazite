@@ -627,9 +627,7 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
                                             { { Synth::voiceMode, "Mode" },
                                               { Synth::glide, "Glide" },
                                               { Synth::glideMode, "Glide Mode" },
-                                              { Synth::phase, "Phase",
-                                                "Reset starts every oscillator at the start of its wave at each note, so that a note "
-                                                "sounds the same every time; Free lets the oscillators run on from where they were" },
+                                              { Synth::phase, "Phase" },
                                               { Synth::bendRange, "Bend" },
                                               { Synth::velocity, "Velocity" },
                                               { Synth::quality, "Quality" },

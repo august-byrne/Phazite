@@ -175,7 +175,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo Chorus::info { .typeID = typeID, .name = "Chorus", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Chorus::info { .typeID = typeID,
+                                .name = "Chorus",
+                                .kind = DeviceKind::effect,
+                                .family = DeviceFamily::motion,
+                                .parameters = parameters };
 
 int Chorus::getNumVoices (std::span<const float> values)
 {

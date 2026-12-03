@@ -54,7 +54,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo Stereo::info { .typeID = typeID, .name = "Stereo", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Stereo::info { .typeID = typeID,
+                                .name = "Stereo",
+                                .kind = DeviceKind::effect,
+                                .family = DeviceFamily::stereo,
+                                .parameters = parameters };
 
 float Stereo::getBalanceGain (float turned, int side) noexcept
 {

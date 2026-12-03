@@ -236,3 +236,42 @@ TEST_CASE ("The limiter lets go at its release time, and its gain raises quiet s
     const auto played = play (quiet, values, 9600, [] (int t) { return (float) (0.1 * std::sin (twoPi * 1000.0 * t / testRate)); });
     CHECK (toDecibels (getSamplePeak (played, 4800)) == doctest::Approx (-20.0f + 6.0f).epsilon (0.005));
 }
+
+TEST_CASE ("The limiter's trail: a reading every half millisecond of what came in, what went out and how far it turned down")
+{
+    Limiter limiter;
+    limiter.prepare (testRate, testBlockSize);
+    auto values = getDefaults();
+    values[Limiter::gain] = 12.0f;
+    const auto sine = [] (int t) { return (float) std::sin (twoPi * 997.0 * t / testRate); }; // full scale, pushed 12 dB
+    std::vector<devices::LevelReading> readings ((size_t) devices::LevelTrail::capacity);
+
+    // Nobody listening: nothing.
+    play (limiter, values, 4800, sine);
+    CHECK (limiter.getTrail().pull (readings.data(), (int) readings.size()) == 0);
+
+    // Listening: 100 ms, 200 readings, settled by their end: +12 dB came in and went out at the ceiling, 13 dB down, the peak
+    // heard as loud as what came in.
+    limiter.getTrail().setListening (true);
+    play (limiter, values, 4800, sine);
+    REQUIRE (limiter.getTrail().pull (readings.data(), (int) readings.size()) == 200);
+    const auto& last = readings[199];
+    CHECK (toDecibels (last.input) == doctest::Approx (12.0f).epsilon (0.01));
+    CHECK (toDecibels (last.output) <= -0.99f);
+    CHECK (toDecibels (last.output) > -1.5f);
+    CHECK (last.down == doctest::Approx (13.0f).epsilon (0.03));
+    CHECK (last.up == 0.0f);
+    CHECK (toDecibels (last.heard) == doctest::Approx (12.0f).epsilon (0.01));
+
+    // Sound under the ceiling, after the release: nothing turned down.
+    play (limiter, values, 48000, [] (int) { return 0.0f; });
+    limiter.getTrail().drain();
+    play (limiter, values, 480, [] (int t) { return (float) (0.1 * std::sin (twoPi * 997.0 * t / testRate)); });
+    REQUIRE (limiter.getTrail().pull (readings.data(), (int) readings.size()) == 20);
+    CHECK (readings[19].down < 0.01f);
+
+    // No longer listening: nothing taken.
+    limiter.getTrail().setListening (false);
+    play (limiter, values, 480, sine);
+    CHECK (limiter.getTrail().pull (readings.data(), (int) readings.size()) == 0);
+}

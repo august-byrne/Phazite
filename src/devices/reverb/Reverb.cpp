@@ -414,7 +414,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo Reverb::info { .typeID = typeID, .name = "Reverb", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Reverb::info { .typeID = typeID,
+                                .name = "Reverb",
+                                .kind = DeviceKind::effect,
+                                .family = DeviceFamily::space,
+                                .parameters = parameters };
 
 Reverb::Mode Reverb::getMode (std::span<const float> values)
 {

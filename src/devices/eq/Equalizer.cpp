@@ -171,7 +171,11 @@ namespace
     static_assert (std::atomic<double>::is_always_lock_free);
 } // namespace
 
-const DeviceInfo Equalizer::info { .typeID = typeID, .name = "EQ", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Equalizer::info { .typeID = typeID,
+                                   .name = "EQ",
+                                   .kind = DeviceKind::effect,
+                                   .family = DeviceFamily::tone,
+                                   .parameters = parameters };
 
 double Equalizer::BandShape::getMagnitude (double frequency, double sampleRate) const
 {

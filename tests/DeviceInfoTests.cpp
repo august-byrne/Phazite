@@ -232,7 +232,11 @@ TEST_CASE ("A device parameter's description must hold together")
 TEST_CASE ("A device finds its parameters by ID, and their IDs must be unique")
 {
     const std::array parameters { cutoff, shape, bypass };
-    devices::DeviceInfo device { .typeID = "phaziteTest", .name = "Test", .kind = devices::DeviceKind::effect, .parameters = parameters };
+    devices::DeviceInfo device { .typeID = "phaziteTest",
+                                 .name = "Test",
+                                 .kind = devices::DeviceKind::effect,
+                                 .family = devices::DeviceFamily::instrument,
+                                 .parameters = parameters };
 
     CHECK (devices::isValid (device));
     CHECK (devices::findParameter (device, "cutoff") == 0);
@@ -255,7 +259,13 @@ TEST_CASE ("A device's traits must hold together: one that starts early is an in
     // whose copy one may delay itself.
     using Kind = devices::DeviceKind;
     const auto valid = [] (Kind kind, devices::DeviceTraits traits)
-    { return devices::isValid (devices::DeviceInfo { .typeID = "phaziteTest", .name = "Test", .kind = kind, .traits = traits }); };
+    {
+        return devices::isValid (devices::DeviceInfo { .typeID = "phaziteTest",
+                                                       .name = "Test",
+                                                       .kind = kind,
+                                                       .family = devices::DeviceFamily::instrument,
+                                                       .traits = traits });
+    };
 
     CHECK (valid (Kind::effect, {}));
     CHECK (valid (Kind::instrument, {}));

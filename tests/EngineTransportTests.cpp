@@ -117,7 +117,10 @@ juce::AudioBuffer<float> playBlocks (engine::Engine& player, int numSamples, int
 // and keeps each event it was given.
 struct Holder final : dev::Processor
 {
-    static constexpr dev::DeviceInfo info { .typeID = "testHolder", .name = "Holder", .kind = dev::DeviceKind::instrument };
+    static constexpr dev::DeviceInfo info { .typeID = "testHolder",
+                                            .name = "Holder",
+                                            .kind = dev::DeviceKind::instrument,
+                                            .family = dev::DeviceFamily::instrument };
     enum class Side
     {
         both,
@@ -504,7 +507,10 @@ namespace
 // that closes its filter, or a sample with a gap in it, is.
 struct LateSounder final : dev::Processor
 {
-    static constexpr dev::DeviceInfo info { .typeID = "testLateSounder", .name = "Late Sounder", .kind = dev::DeviceKind::instrument };
+    static constexpr dev::DeviceInfo info { .typeID = "testLateSounder",
+                                            .name = "Late Sounder",
+                                            .kind = dev::DeviceKind::instrument,
+                                            .family = dev::DeviceFamily::instrument };
 
     void prepare (double sampleRate, int) override { silentFor = (int) sampleRate; }
     void reset() override { held = 0; }
@@ -826,7 +832,10 @@ namespace
 struct Staller final : dev::Processor
 {
     static constexpr const char* typeID = "testStaller";
-    static constexpr dev::DeviceInfo info { .typeID = typeID, .name = "Staller", .kind = dev::DeviceKind::effect };
+    static constexpr dev::DeviceInfo info { .typeID = typeID,
+                                            .name = "Staller",
+                                            .kind = dev::DeviceKind::effect,
+                                            .family = dev::DeviceFamily::instrument };
     static inline std::atomic<bool> stalls { false }, stalled { false }, inBlock { false };
 
     void prepare (double, int) override {}
@@ -920,7 +929,10 @@ namespace
 struct BlockCounter final : dev::Processor
 {
     static constexpr const char* typeID = "testBlockCounter";
-    static constexpr dev::DeviceInfo info { .typeID = typeID, .name = "Block Counter", .kind = dev::DeviceKind::effect };
+    static constexpr dev::DeviceInfo info { .typeID = typeID,
+                                            .name = "Block Counter",
+                                            .kind = dev::DeviceKind::effect,
+                                            .family = dev::DeviceFamily::instrument };
     std::atomic<int> blocks { 0 };
 
     void prepare (double, int) override {}

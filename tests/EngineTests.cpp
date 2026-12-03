@@ -249,7 +249,10 @@ namespace
 class HeldLevel final : public dev::Processor
 {
 public:
-    static inline const dev::DeviceInfo info { .typeID = "testHeldLevel", .name = "Held Level", .kind = dev::DeviceKind::instrument };
+    static inline const dev::DeviceInfo info { .typeID = "testHeldLevel",
+                                               .name = "Held Level",
+                                               .kind = dev::DeviceKind::instrument,
+                                               .family = dev::DeviceFamily::instrument };
 
     int blocksPlayed = 0;
 
@@ -343,7 +346,10 @@ namespace
 class Tailed final : public dev::Processor
 {
 public:
-    static inline const dev::DeviceInfo info { .typeID = "testTailed", .name = "Tailed", .kind = dev::DeviceKind::instrument };
+    static inline const dev::DeviceInfo info { .typeID = "testTailed",
+                                               .name = "Tailed",
+                                               .kind = dev::DeviceKind::instrument,
+                                               .family = dev::DeviceFamily::instrument };
 
     int blocksPlayed = 0;
 
@@ -424,10 +430,14 @@ namespace
 class Saying final : public dev::Processor
 {
 public:
-    static inline const dev::DeviceInfo info { .typeID = "testSaying", .name = "Saying", .kind = dev::DeviceKind::effect };
+    static inline const dev::DeviceInfo info { .typeID = "testSaying",
+                                               .name = "Saying",
+                                               .kind = dev::DeviceKind::effect,
+                                               .family = dev::DeviceFamily::instrument };
     static inline const dev::DeviceInfo instrumentInfo { .typeID = "testSayingInstrument",
                                                          .name = "Saying Instrument",
-                                                         .kind = dev::DeviceKind::instrument };
+                                                         .kind = dev::DeviceKind::instrument,
+                                                         .family = dev::DeviceFamily::instrument };
 
     explicit Saying (dev::Played saying, int latencySamples = 0)
         : says (saying),
@@ -1566,7 +1576,10 @@ namespace
 class Ticker final : public dev::Processor
 {
 public:
-    static inline const dev::DeviceInfo info { .typeID = "testTicker", .name = "Ticker", .kind = dev::DeviceKind::instrument };
+    static inline const dev::DeviceInfo info { .typeID = "testTicker",
+                                               .name = "Ticker",
+                                               .kind = dev::DeviceKind::instrument,
+                                               .family = dev::DeviceFamily::instrument };
 
     explicit Ticker (int lookAhead)
         : latency (lookAhead)
@@ -1611,7 +1624,10 @@ private:
 class Ringer final : public dev::Processor
 {
 public:
-    static inline const dev::DeviceInfo info { .typeID = "testRinger", .name = "Ringer", .kind = dev::DeviceKind::effect };
+    static inline const dev::DeviceInfo info { .typeID = "testRinger",
+                                               .name = "Ringer",
+                                               .kind = dev::DeviceKind::effect,
+                                               .family = dev::DeviceFamily::instrument };
 
     void prepare (double, int) override {}
     void reset() override { ringing = false; }
@@ -1639,7 +1655,8 @@ class EventRecorder final : public dev::Processor
 public:
     static inline const dev::DeviceInfo info { .typeID = "testEventRecorder",
                                                .name = "Event Recorder",
-                                               .kind = dev::DeviceKind::instrument };
+                                               .kind = dev::DeviceKind::instrument,
+                                               .family = dev::DeviceFamily::instrument };
 
     std::vector<dev::NoteEvent> events;
 
@@ -2057,6 +2074,7 @@ public:
     static inline const dev::DeviceInfo info { .typeID = "testLongestBlock",
                                                .name = "Longest Block",
                                                .kind = dev::DeviceKind::instrument,
+                                               .family = dev::DeviceFamily::instrument,
                                                .traits = { .takesWholeBlocks = true } };
 
     int longest = 0;
@@ -2658,7 +2676,10 @@ namespace
 // An instrument that keeps the pitch of each note's start it is given, and how many blocks it had played before it.
 struct NoteStarts final : dev::Processor
 {
-    static inline const dev::DeviceInfo info { .typeID = "testNoteStarts", .name = "Note Starts", .kind = dev::DeviceKind::instrument };
+    static inline const dev::DeviceInfo info { .typeID = "testNoteStarts",
+                                               .name = "Note Starts",
+                                               .kind = dev::DeviceKind::instrument,
+                                               .family = dev::DeviceFamily::instrument };
 
     struct Start
     {
@@ -3544,6 +3565,7 @@ public:
                                                             { .id = "b", .name = "B", .defaultValue = 0.5f } };
     static inline const dev::DeviceInfo info { .typeID = "testWholeBlocks",
                                                .name = "Whole Blocks",
+                                               .family = dev::DeviceFamily::instrument,
                                                .parameters = parameters,
                                                .traits = { .takesWholeBlocks = true } };
 
@@ -3634,10 +3656,12 @@ public:
     static inline const dev::DeviceInfo earlyInfo { .typeID = "testEarlyLevel",
                                                     .name = "Early Level",
                                                     .kind = dev::DeviceKind::instrument,
+                                                    .family = dev::DeviceFamily::instrument,
                                                     .traits = { .takesWholeBlocks = true, .startsEarly = true } };
     static inline const dev::DeviceInfo lateInfo { .typeID = "testLateLevel",
                                                    .name = "Late Level",
                                                    .kind = dev::DeviceKind::instrument,
+                                                   .family = dev::DeviceFamily::instrument,
                                                    .traits = { .takesWholeBlocks = true } };
 
     EarlyLevel (float playedLevel, int trackNumber, std::vector<std::string>* calls)
@@ -4031,7 +4055,10 @@ namespace
 class Poison final : public dev::Processor
 {
 public:
-    static inline const dev::DeviceInfo info { .typeID = "testPoison", .name = "Poison", .kind = dev::DeviceKind::instrument };
+    static inline const dev::DeviceInfo info { .typeID = "testPoison",
+                                               .name = "Poison",
+                                               .kind = dev::DeviceKind::instrument,
+                                               .family = dev::DeviceFamily::instrument };
 
     void prepare (double, int) override {}
     void reset() override {}

@@ -80,7 +80,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo Flanger::info { .typeID = typeID, .name = "Flanger", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Flanger::info { .typeID = typeID,
+                                 .name = "Flanger",
+                                 .kind = DeviceKind::effect,
+                                 .family = DeviceFamily::motion,
+                                 .parameters = parameters };
 
 double Flanger::getSweptDelay (std::span<const float> values, float lfoValue)
 {

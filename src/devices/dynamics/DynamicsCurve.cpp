@@ -15,7 +15,13 @@ namespace
     constexpr float axisDecibels = topDecibels - bottomDecibels; // how many decibels the axes span
     constexpr float quietest = -120.0f;                          // decibels: no quieter gains than this
     constexpr float loudest = 48.0f;                             // and no louder
-    constexpr float justOverBottom = 1.0e-4f; // the place whose gain the levels under the axes' bottom take: 0.007 dB over it
+
+    // The place the device reads the curve at for a level in at a place: the bottom, -60 dB and every level under it, just over
+    // it (getPlayedAt(), and the gains' table).
+    float getPlayedPlace (float place) noexcept
+    {
+        return std::max (justOverBottom, place);
+    }
 
     // A line rising (or falling) from 0 to 1 over a fraction s of its way, bent up by a tension above 0 or down below it:
     // (e^(-a s) - 1) / (e^(-a) - 1), the bend a = 8 tension (as the synths' envelopes bend, devices/dsp/Envelopes.h).
@@ -85,6 +91,11 @@ float toAxis (float amplitude) noexcept
 float fromAxis (float place) noexcept
 {
     return place > 0.0f ? dsp::decibelsToGain (decibelsForAxis (place)) : 0.0f;
+}
+
+float getPlayedAt (std::span<const float> curve, float place) noexcept
+{
+    return getAt (curve, getPlayedPlace (place));
 }
 
 int getStairs (float tension) noexcept
@@ -260,7 +271,7 @@ bool Gains::update (std::span<const float> curve) noexcept
 
     for (int i = 0; i <= tableSize; ++i)
     {
-        const auto place = std::max (justOverBottom, axisForDecibels (lowestDecibels + (float) i * stepDecibels));
+        const auto place = getPlayedPlace (axisForDecibels (lowestDecibels + (float) i * stepDecibels));
         const auto out = getAt (curve, place);
         gains[(size_t) i] = out > 0.0f ? juce::jlimit (quietest, loudest, decibelsForAxis (out) - decibelsForAxis (place)) : quietest;
     }

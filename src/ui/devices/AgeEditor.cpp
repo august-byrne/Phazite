@@ -377,9 +377,11 @@ private:
 
     graph::FrequencyAxis getBandAxis() const { return { getBandArea().toFloat() }; }
 
-    // In the band, its nearer end, by its parameter (of two as near, the low cut); elsewhere, the medium and its pitch: the wow,
-    // the wheel turning its rate. The pointer moves up and down over the medium and its pitch, which light up; sideways over the
-    // band, whose nearer end lights up.
+    // In the band, its nearer end, by its parameter, anywhere in it, as the band is one control of two ends; of two as near (they
+    // meet only at 1 kHz, the low cut's top and the high cut's bottom), the low cut, which can still move down from there, as the
+    // high cut can move up: two ends together never lock. Elsewhere, the medium and its pitch: the wow, the wheel turning its rate.
+    // The pointer moves up and down over the medium and its pitch, which light up; sideways over the band, whose nearer end lights
+    // up. A value typed opens on the end it sets, at the pointer's height.
     std::vector<graph::Handle> makeHandles()
     {
         placedCuts = { values[Age::lowCut], values[Age::highCut] };
@@ -402,7 +404,6 @@ private:
                                  .at = { axis.xFor (values[(size_t) cut]), 0.0f },
                                  .within = getBandArea().toFloat(),
                                  .rank = 1,
-                                 .fieldAtPointer = true,
                                  .cursor = juce::MouseCursor::LeftRightResizeCursor,
                                  .about = [cut, tape] { return describe (cut, tape); } });
 

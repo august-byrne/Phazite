@@ -31,24 +31,9 @@ namespace
         return copied;
     }
 
-    // A level out at the bottom is silence; in, the bottom is -60 dB (and what is under it).
-    bool isSilent (float place, curves::PointField field)
+    // A place as a level to a tenth of a decibel always, as the corner reads it and Type Values... shows it: "-18.0", "+3.0".
+    juce::String formatLevel (float place)
     {
-        return field == curves::pointY && place <= 0.0f;
-    }
-
-    // A place as a level: "-12.0 dB", or silence.
-    juce::String describeLevel (float place, curves::PointField field)
-    {
-        return isSilent (place, field) ? juce::String ("silence") : graph::formatDecibels (curves::decibelsForAxis (place));
-    }
-
-    // The same to a tenth of a decibel always, as the corner reads it and Type Values... shows it: "-18.0", "+3.0", or silence.
-    juce::String formatLevel (float place, curves::PointField field)
-    {
-        if (isSilent (place, field))
-            return "silence";
-
         const auto tenths = std::round (curves::decibelsForAxis (place) * 10.0f); // 0 dB as "0.0", never "-0.0"
         return (tenths > 0.0f ? "+" : "") + juce::String (std::abs (tenths) < 0.5f ? 0.0f : tenths / 10.0f, 1);
     }
@@ -66,8 +51,9 @@ namespace
     }
 
     // A level typed, in decibels ("-18", "-18 dB", "+3.5") or silence ("silence", "-inf"), as a place on the axis; none for
-    // text that says neither.
-    std::optional<float> readLevel (juce::String text)
+    // text that says neither. A level out typed as a number is a level, never silence: -60 dB and under are just over the
+    // bottom, which the device plays as -60 dB (the bottom itself is silence there, unless a line rises from it at the left).
+    std::optional<float> readLevel (juce::String text, curves::PointField field)
     {
         // A number alone, with its sign, a decimal point (a comma is one already: splitLevels()) and its unit, "dB"; or silence.
         // Anything else is no level: "1e3" isn't 13 dB, nor "abc5" 5.
@@ -85,7 +71,8 @@ namespace
             || digits.indexOfChar ('.') != digits.lastIndexOfChar ('.'))
             return {};
 
-        return juce::jlimit (0.0f, 1.0f, curves::axisForDecibels (text.getFloatValue()));
+        const auto place = juce::jlimit (0.0f, 1.0f, curves::axisForDecibels (text.getFloatValue()));
+        return field == curves::pointY ? std::max (curves::justOverBottom, place) : place;
     }
 
     // The levels typed: separated by a semicolon, white space, or a comma followed by a space or a sign; a comma between digits
@@ -227,10 +214,8 @@ juce::String DynamicsCurve::describePoint (int point) const
     if (! juce::isPositiveAndBelow (point, getCount()))
         return {};
 
-    const auto level = [] (float place, curves::PointField field)
-    { return isSilent (place, field) ? juce::String ("silence") : formatLevel (place, field) + " dB"; };
-    return "In " + level (getValue (point, curves::pointX), curves::pointX) + ", Out "
-           + level (getValue (point, curves::pointY), curves::pointY);
+    return "In " + formatLevel (getValue (point, curves::pointX)) + " dB, Out "
+           + (isOutSilent (point) ? juce::String ("silence") : formatLevel (getValue (point, curves::pointY)) + " dB");
 }
 
 juce::String DynamicsCurve::describeRatio (int point) const
@@ -314,11 +299,17 @@ bool DynamicsCurve::setPointLevels (int point, const juce::String& text)
         return refuse (isEnd ? "Type its level out alone,\nin decibels: -3" : "Type its levels in and out,\nin decibels: -18, -12");
 
     for (const auto& part : parts)
-        if (! readLevel (part).has_value())
+        if (! readLevel (part, curves::pointX).has_value())
             return refuse ("\"" + part + "\" isn't a level:\ntype decibels, or silence");
 
-    const auto out = readLevel (parts[parts.size() - 1]);
-    const auto in = isEnd ? std::optional<float> (getValue (point, curves::pointX)) : readLevel (parts[0]);
+    auto out = readLevel (parts[parts.size() - 1], curves::pointY);
+
+    // -60 dB or under, typed where the point at the bottom already plays as -60 dB (the curve's start, a line rising from it):
+    // as it is, so that what nobody could hear makes no change.
+    if (const auto now = getValue (point, curves::pointY);
+        juce::exactlyEqual (*out, curves::justOverBottom) && now <= curves::justOverBottom && ! isOutSilent (point))
+        out = now;
+    const auto in = isEnd ? std::optional<float> (getValue (point, curves::pointX)) : readLevel (parts[0], curves::pointX);
     refusal = {};
 
     const auto earliest = point > 0 ? getValue (point - 1, curves::pointX) : 0.0f;
@@ -368,8 +359,8 @@ void DynamicsCurve::typeValues (int point)
     };
 
     parent->addAndMakeVisible (*valuesField);
-    const auto outText = formatLevel (getValue (point, curves::pointY), curves::pointY);
-    valuesField->show (isEnd ? outText : formatLevel (getValue (point, curves::pointX), curves::pointX) + ", " + outText);
+    const auto outText = isOutSilent (point) ? juce::String ("silence") : formatLevel (getValue (point, curves::pointY));
+    valuesField->show (isEnd ? outText : formatLevel (getValue (point, curves::pointX)) + ", " + outText);
 }
 
 juce::TextEditor* DynamicsCurve::getValuesField() const
@@ -565,8 +556,9 @@ juce::String DynamicsCurve::describeGesture (Target target) const
         return "The line before point " + juce::String (i + 1)
                + ": drag up or down to bend it (Ctrl in fine steps), or right-click it to straighten it";
 
-    const auto levels = describeLevel (getValue (i, curves::pointX), curves::pointX) + " in, "
-                        + describeLevel (getValue (i, curves::pointY), curves::pointY) + " out";
+    const auto level = [] (float place) { return graph::formatDecibels (curves::decibelsForAxis (place)); };
+    const auto levels = level (getValue (i, curves::pointX)) + " in, "
+                        + (isOutSilent (i) ? juce::String ("silence") : level (getValue (i, curves::pointY))) + " out";
 
     if (i == 0 || i == getCount() - 1)
         return "The curve's " + juce::String (i == 0 ? "start" : "end") + " (" + levels
@@ -612,6 +604,12 @@ int DynamicsCurve::getCount() const
 float DynamicsCurve::getValue (int point, curves::PointField field) const
 {
     return values[(size_t) (first + curves::getPointParameter (point, field))];
+}
+
+bool DynamicsCurve::isOutSilent (int point) const
+{
+    const auto curve = std::span (values).subspan ((size_t) first, curves::parameterCount);
+    return getValue (point, curves::pointY) <= 0.0f && curves::getPlayedAt (curve, getValue (point, curves::pointX)) <= 0.0f;
 }
 
 int DynamicsCurve::getParameter (int point, curves::PointField field) const

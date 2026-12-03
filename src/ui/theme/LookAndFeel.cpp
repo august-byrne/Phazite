@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LookAndFeel.h"
+#include "Icons.h"
 #include "Popups.h"
+
+#include <algorithm>
 
 namespace phazite::ui
 {
@@ -72,6 +75,9 @@ namespace
         layout.createLayoutWithBalancedLineLengths (string, (float) Popup::tooltipMaximumWidth);
         return layout;
     }
+
+    // A juce::TabbedButtonBar's tabs: pills inset from their ends, in body text.
+    constexpr TabLook barTab { .pillHeight = TabTint::pillHeight, .pillInset = TabTint::pillInset, .textSize = TextSize::body };
 } // namespace
 
 LookAndFeel::LookAndFeel()
@@ -748,12 +754,15 @@ void LookAndFeel::drawTabButton (juce::TabBarButton& button, juce::Graphics& g, 
         return;
     }
 
-    const auto& p = palette;
-    const auto front = button.isFrontTab();
-    const auto area = button.getActiveArea().toFloat();
-    const auto pill =
-        area.reduced (TabTint::pillInset, 0.0f)
-            .withSizeKeepingCentre (area.getWidth() - 2.0f * TabTint::pillInset, juce::jmin (TabTint::pillHeight, area.getHeight()));
+    paintTab (g, button, button.getActiveArea().toFloat(), button.isFrontTab(), isMouseOver, isMouseDown, barTab);
+}
+
+void paintTab (juce::Graphics& g, juce::Button& tab, juce::Rectangle<float> area, bool front, bool isMouseOver, bool isMouseDown,
+               const TabLook& look)
+{
+    const auto& p = getPalette (tab);
+    const auto pill = area.reduced (look.pillInset, 0.0f)
+                          .withSizeKeepingCentre (area.getWidth() - 2.0f * look.pillInset, std::min (look.pillHeight, area.getHeight()));
 
     if (front || isMouseOver || isMouseDown)
     {
@@ -761,15 +770,24 @@ void LookAndFeel::drawTabButton (juce::TabBarButton& button, juce::Graphics& g, 
         g.fillRoundedRectangle (pill, cornerRadius);
     }
 
-    if (button.hasKeyboardFocus (false))
+    if (tab.hasKeyboardFocus (false))
     {
         g.setColour (p.focus);
         g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
     }
 
-    g.setColour (front ? p.textBright : isMouseOver ? p.text : p.textMuted);
-    g.setFont (getTabButtonFont (button, pill.getHeight()));
-    g.drawText (button.getButtonText().trim(), pill, juce::Justification::centred, false);
+    const auto ink = front ? p.textBright : isMouseOver ? p.text : p.textMuted;
+    auto nameArea = pill;
+
+    if (look.icon != nullptr)
+    {
+        nameArea = pill.reduced (look.iconTextInset, 0.0f);
+        look.icon->draw (g, nameArea.removeFromRight (look.iconSize).withSizeKeepingCentre (look.iconSize, look.iconSize), ink);
+    }
+
+    g.setColour (ink);
+    g.setFont (look.getFont());
+    g.drawText (tab.getButtonText().trim(), nameArea, juce::Justification::centred, look.ellipsis);
 }
 
 void LookAndFeel::drawViewTab (juce::TabBarButton& button, juce::Graphics& g, bool isMouseOver, bool isMouseDown)
@@ -831,7 +849,7 @@ bool isTabInUse (const juce::TabBarButton& button)
 
 juce::Font LookAndFeel::getTabButtonFont (juce::TabBarButton&, float)
 {
-    return juce::FontOptions (TextSize::body);
+    return barTab.getFont();
 }
 
 //==============================================================================

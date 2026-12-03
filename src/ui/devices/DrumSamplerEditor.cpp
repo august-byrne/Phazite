@@ -675,9 +675,9 @@ public:
         graph::paintReadout (g, p, area, drag.getReadout(), juce::Justification::topRight);
     }
 
-    // The handles a press takes, by their places in handleFields: the nearest, wherever the press is; of two in one place, the
-    // later (the hold's over the attack's). None without a sound. The pointer says the handle a press takes moves sideways,
-    // that handle lights up, and the hint bar says what it does.
+    // The handles a press takes, by their places in handleFields: the nearest, wherever the press is, as the pad's sound is one
+    // control of a few handles across it; of two in one place, the later (the hold's over the attack's). None without a sound.
+    // The pointer says the handle a press takes moves sideways, that handle lights up, and the hint bar says what it does.
     std::vector<graph::Handle> makeHandles()
     {
         std::vector<graph::Handle> shown;

@@ -257,7 +257,7 @@ TEST_CASE ("A press at a graph's handle's edge changes nothing, and a drag moves
         auto& graph = editor.getBandsGraph();
         const auto low = valueOf (song, device, "lowFrequency");
         const auto x = editor.getBandsX (low);
-        const auto edge = juce::Point<float> (x + 6.0f, (float) graph.getHeight() / 2.0f).roundToInt();
+        const auto edge = juce::Point<float> (x + 4.0f, (float) graph.getHeight() / 2.0f).roundToInt();
 
         // A press and the smallest of moves: nothing more than the move.
         pressAndLetGo (song, graph, edge);
@@ -272,7 +272,7 @@ TEST_CASE ("A press at a graph's handle's edge changes nothing, and a drag moves
         TestWindow window (editor, editor.getWidth(), editor.getHeight());
         auto& graph = editor.getGraph();
         const auto predelay = valueOf (song, device, "predelay");
-        const auto edge = (editor.getPredelayHandle() + juce::Point<float> (7.0f, 0.0f)).roundToInt();
+        const auto edge = (editor.getPredelayHandle() + juce::Point<float> (5.0f, 0.0f)).roundToInt();
 
         pressAndLetGo (song, graph, edge);
         CHECK (valueOf (song, device, "predelay") == doctest::Approx (predelay));
@@ -2273,4 +2273,96 @@ TEST_CASE ("A graph's drag after Escape with the pointer off the graph lights no
     mouse.dragTo ({ 120, 50 });
     CHECK_FALSE (window.takeRepaintedArea().isEmpty());
     mouse.release();
+}
+
+TEST_CASE ("A graph's handles are taken alike: a point within the grab distance, a line within half of it; a value typed opens on "
+           "the handle it sets")
+{
+    using phazite::ui::GraphTint::grabDistance;
+    TestSong song;
+
+    SUBCASE ("The reverb's damping corner, a point, and its pre-delay, a line")
+    {
+        const auto device = song.addEffect (song.firstTrack, phazite::devices::Reverb::typeID);
+        phazite::ui::ReverbEditor editor (phazite::getDeviceHandle (song.context, device));
+        TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        auto& graph = editor.getGraph();
+        auto* drag = phazite::ui::graph::HandleDrag::findOf (graph);
+        REQUIRE (drag != nullptr);
+
+        // 11 pixels from the corner takes it (it took nothing nearer than 10 of its own); a value typed for it opens on it.
+        const auto damping = editor.getDampingHandle();
+        const auto beside = damping + juce::Point<float> (0.0f, grabDistance - 1.0f);
+        const auto* found = drag->findAt (beside);
+        REQUIRE (found != nullptr);
+        CHECK (found->id == phazite::devices::Reverb::damping);
+        CHECK (drag->getHandleAt (beside)->at == damping);
+
+        // 8 pixels from the pre-delay's line doesn't take it (its own reach took it); within half the grab distance, a value
+        // typed for it opens on its line, not at the pointer.
+        const auto predelay = editor.getPredelayHandle();
+        const auto* away = drag->findAt (predelay + juce::Point<float> (8.0f, 0.0f));
+        CHECK ((away == nullptr || away->id != phazite::devices::Reverb::predelay));
+        const auto withinReach = predelay + juce::Point<float> (grabDistance / 2.0f - 1.0f, 0.0f);
+        found = drag->findAt (withinReach);
+        REQUIRE (found != nullptr);
+        CHECK (found->id == phazite::devices::Reverb::predelay);
+        CHECK (drag->getHandleAt (withinReach)->at.x == doctest::Approx (predelay.x));
+
+        // With the mouse: a press 8 pixels right of the line and a drag leaves the pre-delay as it was.
+        const auto before = valueOf (song, device, "predelay");
+        dragBy (graph, (predelay + juce::Point<float> (8.0f, 0.0f)).roundToInt(), { 20, 0 });
+        CHECK (valueOf (song, device, "predelay") == doctest::Approx (before));
+    }
+
+    SUBCASE ("The multiband's crossover, a line")
+    {
+        const auto device = song.addEffect (song.firstTrack, phazite::devices::Multiband::typeID);
+        phazite::ui::MultibandEditor editor (phazite::getDeviceHandle (song.context, device));
+        TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        auto& graph = editor.getBandsGraph();
+        const auto low = valueOf (song, device, "lowFrequency");
+        const auto x = editor.getBandsX (low);
+        const auto middle = (float) graph.getHeight() / 2.0f;
+
+        // 9 pixels from it, a drag sideways moves it no longer (a band's level is taken there, which moves up and down).
+        dragBy (graph, juce::Point<float> (x + 9.0f, middle).roundToInt(), { -40, 0 });
+        CHECK (valueOf (song, device, "lowFrequency") == doctest::Approx (low));
+
+        // A value typed for it opens on its line, at the pointer's height.
+        auto* drag = phazite::ui::graph::HandleDrag::findOf (graph);
+        REQUIRE (drag != nullptr);
+        const auto withinReach = juce::Point<float> (x + 3.0f, middle - 10.0f);
+        REQUIRE (drag->getHandleAt (withinReach).has_value());
+        CHECK (drag->getHandleAt (withinReach)->at.x == doctest::Approx (x));
+        CHECK (drag->getHandleAt (withinReach)->at.y == doctest::Approx (withinReach.y));
+    }
+
+    SUBCASE ("The delay's and Age's bands' ends, taken anywhere in the band: a value typed opens on the end, not the pointer")
+    {
+        for (const auto* typeID : { phazite::devices::Delay::typeID, phazite::devices::Age::typeID })
+        {
+            CAPTURE (typeID);
+            const auto device = song.addEffect (song.firstTrack, typeID);
+            const auto isDelay = juce::String (typeID) == phazite::devices::Delay::typeID;
+            const auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, device));
+            TestWindow window (*editor, editor->getWidth(), editor->getHeight());
+            auto* delay = dynamic_cast<phazite::ui::DelayEditor*> (editor.get());
+            auto* age = dynamic_cast<phazite::ui::AgeEditor*> (editor.get());
+            REQUIRE ((isDelay ? delay != nullptr : age != nullptr));
+            auto& graph = isDelay ? delay->getEchoes() : age->getRecord();
+            const auto band = (isDelay ? delay->getBandArea() : age->getBandArea()).toFloat();
+            const phazite::ui::graph::FrequencyAxis frequencies { band };
+            const auto highX = frequencies.xFor (valueOf (song, device, "highCut"));
+            auto* drag = phazite::ui::graph::HandleDrag::findOf (graph);
+            REQUIRE (drag != nullptr);
+
+            const auto inBand = juce::Point<float> (highX - 20.0f, band.getCentreY());
+            const auto handle = drag->getHandleAt (inBand);
+            REQUIRE (handle.has_value());
+            CHECK (handle->id == (isDelay ? (int) phazite::devices::Delay::highCut : (int) phazite::devices::Age::highCut));
+            CHECK (handle->at.x == doctest::Approx (highX));
+            CHECK (handle->at.y == doctest::Approx (inBand.y));
+        }
+    }
 }

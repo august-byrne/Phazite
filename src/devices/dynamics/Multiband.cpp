@@ -199,6 +199,7 @@ namespace
 const DeviceInfo Multiband::info { .typeID = typeID,
                                    .name = "Multiband",
                                    .kind = DeviceKind::effect,
+                                   .family = DeviceFamily::dynamics,
                                    .parameters = parameters,
                                    .hasSidechain = true };
 

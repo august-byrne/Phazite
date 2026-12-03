@@ -480,7 +480,7 @@ private:
 
     // A dot: its frequency and gain, the wheel its Q, a double-click putting back all three (the band stays on), and its
     // menu's shapes and placements after their sections. A dynamic band's handle: its Dynamic, its menu showing its Threshold
-    // too. The nearest within reach of each, the dots' reach a little more than their own; of two as near, the later band, and
+    // too. The nearest within the graphs' grab distance of its centre; of two as near, the later band, and
     // a dot over a handle (a small Dynamic's handle sits within its dot's reach). Over a dot, the pointer shows it can be
     // grabbed, and the dot lights up; over a dynamic band's handle, that it moves up and down, and the handle lights up.
     std::vector<graph::Handle> makeHandles()
@@ -503,7 +503,7 @@ private:
                                  .parameters = getDotParameters (band),
                                  .wheel = &qs[(size_t) band],
                                  .at = getDot (band),
-                                 .reach = GraphTint::dotRadius * 1.5f,
+                                 .reach = GraphTint::grabDistance,
                                  .cursor = juce::MouseCursor::DraggingHandCursor,
                                  .alsoReverted = { &gains[(size_t) band], &qs[(size_t) band] },
                                  .addItems = [this, band] (juce::PopupMenu& menu) { addBandItems (menu, band); } });

@@ -322,6 +322,7 @@ int Compressor::getDriveLatency()
 const DeviceInfo Compressor::info { .typeID = typeID,
                                     .name = "Compressor",
                                     .kind = DeviceKind::effect,
+                                    .family = DeviceFamily::dynamics,
                                     .parameters = parameters,
                                     .hasSidechain = true,
                                     .traits = { .delaysDry = true } }; // its copy for the mix as late, turned as its drive turns it

@@ -41,6 +41,7 @@ struct TestGain final : devices::Processor
     static constexpr devices::DeviceInfo info { .typeID = typeID,
                                                 .name = "Test Gain",
                                                 .kind = devices::DeviceKind::effect,
+                                                .family = devices::DeviceFamily::instrument,
                                                 .parameters = testGainParameters };
 
     void prepare (double, int) override { prepared = true; }
@@ -81,6 +82,7 @@ struct TestKeyedGain final : devices::Processor
     static constexpr devices::DeviceInfo info { .typeID = typeID,
                                                 .name = "Test Keyed Gain",
                                                 .kind = devices::DeviceKind::effect,
+                                                .family = devices::DeviceFamily::instrument,
                                                 .parameters = testGainParameters,
                                                 .hasSidechain = true };
 
@@ -113,6 +115,7 @@ struct TestTone final : devices::Processor
     static constexpr devices::DeviceInfo info { .typeID = typeID,
                                                 .name = "Test Tone",
                                                 .kind = devices::DeviceKind::instrument,
+                                                .family = devices::DeviceFamily::instrument,
                                                 .parameters = testToneParameters };
 
     void prepare (double, int) override {}
@@ -166,6 +169,7 @@ struct TestFrequency final : devices::Processor
     static constexpr devices::DeviceInfo info { .typeID = typeID,
                                                 .name = "Test Frequency",
                                                 .kind = devices::DeviceKind::instrument,
+                                                .family = devices::DeviceFamily::instrument,
                                                 .parameters = testFrequencyParameters };
 
     void prepare (double, int) override {}
@@ -195,6 +199,7 @@ struct TestDelay final : devices::Processor
     static constexpr devices::DeviceInfo info { .typeID = typeID,
                                                 .name = "Test Delay",
                                                 .kind = devices::DeviceKind::effect,
+                                                .family = devices::DeviceFamily::instrument,
                                                 .parameters = testDelayParameters };
 
     void prepare (double, int) override
@@ -240,6 +245,7 @@ struct TestLatency final : devices::Processor
     static constexpr devices::DeviceInfo info { .typeID = typeID,
                                                 .name = "Test Latency",
                                                 .kind = devices::DeviceKind::effect,
+                                                .family = devices::DeviceFamily::instrument,
                                                 .parameters = testLatencyParameters };
 
     void takeValuesBeforePrepare (std::span<const float> values) override { latency = values.empty() ? 0 : (int) values[0]; }
@@ -286,7 +292,10 @@ struct TestLatency final : devices::Processor
 struct TestPlace final : devices::Processor
 {
     static constexpr const char* typeID = "phaziteTestPlace";
-    static constexpr devices::DeviceInfo info { .typeID = typeID, .name = "Test Place", .kind = devices::DeviceKind::effect };
+    static constexpr devices::DeviceInfo info { .typeID = typeID,
+                                                .name = "Test Place",
+                                                .kind = devices::DeviceKind::effect,
+                                                .family = devices::DeviceFamily::instrument };
 
     void prepare (double, int) override {}
     void reset() override {}
@@ -308,6 +317,7 @@ struct TestSidechain final : devices::Processor
     static constexpr devices::DeviceInfo info { .typeID = typeID,
                                                 .name = "Test Sidechain",
                                                 .kind = devices::DeviceKind::effect,
+                                                .family = devices::DeviceFamily::instrument,
                                                 .hasSidechain = true };
 
     void prepare (double, int) override {}
@@ -331,7 +341,10 @@ struct TestBusy final : devices::Processor
 {
     static constexpr const char* typeID = "phaziteTestBusy";
     static constexpr double share = 0.2;
-    static constexpr devices::DeviceInfo info { .typeID = typeID, .name = "Test Busy", .kind = devices::DeviceKind::effect };
+    static constexpr devices::DeviceInfo info { .typeID = typeID,
+                                                .name = "Test Busy",
+                                                .kind = devices::DeviceKind::effect,
+                                                .family = devices::DeviceFamily::instrument };
 
     void prepare (double rate, int) override { sampleRate = rate; }
     void reset() override {}

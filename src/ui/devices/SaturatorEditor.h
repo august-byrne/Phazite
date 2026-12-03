@@ -25,6 +25,10 @@ public:
     juce::Component& getCurve() const noexcept;
     juce::Button& getShapeButton (int shape) const;
 
+    // Where a shape's button draws its name, in the button's coordinates: never narrower than the name, at any width the
+    // editor is given down to its least.
+    juce::Rectangle<float> getShapeNameArea (int shape) const;
+
     // How far the sound reaches into the curve now: its loudest coming in, after the drive (1 is the curve's knee).
     float getShownReach() const;
 

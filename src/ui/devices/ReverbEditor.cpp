@@ -19,7 +19,6 @@ namespace
 
     constexpr double lowestPitch = 50.0, highestPitch = 16000.0; // the map's frequencies, bottom to top
     constexpr int rows = 40;                                     // bands of pitch drawn
-    constexpr float grabDistance = 10.0f;                        // pixels from a handle that a press takes it
     constexpr int historyTicks = 6 * DisplayTicker::ticksPerSecond;
 
     const juce::String about ("How the tail fades: time across, pitch up, each pitch lit until it has faded. Drag the wedge's end, or "
@@ -320,23 +319,23 @@ public:
         return text;
     }
 
-    // The handles a press takes, by their parameters: within reach of the decay's end, the damping's corner, the pre-delay's
-    // gap, the low cut's floor and the high cut's ceiling, the first of them; anywhere else in the tail, its length. The pointer
-    // says which way each moves, and the hint bar what it does.
+    // The handles a press takes, by their parameters: within reach of the decay's end, the damping's corner (the graphs' grab
+    // distance), the pre-delay's gap, the low cut's floor and the high cut's ceiling (half of it, as every graph's lines), the first
+    // of them; anywhere else in the tail, its length. The pointer says which way each moves, and the hint bar what it does; a
+    // value typed opens on the handle it sets (in the tail, at the pointer).
     std::vector<graph::Handle> makeHandles()
     {
         using Shape = graph::Handle::Shape;
         constexpr auto sideways = juce::MouseCursor::LeftRightResizeCursor, upAndDown = juce::MouseCursor::UpDownResizeCursor;
-        const auto reach = graph::justBefore (grabDistance); // nearer than it
-        const auto handleOf = [this, reach] (int parameter, Shape shape, juce::Point<float> at, int rank, auto shownCursor)
+        const auto handleOf = [this] (int parameter, Shape shape, juce::Point<float> at, int rank, auto shownCursor)
         {
             return graph::Handle { .id = parameter,
                                    .parameters = { &parameters[(size_t) parameter] },
                                    .shape = shape,
                                    .at = at,
-                                   .reach = reach,
+                                   .reach = shape == Shape::point ? GraphTint::grabDistance : GraphTint::grabDistance * 0.5f,
                                    .rank = rank,
-                                   .fieldAtPointer = true,
+                                   .fieldAtPointer = shape == Shape::area,
                                    .cursor = shownCursor,
                                    .about = [parameter] { return describe (parameter); } };
         };

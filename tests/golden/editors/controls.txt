@@ -48,7 +48,7 @@ column 5
     Mode | voiceMode | list
     Glide | glide | knob
     Glide Mode | glideMode | list
-    Phase | phase | list | help here
+    Phase | phase | list | help
     Bend | bendRange | knob
     Velocity | velocity | knob
     Quality | quality | list

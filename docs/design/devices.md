@@ -179,8 +179,9 @@ At the default window size (1280 by 800), every built-in device shows whole in t
 ### What the editors share
 
 - **A picture of what the device does,** drawn as the sound plays, in the device's colour, which its knobs' arcs take
-  too. The colour is by kind (`DeviceFamily` in `src/ui/theme/DesignTokens.h`): dynamics; tone (the EQ and the
-  Filter); drive (the Saturator and Age); space (the Delay and the Reverb); motion (Motion); Stereo's; the Vocoder's. Instruments take the accent.
+  too. The colour is by kind: each device's description says its family (`devices::DeviceFamily`,
+  `src/devices/core/DeviceInfo.h`), whose colours are design tokens (`src/ui/theme/DesignTokens.h`): dynamics; tone
+  (the EQ and the Filter); drive (the Saturator and Age); space (the Delay and the Reverb); motion (Motion); Stereo's; the Vocoder's. Instruments take the accent.
 - **Pictures are controls.** A handle on a picture is a second grip on a parameter that also has a knob, so that
   everything also works from the keyboard and for screen readers. A drag is one undo step. Every picture takes a
   handle the same way (`graph::HandleDrag`, `src/ui/devices/DeviceGraph.h`), as Ableton Live's and FabFilter's do: a
@@ -201,9 +202,12 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   1. **A drag** on a handle moves its parameters, as one undo step, which Escape takes back. A picture with one handle
      (the Filter's dot, Motion's, the instruments' filter pictures, the Saturator's curve, Stereo's fan, the Vocoder's
      bands, an LFO's wave) is dragged from anywhere on it, relative to where the handle is: a press beside the dot
-     doesn't move it there. A picture with several takes the handle under the pointer, or the nearest within reach;
-     empty space does nothing unless the picture adds something there (the dynamics curve's right-click, the Sampler's
-     slice strip).
+     doesn't move it there; so is a picture whose handles are one control (a band's two ends, a drum pad's sound), by
+     the nearest. A picture with several takes the handle under the pointer, or the nearest within reach (a dot or a
+     point within 12 pixels of its centre, a line within 6: `GraphTint::grabDistance`); of two as near, the one drawn on
+     top (the later), and where two ends of one band meet, the end that can still move, so that they never lock. Empty
+     space does nothing unless the picture adds something there (the dynamics curve's right-click, the Sampler's slice
+     strip).
   2. **Shift** while dragging moves it a fifth as far, the knobs' own factor (`fineDragFactor`), on every handle, pressed
      or let go in the middle of a drag without a jump. The dynamics curve keeps its own: Shift keeps a point's level,
      Ctrl its place across, and Ctrl is a line handle's fine drag (its tooltip says so).

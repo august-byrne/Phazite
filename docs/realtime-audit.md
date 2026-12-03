@@ -65,7 +65,7 @@ Every scenario plays as the app plays: its song opened as a project, the tests' 
 | Edited while it plays: a filter's cutoff turned by the MIDI controller linked to it, its burst kept and undone, turned again (2026-11-20) | 0 | 0 |
 | Phazite's multiband, its low band and master keyed by another track through the sidechain, its key cut, Listen on (2026-11-10) | 0 | 0 |
 | Phazite's vocoder at 40 bands, its carrier another track through the sidechain | 0 | 0 |
-| Phazite's limiter on the master, pushed 12 dB, with its meters read | 0 | 0 |
+| Phazite's limiter on the master, pushed 12 dB, with its meters and its trail read | 0 | 0 |
 | Phazite's reverb on a return, with an 8-second decay | 0 | 0 |
 | Phazite's reverb as a plate on a return, large and fully diffused, with an 8-second decay (2026-11-10) | 0 | 0 |
 | Phazite's reverb on a return as a large hall, its mode moved by a lane through the room, the plate and the hall (2026-11-18) | 0 | 0 |

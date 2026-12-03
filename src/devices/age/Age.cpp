@@ -235,6 +235,7 @@ namespace
 const DeviceInfo Age::info { .typeID = typeID,
                              .name = "Age",
                              .kind = DeviceKind::effect,
+                             .family = DeviceFamily::drive,
                              .parameters = parameters,
                              .traits = { .delaysDry = true } }; // its copy for the mix takes the sound's linear way
 

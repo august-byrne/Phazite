@@ -18,9 +18,9 @@ class LimiterDisplay : public juce::Component
 public:
     explicit LimiterDisplay (ParameterHandle ceiling);
 
-    // A tick's readings, in decibels (the reduction 0 or more), taken at a moment with where the song was then
-    // (LevelHistoryView::push()).
-    void show (double milliseconds, const LevelHistoryView::SongTime&, float input, float reduction, float output);
+    // A tick's meters, in decibels (the reduction 0 or more): the loudest since the last. Its editor pushes the history's
+    // readings, from the limiter's trail (TrailReader).
+    void show (float input, float reduction, float output);
 
     // Afresh, its history empty and its meters at rest (its editor shown again).
     void clear()
@@ -57,13 +57,14 @@ public:
 
     LimiterDisplay& getDisplay() const noexcept { return *display; }
 
-    // Takes the limiter's meters into the display; the ticker does it.
+    // Takes the limiter's meters into the display, and its trail into the history; the ticker does it.
     void refresh();
 
 private:
     LimiterDisplay* display = nullptr;
+    TrailReader trailReader;
 
     void tick() override { refresh(); }
-    void shownAgain() override; // its meters drained, its history empty
+    void shownAgain() override; // its meters and its trail drained, its history empty
 };
 } // namespace phazite::ui

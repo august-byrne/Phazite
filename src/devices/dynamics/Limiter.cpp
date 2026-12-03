@@ -31,11 +31,16 @@ namespace
     constexpr double gainSeconds = 0.02; // how long a change of the gain takes, about
 } // namespace
 
-const DeviceInfo Limiter::info { .typeID = typeID, .name = "Limiter", .kind = DeviceKind::effect, .parameters = parameters };
+const DeviceInfo Limiter::info { .typeID = typeID,
+                                 .name = "Limiter",
+                                 .kind = DeviceKind::effect,
+                                 .family = DeviceFamily::dynamics,
+                                 .parameters = parameters };
 
 void Limiter::prepare (double newSampleRate, int)
 {
     sampleRate = newSampleRate;
+    trail.prepare (sampleRate);
     lookahead = std::max (1, (int) std::lround (lookaheadSeconds * sampleRate));
 
     // The gain for a sample is known once the samples up to lookahead - 1 after it have come in, and the ones after it
@@ -125,11 +130,12 @@ Played Limiter::process (const ProcessContext& block)
     appliedGain.aim (targetGain);
 
     auto loudestIn = 0.0f, loudestOut = 0.0f, least = 1.0f;
+    const auto trailing = trail.wantsReadings(); // while a display listens
 
     for (int i = 0; i < block.numSamples; ++i)
     {
         appliedGain.step (targetGain, gainSmoothing);
-        auto sample = 0.0f, between = 0.0f;
+        auto sample = 0.0f, between = 0.0f, sampleIn = 0.0f, sampleOut = 0.0f;
 
         for (int channel = 0; channel < numChannels; ++channel)
         {
@@ -137,6 +143,7 @@ Played Limiter::process (const ProcessContext& block)
             const auto in = block.channels[channel][i] * appliedGain.value;
             delays[(size_t) channel].push (in);
             loudestIn = std::max (loudestIn, std::abs (in));
+            sampleIn = std::max (sampleIn, std::abs (in));
 
             // The points between the sample whose gain is worked out now and the next, and that sample.
             between = std::max (between, truePeak.push (in));
@@ -157,7 +164,13 @@ Played Limiter::process (const ProcessContext& block)
             const auto out = std::clamp (delays[(size_t) channel].read (latency) * smoothed, -ceilingGain, ceilingGain);
             block.channels[channel][i] = out;
             loudestOut = std::max (loudestOut, std::abs (out));
+            sampleOut = std::max (sampleOut, std::abs (out));
         }
+
+        // The trail's: what came in now, what went out now (what came in its latency ago, about 2 ms, which the gain turned
+        // down this far), and the peak heard.
+        if (trailing)
+            trail.add (sampleIn, sampleOut, -dsp::gainToDecibels (smoothed), 0.0f, peak);
     }
 
     inputMeter.raise (dsp::gainToDecibels (loudestIn));

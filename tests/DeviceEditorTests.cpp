@@ -37,8 +37,10 @@
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceGraph.h"
 #include "ui/devices/DeviceLayout.h"
+#include "ui/devices/DeviceTint.h"
 #include "ui/devices/ParameterControls.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 
 #include <typeinfo>
 
@@ -309,6 +311,113 @@ TEST_CASE ("Every one of Phazite's devices has an editor of its own, given the p
         const juce::Component& parameters = *fallback;
         CHECK (typeid (own) != typeid (parameters));
         CHECK (typeid (ownInProject) == typeid (own));
+    }
+}
+
+TEST_CASE ("Every one of Phazite's devices says its family, which colours its editor: an instrument the accent, an effect its own")
+{
+    // A new effect that said no family would be taken for an instrument, and get the accent, with nothing else failing.
+    using phazite::ui::DeviceFamily;
+
+    for (const auto* info : phazite::getOwnDevices())
+    {
+        CAPTURE (std::string (info->name));
+        const auto isInstrument = info->kind == phazite::devices::DeviceKind::instrument;
+        CHECK (isInstrument == (info->family == DeviceFamily::instrument));
+
+        SongWithDevice song (std::string (info->typeID).c_str());
+        const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song.song, song.id));
+        REQUIRE (editor != nullptr);
+        const auto colour = phazite::ui::getFamilyColour (info->family, phazite::ui::ThemeName::dark);
+        CHECK (colour.has_value() != isInstrument);
+        CHECK (phazite::ui::getDeviceTint (*editor) == colour.value_or (phazite::ui::getPalette (*editor).accent));
+    }
+}
+
+TEST_CASE ("An editor's tabs, its modes' and its pages', are pills: filled in front, washed under the pointer and pressed, ringed "
+           "with the keyboard focus")
+{
+    using phazite::ui::TabTint::pagePillHeight;
+    using phazite::ui::TabTint::pillHeight;
+    const auto p = phazite::ui::getPalette (phazite::ui::ThemeName::dark);
+
+    // A tab painted alone over the surface, in a state.
+    const auto paintTab = [&p] (juce::Button& tab)
+    {
+        juce::Image image (juce::Image::ARGB, tab.getWidth(), tab.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        tab.paintEntireComponent (g, false);
+        return image;
+    };
+
+    const auto checkTab = [&] (juce::Button& tab, float pill)
+    {
+        CAPTURE (tab.getButtonText());
+        REQUIRE (tab.getHeight() >= juce::roundToInt (pill));
+        const auto middle = tab.getHeight() / 2;
+        const auto above = middle - juce::roundToInt (pill / 2.0f) - 1; // over the pill, where the tab is taller
+        const auto x = 2;                                               // inside the pill's end, away from the name
+
+        const auto at = [&] (bool front, juce::Button::ButtonState state)
+        {
+            tab.setToggleState (front, juce::dontSendNotification);
+            tab.setState (state);
+            return paintTab (tab);
+        };
+
+        const auto rest = at (false, juce::Button::buttonNormal);
+        const auto inFront = at (true, juce::Button::buttonNormal);
+        const auto over = at (false, juce::Button::buttonOver);
+        const auto down = at (false, juce::Button::buttonDown);
+
+        CHECK (rest.getPixelAt (x, middle) == p.surface);
+        CHECK (inFront.getPixelAt (x, middle) != p.surface);
+        CHECK (over.getPixelAt (x, middle) != p.surface);
+        CHECK (over.getPixelAt (x, middle) != inFront.getPixelAt (x, middle)); // the hover's wash, not the front's fill
+        CHECK (down.getPixelAt (x, middle) == over.getPixelAt (x, middle));
+
+        if (above >= 0)
+        {
+            CHECK (inFront.getPixelAt (x, above) == p.surface);
+            CHECK (over.getPixelAt (x, above) == p.surface);
+        }
+
+        // The keyboard focus rings the pill: its end's edge differs from the same tab without it.
+        tab.setState (juce::Button::buttonNormal);
+        tab.setToggleState (false, juce::dontSendNotification);
+        tab.grabKeyboardFocus();
+        REQUIRE (tab.hasKeyboardFocus (false));
+        const auto focused = paintTab (tab);
+        CHECK (focused.getPixelAt (0, middle) != rest.getPixelAt (0, middle));
+        CHECK (focused.getPixelAt (x + 2, middle) == rest.getPixelAt (x + 2, middle)); // a ring, not a fill
+        tab.giveAwayKeyboardFocus();
+    };
+
+    SUBCASE ("The compressor's modes")
+    {
+        SongWithDevice song (phazite::devices::Compressor::typeID);
+        const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song.song, song.id));
+        auto& base = dynamic_cast<phazite::ui::DeviceEditorBase&> (*editor);
+        phazite::test::TestWindow window (*editor, 552, 268);
+        REQUIRE (base.getModeTabs() != nullptr);
+
+        for (int mode = 0; mode < 3; ++mode)
+            checkTab (base.getModeTabs()->getTab (mode), pillHeight);
+    }
+
+    SUBCASE ("The synth's pages, in a dock a third as wide")
+    {
+        SongWithDevice song ("phaziteSynth");
+        const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song.song, song.id));
+        auto& base = dynamic_cast<phazite::ui::DeviceEditorBase&> (*editor);
+        phazite::test::TestWindow window (*editor, 552 / 3, 268);
+        auto& layout = base.getLayout();
+        REQUIRE (layout.usesPages());
+        REQUIRE (layout.getNumPagesInBar() > 0);
+        checkTab (*layout.getPageTab (0), pagePillHeight);
+        REQUIRE (layout.getMoreTab() != nullptr);
+        checkTab (*layout.getMoreTab(), pagePillHeight);
     }
 }
 

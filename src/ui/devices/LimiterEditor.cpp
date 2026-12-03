@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LimiterEditor.h"
+#include "devices/dsp/Math.h"
 #include "devices/dynamics/Limiter.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -10,6 +11,7 @@ namespace
     using devices::Limiter;
 
     constexpr float historyLowest = -48.0f, historyReduction = 24.0f;
+    constexpr float silence = -120.0f; // decibels, as devices::dsp::gainToDecibels() gives it
 
     const auto labelHeight = juce::roundToInt (TextSize::small) + Space::xs;
 } // namespace
@@ -35,7 +37,7 @@ LimiterDisplay::LimiterDisplay (ParameterHandle c)
     }
 }
 
-void LimiterDisplay::show (double milliseconds, const LevelHistoryView::SongTime& song, float input, float reduction, float output)
+void LimiterDisplay::show (float input, float reduction, float output)
 {
     inputMeter.update (input);
     reductionMeter.update (reduction);
@@ -44,7 +46,6 @@ void LimiterDisplay::show (double milliseconds, const LevelHistoryView::SongTime
     const auto mark = ceiling.isValid() ? std::optional<float> (ceiling.getValue()) : std::nullopt;
     inputMeter.setMark (mark);
     outputMeter.setMark (mark);
-    history.push (milliseconds, song, input, output, reduction);
 }
 
 int LimiterDisplay::getMetersWidth()
@@ -77,8 +78,9 @@ LimiterEditor::LimiterEditor (const DeviceHandle& handle)
     auto& shown = keep (std::make_unique<LimiterDisplay> (getParameterOf (device, Limiter::ceiling)));
     display = &shown;
 
-    // The meters' first readings would show what played before the editor opened.
+    // The meters' first readings would show what played before the editor opened; the trail is listened to from now on.
     shownAgain();
+    refresh();
 
     const auto gain = makeControlsPart ("Gain", { Limiter::gain }, 1, ParameterControls::Size::large);
     const auto limit = makeControlsPart ("Limit", { Limiter::release, Limiter::ceiling }, 2);
@@ -92,7 +94,11 @@ LimiterEditor::LimiterEditor (const DeviceHandle& handle)
     setParts ({ { historyPart }, { gain, limit } });
 }
 
-LimiterEditor::~LimiterEditor() = default;
+LimiterEditor::~LimiterEditor()
+{
+    if (auto* limiter = device.getProcessor<Limiter>())
+        limiter->getTrail().setListening (false);
+}
 
 void LimiterEditor::shownAgain()
 {
@@ -102,6 +108,7 @@ void LimiterEditor::shownAgain()
         limiter->getInputMeter().take();
         limiter->getReductionMeter().take();
         limiter->getOutputMeter().take();
+        limiter->getTrail().drain();
     }
 
     display->clear();
@@ -109,8 +116,17 @@ void LimiterEditor::shownAgain()
 
 void LimiterEditor::refresh()
 {
-    if (auto* limiter = device.getProcessor<Limiter>())
-        display->show (juce::Time::getMillisecondCounterHiRes(), device.getSongTime(), limiter->getInputMeter().take(),
-                       limiter->getReductionMeter().take(), limiter->getOutputMeter().take());
+    // The meters the loudest since the last refresh; the history the trail's readings since then, a reading every half
+    // millisecond, as the compressor's history takes them.
+    auto* limiter = device.getProcessor<Limiter>();
+
+    if (limiter != nullptr)
+        display->show (limiter->getInputMeter().take(), limiter->getReductionMeter().take(), limiter->getOutputMeter().take());
+
+    const auto toDecibels = [] (float amplitude) { return devices::dsp::gainToDecibels (amplitude); }; // silence at -120 dB
+    trailReader.push (limiter != nullptr ? &limiter->getTrail() : nullptr, display->getHistory(), juce::Time::getMillisecondCounterHiRes(),
+                      device.getSongTime(), { silence, silence, 0.0f },
+                      [&toDecibels] (const devices::LevelReading& reading) -> LevelHistoryView::Levels
+                      { return { toDecibels (reading.input), toDecibels (reading.output), reading.down }; });
 }
 } // namespace phazite::ui

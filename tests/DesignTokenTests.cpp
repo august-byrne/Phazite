@@ -115,6 +115,43 @@ TEST_CASE ("Track names and handles stay readable on their headers, in every the
     }
 }
 
+TEST_CASE ("A tab bar's tabs as VS Code's panels': a pill inset from each tab's ends, filled behind the one in front, as tall as its token")
+{
+    // No view of Phazite's shows a juce::TabbedButtonBar's own tabs now (a view area's tabs are drawn as editor tabs:
+    // LookAndFeel::drawViewTab()), so this is the one place that paints them.
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::TabbedButtonBar bar (juce::TabbedButtonBar::TabsAtTop);
+    bar.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&bar] { bar.setLookAndFeel (nullptr); } };
+    bar.addTab ("Mixer", {}, -1);
+    bar.addTab ("Piano Roll", {}, -1);
+    bar.setCurrentTabIndex (0);
+    bar.setBounds (0, 0, 300, 32);
+
+    const auto p = getPalette (ThemeName::dark);
+    juce::Image image (juce::Image::ARGB, bar.getWidth(), bar.getHeight(), true, juce::SoftwareImageType());
+    {
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        bar.paintEntireComponent (g, false);
+    }
+
+    const auto front = bar.getTabButton (0)->getBounds(), behind = bar.getTabButton (1)->getBounds();
+    REQUIRE (front.getHeight() > juce::roundToInt (TabTint::pillHeight) + 2);
+    const auto inset = (int) TabTint::pillInset;
+    const auto pillTop = front.getCentreY() - juce::roundToInt (TabTint::pillHeight / 2.0f);
+
+    // In front: the pill from just inside its inset, as tall as its token; the inset and above it, the bar's own.
+    CHECK (image.getPixelAt (front.getX() + inset + 2, front.getCentreY()) != p.surface);
+    CHECK (image.getPixelAt (front.getX() + inset + 2, pillTop + 4) != p.surface);
+    CHECK (image.getPixelAt (front.getX(), front.getCentreY()) == p.surface);
+    CHECK (image.getPixelAt (front.getRight() - 1, front.getCentreY()) == p.surface);
+    CHECK (image.getPixelAt (front.getX() + inset + 2, pillTop - 2) == p.surface);
+
+    // Behind, untouched by the pointer: no pill.
+    CHECK (image.getPixelAt (behind.getX() + inset + 2, behind.getCentreY()) == p.surface);
+}
+
 TEST_CASE ("Menus, buttons and scroll bars as VS Code's: items 24 pixels tall in menus at least 160 wide, buttons clear but the main one")
 {
     phazite::ui::LookAndFeel lookAndFeel;

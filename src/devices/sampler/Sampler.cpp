@@ -198,7 +198,11 @@ namespace
     }
 } // namespace
 
-const DeviceInfo Sampler::info { .typeID = typeID, .name = "Sampler", .kind = DeviceKind::instrument, .parameters = parameters };
+const DeviceInfo Sampler::info { .typeID = typeID,
+                                 .name = "Sampler",
+                                 .kind = DeviceKind::instrument,
+                                 .family = DeviceFamily::instrument,
+                                 .parameters = parameters };
 
 Sampler::Slices Sampler::getSlices (const Sound& sound, const ManualSlices* manual, std::span<const float> values, double tempo,
                                     double barLength) noexcept

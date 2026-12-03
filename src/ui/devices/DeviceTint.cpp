@@ -1,45 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceTint.h"
-#include "devices/age/Age.h"
-#include "devices/delay/Delay.h"
-#include "devices/dynamics/Compressor.h"
-#include "devices/dynamics/Limiter.h"
-#include "devices/dynamics/Multiband.h"
-#include "devices/eq/Equalizer.h"
-#include "devices/filter/FilterEffect.h"
-#include "devices/motion/Motion.h"
-#include "devices/reverb/Reverb.h"
-#include "devices/saturation/Saturator.h"
-#include "devices/stereo/Stereo.h"
-#include "devices/vocoder/Vocoder.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace phazite::ui
 {
-DeviceFamily getDeviceFamily (std::string_view typeID)
-{
-    struct Entry
-    {
-        std::string_view type;
-        DeviceFamily family;
-    };
-
-    static const Entry entries[] = {
-        { devices::Compressor::typeID, DeviceFamily::dynamics }, { devices::Limiter::typeID, DeviceFamily::dynamics },
-        { devices::Multiband::typeID, DeviceFamily::dynamics },  { devices::Equalizer::typeID, DeviceFamily::tone },
-        { devices::FilterEffect::typeID, DeviceFamily::tone },   { devices::Saturator::typeID, DeviceFamily::drive },
-        { devices::Delay::typeID, DeviceFamily::space },         { devices::Reverb::typeID, DeviceFamily::space },
-        { devices::Motion::typeID, DeviceFamily::motion },       { devices::Stereo::typeID, DeviceFamily::stereo },
-        { devices::Vocoder::typeID, DeviceFamily::voice },       { devices::Age::typeID, DeviceFamily::drive },
-    };
-
-    for (const auto& entry : entries)
-        if (entry.type == typeID)
-            return entry.family;
-
-    return DeviceFamily::instrument;
-}
-
 void applyDeviceTint (juce::Component& editor, const DeviceHandle& device)
 {
     const auto* info = device.getInfo();
@@ -49,7 +13,7 @@ void applyDeviceTint (juce::Component& editor, const DeviceHandle& device)
     if (info == nullptr)
         return;
 
-    if (const auto colour = getFamilyColour (getDeviceFamily (info->typeID), theme))
+    if (const auto colour = getFamilyColour (info->family, theme))
         editor.setColour (juce::Slider::rotarySliderFillColourId, *colour);
 }
 

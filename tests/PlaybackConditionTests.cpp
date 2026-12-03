@@ -228,7 +228,10 @@ namespace
 class NoteLogger final : public dev::Processor
 {
 public:
-    static inline const dev::DeviceInfo info { .typeID = "testNoteLogger", .name = "Note Logger", .kind = dev::DeviceKind::instrument };
+    static inline const dev::DeviceInfo info { .typeID = "testNoteLogger",
+                                               .name = "Note Logger",
+                                               .kind = dev::DeviceKind::instrument,
+                                               .family = dev::DeviceFamily::instrument };
 
     struct Logged
     {

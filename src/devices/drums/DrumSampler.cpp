@@ -182,6 +182,7 @@ namespace
 const DeviceInfo DrumSampler::info { .typeID = typeID,
                                      .name = "Drum Sampler",
                                      .kind = DeviceKind::instrument,
+                                     .family = DeviceFamily::instrument,
                                      .parameters = parameters,
                                      .findByID = findByID };
 

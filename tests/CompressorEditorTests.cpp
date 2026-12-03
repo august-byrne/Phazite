@@ -784,10 +784,11 @@ TEST_CASE ("The compressor's curve by numbers: its corner reads a point and its 
     const auto decibelsOf = [&song] (const char* id) { return juce::Decibels::gainToDecibels (curves::fromAxis (song.valueOf (id))); };
 
     // The default curve's corner at -18 dB, as numbers, and the line that leaves it, 4:1 to the end; from the bottom left
-    // corner (in -60 dB, out silence at the bottom, rising from -60 dB), level in level out.
+    // corner (in -60 dB, out -60 dB: the compressor plays -60 dB and under with the gain just over the bottom, where the line
+    // rises), level in level out.
     CHECK (curve.describePoint (1) == juce::String ("In -18.0 dB, Out -18.0 dB"));
     CHECK (curve.describeRatio (1) == juce::String ("4.0:1"));
-    CHECK (curve.describePoint (0) == juce::String ("In -60.0 dB, Out silence"));
+    CHECK (curve.describePoint (0) == juce::String ("In -60.0 dB, Out -60.0 dB"));
     CHECK (curve.describeRatio (0) == juce::String ("1.0:1"));
     CHECK (curve.describeRatio (curve.getCount() - 1).isEmpty()); // the last point: no line leaves it
 
@@ -868,6 +869,69 @@ TEST_CASE ("The compressor's curve by numbers: its corner reads a point and its 
     CHECK (decibelsOf ("point2X") == doctest::Approx (-18.0f).epsilon (1.0e-4));
     CHECK (decibelsOf ("point2Y") == doctest::Approx (-18.0f).epsilon (1.0e-4));
     CHECK (song.describeUndo() == before);
+}
+
+TEST_CASE ("The compressor's curve reads its bottom as the compressor plays it, and a level typed there is what was typed")
+{
+    Song song;
+    phazite::ui::CompressorEditor editor ((song.getDevice()));
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& curve = editor.getCurve();
+    const auto decibelsOf = [&song] (const char* id) { return juce::Decibels::gainToDecibels (curves::fromAxis (song.valueOf (id))); };
+    const auto out = [&curve] (int point) { return curve.describePoint (point).fromFirstOccurrenceOf ("Out ", false, false); };
+
+    // At the bottom left, where a line rises, the compressor plays -60 dB as -60 dB: no silence beside a 1.0:1 line.
+    CHECK (out (0) == juce::String ("-60.0 dB"));
+    CHECK (curve.describeRatio (0) == juce::String ("1.0:1"));
+
+    // There, -60 or under typed is what it plays already: no change, and no undo step.
+    const auto before = song.describeUndo();
+
+    for (const auto* typed : { "-60", "-70 dB" })
+    {
+        CAPTURE (typed);
+        REQUIRE (curve.setPointLevels (0, typed));
+        editor.refresh();
+        CHECK (song.valueOf ("point1Y") == 0.0f);
+        CHECK (song.describeUndo() == before);
+        CHECK (out (0) == juce::String ("-60.0 dB"));
+    }
+
+    // A gate's floor, along the bottom: silence, at its corner and where the floor ends.
+    REQUIRE (curve.applyShape ("Gate under -40 dB"));
+    editor.refresh();
+    CHECK (out (0) == juce::String ("silence"));
+    CHECK (out (1) == juce::String ("silence"));
+    REQUIRE (curve.applyShape ("Compress 4:1 over -18 dB"));
+    editor.refresh();
+
+    // Typed at the point between: -60 is -60 dB, played as a level; -59.9 is -59.9 dB; silence is silence.
+    REQUIRE (curve.setPointLevels (1, "-30, -60"));
+    editor.refresh();
+    CHECK (out (1) == juce::String ("-60.0 dB"));
+    CHECK (decibelsOf ("point2Y") == doctest::Approx (-60.0f).epsilon (1.0e-3));
+    REQUIRE (curve.setPointLevels (1, "-30, -59.9"));
+    editor.refresh();
+    CHECK (out (1) == juce::String ("-59.9 dB"));
+    CHECK (decibelsOf ("point2Y") == doctest::Approx (-59.9f).epsilon (1.0e-3));
+    REQUIRE (curve.setPointLevels (1, "-30, silence"));
+    editor.refresh();
+    CHECK (out (1) == juce::String ("silence"));
+    CHECK (song.valueOf ("point2Y") == 0.0f);
+
+    // Typed at the curve's start: -60 and -59.9 as typed; silence leaves it at the bottom, which the compressor plays as -60
+    // dB where the line rises from it, and the corner says so.
+    REQUIRE (curve.setPointLevels (1, "-18, -18"));
+    REQUIRE (curve.setPointLevels (0, "-59.9"));
+    editor.refresh();
+    CHECK (out (0) == juce::String ("-59.9 dB"));
+    REQUIRE (curve.setPointLevels (0, "-60"));
+    editor.refresh();
+    CHECK (out (0) == juce::String ("-60.0 dB"));
+    REQUIRE (curve.setPointLevels (0, "silence"));
+    editor.refresh();
+    CHECK (song.valueOf ("point1Y") == 0.0f);
+    CHECK (out (0) == juce::String ("-60.0 dB"));
 }
 
 TEST_CASE ("The compressor's curve by keys, as a user presses them: Tab reaches it, and a key not its own ends a run of presses")
