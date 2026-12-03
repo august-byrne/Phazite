@@ -30,7 +30,7 @@ the song's values reached `main` (2026-11-29), and waits to be seen again, when 
 seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
 find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 265 by the review of the fix of the bug that was 261
 (a close that took a plug-in's older answer for its own). 266 was found by the nightly's fuzzer once it ran to its end
-(2026-12-03). 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
+(2026-12-03), and 267 was seen once in CI's `linux-clang` run on the sweep's last commit. 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -484,6 +484,18 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   (`hasGivenStateSince()`, the rule `askAgainIfOlder()` holds for the waits), and asks again otherwise; for a
   removal, which can't wait, the instance is kept until that answer is in, or the command waits as Delete does. A
   change a plug-in never reports while its window is open is missed either way (it moves no count).
+
+- **267. `SandboxedPluginTests`: a block the helper didn't play wasn't counted yet when the test looked, once**
+  (2026-12-03, CI's `linux-clang` on `567d5bde`, in "A note whose end there was no room to keep with a block the
+  helper didn't play doesn't sound on": `countUnplayedBlocks()` was 0, not 1, right after the block; the job run
+  again passed, and the other four presets passed on the same commit). Why, as read: the helper's message thread
+  holds the plug-in's lock while the stand-in is given its slow state, so the helper's audio thread answers the block
+  as not played, after trying for the lock for half a block; where that answer comes after the block's deadline,
+  as on a runner with fewer cores than threads at work, Phazite counts the block only as it takes the late answer,
+  at the next block (`SandboxedProcessor::takeLateAnswer()`), and the test looks before there is one. The test, not
+  the app: the note is silent either way, which is what it guards. To fix: the test's check of the count waits for
+  the answer to have been taken (an accessor that says a late answer is still out, or the count read after the next
+  block it plays anyway).
 
 ## The build
 
