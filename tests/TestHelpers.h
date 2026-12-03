@@ -24,7 +24,8 @@
 namespace phazite
 {
 class EngineContext;
-}
+class Project;
+} // namespace phazite
 
 namespace phazite::test
 {
@@ -150,6 +151,10 @@ struct RenderHost : public TrackRenderHost
 
 // What a project's history that went still writes, waited for (model/versions/VersionsModel.h: waitForVersionsFinished()).
 void waitForVersionsWrites();
+
+// Save As of a project (model/project/internal/Project.h: Project::saveCopyAs()), its copy in the background waited for: the
+// new project's file, or none with why in error.
+juce::File saveCopyAs (Project&, const juce::File& parentFolder, const juce::String& name, juce::String& error);
 
 // The song whole, as a save, a version or a comparison takes it (model/base/internal/WholeState.h: copyWholeSong()), wherever
 // a test means the whole song as its file holds it. Message thread. Called by its full name: the model's has the same

@@ -27,7 +27,12 @@ starts ([design.md, section 18](design.md#18-projects-saving-and-export)).
 ```
 
 The song names its files by paths relative to the project's folder, with `/` between their parts. A file the song
-couldn't copy in keeps its full path. A project is portable as its folder: copy or zip the folder.
+couldn't copy in keeps its full path, but for one under the user's home folder, which is written from there as `~/` and
+the rest, with `/` between its parts, so that the file names no user (`~/Music/Kick.wav`, read as that path in the home
+folder of whoever opens it); a file elsewhere keeps its full path as it is (`D:\Samples\Kick.wav`). A plug-in's
+`identifier`, its file on the computer it was added on, is written the same way
+(`~/AppData/Local/Programs/Common/VST3/Synth.vst3`, `C:\Program Files\Common Files\VST3\Synth.vst3`). A project is
+portable as its folder: copy or zip the folder.
 
 ## 2. The file
 
@@ -374,10 +379,12 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   `tempo`, `pitch` or `reversed` (each as read, its default where it has none: no tempo, 0, forwards) or `WARP` elements
   (in a property, in number or in order) differ from that clip's, is made a clip of its own: its `link` is left out and
   what it holds stays. A group left with one clip, its only clip loses its `link`.
-- **Sound files:** a sound file named on a network path, or by a path that climbs out of the project's folder with
-  `..`, is named `Audio/<its name>` instead, its name unchanged, so it is never looked for there; the Project view lists
-  it as missing until it is located. A full path on this computer stays as it is. An audio clip that names no file is
-  left out.
+- **Sound files:** a path is judged by where it leads, its `..` steps walked, never by its text alone. A sound file named
+  on a network path, or by a path that climbs out of where it starts (out of the project's folder with `..`, out of the
+  home folder after `~/`, above a full path's root), or by `~/` and a root, a drive or a share (`~/C:/...`,
+  `~///server/share/...`), is named `Audio/<its name>` instead, its name unchanged, so it is never looked for there;
+  the Project view lists it as missing until it is located. A full path within its root stays as it is, and so does one
+  from the home folder that stays within it (`~/Music/Kick.wav`). An audio clip that names no file is left out.
 
 A preset is untrusted too: its volumes are held to the same range, and a sound it names on a network path, or one that
 isn't an audio file, is refused without being opened. A DAWproject's `project.xml` and `metadata.xml` are read only up

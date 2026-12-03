@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A project's versions (docs/design/versions.md): saving them, reading them back as the project opens, and the changes since the
 // last one, by track, in Phazite's own words.
+#include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
@@ -14,6 +15,7 @@
 #include "model/arrangement/internal/Grid.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 #include "model/commands/CommandRegistry.h"
@@ -33,6 +35,8 @@
 #include "ui/components/Controls.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/mixer/DevicesView.h"
+
+#include <algorithm>
 
 namespace
 {
@@ -608,7 +612,7 @@ TEST_CASE ("A copy of a project takes its versions with it")
     keepVersion (s.context, "Before the copy");
 
     juce::String error;
-    const auto copy = s.getProject().saveCopyAs (s.getProject().getFolder().getParentDirectory(), "Copy", error);
+    const auto copy = phazite::test::saveCopyAs (s.getProject(), s.getProject().getFolder().getParentDirectory(), "Copy", error);
     INFO (error.toStdString());
     REQUIRE (copy.existsAsFile());
 
@@ -622,6 +626,45 @@ TEST_CASE ("A copy of a project takes its versions with it")
     REQUIRE (versions.size() == 2);
     CHECK (versions[0].name == "Before the copy");
     phazite::setSong (context, nullptr);
+}
+
+TEST_CASE ("A version names a file under the user's home folder from there, ~/, in its song and its list of files, and finds it")
+{
+    // As the project file does (model/base/WholeFile.h: writeSongPath()): a version's song and its FILEs go where the project
+    // goes, and a full path under the home folder names the user.
+    TemporaryFolder temp;
+    const auto home = temp.folder.getChildFile ("Home of someone");
+    const phazite::HomeFolderForTests standIn (home);
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto track = s.addTrack ("Kick");
+    const auto kick = writeSound (home.getChildFile ("Music").getChildFile ("Kick.wav"), 0.25);
+
+    {
+        const phazite::UndoStep step (song, "Add Kick"); // named where it is, as when its copy into the project failed
+        phazite::test::addAudioClip (song, track, "Kick", kick, 0.0, 0.25);
+    }
+
+    keepVersion (s.context, "From home");
+    const auto* history = phazite::getVersionHistory (s.context);
+    REQUIRE (history != nullptr);
+    const auto version = phazite::getLastVersion (s.context);
+    REQUIRE (version.has_value());
+
+    // Its list of files: the file by its path from the home folder, read there (its size and its hash found).
+    const auto record = history->getStore()->readVersion (version->id);
+    REQUIRE (record.has_value());
+    const auto file = std::find_if (record->files.begin(), record->files.end(),
+                                    [] (const phazite::VersionRecord::File& each) { return each.path == "~/Music/Kick.wav"; });
+    REQUIRE (file != record->files.end());
+    CHECK (file->size == kick.getSize());
+    CHECK (file->sha256.isNotEmpty());
+
+    // Its song: the same path, and nothing of the home folder's own.
+    const auto text = history->readSong (version->id).toXmlString();
+    CHECK (text.contains ("\"~/Music/Kick.wav\""));
+    CHECK_FALSE (text.contains (home.getFullPathName()));
+    CHECK_FALSE (text.contains (home.getFileName()));
 }
 
 //==============================================================================

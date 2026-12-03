@@ -1263,7 +1263,7 @@ TEST_SUITE ("golden")
             *phazite::test::readXml (phazite::Project::getAutosaveFile (project->getFile())), project->getFolder());
 
         juce::String error;
-        const auto copyFile = project->saveCopyAs (temp.folder, "Representative Copy", error);
+        const auto copyFile = phazite::test::saveCopyAs (*project, temp.folder, "Representative Copy", error);
         REQUIRE_MESSAGE (copyFile.existsAsFile(), error.toStdString());
         const auto copy = phazite::test::readNormalisedProject (copyFile);
 

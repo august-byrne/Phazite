@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace phazite
@@ -257,6 +259,262 @@ juce::File makeFileOfFullPath (const juce::String& path)
 #endif
 
     return juce::File (path);
+}
+
+namespace
+{
+    // A text's character at a place, or 0 past its end (juce::String::operator[] asserts there).
+    juce::juce_wchar charAt (const juce::String& text, int index)
+    {
+        return index < text.length() ? text[index] : 0;
+    }
+
+    // The tests' stand-in for the user's home folder (HomeFolderForTests), taken under its lock, as paths are written and read
+    // on any thread; none for the computer's.
+    std::mutex homeLock;
+    juce::File homeForTests;
+
+    // A home folder paths may be written from: a folder, and not a root (HOME=/ on Linux, as some services have it), from
+    // which every full path would be written as one from the home folder, and read under another computer's.
+    bool isUsableHome (const juce::File& home)
+    {
+        return home != juce::File() && ! home.isRoot() && home.isDirectory();
+    }
+
+    // The user's home folder, or none where it isn't one paths may be written from (isUsableHome()).
+    juce::File findHomeFolder()
+    {
+        {
+            const std::scoped_lock lock (homeLock);
+
+            if (homeForTests != juce::File())
+                return isUsableHome (homeForTests) ? homeForTests : juce::File();
+        }
+
+        static const auto home = []
+        {
+            const auto found = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+            return isUsableHome (found) ? found : juce::File();
+        }();
+
+        return home;
+    }
+
+    constexpr const char* homePrefix = "~/";
+
+    bool isSeparator (juce::juce_wchar character)
+    {
+        return character == '/' || character == '\\';
+    }
+
+    // Whether a path walked from a folder (walkPathWithin()) would leave it as JUCE makes a file of it: its first piece one
+    // juce::File takes for a full path ("C:" and any character before a ':', as juce::File::isAbsolutePath() reads it; or
+    // "~", another home on Linux).
+    bool startsAsFullPath (const juce::String& walked)
+    {
+        return charAt (walked, 1) == ':' || walked.startsWithChar ('~');
+    }
+
+    // The home folder's part of a path from it ("~/" and the rest), walked (walkPathWithin()), and none where it isn't one:
+    // the rest leaves the folder, or names nothing within it, or starts as a full path.
+    std::optional<juce::String> walkHomePath (const juce::String& path)
+    {
+        // A first refusal, by its first characters: a rest from a root, a share, another home or a drive ("~///server",
+        // "~/\\server", "~/~/", "~/C:/", "~/1:/"), which Phazite never writes.
+        if (const auto rest = path.substring (2);
+            ! path.startsWith (homePrefix) || isSeparator (charAt (rest, 0)) || charAt (rest, 0) == '~' || charAt (rest, 1) == ':')
+            return std::nullopt;
+
+        const auto walked = walkPathWithin (path.substring (2));
+
+        if (! walked.has_value() || walked->isEmpty() || startsAsFullPath (*walked))
+            return std::nullopt;
+
+        return walked;
+    }
+
+    // A full path's root and the rest walked from it (walkPathWithin()), on any system's terms: "/" or "\" alone, or a drive's
+    // letter, ':' and a separator ("C:/"). None for a network path ("//server", "\\?\"), a drive's path that names no root
+    // ("C:Kick.wav"), or a rest that climbs above its root.
+    std::optional<std::pair<juce::String, juce::String>> splitFullPath (const juce::String& path)
+    {
+        juce::String root;
+
+        if (isSeparator (charAt (path, 0)) && ! isSeparator (charAt (path, 1)))
+            root = path.substring (0, 1);
+        else if (juce::CharacterFunctions::isLetter (charAt (path, 0)) && charAt (path, 1) == ':' && isSeparator (charAt (path, 2)))
+            root = path.substring (0, 3);
+        else
+            return std::nullopt;
+
+        if (const auto walked = walkPathWithin (path.substring (root.length())))
+            return std::pair { root, *walked };
+
+        return std::nullopt;
+    }
+
+    // Whether a text is one juce::File would take for a full path on any system: from a separator, or with a ':' second.
+    bool looksFull (const juce::String& path)
+    {
+        return isSeparator (charAt (path, 0)) || charAt (path, 1) == ':';
+    }
+
+    // A file made of a path from a file, as Phazite reads it: none where its full path is a network path (two separators
+    // first: "\\server\share", "\\?\UNC\...", "\\.\pipe\..."), or no full path at all.
+    juce::File keepIfLocal (const juce::File& file)
+    {
+        const auto full = file.getFullPathName();
+
+        if (full.isEmpty() || (isSeparator (charAt (full, 0)) && isSeparator (charAt (full, 1))) || ! juce::File::isAbsolutePath (full))
+            return {};
+
+        return file;
+    }
+} // namespace
+
+std::optional<juce::String> walkPathWithin (const juce::String& path)
+{
+    juce::StringArray pieces;
+    juce::String piece;
+
+    // Each piece between separators, either kind: none for an empty one ("a//b"), nor for ".", a step back for "..", which
+    // may not climb above where the walk started; a piece of dots and spaces alone, which Windows may read as a step, is no
+    // name.
+    const auto take = [&pieces] (const juce::String& each)
+    {
+        if (each.isEmpty() || each == ".")
+            return true;
+
+        if (each == "..")
+        {
+            if (pieces.isEmpty())
+                return false;
+
+            pieces.remove (pieces.size() - 1);
+            return true;
+        }
+
+        if (each.containsOnly (". "))
+            return false;
+
+        pieces.add (each);
+        return true;
+    };
+
+    for (const auto character : path)
+    {
+        if (isSeparator (character))
+        {
+            if (! take (std::exchange (piece, {})))
+                return std::nullopt;
+        }
+        else
+        {
+            piece += character;
+        }
+    }
+
+    if (! take (piece))
+        return std::nullopt;
+
+    return pieces.joinIntoString ("/");
+}
+
+juce::String writeSongPath (const juce::File& file, const juce::File& projectFolder)
+{
+    if (projectFolder != juce::File() && file.isAChildOf (projectFolder))
+        return file.getRelativePathFrom (projectFolder).replaceCharacter ('\\', '/');
+
+    if (const auto home = findHomeFolder(); home != juce::File() && file.isAChildOf (home))
+        if (const auto path = homePrefix + file.getRelativePathFrom (home).replaceCharacter ('\\', '/'); isHomePath (path))
+            return path;
+
+    return file.getFullPathName();
+}
+
+juce::File readSongPath (const juce::String& path, const juce::File& projectFolder)
+{
+    // Every path walked first, so that juce::File is handed one that stays where it starts, under its folder or its root: JUCE
+    // takes away a ".." with the piece before it whatever that is, a drive or a root among them, and keeps empty pieces, so
+    // that "~/a/../../../..//server/share" from a home folder of three pieces, or "C:/..//server/share", made a network path,
+    // and one that climbs past the drive a relative path, which juce::File asserts against. JUCE workaround W66
+    // (docs/juce-workarounds.md).
+    if (path.isEmpty())
+        return {};
+
+    // From the home folder: within it, or none.
+    if (path.startsWithChar ('~'))
+    {
+        const auto walked = walkHomePath (path);
+        const auto home = findHomeFolder();
+
+        if (! walked.has_value() || home == juce::File())
+            return {};
+
+        const auto file = home.getChildFile (*walked);
+        return file.isAChildOf (home) ? keepIfLocal (file) : juce::File();
+    }
+
+    // A full path: this system's, from its root; one of another system's (a drive on Linux) names none here.
+    if (looksFull (path))
+    {
+        const auto full = splitFullPath (path);
+
+        if (! full.has_value() || ! juce::File::isAbsolutePath (full->first))
+            return {};
+
+        return keepIfLocal (makeFileOfFullPath (full->first + full->second));
+    }
+
+    // Within the project's folder, or none.
+    if (projectFolder == juce::File())
+        return {};
+
+    const auto walked = walkPathWithin (path);
+
+    if (! walked.has_value() || walked->isEmpty() || startsAsFullPath (*walked))
+        return {};
+
+    const auto file = projectFolder.getChildFile (*walked);
+    return file.isAChildOf (projectFolder) ? keepIfLocal (file) : juce::File();
+}
+
+juce::File getHomeFolder()
+{
+    return findHomeFolder();
+}
+
+bool isHomePath (const juce::String& path)
+{
+    return walkHomePath (path).has_value();
+}
+
+bool isBrokenHomePath (const juce::String& path)
+{
+    return path.startsWithChar ('~') && ! isHomePath (path);
+}
+
+bool isFullPathWithin (const juce::String& path)
+{
+    return splitFullPath (path).has_value();
+}
+
+bool isWholePath (const juce::String& path)
+{
+    return (path.startsWithChar ('~') || looksFull (path)) && readSongPath (path) != juce::File();
+}
+
+HomeFolderForTests::HomeFolderForTests (const juce::File& folder)
+{
+    const std::scoped_lock lock (homeLock);
+    jassert (homeForTests == juce::File()); // one at a time
+    homeForTests = folder;
+}
+
+HomeFolderForTests::~HomeFolderForTests()
+{
+    const std::scoped_lock lock (homeLock);
+    homeForTests = juce::File();
 }
 } // namespace phazite
 

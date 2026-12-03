@@ -4802,7 +4802,7 @@ TEST_CASE ("Performance gate: a save, a save in the background, an autosave, a c
         [&]
         {
             juce::String error;
-            const auto copy = project.saveCopyAs (elsewhere.folder, "Copy", error);
+            const auto copy = phazite::test::saveCopyAs (project, elsewhere.folder, "Copy", error);
             INFO (error);
             CHECK (copy != juce::File());
         },

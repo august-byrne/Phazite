@@ -635,25 +635,87 @@ void ProjectSession::saveProjectAs()
     chooseWhereToSave (suggested,
                        [this, asking = SessionState::move (savingAs, Waiting::answer)] (const juce::File& chosen)
                        {
-                           SessionState::end (asking); // what follows is at once: the copy saved, and opened
-
                            if (chosen == juce::File() || project == nullptr)
-                               return;
-
-                           juce::String error;
-                           waitForVersionsWritten (context); // the copy takes them whole
-                           const auto newFile = project->saveCopyAs (chosen.getParentDirectory(), getChosenName (chosen), error);
-
-                           if (newFile == juce::File())
                            {
-                               showError ("Phazite couldn't save the project", error);
+                               SessionState::end (asking);
                                return;
                            }
 
-                           // Continue in the copy; the unsaved changes went into it.
-                           setProject (nullptr);
-                           open (newFile, false, state.begin (Doing::opening, context.getProjectNumber()));
+                           // Copied in the background as a first save copies, the window held meanwhile; then, once the
+                           // copy is whole, the project goes on in it, the unsaved changes in it.
+                           copyProjectTo (chosen, SessionState::move (asking, Waiting::work),
+                                          [this] (const juce::Result& result, const juce::File& newFile, const Ticket& step)
+                                          {
+                                              SessionState::end (step); // what follows is at once: the copy opened
+
+                                              if (result.failed())
+                                              {
+                                                  showError ("Phazite couldn't save the project", result.getErrorMessage());
+                                                  return;
+                                              }
+
+                                              setProject (nullptr);
+                                              open (newFile, false, state.begin (Doing::opening, context.getProjectNumber()));
+                                          });
                        });
+}
+
+void ProjectSession::copyProjectTo (const juce::File& chosen, const Ticket& working,
+                                    std::function<void (const juce::Result&, const juce::File& newFile, const Ticket&)> then)
+{
+    // Its versions copied whole, last, by the history's thread after what it was asked to write, as a first save copies them;
+    // without a history, with the rest.
+    project->setVersionsCopier (keepsVersions (context) ? makeVersionsCopier (context) : Project::VersionsCopier());
+    letGoOfProjectCopy();
+
+    // The project it comes from keeps its last saved version: Auto Save doesn't save it meanwhile (an autosave for a crash
+    // may), and saves it again once the copy is over without going on in it (letGoOfProjectCopy()).
+    if (autosaveTimer != nullptr)
+        autosaveTimer->setAutoSave (false);
+
+    // Cancelled (its window's Cancel, Escape, a quit, or another project open in its place), the copy goes without calling
+    // back, and so does what waited for it (SessionState.h: an operation whose callbacks are dropped ends).
+    auto copying = project->saveCopyAs (chosen.getParentDirectory(), getChosenName (chosen),
+                                        [this, then, working] (const juce::Result& result, const juce::File& newFile)
+                                        {
+                                            // The copy is calling back, and lets go of itself last: what comes after takes
+                                            // copies.
+                                            const auto next = then;
+                                            const auto step = working;
+                                            letGoOfProjectCopy(); // the window takes input again, its progress window gone
+                                            next (result, newFile, step);
+                                        });
+
+    holdWhileCopying (std::move (copying), "Saving " + juce::File::createLegalFileName (getChosenName (chosen).trim()));
+}
+
+void ProjectSession::holdWhileCopying (std::unique_ptr<ProgressItem> copying, const juce::String& title)
+{
+    if (copying == nullptr)
+        return; // it couldn't begin, and said why
+
+    // In the background, however small, the window held as for any work it waits for (ProjectContext::holdForWork()): its
+    // progress window shows after a second, so a small project's copy looks as if it were done at once. Its Cancel, Escape
+    // before it shows, or a quit stop the copy, leaving nothing of it, and the project stays where it was.
+    const auto* render = copying.get();
+    projectCopy = std::move (copying);
+    projectCopyHold = context.holdForWork (
+        title,
+        [this] (const juce::String& why)
+        {
+            letGoOfProjectCopy();
+
+            if (why.isNotEmpty())
+                showError ("Phazite didn't save the project", why);
+        },
+        [render] { return render->getProgress(); });
+}
+
+void ProjectSession::letGoOfProjectCopy()
+{
+    projectCopyHold = nullptr; // its hold first, which lets go of its progress window
+    projectCopy = nullptr;
+    updateAutoSave();
 }
 
 void ProjectSession::saveProject()
@@ -824,9 +886,7 @@ void ProjectSession::moveUntitledTo (const juce::File& chosen, const Ticket& sav
     // rest.
     project->setVersionsCopier (keepsVersions (context) ? makeVersionsCopier (context) : Project::VersionsCopier());
 
-    firstSave = nullptr;
-    firstSaveHold = nullptr;
-    const auto title = "Saving " + juce::File::createLegalFileName (getChosenName (chosen).trim());
+    letGoOfProjectCopy();
 
     // Cancelled (its window's Cancel, Escape, a quit, or another project open in its place), the copy goes without calling
     // back, and so does this save, and what waited for it (SessionState.h: an operation whose callbacks are dropped ends).
@@ -837,8 +897,7 @@ void ProjectSession::moveUntitledTo (const juce::File& chosen, const Ticket& sav
                                         const auto then = callback;
                                         const auto step = working;
                                         const auto saved = result.wasOk();
-                                        firstSaveHold = nullptr; // the window takes input again, its progress window gone
-                                        firstSave = nullptr;
+                                        letGoOfProjectCopy(); // the window takes input again, its progress window gone
 
                                         if (saved)
                                         {
@@ -859,25 +918,7 @@ void ProjectSession::moveUntitledTo (const juce::File& chosen, const Ticket& sav
                                         then (saved);
                                     });
 
-    if (copying == nullptr)
-        return; // it couldn't begin, and said why
-
-    // In the background, however small, the window held as for any work it waits for (ProjectContext::holdForWork()): its
-    // progress window shows after a second, so a small project's save looks as if it were done at once. Its Cancel, Escape
-    // before it shows, or a quit stop the copy, leaving nothing of it, and the project stays where it was.
-    const auto* render = copying.get();
-    firstSave = std::move (copying);
-    firstSaveHold = context.holdForWork (
-        title,
-        [this] (const juce::String& why)
-        {
-            firstSaveHold = nullptr;
-            firstSave = nullptr;
-
-            if (why.isNotEmpty())
-                showError ("Phazite didn't save the project", why);
-        },
-        [render] { return render->getProgress(); });
+    holdWhileCopying (std::move (copying), "Saving " + juce::File::createLegalFileName (getChosenName (chosen).trim()));
 }
 
 void ProjectSession::chooseWhereToSave (const juce::File& suggested, std::function<void (const juce::File&)> callback)
@@ -1162,19 +1203,22 @@ void ProjectSession::saveCopyThenClose (const Ticket& closing, std::function<voi
                                return;
                            }
 
-                           juce::String error;
-                           waitForVersionsWritten (context); // the copy takes them whole
-                           const auto newFile = project->saveCopyAs (chosen.getParentDirectory(), getChosenName (chosen), error);
+                           // Copied as Save As copies, the window held meanwhile; the project closes once the copy is whole.
+                           // Cancelled, the close goes without calling back, and the project stays open.
+                           copyProjectTo (chosen, SessionState::move (asking, Waiting::work),
+                                          [this, callback] (const juce::Result& result, const juce::File& newFile, const Ticket& step)
+                                          {
+                                              if (result.failed())
+                                              {
+                                                  askWhetherToSave (SessionState::move (step, Waiting::nothing), result.getErrorMessage(),
+                                                                    callback);
+                                                  return;
+                                              }
 
-                           if (newFile == juce::File())
-                           {
-                               askWhetherToSave (SessionState::move (asking, Waiting::nothing), error, callback);
-                               return;
-                           }
-
-                           recent.add (newFile); // where the changes are now
-                           SessionState::end (asking);
-                           callback (true);
+                                              recent.add (newFile); // where the changes are now
+                                              SessionState::end (step);
+                                              callback (true);
+                                          });
                        });
 }
 
@@ -1393,8 +1437,7 @@ void ProjectSession::setProject (std::unique_ptr<Project> newProject, std::uniqu
         keepRecording();
 
     autosaveTimer = nullptr;
-    firstSaveHold = nullptr; // a first save's copy of the project closing stops, and goes (it would move that project)
-    firstSave = nullptr;
+    letGoOfProjectCopy(); // a first save's or Save As's copy of the project closing stops, and goes
 
     // What holds the song (an export, a render, the devices' windows, which store what their plug-ins changed) goes while
     // it is still open and playing, before the context lets go of it.

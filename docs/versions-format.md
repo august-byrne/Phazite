@@ -174,8 +174,9 @@ separated by spaces: none for the first, two for a merge, the second the one mer
 `summary`, when it was made (`saved`, milliseconds since 1970), the id of the branch it was made on (`branch`) and the
 Phazite that made it (`phazite`). Its children:
 - a `FILE` for each audio file its song plays: its `path` (as the song holds it, relative to the project's folder with
-  `/`), its `size` and its `sha256`. Audio files are named, not copied: files in `Audio/` and `Generated/` are written once
-  and never changed;
+  `/`; for a file outside the project, its full path, or `~/` and the rest for one under the user's home folder, as
+  [project-format.md](project-format.md) says), its `size` and its `sha256`. Audio files are named, not copied: files
+  in `Audio/` and `Generated/` are written once and never changed;
 - for a merge that gave new IDs to what the other line added, a `RENUMBERED` for each: the ID as the other line has it
   (`from`), as the merge gave it (`to`), and for a note its clip's group (`clip`: `link <alias group>` or `clip <id>`).
 

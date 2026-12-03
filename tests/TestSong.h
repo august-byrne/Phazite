@@ -174,8 +174,7 @@ inline constexpr int versionHistoryTimeout = 60000;
 bool waitForVersionHistory (ProjectContext&);
 
 // Copies an open project's folder whole into another, for a test that damages or opens a copy of it: once the project's
-// history has done all its thread was given (VersionHistory::waitForThread(), as Save As waits before it copies the
-// folder), file by file. Empty if all of it was copied; else the first file that wasn't, with what is known of it (still
+// history has done all its thread was given (VersionHistory::waitForThread()), file by file. Empty if all of it was copied; else the first file that wasn't, with what is known of it (still
 // there or gone, and whether a second try a moment later copied it): known bug 251 showed no more than that such a copy
 // failed, once.
 juce::String copyProjectFolder (ProjectContext&, const juce::File& from, const juce::File& to);

@@ -180,17 +180,16 @@ namespace
         }
     }
 
-    // Which of those a list holds: all of them; or, for a first save, which copies the versions last (copyVersions()), what
-    // its history writes, the versions but their bounces; or all else, the bounces with it, which a render writes, each on a
-    // thread of its own (mayLeaveBehind()), and which can be as large as the audio.
+    // Which of those a list holds, for a copy that copies the versions last (copyVersions()): what its history writes, the
+    // versions but their bounces; or all else, the bounces with it, which a render writes, each on a thread of its own
+    // (mayLeaveBehind()), and which can be as large as the audio.
     enum class FoldersListed
     {
-        all,
         versions,
         allButVersions
     };
 
-    FoldersToCopy listFoldersToCopy (const juce::File& projectFolder, FoldersListed listed = FoldersListed::all)
+    FoldersToCopy listFoldersToCopy (const juce::File& projectFolder, FoldersListed listed)
     {
         FoldersToCopy list;
         const auto versions = projectFolder.getChildFile ("Versions");
@@ -209,7 +208,7 @@ namespace
         {
             const auto folder = projectFolder.getChildFile (name);
 
-            if (listed == FoldersListed::all || (listed == FoldersListed::allButVersions) == (folder != versions))
+            if ((listed == FoldersListed::allButVersions) == (folder != versions))
                 add (folder);
         }
 
@@ -258,7 +257,7 @@ namespace
         return backupTime != 0 ? backupTime : juce::Time::currentTimeMillis();
     }
 
-    // One of a project's backups (Project::backUpProjectFile()): when its version was saved, its modification time; and its
+    // One of a project's backups (backUpProjectFile(), below): when its version was saved, its modification time; and its
     // number among those of one second, 1 for the first.
     struct Backup
     {
@@ -323,6 +322,76 @@ namespace
 
         std::sort (found.begin(), found.end(), isOlder);
         return found;
+    }
+
+    // What came of a backup of the project file (backUpProjectFile()): none, the project having no file yet; the file kept
+    // among the backups (copied, or held by the newest already); or a copy that failed.
+    enum class BackupOutcome
+    {
+        none,
+        kept,
+        failed
+    };
+
+    // The project file into Backups/, as Project.h says (Project::BackgroundWriter::backUp()), on the writer's thread: the
+    // comparison with the newest backup, the copy and the thinning by age, at `now` (Project::setBackupTime()'s clock, read on
+    // the message thread as the backup was asked for). The copy is whole or not there (WholeFile.h: copyWholeFile(), which
+    // also says a file that can't be read is none before it reads, and keeps the file's time of change); a file another
+    // program holds a moment is tried again for a second or so.
+    BackupOutcome backUpProjectFile (const juce::File& file, juce::int64 now)
+    {
+        if (! file.existsAsFile())
+            return BackupOutcome::none;
+
+        const auto backups = file.getSiblingFile ("Backups");
+        backups.createDirectory();
+
+        // The project's backups, oldest first (Project.h names them); nothing else there is one.
+        auto versions = findBackups (file);
+
+        // A file the newest backup holds already is no new backup (ten saves without a change make one), and its versions
+        // are thinned as they are.
+        if (versions.empty() || ! file.hasIdenticalContentTo (versions.back().file))
+        {
+            // Named, and dated, by when this version was saved.
+            const auto saved = file.getLastModificationTime();
+            const auto stem = getBackupStem (file, saved);
+            auto copy = backups.getChildFile (stem + Project::fileExtension);
+            int number = 1;
+
+            while (copy.exists())
+                copy = backups.getChildFile (stem + "_" + juce::String (++number) + Project::fileExtension);
+
+            if (copyWholeFile (file, copy, nullptr).failed())
+                return BackupOutcome::failed;
+
+            versions.push_back ({ copy, saved.toMilliseconds(), number });
+            std::sort (versions.begin(), versions.end(), isOlder); // newest, unless the computer's clock went back
+        }
+
+        // Kept by age, as Local History is, and the newest of those older than that too (Project.h). Oldest first, so that of
+        // two of one time keepByAge() keeps the later one.
+        std::vector<juce::int64> times;
+
+        for (const auto& version : versions)
+            times.push_back (version.time);
+
+        auto keep = keepByAge (times, now);
+
+        for (size_t i = versions.size(); i-- > 0;)
+        {
+            if (now - versions[i].time > keptByAge::dailyFor)
+            {
+                keep[i] = true; // newest first: the newest of them
+                break;
+            }
+        }
+
+        for (size_t i = 0; i < versions.size(); ++i)
+            if (! keep[i])
+                versions[i].file.deleteFile();
+
+        return BackupOutcome::kept;
     }
 
     // The folders listed copied into another project's folder, which holds every folder a project has once it is done
@@ -731,16 +800,36 @@ public:
 
     // Writes the song a state holds into a file: its text made here (SongState.h: writeProjectText()), on this
     // thread, which takes the state for its own and lets it go once written (its values shared with the song's, their counts
-    // atomic: SongState.h).
-    void write (SongState song, const juce::File& target)
+    // atomic: SongState.h). With a time to back up at, the file as it is goes into the backups first (backUpProjectFile(),
+    // at that time), so that the backup is of the file the write replaces.
+    void write (SongState song, const juce::File& target, std::optional<juce::int64> backUpAt = std::nullopt)
     {
         jassert (! isBusy());
         wait(); // the last write's thread, which has finished its work, is gone
         state = std::move (song);
         file = target;
+        backupDue = backUpAt;
+        writing = true;
         busy = true;
         startThread();
     }
+
+    // The file backed up alone, at a time (backUpProjectFile()), with no write after: a save by hand's backup, which it waits
+    // for before it writes the file on the message thread.
+    void backUp (const juce::File& target, juce::int64 at)
+    {
+        jassert (! isBusy());
+        wait();
+        state = {};
+        file = target;
+        backupDue = at;
+        writing = false;
+        busy = true;
+        startThread();
+    }
+
+    // What came of the last backup asked for, once it is over (none since it was last taken, or none asked for).
+    BackupOutcome takeBackupOutcome() noexcept { return backupOutcome.exchange (BackupOutcome::none); }
 
     // A test's hold at the start of each write (Project::setWriteStartForTests()): set once the last write's thread is gone,
     // read by the writer's thread started after.
@@ -754,12 +843,24 @@ public:
 private:
     SongState state;
     juce::File file;
+    std::optional<juce::int64> backupDue; // when the file is backed up first, if it is
+    bool writing = false;                 // the state into the file, after the backup if any
     std::function<void()> atStart;
     std::atomic<bool> busy { false }, failed { false };
     std::atomic<juce::int64> writtenAt { 0 }; // in milliseconds since 1970
+    std::atomic<BackupOutcome> backupOutcome { BackupOutcome::none };
 
     void run() override
     {
+        if (backupDue.has_value())
+            backupOutcome = backUpProjectFile (file, *backupDue);
+
+        if (! writing)
+        {
+            busy = false;
+            return;
+        }
+
         if (atStart != nullptr)
             atStart();
 
@@ -843,6 +944,10 @@ Project::~Project()
     const auto namesFailedNow = takeNamesWritten(); // a write of them under way finished first, pending again if it failed
     namesWriter = nullptr;
     autosaveWriter->wait();
+
+    // A backup that save made first and couldn't make goes into the log as the project closes, with no alert for a project
+    // that is going (after a Save As that worked, say); it is told when the project is next open and saved, if it fails again.
+    onBackupFailed = [] (const juce::String& message) { juce::Logger::writeToLog (message); };
     finishBackgroundSave(); // a save in the background under way, which took them along: pending again if it failed
     compareWithSavedState();
 
@@ -906,11 +1011,20 @@ juce::Result Project::save()
 
     Trial::keepOpenTrial (*song);
 
-    autosaveWriter->wait(); // an autosave being written, which this makes old
+    // An autosave or a save in the background being written, which this makes old: as long as the drive takes to write the
+    // project file (a save in the background backs it up first, at most every backupMinutes), as an earlier save by hand
+    // took to write it on this thread.
+    autosaveWriter->wait();
+    tellBackupOutcome();    // the backup that save made first, if it made one
     takeNamesWritten();     // and the versions' names being written into the file, which this writes too
     backgroundSave.reset(); // and a save in the background, which this overtakes
-    backUpProjectFile();
+
+    // The file as it is into the backups, on the writer's thread, before this replaces it: the message thread asks the disk
+    // nothing for it, and waits for it as it waits for its own write.
     backedUpAt = getBackupTime();
+    autosaveWriter->backUp (file, backedUpAt);
+    autosaveWriter->wait();
+    tellBackupOutcome();
 
     // The song's state taken once: written whole (its text made here, as this save writes on the message thread), then the
     // saved copy (nothing changes it between the two).
@@ -1019,10 +1133,12 @@ void Project::saveInBackground()
         || namesWriter->isBusy())
         return;
 
-    // The previous file into the backups every few minutes, not at every save.
+    // The previous file into the backups every few minutes, not at every save: by the writer's thread, before it writes over it.
+    std::optional<juce::int64> backUpAt;
+
     if (const auto now = getBackupTime(); now - backedUpAt >= (juce::int64) backupMinutes * 60 * 1000)
     {
-        backUpProjectFile();
+        backUpAt = now;
         backedUpAt = now;
     }
 
@@ -1032,7 +1148,7 @@ void Project::saveInBackground()
         // The saved copy once it is written (finishBackgroundSave()), and the song written whole from it, its text made on the
         // writer's thread, with no tree between.
         backgroundSave = getSongState (*song);
-        autosaveWriter->write (*backgroundSave, file);
+        autosaveWriter->write (*backgroundSave, file, backUpAt);
     }
 
     namesPending = false; // in what it writes; pending again if the write fails (finishBackgroundSave())
@@ -1050,6 +1166,7 @@ bool Project::finishBackgroundSave()
 
     auto written = std::move (*backgroundSave);
     backgroundSave.reset();
+    tellBackupOutcome(); // the backup it made first, if it made one
 
     if (autosaveWriter->takeFailure())
     {
@@ -1092,53 +1209,67 @@ bool Project::takeAutosaveFailure()
     return true;
 }
 
-juce::File Project::saveCopyAs (const juce::File& parentFolder, const juce::String& name, juce::String& error)
+std::unique_ptr<ProgressItem> Project::saveCopyAs (const juce::File& parentFolder, const juce::String& name,
+                                                   std::function<void (const juce::Result&, const juce::File&)> onFinished)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
     if (! Trial::putBackShowing (*song)) // as save() does
     {
-        error = notWhileShowing;
+        onFinished (juce::Result::fail (notWhileShowing), {});
         return {};
     }
 
-    if (takeNamesWritten()) // the versions' names being written into the file, which the copy is made from, written first
+    if (takeNamesWritten()) // the versions' names being written into the file, written first
         tellNamesFailed();
-    const auto newFile = makeFolderWithFiles (parentFolder, name, error);
 
-    if (newFile == juce::File())
-        return {};
+    // The new project's file, once its folder is whole and in its place, the song written into it there (finishCopyAs()).
+    return startFolderCopy (
+        parentFolder, name, [this] (const juce::File& copy, const juce::File& folder) { return finishCopyAs (copy, folder); },
+        [callback = std::move (onFinished)] (const juce::Result& result, const juce::File& folder)
+        { callback (result, result.wasOk() ? folder.getChildFile (folder.getFileName() + fileExtension) : juce::File()); });
+}
 
+juce::Result Project::finishCopyAs (const juce::File& copy, const juce::File& folder)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    if (const auto placed = putInPlace (copy, folder); placed.failed())
+        return placed;
+
+    // The song as it is now, its plug-ins' own states with it: the window held it as the folders were copied.
+    const auto newFile = folder.getChildFile (folder.getFileName() + fileExtension);
     const juce::ScopedValueSetter<bool> writing (isWriting, true);
     storeForSaving (*song);
     compareStoredStates(); // which this project's file doesn't hold
 
     if (const auto written = writeProjectFile (getSongState (*song), newFile); written.failed())
     {
-        newFile.getParentDirectory().deleteRecursively(); // so that the name can be tried again
-        error = "Phazite couldn't write the project file " + newFile.getFullPathName() + ": " + written.getErrorMessage();
-        return {};
+        folder.deleteRecursively(); // so that the name can be tried again
+        return juce::Result::fail ("Phazite couldn't write the project file " + newFile.getFullPathName() + ": "
+                                   + written.getErrorMessage());
     }
 
-    return newFile;
+    return juce::Result::ok();
 }
 
 //==============================================================================
-// A first save's copy of the project's folders on a background thread, as its progress window shows it: all but the
-// versions on a thread of its own, then the versions by what writes them (VersionsCopier: the history's thread), each piece
-// counted and Cancel stopping either; then, on the message thread, the project moved into it (finishMoveTo()). Deleted
-// before then, it stops the copy and deletes what was copied.
+// A first save's or Save As's copy of the project's folders on a background thread, as its progress window shows it: all but
+// the versions on a thread of its own, then the versions by what writes them (VersionsCopier: the history's thread), each
+// piece counted and Cancel stopping either; then, on the message thread, what makes a project of it (finishing:
+// finishMoveTo(), finishCopyAs()). Deleted before then, it stops the copy and deletes what was copied.
 class Project::FolderCopy final : public ProgressItem,
                                   private juce::Timer
 {
 public:
-    FolderCopy (Project& p, juce::File into, juce::File becomes, FoldersToCopy what, juce::int64 versionsBytes,
-                std::function<void (const juce::Result&)> callback)
+    FolderCopy (Project& p, juce::File into, juce::File becomes, FoldersToCopy what, juce::int64 versionsBytes, CopyFinishing then,
+                CopyFinished callback)
         : project (p),
           copy (std::move (into)),
           folder (std::move (becomes)),
           list (std::move (what)),
           bytes (list.bytes + versionsBytes),
+          finishing (std::move (then)),
           onFinished (std::move (callback))
     {
         const auto from = project.getFolder();
@@ -1195,13 +1326,14 @@ private:
     const juce::File copy, folder;
     const FoldersToCopy list;
     const juce::int64 bytes; // the versions' too
-    const std::function<void (const juce::Result&)> onFinished;
+    const CopyFinishing finishing;
+    const CopyFinished onFinished;
     const std::shared_ptr<State> state = std::make_shared<State>();
     const std::shared_ptr<bool> alive = std::make_shared<bool> (true);
     std::atomic<bool> done { false };
     juce::Result result = juce::Result::ok(); // the job's, read once done is set
     bool finished = false, versionsCopying = false;
-    BackgroundJobs jobs { "Phazite first save", 1, juce::Thread::Priority::normal };
+    BackgroundJobs jobs { "Phazite project copy", 1, juce::Thread::Priority::normal };
 
     void timerCallback() override
     {
@@ -1240,7 +1372,7 @@ private:
     void finish (const juce::Result& copied)
     {
         finished = true;
-        auto moved = copied.wasOk() ? project.finishMoveTo (copy, folder) : copied;
+        auto moved = copied.wasOk() ? finishing (copy, folder) : copied;
 
         if (moved.failed())
             copy.deleteRecursively();
@@ -1249,7 +1381,7 @@ private:
 
         // Last, through a copy: the progress window may delete this, and the function with it, as it is told.
         if (const auto callback = onFinished; callback != nullptr)
-            callback (moved);
+            callback (moved, folder);
     }
 
     void endVersionsCopy()
@@ -1274,13 +1406,21 @@ std::unique_ptr<ProgressItem> Project::moveTo (const juce::File& parentFolder, c
     if (takeNamesWritten()) // and its file whole, the versions' names in it, before the copy reads it
         tellNamesFailed();
 
+    return startFolderCopy (
+        parentFolder, name, [this] (const juce::File& copy, const juce::File& folder) { return finishMoveTo (copy, folder); },
+        [callback = std::move (onFinished)] (const juce::Result& result, const juce::File&) { callback (result); });
+}
+
+std::unique_ptr<ProgressItem> Project::startFolderCopy (const juce::File& parentFolder, const juce::String& name, CopyFinishing finishing,
+                                                        CopyFinished onFinished)
+{
     juce::String error;
     const auto folder = findNewProjectFolder (parentFolder, name, error);
     const auto copy = folder != juce::File() ? makeCopyFolder (folder, leftoverRemovals, error) : juce::File();
 
     if (copy == juce::File())
     {
-        onFinished (juce::Result::fail (error));
+        onFinished (juce::Result::fail (error), {});
         return {};
     }
 
@@ -1289,7 +1429,8 @@ std::unique_ptr<ProgressItem> Project::moveTo (const juce::File& parentFolder, c
     // written), and a file another program holds a moment is tried again there, which it can't be on the message thread.
     auto list = listFoldersToCopy (getFolder(), FoldersListed::allButVersions);
     const auto versionsBytes = listFoldersToCopy (getFolder(), FoldersListed::versions).bytes;
-    return std::make_unique<FolderCopy> (*this, copy, folder, std::move (list), versionsBytes, std::move (onFinished));
+    return std::make_unique<FolderCopy> (*this, copy, folder, std::move (list), versionsBytes, std::move (finishing),
+                                         std::move (onFinished));
 }
 
 void Project::setBackupTime (juce::int64 now)
@@ -1322,31 +1463,6 @@ juce::Result Project::finishMoveTo (const juce::File& copy, const juce::File& fo
     return juce::Result::ok();
 }
 
-juce::File Project::makeFolderWithFiles (const juce::File& parentFolder, const juce::String& name, juce::String& error) const
-{
-    const auto folder = findNewProjectFolder (parentFolder, name, error);
-    const auto copy = folder != juce::File() ? makeCopyFolder (folder, leftoverRemovals, error) : juce::File();
-
-    if (copy == juce::File())
-        return {};
-
-    // A failure removes the half-made copy, so that the name can be tried again.
-    std::atomic<juce::int64> copied { 0 };
-    auto result = copyFolders (getFolder(), copy, listFoldersToCopy (getFolder()), [] { return false; }, copied);
-
-    if (result.wasOk())
-        result = putInPlace (copy, folder);
-
-    if (result.failed())
-    {
-        copy.deleteRecursively();
-        error = result.getErrorMessage();
-        return {};
-    }
-
-    return folder.getChildFile (folder.getFileName() + fileExtension);
-}
-
 void Project::setFile (const juce::File& newFile)
 {
     // The song finds the files it plays by their paths relative to it; what plays it finds them again.
@@ -1358,70 +1474,22 @@ void Project::setFile (const juce::File& newFile)
         session->update();
 }
 
-void Project::backUpProjectFile()
+void Project::tellBackupOutcome()
 {
-    if (! file.existsAsFile())
-        return;
-
-    const auto backups = getBackupsFolder();
-    backups.createDirectory();
-
-    // The project's backups, oldest first (Project.h names them); nothing else there is one.
-    auto versions = findBackups (file);
-
-    // A file the newest backup holds already is no new backup (ten saves without a change make one), and its versions
-    // are thinned as they are. One that can't be made is told, once until one is made again; the save goes on without it.
-    if (versions.empty() || ! file.hasIdenticalContentTo (versions.back().file))
+    // One that can't be made is told, once until one is made again; the save went on without it.
+    switch (autosaveWriter->takeBackupOutcome())
     {
-        // Named, and dated, by when this version was saved, as a copy doesn't keep that everywhere (on Linux JUCE's copy is
-        // a new file). A file that can't be read is no copy either, said before JUCE tries: on Linux its copy reads from a
-        // stream it hasn't checked, and asserts. JUCE workaround 36 (docs/juce-workarounds.md).
-        const auto saved = file.getLastModificationTime();
-        const auto stem = getBackupStem (file, saved);
-        auto copy = backups.getChildFile (stem + fileExtension);
-        int number = 1;
-
-        while (copy.exists())
-            copy = backups.getChildFile (stem + "_" + juce::String (++number) + fileExtension);
-
-        if (! file.hasReadAccess() || ! file.copyFileTo (copy))
-        {
-            if (! std::exchange (backupFailed, true) && onBackupFailed != nullptr)
-                onBackupFailed ("Phazite couldn't copy the project's last saved version into " + backups.getFullPathName()
-                                + ". It saved the project without a backup; check that that folder can be written to.");
-
-            return;
-        }
-
-        copy.setLastModificationTime (saved);
-        versions.push_back ({ copy, saved.toMilliseconds(), number });
-        std::sort (versions.begin(), versions.end(), isOlder); // newest, unless the computer's clock went back
-    }
-
-    backupFailed = false;
-
-    // Kept by age, as Local History is, and the newest of those older than that too (Project.h). Oldest first, so that of
-    // two of one time keepByAge() keeps the later one.
-    std::vector<juce::int64> times;
-
-    for (const auto& version : versions)
-        times.push_back (version.time);
-
-    const auto now = getBackupTime();
-    auto keep = keepByAge (times, now);
-
-    for (size_t i = versions.size(); i-- > 0;)
-    {
-        if (now - versions[i].time > keptByAge::dailyFor)
-        {
-            keep[i] = true; // newest first: the newest of them
+        case BackupOutcome::none:
             break;
-        }
+        case BackupOutcome::kept:
+            backupFailed = false;
+            break;
+        case BackupOutcome::failed:
+            if (! std::exchange (backupFailed, true) && onBackupFailed != nullptr)
+                onBackupFailed ("Phazite couldn't copy the project's last saved version into " + getBackupsFolder().getFullPathName()
+                                + ". It saved the project without a backup; check that that folder can be written to.");
+            break;
     }
-
-    for (size_t i = 0; i < versions.size(); ++i)
-        if (! keep[i])
-            versions[i].file.deleteFile();
 }
 
 void Project::clearToCompare()

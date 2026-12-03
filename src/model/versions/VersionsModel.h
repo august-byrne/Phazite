@@ -67,11 +67,6 @@ struct VersionChange
 bool keepsVersions (const ProjectContext&);
 bool isReadingVersions (const ProjectContext&);
 
-// Waits until the versions being written are written (each on the history's thread, the initial version too), so that the
-// project's folder can be copied whole, its versions with it: before a new project's first save moves it, and before Save
-// As copies it.
-void waitForVersionsWritten (const ProjectContext&);
-
 // What the histories of projects that closed still write (a version or a snapshot given as each closed), each on its own
 // thread, which a close never waits for: how many writes, the projects' names, and a wait for them all, however long it
 // takes (as the program ends, once its window said so: app/ProjectSession.h, closeAndFinishThen()). Message thread.
@@ -154,7 +149,7 @@ juce::String getVersionDraftNote (const ProjectContext&);
 bool saveVersion (ProjectContext&, std::function<void (juce::Result)> done = {});
 bool isSavingVersion (const ProjectContext&);
 
-// Whether a first save is copying the project's Versions folder as it moves (VersionHistory::copyFolder()): meanwhile nothing
+// Whether a first save or Save As is copying the project's Versions folder (VersionHistory::copyFolder()): meanwhile nothing
 // is saved, merged or switched, and the view says why ("Saving the project...").
 bool isSavingProjectFolder (const ProjectContext&);
 

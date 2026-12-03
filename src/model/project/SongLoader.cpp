@@ -3,6 +3,7 @@
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/Json.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ElementSink.h"
@@ -357,19 +358,14 @@ namespace
                     keepTexts (child, exponentsOnly, tables);
         }
 
-        // A full path on any system: this one's, one from the root ("/home/...", "\..."), or a Windows drive's ("C:..."). A
-        // ':' anywhere else is part of a file's name, which Linux allows ("Audio/Loop 1:2.wav").
+        // Whether a text is taken for a full path on some system: this one's (juce::File::isAbsolutePath(): from a
+        // separator, or any character and a ':' on Windows), one from a root ("/home/...", "\..."), or a Windows drive's
+        // ("C:..."). A ':' anywhere else is part of a file's name, which Linux allows ("Audio/Loop 1:2.wav"). A path from the
+        // home folder ("~...") is judged before this.
         bool isFullPath (const juce::String& path)
         {
             return juce::File::isAbsolutePath (path) || path.startsWithChar ('\\') || path.startsWithChar ('/')
-                   || (path.length() >= 2 && juce::CharacterFunctions::isLetter (path[0]) && path[1] == ':');
-        }
-
-        // A path on a network share ("\\server\share", "//server/share", "\\?\UNC\..."), which Windows connects to as it is
-        // looked at.
-        bool isNetworkPath (const juce::String& path)
-        {
-            return path.length() >= 2 && (path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/');
+                   || (path.length() >= 2 && path[1] == ':');
         }
 
         // Whether a value is one of a property's words, as Schema.h describes them.
@@ -1131,12 +1127,16 @@ namespace
             }
 
             //==============================================================================
-            // Every sound file where this computer can look for it without going elsewhere: a path within the project's
-            // folder, or a full path of this computer's or another's, as Phazite writes one where a file couldn't be copied
-            // in (Import.h: copyIntoProject()), stays as it is. One that no Phazite writes is looked for in the project's
-            // Audio folder by its name, as it is, which the Project view lists as missing until it is found: a network
-            // share's, which Windows would connect to as it looks, and one that leaves the project's folder with "..". And an
-            // audio clip without a file goes.
+            // Every sound file where this computer can look for it without going elsewhere, judged by where its path leads
+            // (WholeFile.h: walkPathWithin(), readSongPath()), never by its text alone, stays as it is: a path within the
+            // project's folder; one from the user's home folder within it ("~/Music/Kick.wav"); and a full path of this
+            // computer's or another's whose rest stays below its root, as Phazite writes one where a file couldn't be copied in
+            // (Import.h: copyIntoProject()). One that no Phazite writes is looked for in the project's Audio folder by its
+            // name, which the Project view lists as missing until it is found: a network share's, which Windows would connect
+            // to as it looks ("\\server\share", "\\?\UNC\..."), and any path that leaves where it starts, by ".." or a root
+            // or a drive after "~/" ("~/a/../../..//server/share", "C:/..//server/share", "~/C:/Windows"), which juce::File
+            // would make a network path, another drive's or a relative one of (JUCE workaround W66,
+            // docs/juce-workarounds.md). And an audio clip without a file goes.
             void keepPath (NodeRef element, int place)
             {
                 const auto path = element.getProperty (place).text();
@@ -1144,11 +1144,15 @@ namespace
                 if (path.isEmpty() || folder == juce::File())
                     return;
 
-                if (isNetworkPath (path) ? false : isFullPath (path) || folder.getChildFile (path).isAChildOf (folder))
+                const auto kept = path.startsWithChar ('~') ? isHomePath (path)
+                                  : isFullPath (path)       ? isFullPathWithin (path)
+                                                            : readSongPath (path, folder) != juce::File();
+
+                if (kept)
                     return;
 
                 const auto name = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
-                element.setPropertyAt (place, "Audio/" + (name.isNotEmpty() && name != ".." ? name : juce::String ("missing")));
+                element.setPropertyAt (place, "Audio/" + (! name.containsOnly (". ") ? name : juce::String ("missing")));
             }
 
             void keepPaths (NodeRef tree)

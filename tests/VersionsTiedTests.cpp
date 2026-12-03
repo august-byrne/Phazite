@@ -297,7 +297,7 @@ TEST_CASE ("Every command that makes the song grow from another version moves wh
     SUBCASE ("Save a Copy As: the copy's history, which it grows from as this one does")
     {
         juce::String error;
-        const auto copied = s.getProject().saveCopyAs (s.getProject().getFolder().getParentDirectory(), "Copy", error);
+        const auto copied = phazite::test::saveCopyAs (s.getProject(), s.getProject().getFolder().getParentDirectory(), "Copy", error);
         REQUIRE_MESSAGE (copied != juce::File(), error.toStdString());
         CHECK (namesInFile (copied) == phazite::VersionHistory::Names { main, quieter });
         CHECK (phazite::findVersionsNamedByProject (copied).contains (quieter));
@@ -1106,7 +1106,7 @@ TEST_CASE ("A names write under way finishes before a save or a copy of the file
     {
         // The copy made once the names are in the file.
         juce::String error;
-        const auto copied = s.getProject().saveCopyAs (s.getProject().getFolder().getParentDirectory(), "Copy", error);
+        const auto copied = phazite::test::saveCopyAs (s.getProject(), s.getProject().getFolder().getParentDirectory(), "Copy", error);
         REQUIRE_MESSAGE (copied != juce::File(), error.toStdString());
         CHECK (namesAt.load() >= 0);
         CHECK (namesAt.load() < copyAt.load());

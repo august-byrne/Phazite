@@ -394,10 +394,11 @@ inline const Property<int> deviceWindowY { "windowY", on (DEVICE), Kind::view, u
 // (VALUES and SOUNDS, with the elements above.)
 
 // On a plug-in's DEVICE: which plug-in it is, as scanning found it and a preset names it (preset::plugin):
-// its format ("VST3"), name, maker (manufacturer), identifier (its file on the computer it was added on, or what its
-// format finds it by) and unique ID (int: JUCE's number for it, which for a VST3 is made from its class ID). A song finds
-// its plug-in by its format, unique ID and maker first, wherever this computer keeps its file
-// (model/mixer/internal/Mixer.h: findKnownPlugin()), then by its file and name, then by its name.
+// its format ("VST3"), name, maker (manufacturer), identifier (its file on the computer it was added on, its full path, or
+// "~/" and the rest for one under the user's home folder, which names no user: "~/AppData/Local/Programs/Common/VST3/
+// Synth.vst3", WholeFile.h: writeSongPath(); or what its format finds it by) and unique ID (int: JUCE's number for it, which
+// for a VST3 is made from its class ID). A song finds its plug-in by its format, unique ID and maker first, wherever this
+// computer keeps its file (model/mixer/internal/Mixer.h: findKnownPlugin()), then by its file and name, then by its name.
 inline const Property<juce::String> pluginFormat { "format", on (DEVICE), Kind::song };
 inline const Property<juce::String> pluginName { "name", on (DEVICE), Kind::song };
 inline const Property<juce::String> pluginMaker { "manufacturer", on (DEVICE), Kind::song };
@@ -785,7 +786,8 @@ namespace versions
     // one, or two for a merge, separated by spaces; none for the first); its name and note, as the user gave them, or none;
     // the summary of its changes, which names it while it has no name of its own; when it was saved (saved, milliseconds
     // since 1970); the branch it was saved on (branch: the branch's id); and the Phazite that saved it (phazite: its
-    // version, model/engine/AppInfo.h). With a FILE for each audio file its song plays: its path (as clipFile holds it),
+    // version, model/engine/AppInfo.h). With a FILE for each audio file its song plays: its path (as clipFile holds it:
+    // "~/" and the rest for one under the user's home folder),
     // its size in bytes, and the SHA-256 of what it holds (sha256). And, for a merge that gave new IDs to what the other line
     // added (model/versions/internal/SongMerge.h), a RENUMBERED for each: the ID as the other line has it (from) and as the
     // merge gave it (to), and for a note its clip's group (clip: "link <alias group>" or "clip <id>"), so that a later merge
@@ -1078,8 +1080,9 @@ inline const Property<int> controlChannel { "channel", on (CONTROL), whole (1.0,
 // On an audio CLIP (model/arrangement/internal/AudioClips.h). One that follows the song's tempo, or is pitched or reversed,
 // plays a render of its file that Phazite makes itself (roadmap step 2.18; model/arrangement/internal/ClipRenders.h).
 
-// The audio file it plays: a path relative to the project's file, with / between its parts whatever the system, or a full
-// path.
+// The audio file it plays: a path relative to the project's file, with / between its parts whatever the system; or, for a
+// file Phazite couldn't copy into the project, its full path, or "~/" and the rest for one under the user's home folder
+// ("~/Music/Kick.wav", with /: WholeFile.h, writeSongPath()), which names no user.
 inline const Property<juce::String> clipFile { "file", on (CLIP), Kind::song };
 
 // double, 0 or more: the part of the file it plays, from and to, in seconds of the file as it was recorded, from < to,
@@ -1149,7 +1152,8 @@ inline const Property<double> clipTakeLength { "takeLength", on (CLIP), within (
 // named by its note (0 to 127): "pad36Sound" names one of its factory sounds for the first layer (devices/drums/
 // FactoryDrums.h: "808 Kick"; with none, or a name that is none of theirs, the pad's own in the default kit, and nothing
 // off the default kit's sixteen pads), and "pad36SoundFile" a sound file it plays instead while it is there: a path
-// relative to the project's folder ("Audio/Kick 01.wav"), or in a preset's file to the preset's ("Kit Sounds/Kick 01.wav");
+// relative to the project's folder ("Audio/Kick 01.wav"), or in a preset's file to the preset's ("Kit Sounds/Kick 01.wav"),
+// or, for a file Phazite couldn't copy into the project, as clipFile names one (its full path, or "~/" and the rest);
 // "pad36Sound2" to "pad36Sound4" and "pad36SoundFile2" to "pad36SoundFile4" the same for its other layers, which play nothing
 // without them.
 inline constexpr int drumPads = 128, drumLayers = 4; // as devices::DrumSampler::numPads and numLayers
@@ -1185,7 +1189,8 @@ inline const juce::Identifier& getPadSoundFile (int pad, int layer = 0)
 // oscillators plays: "osc1Wavetable" and "osc2Wavetable" name one of its factory tables (devices/wavetable/
 // FactoryWavetables.h: "Vowels"; with none, or a name that is none of theirs, the first, "Basic Shapes"), and
 // "osc1WavetableFile" and "osc2WavetableFile" a sound file it plays instead while they are there: a path relative to the
-// project's folder ("Audio/Growl.wav"), or in a preset's file to the preset's. osc counts from 0.
+// project's folder ("Audio/Growl.wav"), or in a preset's file to the preset's, or, for a file Phazite couldn't copy into
+// the project, as clipFile names one (its full path, or "~/" and the rest). osc counts from 0.
 inline const Family oscillatorWavetables { "osc<osc>Wavetable", juce::StringArray { "osc1Wavetable", "osc2Wavetable" }, on (SOUNDS),
                                            Kind::song };
 inline const Family oscillatorWavetableFiles { "osc<osc>WavetableFile", juce::StringArray { "osc1WavetableFile", "osc2WavetableFile" },
@@ -1204,7 +1209,8 @@ inline const juce::Identifier& getOscillatorWavetableFile (int osc)
 // Phazite's sampler (devices/sampler/Sampler.h) keeps in its DEVICE's SOUNDS what it plays: "sample" names one of its
 // factory sounds (devices/sampler/FactorySamples.h: "808 Bass"; with none, or a name that is none of theirs, the first),
 // "sampleFile" a sound file it plays instead while it is there: a path relative to the project's folder ("Audio/Vox.wav"),
-// or in a preset's file to the preset's; "sampleSlices" the slices put in by hand, which stay whatever slices it, their starts as
+// or in a preset's file to the preset's, or, for a file Phazite couldn't copy into the project, as clipFile names one (its
+// full path, or "~/" and the rest); "sampleSlices" the slices put in by hand, which stay whatever slices it, their starts as
 // parts of the sound's length from 0 to 1, in order, a space between them ("0.125 0.25"); and "sampleSlicesRemoved" where
 // slices it found were taken away by hand, the same way. None for none.
 inline const Property<juce::String> samplerSample { "sample", on (SOUNDS), Kind::song };

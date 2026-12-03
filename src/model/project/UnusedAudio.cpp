@@ -53,10 +53,10 @@ namespace
 {
     std::atomic<int> savedFilesRead { 0 }, savedFilesReadOnMessageThread { 0 };
 
-    // A path as a song holds it: within the project's folder, or a full one.
+    // A path as a song holds it (WholeFile.h: readSongPath()): within the project's folder, from the home folder, or full.
     juce::File resolve (const juce::File& projectFolder, const juce::String& path)
     {
-        return juce::File::isAbsolutePath (path) ? makeFileOfFullPath (path) : projectFolder.getChildFile (path);
+        return readSongPath (path, projectFolder);
     }
 
     // The songs the project's files on the disk hold: the project file as saved, its autosave and its backups, which closing

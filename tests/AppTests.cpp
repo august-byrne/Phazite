@@ -628,8 +628,9 @@ TEST_CASE ("A first save and Save As wait for the versions being written, which 
     REQUIRE (phazite::saveVersion (context));
     answer = projects.getChildFile ("Beat copy.phazite");
     REQUIRE (registry.invoke ("project.saveAs"));
+    const auto copied = projects.getChildFile ("Beat copy").getChildFile ("Beat copy.phazite");
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&session, &copied] { return session.getProject()->getFile() == copied; }));
     CHECK (errors.isEmpty());
-    REQUIRE (session.getProject()->getFile() == projects.getChildFile ("Beat copy").getChildFile ("Beat copy.phazite"));
     REQUIRE (phazite::test::dispatchMessagesUntil (settled, phazite::test::versionHistoryTimeout));
     CHECK (names() == juce::StringArray ("Sketch", "First version"));
 
@@ -915,14 +916,14 @@ TEST_CASE ("A save that fails says so, and the project stays open with its chang
     CHECK (session.getProject()->hasUnsavedChanges());
     phazite::test::checkSessionIdle (session);
 
-    // "Save As...": the changes saved somewhere else, as a copy, and it closes.
+    // "Save As...": the changes saved somewhere else, as a copy (in the background, as Save As copies), and it closes.
     answer = Answer::saveAs;
     const auto elsewhere = temp.folder.getChildFile ("Elsewhere");
     session.chooseSaveFile = [&elsewhere] (const juce::File&, std::function<void (const juce::File&)> callback)
     { callback (elsewhere.getChildFile ("Rescued")); };
     session.closeThen ([&closed] (bool wasClosed) { closed = wasClosed; });
     CHECK (asked.size() == 2);
-    CHECK (closed);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&closed] { return closed; }));
     const auto rescued = elsewhere.getChildFile ("Rescued").getChildFile ("Rescued.phazite");
     CHECK (rescued.loadFileAsString().contains ("pop"));
     CHECK (recent.getProjects().contains (rescued));
@@ -1310,7 +1311,7 @@ TEST_CASE ("An autosave that can't be read gives way to the project's own file, 
 
 TEST_CASE ("A backup that can't be made is told, and the save goes on")
 {
-    // Known bug 40: Project::backUpProjectFile() ignored copyFileTo()'s result.
+    // Known bug 40: the project's backup ignored its copy's result.
     auto& engine = phazite::test::getEngineContext();
     phazite::test::TemporaryFolder temp;
     phazite::Settings settings;
@@ -1483,6 +1484,107 @@ TEST_CASE ("A new project's first save copies its folders in the background, wit
     CHECK (file.getSiblingFile ("Audio").getChildFile ("Take 1.wav").getSize() == take.getSize());
     CHECK (projects.findChildFiles (juce::File::findFilesAndDirectories, false).size() == 1);
     CHECK (recent.getProjects() == juce::Array<juce::File> { file });
+    CHECK (errors.isEmpty());
+    phazite::test::checkSessionIdle (session);
+}
+
+TEST_CASE ("Save As copies the project's folders in the background, with its progress, and goes on in the copy only once it is "
+           "whole: cancelled or failed, the project stays where it was, with nothing at the new place")
+{
+    // Save As copied the folders on the message thread, without progress, after waiting there for the versions' writes.
+    auto& engine = phazite::test::getEngineContext();
+    phazite::test::TemporaryFolder temp;
+    const auto file = createClosedProject (temp.folder, "Song");
+    const auto copies = temp.folder.getChildFile ("Copies");
+    phazite::Settings settings;
+    phazite::RecentProjects recent (settings);
+    phazite::ProjectSession session (engine, recent, temp.folder, temp.folder.getChildFile ("Unsaved"));
+    phazite::CommandRegistry registry;
+    phazite::test::RenderHost renders;
+    session.addCommands (registry, renders);
+    session.setWorkShownAfter (0); // its progress window at the next turn, not after a second
+    session.setAutoSave (false);   // the project it came from keeps its last saved version, without the change
+    session.chooseSaveFile = [&copies] (const juce::File&, std::function<void (const juce::File&)> callback)
+    { callback (copies.getChildFile ("Song copy")); };
+    juce::StringArray errors;
+    session.onError = [&errors] (const juce::String& title, const juce::String& message) { errors.add (title + ": " + message); };
+    session.openProject (file);
+    REQUIRE (session.getProject() != nullptr);
+    phazite::test::dispatchPendingMessages();
+    phazite::test::changeSongInStep (session.getProject()->getSong(), "Copied"); // unsaved: the copy takes it
+
+    const auto listCopies = [&copies] { return copies.findChildFiles (juce::File::findFilesAndDirectories, false); };
+
+    // A large recording, which another program holds as the copy reaches it, the copy stopped there: it is still under way
+    // when the progress window shows.
+    juce::MemoryBlock recording ((size_t) largeRecording, true);
+    const auto take = session.getProject()->getAudioFolder().getChildFile ("Take 1.wav");
+    REQUIRE (take.replaceWithData (recording.getData(), recording.getSize()));
+
+    {
+        const phazite::test::HeldFile held (take);
+        CopyStopped stopped;
+
+        // Only where the file can be held from this user: else the copy can't be kept under way, and the cases below run alone.
+        if (! held.works())
+        {
+            MESSAGE ("The file can't be held from this user: the copy can't be kept under way.");
+        }
+        else
+        {
+            // The copy runs in the background, the window held, its progress window showing; the project stays where it was.
+            REQUIRE (registry.invoke ("project.saveAs"));
+            CHECK (session.getContext().isHoldingForWork());
+            REQUIRE (
+                phazite::test::dispatchMessagesUntil ([&renders, &stopped] { return renders.render != nullptr && stopped.isReached(); }));
+            CHECK (renders.render->getTitle() == "Saving Song copy");
+            CHECK (renders.render->getProgress() >= 0.0f);
+            CHECK (session.getProject()->getFile() == file);
+
+            // Cancelled, nothing is left of the copy, and the project is where it was, its change unsaved.
+            stopped.letGo(); // its next try sees it is to stop
+            renders.render = nullptr;
+            phazite::test::dispatchPendingMessages();
+            CHECK (session.getProject()->getFile() == file);
+            CHECK (session.getProject()->hasUnsavedChanges());
+            CHECK_FALSE (session.getContext().isHoldingForWork());
+            CHECK (listCopies().isEmpty());
+            CHECK (errors.isEmpty());
+            phazite::test::checkSessionIdle (session); // Save As ended with its copy
+        }
+    }
+
+    // The new project's file can't be written, as on a full disk: it says why, leaves nothing at the new place, and the
+    // project stays where it was.
+    {
+        const phazite::WholeFileHook full ([&copies] (const juce::File& written) { return ! written.isAChildOf (copies); });
+        REQUIRE (registry.invoke ("project.saveAs"));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&errors] { return ! errors.isEmpty(); }));
+    }
+
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (errors.size() == 1);
+    CHECK (errors[0].startsWith ("Phazite couldn't save the project: "));
+    CHECK (errors[0].contains ("not enough space"));
+    CHECK (session.getProject()->getFile() == file);
+    CHECK_FALSE (session.getContext().isHoldingForWork());
+    CHECK (listCopies().isEmpty());
+    phazite::test::checkSessionIdle (session);
+    errors.clear();
+
+    // Again, to the end: the project goes on in the copy, with its change and its recording whole there; the project it
+    // came from keeps its last saved version.
+    REQUIRE (registry.invoke ("project.saveAs"));
+    const auto copied = copies.getChildFile ("Song copy").getChildFile ("Song copy.phazite");
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&session, &copied] { return session.getProject() != nullptr && session.getProject()->getFile() == copied; }));
+    phazite::test::dispatchPendingMessages();
+    CHECK (renders.render == nullptr);
+    CHECK_FALSE (session.getContext().isHoldingForWork());
+    CHECK (copied.getSiblingFile ("Audio").getChildFile ("Take 1.wav").getSize() == take.getSize());
+    CHECK (copied.loadFileAsString().contains ("Copied"));
+    CHECK_FALSE (file.loadFileAsString().contains ("Copied"));
+    CHECK (listCopies().size() == 1);
     CHECK (errors.isEmpty());
     phazite::test::checkSessionIdle (session);
 }
@@ -2145,9 +2247,10 @@ TEST_CASE ("Save As while recording stops recording first and keeps the take, wh
     playback.play (0.25);
 
     session.saveProjectAs();
-    REQUIRE (session.getProject() != nullptr);
+    CHECK_FALSE (phazite::isRecording (song)); // stopped at once, before the copy
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&session, &copyFolder] { return session.getProject() != nullptr && session.getProject()->getFile().isAChildOf (copyFolder); }));
     const auto copy = session.getProject()->getFile();
-    CHECK (copy.isAChildOf (copyFolder));
     CHECK (copy.loadFileAsString().contains ("<NOTE"));
     auto& copied = session.getProject()->getSong();
     CHECK_FALSE (phazite::isRecording (copied));

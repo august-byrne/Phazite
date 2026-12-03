@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <functional>
+#include <optional>
 
 namespace phazite
 {
@@ -69,6 +70,55 @@ private:
 // Linux's) counts as full too, and juce::File asserts before it takes it for one on the current drive: here it is that
 // file without the assertion, as such a path is nothing Phazite did wrong. JUCE workaround W37 (docs/juce-workarounds.md).
 juce::File makeFileOfFullPath (const juce::String& path);
+
+// A file's path as a song holds it, and so its project and its versions (Schema.h: clipFile, the devices' sound files,
+// pluginIdentifier; a version's FILE), with no name of the user's in it, as people post their projects: one within the
+// project's folder (if one is given) relative to it ("Audio/Kick.wav"); one under the user's home folder "~/" and the rest
+// ("~/Music/Kick.wav"), whatever the system, unless the home folder is a root or no folder; each with "/" between its
+// parts. Any other as its full path, as it is ("D:\Samples\Kick.wav", "/usr/lib/vst3/Synth.vst3"). Any thread.
+juce::String writeSongPath (const juce::File& file, const juce::File& projectFolder = {});
+
+// The file a path from a file names (a project's, a version's, a preset's, each maybe someone else's), judged by where it
+// leads, never by its text alone; none where that isn't where such a path may lead. Any thread.
+// - "~/" and the rest: the file in this computer's user's home folder, whatever system wrote it, within that folder (the
+//   rest walked: walkPathWithin()), not "~/" alone, and none where the home folder is a root or no folder (HOME=/).
+// - A full path, this system's (juce::File::isAbsolutePath()): the file from its root, the rest walked from there; none for
+//   a network path, a drive's path that names no root ("C:Kick.wav"), or another system's (a drive's on Linux).
+// - Any other: within the project's folder, walked from there; none without one.
+// And none of any whose full path is a network path, two separators first ("\\server\share", "\\?\UNC\...", "\\.\pipe"),
+// or not full: so that a file from someone else makes Windows ask no share as it is looked for, read or hashed.
+// Whether a path is one from the home folder ("~/" and a rest within it, wherever this computer's home folder is); whether
+// it starts with "~" and isn't, which the loader names from the project's Audio folder instead (SongLoader.h:
+// makeDocumentConsistent()); whether a full path's rest stays within its root, on any system's terms; and whether a path
+// is whole, naming a file wherever the song is (from the home folder, or full, as readSongPath() reads it here).
+juce::File readSongPath (const juce::String& path, const juce::File& projectFolder = {});
+bool isHomePath (const juce::String& path);
+bool isBrokenHomePath (const juce::String& path);
+bool isFullPathWithin (const juce::String& path);
+bool isWholePath (const juce::String& path);
+
+// A path's pieces walked from where it starts, without the file system, as each path from a file is before juce::File
+// sees it: between separators of either kind, an empty piece ("a//b") and "." are none, ".." a step back, which may not go
+// above the start; joined with "/" ("Audio/./x/../Kick.wav": "Audio/Kick.wav"; "" for none). None for one that climbs
+// above its start, or holds a piece of dots and spaces alone but "." and "..", which Windows may read as a step. A plain
+// function, which tests/SongCheck.cpp shares. JUCE workaround W66 (docs/juce-workarounds.md).
+std::optional<juce::String> walkPathWithin (const juce::String& path);
+
+// The user's home folder as the song's paths are written and read from it: none where it is a root or no folder; the
+// tests' stand-in while one lives (HomeFolderForTests). Any thread.
+juce::File getHomeFolder();
+
+// For tests: while one lives, the folder writeSongPath() and readSongPath() take for the user's home folder, on every
+// thread, in place of the computer's (juce::File::userHomeDirectory). One at a time.
+class HomeFolderForTests
+{
+public:
+    explicit HomeFolderForTests (const juce::File& folder);
+    ~HomeFolderForTests();
+
+private:
+    JUCE_DECLARE_NON_COPYABLE (HomeFolderForTests)
+};
 
 // Whether Windows keeps a file's name for a device (CON, PRN, AUX, NUL, COM0 to COM9, LPT0 to LPT9, in any case, and with
 // the superscript digits), so that a file of it can't be made: by what comes before its first dot, spaces at its end left

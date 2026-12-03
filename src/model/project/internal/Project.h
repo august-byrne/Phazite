@@ -87,7 +87,8 @@ void setLeftoverCopyRemoval (std::function<bool (const juce::File&)> removal);
 //   Audio/           recordings and imported audio
 //   Generated/       sounds made by Phazite's generators
 //   Renders/         exports: the song, and its stems
-//   Backups/         earlier versions of the project file, kept by age (backUpProjectFile()), and the autosave
+//   Backups/         earlier versions of the project file, kept by age (a backup: below, before tellBackupOutcome()), and
+//                    the autosave
 //   Cache/           frozen tracks' files (model/mixer/internal/Freeze.h) and renders of stretched audio clips (the song's
 //                    cache folder). Closing the project deletes what nothing in it uses any more. Only the clips' renders
 //                    can always be made again: a frozen track's file may be all that is left of a plug-in this computer
@@ -123,7 +124,7 @@ public:
 
     // The newest of the project's backups and its autosave that reads as a song, and the song, loaded as the project's file is
     // (SongLoader.h: readSongText(), against the project's folder); none for none. Other files in Backups/ (another name's
-    // autosave, a file put there) are not the project's (backUpProjectFile()). Any thread.
+    // autosave, a file put there) are not the project's (a backup: below, before tellBackupOutcome()). Any thread.
     static std::pair<juce::File, std::optional<SongState>> readNewestBackup (const juce::File& projectFile);
 
     // True if the project has an autosave from a session that ended without saving or closing the
@@ -156,13 +157,13 @@ public:
     // are none from then on. Message thread only.
     bool checkUnsavedChanges();
 
-    // Saves to the project file. A copy of the previous version goes into Backups/ first (backUpProjectFile()), and the
+    // Saves to the project file. A copy of the previous version goes into Backups/ first (a backup: below), and the
     // new file only replaces the old one once it has been written completely. What is being tried in place (Swap) is kept
     // first, as its own undo step (model/commands/internal/Undo.h: Trial).
     juce::Result save();
 
     // Told, on the message thread, when a save (save(), or Auto Save's) couldn't make its backup, which the save goes on
-    // without: once, until a backup is made again (known bug 40).
+    // without: once, until a backup is made again (known bug 40); as the project closes, into the log instead.
     std::function<void (const juce::String& message)> onBackupFailed;
 
     // Where the song stands in its versions (Schema.h: versionsBranch, versionsBase), written into the project file as the
@@ -204,11 +205,16 @@ public:
     // (which deletes it). Message thread only.
     std::optional<juce::Time> getLastAutosave() const;
 
-    // Saves the project as it is now, unsaved changes included, as a new project <parentFolder>/<name>
-    // with copies of its Audio, Generated and Renders folders. This project and
-    // its file stay as they are. Returns the new project file, or sets error and returns an empty
-    // File (if that folder exists, for example).
-    juce::File saveCopyAs (const juce::File& parentFolder, const juce::String& name, juce::String& error);
+    // Save As: saves the project as it is now, unsaved changes included, as a new project <parentFolder>/<name> with copies
+    // of its Audio, Generated, Renders and Cache folders and its versions, copied as moveTo() copies them (below: in the
+    // background, its versions last by what writes them, into "<name> (saving)" until it is whole, Cancel leaving nothing);
+    // then, once that folder has its name, the song (its plug-ins' own states stored first) written into the new project's
+    // file there. This project and its file stay as they are. Calls back on the message thread, once, with what came of it
+    // and the new project's file (none for a failure, which leaves nothing at the new place: the folder exists, a file
+    // can't be copied, the disk is full). Returns the copy, as moveTo() does, whose deletion cancels it without calling back;
+    // nothing, having called back with why, when it couldn't begin. Message thread; the project must outlive what it returns.
+    std::unique_ptr<ProgressItem> saveCopyAs (const juce::File& parentFolder, const juce::String& name,
+                                              std::function<void (const juce::Result&, const juce::File& newFile)> onFinished);
 
     // Saves the project, unsaved changes included, as <parentFolder>/<name> with copies of its Audio, Generated, Renders and
     // Cache folders and its versions, and goes on there with its undo history: the first save of a project kept with the
@@ -235,7 +241,7 @@ public:
     std::unique_ptr<ProgressItem> moveTo (const juce::File& parentFolder, const juce::String& name,
                                           std::function<void (const juce::Result&)> onFinished);
 
-    // How a first save copies the project's Versions folder, given by what writes into it, its song's history
+    // How a first save or Save As copies the project's Versions folder, given by what writes into it, its song's history
     // (model/versions/internal/VersionHistory.h: makeVersionsCopier()). copy() runs what it is given on the writer's own
     // thread, after every write it was given before, holding every write asked for after until end(), and calls back on the
     // message thread with what came of it. end(), once the move is over, moved or not. Without one, the folder is copied
@@ -450,25 +456,37 @@ private:
     // has unsaved changes, for a save in the background that may yet make an older copy the saved one.
     void compareStoredStates();
 
-    // Makes the folder <parentFolder>/<name> with copies of the project's Audio, Generated, Renders and Cache folders, and
-    // of its Versions if it keeps any, as moveTo() does, and returns the project file that goes in it. If the name is empty,
-    // the folder exists or something can't be written, sets error and returns nothing, leaving nothing behind.
-    juce::File makeFolderWithFiles (const juce::File& parentFolder, const juce::String& name, juce::String& error) const;
     void setFile (const juce::File&); // the project file from now on, the song's too
 
-    // The end of moveTo(): its copy put in the folder's place, and the project saved there.
+    // The copy of moveTo() and saveCopyAs(): the folder <parentFolder>/<name> found (or, with why, nothing), and the project's
+    // folders copied into "<name> (saving)" beside it in the background (FolderCopy); then, on the message thread, what makes
+    // a project of it (finishing, given the copy and the folder it becomes, which puts it in its place or fails, leaving
+    // nothing), and the call back with what came of it and that folder.
     class FolderCopy;
-    juce::Result finishMoveTo (const juce::File& copy, const juce::File& folder);
+    using CopyFinishing = std::function<juce::Result (const juce::File& copy, const juce::File& folder)>;
+    using CopyFinished = std::function<void (const juce::Result&, const juce::File& folder)>;
+    std::unique_ptr<ProgressItem> startFolderCopy (const juce::File& parentFolder, const juce::String& name, CopyFinishing, CopyFinished);
 
-    // The project file into Backups/, unless the newest backup holds the same, named and dated by when that version was
-    // saved (its file's modification time): "<project> YYYY-MM-DD HH-MM-SS.phazite", and "_2", "_3"... after the time for
-    // more of one second, which come after it. Only files so named are the project's backups, and only they are compared
+    // The end of moveTo(): its copy put in the folder's place, and the project saved there. And of saveCopyAs(): its copy put
+    // in the folder's place, and the song written into the new project's file there.
+    juce::Result finishMoveTo (const juce::File& copy, const juce::File& folder);
+    juce::Result finishCopyAs (const juce::File& copy, const juce::File& folder);
+
+    // A backup: the project file into Backups/, unless the newest backup holds the same, named and dated by when that version
+    // was saved (its file's modification time): "<project> YYYY-MM-DD HH-MM-SS.phazite", and "_2", "_3"... after the time
+    // for more of one second, which come after it. Only files so named are the project's backups, and only they are compared
     // and thinned: anything else there stays. Then the backups thinned by age, as Local History is (model/base/KeptByAge.h:
     // every one of the last two hours, the newest of each hour for a day, the newest of each day for 30 days), and the
     // newest of those older than that kept as well: a version's time is when it was saved, so the file a project opened
     // with after a month away is already older than that as it is backed up, and stays the one the project can go back to.
     // The autosave is no backup and stays.
-    void backUpProjectFile();
+    // The work of it runs on the writer's thread (Project.cpp: backUpProjectFile()), before the write that replaces the file,
+    // never on the message thread: a save in the background's before its own write there, which holds nothing; a save by
+    // hand's before it writes, which the message thread waits for (as long as the copy takes, a held file tried again for a
+    // second or so). The message thread tells what came of it, once the writer is done (tellBackupOutcome(): a failure once
+    // until a backup is made again; as the project closes, into the log alone). A close waits for a backup under way as it
+    // waits for the write after it: the copy is whole or not there.
+    void tellBackupOutcome();
     bool backupFailed = false; // told until a backup is made again
 
     // Where the song stands in the project's versions (Schema.h: versionsBranch, versionsBase), which the versions move without

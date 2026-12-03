@@ -46,10 +46,10 @@ namespace phazite
 // |                        | progress window (not the window's hold, | answers it first (Main.cpp: systemRequestedQuit()).             |
 // |                        | not the settings' card)                 |                                                                 |
 // | Quit                   | a command waits for the states          | Waits until the command has run or been dropped, then begins.   |
-// | Quit                   | work holds the window (a song read from | The work is cancelled first (cancelWork(): a first save's copy  |
-// |                        | the versions, an audio file's, a first  | stops, and its save never answers, nor the close that asked     |
-// |                        | save's copy, a damaged file's copies)   | for it; a damaged project's copies read stops, offering         |
-// |                        |                                         | nothing), then the close begins.                                |
+// | Quit                   | work holds the window (a song read from | The work is cancelled first (cancelWork(): a first save's or    |
+// |                        | the versions, an audio file's, a first  | Save As's copy stops, and its save never answers, nor the close |
+// |                        | save's or Save As's copy, a damaged     | that asked for it; a damaged project's copies read stops,       |
+// |                        | file's copies)                          | offering nothing), then the close begins.                       |
 // | Quit                   | a save or a close waits for the states, | A close begins beside it (the rows above).                      |
 // |                        | its window not shown yet                |                                                                 |
 // | A command (the gate)   | a save or a close waits for the states  | Waits too, holding the window; each goes on as the states are   |
@@ -71,8 +71,8 @@ public:
     {
         opening,   // a project: the question after a crash, its autosave's, a damaged file's copies read and offered
         saving,    // Save, or the save a close's question asks for: where an untitled project goes, then its states or its copy
-        savingAs,  // Save As: where the copy goes
-        closing,   // the open project: its plug-ins' states, then whether to save its changes
+        savingAs,  // Save As: where the copy goes, then its copy
+        closing,   // the open project: its plug-ins' states, then whether to save its changes (or a copy of it: Save As)
         quitting,  // what the versions of the projects that closed still write, as Phazite quits
         importing, // a DAWproject: its audio unpacked, then the open project closed; or a branch of the open one made
         command    // a command that reads the plug-ins' states (the context's gate), until it has run or been dropped
@@ -83,8 +83,8 @@ public:
         nothing,      // it goes on now
         answer,       // the user's: a question, or where a file goes
         pluginStates, // the open project's plug-ins' states
-        work,         // work that holds the window or shows its progress: a first save's copy, a damaged project's copies
-                      // read, an import's audio unpacked or its branch made
+        work,         // work that holds the window or shows its progress: a first save's or Save As's copy, a damaged
+                      // project's copies read, an import's audio unpacked or its branch made
         versions,     // what the versions of the projects that closed still write
         save,         // a save it began (a close whose question was answered Save, for an untitled project)
         close         // a close it began (an open, an import: the project open before)

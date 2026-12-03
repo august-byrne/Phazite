@@ -23,7 +23,10 @@
 //           channel's volume and pan, a tempo, a time signature, a note's pitch and velocity, places in beats (from 0 to
 //           maxBeat), a note longer than nothing, and every parameter's value set by hand and every automation point's value in its parameter's range
 //   path    no sound file a song names (an audio clip's, a device's) on a network share, nor leaving the project's folder
-//           with ".."; a full path of any computer's is one Phazite writes itself; nothing for a song without a file
+//           with "..", nor from the home folder out of it or to a root, a share or a drive ("~/a/../..", "~///server",
+//           "~/C:/"), nor a full path above its root ("C:/..//server"): each judged by where its steps lead
+//           (WholeFile.h: walkPathWithin()); a full path of any computer's within its root, or one from the home folder
+//           within it ("~/Music/Kick.wav"), is one Phazite writes itself; nothing for a song without a file
 //   alias   the clips of an alias group (Schema.h: clipLink) hold the same notes and controllers' values (every property of
 //           each NOTE and CONTROL, in the same order), are of one kind, and are two at least
 //   values  of the song's values (model/base/internal/SongValues.h), each area on its own: the clips' lists agree with its

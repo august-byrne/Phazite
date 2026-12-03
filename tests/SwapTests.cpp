@@ -11,10 +11,12 @@
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/SwapModel.h"
+#include "model/devices/internal/DeviceFiles.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/presets/PresetModel.h"
@@ -403,7 +405,7 @@ TEST_CASE ("A kit's preset tried by Swap copies nothing; kept, or kept by anothe
         {
             phazite::Swap swap (song.context, drums);
             REQUIRE (swap.tryFile (preset));
-            CHECK (padFile() == beside.getFullPathName()); // heard from where it is
+            CHECK (phazite::findProjectFile (model, padFile()) == beside); // heard from where it is
             CHECK_FALSE (audio.getChildFile ("Boom.wav").existsAsFile());
             CHECK_FALSE (phazite::isReadingAudio (song.context));
             swap.keep();
@@ -421,19 +423,35 @@ TEST_CASE ("A kit's preset tried by Swap copies nothing; kept, or kept by anothe
             REQUIRE (swap.tryFile (preset));
             song.rename (song.firstTrack, "Beat");
             CHECK_FALSE (swap.isOpen());
-            CHECK (padFile() == beside.getFullPathName()); // kept as tried: nothing copied in the change
+            CHECK (phazite::findProjectFile (model, padFile()) == beside); // kept as tried: nothing copied in the change
         }
 
         phazite::test::waitForAudioWork (song.context);
         CHECK (padFile() == juce::String ("Audio/Boom.wav"));
         CHECK (undo.getUndoName() == juce::String ("Copy Sounds into the Project"));
         phazite::undo (model);
-        CHECK (padFile() == beside.getFullPathName());
+        CHECK (phazite::findProjectFile (model, padFile()) == beside);
         CHECK (undo.getUndoName() == juce::String ("Rename Track"));
         phazite::undo (model);
         CHECK (undo.getUndoName() == juce::String ("Load Preset Kit"));
     }
 
+    SUBCASE ("Saved while tried: the project file names the sound from the user's home folder, where presets are, with no "
+             "trace of that folder's path")
+    {
+        // A full path there names the user ("C:\Users\<name>\Documents\Phazite\Presets\Kit Sounds\Boom.wav").
+        const phazite::HomeFolderForTests standIn (song.getSoundsFolder());
+        phazite::Swap swap (song.context, drums);
+        REQUIRE (swap.tryFile (preset));
+        CHECK (padFile() == juce::String ("~/Kit Sounds/Boom.wav"));
+        REQUIRE (song.getProject().save().wasOk()); // which keeps what is tried first
+        const auto text = song.getProject().getFile().loadFileAsString();
+        CHECK (text.contains ("\"~/Kit Sounds/Boom.wav\""));
+        CHECK_FALSE (text.contains (song.getSoundsFolder().getFullPathName()));
+        phazite::test::waitForAudioWork (song.context); // its sounds copied in after, while that folder stands for home
+    }
+
+    phazite::test::waitForAudioWork (song.context);
     CHECK (phazite::AudioWork::getMessageThreadReads() == before);
 }
 

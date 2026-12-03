@@ -32,8 +32,10 @@
 #include "model/base/internal/WholeState.h"
 #include "model/chords/internal/Chords.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/SongPlayer.h"
@@ -48,6 +50,7 @@
 #include "model/versions/internal/ApplySong.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -327,6 +330,138 @@ TEST_CASE ("Saves that change nothing make no backup: the newest backup holds th
     const auto backups = getBackups (*project);
     REQUIRE (backups.size() == 2);
     CHECK ((backups[0].hasIdenticalContentTo (project->getFile()) || backups[1].hasIdenticalContentTo (project->getFile())));
+}
+
+namespace
+{
+// Whether one of a project's backups holds these bytes.
+bool hasBackupOf (const phazite::Project& project, const juce::MemoryBlock& bytes)
+{
+    for (const auto& backup : getBackups (project))
+    {
+        juce::MemoryBlock held;
+
+        if (backup.loadFileAsData (held) && held == bytes)
+            return true;
+    }
+
+    return false;
+}
+
+juce::MemoryBlock readBytes (const juce::File& file)
+{
+    juce::MemoryBlock bytes;
+    REQUIRE (file.loadFileAsData (bytes));
+    return bytes;
+}
+
+// While one lives, the time backups are made and thinned by (Project::setBackupTime()); the computer's clock again as it goes.
+struct HeldBackupTime
+{
+    explicit HeldBackupTime (juce::int64 now) { phazite::Project::setBackupTime (now); }
+    ~HeldBackupTime() { phazite::Project::setBackupTime (0); }
+};
+} // namespace
+
+TEST_CASE ("A save's backup is made on the writer's thread, of the file as it was before the save: the message thread asks the "
+           "disk nothing for it")
+{
+    // Auto Save's backup, every ten minutes, compared the project file with the newest backup byte for byte, copied it and
+    // looked at every backup's date on the message thread; and a save by hand's too.
+    TemporaryFolder temp;
+    auto project = createProject (temp.folder, "Threads");
+    auto& song = project->getSong();
+    const auto file = project->getFile();
+    const HeldBackupTime backupTime (juce::Time::currentTimeMillis());
+
+    // Each piece a copy writes, counted with the thread it was written on.
+    std::atomic<int> pieces { 0 }, piecesOnMessageThread { 0 };
+    phazite::setFileCopyPieceHook (
+        [&pieces, &piecesOnMessageThread] (const std::function<bool()>&)
+        {
+            ++pieces;
+
+            if (juce::MessageManager::existsAndIsCurrentThread())
+                ++piecesOnMessageThread;
+        });
+    const juce::ScopeGuard noHook { [] { phazite::setFileCopyPieceHook (nullptr); } };
+
+    // A save by hand: the file as it was is a backup, copied on another thread, and the file holds the change.
+    phazite::test::changeSongInStep (song, "By hand");
+    const auto beforeHand = readBytes (file);
+    REQUIRE (project->save().wasOk());
+    CHECK (pieces.load() > 0);
+    CHECK (piecesOnMessageThread.load() == 0);
+    CHECK (hasBackupOf (*project, beforeHand));
+    CHECK (readBytes (file) != beforeHand);
+
+    // Auto Save's, its backup due: the same, before its write in the background replaced the file.
+    phazite::Project::setBackupTime (juce::Time::currentTimeMillis() + (phazite::Project::backupMinutes + 1) * 60 * 1000);
+    pieces = 0;
+    phazite::test::changeSongInStep (song, "Automatically");
+    const auto beforeAuto = readBytes (file);
+    project->saveInBackground();
+    REQUIRE (project->hasBackgroundSave());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&project] { return ! project->isAutosaving(); }));
+    CHECK (project->finishBackgroundSave());
+    CHECK (pieces.load() > 0);
+    CHECK (piecesOnMessageThread.load() == 0);
+    CHECK (hasBackupOf (*project, beforeAuto));
+    CHECK (readBytes (file) != beforeAuto);
+    CHECK_FALSE (project->hasUnsavedChanges());
+}
+
+TEST_CASE ("A project closed while a save in the background makes its backup waits for it: the backup whole, the file written")
+{
+    TemporaryFolder temp;
+    auto project = createProject (temp.folder, "Closing");
+    const auto file = project->getFile();
+    phazite::test::changeSongInStep (project->getSong(), "Saved");
+    REQUIRE (project->save().wasOk());
+    const auto before = readBytes (file);
+
+    // The backup's copy held after its first piece until the project has begun to close.
+    const HeldBackupTime backupTime (juce::Time::currentTimeMillis() + (phazite::Project::backupMinutes + 1) * 60 * 1000);
+    std::atomic<bool> held { false }, closing { false };
+    phazite::setFileCopyPieceHook (
+        [&held, &closing] (const std::function<bool()>&)
+        {
+            held = true;
+
+            while (! closing.load())
+                juce::Thread::sleep (1);
+        });
+    const juce::ScopeGuard noHook { [] { phazite::setFileCopyPieceHook (nullptr); } };
+
+    // However the test ends, the hold let go of and the project closed while what the hook reads is still there: a REQUIRE
+    // that fails before the close would leave the copy held, and the project's close waiting for it, for ever.
+    const juce::ScopeGuard letGo { [&closing, &project]
+                                   {
+                                       closing = true;
+                                       project.reset();
+                                   } };
+
+    phazite::test::changeSongInStep (project->getSong(), "Closed");
+    project->saveInBackground();
+    REQUIRE (project->hasBackgroundSave());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&held] { return held.load(); }));
+    const auto backups = project->getBackupsFolder();
+    closing = true;
+    project.reset(); // waits for the backup, and the write after it
+
+    // The file as it was is a whole backup, nothing part-made beside it, and the file holds the song as it was saved.
+    auto found = false;
+
+    for (const auto& backup : backups.findChildFiles (juce::File::findFiles, false))
+    {
+        INFO (backup.getFileName().toStdString());
+        CHECK (backup.hasFileExtension (phazite::Project::fileExtension));
+        CHECK_FALSE (backup.getFileName().contains ("_temp"));
+        found = found || readBytes (backup) == before;
+    }
+
+    CHECK (found);
+    CHECK (file.loadFileAsString().contains ("Closed"));
 }
 
 TEST_CASE ("Of times that are the same, keepByAge() keeps the one later in the list: in a list oldest first, the newer")
@@ -739,6 +874,75 @@ TEST_CASE ("Auto Save saves the project file a moment after the last change, in 
     CHECK (project->hasUnsavedChanges());
 }
 
+TEST_CASE ("A project names a file under the user's home folder from there, ~/, with no trace of the folder's own path: a clip's, "
+           "a device's sound, a plug-in's; each found again as it opens, and a file elsewhere named as before")
+{
+    // People post their projects in public, and a full path under the home folder names the user: an audio file whose copy
+    // into the project failed, a plug-in installed for the user alone (C:\Users\<name>\AppData\Local\Programs\Common\VST3).
+    namespace schema = phazite::schema;
+    TemporaryFolder temp;
+    const auto home = temp.folder.getChildFile ("Home of someone");
+    const phazite::HomeFolderForTests standIn (home);
+    auto project = createProject (temp.folder.getChildFile ("Projects"), "Paths");
+    auto& song = project->getSong();
+    const auto tracks = phazite::ensureTracks (song, 4);
+
+    // A clip of a file under the home folder, and one elsewhere, each named where it is, as when its copy failed
+    // (Import.h: copyIntoProject()).
+    const auto kick = phazite::test::writeSound (home.getChildFile ("Music").getChildFile ("Kick.wav"), 0.25);
+    const auto snare = phazite::test::writeSound (temp.folder.getChildFile ("Samples").getChildFile ("Snare.wav"), 0.25);
+    const auto kickClip = phazite::test::addAudioClip (song, tracks[0], "Kick", kick, 0.0, 0.25);
+    const auto snareClip = phazite::test::addAudioClip (song, tracks[1], "Snare", snare, 0.0, 0.25);
+
+    // A sampler's sound file under the home folder, named as one it couldn't copy in.
+    const auto vox = phazite::test::writeSound (home.getChildFile ("Samples").getChildFile ("Vox.wav"), 0.25);
+    const auto sampler = phazite::test::setOwnInstrument (song, tracks[2], "phaziteSampler");
+
+    {
+        const phazite::UndoStep step (song, "Sample");
+        phazite::setDeviceSound (song, sampler, schema::samplerSampleFile, phazite::getProjectPath (song, vox));
+    }
+
+    // A plug-in in the user's own folder of VST3s (none is there: the song names it alone).
+    const auto vst3 = home.getChildFile ("AppData/Local/Programs/Common/VST3/Synth.vst3");
+    juce::PluginDescription description;
+    description.pluginFormatName = "VST3";
+    description.name = "Synth";
+    description.manufacturerName = "Someone";
+    description.fileOrIdentifier = vst3.getFullPathName();
+    description.uniqueId = 1234;
+    phazite::DeviceID plugin;
+
+    {
+        const phazite::UndoStep step (song, "Add Synth");
+        plugin = phazite::insertDevice (song, tracks[3], phazite::makeDevice (song, phazite::makeDeviceType (description)));
+        REQUIRE (plugin.isValid());
+    }
+
+    REQUIRE (project->save().wasOk());
+    const auto text = project->getFile().loadFileAsString();
+    CHECK (text.contains ("\"~/Music/Kick.wav\""));
+    CHECK (text.contains ("\"~/Samples/Vox.wav\""));
+    CHECK (text.contains ("\"~/AppData/Local/Programs/Common/VST3/Synth.vst3\""));
+    CHECK (text.contains ("\"" + snare.getFullPathName() + "\"")); // elsewhere: its full path, as before
+    CHECK_FALSE (text.contains (home.getFullPathName()));
+    CHECK_FALSE (text.contains (home.getFileName()));
+
+    // Opened again, each finds its file, the plug-in's in what the song holds of it.
+    const auto file = project->getFile();
+    project = nullptr;
+    auto reopened = openProject (file);
+    const auto& opened = reopened->getSong();
+    CHECK (phazite::getClipFile (opened, kickClip) == kick);
+    CHECK (phazite::getClipFile (opened, snareClip) == snare);
+    const auto sounds = phazite::test::copyDevice (opened, sampler).getChildWithName (schema::SOUNDS);
+    CHECK (phazite::findProjectFile (opened, sounds[schema::samplerSampleFile].toString()) == vox);
+    const auto* synth = phazite::findDevice (opened, plugin);
+    REQUIRE (synth != nullptr);
+    CHECK (synth->plugin.identifier == vst3.getFullPathName());
+    CHECK (phazite::getPluginIdentity (phazite::test::copyDevice (opened, plugin)).fileOrIdentifier == vst3.getFullPathName());
+}
+
 TEST_CASE ("Save As makes a copy with the unsaved changes, and leaves the original file alone")
 {
     TemporaryFolder temp;
@@ -747,7 +951,7 @@ TEST_CASE ("Save As makes a copy with the unsaved changes, and leaves the origin
     phazite::test::changeSongInStep (project->getSong(), "Pop"); // not saved yet
 
     juce::String error;
-    const auto copyFile = project->saveCopyAs (temp.folder, "Copy", error);
+    const auto copyFile = phazite::test::saveCopyAs (*project, temp.folder, "Copy", error);
     INFO (error.toStdString());
     REQUIRE (copyFile.existsAsFile());
     CHECK (copyFile == temp.folder.getChildFile ("Copy").getChildFile ("Copy.phazite"));
@@ -762,7 +966,7 @@ TEST_CASE ("Save As makes a copy with the unsaved changes, and leaves the origin
 
     // A name that is taken is refused.
     error.clear();
-    CHECK (project->saveCopyAs (temp.folder, "Copy", error) == juce::File());
+    CHECK (phazite::test::saveCopyAs (*project, temp.folder, "Copy", error) == juce::File());
     CHECK (error.isNotEmpty());
 }
 
@@ -1812,13 +2016,13 @@ TEST_CASE ("A plug-in's state that Save a Copy As or an autosave stores, which t
     // Save a Copy As: the copy holds the new state, this project's file the old.
     pluginState = "B";
     juce::String error;
-    REQUIRE (project->saveCopyAs (temp.folder, "Copy", error) != juce::File());
+    REQUIRE (phazite::test::saveCopyAs (*project, temp.folder, "Copy", error) != juce::File());
     CHECK (project->hasUnsavedChanges());
     CHECK (project->checkUnsavedChanges());
 
     // The same state stored again: nothing to save.
     REQUIRE (project->save().wasOk());
-    REQUIRE (project->saveCopyAs (temp.folder, "Copy 2", error) != juce::File());
+    REQUIRE (phazite::test::saveCopyAs (*project, temp.folder, "Copy 2", error) != juce::File());
     CHECK_FALSE (project->hasUnsavedChanges());
 
     // An autosave after a save, the one before it having failed (it writes the changes again): the same.
@@ -1879,7 +2083,7 @@ TEST_CASE ("A plug-in's state that Save a Copy As or an autosave stores, which t
         project->saveInBackground();
         REQUIRE (project->hasBackgroundSave());
         pluginState = "E";
-        REQUIRE (project->saveCopyAs (temp.folder, "Copy 3", error) != juce::File());
+        REQUIRE (phazite::test::saveCopyAs (*project, temp.folder, "Copy 3", error) != juce::File());
         letGo.signal();
         REQUIRE (phazite::test::runTimersUntil ([&project] { return ! project->isAutosaving(); }));
     }
@@ -2092,7 +2296,7 @@ TEST_CASE ("Saving stores plug-ins' own settings, without an undo step")
     REQUIRE (project->autosave().wasOk());
     CHECK (phazite::Project::getAutosaveFile (project->getFile()).existsAsFile());
     juce::String error;
-    const auto copy = project->saveCopyAs (temp.folder, "Copy", error);
+    const auto copy = phazite::test::saveCopyAs (*project, temp.folder, "Copy", error);
     REQUIRE (copy.existsAsFile());
     CHECK_FALSE (song.getHistory().canUndo());
 

@@ -73,9 +73,9 @@ public:
     bool isReading() const noexcept { return ! hasRead; }
 
     // Waits until the history's thread has done what it was given (a version written, the store read), so that the Versions
-    // folder can be copied whole and nothing is written into the old one after it: before a new project's first save moves
-    // it, and before Save As copies it. A sweep under way and Verify History stop first, rather than be waited for. What the
-    // thread did still reaches the message thread later. Message thread.
+    // folder can be copied whole by a test (a first save and Save As copy it on the history's thread instead: copyFolder()).
+    // A sweep under way and Verify History stop first, rather than be waited for. What the thread did still reaches the
+    // message thread later. Message thread.
     void waitForThread() const;
 
     // A first save's copy of the history's folder as the project moves (Project::moveTo(), VersionsCopier): run as a job of

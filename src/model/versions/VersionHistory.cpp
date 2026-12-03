@@ -1741,8 +1741,7 @@ bool VersionHistory::checkHistory (std::function<void()> done)
                     byPath[file.path].push_back ({ id, file });
 
             check.numAudioFiles = (int) byPath.size();
-            const auto resolve = [&projectFolder] (const juce::String& path)
-            { return juce::File::isAbsolutePath (path) ? makeFileOfFullPath (path) : projectFolder.getChildFile (path); };
+            const auto resolve = [&projectFolder] (const juce::String& path) { return readSongPath (path, projectFolder); };
 
             double bytesToRead = 0.0, bytesRead = 0.0;
 

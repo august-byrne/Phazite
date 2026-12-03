@@ -17,8 +17,9 @@ namespace phazite
 // parameters: a drum sampler's pads', a synth's oscillators', a sampler's (Schema.h). None for other devices.
 const std::vector<juce::Identifier>& getSoundProperties (const devices::DeviceInfo&);
 
-// The path a device keeps for a file: within the project's folder, written the same on every system, or the file's full
-// path for one outside it (or while the project has no file). And the file a kept path names, or none.
+// The path a device, or an audio clip, keeps for a file: within the project's folder, written the same on every system, or
+// for one outside it (or while the project has no file) "~/" and the rest under the user's home folder, else its full path
+// (model/base/WholeFile.h: writeSongPath()). And the file a kept path names, or none (readSongPath()).
 juce::String getProjectPath (const Song&, const juce::File&);
 juce::File findProjectFile (const Song&, const juce::String& path);
 
@@ -30,9 +31,12 @@ void writeDeviceFilePaths (const Song& from, juce::ValueTree& state);
 // Whether a path a preset names is a sound file a device can take from it: a full path to a file there, whose name says it
 // is audio (model/arrangement/internal/Import.h: getFileKind()), and never a network path, which isn't even looked at. A
 // preset is a file from anyone: what it names is copied into the project, or played from where it is. And why one isn't,
-// as words that follow its name ("on a network share", "not found"), or nothing for one that is.
+// as words that follow its name ("on a network share", "not found"), or nothing for one that is. Each judged by where the
+// path leads (model/base/WholeFile.h: readSongPath()), not by its text alone. And the file of one it takes, made as
+// readSongPath() makes it, never by juce::File of the text, or none.
 bool isSoundFileToTake (const juce::String& path);
 juce::String getWhySoundNotTaken (const juce::String& path);
+juce::File findSoundFileToTake (const juce::String& path);
 
 // The other way, one of Phazite's own devices made from a preset (model/presets/Presets.cpp), its value not in the song yet:
 // its sounds' files copied into the project's Audio folder and named by their copies, and those that aren't there any more

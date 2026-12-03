@@ -26,9 +26,9 @@ bool SessionState::canWait (Doing doing, Waiting waiting) noexcept
         case Doing::saving:
             return waiting == Waiting::answer || waiting == Waiting::pluginStates || waiting == Waiting::work;
         case Doing::savingAs:
-            return waiting == Waiting::answer;
+            return waiting == Waiting::answer || waiting == Waiting::work;
         case Doing::closing:
-            return waiting == Waiting::pluginStates || waiting == Waiting::answer || waiting == Waiting::save;
+            return waiting == Waiting::pluginStates || waiting == Waiting::answer || waiting == Waiting::save || waiting == Waiting::work;
         case Doing::quitting:
             return waiting == Waiting::versions;
         case Doing::importing:

@@ -20,6 +20,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/ChordLaneValue.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ModulationValue.h"
@@ -1676,7 +1677,8 @@ TEST_CASE ("A chord's start and a key change's written as text read as the same 
 }
 
 TEST_CASE (
-    "A sound file on a network share, or leaving the project with .., is looked for in its Audio folder; another computer's full path stays")
+    "A sound file on a network share, or leaving the project with .., is looked for in its Audio folder; another computer's full path "
+    "stays, and one from the home folder, ~/, within it; one out of it is looked for in the Audio folder too")
 {
     Edited edited;
     const auto project = edited.open (
@@ -1694,12 +1696,24 @@ TEST_CASE (
             outside->setAttribute ("file", "../../../Hat.wav");
             Edited::findTrack (song, "Audio")->addChildElement (outside);
 
+            // From the user's home folder, as Phazite writes a file there it couldn't copy in; and one out of it, which no
+            // Phazite writes (a path from the home folder is judged by where it leads: WholeFile.h, readSongPath()).
+            auto* fromHome = new juce::XmlElement (*clip);
+            fromHome->setAttribute ("id", "999992");
+            fromHome->setAttribute ("file", "~/Music/Ride.wav");
+            Edited::findTrack (song, "Audio")->addChildElement (fromHome);
+            auto* outOfHome = new juce::XmlElement (*clip);
+            outOfHome->setAttribute ("id", "999993");
+            outOfHome->setAttribute ("file", "~/../../Elsewhere/Tom.wav");
+            Edited::findTrack (song, "Audio")->addChildElement (outOfHome);
+
             auto* sounds = Edited::findTrack (song, "Drums")->getChildByName ("DEVICE")->getChildByName ("SOUNDS");
 
             if (sounds == nullptr)
                 sounds = Edited::findTrack (song, "Drums")->getChildByName ("DEVICE")->createNewChildElement ("SOUNDS");
 
             sounds->setAttribute ("pad36SoundFile", "/home/someone/Clap.wav");
+            sounds->setAttribute ("pad38SoundFile", "~/Samples/Snap.wav");
         });
     REQUIRE (project != nullptr);
     juce::StringArray files;
@@ -1710,9 +1724,109 @@ TEST_CASE (
 
     files.sort (false);
     INFO (files.joinIntoString (", "));
-    CHECK (files == juce::StringArray { "Audio/Hat.wav", "Audio/Snare.wav", "C:/Users/someone/Music/Kick.wav" });
-    CHECK (findAll (phazite::test::copyWholeSong (project->getSong()), schema::SOUNDS).front()["pad36SoundFile"].toString()
-           == "/home/someone/Clap.wav");
+    CHECK (files
+           == juce::StringArray { "Audio/Hat.wav", "Audio/Snare.wav", "Audio/Tom.wav", "C:/Users/someone/Music/Kick.wav",
+                                  "~/Music/Ride.wav" });
+    const auto sounds = findAll (phazite::test::copyWholeSong (project->getSong()), schema::SOUNDS).front();
+    CHECK (sounds["pad36SoundFile"].toString() == "/home/someone/Clap.wav");
+    CHECK (sounds["pad38SoundFile"].toString() == "~/Samples/Snap.wav");
+}
+
+TEST_CASE ("A path that leads out of where it starts, or to a root, a share or a drive, is judged by where it leads: a sound "
+           "file's is looked for in the Audio folder, a preset's isn't taken, and a plug-in's names no file")
+{
+    // Spellings that must name no file: "~///server/share", which starts with "~" and of which juce::File::getChildFile()
+    // makes the home folder's child "\\server\share" on Windows; "~/a/../../../..///server/share" from a home folder of three
+    // pieces, as JUCE's removeEllipsis() takes a drive or a root away with a ".." (JUCE workaround W66); and
+    // "C:/..///server/share" as a full path. The stand-in
+    // home folder's depth is known, so that the climbs match it, fall one short and go one further.
+    phazite::test::TemporaryFolder temp;
+    const auto home = temp.folder.getChildFile ("Home");
+    REQUIRE (home.createDirectory().wasOk());
+    const phazite::HomeFolderForTests standIn (home);
+    juce::StringArray homePieces;
+    homePieces.addTokens (home.getFullPathName(), "/\\", {});
+    homePieces.removeEmptyStrings();
+
+    const auto climb = [] (int count)
+    {
+        juce::String up;
+
+        for (int i = 0; i < count; ++i)
+            up << "../";
+
+        return up;
+    };
+
+    const auto reach = homePieces.size() + 1; // past "a" and each piece of the home folder's: its root
+    juce::StringArray froms { "~///server/share/",     "~/\\\\server\\share\\", "~//server/share/",      "~/C:/Windows/", "~/1:/",
+                              "C:/..///server/share/", "/..///server/share/",   "//?/UNC/server/share/", "//./pipe/" };
+
+    for (const auto count : { reach - 1, reach, reach + 1 })
+        froms.add ("~/a/" + climb (count) + "/server/share/");
+
+    froms.add ("~/a/" + climb (reach) + "D:/");
+
+    for (const auto& from : froms)
+    {
+        INFO (from.toStdString());
+
+        if (from.startsWithChar ('~'))
+        {
+            CHECK_FALSE (phazite::isHomePath (from + "Kick.wav"));
+            CHECK (phazite::isBrokenHomePath (from + "Kick.wav"));
+        }
+
+        CHECK (phazite::readSongPath (from + "Kick.wav") == juce::File());
+        CHECK_FALSE (phazite::isWholePath (from + "Kick.wav"));
+
+        // A preset's sound so named: not taken, and not looked at.
+        CHECK_FALSE (phazite::isSoundFileToTake (from + "Kick.wav"));
+        CHECK (phazite::getWhySoundNotTaken (from + "Kick.wav").isNotEmpty());
+        CHECK (phazite::findSoundFileToTake (from + "Kick.wav") == juce::File());
+
+        Edited edited;
+        const auto project = edited.open (
+            [&from] (juce::XmlElement& song)
+            {
+                auto* audio = Edited::findTrack (song, "Audio");
+                auto* clip = audio->getChildByName ("CLIP");
+                REQUIRE (clip != nullptr);
+                clip->setAttribute ("file", from + "Kick.wav");
+
+                auto* device = audio->createNewChildElement ("DEVICE");
+                device->setAttribute ("id", "999980");
+                device->setAttribute ("type", "plugin");
+                device->setAttribute ("format", "VST3");
+                device->setAttribute ("name", "Shared");
+                device->setAttribute ("manufacturer", "Someone");
+                device->setAttribute ("identifier", from + "Shared.vst3");
+                device->setAttribute ("uid", "0");
+
+                auto* drums = Edited::findTrack (song, "Drums")->getChildByName ("DEVICE");
+                auto* sounds = drums->getChildByName ("SOUNDS");
+
+                if (sounds == nullptr)
+                    sounds = drums->createNewChildElement ("SOUNDS");
+
+                sounds->setAttribute ("pad36SoundFile", from + "Clap.wav");
+            });
+        REQUIRE (project != nullptr);
+        const auto& song = project->getSong();
+        const auto whole = phazite::test::copyWholeSong (song);
+
+        // The sound files by their names in the Audio folder, missing until located.
+        const auto clips = findAll (whole, schema::CLIP);
+        CHECK (std::any_of (clips.begin(), clips.end(),
+                            [] (const juce::ValueTree& c) { return c[schema::clipFile].toString() == "Audio/Kick.wav"; }));
+        CHECK (findAll (whole, schema::SOUNDS).front()["pad36SoundFile"].toString() == "Audio/Clap.wav");
+
+        // The plug-in's identifier as it was, which names no file: none is made of it, a share's least of all.
+        const auto* shared = phazite::findDevice (song, phazite::DeviceID::fromRaw (999980));
+        REQUIRE (shared != nullptr);
+        CHECK (shared->plugin.identifier == from + "Shared.vst3");
+        CHECK (phazite::readSongPath (shared->plugin.identifier) == juce::File());
+    }
 }
 
 TEST_CASE ("A curve, a lane and a sidechain of what the song hasn't are left out, and a point's value comes within its parameter's range")

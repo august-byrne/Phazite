@@ -45,7 +45,9 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | `Cache/` | What Phazite can make again: frozen tracks' sound and stretched audio clips' renders |
 | `Versions/` | The project's history ([versions.md](versions.md)) |
 
-- The song names its files by paths relative to the project's folder, so a project moves as its folder.
+- The song names its files by paths relative to the project's folder, so a project moves as its folder. A file it
+  couldn't copy in keeps its full path, but one under the user's home folder is written from there (`~/Music/Kick.wav`),
+  and so is a plug-in's file there, so that a project posted in public names no user.
 - Closing a project deletes what nothing in it uses any more from `Cache/`.
 - The project file holds no personal data ([privacy-licences.md](privacy-licences.md)).
 
@@ -85,7 +87,9 @@ says, it can't crash Phazite or make it do anything but open a song.
   number is brought within its range, and one that is no number at all takes its default; IDs held twice or missing
   are given anew; what names something the song hasn't (a lane, a curve, a modulation, a sidechain, a pad's track) is
   dropped or cleared; and a sound file named on a network path, or by a path that climbs out of the project's folder, is looked for in its
-  `Audio` folder by its name, listed as missing in the Project view until it is located; a full path on this computer stays. A file Phazite wrote comes through unchanged.
+  `Audio` folder by its name, listed as missing in the Project view until it is located; a full path within its root stays,
+  and one from the user's home folder within it (`~/...`) too, each judged by where its `..` steps lead. A file Phazite
+  wrote comes through unchanged.
   [project-format.md](../project-format.md), section 7, lists the rules.
 - **A preset** keeps its volumes within a fader's range (-100 to +6 dB, as everywhere a volume is set), and a sound it
   names on a network path, or one that isn't an audio file, is refused without being opened.
@@ -144,7 +148,12 @@ archive a part at a time, never holding it whole, and a cancel stops it between 
   the save goes on without it.
 - **Save Project As** (`project.saveAs`, Ctrl+Shift+S) saves the project, unsaved changes included, as a new folder
   with copies of its `Audio`, `Generated`, `Renders` and `Cache` folders and its `Versions`, and goes on in the copy.
-  The project it came from keeps its last saved version.
+  The project it came from keeps its last saved version. The folders are copied as a first save copies them: in the
+  background, into "*name* (saving)" until the copy is whole, the window taking no input meanwhile, with a progress
+  window after a second whose Cancel (or Escape before it shows) leaves nothing behind; the `Versions` folder last, after
+  what the history was writing. The project goes on in the copy only once it is whole; a copy that fails or is cancelled
+  leaves the project where it was, and a failure says why. Save As from closing's question copies the same way, and the
+  project closes once the copy is whole.
 - Before a save, the song takes in what its plug-ins hold of their own (`Song::storeDeviceStates()`).
 
 ### Backups
@@ -154,6 +163,10 @@ that can't be read.
 
 - **What goes in:** the project file as it was, before a save replaces it, unless the newest backup holds the same:
   saves that change nothing make no backup. Auto Save backs up at most every 10 minutes.
+- **Where it is made:** on the thread that writes the project file in the background, before the write that replaces
+  the file. Auto Save's backup never holds the window: it comes before Auto Save's own write there. A save by hand waits
+  for its backup, made on that thread (a file another program holds a moment is tried again for a second or so), then
+  writes the file. A copy is whole or not there; a close waits for a backup under way as for the write after it.
 - **By when it was saved:** each backup is named and dated by when its version was saved ("*project*
   2026-11-17 14-02-00", with "_2" and on for more of one second). Only files so named are the project's backups:
   anything else in `Backups/` is left alone, and never offered in the project's place.

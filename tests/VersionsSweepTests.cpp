@@ -797,7 +797,7 @@ TEST_CASE ("While a sweep joins packs, the window's room text, the audio's key a
         const auto started = juce::Time::getMillisecondCounterHiRes();
         CHECK (phazite::getVersionsRoom (s.context).songs > 0);
         CHECK (phazite::getVersionHistory (s.context)->findVersionsAudioKey().isNotEmpty());
-        phazite::waitForVersionsWritten (s.context); // as Save As does: the sweep stops rather than be waited for
+        phazite::getVersionHistory (s.context)->waitForThread(); // the sweep stops rather than be waited for
         CHECK (juce::Time::getMillisecondCounterHiRes() - started < hangTimeout / 2.0);
         CHECK (phazite::PieceStore::holdJoinsForTests.load()); // the join still held: the stop ended the wait, not the releaser
         CHECK (phazite::getVersionHistory (s.context)->getStore()->getPieces().has (undone)); // stopped: nothing changed
@@ -839,6 +839,54 @@ TEST_CASE ("Verify History checks every version's audio: a file missing, of anot
     CHECK (said.contains ("\"Drums\" (Audio/Hat.wav changed since; Audio/Kick.wav missing; Audio/Snare.wav changed: another size)"));
     CHECK (said.contains ("\"Quieter\" (Audio/Hat.wav changed since; Audio/Kick.wav missing; Audio/Snare.wav changed: another size)"));
     CHECK_FALSE (said.contains ("all whole"));
+}
+
+TEST_CASE ("Verify History reads no file a version's record names outside the project's folder, or the home folder, by its steps")
+{
+    // A record from another computer is read as it is: "../Outside.wav" and "~/a/../../..//server/share/x.wav" were handed to
+    // juce::File, which made a file outside the project's folder of one and a network share's of the other (JUCE workaround
+    // W66). Each is judged by where it leads (WholeFile.h: readSongPath()): it names no file, and is said missing, never
+    // read; read, the file outside, of the size recorded, would be said changed.
+    SweepLetsGo letGo;
+    TemporaryFolder home; // a home folder of the test's own, under which none of the project is
+    const phazite::HomeFolderForTests standIn (home.folder);
+    TestSong s;
+    s.addTrack ("Drums");
+    keepVersion (s.context, "First");
+    auto& song = *phazite::findSong (s.context);
+    auto* history = phazite::getVersionHistory (s.context);
+
+    const auto outside = writeSound (s.getProject().getFolder().getSiblingFile ("Outside.wav"), 0.25);
+    REQUIRE (outside.existsAsFile());
+    const auto wrongHash = juce::String::repeatedString ("ab", 32);
+
+    {
+        phazite::VersionStore store (phazite::getVersionsFolder (song), phazite::getThisComputer());
+        phazite::VersionRecord record;
+        record.name = "From elsewhere";
+        record.saved = juce::Time::currentTimeMillis();
+        record.parents.add (history->findCurrentBranch()->head);
+        record.branch = history->findCurrentBranch()->id;
+        record.files.push_back ({ "../Outside.wav", outside.getSize(), wrongHash });
+        record.files.push_back ({ "Audio/../../Outside.wav", outside.getSize(), wrongHash });
+        record.files.push_back ({ "~/a/../../../../../../../../..///server/share/x.wav", 1234, wrongHash });
+        const auto id = store.writeVersion (record, phazite::splitSong (phazite::test::copyWholeSong (song)));
+        REQUIRE (id.isNotEmpty());
+
+        auto branch = *history->findCurrentBranch();
+        branch.head = id;
+        REQUIRE (store.writeBranch (branch));
+    }
+
+    s.reopen();
+    REQUIRE (waitForVersionHistory (s.context));
+    verify (s.context);
+    const auto said = phazite::describeHistoryCheck (s.context);
+    INFO (said.toStdString());
+    CHECK (said.contains ("../Outside.wav missing"));
+    CHECK (said.contains ("Audio/../../Outside.wav missing"));
+    CHECK (said.contains ("server/share/x.wav missing"));
+    CHECK_FALSE (said.contains ("changed"));
 }
 
 TEST_CASE ("Verify History walks Local History's songs and the songs left on branches, and names one with a damaged piece")

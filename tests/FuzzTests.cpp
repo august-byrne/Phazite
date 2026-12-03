@@ -171,10 +171,45 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
     track->setAttribute ("id", juce::String ((juce::int64) (phazite::schema::maxID - 1)));
     const auto nearTheLastText = nearTheLast->toString();
 
+    // And the representative project with its sound files and plug-ins named from the user's home folder, as Phazite
+    // writes a file there it couldn't copy in ("~/..."; model/base/WholeFile.h: writeSongPath()), one of them out of it,
+    // and some that name a root, a share or a drive instead (isBrokenHomePath()).
+    auto fromHome = juce::parseXML (golden.getChildFile ("projects/representative.xml"));
+    REQUIRE (fromHome != nullptr);
+    const juce::StringArray homePaths { "~/Music/Kick.wav", "~/../Elsewhere/Hat.wav", "~///server/share/Snare.wav",
+                                        "~/\\\\server\\share\\Tom.wav", "~//server/share/Ride.wav", "~/C:/Windows/Clap.wav",
+                                        // Climbs past the home folder or a root, which juce::File would make a share's path or
+                                        // a relative one of (JUCE workaround W66), every count of them in one file.
+                                        "~/a/../../..///server/share/Up2.wav", "~/a/../../../..///server/share/Up3.wav",
+                                        "~/a/../../../../..///server/share/Up4.wav", "~/a/../../../../../../../../../x.wav",
+                                        "~/a/../../../../D:/x.wav", "C:/..///server/share/Root.wav", "/..///server/share/Root.wav",
+                                        "Audio/../../..//server/share/Out.wav", "~/1:/x.wav", "~/" };
+    auto named = 0;
+    const std::function<void (juce::XmlElement&)> nameFromHome = [&named, &nameFromHome, &homePaths] (juce::XmlElement& element)
+    {
+        if (element.hasTagName ("CLIP") && element.hasAttribute ("file"))
+            element.setAttribute ("file", homePaths[named++ % homePaths.size()]);
+
+        if (element.hasTagName ("SOUNDS"))
+            for (int i = 0; i < element.getNumAttributes(); ++i)
+                if (element.getAttributeName (i).endsWith ("File"))
+                    element.setAttribute (element.getAttributeName (i), homePaths[named++ % homePaths.size()]);
+
+        if (element.hasTagName ("DEVICE") && element.hasAttribute ("identifier"))
+            element.setAttribute ("identifier", homePaths[named++ % homePaths.size()]);
+
+        for (auto* child : element.getChildIterator())
+            nameFromHome (*child);
+    };
+    nameFromHome (*fromHome);
+    REQUIRE (named > 0);
+    const auto fromHomeText = fromHome->toString();
+
     const std::vector seeds { readBytes (golden.getChildFile ("projects/representative.xml")),
                               readBytes (golden.getChildFile ("projects/empty.xml")),
                               readBytes (golden.getChildFile ("commands/script.xml")),
-                              juce::MemoryBlock (nearTheLastText.toRawUTF8(), nearTheLastText.getNumBytesAsUTF8()) };
+                              juce::MemoryBlock (nearTheLastText.toRawUTF8(), nearTheLastText.getNumBytesAsUTF8()),
+                              juce::MemoryBlock (fromHomeText.toRawUTF8(), fromHomeText.getNumBytesAsUTF8()) };
 
     fuzz::run ("project files", seeds, fuzz::Shape::xml, 300, [&] (const juce::MemoryBlock& input) { return openProject (file, input); });
 }

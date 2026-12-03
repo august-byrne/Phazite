@@ -48,27 +48,18 @@ const std::vector<juce::Identifier>& getSoundProperties (const devices::DeviceIn
 
 juce::String getProjectPath (const Song& song, const juce::File& file)
 {
-    const auto folder = getProjectFolder (song);
-    return folder != juce::File() && file.isAChildOf (folder) ? file.getRelativePathFrom (folder).replaceCharacter ('\\', '/')
-                                                              : file.getFullPathName();
+    return writeSongPath (file, getProjectFolder (song));
 }
 
 juce::File findProjectFile (const Song& song, const juce::String& path)
 {
-    if (path.isEmpty())
-        return {};
-
-    if (juce::File::isAbsolutePath (path))
-        return makeFileOfFullPath (path);
-
-    const auto folder = getProjectFolder (song);
-    return folder != juce::File() ? folder.getChildFile (path) : juce::File();
+    return readSongPath (path, getProjectFolder (song));
 }
 
 void writeDeviceFilePaths (const Song& song, juce::ValueTree& state)
 {
     for (const auto& property : getFileProperties (state))
-        if (const auto path = state[property].toString(); path.isNotEmpty() && ! juce::File::isAbsolutePath (path))
+        if (const auto path = state[property].toString(); path.isNotEmpty() && (! juce::File::isAbsolutePath (path) || isHomePath (path)))
             if (const auto file = findProjectFile (song, path); file != juce::File())
                 state.setProperty (property, file.getFullPathName(), nullptr);
 
@@ -78,21 +69,30 @@ void writeDeviceFilePaths (const Song& song, juce::ValueTree& state)
 
 juce::String getWhySoundNotTaken (const juce::String& path)
 {
-    // Never a network path, which Windows would connect to as it is asked whether the file is there (the first two
-    // characters slashes: "\\server\share", "//server/share", "\\?\UNC\..."); only a full path, of a file whose name says it
-    // is audio; and one that is there.
+    // Judged by where the path leads (WholeFile.h: readSongPath()) before anything is asked of the file: never a network
+    // path, which Windows would connect to as it is asked whether the file is there ("\\server\share", "//server/share",
+    // "\\?\UNC\...", or one whose steps lead there, "C:/..//server/share"); only a full path, or one from the home folder,
+    // of a file whose name says it is audio; and one that is there.
     if (path.length() >= 2 && (path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/'))
         return "on a network share";
 
-    if (! juce::File::isAbsolutePath (path))
+    if (! juce::File::isAbsolutePath (path) && ! isHomePath (path))
         return "not beside the preset";
 
-    const juce::File file (path);
+    const auto file = readSongPath (path);
+
+    if (file == juce::File())
+        return "not beside the preset";
 
     if (getFileKind (file) != FileKind::audio)
         return "not a sound file";
 
     return file.existsAsFile() ? juce::String() : juce::String ("not found");
+}
+
+juce::File findSoundFileToTake (const juce::String& path)
+{
+    return isSoundFileToTake (path) ? readSongPath (path) : juce::File();
 }
 
 bool isSoundFileToTake (const juce::String& path)
@@ -117,7 +117,7 @@ void copyDeviceFilesInto (Song& song, DeviceValue& device)
         const auto path = *sound;
 
         // A file that isn't there any more, or that the device can't take: it plays its own sound.
-        if (const juce::File file (isSoundFileToTake (path) ? path : juce::String()); file != juce::File())
+        if (const auto file = findSoundFileToTake (path); file != juce::File())
             device.sounds = device.sounds.set (index, getProjectPath (song, copyIntoProject (song, file)));
         else
             device.sounds = device.sounds.erase (index);

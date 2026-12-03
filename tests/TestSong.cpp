@@ -18,6 +18,9 @@
 #include "model/versions/internal/StoreSweep.h"
 #include "model/versions/internal/VersionHistory.h"
 
+#include <optional>
+#include <utility>
+
 namespace phazite::test
 {
 namespace
@@ -550,6 +553,16 @@ namespace phazite::test
 void waitForVersionsWrites()
 {
     waitForVersionsFinished();
+}
+
+juce::File saveCopyAs (Project& project, const juce::File& parentFolder, const juce::String& name, juce::String& error)
+{
+    std::optional<std::pair<juce::Result, juce::File>> finished;
+    const auto copying = project.saveCopyAs (parentFolder, name, [&finished] (const juce::Result& result, const juce::File& file)
+                                             { finished.emplace (result, file); });
+    REQUIRE (dispatchMessagesUntil ([&finished] { return finished.has_value(); }));
+    error = finished->first.getErrorMessage();
+    return finished->second;
 }
 
 VersionsTime::VersionsTime (juce::int64 time)

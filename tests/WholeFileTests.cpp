@@ -147,3 +147,178 @@ TEST_CASE ("A file is copied whole, a piece at a time, with its time of change; 
     CHECK (phazite::copyWholeFile (temp.folder.getChildFile ("None.wav"), temp.folder.getChildFile ("Of None.wav"), nullptr).failed());
     CHECK (getFileNames (temp.folder) == juce::StringArray { "Bounce.wav", "Copy.wav" });
 }
+
+TEST_CASE ("A path as a song holds it names a file under the user's home folder from there, ~/, and reads it back there")
+{
+    // People post their projects in public, and a full path under the home folder names the user ("C:\Users\<name>\...").
+    TemporaryFolder temp;
+    const auto home = temp.folder.getChildFile ("Home of someone");
+    const auto project = temp.folder.getChildFile ("Projects").getChildFile ("Song");
+    REQUIRE (home.createDirectory().wasOk());
+    const phazite::HomeFolderForTests standIn (home);
+
+    // Within the project's folder: relative to it, though it is under the home folder too.
+    const auto inProject = home.getChildFile ("Projects").getChildFile ("Song").getChildFile ("Audio").getChildFile ("Take 1.wav");
+    CHECK (phazite::writeSongPath (inProject, inProject.getParentDirectory().getParentDirectory()) == "Audio/Take 1.wav");
+    CHECK (phazite::writeSongPath (project.getChildFile ("Audio/Kick.wav"), project) == "Audio/Kick.wav");
+    CHECK (phazite::readSongPath ("Audio/Kick.wav", project) == project.getChildFile ("Audio/Kick.wav"));
+
+    // Under the home folder: from it, with / whatever the system, and nothing of the home folder's own path.
+    const auto music = home.getChildFile ("Music").getChildFile ("Drums").getChildFile ("Kick.wav");
+    const auto written = phazite::writeSongPath (music, project);
+    CHECK (written == "~/Music/Drums/Kick.wav");
+    CHECK_FALSE (written.contains (home.getFileName()));
+    CHECK (phazite::writeSongPath (music) == "~/Music/Drums/Kick.wav"); // a plug-in's, with no project
+    CHECK (phazite::readSongPath (written, project) == music);
+    CHECK (phazite::readSongPath (written) == music);
+    CHECK (phazite::isHomePath (written));
+    CHECK (phazite::isWholePath (written));
+
+    // Elsewhere: its full path, as it is, read back as itself.
+    const auto elsewhere = temp.folder.getChildFile ("Samples").getChildFile ("Snare.wav");
+    CHECK (phazite::writeSongPath (elsewhere, project) == elsewhere.getFullPathName());
+    CHECK (phazite::readSongPath (elsewhere.getFullPathName(), project) == elsewhere);
+    CHECK_FALSE (phazite::isHomePath (elsewhere.getFullPathName()));
+    CHECK (phazite::isWholePath (elsewhere.getFullPathName()));
+
+    // One that climbs out of the home folder names none, as no such path is written from it; nor does "~/" alone; a relative
+    // one without a project names none, and none names none.
+    CHECK (phazite::readSongPath ("~/../Samples/Snare.wav") == juce::File());
+    CHECK_FALSE (phazite::isHomePath ("~/../Samples/Snare.wav"));
+    CHECK (phazite::isBrokenHomePath ("~/../Samples/Snare.wav"));
+    CHECK (phazite::readSongPath ("~/Music/../Samples/Vox.wav") == home.getChildFile ("Samples").getChildFile ("Vox.wav"));
+    CHECK (phazite::readSongPath ("~/") == juce::File());
+    CHECK_FALSE (phazite::isHomePath ("~/"));
+    CHECK (phazite::readSongPath ("Audio/Kick.wav") == juce::File());
+    CHECK (phazite::readSongPath ({}, project) == juce::File());
+    CHECK_FALSE (phazite::isWholePath ("Audio/Kick.wav"));
+    CHECK_FALSE (phazite::isHomePath ("~Music/Kick.wav"));
+}
+
+TEST_CASE ("No path is written or read from the home folder where the home folder is a root, or no folder at all")
+{
+    // HOME=/ (a service's, on Linux) would write every full path as one from the home folder ("~/usr/..."), which another
+    // computer reads under its own home folder.
+    TemporaryFolder temp;
+    auto root = temp.folder;
+
+    while (! root.isRoot())
+        root = root.getParentDirectory();
+
+    const auto file = temp.folder.getChildFile ("Samples").getChildFile ("Kick.wav");
+
+    for (const auto& home : { root, temp.folder.getChildFile ("No folder") })
+    {
+        INFO (home.getFullPathName().toStdString());
+        const phazite::HomeFolderForTests standIn (home);
+        CHECK (phazite::writeSongPath (file) == file.getFullPathName());
+        CHECK (phazite::readSongPath ("~/Samples/Kick.wav") == juce::File());
+    }
+}
+
+TEST_CASE ("A path's pieces are walked from where it starts, never above it")
+{
+    // What every path from a file goes through before juce::File sees it (JUCE workaround W66).
+    using phazite::walkPathWithin;
+    CHECK (walkPathWithin ("Audio/./Takes/../Kick.wav") == std::optional<juce::String> ("Audio/Kick.wav"));
+    CHECK (walkPathWithin ("Audio//Takes\\Kick.wav") == std::optional<juce::String> ("Audio/Takes/Kick.wav"));
+    CHECK (walkPathWithin ("//server/share") == std::optional<juce::String> ("server/share")); // its root is the caller's to judge
+    CHECK (walkPathWithin ("Audio/..") == std::optional<juce::String> (""));
+    CHECK (walkPathWithin ("") == std::optional<juce::String> (""));
+    CHECK (walkPathWithin ("x.wav:stream") == std::optional<juce::String> ("x.wav:stream"));
+    CHECK_FALSE (walkPathWithin ("..").has_value());
+    CHECK_FALSE (walkPathWithin ("Audio/../../Kick.wav").has_value());
+    CHECK_FALSE (walkPathWithin ("a/../../../..///server/share/x.wav").has_value());
+    CHECK_FALSE (walkPathWithin ("Audio/.../Kick.wav").has_value()); // dots alone, which Windows may read as a step
+    CHECK_FALSE (walkPathWithin ("Audio/.. /Kick.wav").has_value());
+    CHECK_FALSE (walkPathWithin ("Audio/ /Kick.wav").has_value());
+}
+
+TEST_CASE ("A path from a file is judged by where it leads: no climb past a folder or a root reaches a share, another drive or "
+           "a relative path")
+{
+    // "~/a/../../../..///server/share/x.wav" from a home folder of three pieces comes out of juce::File::getChildFile() as
+    // "\\server\share\x.wav" (JUCE's removeEllipsis() takes a drive or a root away with a ".." and keeps empty pieces), and
+    // one more ".." leaves a relative path, which juce::File asserts against: a path is walked before a file is made of it.
+    TemporaryFolder temp;
+    const auto home = temp.folder.getChildFile ("Home");
+    const auto project = temp.folder.getChildFile ("Projects").getChildFile ("Song");
+    REQUIRE (home.createDirectory().wasOk());
+    REQUIRE (project.createDirectory().wasOk());
+    const phazite::HomeFolderForTests standIn (home);
+
+    const auto isNetwork = [] (const juce::File& file)
+    {
+        const auto full = file.getFullPathName();
+        return full.length() >= 2 && (full[0] == '/' || full[0] == '\\') && (full[1] == '/' || full[1] == '\\');
+    };
+
+    // The home folder's depth, in pieces, and the climbs around it: as many ".." as reach its root, one fewer and one more,
+    // and every count between, as one file can hold them all.
+    juce::StringArray pieces;
+    pieces.addTokens (home.getFullPathName(), "/\\", {});
+    pieces.removeEmptyStrings();
+    const auto climbs = pieces.size() + 1; // "a" and each piece of the home folder's
+
+    for (int count = 1; count <= climbs + 1; ++count)
+    {
+        juce::String up;
+
+        for (int i = 0; i < count; ++i)
+            up << "../";
+
+        for (const juce::String tail : { "//server/share/x.wav", "//?/UNC/server/share/x.wav", "//./pipe/x", "D:/x.wav", "C:/x.wav" })
+        {
+            const auto text = "~/a/" + up + tail;
+            INFO (text.toStdString());
+            const auto file = phazite::readSongPath (text, project);
+            CHECK_FALSE (isNetwork (file));
+            CHECK ((file == juce::File() || file.isAChildOf (home)));
+
+            if (count >= 2) // past "a": out of the home folder, so no path from it
+            {
+                CHECK (file == juce::File());
+                CHECK_FALSE (phazite::isHomePath (text));
+                CHECK (phazite::isBrokenHomePath (text));
+            }
+
+            // As a full path from a root, and as a path within the project.
+            for (const auto& other : { "/" + up + tail, "C:/" + up + tail, up + tail, "Audio/" + up + tail })
+            {
+                INFO (other.toStdString());
+                const auto otherFile = phazite::readSongPath (other, project);
+                CHECK_FALSE (isNetwork (otherFile));
+                CHECK ((otherFile == juce::File() || otherFile.isAChildOf (project)));
+            }
+        }
+    }
+
+    // Full paths that climb above their root, network paths in every spelling, a drive's path with no root: none.
+    for (const juce::String text : { "C:/..///server/share/x.wav", "/..///server/share/x.wav", "//server/share/x.wav",
+                                     "\\\\server\\share\\x.wav", "//?/UNC/server/share/x.wav", "//./pipe/x", "C:x.wav" })
+    {
+        INFO (text.toStdString());
+        CHECK (phazite::readSongPath (text, project) == juce::File());
+        CHECK_FALSE (phazite::isFullPathWithin (text));
+        CHECK_FALSE (phazite::isWholePath (text));
+    }
+
+    CHECK (phazite::isFullPathWithin ("C:/Samples/Kick.wav"));
+    CHECK (phazite::isFullPathWithin ("/usr/share/sounds/Kick.wav"));
+    CHECK (phazite::readSongPath (temp.folder.getChildFile ("Samples").getFullPathName() + "/../Samples/Kick.wav")
+           == temp.folder.getChildFile ("Samples").getChildFile ("Kick.wav"));
+
+    // From the home folder: a ':' second in its rest, as juce::File takes for a drive ("1:" too), "~" alone or "~/" alone.
+    for (const juce::String text : { "~/1:/x.wav", "~/C:/x.wav", "~/~/x.wav", "~x.wav", "~", "~/" })
+    {
+        INFO (text.toStdString());
+        CHECK (phazite::readSongPath (text, project) == juce::File());
+        CHECK_FALSE (phazite::isHomePath (text));
+        CHECK (phazite::isBrokenHomePath (text));
+    }
+
+    // Within the project: by where it leads, as before.
+    CHECK (phazite::readSongPath ("Audio/../Audio/Kick.wav", project) == project.getChildFile ("Audio").getChildFile ("Kick.wav"));
+    CHECK (phazite::readSongPath ("../outside.wav", project) == juce::File());
+    CHECK (phazite::readSongPath ("Audio/../../outside.wav", project) == juce::File());
+}

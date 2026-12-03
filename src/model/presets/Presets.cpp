@@ -667,12 +667,21 @@ namespace
         }
         else
         {
-            // Where they are, but those that aren't there any more, as copying leaves them out.
+            // Where they are, named as the song names a file (DeviceFiles.h: getProjectPath(), "~/" for one under the user's
+            // home folder, where a preset's folder is), so that a save while the preset is tried holds no path that names
+            // the user; but those that aren't there any more, as copying leaves them out.
             const auto sounds = device.sounds;
 
             for (const auto& [index, path] : sounds)
-                if (schema::isSoundFileProperty (properties[index]) && ! isSoundFileToTake (path))
+            {
+                if (! schema::isSoundFileProperty (properties[index]))
+                    continue;
+
+                if (isSoundFileToTake (path))
+                    device.sounds = device.sounds.set (index, getProjectPath (song, findSoundFileToTake (path)));
+                else
                     device.sounds = device.sounds.erase (index);
+            }
         }
 
         for (size_t i = 0; i < properties.size(); ++i)
@@ -783,37 +792,40 @@ namespace
     {
         juce::StringArray notCopied;
         const auto folder = getSoundsFolder (presetFile);
-        const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+        const auto home = getHomeFolder(); // as the song's paths are written from it (WholeFile.h)
 
-        forEachObject (preset,
-                       [&] (juce::DynamicObject& object)
-                       {
-                           if (const auto identifier = object.getProperty (keys::identifier).toString();
-                               juce::File::isAbsolutePath (identifier) && makeFileOfFullPath (identifier).isAChildOf (home))
-                               object.setProperty (keys::identifier, makeFileOfFullPath (identifier).getFileName());
+        forEachObject (
+            preset,
+            [&] (juce::DynamicObject& object)
+            {
+                if (const auto identifier = object.getProperty (keys::identifier).toString();
+                    home != juce::File() && juce::File::isAbsolutePath (identifier) && readSongPath (identifier).isAChildOf (home))
+                    object.setProperty (keys::identifier, readSongPath (identifier).getFileName());
 
-                           auto* sounds = object.getProperty (keys::sounds).getDynamicObject();
+                auto* sounds = object.getProperty (keys::sounds).getDynamicObject();
 
-                           if (sounds == nullptr)
-                               return;
+                if (sounds == nullptr)
+                    return;
 
-                           for (const auto& name : getSoundFileNames (*sounds))
-                           {
-                               const auto path = sounds->getProperty (name).toString();
+                for (const auto& name : getSoundFileNames (*sounds))
+                {
+                    const auto path = sounds->getProperty (name).toString();
 
-                               if (! isSoundFileToTake (path))
-                               {
-                                   sounds->removeProperty (name);
-                                   continue;
-                               }
+                    if (! isSoundFileToTake (path))
+                    {
+                        sounds->removeProperty (name);
+                        continue;
+                    }
 
-                               if (const auto copied = copyBeside (juce::File (path), folder, made); copied != juce::File())
-                                   sounds->setProperty (
-                                       name, copied.getRelativePathFrom (presetFile.getParentDirectory()).replaceCharacter ('\\', '/'));
-                               else
-                                   notCopied.addIfNotAlreadyThere (juce::File (path).getFileName());
-                           }
-                       });
+                    const auto sound = findSoundFileToTake (path);
+
+                    if (const auto copied = copyBeside (sound, folder, made); copied != juce::File())
+                        sounds->setProperty (name,
+                                             copied.getRelativePathFrom (presetFile.getParentDirectory()).replaceCharacter ('\\', '/'));
+                    else
+                        notCopied.addIfNotAlreadyThere (sound.getFileName());
+                }
+            });
 
         return notCopied;
     }
@@ -871,7 +883,7 @@ namespace
                                        || path.startsWithChar ('\\'))
                                        sounds->setProperty (
                                            name, path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false));
-                                   else if (const auto file = folder.getChildFile (path); file.isAChildOf (folder))
+                                   else if (const auto file = readSongPath (path, folder); file != juce::File())
                                        sounds->setProperty (name, file.getFullPathName());
                                }
                            }
@@ -913,7 +925,7 @@ namespace
                            if (const auto* sounds = object.getProperty (keys::sounds).getDynamicObject())
                                for (const auto& name : getSoundFileNames (*sounds))
                                    if (const auto path = sounds->getProperty (name).toString(); isSoundFileToTake (path))
-                                       files.addIfNotAlreadyThere (juce::File (path));
+                                       files.addIfNotAlreadyThere (findSoundFileToTake (path));
                        });
 
         return files;

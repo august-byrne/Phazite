@@ -119,6 +119,8 @@ TEST_CASE ("Operations under way at once each say what they wait for, and the se
     CHECK_FALSE (SessionState::canWait (Doing::quitting, Waiting::pluginStates));
     CHECK (SessionState::canWait (Doing::closing, Waiting::save));
     CHECK_FALSE (SessionState::canWait (Doing::savingAs, Waiting::pluginStates));
+    CHECK (SessionState::canWait (Doing::savingAs, Waiting::work)); // its copy, in the background
+    CHECK (SessionState::canWait (Doing::closing, Waiting::work));  // Save As from its question
     CHECK (SessionState::canWait (Doing::opening, Waiting::close));
     CHECK (SessionState::canWait (Doing::importing, Waiting::work));
 

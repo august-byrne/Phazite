@@ -225,8 +225,8 @@ private:
     std::unique_ptr<juce::FileChooser> fileChooser;
     TrackRenderHost* renders = nullptr;                                                          // addCommands()'
     std::shared_ptr<TrackRenderHost*> rendersNow = std::make_shared<TrackRenderHost*> (nullptr); // the same, for a wait's window
-    std::unique_ptr<ProgressItem> firstSave;                                                     // a first save's copy, until it is over
-    std::unique_ptr<ProjectContext::WorkHold> firstSaveHold; // the window's hold while it runs (holdForWork())
+    std::unique_ptr<ProgressItem> projectCopy;                 // a first save's or Save As's copy of the folder, until it is over
+    std::unique_ptr<ProjectContext::WorkHold> projectCopyHold; // the window's hold while it runs (holdForWork())
 
     // A file double-clicked while a dialog was open, opened once none is.
     juce::File fileWaiting;
@@ -264,6 +264,15 @@ private:
     void saveThen (std::function<void (bool saved)>);
     void chooseWhereToSave (const juce::File& suggested, std::function<void (const juce::File&)>);
     void moveUntitledTo (const juce::File& chosen, const Ticket&, std::function<void (bool saved)>);
+
+    // Save As's copy of the project to the file chosen (Project::saveCopyAs()), its ticket waiting for the work, then what
+    // comes after it with what came of it, the new project's file and the ticket; never, if it is cancelled. And a first save's
+    // or Save As's copy kept while it runs, the window held with its progress (none, if it couldn't begin); and let go of,
+    // its hold first, Auto Save as the session has it again (a Save As holds it off meanwhile).
+    void copyProjectTo (const juce::File& chosen, const Ticket&,
+                        std::function<void (const juce::Result&, const juce::File& newFile, const Ticket&)>);
+    void holdWhileCopying (std::unique_ptr<ProgressItem>, const juce::String& title);
+    void letGoOfProjectCopy();
 
     // Recording stopped as Stop stops it, the take kept, and the takes waiting for a drag placed: before the project is
     // saved elsewhere, moved (an untitled project's first save) or closed, which would lose them.

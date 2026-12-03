@@ -6,6 +6,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/ChordLaneValue.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/DevicesArea.h"
@@ -213,20 +214,50 @@ namespace
             if (path.isEmpty() || folder == juce::File())
                 return;
 
+            // By where it leads, its steps walked from where it starts (WholeFile.h: walkPathWithin(), a plain function): never
+            // above it, nor to a root, a drive or a share after it ("~/a/../..//server", "C:/..//server", "~/C:/").
+            const auto isSeparator = [] (juce::juce_wchar c) { return c == '/' || c == '\\'; };
+            const auto at = [] (const juce::String& text, int index) { return index < text.length() ? text[index] : (juce::juce_wchar) 0; };
+            const auto walksWithin = [at] (const juce::String& rest)
+            {
+                const auto walked = phazite::walkPathWithin (rest);
+                return walked.has_value() && walked->isNotEmpty() && at (*walked, 1) != ':' && ! walked->startsWithChar ('~');
+            };
+
             // On a network share: never, which Windows would connect to as it looks.
-            if (path.length() >= 2 && (path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/'))
+            if (isSeparator (at (path, 0)) && isSeparator (at (path, 1)))
             {
                 add ("path", element, "a file on a network share: " + path);
                 return;
             }
 
-            // A full path of any computer's: Phazite writes one where it couldn't copy a file into the project (Import.h:
-            // copyIntoProject()), as for a file of one of the library's folders. A ':' after anything but a drive's letter is
-            // part of a file's name ("Loop 1:2.wav").
-            const auto isFullPath = juce::File::isAbsolutePath (path) || path.startsWithChar ('\\') || path.startsWithChar ('/')
-                                    || (path.length() >= 2 && juce::CharacterFunctions::isLetter (path[0]) && path[1] == ':');
+            // From the home folder, "~/" and a rest within it ("~/Music/Kick.wav"): Phazite writes one where it couldn't copy
+            // a file into the project, under the user's home folder.
+            if (path.startsWithChar ('~'))
+            {
+                if (const auto rest = path.substring (2); ! path.startsWith ("~/") || isSeparator (at (rest, 0)) || ! walksWithin (rest))
+                    add ("path", element, "a path from the home folder that leaves it: " + path);
 
-            if (! isFullPath && ! folder.getChildFile (path).isAChildOf (folder))
+                return;
+            }
+
+            // A full path of any computer's, within its root (one separator, or a drive's letter, ':' and a separator): Phazite
+            // writes one where it couldn't copy a file into the project (Import.h: copyIntoProject()), as for a file of one of
+            // the library's folders. A ':' second makes it a full path on Windows, as juce::File reads it.
+            if (isSeparator (at (path, 0)) || at (path, 1) == ':' || juce::File::isAbsolutePath (path))
+            {
+                const auto rootLength =
+                    isSeparator (at (path, 0))                                                                               ? 1
+                    : juce::CharacterFunctions::isLetter (at (path, 0)) && at (path, 1) == ':' && isSeparator (at (path, 2)) ? 3
+                                                                                                                             : 0;
+
+                if (rootLength == 0 || ! phazite::walkPathWithin (path.substring (rootLength)).has_value())
+                    add ("path", element, "a full path that leaves its root: " + path);
+
+                return;
+            }
+
+            if (! walksWithin (path))
                 add ("path", element, "a file that leaves the project's folder: " + path);
         }
 

@@ -60,23 +60,23 @@ namespace
         juce::Array<juce::File> outside;
 
         for (const auto& [property, path] : getSounds (song, id))
-            if (juce::File::isAbsolutePath (path))
-                if (const auto file = makeFileOfFullPath (path); file.existsAsFile())
+            if (isWholePath (path))
+                if (const auto file = readSongPath (path); file.existsAsFile())
                     outside.addIfNotAlreadyThere (file);
 
         return outside;
     }
 
     // Those of them brought into the project (bringFilesIntoProject(), Import.h) each named by its copy, which
-    // copyIntoProject() finds without reading, in the caller's undo step.
+    // copyIntoProject() finds without reading, in the caller's undo step; one whose copy failed by where it is, as the song
+    // names a file (getProjectPath(): "~/" under the user's home folder), never by a full path that names the user.
     void copyFilesIn (Song& song, DeviceID id, const juce::Array<juce::File>& brought)
     {
         for (const auto& [property, path] : getSounds (song, id))
         {
-            if (juce::File::isAbsolutePath (path))
-                if (const auto file = makeFileOfFullPath (path); brought.contains (file))
-                    if (const auto copy = copyIntoProject (song, file); copy != file)
-                        setDeviceSound (song, id, property, getProjectPath (song, copy));
+            if (isWholePath (path))
+                if (const auto file = readSongPath (path); brought.contains (file))
+                    setDeviceSound (song, id, property, getProjectPath (song, copyIntoProject (song, file)));
         }
     }
 } // namespace

@@ -904,7 +904,7 @@ std::vector<VersionRecord::File> VersionStore::hashFiles (const juce::StringArra
 
     for (const auto& path : paths)
     {
-        const auto file = juce::File::isAbsolutePath (path) ? makeFileOfFullPath (path) : projectFolder.getChildFile (path);
+        const auto file = readSongPath (path, projectFolder);
 
         if (! file.existsAsFile())
             continue;

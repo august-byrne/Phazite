@@ -619,8 +619,7 @@ namespace
         void writeAudioClip (juce::XmlElement& clips, const ClipValue& clip)
         {
             const auto& path = clip.sound.file;
-            const auto file =
-                juce::File::isAbsolutePath (path) ? makeFileOfFullPath (path) : song.getFile().getParentDirectory().getChildFile (path);
+            const auto file = readSongPath (path, song.getFile().getParentDirectory());
             juce::AudioFormatManager formats;
             formats.registerBasicFormats();
             const auto reader = makeAudioReader (formats, file);
@@ -2190,13 +2189,13 @@ UnpackedAudio unpackDawProjectAudio (const DawProjectFile& in, const juce::File&
 
 void forgetUnusedAudio (const UnpackedAudio& unpacked, const Song& song)
 {
-    // What the song plays, by its files (its clips read by their IDs: AudioClips.h): a path within the project's folder, or a
-    // full one.
+    // What the song plays, by its files (its clips read by their IDs: AudioClips.h): a path within the project's folder, or one
+    // from the home folder or full (WholeFile.h: readSongPath()).
     const auto folder = song.getFile().getParentDirectory();
     std::set<juce::File> played;
 
     for (const auto& path : findAudioFilePaths (song))
-        played.insert (juce::File::isAbsolutePath (path) ? juce::File (path) : folder.getChildFile (path));
+        played.insert (readSongPath (path, folder));
 
     for (const auto& file : unpacked.made)
         if (played.count (file) == 0)

@@ -272,12 +272,6 @@ Project::VersionsCopier makeVersionsCopier (ProjectContext& context)
     };
 }
 
-void waitForVersionsWritten (const ProjectContext& context)
-{
-    if (const auto* history = findHistory (context))
-        history->waitForThread();
-}
-
 std::vector<VersionInfo> getVersions (const ProjectContext& context)
 {
     std::vector<VersionInfo> infos;

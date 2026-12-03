@@ -5,6 +5,7 @@
 #include "devices/synth/Synth.h"
 #include "model/base/Numbers.h"
 #include "model/base/Song.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/SavedValues.h"
 #include "model/base/internal/Schema.h"
@@ -30,6 +31,30 @@ namespace
 {
     std::atomic<std::uint64_t> devicesRead { 0 };     // countDevicesReadAsValues(): a count alone, which orders nothing
     std::atomic<std::uint64_t> entriesCompared { 0 }; // countDeviceEntriesCompared(): the same
+
+    // A plug-in's identifier as its element holds it (Schema.h: pluginIdentifier): its file's full path written as the song
+    // writes a path (WholeFile.h: writeSongPath(), "~/" for one under the user's home folder), and read back as its full
+    // path, which its value holds, as scanning gives it; what its format finds it by as it is. A text that names no file
+    // as the song reads a path (readSongPath(): one that climbs out of where it starts, a network path, another system's) stays
+    // the text it is, which finds no plug-in (findKnownPlugin() compares it as text) and is never opened as a file, nor
+    // handed to juce::File as a path (JUCE workaround W66, docs/juce-workarounds.md).
+    juce::String writePluginIdentifier (const juce::String& identifier)
+    {
+        if (identifier.startsWithChar ('~') || ! juce::File::isAbsolutePath (identifier))
+            return identifier;
+
+        const auto file = readSongPath (identifier);
+        return file != juce::File() ? writeSongPath (file) : identifier;
+    }
+
+    juce::String readPluginIdentifier (const juce::String& identifier)
+    {
+        if (! isHomePath (identifier))
+            return identifier;
+
+        const auto file = readSongPath (identifier);
+        return file != juce::File() ? file.getFullPathName() : identifier;
+    }
 
     // Two entries of a device's values or sounds alike, each pair compared counted: a value's number exactly (immer's own ==
     // would compare floats with ==), a sound's text.
@@ -543,7 +568,7 @@ namespace
                     each (schema::pluginFormat, juce::var (value.plugin.format));
                     each (schema::pluginName, juce::var (value.plugin.name));
                     each (schema::pluginMaker, juce::var (value.plugin.maker));
-                    each (schema::pluginIdentifier, juce::var (value.plugin.identifier));
+                    each (schema::pluginIdentifier, juce::var (writePluginIdentifier (value.plugin.identifier)));
                     each (schema::pluginUid, juce::var (value.plugin.uid));
 
                     if (value.plugin.instrument)
@@ -1526,7 +1551,7 @@ bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, con
         else if (property == schema::pluginMaker)
             value.plugin.maker = held.text();
         else if (property == schema::pluginIdentifier)
-            value.plugin.identifier = held.text();
+            value.plugin.identifier = readPluginIdentifier (held.text());
         else if (property == schema::pluginUid)
             value.plugin.uid = readWhole (held, 0);
         else if (property == schema::pluginInstrument)
@@ -1566,7 +1591,7 @@ PluginIdentity readPluginIdentity (const View& device)
     return { .format = device[schema::pluginFormat].text(),
              .name = device[schema::pluginName].text(),
              .maker = device[schema::pluginMaker].text(),
-             .identifier = device[schema::pluginIdentifier].text(),
+             .identifier = readPluginIdentifier (device[schema::pluginIdentifier].text()),
              .uid = readWhole (device[schema::pluginUid], 0),
              .instrument = device[schema::pluginInstrument].isOn() };
 }
