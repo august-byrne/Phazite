@@ -125,6 +125,79 @@ TEST_CASE ("The library's index doesn't follow a folder that links back to where
     CHECK (found == juce::StringArray ("Kick", "Snare"));
 }
 
+TEST_CASE ("A link leads back into a folder the walk is in by the same path, or by the same identifier on the same volume")
+{
+    // No disk: the folders as the walk would have met them.
+    const auto base = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("PhaziteLoops");
+    const auto samples = base.getChildFile ("Samples"), drums = samples.getChildFile ("Drums");
+    const std::vector<phazite::WalkedFolder> inside { { 1, 1000, samples }, { 1, 1001, drums } };
+
+    // A folder on another volume whose identifier is one of theirs (every NTFS volume's root has the same): followed.
+    CHECK_FALSE (phazite::leadsBackInside ({ 2, 1000, base.getChildFile ("Other Drive/Library") }, inside));
+
+    // The same identifier on the same volume, whatever path the link gives: the folder it is in.
+    CHECK (phazite::leadsBackInside ({ 1, 1000, base.getChildFile ("Written Another Way") }, inside));
+
+    // Where a volume can't be told, the same identifier counts all the same; and the same path always does.
+    CHECK (phazite::leadsBackInside ({ std::nullopt, 1000, base.getChildFile ("Mounted/Library") }, inside));
+    CHECK (phazite::leadsBackInside ({ 1, 1000, base.getChildFile ("Share") }, { { std::nullopt, 1000, samples } }));
+    CHECK (phazite::leadsBackInside ({ std::nullopt, 0, drums }, inside));
+    CHECK (phazite::leadsBackInside ({ 2, 7, drums }, inside));
+
+    // No identifier: none matches by it.
+    CHECK_FALSE (phazite::leadsBackInside ({ 1, 0, base.getChildFile ("Elsewhere") }, { { 1, 0, samples } }));
+    CHECK_FALSE (phazite::leadsBackInside ({ 1, 1000, samples }, {}));
+}
+
+namespace
+{
+// A link at link to a folder: on Windows a junction to the folder, as Explorer's users make them; elsewhere a symbolic link
+// written as given (relative, or "."), as a user's shell makes them. False where the system won't make one.
+bool linkFolderAs (const juce::File& link, const juce::File& folder, const juce::String& written)
+{
+#if JUCE_WINDOWS
+    juce::ignoreUnused (written);
+    return phazite::test::linkFolder (link, folder);
+#else
+    juce::ignoreUnused (folder);
+    return juce::File::createSymbolicLink (link, written, false) && link.isDirectory();
+#endif
+}
+} // namespace
+
+TEST_CASE ("The library's index stops at a link back into a linked folder, written relative or as the folder itself")
+{
+    // A folder of samples elsewhere linked into the user's folder, and in it two links back to itself: one relative
+    // ("../Drums"), one to "." (on Windows, junctions to it). Without them stopped, the walk filled the index with copies of
+    // Drums and left the folders after it out. Another of the user's folders after it, which the walk must reach.
+    TemporaryFolder temp;
+    const auto samples = temp.folder.getChildFile ("Samples"), more = temp.folder.getChildFile ("More");
+    const auto drums = temp.folder.getChildFile ("Elsewhere/Drums");
+    writeSound (drums.getChildFile ("Kick.wav"), 0.1);
+    writeSound (more.getChildFile ("Snare.wav"), 0.1);
+    REQUIRE (samples.createDirectory());
+
+    if (! linkFolder (samples.getChildFile ("Drums"), drums) || ! linkFolderAs (drums.getChildFile ("loop"), drums, "../Drums")
+        || ! linkFolderAs (drums.getChildFile ("self"), drums, "."))
+    {
+        MESSAGE ("This system makes no links here: skipped");
+        return;
+    }
+
+    phazite::Settings settings;
+    settings.set (phazite::Settings::browserFolders, juce::StringArray { samples.getFullPathName(), more.getFullPathName() });
+    phazite::Library library (phazite::test::getEngineContext(), settings, {});
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    juce::StringArray found;
+
+    for (const auto& item : *library.getIndex())
+        found.add (item.name);
+
+    found.sort (true);
+    CHECK (found == juce::StringArray ("Kick", "Snare"));
+    CHECK_FALSE (library.isIndexFull());
+}
+
 namespace
 {
 // A walk of the library held in a folder's read until let go, as a folder on a network drive that went, or a disk spinning
@@ -503,6 +576,192 @@ TEST_CASE ("The index is kept from one start to the next: search finds it before
         CHECK (phazite::Library::readKeptIndex (bytes.getData(), size, { juce::File(), sounds, presets, juce::File() },
                                                 phazite::test::getEngineContext().getAudioFileExtensions())
                == nullptr);
+}
+
+TEST_CASE ("A folder listed while the start's walk is still to come to it wants no walk of its own, and one the walk passed does")
+{
+    TemporaryFolder temp;
+    const auto sounds = temp.folder.getChildFile ("Sounds"), presets = temp.folder.getChildFile ("Presets");
+    const auto facts = temp.folder.getChildFile ("Settings/Library facts.txt");
+    const auto drums = sounds.getChildFile ("Drums");
+    writeSound (drums.getChildFile ("Kick.wav"), 0.1);
+    writePreset (presets.getChildFile ("EQ/Bright.phazitepreset"), "EQ", false);
+
+    phazite::Settings settings;
+    settings.set (phazite::Settings::browserFolders, juce::StringArray { sounds.getFullPathName() });
+
+    {
+        phazite::Library first (phazite::test::getEngineContext(), settings, {}, presets, {}, facts);
+        REQUIRE (phazite::test::runTimersUntil ([&first] { return ! first.isIndexing(); }));
+    }
+
+    // A start whose walk is held before it lists a folder, with each walk counted (each lists the sounds' folder first);
+    // Drums opened once the kept index is in, which holds it whole: its rows read from the disk, the index patched.
+    struct Start
+    {
+        Start (phazite::Settings& s, const juce::File& p, const juce::File& f, const juce::File& soundsFolder, const juce::File& heldIn)
+            : held (heldIn),
+              library (phazite::test::getEngineContext(), s, {}, p, {}, f,
+                       [walked = walks, soundsFolder, hold = held.makeHook()] (const juce::File& folder)
+                       {
+                           if (folder == soundsFolder)
+                               ++*walked;
+
+                           hold (folder);
+                       })
+        {
+            REQUIRE (phazite::test::runTimersUntil ([this] { return held.state->holding.load() == 1 && ! library.getIndex()->empty(); }));
+        }
+
+        void open (const juce::File& folder)
+        {
+            const auto listing = library.startListing (folder, [] (std::optional<std::vector<phazite::LibraryItem>>) {});
+            REQUIRE (phazite::test::dispatchMessagesUntil ([this] { return ! library.isReadingFolders(); }));
+            phazite::test::dispatchPendingMessages(); // the index's change told, and a walk wanted with it
+        }
+
+        void walk()
+        {
+            held.state->going = true;
+            REQUIRE (phazite::test::runTimersUntil ([this] { return ! library.isIndexing(); }));
+        }
+
+        const std::shared_ptr<std::atomic<int>> walks = std::make_shared<std::atomic<int>> (0);
+        HeldWalks held;
+        phazite::Library library;
+    };
+
+    // A folder came in Drums since the last run; the walk held before it lists Drums.
+    writeSound (drums.getChildFile ("Snaps/Snap.wav"), 0.1);
+
+    {
+        Start start (settings, presets, facts, sounds, drums);
+        start.open (drums);
+        REQUIRE (start.library.getWholeIndex()->find (drums.getChildFile ("Snaps").getFullPathName()).has_value());
+        start.walk();
+        CHECK (start.walks->load() == 1);
+        CHECK (getIndexedNames (start.library) == juce::StringArray ("Bright", "Kick", "Snap"));
+    }
+
+    // Held at the presets, once the walk has listed the sounds: a folder that comes in Drums meanwhile is missed by it, and a
+    // listing that meets it wants another walk, which finds what it holds.
+    {
+        Start start (settings, presets, facts, sounds, presets);
+        writeSound (drums.getChildFile ("Toms/Tom.wav"), 0.1);
+        start.open (drums);
+        start.walk();
+        CHECK (start.walks->load() == 2);
+        CHECK (getIndexedNames (start.library) == juce::StringArray ("Bright", "Kick", "Snap", "Tom"));
+    }
+}
+
+TEST_CASE ("A first start's index is in before any sound's loop data is read, which are read for the folders the browser lists first")
+{
+    // Two of the user's folders, walked in turn, and nothing kept yet: every sound's header still to read.
+    TemporaryFolder temp;
+    const auto first = temp.folder.getChildFile ("First"), second = temp.folder.getChildFile ("Second");
+    const auto facts = temp.folder.getChildFile ("Settings/Library facts.txt");
+    writeSound (first.getChildFile ("Kick A.wav"), 0.1);
+    writeSound (first.getChildFile ("Kick B.wav"), 0.1);
+    writeSound (second.getChildFile ("Snare A.wav"), 0.1);
+    writeSound (second.getChildFile ("Snare B.wav"), 0.1);
+
+    phazite::Settings settings;
+    settings.set (phazite::Settings::browserFolders, juce::StringArray { first.getFullPathName(), second.getFullPathName() });
+
+    // Each header the walk reads, in turn; the first held, and the first of the folder the browser doesn't list.
+    struct Headers
+    {
+        std::mutex lock;
+        juce::Array<juce::File> read;
+        std::atomic<bool> holding { false }, going { false }, firstGoing { false };
+    };
+
+    const auto headers = std::make_shared<Headers>();
+    const auto hold = [headers] (std::atomic<bool>& until)
+    {
+        headers->holding = true;
+
+        for (const auto since = juce::Time::getMillisecondCounterHiRes();
+             ! until.load() && juce::Time::getMillisecondCounterHiRes() - since < phazite::test::hangTimeout;)
+            juce::Thread::sleep (1);
+
+        headers->holding = false;
+    };
+
+    // The walk held before it lists the second folder, which the browser lists meanwhile.
+    HeldWalks held (second);
+    phazite::Library library (phazite::test::getEngineContext(), settings, {}, {}, {}, facts, held.makeHook());
+    library.setBeforeHeader (
+        [headers, hold, first] (const juce::File& file)
+        {
+            const auto isFirst = [headers]
+            {
+                const std::scoped_lock locked (headers->lock);
+                return headers->read.isEmpty();
+            }();
+
+            {
+                const std::scoped_lock locked (headers->lock);
+                headers->read.add (file);
+            }
+
+            if (isFirst)
+                hold (headers->firstGoing);
+            else if (file.isAChildOf (first))
+                hold (headers->going);
+        });
+
+    REQUIRE (phazite::test::runTimersUntil ([&held] { return held.state->holding.load() == 1; }));
+    const auto listing = library.startListing (second, [] (std::optional<std::vector<phazite::LibraryItem>>) {});
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&library] { return ! library.isReadingFolders(); }));
+    held.state->going = true;
+
+    // The first header held: every sound already in, by name, and found by search; and that header the listed folder's.
+    REQUIRE (phazite::test::runTimersUntil ([headers] { return headers->holding.load(); }));
+    CHECK (library.getIndex()->size() == 4);
+    CHECK (library.search ("kick").size() == 2);
+    CHECK (library.isReadingHeaders());
+
+    {
+        const std::scoped_lock locked (headers->lock);
+        REQUIRE (headers->read.size() == 1);
+        CHECK (headers->read[0].isAChildOf (second));
+    }
+
+    // Held again at the first folder's first: what was read of the listed folder handed over, and kept in the facts file.
+    headers->firstGoing = true;
+    REQUIRE (phazite::test::runTimersUntil (
+        [headers, &first]
+        {
+            const std::scoped_lock locked (headers->lock);
+            return headers->holding.load() && headers->read.getLast().isAChildOf (first);
+        }));
+
+    {
+        const std::scoped_lock locked (headers->lock);
+        CHECK (headers->read.size() == 3);
+        CHECK (headers->read[1].isAChildOf (second));
+    }
+
+    REQUIRE (facts.existsAsFile());
+    const auto kept = facts.loadFileAsString();
+    CHECK (kept.contains (second.getChildFile ("Snare A.wav").getFullPathName()));
+    CHECK (kept.contains (second.getChildFile ("Snare B.wav").getFullPathName()));
+    CHECK_FALSE (kept.contains (first.getFullPathName()));
+
+    // A walk started again meanwhile (the folders changed) reads none of what was handed over again.
+    library.refresh();
+    headers->going = true;
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+    CHECK_FALSE (library.isReadingHeaders());
+
+    const std::scoped_lock locked (headers->lock);
+
+    for (const auto* name : { "Snare A.wav", "Snare B.wav" })
+        CHECK (std::count (headers->read.begin(), headers->read.end(), second.getChildFile (name)) == 1);
+
+    CHECK (facts.loadFileAsString().contains (first.getChildFile ("Kick B.wav").getFullPathName()));
 }
 
 namespace

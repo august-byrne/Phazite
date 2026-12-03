@@ -847,6 +847,128 @@ TEST_CASE ("The search taken away shows the places as they were, their folders o
     CHECK (selected() == juce::String ("Snare"));
 }
 
+TEST_CASE ("A place listed anew selects again the row selected in it once its folder's rows are in, without playing it")
+{
+    // Favorites, holding Drums, open, and Kick in it selected; then a favorite added from a row's menu, which lists Favorites
+    // anew, Drums's read held as a drive asleep holds it.
+    BrowserScreen screen;
+    waitForFolders (screen);
+    const auto pack = screen.soundPack.getFolder();
+    const auto drums = pack.getChildFile ("Drums");
+
+    for (int i = 1; i <= 40; ++i) // enough rows under Kick for the view to scroll
+        phazite::test::writeSound (drums.getChildFile ("Tom " + juce::String (i).paddedLeft ('0', 2) + ".wav"), 0.05 + 0.001 * i);
+
+    screen.library.setFavorite (screen.library.makeFileItem (drums, pack), true);
+    const auto addToFavorites = [&screen, &pack] (const juce::String& path)
+    {
+        const auto menu = screen.browser.getItemMenu (screen.library.makeFileItem (pack.getChildFile (path), pack), false);
+
+        for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
+            if (item.getItem().text.endsWith ("Favorites") && item.getItem().action != nullptr)
+                item.getItem().action();
+    };
+
+    auto& tree = screen.browser.getTree();
+    phazite::test::Mouse mouse (tree);
+    mouse.click (screen.getRow ("Favorites").getCentre());
+    waitForFolders (screen);
+    mouse.click (screen.getRow ("Drums").getCentre()); // the first: Favorites' own
+    waitForFolders (screen);
+    mouse.click (screen.getRow ("Kick").getCentre());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.browser.getSelectedItem().has_value());
+    REQUIRE (screen.browser.getSelectedItem()->file == drums.getChildFile ("Kick.wav"));
+    screen.previewer.stop();
+    REQUIRE (screen.getRows().contains ("Tom 40"));
+    tree.getViewport()->setViewPosition (0, 120);
+    const auto scrolled = tree.getViewport()->getViewPositionY();
+    REQUIRE (scrolled == 120);
+
+    {
+        screen.library.setListsFromIndex (false);
+        HeldReads held (screen.library, { drums });
+        addToFavorites ("Loops/Break 120 BPM.wav");
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return screen.getRows().contains ("Reading this folder..."); }));
+        CHECK (tree.getNumSelectedItems() == 0);
+
+        // Its rows in: Kick selected again, as the keys' row, its folder open, the view where it was, and nothing played.
+        held.letGo();
+        waitForFolders (screen);
+        REQUIRE (screen.browser.getSelectedItem().has_value());
+        CHECK (screen.browser.getSelectedItem()->file == drums.getChildFile ("Kick.wav"));
+        CHECK (screen.getRows().contains ("Break 120 BPM, 120 BPM, favorite")); // the favorite added
+        CHECK (tree.getViewport()->getViewPositionY() == scrolled);
+        CHECK_FALSE (screen.previewer.isPlaying());
+    }
+
+    // The kick gone from the disk as Favorites is listed anew: nothing selected.
+    REQUIRE (drums.getChildFile ("Kick.wav").deleteFile());
+    addToFavorites ("Loops/Break 120 BPM.wav"); // taken out again
+    phazite::test::dispatchPendingMessages();   // Favorites listed anew, later (Browser::refreshPlace())
+    waitForFolders (screen);
+    CHECK_FALSE (screen.getRows().contains ("Kick"));
+    CHECK (tree.getNumSelectedItems() == 0);
+    CHECK_FALSE (screen.previewer.isPlaying());
+    screen.library.setListsFromIndex (true);
+}
+
+TEST_CASE ("The places shown anew keep the row selected: a user's folder removed, and the index changed while filters are set")
+{
+    // Two of the user's folders; Kick, in Sounds' Drums, selected.
+    phazite::test::TemporaryFolder others;
+    const auto mine = others.folder.getChildFile ("Mine"), theirs = others.folder.getChildFile ("Theirs");
+    phazite::test::writeSound (mine.getChildFile ("Clap.wav"), 0.2);
+    phazite::test::writeSound (theirs.getChildFile ("Rim.wav"), 0.2);
+    BrowserScreen screen ({ mine.getFullPathName(), theirs.getFullPathName() });
+    waitForFolders (screen);
+    const auto selected = [&screen]
+    { return screen.browser.getSelectedItem().has_value() ? screen.browser.getSelectedItem()->name : juce::String ("none"); };
+
+    phazite::test::Mouse mouse (screen.browser.getTree());
+    mouse.click (screen.getRow ("Drums").getCentre());
+    waitForFolders (screen);
+    mouse.click (screen.getRow ("Kick").getCentre());
+    phazite::test::dispatchPendingMessages();
+    screen.previewer.stop();
+    REQUIRE (selected() == juce::String ("Kick"));
+
+    // A folder removed from its menu: the places made anew, Kick selected still, nothing played.
+    const auto menu = screen.browser.getItemMenu (screen.library.makeFileItem (theirs, theirs), true);
+
+    for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
+        if (item.getItem().text == juce::String ("Remove from the Browser"))
+            item.getItem().action();
+
+    waitForFolders (screen);
+    REQUIRE_FALSE (screen.getRows().contains ("Theirs"));
+    CHECK (selected() == juce::String ("Kick"));
+    CHECK_FALSE (screen.previewer.isPlaying());
+
+    // Loops alone, the loop selected; the index changes, which lists the places again with the filter: selected still.
+    phazite::BrowserFilters loops;
+    loops.loops = true;
+    screen.browser.setFilters (loops);
+    waitForFolders (screen);
+
+    if (! screen.getRows().joinIntoString ("|").contains ("Break 120 BPM"))
+    {
+        mouse.click (screen.getRow ("Sounds").getCentre()); // its place opened
+        waitForFolders (screen);
+    }
+
+    mouse.click (screen.getRow ("Break 120 BPM").getCentre());
+    phazite::test::dispatchPendingMessages();
+    screen.previewer.stop();
+    REQUIRE (selected() == juce::String ("Break 120 BPM"));
+
+    screen.library.noteDevicesChanged();
+    phazite::test::dispatchPendingMessages(); // the index's change told
+    waitForFolders (screen);
+    CHECK (selected() == juce::String ("Break 120 BPM"));
+    CHECK_FALSE (screen.previewer.isPlaying());
+}
+
 TEST_CASE ("A folder selected and open that goes from its folder outside leaves nothing selected, and comes back closed and unselected")
 {
     BrowserScreen screen;

@@ -169,6 +169,25 @@ struct LibraryIndex
     void uncountTags (const LibraryItem&); // the same taken away
 };
 
+// A folder as the library's walk meets it, by the pair the file system knows it by, which tells a folder that leads back
+// into one the walk is in (a loop, through a link or a mount) from one that leads elsewhere: the volume it is on (on
+// Windows the serial number of the volume its path leads to, on other systems the device stat() gives, links followed;
+// none where that can't be told), what the file system knows it by on that volume (juce::File::getFileIdentifier(): a file
+// index on Windows, an inode elsewhere, links followed; 0 where it gives none); and its path with the links the walk met
+// on the way to it followed as far as their targets say.
+struct WalkedFolder
+{
+    std::optional<juce::uint64> volume {};
+    juce::uint64 id = 0;
+    juce::File path {};
+};
+
+// Whether a folder the walk meets is one of the folders it is inside: one at the same path, or one of the same identifier on
+// the same volume. An identifier is unique on its volume alone (every NTFS volume's root has the same index), so where both
+// volumes are known they must match too; where either can't be told, the same identifier counts, as a folder linked in
+// skipped is better than a walk without end.
+bool leadsBackInside (const WalkedFolder& folder, const std::vector<WalkedFolder>& inside);
+
 // What a search found: the best, as many as it was asked for, and how many match in all; stopped, if it was cancelled
 // before it was done (and found nothing).
 struct SearchResults
@@ -334,8 +353,9 @@ public:
     void setBeforeListing (std::function<void (const juce::File&)> before) const;
     void setListsFromIndex (bool fromIndex) const;
 
-    // Tests: what a patch's thread does before it reads a new file's header, and what the index's walk does before it lists a
-    // folder (both held until let go); and how many headers the listings read, since the program started (the gates).
+    // Tests: what a patch's thread, or the index's walk, does before it reads a new file's header, and what the walk does
+    // before it lists a folder (both held until let go); and how many headers the listings read, since the program started
+    // (the gates).
     void setBeforeHeader (std::function<void (const juce::File&)> before) const;
     void setBeforeWalkListing (std::function<void (const juce::File&)> before) const;
     static juce::int64 getHeadersReadByListings() noexcept { return headersReadByListings.load(); }
@@ -420,6 +440,13 @@ public:
     // seconds), and what it found changes nothing. Indexing: a walk under way or wanted, or a preset told of not in yet.
     bool isIndexing() const;
     std::function<void()> onIndexChanged;
+
+    // Whether the index holds sounds whose loop data are still to be read: the walk has published them by their names and
+    // reads their headers after (those of the folders the browser lists first, the newest first, then the rest in the order
+    // the browser shows them), handing what it read to the library now and then and keeping it in the facts file, and
+    // publishing the index once those folders' rows say something else and at its end. Meanwhile search and
+    // the folders' rows find every sound, and the Loop, Tempo and Key filters may find more once it is done. Any thread.
+    bool isReadingHeaders() const { return walks->readingHeaders.load(); }
 
     // How many walks are under way: the current one and those left to end by themselves, of every library, and the kept
     // index's reads beside them (tests). Any thread.
@@ -558,13 +585,18 @@ private:
     // however often it is asked for), and starts once it ends or once it is known stuck: then the stuck one is left behind,
     // and every walk after it leaves out the root it is stuck in (skipped), until it ends, which wants a walk again (again),
     // that root taken in once more. So no more walks are stuck than there are roots that don't answer, and the roots that
-    // do are walked again within those few seconds of each change. Guarded by the lock, but for the atomics.
+    // do are walked again within those few seconds of each change. Guarded by the lock, but for the atomics, the roots it
+    // leaves out (set as it starts) and the folders it has listed so far, by path, which the listings' lock guards (it lists
+    // each under that lock, among the listings: Listings::sequence), so that a listing can ask whether the walk is still to
+    // come to its folder (isWalkComingTo()).
     struct WalkState
     {
         int number = 0;
         std::atomic<double> lastStep { 0.0 };
         juce::File root;
         bool leftBehind = false;
+        std::set<juce::File> skip;
+        std::set<juce::String> listed;
     };
 
     //
@@ -577,7 +609,8 @@ private:
         std::mutex lock;
         Library* library = nullptr;
         std::atomic<int> current { 0 };
-        std::atomic<bool> running { false }; // a walk under way or wanted, for isIndexing()
+        std::atomic<bool> running { false };        // a walk under way or wanted, for isIndexing()
+        std::atomic<bool> readingHeaders { false }; // for isReadingHeaders()
         bool wanted = false, again = false, skipped = false, indexIn = false;
         bool leftOut = false; // the walk whose index is in left a root out (one a walk left behind is stuck in)
         std::vector<std::shared_ptr<WalkState>> under;
@@ -596,6 +629,12 @@ private:
 
     std::shared_ptr<WalkState> findLiveWalk() const; // under walks->lock
     void startWalk();
+
+    // Whether the walk under way is still to come to a folder of a root: it is the current one, the root isn't one it leaves
+    // out, and it hasn't listed the folder yet (as a start's first walk, with the kept index in, hasn't listed most). Then
+    // what that folder holds is the walk's to find, and a listing of it that meets a folder the index hasn't wants no walk of
+    // its own. Takes the walks' lock, then the listings' (never both at once). Any thread but the walk's.
+    bool isWalkComingTo (const juce::File& folder, const juce::File& root) const;
     void startWantedWalk(); // if one is wanted and the live one has ended, or is known stuck
     void walkEnded();       // the walk a stuck one's end wants (again), else the one wanted, as startWantedWalk()
 
@@ -744,6 +783,12 @@ private:
         int spareOffered = 0, spareRunning = 0;              // spare threads asked for, and reading
         std::function<void (const juce::File&)> before, beforeHeader, beforeWalk;
         bool fromIndex = true;
+
+        // The folders listed for the browser, by path, the newest last, as many as mostShown: the walk reads the loop data of
+        // their sounds before the others'. And how many times they changed, which the walk looks at between headers.
+        std::vector<juce::String> shown;
+        std::atomic<int> shownChanges { 0 };
+        static constexpr size_t mostShown = 256;
         std::atomic<int> delivering { 0 }; // rows read, on their way to the message thread
         std::atomic<std::int64_t> sequence { 0 };
         juce::AudioFormatManager formats;

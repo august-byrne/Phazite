@@ -122,7 +122,9 @@ what they hold.
   plays the song while the browser is looked through.
 - A background thread indexes the sounds, first by their names, then again with what their loop data say. It indexes
   up to 50,000 sounds; a larger library is searched as far as that, and the results say so. It follows a folder that
-  links elsewhere, but not one that links back into a folder it is already in.
+  links elsewhere, but not one that leads back into a folder it is already in (a link, however it is written, or a mount):
+  every folder is known by its volume and what the file system knows it by there, links followed, or by the path its links
+  lead to; where the volume can't be told, the same identifier is enough.
 - The index is kept from one start to the next (`Library index.bin`, beside the settings), each sound in its finished
   form (its tags, key and words), so that reading it is quick: a start reads it on a thread of its own beside its walk,
   which doesn't wait for it, and search finds what the library held as soon as it is in (a fraction of a second where
@@ -151,9 +153,13 @@ alone on a drum's variant ("Kick A") can be taken for its key.
 
 **Loop data.** A WAV file's acid chunk names a root note; an AIFF file's Apple loop data name a root with minor or
 major. Loop data also make a sound a loop or a one-shot whatever its name says, and give a loop its tempo from its
-beats and length. The index reads loop data on its own thread, after it has listed every sound by name, and keeps
-what it read in `Library facts.txt` beside the settings, by each file's path, size and time, so that a later start
-reads only what is new or changed. A preset's header is read by each start's first walk (what the kept index holds of
+beats and length. The index reads loop data on its own thread, after it has listed every sound by name (search and the
+folders find every sound meanwhile): first those of the folders the browser shows, the one opened last first, then the
+rest in the order the browser lists them. It hands over what it read once those folders' are in (with the index, where
+their rows say something else now) and every two seconds after (telling no one), and keeps it in `Library facts.txt` beside the settings, by each file's path, size and time, so that a later
+start, or a walk started again meanwhile, reads only what is new or changed: Phazite closed in the middle of a first
+start reads the rest at the next. Until it is done, the Loop, Tempo and Key filters' menus, and a place listed with one
+of them set, say "Still looking through your sounds...". A preset's header is read by each start's first walk (what the kept index holds of
 it was made by the build that wrote it), then, within the run, again only where its size or time changed.
 
 **Opening a folder.** The window never waits for the disk as a place or a folder opens, and a folder shows what it holds
@@ -183,7 +189,11 @@ time, as the index is patched, and the rows change again only if those make a di
 none of them.
 Folders that were open within a folder still being read (as the browser restores what was open at the start, after a
 swap or a filter) open again once its rows are in, as does the row that was selected, unless the user selected another
-meanwhile.
+meanwhile; and the view goes on to where it was scrolled, unless the user scrolled it meanwhile. The same keeps what is
+open and selected and where the view is when a place is listed anew (Favorites, Recent or a collection changed, Other
+Presets as the plug-ins scanned change, Sounds once installed) and when the places are made anew (a folder of the user's
+added or removed, or the index changed while filters are set): the row selected is selected again once its row is in,
+without playing it; one whose file has gone leaves nothing selected.
 
 A list of presets (a device's row, a container's, Track Presets, or a folder in them) is two folders read as one: the
 same folder in the user's presets and in Phazite's. Each is listed as a folder is, and the list shows what they hold
@@ -199,7 +209,9 @@ back to the front (from Explorer, or the program that wrote into the folder), no
 first), and the next time it opens. Coming back to the front reads again those in view whatever their last read (the
 user may have changed the folder seconds after looking at it); the keys taken again within Phazite, and folders out of
 view, at most once in five seconds. The index takes a read's patch only where it listed the folder after the walk did,
-so that a walk's older listing doesn't bring back a file deleted since, nor a patch's older listing the walk's.
+so that a walk's older listing doesn't bring back a file deleted since, nor a patch's older listing the walk's. A read
+that meets a folder the index hasn't wants a walk only where the walk under way has listed its folder already: one still
+to come to it finds that folder itself (as a start's first walk does, a kept index in, for a folder that gained one since).
 No folder is watched: a change from outside comes from the user working outside Phazite, who looks at the browser
 again by coming back to it, which is when it is read; and watching every folder of a large library, network drives
 among them, costs a handle for each and isn't reliable on network shares. A folder that came from outside (a new folder
@@ -229,6 +241,8 @@ Under the search field is a chip for each of **Type**, **Loop**, **Tempo** and *
   are made in the background, as the search is, when the chip is clicked; the menu opens once they are in (at once in
   a library of tens of thousands of sounds), never with the counts of what showed before: words typed or a filter set
   meanwhile cancel it.
+- While the index still reads the sounds' loop data (a first start), Loop, Tempo and Key's menus end with "Still looking
+  through your sounds...", as does a place listed with one of them set: more may come.
 - A chip that is set shows its value in the accent's wash; its x takes it away.
 - **Clear**, there while a filter is set or the search has words, takes all of them away.
 - Nothing keeps the filters from one start to the next.

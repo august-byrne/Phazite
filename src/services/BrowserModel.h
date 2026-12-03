@@ -102,13 +102,21 @@ struct BrowserFilters
 // What the filters offer: the values of what the browser shows, as the other filters and the search words leave it, each
 // with how many have it, in the order its menu shows them: types in Library::getSoundTypes()' order, tempos from the
 // slowest, keys from C, each root alone, major, then minor.
+// While the library still reads the sounds' loop data (Library::isReadingHeaders()), the loops, tempos and keys counted
+// are those known so far: stillReading says so. A place listed with a filter they set says so too, in a line under its
+// sounds.
 struct FilterOptions
 {
     std::vector<std::pair<juce::String, int>> types {};
     int loops = 0, oneShots = 0;
     std::vector<std::pair<int, int>> tempos {};
     std::vector<std::pair<SoundKey, int>> keys {};
+    bool stillReading = false;
 };
+
+// What the browser says while what it shows can still grow as the library reads its sounds: a search that finds nothing
+// yet, and the filters that loop data set (Loop, Tempo and Key) while those are still being read.
+inline constexpr const char* stillLookingText = "Still looking through your sounds...";
 
 // A sound's tempo, from its tags ("120 BPM"); none for one whose tags give none.
 std::optional<int> getTempo (const LibraryItem&);
@@ -222,8 +230,9 @@ public:
     void startSearch (const juce::String& query, const BrowserFilters&, std::function<void (BrowserContents)> found) const;
     void cancelSearch() const;
 
-    // What each filter offers, over what search finds for the query, or over every sound without one. At once, on the
-    // calling thread; through an index given, on any thread, stopping (with nothing) once shouldStop says so.
+    // What each filter offers, over what search finds for the query, or over every sound without one, and whether the
+    // library is still reading loop data (FilterOptions::stillReading). At once, on the calling thread; through an index
+    // given, on any thread, stopping (with nothing) once shouldStop says so (without the library, it says nothing of reading).
     FilterOptions getFilterOptions (const juce::String& query, const BrowserFilters&) const;
     static std::optional<FilterOptions> countFilterOptions (const LibraryIndex&, const juce::String& query, const BrowserFilters&,
                                                             const std::function<bool()>& shouldStop = nullptr);
@@ -277,7 +286,7 @@ private:
     };
     static std::optional<std::vector<Listed>> listIndexed (const LibraryIndex&, const std::vector<BrowserPlace>&, const BrowserFilters&,
                                                            const std::function<bool()>& shouldStop = nullptr);
-    BrowserContents describeFiltered (const BrowserPlace&, Listed) const;
+    BrowserContents describeFiltered (const BrowserPlace&, const BrowserFilters&, Listed) const;
 
     // Whether a place without filters lists a folder (Phazite Sounds once installed, a folder); what it holds, given what the
     // folder holds (none: the folder isn't there). And a list of presets', given what its folders hold.

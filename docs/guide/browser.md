@@ -58,7 +58,9 @@ in a folder called Loops.
 Under the search field is a chip for each of **Type**, **Loop**, **Tempo** and **Key**. A chip opens a menu of the
 values the sounds shown have, each with how many sounds have it, so a filter never leaves you with nothing. A chip
 that is set shows its value; its x takes it away, and **Clear** takes away every filter and the search. Filters are
-not kept from one start of Phazite to the next.
+not kept from one start of Phazite to the next. The first time Phazite looks through a large library, it reads the
+sounds' loop data after their names, those of the folders you have open first: until it is done, the Loop, Tempo and
+Key menus say "Still looking through your sounds...", as more may come.
 
 While a filter is set, each place lists its matching sounds as one list, its folders' sounds within it.
 

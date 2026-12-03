@@ -687,9 +687,12 @@ struct Browser::RootNode : public Node
     // What its tree shows of its rows (TreeState.h): the rows open, kept as each opens or closes, with what is asked of the
     // rows of a folder still being read; and a row to select once it is in, while it waits for it. The row selected now is
     // the tree's, which forgets it as its row goes (a row taken away, or made anew), as a path can't: it names rows, which
-    // come back. How far the tree is scrolled is the tree's too, read as its state is saved (Browser::getTreeState()).
+    // come back. How far the tree is scrolled is the tree's too, read as its state is saved (Browser::getTreeState()); and
+    // how far it waits to be, while rows still to come may make the view long enough (Browser::scrollWaiting()), with
+    // where the view was left at the last try, which a view moved since was moved by hand.
     OpenRows rowsOpen;
     RowPath rowWaited;
+    std::optional<int> scrollWaited, scrolledTo;
 };
 
 //==============================================================================
@@ -806,8 +809,8 @@ struct Browser::Tree : public juce::TreeView
 };
 
 //==============================================================================
-// Hears the pointer over the tree and its rows: the row it is on, and whether it is over the tree at all; and a press, after
-// which the selection's outline hides until the keys are used again.
+// Hears the pointer over the tree and its rows: the row it is on, and whether it is over the tree at all; a press, after
+// which the selection's outline hides until the keys are used again; and the wheel.
 struct Browser::TreeHover : public juce::MouseListener
 {
     explicit TreeHover (Browser& b)
@@ -827,6 +830,9 @@ struct Browser::TreeHover : public juce::MouseListener
         if (std::exchange (browser.keysMovedSelection, false))
             browser.tree->repaint();
     }
+
+    // The view scrolled by hand: where a state waited to scroll it to is dropped.
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override { browser.scrolledByHand(); }
 
     void update (const juce::MouseEvent& e)
     {
@@ -1311,8 +1317,20 @@ void Browser::userActed()
     dropQueuedKey();
 
     for (auto* root : { placesRoot.get(), searchRoot.get(), swapRoot.get() })
+    {
         if (root != nullptr)
+        {
             root->rowWaited.clear();
+            root->scrollWaited.reset();
+        }
+    }
+}
+
+void Browser::scrolledByHand()
+{
+    for (auto* root : { placesRoot.get(), searchRoot.get(), swapRoot.get() })
+        if (root != nullptr)
+            root->scrollWaited.reset();
 }
 
 void Browser::replayQueuedKey()
@@ -1364,6 +1382,21 @@ void Browser::rowsCame (Node& folder)
     {
         showState (*root, folder, getPath (folder));
         selectWaiting (*root);
+
+        // The view scrolled to where the root waits to be, once the tree is done changing (rows may come in the middle of
+        // a change, as a folder opens).
+        if (root->scrollWaited.has_value() && ! std::exchange (scrollPosted, true))
+            juce::MessageManager::callAsync (
+                [safeThis = juce::Component::SafePointer<Browser> (this)]
+                {
+                    if (safeThis == nullptr)
+                        return;
+
+                    safeThis->scrollPosted = false;
+
+                    if (auto* shown = dynamic_cast<RootNode*> (safeThis->tree->getRootItem()))
+                        safeThis->scrollWaiting (*shown);
+                });
     }
 }
 
@@ -1435,21 +1468,57 @@ TreeState Browser::getTreeState() const
             state.selected = getPath (*selected);
     }
 
+    // Where the view waits to be scrolled to, while it does (its rows still to come keep it short of it), unless it was
+    // moved by hand since; else where it is.
     state.scroll = tree->getViewport()->getViewPositionY();
+
+    if (auto* root = dynamic_cast<RootNode*> (tree->getRootItem());
+        root != nullptr && root->scrollWaited.has_value() && (! root->scrolledTo.has_value() || *root->scrolledTo == state.scroll))
+        state.scroll = *root->scrollWaited;
+
     return state;
+}
+
+void Browser::scrollWaiting (RootNode& root)
+{
+    // Only the root shown has a view; one moved since the last try was moved by hand, and keeps its place.
+    if (! root.scrollWaited.has_value() || tree->getRootItem() != &root)
+        return;
+
+    const auto* viewport = tree->getViewport();
+
+    if (root.scrolledTo.has_value() && viewport->getViewPositionY() != *root.scrolledTo)
+    {
+        root.scrollWaited.reset();
+        root.scrolledTo.reset();
+        return;
+    }
+
+    scrollTreeTo (*root.scrollWaited);
+    root.scrolledTo = viewport->getViewPositionY();
+
+    if (*root.scrolledTo == *root.scrollWaited)
+    {
+        root.scrollWaited.reset();
+        root.scrolledTo.reset();
+    }
 }
 
 void Browser::showTreeState (const TreeState& state)
 {
-    // At once, though a folder still being read has fewer rows than it will: the scroll can fall short of where it was,
-    // and isn't made again as its rows come (docs/backlog.md: "The browser's scroll after a Swap ...").
+    // At once, as far as the rows there go; what a folder still being read is to show comes with its rows, and the view goes
+    // on to where it was as they come (rowsCame()).
     if (auto* root = dynamic_cast<RootNode*> (tree->getRootItem()))
     {
         tree->clearSelectedItems();
         root->rowsOpen = state.open;
         root->rowWaited = state.selected;
+        root->scrollWaited = state.scroll;
+        root->scrolledTo.reset();
         showState (*root, *root, {});
         selectWaiting (*root);
+        scrollWaiting (*root);
+        return;
     }
 
     scrollTreeTo (state.scroll);
@@ -1493,15 +1562,24 @@ BrowserContents Browser::getPlaceContents (const BrowserPlace& place) const
 
 void Browser::showPlaces (std::vector<BrowserPlace> places)
 {
-    // Folders open now stay open; at first, those open when Phazite last closed, or else Phazite's sounds. A row waiting to
-    // be selected waits on among the new rows; the one selected now goes with its row.
+    // Folders open now stay open; at first, those open when Phazite last closed, or else Phazite's sounds. While the places
+    // show, the tree's state carries over to the new rows (TreeState.h): the row selected is selected again as its row comes,
+    // and the view goes back to where it was as rows come; else a row waiting to be selected waits on among them.
     std::optional<OpenRows> open;
     RowPath waiting;
+    std::optional<int> scroll;
 
     if (placesRoot != nullptr)
     {
         open = placesRoot->rowsOpen;
         waiting = placesRoot->rowWaited;
+
+        if (tree->getRootItem() == placesRoot.get())
+        {
+            const auto state = getTreeState();
+            waiting = state.selected;
+            scroll = state.scroll;
+        }
     }
     else if (const auto saved = juce::parseXML (settings.get (Settings::browserOpenness)))
     {
@@ -1540,7 +1618,16 @@ void Browser::showPlaces (std::vector<BrowserPlace> places)
     }
 
     if (showing && searchField.getText().trim().isEmpty())
+    {
         tree->setRootItem (placesRoot.get());
+        selectWaiting (*placesRoot);
+
+        if (scroll.has_value())
+        {
+            placesRoot->scrollWaited = scroll;
+            scrollWaiting (*placesRoot);
+        }
+    }
 }
 
 void Browser::refreshPlace (BrowserPlace::Kind kind)
@@ -1559,16 +1646,23 @@ void Browser::refreshPlace (BrowserPlace::Kind kind)
                 return;
             }
 
-            // Listed anew, its folders open now open again (Node::listAnew()).
-            const auto reopen = [kind] (juce::TreeViewItem* item)
+            // Listed anew, its folders open now open again (Node::listAnew()), and the row selected in it selected again as
+            // its row comes, the view where it was (the tree's state, as around a swap), while the places show.
+            auto& root = *safeThis->placesRoot;
+            const auto shown = safeThis->tree->getRootItem() == &root;
+            const auto before = shown ? std::optional<TreeState> (safeThis->getTreeState()) : std::nullopt;
+            auto listed = false;
+
+            const auto reopen = [kind, &listed] (juce::TreeViewItem* item)
             {
                 if (auto* place = dynamic_cast<PlaceNode*> (item); place != nullptr && place->place.kind == kind && place->isOpen())
+                {
                     place->listAnew();
+                    listed = true;
+                }
             };
 
             // The places at the top, and the collections under "Collections".
-            auto& root = *safeThis->placesRoot;
-
             for (int i = 0; i < root.getNumSubItems(); ++i)
             {
                 auto* place = root.getSubItem (i);
@@ -1579,6 +1673,9 @@ void Browser::refreshPlace (BrowserPlace::Kind kind)
                     for (int j = 0; j < holder->getNumSubItems(); ++j)
                         reopen (holder->getSubItem (j));
             }
+
+            if (listed && before.has_value())
+                safeThis->showTreeState (*before);
         });
 }
 

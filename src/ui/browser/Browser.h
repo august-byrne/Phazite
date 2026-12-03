@@ -216,8 +216,9 @@ private:
     bool wasPlaying = false;
     bool trackDropping = false; // a track dragged over it, to save as a preset
 
-    // The row the click being handled selected, if it did: of that click alone, which the tree's state can't tell, as JUCE's
-    // tree selects a row before it tells the row of the click.
+    // The row the click being handled selected, if it did: of that click alone, which the tree's state can't tell. It leans
+    // on JUCE's tree selecting a row as the mouse is pressed and only then telling the row of the click (itemClicked()), an
+    // order JUCE doesn't promise. JUCE workaround W68 (docs/juce-workarounds.md).
     const void* justSelected = nullptr;
 
     // Icons are drawn often, so each is read once for each color and size (in whole pixels) it is drawn in: one drawn at
@@ -269,18 +270,22 @@ private:
     void userActed(); // a click, a key, the selection moved, text typed: what waited for rows (a key, a selection) dropped
     void replayQueuedKey();
 
-    // The tree's state (TreeState.h): each hidden root holds which of its rows are open and the row it waits to select
-    // (RootNode::rowsOpen, rowWaited). What a row does tells its root at once: opened or closed (noteOpenness()), selected
-    // (noteSelected()). And the rows are brought to what the root holds in one place (showState()), as a state is set
-    // (showTreeState(), from getTreeState()) and again as rows come (rowsCame(): a folder read in the background, a place
-    // listed with the filters): what it names that isn't there yet is opened or selected once it is, and what it names that
-    // a folder no longer holds is forgotten.
+    // The tree's state (TreeState.h): each hidden root holds which of its rows are open, the row it waits to select and how
+    // far it waits to be scrolled (RootNode::rowsOpen, rowWaited, scrollWaited). What a row does tells its root at once:
+    // opened or closed (noteOpenness()), selected (noteSelected()). And the rows are brought to what the root holds in one
+    // place (showState()), as a state is set (showTreeState(), from getTreeState(): around a swap, and a place listed anew)
+    // and again as rows come (rowsCame(): a folder read in the background, a place listed with the filters): what it names
+    // that isn't there yet is opened, selected or scrolled to once it is, and what it names that a folder no longer holds is
+    // forgotten. The user's hand wins: a click, a key or the view scrolled by hand drops the row and the scroll waited for.
     RootNode* findRoot (juce::TreeViewItem&) const; // the hidden root a row is under, or itself
     void noteOpenness (Node&, bool isOpen);
     void noteSelected (Node&);
     void rowsCame (Node& folder);
     void showState (RootNode&, Node& folder, const RowPath&);
     void selectWaiting (RootNode&);
+    void scrollWaiting (RootNode&); // scrolled again to where it waits to be, unless the view was moved by hand meanwhile
+    void scrolledByHand();          // the wheel: the scroll waited for, dropped
+    bool scrollPosted = false;      // a scrollWaiting() on its way, once the tree is done changing (rowsCame())
     TreeState getTreeState() const; // the shown root's: its rows open, the row selected and how far it is scrolled
     void showTreeState (const TreeState&);
     // What search finds for the text in the field, found in the background (BrowserModel::startSearch()): the tree shows the

@@ -208,7 +208,7 @@ std::optional<std::vector<BrowserModel::Listed>> BrowserModel::listIndexed (cons
     return listed;
 }
 
-BrowserContents BrowserModel::describeFiltered (const BrowserPlace&, Listed listed) const
+BrowserContents BrowserModel::describeFiltered (const BrowserPlace&, const BrowserFilters& filters, Listed listed) const
 {
     BrowserContents contents;
     contents.items = std::move (listed.items);
@@ -217,6 +217,10 @@ BrowserContents BrowserModel::describeFiltered (const BrowserPlace&, Listed list
         contents.messages.add ("The first " + juce::String (maxListed) + " of " + juce::String (listed.total) + ": filter them further");
     else if (contents.items.empty())
         contents.messages.add ("None of these with the filters set");
+
+    // A filter that loop data set, while the library still reads them: more may come.
+    if ((filters.loops.has_value() || filters.tempo.has_value() || filters.key.has_value()) && library.isReadingHeaders())
+        contents.messages.add (stillLookingText);
 
     return contents;
 }
@@ -264,7 +268,7 @@ BrowserModel::FilteredPlaces BrowserModel::assemble (const BrowserFilters& filte
         if (listed.total > 0)
         {
             place.count = listed.total;
-            filtered.contents[place.getKey()] = describeFiltered (place, std::move (listed));
+            filtered.contents[place.getKey()] = describeFiltered (place, filters, std::move (listed));
             filtered.places.push_back (std::move (place));
         }
     }
@@ -385,7 +389,7 @@ BrowserContents BrowserModel::getContents (const BrowserPlace& place, const Brow
 
         Listed listed;
         listed.items = getFiltered (place, filters, listed.total);
-        return describeFiltered (place, std::move (listed));
+        return describeFiltered (place, filters, std::move (listed));
     }
 
     // A folder's, read here; or a list of presets'.
@@ -949,7 +953,7 @@ BrowserContents BrowserModel::describeSearch (const juce::String& query, const B
     const auto typed = query.trim();
 
     if (contents.items.empty())
-        contents.messages.add (library.isIndexing() ? juce::String ("Still looking through your sounds...")
+        contents.messages.add (library.isIndexing() ? juce::String (stillLookingText)
                                : filters.isEmpty()  ? "Nothing matches \"" + typed + "\""
                                                     : "Nothing matches \"" + typed + "\" with the filters set");
 
@@ -967,7 +971,9 @@ BrowserContents BrowserModel::describeSearch (const juce::String& query, const B
 FilterOptions BrowserModel::getFilterOptions (const juce::String& query, const BrowserFilters& filters) const
 {
     const auto indexed = library.getWholeIndex(); // held while it is gone through: the index thread may replace it meanwhile
-    return *countFilterOptions (*indexed, query, filters);
+    auto options = *countFilterOptions (*indexed, query, filters);
+    options.stillReading = library.isReadingHeaders(); // asked after the index was taken: never false for an index before the last
+    return options;
 }
 
 void BrowserModel::startFilterOptions (const juce::String& query, const BrowserFilters& filters,
@@ -975,7 +981,7 @@ void BrowserModel::startFilterOptions (const juce::String& query, const BrowserF
 {
     const auto options = std::make_shared<FilterOptions>();
     counts.start (
-        [options, query, filters] (const LibraryIndex& index, const std::function<bool()>& shouldStop)
+        [options, query, filters, lib = &library] (const LibraryIndex& index, const std::function<bool()>& shouldStop)
         {
             auto counted = countFilterOptions (index, query, filters, shouldStop);
 
@@ -983,6 +989,7 @@ void BrowserModel::startFilterOptions (const juce::String& query, const BrowserF
                 return false;
 
             *options = std::move (*counted);
+            options->stillReading = lib->isReadingHeaders(); // as getFilterOptions() asks it
             return true;
         },
         [options, found = std::move (found)] { found (std::move (*options)); });

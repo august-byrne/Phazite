@@ -16,6 +16,10 @@
 #include <unordered_map>
 #include <utility>
 
+#if ! JUCE_WINDOWS
+    #include <sys/stat.h> // a folder's device (the library's walk, JUCE workaround W67)
+#endif
+
 namespace phazite
 {
 namespace
@@ -1105,6 +1109,54 @@ juce::String LibraryItem::getKey() const
 }
 
 //==============================================================================
+bool leadsBackInside (const WalkedFolder& folder, const std::vector<WalkedFolder>& inside)
+{
+    return std::any_of (inside.begin(), inside.end(),
+                        [&folder] (const WalkedFolder& outer)
+                        {
+                            if (folder.path != juce::File() && folder.path == outer.path)
+                                return true;
+
+                            if (folder.id == 0 || folder.id != outer.id)
+                                return false;
+
+                            return ! folder.volume.has_value() || ! outer.volume.has_value() || *folder.volume == *outer.volume;
+                        });
+}
+
+namespace
+{
+    // A folder the walk meets, by the pair the file system knows it by (WalkedFolder), given the folder it is in (none for a
+    // root). JUCE gives a file's identifier with links followed, but no volume to go with it on any system but Windows
+    // (File::getVolumeSerialNumber() is 0 on POSIX systems), and on Windows the volume of the path's drive, not of where a
+    // link leads: on Windows a link takes the volume of its target, as JUCE resolves it, and a folder that isn't one its
+    // parent's; elsewhere every folder takes the device stat() gives, which follows links as the identifier does. JUCE
+    // workaround W67 (docs/juce-workarounds.md).
+    WalkedFolder describeWalkedFolder (const juce::File& folder, const WalkedFolder* parent)
+    {
+        WalkedFolder walked;
+        walked.id = folder.getFileIdentifier();
+        const auto isLink = parent == nullptr || folder.isSymbolicLink();
+        walked.path = isLink ? folder.getLinkedTarget() : parent->path.getChildFile (folder.getFileName());
+
+#if JUCE_WINDOWS
+        if (! isLink)
+            walked.volume = parent->volume;
+        else if (const auto serial = walked.path.getVolumeSerialNumber(); serial != 0 && (parent == nullptr || walked.path != folder))
+            walked.volume =
+                static_cast<juce::uint64> (static_cast<juce::uint32> (serial)); // else unknown, as where JUCE can't resolve a link
+#else
+        struct stat info {};
+
+        if (::stat (folder.getFullPathName().toRawUTF8(), &info) == 0)
+            walked.volume = static_cast<juce::uint64> (info.st_dev);
+#endif
+
+        return walked;
+    }
+} // namespace
+
+//==============================================================================
 // A walk of the library's roots, on a thread of its own, which nothing waits for: one replaced by the next, or whose library
 // went, stops at its next look at shouldStop() (between a folder's entries, between files), which may be tens of seconds
 // away where it is inside the system's call on a drive that doesn't answer, and is left to end by itself, never ended by
@@ -1155,23 +1207,20 @@ struct Library::Indexer
 
     // A folder's files, and those of its folders where the listing meets them; a folder that links to one
     // the walk is already inside (a loop, which would be followed to the path's limit) is left out. One that links elsewhere,
-    // as a folder of samples on another drive, is followed. Folders are told apart by what the file system knows them by
-    // (File::getFileIdentifier(), which follows links), so a loop is found however its links are written. That identifier is
-    // the inode on Linux and macOS and the file index on Windows, neither with the volume it is on, so two folders on
-    // different volumes can share one (every NTFS volume's root has the same index), and a folder linked from another volume
-    // could be taken for one the walk is inside, and skipped (docs/backlog.md: "The browser library's loop check keyed by
-    // volume and file identifier").
-    void walk (const juce::File& folder, const juce::File& root, std::vector<juce::uint64>& inside, std::vector<Found>& files)
+    // as a folder of samples on another drive, is followed. Each folder is known by the volume it is on and what the file
+    // system knows it by there, links followed (describeWalkedFolder()), so a loop is found however its links are written,
+    // through a link or a mount; and by the path its links lead to, as a second way (leadsBackInside()).
+    void walk (const juce::File& folder, const juce::File& root, std::vector<WalkedFolder>& inside, std::vector<Found>& files)
     {
-        const auto id = folder.getFileIdentifier();
+        const auto here = describeWalkedFolder (folder, inside.empty() ? nullptr : &inside.back());
 
-        if (id != 0 && std::find (inside.begin(), inside.end(), id) != inside.end())
+        if (! inside.empty() && leadsBackInside (here, inside))
         {
             loops.insert (folder.getFullPathName()); // nothing under it in the index: it is never held whole
             return;
         }
 
-        inside.push_back (id);
+        inside.push_back (here);
 
         // When it lists the folder, among the library's listings (a patch newer than this is kept on what it publishes).
         std::function<void (const juce::File&)> before;
@@ -1193,6 +1242,7 @@ struct Library::Indexer
         {
             const std::scoped_lock held (listings->lock);
             listedAt[folder.getFullPathName()] = ++listings->sequence;
+            state->listed.insert (folder.getFullPathName());
         }
 
         for (const auto& entry :
@@ -1249,7 +1299,7 @@ struct Library::Indexer
             for (const auto& root : roots)
             {
                 enter (root);
-                std::vector<juce::uint64> inside;
+                std::vector<WalkedFolder> inside;
                 walk (root, root, inside, files);
             }
         }
@@ -1381,23 +1431,8 @@ struct Library::Indexer
         findMovedMembers (files);
 
         // Then again with the loop data of the WAV and AIFF files not read before.
-        const auto headersStarted = now();
-
-        for (const auto i : unread)
-        {
-            if (shouldStop())
-                return;
-
-            const auto& found = files[i];
-            auto& fact = read[found.file.getFullPathName()];
-            fact = readFacts (listings->formats, found.file, found.size, found.modified);
-            items[i] = makeItemOf (found.file, found.root, &fact, true);
-            items[i].size = found.size;
-            items[i].modified = found.modified;
-            keys[i] = makeSearchKey (items[i], found.root);
-        }
-
-        addTimeSpent (Step::headers, now() - headersStarted);
+        if (! readHeaders (files, items, keys, read, unread))
+            return;
 
         if (! unread.empty() && ! publish (items, keys, read, true))
             return;
@@ -1415,6 +1450,214 @@ struct Library::Indexer
         // And the index, unless a root was left out (one a walk left behind is stuck in): the next start's walk finds it.
         if (keptFile != juce::File() && skip.empty())
             keepIndex (*walks, keptFile, [this] { return shouldStop(); });
+    }
+
+    // The loop data of the WAV and AIFF files not read before (by their places among the files found), each one's item and
+    // search key made again with them: first those in the folders listed for the browser (Listings::shown), the newest
+    // first, looked at again between files, then the rest in the order the browser shows them. The facts read are handed to
+    // the library, telling no one, once those folders' are in and now and then (handOverMilliseconds), and kept in the
+    // facts file (keepFacts()): neither a walk after this one nor the next start reads them again. The index is published
+    // between only once those folders' are in and their rows say something else: what the user looks at is made anew no
+    // more often than that. False, once it is to stop.
+    bool readHeaders (const std::vector<Found>& found, std::vector<LibraryItem>& items, std::vector<SearchKey>& keys,
+                      std::map<juce::String, SoundFacts>& read, const std::vector<size_t>& unread)
+    {
+        if (unread.empty())
+            return true;
+
+        // Each file's place in the browser's order, by its folder.
+        const auto order = inOrderShown (found, unread);
+        std::unordered_map<juce::String, std::vector<size_t>, TextHash> byFolder;
+
+        for (size_t place = 0; place < order.size(); ++place)
+            byFolder[found[order[place]].file.getParentDirectory().getFullPathName()].push_back (place);
+
+        std::vector<bool> done (order.size(), false);
+        std::deque<size_t> first; // the places of the files in the folders listed for the browser, still to read
+        auto shownSeen = -1;
+        size_t next = 0;
+        auto handedOverAt = devices::Clock::getMilliseconds();
+        juce::int64 reading = 0;
+
+        for (auto left = order.size(); left > 0; --left)
+        {
+            if (shouldStop())
+                return false;
+
+            if (const auto changes = listings->shownChanges.load(); changes != shownSeen)
+            {
+                std::vector<juce::String> shown;
+
+                {
+                    const std::scoped_lock held (listings->lock);
+                    shown = listings->shown;
+                }
+
+                shownSeen = changes;
+                first.clear();
+
+                for (auto folder = shown.rbegin(); folder != shown.rend(); ++folder)
+                    if (const auto inFolder = byFolder.find (*folder); inFolder != byFolder.end())
+                        for (const auto place : inFolder->second)
+                            if (! done[place])
+                                first.push_back (place);
+            }
+
+            while (! first.empty() && done[first.front()])
+                first.pop_front();
+
+            const auto ofShown = ! first.empty();
+            auto place = next;
+
+            if (ofShown)
+            {
+                place = first.front();
+                first.pop_front();
+            }
+            else
+            {
+                while (done[next])
+                    ++next;
+
+                place = next;
+            }
+
+            done[place] = true;
+            const auto i = order[place];
+            const auto& file = found[i];
+
+            {
+                std::function<void (const juce::File&)> before;
+
+                {
+                    const std::scoped_lock held (listings->lock);
+                    before = listings->beforeHeader;
+                }
+
+                if (before != nullptr)
+                    before (file.file);
+            }
+
+            const auto started = now();
+            auto& fact = read[file.file.getFullPathName()];
+            fact = readFacts (listings->formats, file.file, file.size, file.modified);
+            auto made = makeItemOf (file.file, file.root, &fact, true);
+            shownChanged = shownChanged || (ofShown && made.tags != items[i].tags);
+            items[i] = std::move (made);
+            items[i].size = file.size;
+            items[i].modified = file.modified;
+            keys[i] = makeSearchKey (items[i], file.root);
+            reading += now() - started;
+
+            // The facts handed over once the folders listed for the browser are read, and now and then; the index published
+            // with them only where those folders' rows say something else now.
+            const auto at = devices::Clock::getMilliseconds();
+            const auto shownDone = ofShown && first.empty();
+
+            if (left > 1 && (shownDone || at - handedOverAt >= handOverMilliseconds))
+            {
+                handedOverAt = at;
+
+                if (shownDone && std::exchange (shownChanged, false) && ! publish (items, keys, read, false))
+                    return false;
+
+                if (! keepFacts (read))
+                    return false;
+            }
+        }
+
+        addTimeSpent (Step::headers, reading);
+        return true;
+    }
+
+    static constexpr double handOverMilliseconds = 2000.0;
+    bool shownChanged = false; // a row of the folders listed for the browser says something else since the last publish
+
+    // The facts read so far handed to the library, telling no one (what a walk started again takes, and listings' rows), and
+    // kept in the facts file, so that neither a walk after this one nor the next start reads them again.
+    bool keepFacts (const std::map<juce::String, SoundFacts>& read)
+    {
+        {
+            auto copied = std::make_shared<const Facts> (read); // made before the locks, which the message thread takes too
+            const std::scoped_lock held (walks->lock);
+            auto* owner = walks->library;
+
+            if (owner == nullptr || shouldStop())
+                return false;
+
+            const juce::ScopedLock lock (owner->indexLock);
+            owner->facts = std::move (copied);
+        }
+
+        if (factsFile != juce::File())
+        {
+            const std::scoped_lock writing (walks->factsFileLock);
+
+            if (! shouldStop())
+                writeFactsFile (factsFile, read);
+        }
+
+        return true;
+    }
+
+    // Files (by their places among those found) in the order the browser shows them: by root, as the walk has them, then as
+    // a root's tree lists them, a folder's folders (each with what is in it) before its own files, each level by name as
+    // people read it (isListedBefore()).
+    std::vector<size_t> inOrderShown (const std::vector<Found>& found, const std::vector<size_t>& which) const
+    {
+        struct Placed
+        {
+            int root = 0;
+            juce::StringArray names;
+            size_t at = 0;
+        };
+
+        std::vector<Placed> placed;
+        placed.reserve (which.size());
+
+        for (const auto i : which)
+            placed.push_back (
+                { roots.indexOf (found[i].root),
+                  juce::StringArray::fromTokens (found[i].file.getRelativePathFrom (found[i].root), juce::File::getSeparatorString(), ""),
+                  i });
+
+        std::stable_sort (
+            placed.begin(), placed.end(),
+            [] (const Placed& a, const Placed& b)
+            {
+                if (a.root != b.root)
+                    return a.root < b.root;
+
+                for (int level = 0; level < a.names.size() && level < b.names.size(); ++level)
+                {
+                    const auto aIsFile = level == a.names.size() - 1, bIsFile = level == b.names.size() - 1;
+
+                    if (aIsFile != bIsFile)
+                        return bIsFile; // a goes on into a folder, which shows before b's file
+
+                    const auto& x = a.names.getReference (level);
+                    const auto& y = b.names.getReference (level);
+                    const auto byName =
+                        aIsFile ? x.upToLastOccurrenceOf (".", false, false).compareNatural (y.upToLastOccurrenceOf (".", false, false))
+                                : x.compareNatural (y);
+
+                    if (byName != 0)
+                        return byName < 0;
+
+                    if (x != y)
+                        return x < y;
+                }
+
+                return false;
+            });
+
+        std::vector<size_t> order;
+        order.reserve (placed.size());
+
+        for (const auto& each : placed)
+            order.push_back (each.at);
+
+        return order;
     }
 
     // The index kept from the last start, read on a thread of its own beside this walk, which doesn't wait for it, and taken
@@ -1524,6 +1767,11 @@ struct Library::Indexer
 
         walks->indexIn = true;
         walks->leftOut = ! skip.empty();
+        // Its sounds' loop data still to be read: said before the index is in, and no more only once its last is, so that one
+        // who takes the index and then asks is never told it is done of an index before the last.
+        if (! last)
+            walks->readingHeaders = true;
+
         const std::scoped_lock patching (owner->patchLock);
         auto built = owner->withFilePatches (owner->withPatches (std::move (made)));
 
@@ -1538,6 +1786,9 @@ struct Library::Indexer
             owner->index = std::move (built);
             owner->facts = std::make_shared<const Facts> (read);
         }
+
+        if (last)
+            walks->readingHeaders = false;
 
         owner->triggerAsyncUpdate();
         return true;
@@ -1632,6 +1883,7 @@ struct Library::Indexer
         else
         {
             walks->running = false;
+            walks->readingHeaders = false;
         }
 
         if (startNext && walks->library != nullptr)
@@ -2798,6 +3050,16 @@ std::unique_ptr<Library::FolderListing> Library::listFolderOf (const juce::File&
 
     read->waiters.push_back ({ state, std::move (shown), againstIndex });
 
+    // A folder the browser shows: the walk reads its sounds' loop data first.
+    auto& listedForBrowser = listingsShared->shown;
+    std::erase (listedForBrowser, folder.getFullPathName());
+    listedForBrowser.push_back (folder.getFullPathName());
+
+    if (listedForBrowser.size() > Listings::mostShown)
+        listedForBrowser.erase (listedForBrowser.begin());
+
+    ++listingsShared->shownChanges;
+
     // A root whose read is stuck lets this one go on, as may a spare thread; while any read is out, looked at each second.
     moveOnFromStuck();
     offerSpare();
@@ -3335,6 +3597,9 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
 
 void Library::patch (const Patch& made, const Facts& fresh)
 {
+    // A folder the walk under way is still to come to: what a folder new in it holds, the walk finds.
+    const auto walkComing = isWalkComingTo (made.folder, made.root);
+
     // One at a time, from the index as it is now: none lost to another. Only where it listed the folder after the walk did
     // (or a patch before it): an older listing would put back what was found gone since.
     const std::scoped_lock patching (patchLock);
@@ -3363,7 +3628,7 @@ void Library::patch (const Patch& made, const Facts& fresh)
         facts = std::move (withFresh);
     }
 
-    if (hasNewFolders)
+    if (hasNewFolders && ! walkComing)
         walkWanted = true; // what a folder that came holds: the walk lists it, a loop and all, as far as maxIndexed
 
     triggerAsyncUpdate();
@@ -3915,6 +4180,27 @@ std::shared_ptr<Library::WalkState> Library::findLiveWalk() const
     return nullptr;
 }
 
+bool Library::isWalkComingTo (const juce::File& folder, const juce::File& root) const
+{
+    std::shared_ptr<WalkState> live;
+
+    {
+        const std::scoped_lock held (walks->lock);
+        live = findLiveWalk();
+
+        if (live == nullptr || live->number != walks->current.load() || walks->library == nullptr)
+            return false;
+    }
+
+    // A root it leaves out, as the walk tells them (Indexer::run()): one a walk left behind is stuck in, in it or around it.
+    if (std::any_of (live->skip.begin(), live->skip.end(),
+                     [&root] (const juce::File& stuck) { return root == stuck || root.isAChildOf (stuck) || stuck.isAChildOf (root); }))
+        return false;
+
+    const std::scoped_lock held (listingsShared->lock);
+    return live->listed.count (folder.getFullPathName()) == 0;
+}
+
 void Library::reindex()
 {
     // The walk under way stops at its next look, and what it finds from now on changes nothing; nothing waits for it (it may
@@ -4011,6 +4297,7 @@ void Library::startWalk()
         state = std::make_shared<WalkState>();
         state->number = ++walks->current;
         state->lastStep = devices::Clock::getMilliseconds();
+        state->skip = skip;
         walks->under.push_back (state);
     }
 

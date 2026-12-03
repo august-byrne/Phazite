@@ -40,8 +40,9 @@ public:
     std::function<void (const BrowserFilters&)> onChange;
     std::function<void()> onClear;
 
-    // A filter's menu: its values, each with how many have it, the one set ticked (choosing it again takes it away). And
-    // the same once the options are counted (askOptions), as a chip opens it.
+    // A filter's menu: its values, each with how many have it, the one set ticked (choosing it again takes it away); for
+    // Loop, Tempo and Key, while the library still reads the sounds' loop data, a line that says so. And the same once the
+    // options are counted (askOptions), as a chip opens it.
     juce::PopupMenu getMenu (Filter, const FilterOptions&);
     void askMenu (Filter, std::function<void (juce::PopupMenu)> then);
 
