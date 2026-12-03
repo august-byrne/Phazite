@@ -840,7 +840,7 @@ TEST_CASE ("Shift pressed or let go in the middle of a drag changes its speed fr
     // Dragged far past the end of its range (the pointer hidden, nothing stops it) and turned back a little: the value moves
     // at once, from that end, on a knob, a number field and the ring.
     const auto pastTheEnd =
-        [&holder] (juce::Component& control, juce::Point<int> press, std::function<double()> read, double end, double perPixel)
+        [&holder] (juce::Component& control, juce::Point<int> press, std::function<double()> read, double end, double eachPixel)
     {
         CAPTURE (control.getTitle());
         phazite::test::Mouse mouse (holder);
@@ -849,7 +849,7 @@ TEST_CASE ("Shift pressed or let go in the middle of a drag changes its speed fr
         mouse.dragTo (from - juce::Point<int> (0, 600));
         CHECK (std::abs (read() - end) <= 1.0e-6);
         mouse.dragTo (from - juce::Point<int> (0, 590));
-        CHECK (std::abs (read() - (end - 10.0 * perPixel)) <= 1.0e-6);
+        CHECK (std::abs (read() - (end - 10.0 * eachPixel)) <= 1.0e-6);
         mouse.release();
         mouse.pause();
     };
