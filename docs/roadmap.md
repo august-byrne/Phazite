@@ -231,7 +231,7 @@ One line each; the rows, with what is built today, are in [open-questions.md](op
 | Built-in devices fall short of the plug-ins people own | Stage 6: a listening set and a verdict for each device, with DSP tests |
 | The audio thread breaks the real-time rules | The real-time audit after every change to playback; its guarded scenarios fail if steady playback allocates (S2.5 widens them) |
 | A fix or a restructuring changes behaviour by accident | The golden tests of saved projects, renders and commands, and stage 2's nets |
-| The layers erode, and files grow | `tools/check-architecture.sh` in CI and before every commit, every budget at 0 but that of the literals the design tokens should hold, which only falls; file size is not counted yet (S5.15) |
+| The layers erode, and files grow | `tools/check-architecture.sh` in CI and before every commit, every budget at 0; file size is not counted yet (S5.15) |
 | The UI is the largest part of the work | One view at a time, on the model's functions, each with tests through `TestWindow` |
 | An unsigned installer is warned about by Windows | 4.3 |
 

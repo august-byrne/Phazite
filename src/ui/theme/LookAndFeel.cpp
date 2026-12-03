@@ -498,7 +498,8 @@ void LookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box, juce::Graphic
     {
         cachedImage = { juce::Image::ARGB, box.getWidth(), box.getHeight(), true };
         juce::Graphics shadow (cachedImage);
-        juce::DropShadow (juce::Colours::black.withAlpha (Popup::shadowAlpha), Popup::shadowRadius, { 0, 2 }).drawForPath (shadow, path);
+        juce::DropShadow (juce::Colour (Popup::shadowColour).withAlpha (Popup::shadowAlpha), Popup::shadowRadius, { 0, 2 })
+            .drawForPath (shadow, path);
     }
 
     g.setColour (juce::Colours::black);
@@ -520,7 +521,7 @@ std::unique_ptr<juce::DropShadower> LookAndFeel::createDropShadowerForComponent 
 {
     // Menus' and tooltips' shadows, as soft as VS Code's widgets'.
     return std::make_unique<juce::DropShadower> (
-        juce::DropShadow (juce::Colours::black.withAlpha (Popup::shadowAlpha), Popup::shadowRadius, { 0, 2 }));
+        juce::DropShadow (juce::Colour (Popup::shadowColour).withAlpha (Popup::shadowAlpha), Popup::shadowRadius, { 0, 2 }));
 }
 
 juce::Component* LookAndFeel::getParentComponentForMenuOptions (const juce::PopupMenu::Options& options)

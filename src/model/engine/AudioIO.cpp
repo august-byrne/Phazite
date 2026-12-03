@@ -71,11 +71,23 @@ AudioIO::Saved AudioIO::getSaved() const
 }
 
 //==============================================================================
+juce::Array<juce::MidiDeviceInfo> AudioIO::getMidiDevices() const
+{
+    return midiDevicesForTests.has_value() ? *midiDevicesForTests : juce::MidiInput::getAvailableDevices();
+}
+
+void AudioIO::setMidiDevicesForTests (std::optional<juce::Array<juce::MidiDeviceInfo>> devicesListed)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    midiDevicesForTests = std::move (devicesListed);
+    sendChangeMessage(); // as a device plugged in or out does
+}
+
 std::vector<AudioIO::MidiInput> AudioIO::getMidiInputs() const
 {
     std::vector<MidiInput> inputs;
 
-    for (const auto& device : juce::MidiInput::getAvailableDevices())
+    for (const auto& device : getMidiDevices())
         inputs.push_back ({ device.identifier, device.name, ! midiInputsOff.contains (device.identifier) });
 
     return inputs;
@@ -83,7 +95,7 @@ std::vector<AudioIO::MidiInput> AudioIO::getMidiInputs() const
 
 void AudioIO::setMidiInputOn (const juce::String& id, bool on)
 {
-    const auto available = juce::MidiInput::getAvailableDevices();
+    const auto available = getMidiDevices();
     const auto known =
         std::any_of (available.begin(), available.end(), [&id] (const juce::MidiDeviceInfo& device) { return device.identifier == id; });
 
@@ -101,7 +113,7 @@ void AudioIO::setMidiInputOn (const juce::String& id, bool on)
 
 void AudioIO::openMidiInputsOn()
 {
-    if (! midiOpened)
+    if (! midiOpened || midiDevicesForTests.has_value()) // a test's devices are listed, never opened
         return;
 
     const auto available = juce::MidiInput::getAvailableDevices();

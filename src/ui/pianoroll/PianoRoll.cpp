@@ -523,7 +523,7 @@ std::vector<OverviewMark> PianoRoll::getOverviewMarks() const
         const auto found = drawn.colours.find (note.clip);
         const auto top = (float) (highest - note.pitch) / rows;
         marks.push_back ({ note.start.inBeats(), (note.start + note.length).inBeats(), top, top + 1.0f / rows,
-                           found != drawn.colours.end() ? found->second : juce::Colours::grey, note.muted });
+                           found != drawn.colours.end() ? found->second : juce::Colour (unknownTrackColour), note.muted });
     }
 
     return marks;

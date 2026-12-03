@@ -13,6 +13,7 @@
 
 #include <atomic>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace phazite
@@ -54,6 +55,10 @@ public:
 
     std::vector<MidiInput> getMidiInputs() const;
     void setMidiInputOn (const juce::String& id, bool); // an ID that is gone changes nothing
+
+    // For tests: the MIDI devices listed in place of the system's (juce::MidiInput::getAvailableDevices()), which none is
+    // opened from; none to list the system's again. Message thread.
+    void setMidiDevicesForTests (std::optional<juce::Array<juce::MidiDeviceInfo>>);
 
     bool isOverdubOn() const noexcept { return overdub; }
     void setOverdubOn (bool);
@@ -112,6 +117,8 @@ private:
     juce::StringArray midiInputsOff;
     bool midiOpened = false; // once open() has opened them: tests open none
     juce::MidiDeviceListConnection midiDevicesChanged;
+    std::optional<juce::Array<juce::MidiDeviceInfo>> midiDevicesForTests;
+    juce::Array<juce::MidiDeviceInfo> getMidiDevices() const; // the system's, or the tests' in their place
     bool overdub = true, recordQuantize = false, countIn = false;
     double recordingCorrection = 0.0;
 

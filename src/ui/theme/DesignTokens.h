@@ -217,6 +217,16 @@ inline constexpr int controlHeight = 28;
 // bar's big icons, a tool's and a clip tag's small ones weigh the same.
 inline constexpr float iconLineWeight = 2.0f * 16.0f / 22.0f;
 
+// The colour an icon's drawing is in as createIcon() makes it (ui/theme/Icons.h), in every theme: Lucide draws in
+// "currentColor", which JUCE reads as black. A tint replaces it (juce::Drawable::replaceColour()), so whatever tints a
+// drawing keeps the colour the drawing is in now, starting from this one (the colour, as juce::Colour takes it).
+inline constexpr juce::uint32 madeIconColour = 0xff000000;
+
+// What a mask is drawn in: an image of one channel (juce::Image::SingleChannel), which keeps only how much of each pixel a
+// drawing covers and is filled in a colour of the theme's where it is drawn, as a clip's waveform is
+// (ui/playlist/ClipWaveform.cpp). Wholly opaque, as juce::Colour takes it.
+inline constexpr juce::uint32 maskColour = 0xffffffff;
+
 // What an empty view says in its middle, as the playlist does while the song has no tracks: no wider than a paragraph
 // reads easily.
 inline constexpr int emptyHintWidth = 400;
@@ -609,13 +619,15 @@ inline juce::Colour getChangeColour (ChangeKind kind, ThemeName theme)
 // (ui/theme/Popups.h): what is behind it blurred this much (CSS's blur(12px), a standard deviation), under the popup's own
 // colour at this opacity (workbench.modernUIFrostedGlassOpacity's default), the blur worked out at this fraction of the
 // screen's resolution, which it hides; solid where it isn't frosted. Rounded (cardCornerRadius), outlined in the border
-// colour, over a soft shadow this wide and dark. A menu as VS Code's: at least so wide, its items so tall, each inset from
-// its sides with its own corners (itemCornerRadius), the one highlighted in a wash of the focus colour outlined in it, its
-// text and its shortcut, fainter, this far from its ends; its separators' rows so tall. And a picker's list
-// (ui/versions/BranchPicker.h): its width, its rows and how many show at once, and its icons.
+// colour, over a soft shadow, black in every theme (the colour, as juce::Colour takes it), this wide and dark. A menu as
+// VS Code's: at least so wide, its items so tall, each inset from its sides with its own corners (itemCornerRadius), the one
+// highlighted in a wash of the focus colour outlined in it, its text and its shortcut, fainter, this far from its ends; its
+// separators' rows so tall. And a picker's list (ui/versions/BranchPicker.h): its width, its rows and how many show at once,
+// and its icons.
 namespace Popup
 {
     inline constexpr float frostBlur = 12.0f, frostTint = 0.8f, frostResolution = 0.25f;
+    inline constexpr juce::uint32 shadowColour = 0xff000000;
     inline constexpr int shadowRadius = 12;
     inline constexpr float shadowAlpha = 0.36f;
     inline constexpr int menuMinimumWidth = 160, itemHeight = 24, itemInset = 4, itemTextInset = 12, separatorHeight = 9;
@@ -653,6 +665,10 @@ inline constexpr juce::uint32 partColours[] = { 0xffe5534b, 0xfff0883e, 0xffd4a7
 // part's own curve (alphas), then the curve's width, the dots' radius and the graph's height.
 namespace GraphTint
 {
+    // The corners of a range a graph shades, such as what a filter keeps or how far a flanger sweeps; and of a bar or a mark,
+    // such as a filter's ends, a delay's echoes, how far a phaser sweeps or where the correlation is.
+    inline constexpr float rangeCorner = 3.0f, markCorner = 2.0f;
+
     inline constexpr float spectrumFill = 0.14f;
     inline constexpr float spectrumLine = 0.35f;
     inline constexpr float grid = 0.1f;
@@ -705,7 +721,10 @@ namespace PlayheadTint
 
 inline constexpr float linkedPlayheadAlpha = 0.5f;
 
-// Track colors are saved in projects, so their palette is in the model: phazite::getTrackColours().
+// Track colors are saved in projects, so their palette is in the model: phazite::getTrackColours(). A view that shows a track's
+// colour where it doesn't know the track (one gone while the view still names it) shows grey, in every theme as the track
+// colours are (as juce::Colour takes it).
+inline constexpr juce::uint32 unknownTrackColour = 0xff808080;
 
 // How strongly a track's color tints its header: how far the header's surface is mixed with it. The track's clips
 // are in its color; its row in the playlist isn't (the owner's choice, 2026-10-16): a selected track's row is only a
@@ -754,11 +773,12 @@ namespace TrackDropTint
 // sections' lines behind it show through, as they do through an automation lane (the owner, 2026-11-07; 0.7 at first, then
 // "more transparent"), inside an outline of the colour itself (an alpha); and a muted clip, or one on a track that isn't
 // heard, all of it but a selected one's outline, this opaque, faint as a folder's row and the overview draw a muted one
-// (FolderTint::mutedClip, OverviewTint::muted).
+// (FolderTint::mutedClip, OverviewTint::muted). Its corners rounded so.
 namespace ClipTint
 {
     inline constexpr float body = 0.5f;
     inline constexpr float muted = 0.4f;
+    inline constexpr float corner = 3.0f;
 } // namespace ClipTint
 
 // How a folder's row in the playlist shows its tracks' clips (model/arrangement/PlaylistModel.h: getFolderSummary()): a thin
@@ -835,13 +855,33 @@ namespace ModulatorDragTint
 } // namespace ModulatorDragTint
 
 // How the song's sections show behind the playlist's tracks, as ghosts: a faint wash of each section's color
-// (stronger while it is selected) and a line in it where the section starts (alphas).
+// (stronger while it is selected) and a line in it where the section starts (alphas); and a section's block in the
+// sections' strip (ui/playlist/SectionsStrip.cpp), its corners rounded so.
 namespace SectionTint
 {
     inline constexpr float wash = 0.04f;
     inline constexpr float selectedWash = 0.1f;
     inline constexpr float edge = 0.6f;
+    inline constexpr float corner = 3.0f;
 } // namespace SectionTint
+
+// A note in the piano roll (ui/pianoroll/PianoRollNotes.cpp), its corners rounded so (pixels).
+namespace NoteTint
+{
+    inline constexpr float corner = 2.0f;
+} // namespace NoteTint
+
+// The piano roll's keys (ui/pianoroll/PianoRollLanes.cpp), which look like a piano's in every theme: a white key the raised
+// surface mixed this far with white, a black key the background mixed this far with black.
+inline juce::Colour getWhiteKeyColour (const Palette& p)
+{
+    return p.surfaceRaised.interpolatedWith (juce::Colours::white, 0.85f);
+}
+
+inline juce::Colour getBlackKeyColour (const Palette& p)
+{
+    return p.background.interpolatedWith (juce::Colours::black, 0.6f);
+}
 
 // The piano roll's velocity lane (ui/pianoroll/PianoRollParts.h): each note's stem, this wide, centred on where the note
 // starts, with a ball this wide on top, centred on the stem (pixels).
@@ -906,9 +946,11 @@ namespace TempoTint
 } // namespace TempoTint
 
 // How an audio clip's fades show, in the playlist and the audio clip editor: what a fade takes away is shaded black above
-// its curve from silence to full volume (alphas), and the curve's thickness.
+// its curve from silence to full volume (alphas), and the curve's thickness; black in every theme (the colour, as juce::Colour
+// takes it).
 namespace FadeTint
 {
+    inline constexpr juce::uint32 colour = 0xff000000;
     inline constexpr float shade = 0.3f;
     inline constexpr float curve = 0.6f;
     inline constexpr float curveWidth = 1.5f;

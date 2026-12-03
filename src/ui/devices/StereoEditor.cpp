@@ -324,7 +324,8 @@ private:
         {
             g.setColour (correlation < 0.0f ? p.danger : tint);
             g.fillRoundedRectangle (
-                juce::Rectangle<float> (6.0f, area.getHeight() - 2.0f).withCentre ({ xFor (correlation), area.getCentreY() }), 2.0f);
+                juce::Rectangle<float> (6.0f, area.getHeight() - 2.0f).withCentre ({ xFor (correlation), area.getCentreY() }),
+                GraphTint::markCorner);
         }
 
         g.setColour (p.textMuted);

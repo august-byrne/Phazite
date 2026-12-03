@@ -691,8 +691,9 @@ void Playlist::showLookOf (ClipComponent& component) const
     const auto track = component.getInfo().track;
     const auto row = getRowOf (track);
     const auto state = getMuteSolo (context, track);
-    component.showLook (row >= 0 ? rows[(size_t) row].track.colour : juce::Colours::grey, selection.isSelected (component.getClip()),
-                        row >= 0 && rows[(size_t) row].track.frozen, state.has_value() && (state->muted || state->silencedBySolo));
+    component.showLook (row >= 0 ? rows[(size_t) row].track.colour : juce::Colour (unknownTrackColour),
+                        selection.isSelected (component.getClip()), row >= 0 && rows[(size_t) row].track.frozen,
+                        state.has_value() && (state->muted || state->silencedBySolo));
 }
 
 juce::Rectangle<int> Playlist::getClipBounds (const ClipInfo& clip) const

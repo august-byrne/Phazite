@@ -79,7 +79,7 @@ struct TitleBar::SearchBox : public juce::Button
 
     CommandBridge& commands;
     std::unique_ptr<juce::Drawable> icon;
-    juce::Colour iconColour { juce::Colours::black };
+    juce::Colour iconColour { madeIconColour };
     bool dimmed = false;
 };
 
@@ -100,7 +100,7 @@ struct TitleBar::WindowButton : public juce::Button
     void setIcon (Icon iconShown)
     {
         icon = createIcon (iconShown);
-        iconColour = juce::Colours::black;
+        iconColour = juce::Colour (madeIconColour);
         repaint();
     }
 
@@ -132,7 +132,7 @@ struct TitleBar::WindowButton : public juce::Button
     bool closes;
     bool dimmed = false;
     std::unique_ptr<juce::Drawable> icon;
-    juce::Colour iconColour { juce::Colours::black };
+    juce::Colour iconColour { madeIconColour };
 };
 
 //==============================================================================

@@ -166,8 +166,8 @@ void PianoRoll::Keys::paint (juce::Graphics& g)
     const auto last = roll.getRowAt (getHeight() - 1) >= 0 ? roll.getRowAt (getHeight() - 1) : roll.getNumRows() - 1;
 
     // Keys that look like a piano's in every theme.
-    const auto white = p.surfaceRaised.interpolatedWith (juce::Colours::white, 0.85f);
-    const auto black = p.background.interpolatedWith (juce::Colours::black, 0.6f);
+    const auto white = getWhiteKeyColour (p);
+    const auto black = getBlackKeyColour (p);
 
     for (auto row = first; row <= last && row < roll.getNumRows(); ++row)
     {

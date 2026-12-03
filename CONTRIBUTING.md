@@ -75,7 +75,7 @@ The code is layered so that the UI can change without touching the rules of edit
 - **Colors, sizes and fonts come from the design tokens** (`src/ui/theme/DesignTokens.h`), never literals.
 - **Whatever listens to a song listens to its values** (`SongValues::Listener`), never to one of its elements.
 
-`sh tools/check-architecture.sh` counts what these rules forbid and compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 but one (`ui-design-literals`, the colours, font sizes and corner radii still written as literals in the UI, which only falls); CI and the pre-commit hook run it. Every count must equal its budget: when your change removes matches, run it with `--update` and commit the new budget with the change; when it adds matches, change the code instead.
+`sh tools/check-architecture.sh` counts what these rules forbid and compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 (`ui-design-literals` among them: the UI writes no colour, font size or corner radius as a literal, but takes each from the design tokens); CI and the pre-commit hook run it. Every count must equal its budget: when your change removes matches, run it with `--update` and commit the new budget with the change; when it adds matches, change the code instead.
 
 ### The audio thread
 

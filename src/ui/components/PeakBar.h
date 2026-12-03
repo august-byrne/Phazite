@@ -15,6 +15,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <optional>
+
 namespace phazite::ui
 {
 class PeakBar : public juce::Component,
@@ -28,7 +30,7 @@ public:
     // measure (a plain folder's), it draws nothing, not even its trough.
     void setSource (LevelSource);
 
-    // The track's colour, which it fills with.
+    // The track's colour, which it fills with: until it has one, it draws nothing.
     void setFillColour (juce::Colour);
 
     // The level it shows now, in decibels, as it falls; whether its clip light is lit. For tests.
@@ -46,7 +48,7 @@ private:
     static constexpr float minDb = -48.0f, maxDb = 0.0f;
 
     LevelSource source;
-    juce::Colour fill { juce::Colours::white };
+    std::optional<juce::Colour> fill; // none until it is given one: it draws nothing meanwhile
     float level = LevelSource::silenceDb, shown = LevelSource::silenceDb;
     int clipTicks = 0; // how much longer its clip light stays lit
     bool measuring = false;

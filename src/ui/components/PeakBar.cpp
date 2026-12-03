@@ -32,7 +32,7 @@ void PeakBar::setSource (LevelSource newSource)
 
 void PeakBar::setFillColour (juce::Colour newFill)
 {
-    if (newFill != fill)
+    if (fill != newFill)
     {
         fill = newFill;
         repaint();
@@ -69,18 +69,18 @@ void PeakBar::tick()
 
 void PeakBar::paint (juce::Graphics& g)
 {
-    if (! measuring)
+    if (! measuring || ! fill.has_value())
         return;
 
     // The trough, faint in the track's colour, its whole height; the level up from the bottom, brighter.
     const auto bar = getLocalBounds().toFloat();
-    g.setColour (fill.withAlpha (PeakBarTint::trough));
+    g.setColour (fill->withAlpha (PeakBarTint::trough));
     g.fillRect (bar);
 
     if (shown > minDb)
     {
         const auto proportion = (juce::jlimit (minDb, maxDb, shown) - minDb) / (maxDb - minDb);
-        g.setColour (fill.brighter (PeakBarTint::brighter));
+        g.setColour (fill->brighter (PeakBarTint::brighter));
         g.fillRect (bar.withTop (bar.getBottom() - proportion * bar.getHeight()));
     }
 

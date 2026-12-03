@@ -3,6 +3,7 @@
 #include "EnginePlayback.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/eq/Equalizer.h"
@@ -18,6 +19,8 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/RecordingModel.h"
+#include "ui/components/ArmButton.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/DeviceSlots.h"
@@ -759,6 +762,168 @@ TEST_CASE ("The mixer makes strips as their channels scroll into view, and keeps
     auto* name = phazite::test::findAll<juce::Label> (*again).getFirst();
     REQUIRE (name != nullptr);
     CHECK (name->getText() == phazite::getChannel (screen.context, screen.tracks.front())->name);
+}
+
+namespace
+{
+// A track sending to a return, after its fader, in its strip, as the mixer shows it, its history empty.
+struct StripScreen
+{
+    StripScreen()
+    {
+        song.addReturn (track, "phaziteReverb", -6.0f);
+        strip.setTrack (track);
+        showAll();
+        getSong().getHistory().clear();
+    }
+
+    phazite::Song& getSong() const { return *phazite::findSong (song.context); }
+
+    // The strip brought up to date with what the song told it.
+    void showAll()
+    {
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (phazite::test::runTimersUntil ([this] { return ! strip.isRefreshDue(); }));
+    }
+
+    juce::TextButton* findButton (const juce::String& text)
+    {
+        for (auto* button : phazite::test::findAll<juce::TextButton> (strip))
+            if (button->isShowing() && button->getButtonText() == text)
+                return button;
+
+        return nullptr;
+    }
+
+    phazite::test::TestSong song;
+    const phazite::TrackID track = song.addTrack ("Voice");
+    phazite::CommandRegistry registry;
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::ChannelStrip strip { commands, song.context };
+    phazite::test::TestWindow window { strip, phazite::ui::ChannelStrip::width, 800 };
+};
+} // namespace
+
+TEST_CASE ("A strip's pan knob dragged is one undo step, Escape in the middle of the drag puts it back, and a double-click centres it")
+{
+    StripScreen screen;
+    auto& history = screen.getSong().getHistory();
+    auto* knob = phazite::test::findComponentWithTitle (screen.strip, "Pan");
+    REQUIRE (knob != nullptr);
+    const auto panOf = [&screen] { return phazite::getPan (screen.song.context, screen.track).getValue(); };
+    const auto centred = panOf();
+    phazite::test::Mouse mouse (*knob);
+    const auto middle = knob->getLocalBounds().getCentre();
+
+    // Dragged up and let go: the pan moves with it, as one step, which Undo puts back.
+    mouse.press (middle);
+    mouse.dragTo (middle.translated (0, -10));
+    mouse.dragTo (middle.translated (0, -40));
+    mouse.release();
+    mouse.pause();
+    const auto dragged = panOf();
+    CHECK (dragged > centred);
+    REQUIRE (history.canUndo());
+    phazite::undo (screen.getSong());
+    CHECK (panOf() == doctest::Approx (centred));
+    CHECK_FALSE (history.canUndo());
+    history.clear();
+
+    // Escape in the middle of the drag: what it moved goes back, leaving nothing to undo or redo; the mouse moves nothing more
+    // until it goes up.
+    mouse.press (middle);
+    mouse.dragTo (middle.translated (0, -10));
+    mouse.dragTo (middle.translated (0, -40));
+    CHECK (panOf() > centred);
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+    mouse.dragTo (middle.translated (0, -60));
+    mouse.release();
+    mouse.pause();
+    CHECK (panOf() == doctest::Approx (centred));
+    CHECK_FALSE (history.canUndo());
+    CHECK_FALSE (history.canRedo());
+
+    // Dragged, then double-clicked: centred again, a step of its own, which Undo takes back to where the drag left it.
+    mouse.press (middle);
+    mouse.dragTo (middle.translated (0, -10));
+    mouse.dragTo (middle.translated (0, -40));
+    mouse.release();
+    mouse.pause();
+    REQUIRE (panOf() > centred);
+    const auto left = panOf();
+    mouse.doubleClick (middle);
+    CHECK (panOf() == doctest::Approx (centred));
+    phazite::undo (screen.getSong());
+    CHECK (panOf() == doctest::Approx (left));
+}
+
+TEST_CASE ("A strip's Pre/Post switch, clicked, moves where the send takes the sound, before the fader or after it, as one undo step")
+{
+    StripScreen screen;
+    const auto sends = [&screen] { return phazite::getSends (screen.song.context, screen.track); };
+    REQUIRE (sends().size() == 1);
+    REQUIRE_FALSE (sends()[0].preFader);
+
+    // After the fader, as a send starts: a click takes it before the fader, and the switch says so.
+    auto* post = screen.findButton ("Post");
+    REQUIRE (post != nullptr);
+    phazite::test::Mouse (*post).click (post->getLocalBounds().getCentre());
+    REQUIRE (sends().size() == 1);
+    CHECK (sends()[0].preFader);
+    CHECK (screen.getSong().getHistory().canUndo());
+    screen.showAll();
+    auto* pre = screen.findButton ("Pre");
+    REQUIRE (pre != nullptr);
+
+    // One step: Undo takes it back after the fader. And clicked again, after the fader again.
+    phazite::undo (screen.getSong());
+    CHECK_FALSE (sends()[0].preFader);
+    CHECK_FALSE (screen.getSong().getHistory().canUndo());
+    screen.showAll();
+    post = screen.findButton ("Post");
+    REQUIRE (post != nullptr);
+    phazite::test::Mouse (*post).click (post->getLocalBounds().getCentre());
+    REQUIRE (sends()[0].preFader);
+    screen.showAll();
+    pre = screen.findButton ("Pre");
+    REQUIRE (pre != nullptr);
+    phazite::test::Mouse (*pre).click (pre->getLocalBounds().getCentre());
+    CHECK_FALSE (sends()[0].preFader);
+}
+
+TEST_CASE ("A strip's arm switch, clicked, arms the track that has an input and disarms it, which is neither an undo step nor an "
+           "unsaved change")
+{
+    StripScreen screen;
+    auto& context = screen.song.context;
+    REQUIRE (phazite::canRecordAudio (context, screen.track));
+    phazite::setTrackInput (context, screen.track, "1");
+    REQUIRE (phazite::getTrackInput (context, screen.track) == juce::String ("1"));
+    screen.song.saveWithPluginStates();
+    screen.getSong().getHistory().clear();
+    auto& project = screen.song.getProject();
+    REQUIRE_FALSE (project.hasUnsavedChanges());
+    screen.showAll();
+
+    auto* arm = phazite::test::findAll<phazite::ui::ArmButton> (screen.strip).getFirst();
+    REQUIRE (arm != nullptr);
+    REQUIRE (arm->isShowing());
+    CHECK_FALSE (phazite::isArmed (context, screen.track));
+
+    phazite::test::Mouse mouse (*arm);
+    mouse.click (arm->getLocalBounds().getCentre());
+    CHECK (phazite::isArmed (context, screen.track));
+    CHECK (arm->getToggleState());
+    CHECK_FALSE (screen.getSong().getHistory().canUndo());
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (project.hasUnsavedChanges());
+
+    mouse.click (arm->getLocalBounds().getCentre());
+    CHECK_FALSE (phazite::isArmed (context, screen.track));
+    CHECK_FALSE (arm->getToggleState());
+    CHECK_FALSE (screen.getSong().getHistory().canUndo());
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (project.hasUnsavedChanges());
 }
 
 TEST_CASE ("The Tab key goes on from the last strip in view to the next channel's, which scrolls into view")

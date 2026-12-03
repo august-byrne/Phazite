@@ -912,7 +912,10 @@ TEST_CASE ("The Devices view shows its track's modulators as chips, a macro with
     phazite::test::checkChildrenApart (*group);
 
     // A click on the LFO's chip pops its editor out over the window, beside the chip, its chip lit; the devices keep their
-    // room. A click on the chip again closes it.
+    // room. A click on the chip again closes it. While an editor shows, nothing turns the message loop but a wait for what
+    // takes the editor away (the chip's second click, its modulator removed, its adding undone): JUCE's call-out closes itself
+    // at its timer's first tick, 200 ms after it opens by the clock, where the program isn't the foreground one, which a test
+    // on a machine without a screen never is.
     auto* lfo = dynamic_cast<juce::Button*> (phazite::test::findComponentWithTitle (*group, "LFO 1"));
     REQUIRE (lfo != nullptr);
     auto* devicesPart = phazite::test::findComponentWithTitle (view, "Controls");

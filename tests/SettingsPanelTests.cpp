@@ -9,6 +9,8 @@
 #include "UiTestHelpers.h"
 #include "model/base/Song.h"
 #include "model/commands/CommandRegistry.h"
+#include "model/engine/internal/AudioIO.h"
+#include "model/engine/internal/EngineContext.h"
 #include "model/project/NewProject.h"
 #include "services/Settings.h"
 #include "ui/shell/SettingsPanel.h"
@@ -470,6 +472,67 @@ TEST_CASE ("A preference switched in a menu shows in its row at once, as the men
     // The main window's own (a theme, Hover Help, the startup sound, the update check) aren't registered here: no rows for them.
     CHECK (s.panel.findRow ("Theme") == nullptr);
     CHECK (s.panel.findRow ("Startup Sound") == nullptr);
+}
+
+TEST_CASE ("A MIDI input's switch, clicked, switches the input off and on again, its row modified while it is off; with none, the "
+           "settings say none was found")
+{
+    SettingsScreen s;
+    auto& engine = s.screen.services.engineContext;
+    auto& audio = phazite::getAudioIO (engine);
+    auto& none = s.row ("MIDI Inputs");
+
+    // Two stand-ins in place of the machine's MIDI devices, listed and never opened; the machine's again as the test ends,
+    // however it ends, every input on (the tests share the engine).
+    const juce::MidiDeviceInfo keys ("Test Keys", "test-keys"), pads ("Test Pads", "test-pads");
+    audio.setMidiDevicesForTests (juce::Array<juce::MidiDeviceInfo> { keys, pads });
+    const juce::ErasedScopeGuard machinesAgain (
+        [&audio, &keys, &pads]
+        {
+            audio.setMidiInputOn (keys.identifier, true);
+            audio.setMidiInputOn (pads.identifier, true);
+            audio.setMidiDevicesForTests (std::nullopt);
+        });
+
+    const auto isOn = [&engine] (const juce::String& id)
+    {
+        for (const auto& input : engine.getMidiInputs())
+            if (input.id == id)
+                return input.isOn;
+
+        return false;
+    };
+
+    // A row for each, its switch on, nothing modified; the row that says none was found hidden.
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return s.panel.findRow ("Test Pads") != nullptr; }));
+    CHECK_FALSE (none.isAvailable());
+    auto& row = s.row ("Test Keys");
+    auto* button = dynamic_cast<juce::Button*> (row.getControl());
+    REQUIRE (button != nullptr);
+    CHECK (isOn (keys.identifier));
+    CHECK (button->getToggleState());
+    CHECK_FALSE (row.isModifiedNow());
+
+    // Its row in view, its switch clicked: off, the other still on, the row modified; clicked again, on.
+    s.panel.getList().setViewPosition (0, row.getY());
+    phazite::test::Mouse mouse (*button);
+    mouse.click (button->getLocalBounds().getCentre());
+    CHECK_FALSE (isOn (keys.identifier));
+    CHECK (isOn (pads.identifier));
+    CHECK_FALSE (button->getToggleState());
+    CHECK (row.isModifiedNow());
+    CHECK_FALSE (s.row ("Test Pads").isModifiedNow());
+
+    mouse.click (button->getLocalBounds().getCentre());
+    CHECK (isOn (keys.identifier));
+    CHECK (button->getToggleState());
+    CHECK_FALSE (row.isModifiedNow());
+
+    // No devices at all: their rows go, and the row that says none was found shows.
+    audio.setMidiDevicesForTests (juce::Array<juce::MidiDeviceInfo>());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return s.panel.findRow ("Test Keys") == nullptr; }));
+    CHECK (s.panel.findRow ("Test Pads") == nullptr);
+    CHECK (none.isAvailable());
 }
 
 TEST_CASE ("Settings written in one turn of the message loop are read once, at the next; what a row's own click changes shows "

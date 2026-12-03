@@ -53,7 +53,7 @@ private:
     juce::String size;
     bool adaptive = false;
     std::unique_ptr<juce::Drawable> arrow;
-    juce::Colour arrowColour { juce::Colours::black };
+    juce::Colour arrowColour { madeIconColour };
 };
 
 //==============================================================================

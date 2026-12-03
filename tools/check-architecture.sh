@@ -71,8 +71,8 @@
 #                             or a font's or text's size (corner, noteCorner, fontHeight, textSize...) set to a number.
 #                             Layout arithmetic (removeFromLeft (36), reduced (2), a component's height), line
 #                             thicknesses, alphas, and sizes worked out from tokens or geometry (TextSize::body * 0.8f,
-#                             area.getHeight() / 2.0f) aren't counted. Its budget is the one above 0, today's count,
-#                             and only falls, as each literal moves into the tokens.
+#                             area.getHeight() / 2.0f) aren't counted. Its budget is 0, as every rule's, and stays
+#                             there: where no token fits, add one.
 #   immer-outside-model       includes of the immer library's headers (immer/...) in src/ outside src/model: the
 #                             song's values (src/model/base/internal/ValueArea.h) stay inside the model, and the layers
 #                             above get Phazite's own types of it. The model and the tests include them through
@@ -233,7 +233,7 @@ function setup(    i, n, s, parts) {
     what["thread-kills"] = "calls that can end a thread by force in src/, tests/ or tools/: stopThread with a time limit, killThread, and JUCE" q "s ThreadPool (which ends a thread that hasn" q "t stopped within half a second)"
     instead["thread-kills"] = "stop a thread with stopThread (-1), once whatever it waits on is woken or cancelled, and run jobs with phazite::BackgroundJobs (src/model/base/BackgroundJobs.h): on Windows a thread ended by force can leave a lock it held held for ever."
     what["ui-design-literals"] = "colours, font sizes and corner radii written as literals in src/ui and src/app outside src/ui/theme: juce::Colours names (but transparent ones), juce::Colour from a number, a number as a font" q "s size or a rounded rectangle" q "s corner, and constants named for corners or text sizes set to a number"
-    instead["ui-design-literals"] = "take it from the design tokens (src/ui/theme/DesignTokens.h, read with ui::getPalette (component)), adding a token where none fits. This budget only falls: never raise it."
+    instead["ui-design-literals"] = "take it from the design tokens (src/ui/theme/DesignTokens.h, read with ui::getPalette (component)), adding a token where none fits. This budget stays 0: never raise it."
     what["immer-outside-model"] = "includes of the immer library" q "s headers (immer/...) in src/ outside src/model"
     instead["immer-outside-model"] = "keep the song" q "s values inside the model (src/model/base/internal/ValueArea.h): add a model function that takes and returns Phazite" q "s own types (IDs, plain values, handles) for what the layer above needs."
     what["juce-undo"] = "juce::UndoManager or juce::UndoableAction named in src/"

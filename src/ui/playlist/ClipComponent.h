@@ -7,6 +7,7 @@
 
 #include "ClipWaveform.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "ui/theme/DesignTokens.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -91,7 +92,7 @@ private:
     // The marks at its top right, once drawn, and the color each drawing is in now: an alias's link, and the metronome of a
     // sample that follows the tempo.
     std::unique_ptr<juce::Drawable> aliasMark, tempoMark;
-    juce::Colour aliasMarkColour { juce::Colours::black }, tempoMarkColour { juce::Colours::black };
+    juce::Colour aliasMarkColour { madeIconColour }, tempoMarkColour { madeIconColour };
 
     juce::Colour getFill() const;
     void describe();                                              // what screen readers say of it besides its name

@@ -625,7 +625,7 @@ std::vector<OverviewMark> Playlist::readOverviewMarks (TrackID track) const
     // In its colour, its row's place in the overview set as the marks are given (getOverviewMarks()).
     std::vector<OverviewMark> marks;
     const auto shown = getTrackRow (context, track);
-    const auto colour = shown.has_value() ? shown->colour : juce::Colours::grey;
+    const auto colour = shown.has_value() ? shown->colour : juce::Colour (unknownTrackColour);
 
     for (const auto& clip : getClips (context, track))
         marks.push_back ({ clip.range.getStart().inBeats(), clip.range.getEnd().inBeats(), 0.0f, 1.0f, colour, clip.muted });

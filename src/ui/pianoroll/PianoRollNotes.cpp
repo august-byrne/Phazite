@@ -9,8 +9,6 @@ namespace phazite::ui
 {
 namespace
 {
-    constexpr float noteCorner = 2.0f;
-
     // A note's edges: a drag this close to one, inside the note, makes it longer or shorter. A note too short for that keeps
     // its inside for moving, and its edges are grabbed just outside it, as Live 12.4 grabs a note's start slightly before it.
     constexpr float edgeGrab = 6.0f, outsideGrab = 4.0f;
@@ -305,7 +303,7 @@ void PianoRoll::NoteGrid::paint (juce::Graphics& g)
             if (roll.drumMode)
                 g.fillPath (makeDiamond (bounds));
             else
-                g.fillRoundedRectangle (roll.getNoteShape (note, g.getInternalContext().getPhysicalPixelScaleFactor()), noteCorner);
+                g.fillRoundedRectangle (roll.getNoteShape (note, g.getInternalContext().getPhysicalPixelScaleFactor()), NoteTint::corner);
         }
     }
 
@@ -421,9 +419,9 @@ void PianoRoll::NoteGrid::paintNotes (juce::Graphics& g)
         const auto shape = roll.getNoteShape (note, g.getInternalContext().getPhysicalPixelScaleFactor());
         const auto stroke = isSelected ? 2.0f : 1.0f;
         g.setColour (fill);
-        g.fillRoundedRectangle (shape, noteCorner);
+        g.fillRoundedRectangle (shape, NoteTint::corner);
         g.setColour (outline);
-        g.drawRoundedRectangle (shape.reduced (stroke / 2.0f), noteCorner, stroke);
+        g.drawRoundedRectangle (shape.reduced (stroke / 2.0f), NoteTint::corner, stroke);
 
         // A slide note's triangle or a portamento note's rising stroke at its start, where it fits; then its name.
         const auto ink = getInkFor (fill).withAlpha (0.85f);
@@ -479,14 +477,14 @@ void PianoRoll::NoteGrid::paintNotes (juce::Graphics& g)
         if (roll.drumMode)
             g.fillPath (makeDiamond (bounds));
         else
-            g.fillRoundedRectangle (shape, noteCorner);
+            g.fillRoundedRectangle (shape, NoteTint::corner);
 
         g.setColour (p.accent);
 
         if (roll.drumMode)
             g.strokePath (makeDiamond (bounds), juce::PathStrokeType (1.5f));
         else
-            g.drawRoundedRectangle (shape.reduced (0.75f), noteCorner, 1.5f);
+            g.drawRoundedRectangle (shape.reduced (0.75f), NoteTint::corner, 1.5f);
     }
 }
 

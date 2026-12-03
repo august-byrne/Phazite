@@ -100,7 +100,7 @@ private:
     juce::Label inputLabel;                                     // what it records, while it is armed
     IconButton frozenButton { "Unfreeze track", Icon::frozen }; // while it is frozen
     std::unique_ptr<juce::Drawable> kindIcon;                   // a folder's or a return's, before its name
-    juce::Colour kindIconColour { juce::Colours::black };       // the color the drawing is in now
+    juce::Colour kindIconColour { madeIconColour };             // the color the drawing is in now
     juce::Rectangle<int> kindIconArea;
     bool selected = false;
 

@@ -4,6 +4,8 @@
 // by their design frames with lines of one weight at every size (drawIconWithin()).
 #pragma once
 
+#include "DesignTokens.h"
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace phazite::ui
@@ -84,7 +86,7 @@ enum class Icon
     filter
 };
 
-// The icon, drawn in black (IconButton recolors it), or nullptr if it couldn't be read. A filled icon has its shape
+// The icon, drawn in black (madeIconColour; IconButton recolors it), or nullptr if it couldn't be read. A filled icon has its shape
 // filled as well as outlined, such as a favorite's star. Draw it with drawIconWithin(), not with JUCE's drawWithin(),
 // which stretches what an icon draws to its area: a chevron as big as a folder, its lines thicker with it.
 std::unique_ptr<juce::Drawable> createIcon (Icon, bool filled = false);
@@ -118,7 +120,7 @@ public:
 
 private:
     std::unique_ptr<juce::Drawable> drawable;
-    juce::Colour colour { juce::Colours::black }; // the color the drawing is in now
+    juce::Colour colour { madeIconColour }; // the color the drawing is in now
 };
 
 //==============================================================================
@@ -153,6 +155,6 @@ private:
     Icon icon;
     bool quiet = false, toolbar = false, accented = false, attention = false;
     std::unique_ptr<juce::Drawable> drawable;
-    juce::Colour drawableColour { juce::Colours::black }; // the color the drawing is in now
+    juce::Colour drawableColour { madeIconColour }; // the color the drawing is in now
 };
 } // namespace phazite::ui

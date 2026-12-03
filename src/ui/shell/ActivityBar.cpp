@@ -139,7 +139,7 @@ private:
     CommandBridge& commands;
     const LeftView view;
     std::unique_ptr<juce::Drawable> drawable;
-    juce::Colour drawableColour { juce::Colours::black }; // what the drawing is in now
+    juce::Colour drawableColour { madeIconColour }; // what the drawing is in now
     int badge = 0;
 };
 
@@ -177,7 +177,7 @@ public:
 
 private:
     std::unique_ptr<juce::Drawable> drawable;
-    juce::Colour drawableColour { juce::Colours::black };
+    juce::Colour drawableColour { madeIconColour };
     bool badge = false;
 };
 

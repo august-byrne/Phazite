@@ -535,7 +535,7 @@ private:
         const auto fillBar = [&g] (juce::Rectangle<float> bar, juce::Colour colour)
         {
             g.setColour (colour);
-            g.fillRoundedRectangle (bar, 2.0f);
+            g.fillRoundedRectangle (bar, GraphTint::markCorner);
         };
 
         // The sound coming in at full height.
@@ -561,7 +561,7 @@ private:
 
             // Ringed while a press would put it under the pointer.
             if (echo.number == 1 && drag.isLit (echo.side == 0 ? firstEcho : firstEchoRight))
-                paintLitRing (g, p, bar, 2.0f);
+                paintLitRing (g, p, bar, GraphTint::markCorner);
         }
 
         // The times, in note values or milliseconds, the feedback, and Frozen.
@@ -579,7 +579,7 @@ private:
         const auto lowX = axis.xFor (parameters[Delay::lowCut].getValue()), highX = axis.xFor (parameters[Delay::highCut].getValue());
         const auto kept = area.withX (lowX).withRight (std::max (lowX + 1.0f, highX)).reduced (0.0f, 6.0f);
         g.setColour (tint.withAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle (kept, 3.0f);
+        g.fillRoundedRectangle (kept, GraphTint::rangeCorner);
 
         // Its ends, the one a press takes ringed.
         for (const auto cut : { (int) Delay::lowCut, (int) Delay::highCut })
@@ -587,10 +587,10 @@ private:
             const auto x = cut == Delay::lowCut ? lowX : highX;
             const auto end = juce::Rectangle<float> (4.0f, area.getHeight() - 8.0f).withCentre ({ x, area.getCentreY() });
             g.setColour (tint);
-            g.fillRoundedRectangle (end, 2.0f);
+            g.fillRoundedRectangle (end, GraphTint::markCorner);
 
             if (drag.isLit (cut))
-                paintLitRing (g, p, end, 2.0f);
+                paintLitRing (g, p, end, GraphTint::markCorner);
         }
 
         graph::paintReadout (g, p, area,

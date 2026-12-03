@@ -646,7 +646,7 @@ private:
         const auto lowX = axis.xFor (values[Age::lowCut]), highX = axis.xFor (values[Age::highCut]);
         const auto kept = area.withX (lowX).withRight (std::max (lowX + 1.0f, highX)).reduced (0.0f, 6.0f);
         g.setColour (bandTint.withMultipliedAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle (kept, 3.0f);
+        g.fillRoundedRectangle (kept, GraphTint::rangeCorner);
 
         // Its ends, the one a press takes ringed.
         for (const auto cut : { (int) Age::lowCut, (int) Age::highCut })
@@ -654,10 +654,10 @@ private:
             const auto x = cut == Age::lowCut ? lowX : highX;
             const auto end = juce::Rectangle<float> (4.0f, area.getHeight() - 8.0f).withCentre ({ x, area.getCentreY() });
             g.setColour (bandTint);
-            g.fillRoundedRectangle (end, 2.0f);
+            g.fillRoundedRectangle (end, GraphTint::markCorner);
 
             if (drag.isLit (cut))
-                paintLitRing (g, p, end, 2.0f);
+                paintLitRing (g, p, end, GraphTint::markCorner);
         }
 
         graph::paintReadout (g, p, area,

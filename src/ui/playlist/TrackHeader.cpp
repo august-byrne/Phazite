@@ -207,7 +207,7 @@ void TrackHeader::updateKindIcon()
     else if (row.kind == TrackType::returnTrack)
         kindIcon = createIcon (Icon::returnTrack);
 
-    kindIconColour = juce::Colours::black; // as it is drawn
+    kindIconColour = juce::Colour (madeIconColour); // as it is drawn
 }
 
 void TrackHeader::updateFrozenButton()

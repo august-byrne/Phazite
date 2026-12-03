@@ -163,10 +163,9 @@ source files outside an area's folder, includes and CMake source paths that name
 threads ended by force, immer's headers included outside the model, `juce::UndoManager` or `juce::UndoableAction` named
 in `src/` (the song's undo history is Phazite's own, `SongHistory`), and colours, font sizes and corner radii written
 as literals in the UI rather than taken from the design tokens. It compares each count with its budget in
-`tools/architecture-budget.txt`, where every budget is 0 but the literals', the count there was when that rule came,
-which only falls; every count must equal its budget. CI and the pre-commit hook run it; run
-`sh tools/check-architecture.sh` after changing `src/`, `tests/` or `CMakeLists.txt`. A budget goes up only when a
-planned step moves code between layers on purpose, and the commit that raises it says why in an
+`tools/architecture-budget.txt`, where every budget is 0; every count must equal its budget. CI and the pre-commit
+hook run it; run `sh tools/check-architecture.sh` after changing `src/`, `tests/` or `CMakeLists.txt`. A budget goes
+up only when a planned step moves code between layers on purpose, and the commit that raises it says why in an
 `Architecture-Budget-Raise:` line, which CI and the pre-push hook check.
 
 The script doesn't count everything: which JUCE modules the engine-neutral layers use, the undo steps' names and owners,

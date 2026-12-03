@@ -1388,8 +1388,16 @@ void SettingsPanel::updateMidi()
     if (ids != shownMidiInputs)
     {
         shownMidiInputs = ids;
-        std::erase_if (rows, [] (const std::unique_ptr<SettingRow>& row)
-                       { return row->group == juce::String (midi) && row->getProperties().contains ("midiInput"); });
+        const auto isInputRow = [] (const std::unique_ptr<SettingRow>& row)
+        { return row->group == juce::String (midi) && row->getProperties().contains ("midiInput"); };
+
+        // A switch of theirs that has the keyboard focus gives it away first, while the rows are all in place: given away as
+        // its row is deleted in the middle of the erase, the focus's change reaches the panel while the rows are being moved.
+        for (const auto& row : rows)
+            if (auto* focused = juce::Component::getCurrentlyFocusedComponent(); isInputRow (row) && row->isParentOf (focused))
+                focused->giveAwayKeyboardFocus();
+
+        std::erase_if (rows, isInputRow);
 
         // Before the computer keyboard's row, in the inputs' order.
         auto at = std::find_if (rows.begin(), rows.end(), [] (const auto& row) { return row->group == juce::String (midi); });

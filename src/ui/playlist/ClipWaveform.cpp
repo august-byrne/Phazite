@@ -3,6 +3,7 @@
 #include "model/arrangement/AudioClipModel.h"
 #include "model/base/BackgroundJobs.h"
 #include "model/engine/AudioFiles.h"
+#include "ui/theme/DesignTokens.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
@@ -464,7 +465,7 @@ private:
         {
             juce::Graphics g (drawn);
             g.addTransform (juce::AffineTransform::translation ((float) -padded.getX(), (float) -padded.getY()).scaled (scale));
-            g.setColour (juce::Colours::white);
+            g.setColour (juce::Colour (maskColour));
 
             for (const auto& stretch : stretches)
             {

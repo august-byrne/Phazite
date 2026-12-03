@@ -445,7 +445,7 @@ private:
         const auto shortest = xFor (inner, Flanger::getSweptDelay (engine, -1.0f));
         const auto longest = xFor (inner, Flanger::getSweptDelay (engine, 1.0f));
         g.setColour (tint.withAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle ({ shortest, strip.getCentreY() - 3.0f, std::max (2.0f, longest - shortest), 6.0f }, 3.0f);
+        g.fillRoundedRectangle ({ shortest, strip.getCentreY() - 3.0f, std::max (2.0f, longest - shortest), 6.0f }, GraphTint::rangeCorner);
 
         for (int channel = 1; channel >= 0; --channel)
         {
@@ -528,7 +528,8 @@ protected:
         const auto lowX = frequencies.xFor (Phaser::getSweptCentre (engine, -1.0f, rate));
         const auto highX = frequencies.xFor (Phaser::getSweptCentre (engine, 1.0f, rate));
         g.setColour (tint.withAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle ({ lowX, area.getBottom() - reachHeight - 2.0f, std::max (2.0f, highX - lowX), reachHeight }, 2.0f);
+        g.fillRoundedRectangle ({ lowX, area.getBottom() - reachHeight - 2.0f, std::max (2.0f, highX - lowX), reachHeight },
+                                GraphTint::markCorner);
 
         // Each side's response where the LFO has it now, what Motion plays at its Mix: the right's faint, then the left's,
         // glowing down to the bottom.

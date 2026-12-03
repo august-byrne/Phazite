@@ -11,7 +11,6 @@ namespace phazite::ui
 {
 namespace
 {
-    constexpr float corner = 3.0f;   // rounded corners
     constexpr int minNoteRange = 12; // semitones: a note preview spans at least an octave
 
     // A mark's drawing, made once, in the ink it is shown in.
@@ -214,7 +213,7 @@ void ClipComponent::paint (juce::Graphics& g)
 
     // See-through, so that the grid shows through it.
     g.setColour (fill.withAlpha (ClipTint::body));
-    g.fillRoundedRectangle (body, corner);
+    g.fillRoundedRectangle (body, ClipTint::corner);
 
     // What it holds fills it, without a strip for its name, which its track's header shows (docs/design.md, section 6).
     const auto content = shape.reduced (2);
@@ -260,7 +259,7 @@ void ClipComponent::paint (juce::Graphics& g)
     if (frozen)
     {
         juce::Path outline;
-        outline.addRoundedRectangle (body, corner);
+        outline.addRoundedRectangle (body, ClipTint::corner);
         const juce::Graphics::ScopedSaveState state (g);
         g.reduceClipRegion (outline);
         g.setColour (p.frozen.withAlpha (FrozenTint::frost));
@@ -291,12 +290,12 @@ void ClipComponent::paint (juce::Graphics& g)
     if (isRecording())
     {
         g.setColour (p.danger);
-        g.drawRoundedRectangle (body.reduced (0.5f), corner, RecordingTint::edge);
+        g.drawRoundedRectangle (body.reduced (0.5f), ClipTint::corner, RecordingTint::edge);
         return;
     }
 
     g.setColour (selected ? p.text : colour.withMultipliedAlpha (faint ? ClipTint::muted : 1.0f));
-    g.drawRoundedRectangle (body, corner, selected ? 2.0f : 1.0f);
+    g.drawRoundedRectangle (body, ClipTint::corner, selected ? 2.0f : 1.0f);
 }
 
 juce::String ClipComponent::getLabel() const
@@ -422,9 +421,9 @@ void paintFade (juce::Graphics& g, float x0, float x1, float top, float bottom, 
     shade.lineTo (x0, top);
     shade.closeSubPath();
 
-    g.setColour (juce::Colours::black.withAlpha (FadeTint::shade));
+    g.setColour (juce::Colour (FadeTint::colour).withAlpha (FadeTint::shade));
     g.fillPath (shade);
-    g.setColour (juce::Colours::black.withAlpha (FadeTint::curve));
+    g.setColour (juce::Colour (FadeTint::colour).withAlpha (FadeTint::curve));
     g.strokePath (curve, juce::PathStrokeType (FadeTint::curveWidth));
 }
 

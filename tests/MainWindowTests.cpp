@@ -1071,6 +1071,105 @@ TEST_CASE ("The progress window tells apart two of the same title: the one that 
     }
 }
 
+namespace
+{
+// Something in progress that ends only as its window says, as a command's wait for the plug-ins' states does
+// (app/ProjectSession.cpp: WaitForStates, whose second way out is Go On Without Them): what it was told, and when it is gone.
+struct WaitingRender final : phazite::ProgressItem
+{
+    // Each call stamped with its place in the order they came, from 1; 0 while it hasn't come.
+    struct Told
+    {
+        int calls = 0, cancelled = 0, wentOn = 0;
+        bool gone = false;
+    };
+
+    WaitingRender (juce::String goOnName, Told& toldTo)
+        : goOnText (std::move (goOnName)),
+          told (toldTo)
+    {
+    }
+
+    ~WaitingRender() override { told.gone = true; }
+
+    float getProgress() const override { return -1.0f; }
+    juce::String getTitle() const override { return "Waiting for the plug-ins"; }
+    juce::String getGoOnName() const override { return goOnText; }
+    void goOn() override { told.wentOn = ++told.calls; }
+    void cancel() override { told.cancelled = ++told.calls; }
+
+    const juce::String goOnText;
+    Told& told;
+};
+
+phazite::ui::RenderPanel* findProgressWindow (const MainScreen& screen)
+{
+    for (auto* dialog : screen.getOpenDialogs())
+        if (auto* panel = dynamic_cast<phazite::ui::RenderPanel*> (dialog->getContentComponent()))
+            return panel;
+
+    return nullptr;
+}
+} // namespace
+
+TEST_CASE ("The progress window's Cancel, clicked, cancels what it shows and closes; its Go On, where offered, goes on first")
+{
+    WaitingRender::Told told; // before the screen, whose window deletes the stand-in
+    MainScreen screen;
+
+    // What the window shows, once it shows it.
+    const auto show = [&screen, &told] (const juce::String& goOnName)
+    {
+        screen.window->runRender (std::make_unique<WaitingRender> (goOnName, told));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return findProgressWindow (screen) != nullptr; }));
+        return findProgressWindow (screen);
+    };
+
+    const auto closed = [&screen]
+    { return phazite::test::dispatchMessagesUntil ([&screen] { return screen.getOpenDialogs().isEmpty(); }); };
+
+    SUBCASE ("A render, which has Cancel alone")
+    {
+        auto* panel = show ({});
+        CHECK_FALSE (panel->getGoOnButton().isVisible());
+        auto& cancel = panel->getCancelButton();
+        REQUIRE (cancel.isShowing());
+
+        phazite::test::Mouse (cancel).click (cancel.getLocalBounds().getCentre());
+        CHECK (told.cancelled == 1);
+        CHECK (told.wentOn == 0);
+        CHECK (told.gone);
+        CHECK (closed());
+    }
+
+    SUBCASE ("A command's wait, which offers to go on without what it waits for: Go On goes on, then closes as Cancel does")
+    {
+        auto* panel = show ("Go On Without Them");
+        auto& goOn = panel->getGoOnButton();
+        REQUIRE (goOn.isShowing());
+        CHECK (goOn.getButtonText() == "Go On Without Them");
+
+        phazite::test::Mouse (goOn).click (goOn.getLocalBounds().getCentre());
+        CHECK (told.wentOn == 1);    // first
+        CHECK (told.cancelled == 2); // then the window's Cancel, as it closes
+        CHECK (told.gone);
+        CHECK (closed());
+    }
+
+    SUBCASE ("The same wait's Cancel drops it, without going on")
+    {
+        auto* panel = show ("Go On Without Them");
+        auto& cancel = panel->getCancelButton();
+        REQUIRE (cancel.isShowing());
+
+        phazite::test::Mouse (cancel).click (cancel.getLocalBounds().getCentre());
+        CHECK (told.cancelled == 1);
+        CHECK (told.wentOn == 0);
+        CHECK (told.gone);
+        CHECK (closed());
+    }
+}
+
 TEST_CASE ("A wait of the project's and a render share the progress window's queue, each in its turn, each going as it ends")
 {
     bool renderGone = false; // before the screen, whose window deletes the stand-in

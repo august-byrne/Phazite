@@ -2998,7 +2998,7 @@ void Browser::drawIcon (juce::Graphics& g, Icon icon, juce::Rectangle<float> are
         if (drawable == nullptr)
             return;
 
-        drawable->replaceColour (juce::Colours::black, colour);
+        drawable->replaceColour (juce::Colour (madeIconColour), colour);
     }
 
     drawIconWithin (g, *drawable, area);

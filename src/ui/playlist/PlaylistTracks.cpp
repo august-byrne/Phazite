@@ -131,7 +131,7 @@ void Playlist::showTrackMenu (TrackID track)
 void Playlist::showColourMenu (TrackID track, juce::Component& target)
 {
     const auto row = getRowOf (track);
-    ui::showColourMenu (target, row >= 0 ? rows[(size_t) row].track.colour : juce::Colours::grey,
+    ui::showColourMenu (target, row >= 0 ? rows[(size_t) row].track.colour : juce::Colour (unknownTrackColour),
                         [safeThis = juce::Component::SafePointer<Playlist> (this)] (juce::Colour colour)
                         {
                             if (safeThis != nullptr)

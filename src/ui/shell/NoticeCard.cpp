@@ -52,7 +52,7 @@ void NoticeCard::paint (juce::Graphics& g)
 {
     const auto& p = getPalette (*this);
     const auto card = getCardArea().toFloat();
-    juce::DropShadow (juce::Colours::black.withAlpha (Popup::shadowAlpha), Popup::shadowRadius, { 0, shadowDrop })
+    juce::DropShadow (juce::Colour (Popup::shadowColour).withAlpha (Popup::shadowAlpha), Popup::shadowRadius, { 0, shadowDrop })
         .drawForRectangle (g, getCardArea());
     g.setColour (p.surfaceRaised);
     g.fillRoundedRectangle (card, cardCornerRadius);

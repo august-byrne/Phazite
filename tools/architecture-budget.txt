@@ -28,7 +28,7 @@ thread-kills                   0
 # Colours, font sizes and corner radii written as literals in src/ui and src/app outside src/ui/theme, rather than taken
 # from the design tokens (src/ui/theme/DesignTokens.h). The one budget above 0: it is the count there was when the rule
 # came, and it only falls, as each literal moves into the tokens. Never raise it: add a token instead.
-ui-design-literals            32
+ui-design-literals             0
 
 # The immer library, which holds the song's values (src/model/base/internal/ValueArea.h), is included in src/model alone
 # (and the tests): the layers above get Phazite's own types of the song. This stays 0.

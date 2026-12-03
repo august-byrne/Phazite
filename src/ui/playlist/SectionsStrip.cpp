@@ -13,7 +13,6 @@ namespace phazite::ui
 namespace
 {
     constexpr int edgeWidth = 6; // dragging this close to a section's right edge resizes it
-    constexpr float corner = 3.0f;
 
     const juce::String emptyHint ("The song's sections. Double-click to add one here, or right-click to lay out the song from an outline.");
     const juce::String edgeHint ("Drag to make the section longer or shorter; what comes after it moves along. "
@@ -290,12 +289,12 @@ void SectionsStrip::paint (juce::Graphics& g)
         const auto body = block.toFloat().reduced (0.5f, 1.5f);
 
         g.setColour (section.colour.withAlpha (selected ? 0.6f : 0.3f));
-        g.fillRoundedRectangle (body, corner);
+        g.fillRoundedRectangle (body, SectionTint::corner);
 
         if (selected)
         {
             g.setColour (p.text);
-            g.drawRoundedRectangle (body, corner, 1.0f);
+            g.drawRoundedRectangle (body, SectionTint::corner, 1.0f);
         }
 
         if (! (nameLabel.isVisible() && renaming == section.id))

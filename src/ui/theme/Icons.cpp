@@ -187,7 +187,8 @@ namespace
 
             if (read == nullptr)
             {
-                // Lucide draws in "currentColor", which JUCE reads as black: the colour that the icons' tints replace.
+                // Lucide draws in "currentColor", which JUCE reads as black (madeIconColour): the colour that the icons'
+                // tints replace.
                 auto text = getResourceText (getFileName (icon));
 
                 if (text.isEmpty())
@@ -375,7 +376,7 @@ void IconButton::setIcon (Icon newIcon)
 
     icon = newIcon;
     drawable = createIcon (newIcon);
-    drawableColour = juce::Colours::black;
+    drawableColour = juce::Colour (madeIconColour);
     repaint();
 }
 
