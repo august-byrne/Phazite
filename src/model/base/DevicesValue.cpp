@@ -86,11 +86,6 @@ namespace
     using Lists = immer::map<std::uint64_t, IDList>;
     using Form = DeviceValue::Form;
 
-    juce::String toString (std::string_view text)
-    {
-        return juce::String (text.data(), text.size());
-    }
-
     // The description of one of Phazite's own device types (or a type a test registered), by a type as an element holds it;
     // nullptr for another. Without a copy of the type's text.
     const devices::DeviceInfo* findInfo (const juce::String& type)
