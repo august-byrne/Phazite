@@ -1493,7 +1493,9 @@ TEST_CASE ("The tests' device types registered while another thread looks for th
     for (int i = 0; i < types; ++i)
     {
         names[(size_t) i] = "racedDevice" + std::to_string (i);
-        infos[(size_t) i] = { names[(size_t) i], names[(size_t) i] };
+        infos[(size_t) i] = { .typeID = names[(size_t) i],
+                              .name = names[(size_t) i],
+                              .family = phazite::devices::DeviceFamily::instrument };
     }
 
     std::atomic<int> registered { 0 }, wrong { 0 };
