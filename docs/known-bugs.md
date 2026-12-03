@@ -29,8 +29,7 @@ waits for the owner's choice of what the user is told, 250 for the owner's choic
 the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was. 259 was
 seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
 find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 261 was seen once in CI's `linux-clang` run on
-the sweep's first batch. 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03), and 264 was seen
-once in the whole test run of the sweep's third batch.
+the sweep's first batch. 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -462,16 +461,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   touches it. Not found why. The test counts turns of the message loop (`turnMessageLoop (10)`) where it should wait
   for a condition, as the backlog's row on such waits says of this file: with that changed it would say which of the
   two it is, a gate that let the state through or a close that gave up the wait.
-
-- **264. `AudioClipModelTests`: a reversed clip's plan check failed once, beside other tests** (2026-12-03, the whole
-  `ctest` on this PC: "A slip keeps the part a clip plays inside its file...", Reversed: `UndoCheck` said that the
-  plan compiled from what changed had no audio region where a whole compile had one; alone the file passes). Why, as
-  read: a reversed clip plays from a render made in the background, a file that isn't there yet is asked about at
-  every plan, and the check compiles its two plans one after the other, so a render that lands between them is in
-  one and not in the other. Any test that checks plans (`UndoCheck`, `PlanCheck`) with a stretched or a reversed clip
-  whose render is under way can meet it; since the list of renders looks at its folder before it starts one, the
-  render lands later than it did, nearer the check. To fix: the two compiles of one check see one state of the disk
-  (the identities held for the check's length, or the check waits for the renders under way first).
 
 ## The build
 

@@ -89,6 +89,26 @@ Before it every row was checked against the code: finished rows went, and the re
   of a value a clip can't hold is reached by a test; and the recursive functions on an edit's and a version's path
   are lambdas handed themselves. The nightly's fuzzer has a job of its own: after the long run in one job it had been
   cancelled at the job's limit every night since 2026-11-21.
+- **The user's own presets** (2026-12-03): Rename and Delete Preset in their rows' right-click menus in the browser
+  (a renamed preset keeps its sounds, its star and its collections; a deleted one goes to the recycle bin with its
+  folder of sounds, after Phazite asks); a preset's folder of sounds is swept of the copies the preset no longer
+  names as it is saved again; a plug-in a preset holds that isn't installed stays in its place with its settings,
+  and the load names it; a save names the sounds it couldn't take; and a preset is read and written from the
+  devices' values by Phazite's own reader and writer, with six presets' texts as golden files.
+- **A sample changed in another program** (2026-12-03) is heard and seen as Phazite's window comes back to the
+  front: the files the song plays are looked at again in the background, and a clip, a sampler, a drum pad or a
+  wavetable whose file was written again plays it as it is now, with no undo step and no unsaved change. What is
+  known of files is forgotten as the app closes a project. The tests' check of a plan against a whole compile sees
+  one state of the disk, which fixes a test that failed in some runs (known bug 264).
+- **A device's parameter is a type** (2026-12-03), `devices::DeviceParameter`, made from a device's enum of its
+  parameters: a band's or an operator's field, or a plain number, passed where a parameter is wanted no longer
+  builds; and the editors and the model read a switch and a choice through the devices' two readers
+  (`devices::isOn`, `devices::choice`), where about sixty places compared with 0.5 or cast by hand.
+- **No literal colour or corner is left in the UI** (2026-12-03): the last 32 became design tokens, nothing changed
+  by a pixel, and the architecture check's budget for them is 0, as every other. The mixer strip's pan, Pre/Post and
+  arm, the settings' MIDI inputs (through a stand-in for the machine's MIDI devices) and the progress window's Cancel
+  and Go On have tests with the mouse; the first of them found a crash, fixed: the Settings card open while a MIDI
+  device whose switch was just clicked is unplugged.
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 

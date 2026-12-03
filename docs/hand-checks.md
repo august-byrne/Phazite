@@ -451,6 +451,10 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | BS21 | Drag a clip to the playlist's right edge with the mouse moved quickly and hold it there; the same with a note in the piano roll and with an automation point in a lane; press Esc during the point's drag | The view scrolls evenly and what is dragged stays under the pointer; after Esc the point is back where it was and the view stays where it scrolled | |
 | BS22 | Close Phazite, delete `Library index.bin` and `Library facts.txt` from its settings folder, start it with a large library and open the Loop, Tempo or Key filter at once; close it in the middle and start it again | The menu ends with "Still looking through your sounds..." until the reading is done, and the second start is done sooner than the first | |
 | BS23 | Select a sound inside a folder under Favorites, then star another sound; scroll down in a large open folder, start a drum pad's Swap and press Esc | The first sound stays selected and doesn't play; after Esc the browser is scrolled where it was | |
+| BS24 | Save a preset of a Drum Sampler with your own samples, then right-click it in the browser: Rename..., then Delete Preset; look in the Recycle Bin and restore it | The renamed preset loads its sounds; the deleted one and its folder of sounds are in the Recycle Bin, and after Restore it shows in the browser again and loads | |
+| BS25 | Put one WAV on an audio clip, a Sampler and a Drum Sampler pad; change it in an audio editor and save it over itself; click back into Phazite and play | All three play the new sound, the clip's waveform is drawn anew, and the project doesn't show as unsaved | |
+| BS26 | With a MIDI keyboard plugged in: Settings, click its switch under MIDI off, and unplug it at once | No crash; its row goes; plugged in again, it comes back switched off | |
+| BS27 | Switch between the dark, the light and the high-contrast theme and look at the piano roll's keys, the clips' fades, the menus' shadows and the icons | All as before the sweep: nothing drawn in a colour of the wrong theme | |
 
 ## Performance on other machines
 
