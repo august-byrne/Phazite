@@ -4,7 +4,8 @@
 // the cursor is not hovering on the playlist for a while"): while the pointer is over its editor, the bar among it (which
 // takes in scrolling there with the wheel and dragging the bar), and for a moment after (ScrollTint::fadeHoldMs); not for
 // the editor scrolling itself, so a project that opens doesn't flash it. Faded out, it stays where it is and still takes
-// clicks; nothing repaints while it rests, shown or faded.
+// clicks; nothing repaints while it rests, shown or faded. Where the system shows less motion (LookAndFeel::isMotionReduced()),
+// it shows and goes at once, without fading.
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>

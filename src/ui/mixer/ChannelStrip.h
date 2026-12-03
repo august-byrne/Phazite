@@ -99,10 +99,9 @@ private:
     juce::TextButton busButton { "Bus" }; // a folder's: whether it mixes its tracks, or only scales them
     StripHeading instrumentHeading { "Instrument" }, effectsHeading { "Effects" }, sendsHeading { "Sends" };
     DeviceSlots instrument, effects;
-    juce::OwnedArray<strip::SendControl> sendSlots;
+    strip::SendControls sendSlots { strip::SendControl::Style::slot }; // one for each return the channel can send to
     juce::TextButton addSendButton { "+ Send" };
-    std::vector<TrackID> shownReturns; // the returns the send slots are for, one for each the channel can send to
-    juce::Component slotHolder;        // the instrument, effects and sends, scrolling when they don't fit
+    juce::Component slotHolder; // the instrument, effects and sends, scrolling when they don't fit
     juce::Viewport slotView;
 
     Fader volume { Fader::Direction::vertical, "Volume", decibelsToFaderPosition (0.0f) };
@@ -120,7 +119,6 @@ private:
     void show (Shown);
     void showChannel();
     void attachControls();
-    void refreshSends();
     void layOutSlots();
     void showSendMenu();
     juce::String describeInput (const std::optional<Channel>&) const;

@@ -12,8 +12,13 @@ namespace phazite::ui
 // popup in the high contrast theme and where the operating system is set to reduce transparency, as in VS Code
 // (LookAndFeel::isFrosted()).
 
-// True where the operating system is set to reduce transparency: on Windows, "Transparency effects" turned off.
+// True where the operating system is set to reduce transparency: on Windows, "Transparency effects" turned off. JUCE workaround
+// W65 (docs/juce-workarounds.md).
 bool isTransparencyReducedBySystem();
+
+// True where the operating system is set to show less motion (LookAndFeel::setMotionReduced()): on Windows, "Animation
+// effects" turned off. JUCE workaround W65 (docs/juce-workarounds.md).
+bool isMotionReducedBySystem();
 
 // Marks a window whose popups open inside it: the main window. Another window's open on the desktop: a plug-in's editor,
 // for one, is a window of the plug-in's helper inside Phazite's, which would cover what Phazite draws over it.

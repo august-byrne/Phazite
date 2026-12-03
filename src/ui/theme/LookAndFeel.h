@@ -112,6 +112,14 @@ public:
     bool isFrosted() const noexcept { return theme != ThemeName::highContrast && ! transparencyReduced; }
     void setTransparencyReduced (bool);
     float getPopupAlpha() const noexcept; // the popups' colour over their glass: Popup::frostTint, or 1 where not frosted
+
+    // Where the operating system is set to show less motion (ui/theme/Popups.h: isMotionReducedBySystem()), what moves by
+    // itself in the window shows where it ends at once: a scroll by hand arrives without gliding, an overlay scroll bar shows
+    // and goes without fading, a lesson's ring stands still. What follows the song (the playhead, the meters, a view following
+    // the playhead) moves as it does, and so does JUCE's glide of a drag-and-drop's picture, which has no switch.
+    // isMotionReduced (component) asks a component's.
+    bool isMotionReduced() const noexcept { return motionReduced; }
+    void setMotionReduced (bool reduced) noexcept { motionReduced = reduced; }
     void drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics&, const juce::Path&, juce::Image& cachedImage) override;
     float getCallOutBoxCornerSize (const juce::CallOutBox&) override { return cardCornerRadius; }
     std::unique_ptr<juce::DropShadower> createDropShadowerForComponent (juce::Component&) override;
@@ -165,7 +173,7 @@ public:
 
 private:
     ThemeName theme = ThemeName::dark;
-    bool transparencyReduced = false;
+    bool transparencyReduced = false, motionReduced = false;
     Palette palette;
     juce::Typeface::Ptr regular, medium, semiBold;
     std::vector<juce::MouseCursor> standardPointers;
@@ -173,6 +181,9 @@ private:
 
 // The palette of the LookAndFeel a component uses (the dark theme if that isn't Phazite's).
 const Palette& getPalette (const juce::Component&);
+
+// Whether the LookAndFeel a component uses shows less motion (LookAndFeel::isMotionReduced(); false if that isn't Phazite's).
+bool isMotionReduced (const juce::Component&);
 
 // One of a component's colours in a role of the palette's (&Palette::textMuted, say), at that much of its alpha: set now, and
 // again from the palette of each theme switched to later (refreshTheme()), unless something else set that colour since. A

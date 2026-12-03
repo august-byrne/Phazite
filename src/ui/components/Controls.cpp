@@ -28,6 +28,14 @@ namespace
 } // namespace
 
 //==============================================================================
+juce::Point<float> FineDrag::follow (juce::Point<float> at, bool fine) noexcept
+{
+    way += (at - last) * (fine ? fineDragFactor : 1.0f);
+    last = at;
+    return way;
+}
+
+//==============================================================================
 // A slider's readout's clicks: a click types a value over it, a right-click shows the slider's menu.
 struct ValueSlider::ReadoutClicks final : public juce::MouseListener
 {
@@ -243,7 +251,7 @@ void ValueSlider::setDragStep (double step)
 
 double ValueSlider::snapValue (double attemptedValue, DragMode dragMode)
 {
-    if (dragMode == notDragging || dragStep <= 0.0 || fineDrag)
+    if (dragMode == notDragging || dragStep <= 0.0 || fineNow)
         return attemptedValue;
 
     const auto steps = std::round ((attemptedValue - getMinimum()) / dragStep);
@@ -266,6 +274,7 @@ bool ValueSlider::keyPressed (const juce::KeyPress& key)
     if (key == juce::KeyPress::escapeKey && pressed && ! cancelled && onDragCancelled != nullptr)
     {
         cancelled = true;
+        giveBackPointer(); // where it was pressed, as the value goes back to where it was then
 
         if (isTwoValue() || isThreeValue())
             setMinAndMaxValues (rangeAtPress.getStart(), rangeAtPress.getEnd(), juce::dontSendNotification);
@@ -300,7 +309,9 @@ void ValueSlider::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    fineDrag = e.mods.isShiftDown();
+    fineDrag.start (e.position);
+    fineNow = e.mods.isShiftDown();
+    giveBackPointer(); // a press before one went up (a pen's, a finger's)
     pressed = isEnabled();
     cancelled = false;
     valueAtPress = isTwoValue() || isThreeValue() ? 0.0 : getValue();
@@ -311,6 +322,7 @@ void ValueSlider::mouseDown (const juce::MouseEvent& e)
 void ValueSlider::mouseUp (const juce::MouseEvent& e)
 {
     pressed = false;
+    giveBackPointer();
 
     if (! showedMenu)
         juce::Slider::mouseUp (e); // after Escape, at the value it had as the mouse went down: no change, and the drag ends
@@ -321,10 +333,90 @@ void ValueSlider::mouseDrag (const juce::MouseEvent& e)
     if (showedMenu || cancelled)
         return;
 
-    if (fineDrag)
-        juce::Slider::mouseDrag (e.withNewPosition (e.mouseDownPosition + (e.position - e.mouseDownPosition) * fineDragFactor));
-    else
-        juce::Slider::mouseDrag (e);
+    // By how far the drag goes, Shift as each step is made: JUCE's slider moves the value from the press by the way it is given.
+    fineNow = e.mods.isShiftDown();
+    const auto way = fineDrag.follow (e.position, fineNow);
+
+    // Only a press of its own that drags (JUCE gives drags to a slider that is off too).
+    if (pressed && turnsByDistance())
+        dragPastEdges (e);
+
+    juce::Slider::mouseDrag (e.withNewPosition (way));
+
+    if (pressed && turnsByDistance())
+        keepWayAtEnds (e.mouseDownPosition, way);
+}
+
+bool ValueSlider::turnsByDistance() const
+{
+    const auto style = getSliderStyle();
+    return style != Rotary && (isRotary() || isBar()) && ! isTwoValue() && ! isThreeValue();
+}
+
+void ValueSlider::keepWayAtEnds (juce::Point<float> pressedAt, juce::Point<float> way)
+{
+    // As JUCE's slider moves its value by a drag from the press (Slider::setMouseDragSensitivity(): so many pixels for the
+    // whole range), where the way would put it past an end; a knob that turns round has none.
+    if (isRotary() && ! getRotaryParameters().stopAtEnd)
+        return;
+
+    const auto style = getSliderStyle();
+    const auto sideways = style == RotaryHorizontalDrag || style == LinearBar;
+    const auto both = style == RotaryHorizontalVerticalDrag;
+    const auto moved = way - pressedAt;
+    const auto pixels = (double) (sideways ? moved.x : both ? moved.x - moved.y : -moved.y);
+    const auto sensitivity = (double) juce::jmax (1, getMouseDragSensitivity());
+    const auto proportion = valueToProportionOfLength (valueAtPress) + pixels / sensitivity;
+    const auto past = (float) ((proportion - juce::jlimit (0.0, 1.0, proportion)) * sensitivity);
+
+    if (juce::approximatelyEqual (past, 0.0f))
+        return;
+
+    // Brought back by as much, along the way the drag counts.
+    fineDrag.setWay (sideways ? way - juce::Point<float> (past, 0.0f) : way + juce::Point<float> (0.0f, past));
+}
+
+void ValueSlider::dragPastEdges (const juce::MouseEvent& e)
+{
+    // With the mouse alone (a pen or a finger is where it touches), once the drag has moved, in a window the system shows: a
+    // window without a native one (the tests') has no pointer of the system's to hide or put back.
+    const auto* peer = getPeer();
+
+    if (hiddenPointer.has_value() || ! e.source.isMouse() || ! e.mouseWasDraggedSinceMouseDown() || peer == nullptr
+        || peer->getNativeHandle() == nullptr)
+        return;
+
+    // Hidden at once; JUCE moves it back from the screen's edges as it reaches them, adding what it went past to the drag's
+    // positions, and shows it again as the button goes up (MouseInputSource::enableUnboundedMouseMovement()).
+    e.source.enableUnboundedMouseMovement (true, false);
+
+    if (e.source.isUnboundedMouseMovementEnabled())
+        hiddenPointer = e.source;
+}
+
+void ValueSlider::giveBackPointer()
+{
+    if (! hiddenPointer.has_value())
+        return;
+
+    // Shown again, where the drag was pressed.
+    if (hiddenPointer->isUnboundedMouseMovementEnabled())
+    {
+        hiddenPointer->enableUnboundedMouseMovement (false);
+        hiddenPointer->setScreenPosition (hiddenPointer->getLastMouseDownPosition());
+    }
+
+    hiddenPointer.reset();
+}
+
+void ValueSlider::modifierKeysChanged (const juce::ModifierKeys& mods)
+{
+    // JUCE's slider shows a pointer that is hidden again as a modifier key goes down or up, puts it within the slider, and starts
+    // a knob's drag again from there (Slider::Pimpl::restoreMouseIfHidden(), juce_gui_basics/widgets/juce_Slider.cpp), for its
+    // own drags by speed, and does nothing else with the keys: while this drag hides it, Shift in the middle of the drag
+    // changes its speed alone (FineDrag). JUCE workaround W64 (docs/juce-workarounds.md).
+    if (! hiddenPointer.has_value())
+        juce::Slider::modifierKeysChanged (mods);
 }
 
 void ValueSlider::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
@@ -524,6 +616,7 @@ bool Knob::keyPressed (const juce::KeyPress& key)
     if (key == juce::KeyPress::escapeKey && draggingRing && ! ringCancelled)
     {
         ringCancelled = true;
+        giveBackPointer();
 
         if (onModulationDragCancelled != nullptr)
             onModulationDragCancelled();
@@ -544,7 +637,13 @@ void Knob::mouseDown (const juce::MouseEvent& e)
                    && onModulationDragStart();
 
     if (! draggingRing)
+    {
         ValueSlider::mouseDown (e);
+        return;
+    }
+
+    fineDrag.start (e.position);
+    giveBackPointer();
 }
 
 void Knob::mouseDrag (const juce::MouseEvent& e)
@@ -558,10 +657,16 @@ void Knob::mouseDrag (const juce::MouseEvent& e)
     if (ringCancelled)
         return;
 
-    const auto change = (float) -e.getDistanceFromDragStartY() / (float) knobDragDistance * (e.mods.isShiftDown() ? fineDragFactor : 1.0f);
+    if (isEnabled())
+        dragPastEdges (e);
 
+    const auto way = fineDrag.follow (e.position, e.mods.isShiftDown());
+    const auto change = (e.mouseDownPosition.y - way.y) / (float) knobDragDistance;
+
+    // Past an end of the amount's range, the way is brought back to it, so that the drag turned back changes it at once.
     if (onModulationDrag != nullptr)
-        onModulationDrag (change);
+        if (const auto made = onModulationDrag (change); ! juce::approximatelyEqual (made, change))
+            fineDrag.setWay ({ way.x, e.mouseDownPosition.y - made * (float) knobDragDistance });
 }
 
 void Knob::mouseUp (const juce::MouseEvent& e)
@@ -573,6 +678,7 @@ void Knob::mouseUp (const juce::MouseEvent& e)
     }
 
     draggingRing = false;
+    giveBackPointer();
 
     if (! ringCancelled && onModulationDragEnd != nullptr)
         onModulationDragEnd();
@@ -864,8 +970,14 @@ ParameterAttachment::ParameterAttachment (juce::Slider& s)
 
         knob->onModulationDrag = [this] (float change)
         {
-            if (modulationDrag != nullptr)
-                modulationDrag->setAmount (modulationDrag->getStartAmount() + change);
+            if (modulationDrag == nullptr)
+                return 0.0f;
+
+            // An amount is kept from -1 to 1 (ModulationDrag::setAmount()).
+            const auto start = modulationDrag->getStartAmount();
+            const auto amount = juce::jlimit (-1.0f, 1.0f, start + change);
+            modulationDrag->setAmount (amount);
+            return amount - start;
         };
 
         knob->onModulationDragEnd = [this] { modulationDrag = nullptr; };

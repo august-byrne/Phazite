@@ -153,8 +153,14 @@ void LessonCard::updateRing()
         if (auto* control = findTarget (target))
             area = ring.getLocalArea (control, control->getLocalBounds());
 
-    const auto elapsed = (juce::Time::getMillisecondCounterHiRes() - pulseStart) / 1000.0;
-    ring.show (area, (float) juce::jmin (1.0, elapsed / LessonTint::pulseSeconds));
+    ring.show (area,
+               isPulsing() ? (float) ((juce::Time::getMillisecondCounterHiRes() - pulseStart) / 1000.0 / LessonTint::pulseSeconds) : 1.0f);
+}
+
+bool LessonCard::isPulsing() const
+{
+    // Where the system shows less motion, the ring stands still from the start.
+    return ! isMotionReduced (*this) && (juce::Time::getMillisecondCounterHiRes() - pulseStart) / 1000.0 < LessonTint::pulseSeconds;
 }
 
 void LessonCard::timerCallback()
@@ -168,8 +174,7 @@ void LessonCard::timerCallback()
     updateRing();
 
     // Quick while the ring pulses, then a few times a second: nothing repaints while nothing moves.
-    const auto pulsing = (juce::Time::getMillisecondCounterHiRes() - pulseStart) / 1000.0 < LessonTint::pulseSeconds;
-    const auto rate = pulsing ? LessonTint::pulseFramesPerSecond : LessonTint::checksPerSecond;
+    const auto rate = isPulsing() ? LessonTint::pulseFramesPerSecond : LessonTint::checksPerSecond;
 
     if (getTimerInterval() != 1000 / rate)
         startTimerHz (rate);

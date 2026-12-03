@@ -187,6 +187,71 @@ namespace strip
         level->setBounds (area);
     }
 
+    //==============================================================================
+    SendControls::SendControls (SendControl::Style styleToUse)
+        : style (styleToUse)
+    {
+    }
+
+    bool SendControls::show (ProjectContext& context, TrackID from, const std::vector<SendTarget>& targets, juce::Component& parent)
+    {
+        // Each control works its channel's send: another channel's are made anew. Those gone are a change even where the new
+        // channel has none, as their owner may still hold them.
+        const auto gone = from != channel && ! controls.empty();
+
+        if (from != channel)
+            clear();
+
+        channel = from;
+        MakingBudget all; // a channel's sends are few: each made at once
+        std::vector<SendControl*> now;
+        std::vector<TrackID> ids;
+
+        for (const auto& target : targets)
+        {
+            auto made = false;
+            auto* control = kept.keepOrMake (target.returnTrack, all,
+                                             [&]
+                                             {
+                                                 made = true;
+                                                 auto fresh = std::make_unique<SendControl> (context, from, target, style);
+                                                 parent.addAndMakeVisible (*fresh);
+                                                 return fresh;
+                                             });
+
+            if (! made)
+                control->show (target);
+
+            now.push_back (control);
+            ids.push_back (target.returnTrack);
+        }
+
+        kept.dropUnasked ([] (const TrackID&, const SendControl&) { return false; });
+        controls = std::move (now);
+        const auto changed = gone || ids != returns;
+        returns = std::move (ids);
+        return changed;
+    }
+
+    void SendControls::update()
+    {
+        for (auto* control : controls)
+            control->update();
+    }
+
+    void SendControls::clear()
+    {
+        controls.clear();
+        returns.clear();
+        kept.clear();
+    }
+
+    juce::String describeNewSend()
+    {
+        return "Makes a return and sends it a copy of this track: the return's effect, such as a reverb, plays alongside the track, "
+               "which still goes to its Out. To run several tracks' whole sound through one effect, put them in a bus instead (Out)";
+    }
+
     void showNewSendMenu (ProjectContext& context, TrackID from, juce::Component& button)
     {
         juce::PopupMenu menu;

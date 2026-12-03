@@ -976,11 +976,12 @@ void TimelineEditor::scrollViewTo (BeatPosition start, bool gliding)
         return;
     }
 
-    // There already, on a whole step: nothing is on its way.
+    // There already, on a whole step: nothing is on its way. Where the system shows less motion, a glide arrives at the next
+    // frame, as a drag's scroll does.
     if (target == getView().start && juce::exactlyEqual (timelineParts.getShift(), 0.0f))
         handScrolls.dropViewAim();
     else
-        handScrolls.aimView (target, gliding);
+        handScrolls.aimView (target, gliding && ! isMotionReduced (*this));
 
     showViewInScrollBar(); // its thumb where the view is going, under the pointer that drags it
 }

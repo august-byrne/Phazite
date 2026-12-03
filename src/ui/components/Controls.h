@@ -23,8 +23,31 @@ namespace phazite::ui
 class TypedField; // TypedField.h: the field a value is typed in
 
 //==============================================================================
+// The way a control's drag has gone, from the press: each step of the pointer at full speed, or a fifth as far
+// (fineDragFactor) while Shift is held as it is made, so that Shift pressed or let go in the middle of a drag changes the speed
+// of what comes after, from where the value is, without a jump. Every fine drag of the controls here goes by it.
+class FineDrag
+{
+public:
+    void start (juce::Point<float> pressedAt) noexcept { last = way = pressedAt; }
+
+    // The pointer now, and whether Shift is held: where the drag has got to, as a drag at full speed would have the pointer.
+    juce::Point<float> follow (juce::Point<float> at, bool fine) noexcept;
+
+    // The way brought back to where the value stops at an end of its range, so that the drag turned back moves it at once,
+    // however far past the end it went (with the pointer hidden, without bound).
+    void setWay (juce::Point<float> newWay) noexcept { way = newWay; }
+
+private:
+    juce::Point<float> last, way;
+};
+
+//==============================================================================
 // What Phazite's sliders do: double-clicking returns to the default value, dragging with Shift held
-// moves in fine steps, the value shows while dragging, and Tab and the arrow keys reach and change it.
+// moves in fine steps (FineDrag), the value shows while dragging, and Tab and the arrow keys reach and change it. A drag that
+// turns the value by how far it goes (a knob's, a number field's; not a fader's, whose thumb follows the pointer) goes on past
+// the screen's edges with the mouse: the pointer hides while it drags, and comes back where it was pressed as the button goes
+// up or Escape takes the drag back.
 //
 // And a value is typed, exactly (the owner, 2026-11-09: "a tiny bit off is totally wrong" for a pitch), as Ableton Live and
 // FL Studio take one: while it has the keys (a click gives them), a number typed opens a field over it with what was typed;
@@ -84,10 +107,18 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void modifierKeysChanged (const juce::ModifierKeys&) override;
     void focusGained (FocusChangeType) override { repaint(); }
     void focusLost (FocusChangeType) override;
     void enablementChanged() override;
     void resized() override;
+
+protected:
+    // What a knob's ring shares with the value's drag: the way it has gone, and the pointer hidden past the screen's edges
+    // from its first move (with the mouse, in a window the system shows) until it is given back where it was pressed.
+    FineDrag fineDrag;
+    void dragPastEdges (const juce::MouseEvent&);
+    void giveBackPointer();
 
 private:
     struct ReadoutClicks;
@@ -96,12 +127,13 @@ private:
     WheelBurst wheelBurst { *this };                   // after what it ends
     juce::Time lastWheelTime;                          // JUCE may send one notch twice, with the same time
 
-    bool fineDrag = false;            // Shift was held when the drag started
-    bool showedMenu = false;          // the press was a right-click that showed the menu
-    bool pressed = false;             // the left button is down on it, dragging the value
-    bool cancelled = false;           // and Escape took the drag back
-    double valueAtPress = 0.0;        // which Escape puts back,
-    juce::Range<double> rangeAtPress; // or a slider's of two values
+    bool fineNow = false;                                // Shift is held in the drag: no drag step (setDragStep())
+    std::optional<juce::MouseInputSource> hiddenPointer; // the mouse whose pointer the drag hid, until it is given back
+    bool showedMenu = false;                             // the press was a right-click that showed the menu
+    bool pressed = false;                                // the left button is down on it, dragging the value
+    bool cancelled = false;                              // and Escape took the drag back
+    double valueAtPress = 0.0;                           // which Escape puts back,
+    juce::Range<double> rangeAtPress;                    // or a slider's of two values
     double dragStep = 0.0;
     std::unique_ptr<TypedField> valueField; // while it is open, and until a message after it closed
     juce::Component::SafePointer<juce::Component> readout;
@@ -109,10 +141,12 @@ private:
     juce::String typedBeingRead; // what was typed, while readTypedText reads it
 
     bool canTypeValue() const;
-    void typeInTextBox (const juce::String& typed);                          // a NumberField's own
-    void applyTypedText (const juce::String&);                               // what the field said
-    void applyTypedValue (double);                                           // as JUCE's text box sets one
-    juce::Rectangle<int> getValueFieldTarget (const juce::Component&) const; // what it covers, in that component's coordinates
+    bool turnsByDistance() const; // a knob's or a number field's drag, not a fader's, whose thumb follows the pointer
+    void keepWayAtEnds (juce::Point<float> pressedAt, juce::Point<float> way); // FineDrag::setWay() past an end of the range
+    void typeInTextBox (const juce::String& typed);                            // a NumberField's own
+    void applyTypedText (const juce::String&);                                 // what the field said
+    void applyTypedValue (double);                                             // as JUCE's text box sets one
+    juce::Rectangle<int> getValueFieldTarget (const juce::Component&) const;   // what it covers, in that component's coordinates
 };
 
 // A rotary control, dragged up and down or left and right. A ring around it shows what modulation does to its value
@@ -135,10 +169,11 @@ public:
     const std::optional<ModulationRange>& getOwnModulation() const noexcept { return ownModulation; }
 
     // Dragging the ring: whether a modulation can be dragged as the drag starts, then the change of its amount (a part of
-    // the range: up is more, a fifth as much with Shift), and its end; or, with Escape in the middle, its being taken back
-    // (the drag then does nothing more until the mouse goes up, and doesn't end).
+    // the range: up is more, a fifth as much with Shift), which returns the change it made (the amount kept within its
+    // range), and its end; or, with Escape in the middle, its being taken back (the drag then does nothing more until the
+    // mouse goes up, and doesn't end).
     std::function<bool()> onModulationDragStart;
-    std::function<void (float change)> onModulationDrag;
+    std::function<float (float change)> onModulationDrag;
     std::function<void()> onModulationDragEnd;
     std::function<void()> onModulationDragCancelled;
 

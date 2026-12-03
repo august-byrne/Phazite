@@ -7,6 +7,17 @@
 #include <array>
 #include <cmath>
 
+// Last, so that its macros can't change the headers above.
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
+
 namespace phazite::ui
 {
 namespace
@@ -74,6 +85,17 @@ bool isTransparencyReducedBySystem()
                "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\\EnableTransparency", "1")
                .getIntValue()
            == 0;
+#else
+    return false; // no other system's setting is read yet
+#endif
+}
+
+bool isMotionReducedBySystem()
+{
+#if JUCE_WINDOWS
+    // Settings > Accessibility > Visual effects > Animation effects, as the system's own windows follow it.
+    BOOL animated = TRUE;
+    return SystemParametersInfoW (SPI_GETCLIENTAREAANIMATION, 0, &animated, 0) != 0 && animated == FALSE;
 #else
     return false; // no other system's setting is read yet
 #endif

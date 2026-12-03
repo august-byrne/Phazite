@@ -108,6 +108,7 @@
 #include "ui/devices/DeviceGraph.h"
 #include "ui/devices/EqEditor.h"
 #include "ui/mixer/ChannelStrip.h"
+#include "ui/mixer/Inspector.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/playlist/TrackHeader.h"
 
@@ -707,6 +708,53 @@ TEST_CASE ("Performance gate: the mixer makes strips for what is in view, howeve
     CHECK (smallStrips < 20);
     CHECK (bigStrips == smallStrips);
     CHECK (bigComponents == smallComponents);
+}
+
+TEST_CASE ("Performance gate: another track selected makes nothing of the inspector anew but the rows of the track's sends")
+{
+    // The inspector's page of a track takes another track (it was made anew at each, every component of it).
+    auto song = phazite::createSong();
+    const auto tracks = phazite::ensureTracks (*song, 3);
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    setSong (context, song.get());
+    phazite::CommandRegistry registry;
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::Inspector inspector { commands, context };
+    phazite::test::TestWindow window { inspector, 300, 900 };
+    auto& selection = context.getSongSelection();
+    selection.selectOnly (tracks[0]);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (inspector.getShown() == juce::String ("Track"));
+    MESSAGE ("components in the inspector showing a track: " << phazite::test::findAll<juce::Component> (inspector).size());
+
+    const auto countMadeSelecting = [&] (phazite::TrackID track)
+    {
+        std::vector<juce::Component::SafePointer<juce::Component>> held;
+
+        for (auto* each : phazite::test::findAll<juce::Component> (inspector))
+            held.emplace_back (each);
+
+        selection.selectOnly (track);
+        phazite::test::dispatchPendingMessages();
+        auto made = 0;
+
+        for (auto* each : phazite::test::findAll<juce::Component> (inspector))
+            if (std::none_of (held.begin(), held.end(), [each] (const auto& one) { return one.getComponent() == each; }))
+                ++made;
+
+        return made;
+    };
+
+    CHECK (countMadeSelecting (tracks[1]) == 0);
+
+    // With a return, each track's send to it: its control (a fader, Pre or Post, and the button that removes it) and the names
+    // of its rows, made for each track.
+    REQUIRE (phazite::addReturnTrack (*song, "Reverb", nullptr).isValid());
+    phazite::test::dispatchPendingMessages();
+    const auto made = countMadeSelecting (tracks[2]);
+    MESSAGE ("components made for another track with a send: " << made);
+    CHECK (made <= 7);
+    setSong (context, nullptr);
 }
 
 TEST_CASE ("Performance gate: a device changed on one channel among many brings only its strip up to date")

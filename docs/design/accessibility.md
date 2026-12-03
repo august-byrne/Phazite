@@ -23,7 +23,8 @@ text or larger targets. Accessibility is part of every control, not a mode.
 | Colour never the only signal | Built | |
 | Interface size, 75 % to 200 % | Built | |
 | Larger click targets (WCAG 2.2, 2.5.8) | Partly built | The smallest targets only: track switches, colour strips, dividers, the loop's edges |
-| A setting for reduced motion | Planned | No roadmap step |
+| The system's setting for less motion | Built | Windows' "Animation effects"; not read on Linux yet |
+| A setting of Phazite's own for less motion | Planned | No roadmap step |
 
 ## Keyboard
 
@@ -67,6 +68,11 @@ text or larger targets. Accessibility is part of every control, not a mode.
 - **Interface size:** Larger Interface and Smaller Interface (Ctrl+= and Ctrl+-) scale everything, from 75 % to
   200 %.
 - Popups are solid, not frosted, in the high-contrast theme and where the system is set to reduce transparency.
+- Where the system is set to show less motion (Windows' "Animation effects" off), what moves by itself shows where it
+  ends at once: a scroll by hand arrives without gliding, the overlay scroll bars show and go without fading, and a
+  lesson's ring stands still. What follows the song (the playhead, the meters, a view following the playhead) moves as
+  it does. One animation is JUCE's and stays: as a drag-and-drop ends (an effect, a modulator, a track, a view's tab),
+  the dragged item's picture glides back or fades for 120 ms, and JUCE has no switch for it.
 
 ## Motor
 
@@ -99,7 +105,7 @@ The apps to measure against are REAPER with OSARA, and Ableton Live 12.
 - A session with a screen reader (Narrator or NVDA) by a person who relies on one: not yet done.
 - Screen readers on Linux: Planned, after v1; it needs an AT-SPI back end that JUCE doesn't have.
 - Screen readers on macOS: Planned, with the macOS port.
-- A setting that reduces motion (the playhead's scrolling, fades): Planned.
+- A setting of Phazite's own for less motion, and the system's on Linux: Planned.
 - A 24-pixel target for every control: Planned; only the smallest targets were enlarged.
 
 ## In the code

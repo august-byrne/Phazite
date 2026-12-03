@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the mixer's strips share (ChannelStrip.h, MasterStrip.h, DeviceSlots.h), and with the inspector and the Devices view:
 // the sizes of their parts, a heading over a group of controls, a button that tells a right-click from a click, a channel's
-// kind in words, its send to a return and the menu that adds one, knobs for a device's parameters, and a grip to drag a
-// modulator by.
+// kind in words, its sends' controls, kept by their returns, and the menu that adds one, knobs for a device's parameters, and
+// a grip to drag a modulator by.
 #pragma once
 
 #include "model/base/IDs.h"
 #include "model/mixer/MixerModel.h"
 #include "ui/components/Controls.h"
+#include "ui/components/KeptComponents.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <functional>
@@ -112,6 +113,34 @@ namespace strip
 
         void showMenu(); // a slot's name right-clicked
     };
+
+    // A channel's send controls, one for each return it can send to, in the returns' order, kept by the return
+    // (KeptComponents.h), as a strip and the inspector show them: the control of a return that stays is the same one, whatever
+    // returns come or go; another channel's are all made anew.
+    class SendControls
+    {
+    public:
+        explicit SendControls (SendControl::Style);
+
+        // Shows a channel's sends (getSendTargets()): each kept control as its send is now, one made and added to the parent for
+        // each new return, and those of returns gone gone. True where the controls or their order changed, or another
+        // channel's took the place of some, which their owner then lays out again: no control gone is left in its rows.
+        bool show (ProjectContext&, TrackID from, const std::vector<SendTarget>&, juce::Component& parent);
+
+        const std::vector<SendControl*>& getControls() const noexcept { return controls; }
+        void update(); // each one's level, at its owner's ticks
+        void clear();  // takes them all away: for another channel, or another project's, whose returns may have the same IDs
+
+    private:
+        const SendControl::Style style;
+        TrackID channel;
+        KeptComponents<TrackID, SendControl> kept;
+        std::vector<SendControl*> controls; // in the returns' order
+        std::vector<TrackID> returns;       // theirs
+    };
+
+    // What the button that adds a send from a channel says it does (showNewSendMenu()), in a strip and the inspector alike.
+    juce::String describeNewSend();
 
     // The menu of the button that adds a send from a channel (a track or a return), under the controls of the returns there are:
     // a new return, with an effect (as Studio One makes one in one step) or empty, which the channel sends to.

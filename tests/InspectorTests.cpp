@@ -16,6 +16,7 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
 #include "model/project/ProjectContext.h"
@@ -27,6 +28,7 @@
 #include "ui/components/ViewTitle.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/mixer/Inspector.h"
+#include "ui/mixer/StripParts.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <algorithm>
@@ -687,6 +689,266 @@ TEST_CASE ("The inspector makes nothing while its panel is hidden, shows what is
     CHECK (inspector->getShown() == juce::String ("Clips"));
     CHECK (titled ("3 clips"));
     CHECK (countMade (shown, *inspector) == 0);
+}
+
+namespace
+{
+// Each component of an inspector as it shows: where it is, whether it is visible and on, its title, name and tooltip, and its
+// text, value or switch; in no order.
+juce::String describeShown (phazite::ui::Inspector& inspector)
+{
+    juce::StringArray shown;
+
+    for (auto* each : phazite::test::findAll<juce::Component> (inspector))
+    {
+        juce::String line;
+        line << inspector.getLocalArea (each, each->getLocalBounds()).toString() << (each->isVisible() ? "" : " hidden")
+             << (each->isEnabled() ? "" : " off") << " '" << each->getTitle() << "' '" << each->getName() << "'";
+
+        if (auto* tip = dynamic_cast<juce::SettableTooltipClient*> (each))
+            line << " tip '" << tip->getTooltip() << "'";
+
+        if (auto* label = dynamic_cast<juce::Label*> (each))
+            line << " label '" << label->getText() << "'";
+
+        if (auto* button = dynamic_cast<juce::Button*> (each))
+            line << " button '" << button->getButtonText() << "' " << (button->getToggleState() ? "on" : "off");
+
+        if (auto* slider = dynamic_cast<juce::Slider*> (each))
+            line << " slider " << juce::String (slider->getValue(), 6) << " '" << slider->getTextFromValue (slider->getValue()) << "'";
+
+        if (auto* editor = dynamic_cast<juce::TextEditor*> (each))
+            line << " editor '" << editor->getText() << "'";
+
+        if (auto* box = dynamic_cast<juce::ComboBox*> (each))
+            line << " box " << box->getSelectedId();
+
+        shown.add (line);
+    }
+
+    shown.sort (false);
+    return shown.joinIntoString ("\n");
+}
+
+// Whether two pictures are the same, pixel for pixel.
+bool isSamePicture (const juce::Image& a, const juce::Image& b)
+{
+    if (a.getBounds() != b.getBounds())
+        return false;
+
+    for (int y = 0; y < a.getHeight(); ++y)
+        for (int x = 0; x < a.getWidth(); ++x)
+            if (a.getPixelAt (x, y) != b.getPixelAt (x, y))
+                return false;
+
+    return true;
+}
+
+// What the screen's inspector shows now is what an inspector made now shows of the same: every text, value, switch and place,
+// and the picture.
+void checkShownAsNew (Screen& screen)
+{
+    phazite::ui::Inspector fresh { screen.commands, screen.context };
+    phazite::test::TestWindow freshWindow { fresh, 300, 900 };
+    phazite::test::dispatchPendingMessages();
+    screen.inspector.resized(); // both laid out alike: the fresh one is as its window made it
+    REQUIRE (fresh.getShown() == screen.inspector.getShown());
+    const auto taken = juce::StringArray::fromLines (describeShown (screen.inspector));
+    const auto made = juce::StringArray::fromLines (describeShown (fresh));
+
+    for (const auto& line : taken)
+        if (! made.contains (line))
+            FAIL_CHECK ("only the page that took it: " << line);
+
+    for (const auto& line : made)
+        if (! taken.contains (line))
+            FAIL_CHECK ("only the page made: " << line);
+
+    CHECK (taken.size() == made.size());
+    CHECK (
+        isSamePicture (screen.window.paintEverything (juce::SoftwareImageType()), freshWindow.paintEverything (juce::SoftwareImageType())));
+}
+} // namespace
+
+TEST_CASE ("The inspector keeps a return's send fader while other returns come and go, the row named as the return is now")
+{
+    Screen screen;
+    const auto reverb = phazite::addReturnTrack (*screen.song, "Reverb", nullptr);
+    REQUIRE (reverb.isValid());
+    screen.context.getSongSelection().selectOnly (screen.track (0));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.inspector.getShown() == juce::String ("Track"));
+
+    const juce::Component::SafePointer<juce::Component> reverbFader (
+        phazite::test::findComponentWithTitle (screen.inspector, "Send to Reverb"));
+    REQUIRE (reverbFader != nullptr);
+    CHECK (screen.shows ("To Reverb"));
+
+    // A return more: a row for it, and Reverb's fader the same one.
+    REQUIRE (phazite::addReturnTrack (*screen.song, "Delay", nullptr).isValid());
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::test::findComponentWithTitle (screen.inspector, "Send to Delay") != nullptr);
+    CHECK (phazite::test::findComponentWithTitle (screen.inspector, "Send to Reverb") == reverbFader.getComponent());
+    phazite::test::checkChildrenApart (screen.inspector);
+
+    // The return renamed: its row's name follows (it kept the old one while the returns stayed), the fader the same.
+    phazite::setTrackName (*screen.song, reverb, "Hall");
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.shows ("To Hall"));
+    CHECK_FALSE (screen.shows ("To Reverb"));
+    CHECK (reverbFader != nullptr);
+    checkShownAsNew (screen);
+
+    // "+ Send" says what it does in the strip's words.
+    const auto buttons = phazite::test::findAll<juce::TextButton> (screen.inspector);
+    const auto addSend =
+        std::find_if (buttons.begin(), buttons.end(), [] (juce::TextButton* button) { return button->getButtonText() == "+ Send"; });
+    REQUIRE (addSend != buttons.end());
+    CHECK ((*addSend)->getTooltip() == phazite::ui::strip::describeNewSend());
+}
+
+TEST_CASE ("The inspector's track and section pages take another track or section, showing it as a page made for it does")
+{
+    Screen screen;
+    auto& selection = screen.context.getSongSelection();
+    const auto reverb = phazite::addReturnTrack (*screen.song, "Reverb", nullptr);
+    REQUIRE (reverb.isValid());
+
+    // Tracks unlike each other: a name, a colour and a volume of its own, a send to the return, and a bus folder, which sends
+    // nothing.
+    phazite::renameTrack (screen.context, screen.track (0), "Bass");
+    phazite::setTrackColours (screen.context, { screen.track (0) }, juce::Colours::orange);
+    phazite::getVolume (screen.context, screen.track (0)).setValue (0.3f);
+    phazite::getSendLevelTo (screen.context, screen.track (0), reverb).setValue (0.5f);
+    const auto bass = screen.track (0), keys = screen.track (1);
+    const auto folder = phazite::groupIntoFolder (*screen.song, { keys }, nullptr);
+    REQUIRE (folder.isValid());
+    phazite::setMixedAsBus (screen.context, folder, true);
+    phazite::test::dispatchPendingMessages();
+
+    selection.selectOnly (bass);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.inspector.getShown() == juce::String ("Track"));
+
+    for (const auto track : { keys, folder, reverb, bass })
+    {
+        CAPTURE (phazite::getTrackRow (screen.context, track)->name);
+        const auto before = holdEverything (screen.inspector);
+        const juce::Component::SafePointer<juce::Component> name (phazite::test::findComponentWithTitle (screen.inspector, "Name"));
+        selection.selectOnly (track);
+        phazite::test::dispatchPendingMessages();
+        CHECK (name != nullptr); // the same page: only the rows of the sends made, where the track has some
+        CHECK (countMade (before, screen.inspector) <= 7);
+        checkShownAsNew (screen);
+    }
+
+    // A channel with nowhere to send after one that sends: none of the rows of the sends before stays, its controls gone with
+    // them; a layout after (a panel resized) touches none of them. From the track to the lone return, and from a return that
+    // feeds another to that one, which can't send back.
+    const auto takeAndResize = [&] (phazite::TrackID track)
+    {
+        CAPTURE (phazite::getTrackRow (screen.context, track)->name);
+        selection.selectOnly (track);
+        phazite::test::dispatchPendingMessages();
+        screen.inspector.setBounds (0, 0, 300, 600);
+        screen.inspector.setBounds (0, 0, 300, 900);
+        CHECK_FALSE (screen.shows ("To Reverb"));
+        CHECK_FALSE (screen.shows ("To Delay"));
+        checkShownAsNew (screen);
+    };
+
+    REQUIRE (screen.shows ("To Reverb"));
+    takeAndResize (reverb);
+    const auto delay = phazite::addReturnTrack (*screen.song, "Delay", nullptr);
+    REQUIRE (delay.isValid());
+    phazite::getSendLevelTo (screen.context, reverb, delay).setValue (0.5f);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.shows ("To Delay"));
+    takeAndResize (delay);
+
+    // Sections.
+    const auto first = phazite::addSectionAt (screen.context, BeatPosition::fromBeats (0.0));
+    const auto second = phazite::addSectionAt (screen.context, BeatPosition::fromBeats (16.0));
+    REQUIRE (first.isValid());
+    REQUIRE (second.isValid());
+    phazite::renameSection (screen.context, second, "Chorus");
+    selection.selectOnly (first);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.inspector.getShown() == juce::String ("Section"));
+    const auto before = holdEverything (screen.inspector);
+    selection.selectOnly (second);
+    phazite::test::dispatchPendingMessages();
+    CHECK (countMade (before, screen.inspector) == 0);
+    CHECK (screen.shows ("Chorus"));
+    checkShownAsNew (screen);
+}
+
+TEST_CASE ("Another track or section taken by the inspector's page shows from its top, as a page made for it does")
+{
+    Screen screen;
+    auto& selection = screen.context.getSongSelection();
+    screen.inspector.setBounds (0, 0, 300, 200); // short enough to scroll
+    juce::Viewport* view = nullptr;
+
+    for (auto* each : phazite::test::findAll<juce::Viewport> (screen.inspector))
+        if (each->getParentComponent() == &screen.inspector)
+            view = each;
+
+    REQUIRE (view != nullptr);
+    const auto first = phazite::addSectionAt (screen.context, BeatPosition::fromBeats (0.0));
+    const auto second = phazite::addSectionAt (screen.context, BeatPosition::fromBeats (16.0));
+
+    // Scrolled down on one, then the other selected.
+    const auto scrollThenSelect = [&] (auto from, auto to)
+    {
+        selection.selectOnly (from);
+        phazite::test::dispatchPendingMessages();
+        view->setViewPosition (0, 100);
+        REQUIRE (view->getViewPositionY() > 0);
+        selection.selectOnly (to);
+        phazite::test::dispatchPendingMessages();
+        return view->getViewPositionY();
+    };
+
+    CHECK (scrollThenSelect (screen.track (0), screen.track (1)) == 0);
+    CHECK (scrollThenSelect (first, second) == 0);
+}
+
+TEST_CASE ("A drag on the inspector's track page, or a name typed there, ends as another track is selected, as the page is made anew")
+{
+    Screen screen;
+    auto& selection = screen.context.getSongSelection();
+    selection.selectOnly (screen.track (0));
+    phazite::test::dispatchPendingMessages();
+
+    // The volume fader dragged: another track selected meanwhile makes a new page, the drag's change kept as its step.
+    const juce::Component::SafePointer<juce::Component> volume (phazite::test::findComponentWithTitle (screen.inspector, "Volume"));
+    REQUIRE (volume != nullptr);
+    const auto before = phazite::getVolume (screen.context, screen.track (0)).getValue();
+    phazite::test::Mouse mouse (screen.inspector);
+    const auto centre = screen.inspector.getLocalPoint (volume.getComponent(), volume->getLocalBounds().getCentre());
+    mouse.press (centre);
+    mouse.dragTo (centre + juce::Point<int> (40, 0));
+    const auto dragged = phazite::getVolume (screen.context, screen.track (0)).getValue();
+    CHECK (dragged > before);
+    selection.selectOnly (screen.track (1));
+    phazite::test::dispatchPendingMessages();
+    CHECK (volume == nullptr);
+    mouse.release();
+    CHECK (phazite::getVolume (screen.context, screen.track (0)).getValue() == doctest::Approx (dragged));
+    CHECK (phazite::getVolume (screen.context, screen.track (1)).getValue() == doctest::Approx (before));
+    CHECK (phazite::describeUndo (screen.song.get()).contains ("Volume"));
+
+    // A name being typed: the same.
+    auto* name = dynamic_cast<juce::TextEditor*> (phazite::test::findComponentWithTitle (screen.inspector, "Name"));
+    REQUIRE (name != nullptr);
+    mouse.click (screen.inspector.getLocalPoint (name, name->getLocalBounds().getCentre()));
+    REQUIRE (name->hasKeyboardFocus (false));
+    const juce::Component::SafePointer<juce::Component> typedIn (name);
+    selection.selectOnly (screen.track (0));
+    phazite::test::dispatchPendingMessages();
+    CHECK (typedIn == nullptr);
+    CHECK (screen.inspector.getShown() == juce::String ("Track"));
 }
 
 TEST_CASE ("While a field of the inspector's page has the keys, other items of its kind selected make a new page")

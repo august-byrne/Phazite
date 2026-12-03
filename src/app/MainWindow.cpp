@@ -174,9 +174,10 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     restorePlace();
 
     // Menus, tooltips and the pickers open inside this window, on frosted glass, unless the system reduces transparency
-    // (ui/theme/Popups.h).
+    // (ui/theme/Popups.h); and what moves by itself shows where it ends at once where the system shows less motion.
     ui::setPopupsInside (*this);
     lookAndFeel.setTransparencyReduced (ui::isTransparencyReducedBySystem());
+    lookAndFeel.setMotionReduced (ui::isMotionReducedBySystem());
 
     if (const auto theme = services.settings.get (Settings::theme); theme == systemThemeName)
         followSystemTheme();

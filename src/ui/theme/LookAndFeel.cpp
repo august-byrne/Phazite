@@ -862,6 +862,12 @@ const Palette& getPalette (const juce::Component& component)
     return fallback;
 }
 
+bool isMotionReduced (const juce::Component& component)
+{
+    const auto* lookAndFeel = dynamic_cast<const LookAndFeel*> (&component.getLookAndFeel());
+    return lookAndFeel != nullptr && lookAndFeel->isMotionReduced();
+}
+
 //==============================================================================
 namespace
 {

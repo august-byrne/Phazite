@@ -250,6 +250,21 @@ TEST_CASE ("Popups are frosted at VS Code's tint, but solid in the high contrast
     CHECK (lookAndFeel.findColour (juce::PopupMenu::backgroundColourId).isOpaque());
 }
 
+TEST_CASE ("Less motion is a switch of the look, which a component using it reads, off unless the system asks for it")
+{
+    LookAndFeel lookAndFeel;
+    juce::Component component;
+    CHECK_FALSE (lookAndFeel.isMotionReduced());
+    CHECK_FALSE (isMotionReduced (component)); // JUCE's own look: never
+    component.setLookAndFeel (&lookAndFeel);
+    CHECK_FALSE (isMotionReduced (component));
+    lookAndFeel.setMotionReduced (true);
+    CHECK (isMotionReduced (component));
+    CHECK (lookAndFeel.isFrosted()); // the transparency's switch is another
+    component.setLookAndFeel (nullptr);
+    MESSAGE ("this system shows less motion: " << juce::String (isMotionReducedBySystem() ? "yes" : "no"));
+}
+
 TEST_CASE ("A menu's background: its colour as a tint over the glass inside a window, solid on the desktop")
 {
     LookAndFeel lookAndFeel;

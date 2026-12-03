@@ -1671,3 +1671,26 @@ TEST_CASE ("While the display's frames come, the piano roll's wheel scrolls its 
     CHECK (roll.getView().start == target);
     CHECK (roll.getTimelineParts().getShift() == 0.0f);
 }
+
+TEST_CASE ("Where the system shows less motion, the piano roll's view arrives where the wheel scrolls it at the next frame, without "
+           "gliding")
+{
+    PianoRollScreen screen;
+    screen.select (screen.addClip (0, 0.0, 4.0));
+    auto& roll = screen.pianoRoll;
+    phazite::ui::LookAndFeel lookAndFeel;
+    lookAndFeel.setMotionReduced (true);
+    roll.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&roll] { roll.setLookAndFeel (nullptr); } };
+    roll.setScrollingAtFrames (true);
+    const auto start = roll.getView().start;
+    phazite::test::Mouse mouse (roll);
+    mouse.wheel (roll.getLocalBounds().getCentre(), -0.1f, juce::ModifierKeys::shiftModifier);
+    CHECK (roll.getView().start == start);
+    const auto target = roll.getScrollTarget();
+    REQUIRE (target > start);
+
+    roll.showFrame (100.0);
+    CHECK (roll.getView().start == target);
+    CHECK (juce::exactlyEqual (roll.getTimelineParts().getShift(), 0.0f));
+}

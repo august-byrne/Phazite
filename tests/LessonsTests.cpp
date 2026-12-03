@@ -14,6 +14,8 @@
 #include "ui/input/CommandBridge.h"
 #include "ui/shell/LessonCard.h"
 #include "ui/shell/Lessons.h"
+#include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 
 namespace
 {
@@ -210,4 +212,32 @@ TEST_CASE ("The lesson card shows the step and rings its control, and its button
     CHECK_FALSE (screen.shell.getLessons().isRunning());
     CHECK_FALSE (card.isVisible());
     CHECK_FALSE (card.getRing().isVisible());
+}
+
+TEST_CASE ("The lesson's ring pulses as its step starts, but where the system shows less motion stands still from the start")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    for (const auto reduced : { false, true })
+    {
+        CAPTURE (reduced);
+        lookAndFeel.setMotionReduced (reduced);
+        phazite::test::AppScreen screen;
+        screen.session.openAtStartup();
+        phazite::test::dispatchPendingMessages();
+        const auto started = juce::Time::getMillisecondCounterHiRes();
+        REQUIRE (screen.registry.invoke ("help.lesson.effects"));
+        phazite::test::dispatchPendingMessages();
+        const auto& ring = screen.shell.getLessonCard().getRing();
+        REQUIRE (ring.getTarget().has_value());
+
+        // Still from the start; or, while less than a pulse's time has passed since the step started (a machine slow enough to
+        // take longer proves nothing either way), on its way.
+        if (reduced)
+            CHECK (ring.getPulse() == doctest::Approx (1.0f));
+        else if ((juce::Time::getMillisecondCounterHiRes() - started) / 1000.0 < phazite::ui::LessonTint::pulseSeconds)
+            CHECK (ring.getPulse() < 1.0f);
+    }
 }

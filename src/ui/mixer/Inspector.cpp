@@ -467,8 +467,9 @@ struct Inspector::Page : public juce::Component
     virtual void refresh() {}      // the song changed: what it shows, as it is now
     virtual void updateValues() {} // the inspector's ticks: the faders' and switches' values
 
-    // Shows what the selection points to now in place of what it showed, if it is of its kind (other notes, clips, or points
-    // of the same parameter): true if it does.
+    // Shows what the selection points to now in place of what it showed, if it is of its kind (another track or section, other
+    // notes or clips, or points of the same parameter), exactly as a page made for it would: true if it does. (The song's page
+    // never has another to take.)
     virtual bool take (const Inspector::Target&) { return false; }
 
     // "Note" or "Notes", "Clip" or "Clips", as it shows one or several.
@@ -592,12 +593,9 @@ namespace
             showAsDecibels (volume);
             volume.setTooltip ("The track's volume. Click it and type a level, or double-click for 0 dB; drag with Shift held for fine "
                                "steps");
-            volumeAttachment.setParameter (getVolume (context, track));
             showAsPan (pan);
             pan.setTooltip ("Where the track sits between the left and right speakers. Click it and type a position (30L), or "
                             "double-click to center it");
-            panAttachment.setParameter (getPan (context, track));
-            muteSolo.setTrack (track);
 
             instrumentButton.onClick = [this] { instrumentClicked(); };
             effectsButton.setTooltip ("Shows the track's effects in the Effects tab, under the playlist, the first one selected");
@@ -610,8 +608,7 @@ namespace
                 }
             };
 
-            addSendButton.setTooltip ("Sends some of this track to a return track, which holds an effect that several tracks "
-                                      "share, such as a reverb");
+            addSendButton.setTooltip (describeNewSend());
             addSendButton.onClick = [this] { showNewSendMenu (context, track, addSendButton); }; // the returns there are have rows
 
             for (const auto mode : { AutomationMode::read, AutomationMode::touch, AutomationMode::latch, AutomationMode::write })
@@ -647,6 +644,25 @@ namespace
             addRow ("Automation", &modeBox);
             addRow ("Lanes", &lanesButton);
             sendsHeadingIndex = (int) rows.size();
+            showTrack();
+        }
+
+        // Another track: its controls pointed at it, and all it shows read again, as a page made for it shows it.
+        bool take (const Inspector::Target& selected) override
+        {
+            if (selected.kind != Inspector::Target::Kind::track)
+                return false;
+
+            track = selected.track;
+            showTrack();
+            return true;
+        }
+
+        void showTrack()
+        {
+            volumeAttachment.setParameter (getVolume (context, track));
+            panAttachment.setParameter (getPan (context, track));
+            muteSolo.setTrack (track);
             refresh();
         }
 
@@ -710,37 +726,37 @@ namespace
             // A row for every return the track can send to (tracks and returns send; folders don't).
             const auto canSend = channel->kind == ChannelKind::track || channel->kind == ChannelKind::returnTrack;
             const auto targets = canSend ? getSendTargets (context, track) : std::vector<SendTarget>();
-            std::vector<TrackID> returns;
+            const auto changed = sendRows.show (context, track, targets, *this);
+            const auto& controls = sendRows.getControls();
 
-            for (const auto& target : targets)
-                returns.push_back (target.returnTrack);
-
-            if (returns == shownReturns && rows.size() > (size_t) sendsHeadingIndex)
+            // The same controls: each row's name as its return's is now.
+            if (! changed && (rows.size() > (size_t) sendsHeadingIndex) == canSend)
             {
-                for (size_t i = 0; i < targets.size(); ++i)
-                    sendRows[(int) i]->show (targets[i]);
+                for (size_t i = 0; i < controls.size(); ++i)
+                    rows[(size_t) sendsHeadingIndex + 1 + i].name->setText ("To " + targets[i].name, juce::dontSendNotification);
 
                 return;
             }
 
             // The rows after the heading: a row for each return, then the button that makes a new one.
             rows.resize ((size_t) sendsHeadingIndex);
-            sendRows.clear();
-            shownReturns = returns;
 
             if (canSend)
             {
                 addRow ("Sends", nullptr);
 
-                for (const auto& target : targets)
-                    addRow ("To " + target.name, sendRows.add (new SendControl (context, track, target, SendControl::Style::row)));
+                for (size_t i = 0; i < controls.size(); ++i)
+                    addRow ("To " + targets[i].name, controls[i]);
 
                 addRow ({}, &addSendButton);
             }
             else
             {
-                addSendButton.setVisible (false);
+                removeChildComponent (&addSendButton);
             }
+
+            // Laid out now, whether the page's size changes or not (a panel taller than the rows keeps it).
+            resized();
 
             if (auto* inspector = findParentComponentOfClass<Inspector>())
                 inspector->resized();
@@ -751,9 +767,7 @@ namespace
             volumeAttachment.update();
             panAttachment.update();
             muteSolo.update();
-
-            for (auto* send : sendRows)
-                send->update();
+            sendRows.update();
         }
 
         void instrumentClicked()
@@ -766,7 +780,7 @@ namespace
 
         CommandBridge& commands;
         ProjectContext& context;
-        const TrackID track;
+        TrackID track;
         std::optional<Channel> channel;
         juce::TextEditor nameEditor;
         ColourButton colourButton;
@@ -778,8 +792,7 @@ namespace
         SwitchRow muteSolo;
         juce::TextButton instrumentButton, effectsButton, lanesButton, addSendButton { "+ Send" };
         juce::ComboBox modeBox;
-        juce::OwnedArray<SendControl> sendRows;
-        std::vector<TrackID> shownReturns; // the returns the send rows are for
+        SendControls sendRows { SendControl::Style::row }; // one for each return the track can send to
         int sendsHeadingIndex = 0;
     };
 
@@ -1357,6 +1370,16 @@ namespace
             refresh();
         }
 
+        bool take (const Inspector::Target& selected) override
+        {
+            if (selected.kind != Inspector::Target::Kind::section)
+                return false;
+
+            section = selected.section;
+            refresh();
+            return true;
+        }
+
         void refresh() override
         {
             const auto shown = getSongSection (context, section);
@@ -1381,7 +1404,7 @@ namespace
         }
 
         ProjectContext& context;
-        const SectionID section;
+        SectionID section;
         juce::TextEditor nameEditor;
         ColourButton colourButton;
         juce::Label startLabel, lengthLabel, energyLabel, tipLabel;
@@ -1537,11 +1560,16 @@ void Inspector::showTarget()
         return;
     }
 
-    // A page of the same kind takes what is selected now (a rubber band's notes, clips or points, more at each turn of the
-    // drag), rather than being made anew; but not while one of its controls is in the middle of an edit (a name typed, a
-    // field dragged), which would go on to act on the items selected now.
+    // A page of the same kind takes what is selected now (another track, a rubber band's notes, clips or points, more at each
+    // turn of the drag), rather than being made anew; but not while one of its controls is in the middle of an edit (a name
+    // typed, a field dragged), which would go on to act on the items selected now.
     if (page != nullptr && ! page->hasKeyboardFocus (true) && ! page->isMouseButtonDown (true) && page->take (target))
     {
+        // Another track or section at its top, as a page made for it shows it; clips, notes or points that a rubber band
+        // selects more of at each turn of its drag stay where they were scrolled.
+        if (target.kind == Target::Kind::track || target.kind == Target::Kind::section)
+            view.setViewPosition (0, 0);
+
         shown = target;
         resized();
         return;

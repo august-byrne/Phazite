@@ -54,7 +54,7 @@ arranged, and the look they share.
 | One on/off switch everywhere | Built | |
 | Overlay scroll bars that fade | Built | |
 | Logo and startup sound | Built | |
-| The system's reduced-motion setting | Planned | No roadmap step; nothing reads it |
+| The system's reduced-motion setting | Built | Windows' "Animation effects": Phazite's glides, fades and the lesson's ring show their end at once (JUCE's drag-and-drop picture still glides); not read on Linux yet |
 | Design tokens in a file a designer edits, and a gallery app | Planned | Roadmap phase A4 |
 
 ## Title bar
@@ -395,7 +395,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - **Startup sound:** a short synthesized blip with echoes, about a second and a half, made as it plays (no sound files
   ship). It plays once the project has opened, at the browser's preview volume, and only through an audio output that
   opened. **Startup Sound** in the settings menu and the command search turns it off; it is on at first.
-- **Motion:** none in places that redraw constantly.
+- **Motion:** none in places that redraw constantly. Where the system shows less motion, what moves by itself (a scroll
+  by hand's glide, the overlay scroll bars' fade, a lesson's ring) shows where it ends at once; what follows the song
+  moves as it does. JUCE's own 120 ms glide or fade of a drag-and-drop's picture as the drag ends stays: JUCE has no
+  switch for it ([accessibility.md](accessibility.md)).
 
 ## Decisions
 
@@ -418,7 +421,7 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - Phazite's own title bar on Linux, and the bar beside macOS's window buttons: Planned.
 - Tap tempo and tempo detection from audio: Planned, after version 1.
 - Layouts saved by the user: Planned.
-- Reading the system's reduced-motion setting: Planned.
+- Reading the system's reduced-motion setting on Linux: Planned.
 - Design tokens in a file in the Design Tokens Community Group's format, generated into C++, and a gallery app that
   shows every control in every theme: Planned, roadmap phase A4.
 - A declarative layout tool for dialogs: Declined unless dialogs become a bottleneck.

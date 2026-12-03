@@ -752,6 +752,115 @@ TEST_CASE ("A knob's readout opens the field over it, a pitch drags in whole sem
     phazite::test::dispatchPendingMessages();
 }
 
+TEST_CASE ("Shift pressed or let go in the middle of a drag changes its speed from where the value is, without a jump, on every control; "
+           "a drag far past an end moves the value back at once")
+{
+    // The way a drag has gone: each step of the pointer at the speed of the moment it is made.
+    const auto at = [] (juce::Point<float> point, float x, float y)
+    { return point.x == doctest::Approx (x) && point.y == doctest::Approx (y); };
+    phazite::ui::FineDrag drag;
+    drag.start ({ 10.0f, 100.0f });
+    CHECK (at (drag.follow ({ 10.0f, 90.0f }, false), 10.0f, 90.0f));
+    CHECK (at (drag.follow ({ 10.0f, 90.0f }, true), 10.0f, 90.0f)); // Shift down, the pointer still: where it was
+    CHECK (at (drag.follow ({ 20.0f, 80.0f }, true), 12.0f, 88.0f)); // a fifth as far
+    CHECK (at (drag.follow ({ 20.0f, 80.0f }, false), 12.0f, 88.0f));
+    CHECK (at (drag.follow ({ 30.0f, 70.0f }, false), 22.0f, 78.0f)); // all the way again
+
+    // Each control dragged up 20 pixels, then with Shift 1 and 20 more, then without it 1 and 20 more: the value just after the
+    // key as just before it (give or take the pixel moved, and a number field's step), then a fifth as fast, then as fast again.
+    juce::Component holder;
+    phazite::ui::Knob knob ("Knob", 0.2);
+    phazite::ui::Fader fader (phazite::ui::Fader::Direction::vertical, "Fader", 0.2);
+    phazite::ui::NumberField field ("Field", 0.0, 100.0, 1.0, 20.0);
+    phazite::ui::Knob ringed ("Ringed", 0.5);
+    knob.setRange (0.0, 1.0);
+    knob.setValue (0.2, juce::dontSendNotification);
+    fader.setRange (0.0, 1.0);
+    fader.setValue (0.2, juce::dontSendNotification);
+    ringed.setRange (0.0, 1.0);
+    ringed.setValue (0.5, juce::dontSendNotification);
+
+    for (auto* control : std::initializer_list<juce::Component*> { &knob, &fader, &field, &ringed })
+        holder.addAndMakeVisible (control);
+
+    knob.setBounds (20, 200, 48, 48);
+    fader.setBounds (100, 100, 30, 240);
+    field.setBounds (160, 200, 60, 24);
+    ringed.setBounds (240, 200, 48, 48);
+    phazite::test::TestWindow window (holder, 320, 400);
+
+    // The ring's drag changes its modulation's amount: what it was told last.
+    auto ringChange = 0.0f;
+    ringed.setModulation (phazite::ModulationRange { .low = 0.4f, .high = 0.6f, .now = 0.5f, .isOn = true });
+    ringed.onModulationDragStart = [] { return true; };
+    ringed.onModulationDrag = [&ringChange] (float change)
+    {
+        ringChange = juce::jlimit (-1.0f, 1.0f, change); // an amount from 0, kept from -1 to 1
+        return ringChange;
+    };
+
+    const auto check =
+        [&holder] (juce::Component& control, juce::Point<int> press, std::function<double()> read, double perPixel, double tolerance)
+    {
+        CAPTURE (control.getTitle());
+        phazite::test::Mouse mouse (holder);
+        const auto from = holder.getLocalPoint (&control, press);
+        const auto dragTo = [&] (int up)
+        {
+            mouse.dragTo (from - juce::Point<int> (0, up));
+            return read();
+        };
+
+        const auto start = read();
+        mouse.press (from);
+        const auto full = dragTo (20);
+        CHECK (std::abs ((full - start) - 20.0 * perPixel) <= tolerance + 1.0e-9);
+        mouse.holdKeys (juce::ModifierKeys::shiftModifier);
+        const auto afterShift = dragTo (21);
+        CHECK (std::abs (afterShift - full) <= 0.2 * perPixel + tolerance);
+        const auto fine = dragTo (41);
+        CHECK (std::abs ((fine - afterShift) - 4.0 * perPixel) <= tolerance + 1.0e-9);
+        mouse.holdKeys ({});
+        const auto afterLetGo = dragTo (42);
+        CHECK (std::abs (afterLetGo - fine) <= perPixel + tolerance);
+        const auto again = dragTo (62);
+        CHECK (std::abs ((again - afterLetGo) - 20.0 * perPixel) <= tolerance + 1.0e-9);
+        mouse.release();
+        mouse.pause();
+    };
+
+    const auto perPixel = [] (const juce::Slider& slider)
+    { return (slider.getMaximum() - slider.getMinimum()) / slider.getMouseDragSensitivity(); };
+    check (knob, knob.getLocalBounds().getCentre(), [&knob] { return knob.getValue(); }, perPixel (knob), 1.0e-6);
+    check (fader, fader.getLocalBounds().getCentre(), [&fader] { return fader.getValue(); }, perPixel (fader), 1.0e-6);
+    check (field, field.getLocalBounds().getCentre(), [&field] { return field.getValue(); }, perPixel (field), field.getStep());
+    check (ringed, { ringed.getWidth() / 2, 3 }, [&ringChange] { return (double) ringChange; }, 1.0 / 200.0, 1.0e-6);
+    CHECK (juce::exactlyEqual (ringed.getValue(), 0.5)); // the ring's drag left the value
+
+    // Dragged far past the end of its range (the pointer hidden, nothing stops it) and turned back a little: the value moves
+    // at once, from that end, on a knob, a number field and the ring.
+    const auto pastTheEnd =
+        [&holder] (juce::Component& control, juce::Point<int> press, std::function<double()> read, double end, double perPixel)
+    {
+        CAPTURE (control.getTitle());
+        phazite::test::Mouse mouse (holder);
+        const auto from = holder.getLocalPoint (&control, press);
+        mouse.press (from);
+        mouse.dragTo (from - juce::Point<int> (0, 600));
+        CHECK (std::abs (read() - end) <= 1.0e-6);
+        mouse.dragTo (from - juce::Point<int> (0, 590));
+        CHECK (std::abs (read() - (end - 10.0 * perPixel)) <= 1.0e-6);
+        mouse.release();
+        mouse.pause();
+    };
+
+    knob.setValue (0.9, juce::dontSendNotification);
+    field.setValue (90.0, juce::dontSendNotification);
+    pastTheEnd (knob, knob.getLocalBounds().getCentre(), [&knob] { return knob.getValue(); }, 1.0, perPixel (knob));
+    pastTheEnd (field, field.getLocalBounds().getCentre(), [&field] { return field.getValue(); }, 100.0, perPixel (field));
+    pastTheEnd (ringed, { ringed.getWidth() / 2, 3 }, [&ringChange] { return (double) ringChange; }, 1.0, 1.0 / 200.0);
+}
+
 TEST_CASE ("A volume fader's scale marks the decibels where the fader puts them, 0 dB in the text colour")
 {
     // The owner, 2026-11-07: the mixer's faders had no scale, which consoles print and Pro Tools draws beside its faders.
@@ -862,6 +971,44 @@ TEST_CASE ("An overlay scroll bar shows while the pointer is over its editor, an
     CHECK_FALSE (editor.fade.isShown());
     CHECK (editor.getComponentAt (editor.bar.getBounds().getCentre()) == &editor.bar);
     CHECK (rests());
+}
+
+TEST_CASE ("Where the system shows less motion, an overlay scroll bar shows and goes at once, without fading")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    lookAndFeel.setMotionReduced (true);
+
+    struct Editor : public juce::Component
+    {
+        Editor()
+        {
+            bar.setRangeLimits (0.0, 100.0);
+            bar.setCurrentRange (0.0, 10.0);
+            addAndMakeVisible (bar);
+        }
+
+        void resized() override { bar.setBounds (getLocalBounds().removeFromRight (phazite::ui::ScrollTint::overlayWidth)); }
+
+        juce::ScrollBar bar { true };
+        phazite::ui::ScrollBarFade fade { bar, *this };
+    } editor;
+
+    editor.setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&editor] { editor.setLookAndFeel (nullptr); } };
+    phazite::test::TestWindow window (editor, 200, 200);
+    phazite::test::Mouse (editor).moveTo ({ -100, -100 });
+    CHECK (juce::exactlyEqual (editor.bar.getAlpha(), 0.0f));
+
+    // The pointer over its editor: shown at once.
+    phazite::test::Mouse mouse (editor);
+    mouse.moveTo ({ 50, 50 });
+    CHECK (juce::exactlyEqual (editor.bar.getAlpha(), 1.0f));
+
+    // Gone from the editor: still shown a moment, then gone at once, never between.
+    mouse.moveTo ({ -20, -20 });
+    CHECK (phazite::test::dispatchMessagesUntil ([&editor] { return editor.bar.getAlpha() < 1.0f; }));
+    CHECK (juce::exactlyEqual (editor.bar.getAlpha(), 0.0f));
+    CHECK_FALSE (editor.fade.isShown());
 }
 
 TEST_CASE ("A frequency's knob turns along its logarithmic travel: a cutoff at 632 Hz sits halfway round")

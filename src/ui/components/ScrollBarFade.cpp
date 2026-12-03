@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ScrollBarFade.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
 
@@ -22,6 +23,13 @@ ScrollBarFade::~ScrollBarFade()
 void ScrollBarFade::show()
 {
     lastWanted = juce::Time::getMillisecondCounterHiRes();
+
+    // Where the system shows less motion: in at once.
+    if (isMotionReduced (bar))
+    {
+        timerCallback();
+        return;
+    }
 
     // In, a frame at a time; or, shown already, looked at now and then for when to fade out. A timer already running at that
     // rate runs on: started again, it would put its next step off, and the pointer moves more often than a frame, so the bar
@@ -49,10 +57,10 @@ void ScrollBarFade::timerCallback()
 
     target = now - lastWanted < ScrollTint::fadeHoldMs ? 1.0f : 0.0f;
 
-    // A frame's step towards it: in quickly, out more slowly.
+    // A frame's step towards it: in quickly, out more slowly; all the way where the system shows less motion.
     const auto alpha = bar.getAlpha();
     const auto fadeMs = target > alpha ? ScrollTint::fadeInMs : ScrollTint::fadeOutMs;
-    const auto step = 1.0f / std::max (1.0f, (float) (fadeMs * ScrollTint::fadeFramesPerSecond / 1000.0));
+    const auto step = isMotionReduced (bar) ? 1.0f : 1.0f / std::max (1.0f, (float) (fadeMs * ScrollTint::fadeFramesPerSecond / 1000.0));
     const auto next = target > alpha ? std::min (target, alpha + step) : std::max (target, alpha - step);
 
     if (! juce::exactlyEqual (next, alpha))

@@ -12,10 +12,10 @@ File names ending in `.*` stand for a header and its `.cpp`.
 
 | File | What it holds |
 |---|---|
-| `LookAndFeel.*` | `ui::LookAndFeel`, and `ui::setThemeColour()` and `ui::refreshTheme()`, which set the palette's colours again on a theme switch; `ui::paintTab()`, the one painter of a tab's pill (a tab bar's, an editor's choices' and its pages', each with its `TabLook`). |
+| `LookAndFeel.*` | `ui::LookAndFeel`, with its switches for less transparency and less motion (`ui::isMotionReduced (component)`), and `ui::setThemeColour()` and `ui::refreshTheme()`, which set the palette's colours again on a theme switch; `ui::paintTab()`, the one painter of a tab's pill (a tab bar's, an editor's choices' and its pages', each with its `TabLook`). |
 | `DesignTokens.h` | The design tokens: colours, text sizes, spacing. Read with `ui::getPalette (component)`. |
 | `Icons.*` | The icons (`ui::Icon`, shown with `ui::IconButton` or drawn with `ui::drawIconWithin()`: by their design frames, their lines one weight at every size) and Phazite's logo, its own drawing in its own colours (`createLogo()`). The icons are Lucide's (ISC; `resources/icons/lucide/LICENSE`). |
-| `Popups.*` | What pops up over the window: menus, tooltips and the pickers. Inside the main window they show on frosted glass, blurred by Phazite itself; elsewhere they are solid. `getContextMenuOptions()` places a right-click's menu where the pointer that pressed pressed, the mouse, a pen or a finger (a button's menu hangs from its button). |
+| `Popups.*` | What pops up over the window: menus, tooltips and the pickers. Inside the main window they show on frosted glass, blurred by Phazite itself; elsewhere they are solid. It reads the system's settings for transparency and motion (`isTransparencyReducedBySystem()`, `isMotionReducedBySystem()`). `getContextMenuOptions()` places a right-click's menu where the pointer that pressed pressed, the mouse, a pen or a finger (a button's menu hangs from its button). |
 
 The dark and light themes are VS Code's 2026 Dark and Light, and the sizes those of its Modern UI, under its MIT notice;
 [docs/vscode-look.md](../../docs/vscode-look.md) says where each comes from.
@@ -26,7 +26,7 @@ The base controls and what the left panel's views share.
 
 | File | What it holds |
 |---|---|
-| `Controls.h` | The base controls: `ui::Knob`, with the ring of its modulation; `ui::Fader`, with the scale of its decibels beside it in the mixer's strips; `ui::FaderScale`; `ui::LevelMeter`, on that scale beside a fader. Knobs and faders are `ui::ValueSlider`s, which take a value typed in a field over them or their readout, and a burst of the wheel as one drag. `ui::ParameterAttachment` links a slider to a `phazite::ParameterHandle`, `ui::ToggleAttachment` a switch and `ui::ChoiceAttachment` a list; `ui::makeParameterMenu()` makes the menu a right-click on any of them shows (Automate, Delete Automation, Modulate), and `ui::ParameterMenuClicks` shows it on a switch's or a choice's right-click. |
+| `Controls.h` | The base controls: `ui::Knob`, with the ring of its modulation; `ui::Fader`, with the scale of its decibels beside it in the mixer's strips; `ui::FaderScale`; `ui::LevelMeter`, on that scale beside a fader. Knobs and faders are `ui::ValueSlider`s, which take a value typed in a field over them or their readout, and a burst of the wheel as one drag; a drag with Shift goes a fifth as far (`ui::FineDrag`, Shift taken at each step), and a knob's or a number field's goes on past the screen's edges with the mouse. `ui::ParameterAttachment` links a slider to a `phazite::ParameterHandle`, `ui::ToggleAttachment` a switch and `ui::ChoiceAttachment` a list; `ui::makeParameterMenu()` makes the menu a right-click on any of them shows (Automate, Delete Automation, Modulate), and `ui::ParameterMenuClicks` shows it on a switch's or a choice's right-click. |
 | `WheelBurst.*` | A burst of the mouse wheel on a control as one gesture, until the wheel rests, a press, a key or the pointer leaving: knobs, faders and the graphs' handles turn through it. |
 | `ModulatorDrag.h` | What a modulator dragged onto a knob carries. |
 | `ValueText.h` | How values read as text, and how typed text reads as values: decibels, pan, a parameter's units. |
@@ -36,7 +36,7 @@ The base controls and what the left panel's views share.
 | `ArmButton.*`, `TrackSwitch.*` | A track's arm switch, and its one switch for mute and solo, in its header and its mixer strip. |
 | `PeakBar.*` | The strip down a track header's right edge that shows how loud the track plays now. |
 | `PowerSwitch.*` | The one on/off switch, a track's look, for whatever switches on and off. |
-| `ScrollBarFade.*` | Shows an overlay scroll bar while the pointer is over what it scrolls, and fades it out after. |
+| `ScrollBarFade.*` | Shows an overlay scroll bar while the pointer is over what it scrolls, and fades it out after (at once, without fading, where the system shows less motion). |
 | `DisplayTicker.*` | The one timer that brings the displays up to date (meters, device editors, and every view's look at values that tell it nothing: the mixer's strips, the inspector, the Devices view, the automation lanes, the bars), each at the rate it asks for and only while it shows, with what tells them whether to repaint (`ui::DrawnNumbers`), what starts a display afresh when it shows again (`Display::shownAgain()`), and a look at a rate of its own beside what a component is (`ui::TickedLook`). |
 | `KeptComponents.h` | The components of what a view shows of a long list, kept by key: only those in view have one (the playlist's track headers, clips and lanes, the mixer's strips; and a channel's devices in its lists, all of them, `ui/mixer/DeviceLists.h`). A pass asks for those wanted, in order; one kept is the same object, a missing one is made while the pass's budget (`MakingBudget`, a part of a frame) lasts and the rest are owed to a later pass. Those no longer wanted go, before the pass asks or after it, but those in use stay (with the keyboard focus or the mouse pressed on them). |
 | `ToolRow.*` | A row of a view's controls laid out from the left, which puts the least needed into its More menu where it is too narrow; each editor's tools show in its area's tab row this way. |
@@ -178,7 +178,7 @@ The mixer, the Devices view and the inspector.
 | `ChannelStrip.*` | A channel's strip. |
 | `DeviceSlots.*` | A strip's device slots. |
 | `DeviceLists.*` | What the lists of a channel's devices share (a strip's slots, the Devices view's column, a container's chains): each device's component kept by its ID (`DeviceItems`, on `KeptComponents`), an effect's name dragged to move it, and where a drop of it lands and the line that shows where. |
-| `StripParts.*` | What strips share, and with the inspector and the Devices view: a channel's kind in words, its send to a return (`SendControl`, a strip's slot or the inspector's row) and the menu that adds one. |
+| `StripParts.*` | What strips share, and with the inspector and the Devices view: a channel's kind in words, its send to a return (`SendControl`, a strip's slot or the inspector's row; `SendControls`, a channel's, kept by their returns) and the menu that adds one, with the words its button says it in (`describeNewSend()`). |
 | `MasterStrip.*` | The master's strip. |
 | `DevicesView.*` | The Devices view, which the Instrument and Effects tabs show as two pages. Down its left, a column of the selected track's instrument (its name, Presets and window button) or of its effects one under another, as FL Studio's mixer stacks its slots, a container one line among them; beside it, the device clicked, as wide as the rest of the dock. |
 | `ModulatorSlots.*` | A track's modulators and macros as chips in the Devices view, whose editors pop out over the window. |

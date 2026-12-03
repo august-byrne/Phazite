@@ -5,8 +5,9 @@
 // text, Back, and Next (or Skip, past a step not done yet), and a button that stops it.
 // It covers nothing but its corner, and everything goes on working while it shows: help beside the task, which the user
 // does, works better than a tutorial that takes over (Nielsen Norman Group), and so does a mark on the real control. The
-// ring pulses a few times as a step starts, then stays still, so that nothing repaints while nothing changes; a few times a
-// second the card looks whether the control moved, and whether the song shows the step done.
+// ring pulses a few times as a step starts (where the system shows less motion, not at all), then stays still, so that nothing
+// repaints while nothing changes; a few times a second the card looks whether the control moved, and whether the song shows
+// the step done.
 #pragma once
 
 #include "Lessons.h"
@@ -33,6 +34,7 @@ public:
         // Where the control is in the ring's parent, or nothing; and how far through its pulse the ring is (0 to 1), then 1.
         void show (std::optional<juce::Rectangle<int>> target, float pulse);
         std::optional<juce::Rectangle<int>> getTarget() const noexcept { return target; }
+        float getPulse() const noexcept { return pulse; }
 
         void paint (juce::Graphics&) override;
 
@@ -73,7 +75,8 @@ private:
     juce::String shownStep;  // the lesson and step shown, whose ring pulses as it first shows
     double pulseStart = 0.0; // when the step started, in milliseconds (juce::Time::getMillisecondCounterHiRes())
 
-    void updateRing(); // where the step's control is now, and the pulse
+    void updateRing();      // where the step's control is now, and the pulse
+    bool isPulsing() const; // the step started less than a pulse ago, unless the system shows less motion
     void timerCallback() override;
 };
 } // namespace phazite::ui

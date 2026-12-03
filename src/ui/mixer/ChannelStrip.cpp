@@ -61,9 +61,7 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
     pan.setTooltip ("Where the track sits between the left and right speakers. Click it and type a position (30L), or double-click "
                     "to center it");
 
-    addSendButton.setTooltip ("Makes a return and sends it a copy of this track: the return's effect, such as a reverb, plays alongside "
-                              "the track, which still goes to its Out. To run several tracks' whole sound through one effect, put "
-                              "them in a bus instead (Out)");
+    addSendButton.setTooltip (describeNewSend());
     addSendButton.onClick = [this] { showSendMenu(); };
 
     slotView.setTitle ("Devices"); // what a screen reader says as the keys go to it, to scroll it
@@ -99,7 +97,6 @@ void ChannelStrip::setTrack (TrackID newTrack)
     muteSolo.setTrack (newTrack);
     arm.setTrack (newTrack);
     meter.setSource (getLevel (context, newTrack));
-    shownReturns.clear();
     sendSlots.clear();
     refresh();
     resized(); // a folder's header has the bus switch
@@ -202,7 +199,7 @@ void ChannelStrip::show (Shown now)
     attachControls();
     instrument.show (shown.instrument);
     effects.show (shown.effects);
-    refreshSends();
+    sendSlots.show (context, track, shown.sends, slotHolder);
     muteSolo.update();
     arm.update();
     layOutSlots();
@@ -257,29 +254,6 @@ void ChannelStrip::attachControls()
                                 "fader only scales their volumes");
 }
 
-void ChannelStrip::refreshSends()
-{
-    const auto& targets = shown.sends;
-    std::vector<TrackID> returns;
-
-    for (const auto& target : targets)
-        returns.push_back (target.returnTrack);
-
-    if (returns == shownReturns)
-    {
-        for (size_t i = 0; i < targets.size(); ++i)
-            sendSlots[(int) i]->show (targets[i]);
-
-        return;
-    }
-
-    sendSlots.clear();
-    shownReturns = returns;
-
-    for (const auto& target : targets)
-        slotHolder.addAndMakeVisible (sendSlots.add (new SendControl (context, track, target, SendControl::Style::slot)));
-}
-
 void ChannelStrip::showSendMenu()
 {
     const auto& channel = shown.channel;
@@ -326,9 +300,7 @@ void ChannelStrip::tick()
     volumeAttachment.update();
     panAttachment.update();
 
-    for (auto* slot : sendSlots)
-        slot->update();
-
+    sendSlots.update();
     cpuBar.setLoad (getCpuLoad (context, track));
 }
 
@@ -477,7 +449,7 @@ void ChannelStrip::layOutSlots()
     {
         place (sendsHeading, headingHeight, 0);
 
-        for (auto* slot : sendSlots)
+        for (auto* slot : sendSlots.getControls())
             place (*slot, sendHeight, Space::xs);
 
         place (addSendButton, buttonHeight, 0);

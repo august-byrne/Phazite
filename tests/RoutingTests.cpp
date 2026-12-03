@@ -261,6 +261,41 @@ TEST_CASE ("A strip has a send knob for every return, and one drag sends the tra
     CHECK (cpu->isVisible());
 }
 
+TEST_CASE ("A strip keeps a return's send knob while other returns come and go, and the knob goes with its return")
+{
+    Mix mix;
+    phazite::CommandRegistry registry;
+    phazite::ui::CommandBridge commands { registry };
+    phazite::ui::ChannelStrip strip { commands, mix.context };
+    phazite::test::TestWindow window { strip, phazite::ui::ChannelStrip::width, 800 };
+    strip.setTrack (mix.keys);
+    phazite::test::dispatchPendingMessages();
+
+    const juce::Component::SafePointer<juce::Component> reverbKnob (phazite::test::findComponentWithTitle (strip, "Send to Reverb"));
+    REQUIRE (reverbKnob != nullptr);
+    const auto knobOf = [&strip] (const juce::String& name) { return phazite::test::findComponentWithTitle (strip, "Send to " + name); };
+
+    // A return more: a knob for it, and Reverb's the same one, under Delay's and above the new one's.
+    const auto chorus = phazite::addReturnTrack (*mix.song, "Chorus", nullptr);
+    REQUIRE (chorus.isValid());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return knobOf ("Chorus") != nullptr; }));
+    CHECK (knobOf ("Reverb") == reverbKnob.getComponent());
+    CHECK (knobOf ("Reverb")->getParentComponent()->getY() < knobOf ("Delay")->getParentComponent()->getY());
+    CHECK (knobOf ("Delay")->getParentComponent()->getY() < knobOf ("Chorus")->getParentComponent()->getY());
+
+    // Delay gone: its knob goes, Reverb's stays.
+    phazite::deleteTracks (*mix.song, { mix.delay }, nullptr);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return knobOf ("Delay") == nullptr; }));
+    CHECK (knobOf ("Reverb") == reverbKnob.getComponent());
+    CHECK (knobOf ("Chorus") != nullptr);
+
+    // Another channel's knobs are its own.
+    strip.setTrack (mix.bass);
+    phazite::test::dispatchPendingMessages();
+    CHECK (reverbKnob == nullptr);
+    CHECK (knobOf ("Reverb") != nullptr);
+}
+
 TEST_CASE ("The sidechain's menu lists None and every other track, greys one that would make a loop with why, and picks one")
 {
     Mix mix;
