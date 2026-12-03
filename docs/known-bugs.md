@@ -29,7 +29,8 @@ waits for the owner's choice of what the user is told, 250 for the owner's choic
 the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was. 259 was
 seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
 find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 261 was seen once in CI's `linux-clang` run on
-the sweep's first batch.
+the sweep's first batch. 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03), and 264 was seen
+once in the whole test run of the sweep's third batch.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -150,6 +151,25 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   open, Save on the second saves that one, though the question named the first. Read from the code, not reproduced. To
   fix: a close that finds another close of the same project under way joins it (one question, both callbacks), in
   `ProjectSession::closeThen()`, which the session's state (`src/app/SessionState.h`) now lets it ask.
+
+- **262. A song's whole copy doesn't read back as the same song: other clips' values.** Found by the model's fuzz
+  given more rounds (2026-12-03): `PHAZITE_FUZZ_ROUND=24` of "The model's fuzzer: random edits..." (seed 20261145), at
+  operation 168, and `PHAZITE_FUZZ_ROUND=8` of the far-out case (seed 20261132), at operation 95; in both the undo
+  walk afterwards doesn't come back to the same song either. What it means: `checkSongState()` (`tests/SongCheck.cpp`)
+  writes the song's state with the writers a save uses (`writeSongTree()`) and reads it with the readers a project
+  uses as it opens (`readSongElements()`), without the loader's pass: the song in memory holds a clip's value that a
+  save and an open don't give back. A user would meet it as a project, a version or a branch switch that comes back
+  different in a clip. Not found which edit or which value. To find it: run the round alone and compare the two
+  states' clips at that operation. The nightly's fuzzer runs the far-out case's rounds 0 to 9, so it fails on round 8
+  until this is fixed.
+
+- **263. A song's whole copy doesn't read back as the same song: other modulation.** Found the same way (2026-12-03),
+  in "The model's fuzzer one area at a time": `PHAZITE_FUZZ_ROUND=17` (seed 20261218), at operation 39, and
+  `PHAZITE_FUZZ_ROUND=43` (seed 20261244), at operations 154 to 174, where `makeSongAsCopied()` also raises JUCE's
+  assertion in `src/model/versions/ApplySong.cpp` (`tracks.writes + valueWrites + ownWrites == 0`): the function Back
+  to Now runs after a version was opened in place, which then writes something outside the history in a release
+  build. As 262, the song holds a value (here a modulation's) that its own writers and readers don't give back. Not
+  found which edit. Neither round is among the nightly's.
 
 ## Versions
 
@@ -442,6 +462,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   touches it. Not found why. The test counts turns of the message loop (`turnMessageLoop (10)`) where it should wait
   for a condition, as the backlog's row on such waits says of this file: with that changed it would say which of the
   two it is, a gate that let the state through or a close that gave up the wait.
+
+- **264. `AudioClipModelTests`: a reversed clip's plan check failed once, beside other tests** (2026-12-03, the whole
+  `ctest` on this PC: "A slip keeps the part a clip plays inside its file...", Reversed: `UndoCheck` said that the
+  plan compiled from what changed had no audio region where a whole compile had one; alone the file passes). Why, as
+  read: a reversed clip plays from a render made in the background, a file that isn't there yet is asked about at
+  every plan, and the check compiles its two plans one after the other, so a render that lands between them is in
+  one and not in the other. Any test that checks plans (`UndoCheck`, `PlanCheck`) with a stretched or a reversed clip
+  whose render is under way can meet it; since the list of renders looks at its folder before it starts one, the
+  render lands later than it did, nearer the check. To fix: the two compiles of one check see one state of the disk
+  (the identities held for the check's length, or the check waits for the renders under way first).
 
 ## The build
 

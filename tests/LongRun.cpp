@@ -4,10 +4,11 @@
 // clips, values set by hand, effects added and removed, Undo and Redo, the loop and the tempo changed, the playhead moved,
 // a save now and then): the busy song of eight tracks of Phazite's instruments (BenchmarkSong.h), then a song of other
 // kinds (audio clips at the engine's rate and at another, a clip stretched along a tempo map that ramps, the tests'
-// plug-in in its helper, a container of two chains). Along the way it checks that nothing allocates or frees on the audio thread (where AudioThreadMonitor.h counts:
-// Windows Debug and Linux builds), that the process's memory doesn't grow past an allowance, that what plays stays finite and
-// within reason, and that the song's IDs stay whole (SongIDs.h); at the end, that the song saved and opened again is the
-// same song. Under linux-asan and linux-tsan the same run is watched by the sanitizers.
+// plug-in in its helper, a container of two chains). Along the way it checks that nothing allocates or frees on the audio
+// thread (where AudioThreadMonitor.h counts: Windows Debug and Linux builds), that the process's memory doesn't grow past an
+// allowance, that what plays stays finite and within reason, and that the song's IDs stay whole (SongIDs.h); at the end,
+// that the song saved and opened again is the same song. Under linux-asan and linux-tsan the same run is watched by the
+// sanitizers.
 //
 // ctest skips it. Run it with
 //   phazite_tests --test-suite=long-run --no-skip

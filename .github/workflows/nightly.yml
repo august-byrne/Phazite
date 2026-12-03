@@ -32,7 +32,7 @@ on:
         description: "Random songs for the text, pieces and apply-song checks"
         default: "1000"
       only:
-        description: "One job alone: long-run, benchmark-gates, windows-asan or clang-tidy (empty: all of them)"
+        description: "One job alone: long-run, fuzz, benchmark-gates, windows-asan or clang-tidy (empty: all of them)"
         default: ""
 
 permissions:
@@ -125,12 +125,72 @@ jobs:
           echo "::add-matcher::.github/problem-matchers/tests.json"
           "${{ matrix.tests }}" --test-suite=long-run --no-skip --duration=true 2>&1 | tee "$RUNNER_TEMP/long-run.log"
 
+      # Each sanitizer report whole, as one annotation (as in CI).
+      - name: Sanitizer reports
+        if: ${{ !cancelled() }}
+        run: |
+          cat "$RUNNER_TEMP"/*.log > "$RUNNER_TEMP/all.txt" || true
+          sh tools/ci-sanitizer-reports.sh "$RUNNER_TEMP/all.txt"
+
+  fuzz:
+    name: Fuzzer, many rounds (linux-asan)
+    if: ${{ !github.event.inputs.only || github.event.inputs.only == 'fuzz' }}
+    runs-on: ubuntu-24.04
+    # The build (from CI's compiler cache, a few minutes; without it about an hour) and the rounds, which take a few hours
+    # under the sanitizer. A job of its own: after the long run in one job, it was cancelled with the job at its limit.
+    timeout-minutes: 300
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DEPEND: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+
+      - name: Restore the compiler cache (CI's)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-linux-asan-nightly-${{ github.run_id }}
+          restore-keys: ccache-linux-asan-
+
+      - name: Compiler cache (ccache 4.14.2)
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/ccache.tar.xz" https://github.com/ccache/ccache/releases/download/v4.14.2/ccache-4.14.2-linux-x86_64-glibc.tar.xz
+          echo "bd1313f5316f594443dcb4113a4191c666ac6450e0cf016ff8cb8b080f46c160  $RUNNER_TEMP/ccache.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/ccache.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc" >> "$GITHUB_PATH"
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc/ccache" --dir "$RUNNER_TEMP/ccache" --zero-stats
+
+      - name: Install JUCE's Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libfreetype-dev \
+              libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+
+      - name: Configure
+        run: cmake --preset linux-asan -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPHAZITE_PRECOMPILED_HEADERS=OFF
+
+      - name: Build the tests
+        run: |
+          echo "::add-matcher::.github/problem-matchers/gcc.json"
+          cmake --build --preset linux-asan --target phazite_tests -- -k 0
+
+      - name: Compiler cache statistics
+        if: ${{ !cancelled() }}
+        run: ccache --show-stats
+
+      # As in CI: the sanitizer runtimes of GCC 13 can't handle the runners' 32 bits of memory-mapping entropy.
+      - name: Allow the sanitizers' memory layout
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
       # The file readers' fuzzer (tests/FuzzTests.cpp), the model's (tests/ModelFuzzTests.cpp: a song of edits for every
       # 2,000 of the rounds), the random songs (tests/RandomSongTests.cpp) and the random merges (tests/VersionsMergeTests.cpp),
       # which every ctest run does with few rounds: here with many, set by PHAZITE_FUZZ_ROUNDS and PHAZITE_RANDOM_SONGS.
       # Under AddressSanitizer only: what they find is memory errors and crashes.
       - name: Fuzzer (many rounds)
-        if: ${{ !cancelled() && matrix.preset == 'linux-asan' }}
         shell: bash
         env:
           PHAZITE_FUZZ_ROUNDS: ${{ github.event.inputs.fuzz_rounds || '20000' }}
@@ -140,7 +200,7 @@ jobs:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
-          "${{ matrix.tests }}" --source-file="*FuzzTests*,*RandomSongTests*,*VersionsMergeTests*" --duration=true 2>&1 | tee "$RUNNER_TEMP/fuzz.log"
+          build/linux-asan/phazite_tests_artefacts/Debug/phazite_tests --source-file="*FuzzTests*,*RandomSongTests*,*VersionsMergeTests*" --duration=true 2>&1 | tee "$RUNNER_TEMP/fuzz.log"
 
       # Each sanitizer report whole, as one annotation (as in CI).
       - name: Sanitizer reports

@@ -62,6 +62,33 @@ Before it every row was checked against the code: finished rows went, and the re
   maker. And every path a file brings is judged by where it leads before any file is made of it: a path that climbs
   out of its folder, its home or its drive, or that names a network share by any spelling, names no file, in a
   project, a preset and a version's record alike (a full path that climbed past its drive reached a share before).
+- **The time line** (2026-12-03): a drag held at the view's edge scrolls once a frame, the thing dragged under the
+  pointer in every frame, however often the mouse reports; an automation lane's drags scroll the view at its edges as
+  the playlist's do, and keep their place through a zoom; clips dragged together to the very end of the time line
+  stop together, as far apart as they were; the points of an LFO's or a macro's curve count as selected like any
+  other's, found by one look-up where every ID of the song was listed; and the overview's and a track header's drags
+  are drags of the editors' one interface (a header's move starts at 4 pixels, as every other drag).
+- **The browser and its library** (2026-12-03): on a first start the sounds of the folders the browser shows have
+  their loop, tempo and key read first, the rest after, and the Loop, Tempo and Key filters say that Phazite is still
+  looking through the sounds until all are read (what was read is kept every two seconds, so a start cut short
+  doesn't read it again); a place listed again, and the places rebuilt, keep the row selected, the folders open and
+  the scroll; the scroll put back after a Swap waits for its rows; a folder opened while a start's walk is still to
+  come to it starts no second walk; and a folder is known to the walk by its volume and what the file system knows it
+  by there, so a linked folder on another drive is no longer taken for a loop, and a loop is found however its links
+  are written.
+- **Files from others read by Phazite's own reader of XML** (2026-12-03): a DAWproject's `project.xml` and
+  `metadata.xml`, and the versions' own records (a branch's, the working copy's, the messages, the files' hashes, a
+  piece's references), with limits of size and depth stated where each is read; a record of the versions that can't
+  be read is kept aside, never written over. Where a version and the song number their items differently, the
+  changes list says so in one line, where it listed every track as removed and added.
+- **Tests that were missing, and the model's edits without an allocation each** (2026-12-03): the model's fuzz takes
+  the fuzzer's rounds (a song of edits for every 2,000; one round alone by its number), which found two bugs older
+  than it (known bugs 262 and 263); the long run plays a second song, of audio clips at two rates, a stretched loop
+  along a tempo ramp, a plug-in in its helper and a container of two chains; a golden song plays the drum pads'
+  filters; the drum machines' rims, claves and noise voices are pinned by pitch, band and length; a merge's refusal
+  of a value a clip can't hold is reached by a test; and the recursive functions on an edit's and a version's path
+  are lambdas handed themselves. The nightly's fuzzer has a job of its own: after the long run in one job it had been
+  cancelled at the job's limit every night since 2026-11-21.
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 

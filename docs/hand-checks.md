@@ -448,6 +448,9 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | BS18 | Windows Settings, Accessibility, Visual effects: Animation effects off; start Phazite; scroll the playlist with the wheel, move the pointer onto and off the playlist, start a lesson | The view jumps where it glided, the scroll bar shows and goes without fading, the lesson's ring stands still, and the playhead still moves | |
 | BS19 | In a project with a large Audio folder, File, Save As, to a new place; again, pressing Cancel in the progress window | A "Saving" window with Cancel shows after a second and the project opens from the copy when it is done; after Cancel nothing is left at the new place and the project is where it was | |
 | BS20 | Add a VST3 installed for you alone (under your user folder), save, and open the `.phazite` file in a text editor | The plug-in's file reads `~/...`, and your user name appears nowhere in the file | |
+| BS21 | Drag a clip to the playlist's right edge with the mouse moved quickly and hold it there; the same with a note in the piano roll and with an automation point in a lane; press Esc during the point's drag | The view scrolls evenly and what is dragged stays under the pointer; after Esc the point is back where it was and the view stays where it scrolled | |
+| BS22 | Close Phazite, delete `Library index.bin` and `Library facts.txt` from its settings folder, start it with a large library and open the Loop, Tempo or Key filter at once; close it in the middle and start it again | The menu ends with "Still looking through your sounds..." until the reading is done, and the second start is done sooner than the first | |
+| BS23 | Select a sound inside a folder under Favorites, then star another sound; scroll down in a large open folder, start a drum pad's Swap and press Esc | The first sound stays selected and doesn't play; after Esc the browser is scrolled where it was | |
 
 ## Performance on other machines
 
