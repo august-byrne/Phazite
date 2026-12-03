@@ -10,7 +10,10 @@
 // made the same as it outside its history (a branch switched to) and put back as a state of it (a version open put back),
 // the kept player's plan checked after each, and the project saved and opened again is the same song, whole and as an
 // undo step keeps it, and goes on from there.
-// Each failure says the song's seed and the operation's number, which make it again.
+// Each case's songs are its rounds, round r from its first seed plus r, as the file readers' fuzzer has them (Fuzzer.h):
+// PHAZITE_FUZZ_ROUNDS gives each case a song for every songRounds rounds (a nightly run's 20000: ten songs each), and
+// PHAZITE_FUZZ_ROUND runs that round's song alone. Each failure says the song's seed, the setting that runs it alone and
+// the operation's number, which make it again.
 #include "PlanCheck.h"
 #include "RandomEdits.h"
 #include "SongCheck.h"
@@ -34,6 +37,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
 
 namespace
@@ -42,6 +46,26 @@ using namespace phazite::test;
 
 constexpr int operationsPerSong = 200;
 constexpr int operationsBetweenChecks = 25; // between the views' check, the plan's, the walk, and a save and reopening
+
+// A song of hundreds of edits, each checked, costs as much as thousands of the readers' rounds of one damaged file (a song
+// 6 to 9 s in a Debug build): a song for every so many of them.
+constexpr int songRounds = 2000;
+
+// The rounds a case runs, [first, end): its own (from 0), its share of PHAZITE_FUZZ_ROUNDS where that is more, or the one
+// PHAZITE_FUZZ_ROUND names alone.
+struct Rounds
+{
+    int first = 0, end = 0;
+};
+
+Rounds getSongRounds (int own)
+{
+    if (const auto only = juce::SystemStats::getEnvironmentVariable ("PHAZITE_FUZZ_ROUND", {}); only.isNotEmpty())
+        return { only.getIntValue(), only.getIntValue() + 1 };
+
+    const auto rounds = juce::SystemStats::getEnvironmentVariable ("PHAZITE_FUZZ_ROUNDS", {});
+    return { 0, rounds.isNotEmpty() ? juce::jmax (own, rounds.getIntValue() / songRounds) : own };
+}
 
 // What the views were told since it was last taken: every group of changes, joined.
 struct Told final : phazite::ProjectContext::Listener
@@ -297,27 +321,36 @@ struct Run
     juce::ValueTree earlier; // the song whole as the last interval left it, which the next makes the song like
     int segment = 0;
 };
+
+// A case's songs, one for each of its rounds (getSongRounds()): each round's seed its first seed plus the round, its
+// operations checked as they go, then every step walked back and forth. Each failure names the seed, the round's setting
+// and the operation.
+void runSongs (juce::int64 firstSeed, int ownRounds, const std::string& kind, double farOut = 0.0, bool oneAreaAlone = false)
+{
+    const auto rounds = getSongRounds (ownRounds);
+
+    for (int round = rounds.first; round < rounds.end; ++round)
+    {
+        const auto seed = firstSeed + round;
+        Run run (seed, farOut, oneAreaAlone);
+
+        for (int number = 0; number < operationsPerSong; ++number)
+        {
+            INFO ("seed " << seed << kind << " (PHAZITE_FUZZ_ROUND=" << round << " runs it alone), operation " << number);
+            run.operate (number);
+        }
+
+        INFO ("seed " << seed << kind << " (PHAZITE_FUZZ_ROUND=" << round << " runs it alone), at the end");
+        run.undoCheck->walkBackAndForth();
+    }
+}
 } // namespace
 
 TEST_CASE ("The model's fuzzer: random edits, gestures, undos and redos keep a project's song whole, its plans and undo steps exact, "
            "the views told, and its file the same song")
 {
     const auto started = juce::Time::getMillisecondCounterHiRes();
-
-    for (const juce::int64 seed : { 20261121, 20261122, 20261123 })
-    {
-        Run run (seed);
-
-        for (int number = 0; number < operationsPerSong; ++number)
-        {
-            INFO ("seed " << seed << ", operation " << number);
-            run.operate (number);
-        }
-
-        INFO ("seed " << seed << ", at the end");
-        run.undoCheck->walkBackAndForth();
-    }
-
+    runSongs (20261121, 3, "");
     MESSAGE ("The model's fuzzer took " << juce::roundToInt ((juce::Time::getMillisecondCounterHiRes() - started) / 1000.0) << " s");
 }
 
@@ -327,17 +360,7 @@ TEST_CASE ("The model's fuzzer far out: edits made around the last beat a song h
     // Each beat an edit draws afresh from 999,990 on, a few dozen beats past schema::maxBeats at most: every value an edit
     // leaves is one the song's state read back from its own file's form holds (checkSong()), and the project saved and opened
     // again is the same song (checkAtInterval()).
-    constexpr juce::int64 seed = 20261124;
-    Run run (seed, phazite::schema::maxBeats - 10.0);
-
-    for (int number = 0; number < operationsPerSong; ++number)
-    {
-        INFO ("seed " << seed << " far out, operation " << number);
-        run.operate (number);
-    }
-
-    INFO ("seed " << seed << " far out, at the end");
-    run.undoCheck->walkBackAndForth();
+    runSongs (20261124, 1, " far out", phazite::schema::maxBeats - 10.0);
 }
 
 TEST_CASE ("The model's fuzzer one area at a time: a plan kept from what an edit of one area of the song's values alone changed plays "
@@ -348,15 +371,5 @@ TEST_CASE ("The model's fuzzer one area at a time: a plan kept from what an edit
     // chord, a note, a clip's mute, a track's name...): what a player keeps of the plan before is kept with the values it was
     // compiled from (model/playback/internal/SongPlayer.h), so that an edit of an area a part reads makes the part again
     // however little else it changes, which the plan after each operation shows.
-    constexpr juce::int64 seed = 20261201;
-    Run run (seed, 0.0, true);
-
-    for (int number = 0; number < operationsPerSong; ++number)
-    {
-        INFO ("seed " << seed << " one area at a time, operation " << number);
-        run.operate (number);
-    }
-
-    INFO ("seed " << seed << " one area at a time, at the end");
-    run.undoCheck->walkBackAndForth();
+    runSongs (20261201, 1, " one area at a time", 0.0, true);
 }

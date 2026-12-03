@@ -1746,8 +1746,9 @@ namespace
                 setWindowPlace (song, id, window->second);
         }
 
-        // Each the song holds on a channel taken that the other holds none of, top down: a container with what it holds.
-        const std::function<void (const DevicePlace&)> takeOutIn = [&] (const DevicePlace& owner)
+        // Each the song holds on a channel taken that the other holds none of, top down: a container with what it holds. A
+        // lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its references.
+        const auto takeOutIn = [&] (const auto& self, const DevicePlace& owner) -> void
         {
             const auto* list = now.findList (owner);
 
@@ -1776,7 +1777,7 @@ namespace
                 }
                 else if (holdsItems (item))
                 {
-                    takeOutIn (getInsidePlace (item));
+                    self (self, getInsidePlace (item));
                 }
             }
         };
@@ -1788,7 +1789,7 @@ namespace
                                                    : DevicePlace { .track = TrackID::fromRaw (channel.first) });
 
         for (const auto& channel : channels)
-            takeOutIn (channel);
+            takeOutIn (takeOutIn, channel);
 
         // Each list the other holds on a channel taken in its order there: those it names first, in their order, the others
         // after them in theirs.
@@ -2529,8 +2530,9 @@ namespace
         }
 
         // Gone since: the tracks it held that the song holds nowhere now come back with it (one it holds stays where it is,
-        // with what is in it); not what the other's version couldn't read (a stand-in), which isn't in the song now either.
-        const std::function<void (const juce::ValueTree&)> collect = [&] (const juce::ValueTree& element)
+        // with what is in it); not what the other's version couldn't read (a stand-in), which isn't in the song now either. A
+        // lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its references.
+        const auto collect = [&line, &song] (const auto& self, const juce::ValueTree& element) -> void
         {
             auto value = readHeldTrack (element);
 
@@ -2543,10 +2545,10 @@ namespace
             for (const auto& child : element)
                 if (child.hasType (schema::TRACK) && ! isStandIn (child)
                     && ! hasTrack (song, TrackID::fromRaw (readID (child[schema::trackID]))))
-                    collect (child);
+                    self (self, child);
         };
 
-        collect (line.then);
+        collect (collect, line.then);
         return line;
     }
 

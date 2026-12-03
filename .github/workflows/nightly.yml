@@ -1,7 +1,8 @@
 # Phazite's nightly checks: what takes too long for every push. Each night (and when started by hand):
-# - the long run (tests/LongRun.cpp): a song played block by block through Phazite's engine for an hour of music while a
-#   seeded sequence of edits changes it, under AddressSanitizer (linux-asan) and ThreadSanitizer (linux-tsan);
-# - the fuzzer of the file readers, with many rounds, under AddressSanitizer;
+# - the long run (tests/LongRun.cpp): two songs played block by block through Phazite's engine for an hour of music
+#   between them while a seeded sequence of edits changes each, under AddressSanitizer (linux-asan) and ThreadSanitizer
+#   (linux-tsan);
+# - the fuzzers of the file readers and of the model, with many rounds, under AddressSanitizer;
 # - the benchmark gates (tests/BenchmarkGates.cpp): each device's cost against a fixed reference workload, and the engine
 #   and the model with 100 tracks against 10, from windows-profile (an optimised build with symbols), against bounds
 #   stored in the test;
@@ -124,10 +125,10 @@ jobs:
           echo "::add-matcher::.github/problem-matchers/tests.json"
           "${{ matrix.tests }}" --test-suite=long-run --no-skip --duration=true 2>&1 | tee "$RUNNER_TEMP/long-run.log"
 
-      # The file readers' fuzzer (tests/FuzzTests.cpp), the random songs (tests/RandomSongTests.cpp) and the random merges
-      # (tests/VersionsMergeTests.cpp), which every ctest run does with few rounds: here with many, set by
-      # PHAZITE_FUZZ_ROUNDS and PHAZITE_RANDOM_SONGS. Under AddressSanitizer only: what they find is memory errors and
-      # crashes.
+      # The file readers' fuzzer (tests/FuzzTests.cpp), the model's (tests/ModelFuzzTests.cpp: a song of edits for every
+      # 2,000 of the rounds), the random songs (tests/RandomSongTests.cpp) and the random merges (tests/VersionsMergeTests.cpp),
+      # which every ctest run does with few rounds: here with many, set by PHAZITE_FUZZ_ROUNDS and PHAZITE_RANDOM_SONGS.
+      # Under AddressSanitizer only: what they find is memory errors and crashes.
       - name: Fuzzer (many rounds)
         if: ${{ !cancelled() && matrix.preset == 'linux-asan' }}
         shell: bash

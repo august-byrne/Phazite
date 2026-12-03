@@ -505,7 +505,9 @@ namespace
             once = once && id > 0 && id < schema::maxID && seen.insert (id).second;
         };
 
-        const std::function<void (const NodeView&)> visit = [&] (const NodeView& element)
+        // A lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its three
+        // references.
+        const auto visit = [&items, &take] (const auto& self, const NodeView& element) -> void
         {
             for (const auto child : element)
             {
@@ -530,11 +532,11 @@ namespace
                         if (schema::holdsID (type, *property) && (property == &schema::trackID || child.hasProperty (*property)))
                             take (items, child[*property]);
 
-                visit (child);
+                self (self, child);
             }
         };
 
-        visit (song);
+        visit (visit, song);
         return once && ! mustGiveIDsAnew (findLargestID (song), song[schema::nextID].id());
     }
 

@@ -223,7 +223,9 @@ bool holdsEachIDOnce (const juce::ValueTree& song)
 {
     std::set<std::uint64_t> items;
     auto once = true;
-    const std::function<void (const juce::ValueTree&)> visit = [&] (const juce::ValueTree& element)
+
+    // A lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its three references.
+    const auto visit = [&items, &once] (const auto& self, const juce::ValueTree& element) -> void
     {
         for (const auto& child : element)
         {
@@ -239,11 +241,11 @@ bool holdsEachIDOnce (const juce::ValueTree& song)
             if (! child.hasType (schema::NOTE) && child.hasProperty (schema::trackID) && schema::holdsID (child, schema::trackID))
                 once = once && items.insert (readID (child[schema::trackID])).second;
 
-            visit (child);
+            self (self, child);
         }
     };
 
-    visit (song);
+    visit (visit, song);
     return once;
 }
 

@@ -25,7 +25,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
-#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -513,20 +512,21 @@ std::vector<TrackID> getTracksInFolder (const Song& song, TrackID folder)
     const auto& tracks = getTracksValue (song);
     std::vector<TrackID> ids;
 
-    const std::function<void (TrackID)> add = [&tracks, &ids, &add] (TrackID owner)
+    // A lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its three references.
+    const auto add = [&tracks, &ids] (const auto& self, TrackID owner) -> void
     {
         if (const auto* list = tracks.findList (owner))
         {
             for (const auto id : *list)
             {
                 ids.push_back (id);
-                add (id);
+                self (self, id);
             }
         }
     };
 
     if (tracks.tracks.find (folder.getRaw()) != nullptr)
-        add (folder);
+        add (add, folder);
 
     return ids;
 }
@@ -1783,16 +1783,16 @@ namespace
                     if ((*list)[i] == track.id)
                         place = (int) i;
 
-            const std::function<void (TrackID)> collect = [&tracks, &heldBefore, &collect] (TrackID id)
+            const auto collect = [&tracks, &heldBefore] (const auto& self, TrackID id) -> void
             {
                 heldBefore.insert (id.getRaw());
 
                 if (const auto* list = tracks.findList (id))
                     for (const auto inside : *list)
-                        collect (inside);
+                        self (self, inside);
             };
 
-            collect (track.id);
+            collect (collect, track.id);
             eraseTrackHoldings (song, { track.id });
             eraseTrack (song, track.id);
         }

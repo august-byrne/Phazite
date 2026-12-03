@@ -1718,9 +1718,12 @@ why in the commit message.
 
 ## The long run
 
-`tests/LongRun.cpp` (suite `long-run`) plays the benchmark song of 8 tracks, looped, through Phazite's engine, in blocks
-of 256 samples at 48 kHz, one after another as the audio device plays them, for an hour of music. Meanwhile it edits the
-song from a fixed seed every two seconds of music (notes, clips, values set by hand, effects added and removed, Undo
+`tests/LongRun.cpp` (suite `long-run`) plays two songs, each looped, through Phazite's engine, in blocks of 256 samples
+at 48 kHz, one after another as the audio device plays them, for an hour of music between them: half an hour of the
+benchmark song of 8 tracks, then half an hour of a song of other kinds (audio clips of a file at 48 kHz and of one at
+44.1 kHz, a loop of clicks stretched along a tempo map that ramps, holds and jumps, the tests' plug-in in its helper after
+a Synth, and an FM bass through a container of two chains). Meanwhile it edits each song from a fixed seed every two
+seconds of music (notes, clips, values set by hand, effects added and removed, Undo
 and Redo, the loop, the tempo and the playhead moved) and saves it every 60 edits. It checks that nothing allocates on
 the audio thread (in Windows Debug builds); that the process's memory, once the run has warmed up, grows by no more
 than 64 MB (512 MB under a sanitizer) and 16 KB an edit for its undo steps; that what plays stays finite and within
@@ -1728,6 +1731,9 @@ reason; that the song's IDs stay whole; and that the song saved and opened again
 
 Measured on 2026-11-14 from `windows-profile`, on the PC above: an hour of music in 674 seconds, with 1,919 edits and
 31 saves; the process's memory went from 85 to 103 MB. In a Debug build an hour of music takes about an hour.
+On 2026-12-03, in a Debug build beside two other builds, 30 seconds of each song (`PHAZITE_LONG_RUN_SECONDS=60`): the
+busy song in 46 s (0.65 times as fast as it plays), the song of other kinds in 13 s (2.4 times): halving the busy song
+takes about a third off the run's time.
 
 ctest skips it; the nightly workflow runs it under `linux-asan` and `linux-tsan`. On GitHub's machines (2026-11-15)
 the `linux-tsan` job took about 80 minutes with its build, and the `linux-asan` job about four hours: an hour of music

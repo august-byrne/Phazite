@@ -19,7 +19,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <functional>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -93,18 +92,19 @@ namespace
         if (value.pad.has_value() && contains (feeding, findChannelIn (tracks, devices, value.padDevice)))
             return true;
 
-        // Every track inside a folder, in folders inside it too.
-        const std::function<bool (TrackID)> holdsFeeding = [&tracks, &feeding, &holdsFeeding] (TrackID folder)
+        // Every track inside a folder, in folders inside it too. A lambda handed itself, not a std::function that holds it,
+        // which would allocate on libstdc++ for its three references.
+        const auto holdsFeeding = [&tracks, &feeding] (const auto& self, TrackID folder) -> bool
         {
             if (const auto* list = tracks.findList (folder))
                 for (const auto inside : *list)
-                    if (contains (feeding, inside) || holdsFeeding (inside))
+                    if (contains (feeding, inside) || self (self, inside))
                         return true;
 
             return false;
         };
 
-        if (kind == TrackValue::Kind::folder && holdsFeeding (track))
+        if (kind == TrackValue::Kind::folder && holdsFeeding (holdsFeeding, track))
             return true;
 
         if (kind == TrackValue::Kind::returnTrack)

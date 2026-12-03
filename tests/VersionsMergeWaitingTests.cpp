@@ -2318,6 +2318,85 @@ TEST_CASE ("A conflict's choice of a MIDI clip shorter than the shortest in the 
     checkSong (song);
 }
 
+TEST_CASE ("A conflict's value that its clip can't hold, from a commit that holds the clip's ID as the other kind of clip, is refused "
+           "and changes nothing")
+{
+    // An audio clip pitched a semitone up on the Loop track. idea-2's commit holds its ID as a MIDI clip (made by hand: a
+    // commit's song may come from anyone who shares the Versions folder); main pitches the clip 2 semitones up. The merge
+    // takes idea-2's kind, which main left as it was, and lists the pitch, which both sides changed: the clip it leaves is a
+    // MIDI clip, which holds no pitch, so main's pitch and the base's are refused (Clips.cpp: chooseClipProperty()), and the
+    // song, the choice and the undo history stay as they were. idea-2's, none, is chosen.
+    TestSong s;
+    const auto loop = s.addTrack ("Loop");
+    const auto clip = s.addAudioClip (loop, writeSound (s.getSoundsFolder().getChildFile ("Loop.wav"), 2.0), 0.0);
+
+    const auto pitch = [&s, clip] (float semitones)
+    {
+        auto& song = *phazite::findSong (s.context);
+        const phazite::UndoStep step (song, "Change Clip Pitch");
+        phazite::setClipPitch (song, clip, semitones);
+    };
+
+    pitch (1.0f);
+    keepVersion (s.context, "First");
+
+    REQUIRE (phazite::test::finished (s.context, [&] { return phazite::newBranch (s.context, {}, s.save); }));
+
+    {
+        // A version's song built by hand: the song whole, its clip's element made a MIDI clip of the same ID, and the song made
+        // like it.
+        auto& song = *phazite::findSong (s.context);
+        auto version = phazite::test::copyWholeSong (song);
+        auto element = findTrackIn (version, loop).getChildWithProperty (schema::clipID, (juce::int64) clip.getRaw());
+        REQUIRE (element.hasType (schema::CLIP));
+        element.setProperty (schema::clipKind, juce::String (schema::clipIsMidi), nullptr);
+        element.setProperty (schema::clipLength, 4.0, nullptr);
+        const phazite::UndoStep step (song, "Make a MIDI Clip by Hand");
+        phazite::makeSongLike (song, version);
+        REQUIRE (phazite::getClipValue (song, clip).value().isMidi());
+    }
+
+    const auto theirs = keepVersion (s.context, "A MIDI clip");
+    REQUIRE (
+        phazite::test::finished (s.context, [&] { return phazite::switchBranch (s.context, findBranch (s.context, "main"), s.save); }));
+    pitch (2.0f);
+    keepVersion (s.context, "A tone up");
+
+    REQUIRE (phazite::test::finished (s.context, [&] { return phazite::startMerge (s.context, theirs); }));
+    phazite::finishMerge (s.context);
+    REQUIRE (phazite::isMerging (s.context));
+    const auto onPitch = findClash (s.context, schema::clipPitch);
+    REQUIRE (onPitch >= 0);
+
+    auto& song = *phazite::findSong (s.context);
+    REQUIRE (phazite::getClipValue (song, clip).value().isMidi());
+    const auto countSteps = [&song] { return song.getHistory().getUndoNames().size(); };
+
+    // Each refused: nothing of the song written, the choice as it was, no step.
+    const auto refused = [&] (int value)
+    {
+        INFO ("chosen " << value);
+        const auto before = writeSong (song, SongPart::whole);
+        const auto chosen = phazite::getClashes (s.context)[(size_t) onPitch].chosen;
+        const auto steps = countSteps();
+        CHECK_FALSE (phazite::chooseClash (s.context, onPitch, value));
+        CHECK (writeSong (song, SongPart::whole) == before);
+        CHECK (phazite::getClashes (s.context)[(size_t) onPitch].chosen == chosen);
+        CHECK (countSteps() == steps);
+        CHECK (phazite::getClipValue (song, clip).value().isMidi());
+        checkSong (song);
+    };
+
+    refused (1);
+    refused (0);
+
+    // idea-2's, which the clip holds as it is: taken, and the two others still refused.
+    REQUIRE (phazite::chooseClash (s.context, onPitch, 2));
+    CHECK (phazite::getClashes (s.context)[(size_t) onPitch].chosen == 2);
+    refused (1);
+    refused (0);
+}
+
 TEST_CASE ("An audio alias group whose file one branch located anew while the other added an alias merges with every clip of the "
            "group playing the file located")
 {

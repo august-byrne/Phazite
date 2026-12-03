@@ -232,7 +232,9 @@ TrackCopies makeTrackCopies (Song& song, TrackID original, CopiedIDs& copied)
         return id;
     };
 
-    const std::function<void (DeviceID)> renumberDevice = [&] (DeviceID device)
+    // Lambdas handed themselves, not std::functions that hold them: one of three references is more than libstdc++'s
+    // std::function keeps in place, so each track and device walked would allocate there.
+    const auto renumberDevice = [&kept, &newID] (const auto& self, DeviceID device) -> void
     {
         const auto* value = kept.devices.find (device);
 
@@ -246,10 +248,10 @@ TrackCopies makeTrackCopies (Song& song, TrackID original, CopiedIDs& copied)
 
         if (inside != nullptr)
             for (const auto each : *inside)
-                renumberDevice (each);
+                self (self, each);
     };
 
-    const std::function<void (const TrackValue&, TrackID)> add = [&] (const TrackValue& from, TrackID parent)
+    const auto add = [&] (const auto& self, const TrackValue& from, TrackID parent) -> void
     {
         auto copy = from;
         copy.parent = parent;
@@ -263,7 +265,7 @@ TrackCopies makeTrackCopies (Song& song, TrackID original, CopiedIDs& copied)
 
         if (const auto* devices = kept.devices.channels.find (from.id.getRaw()))
             for (const auto device : *devices)
-                renumberDevice (device);
+                renumberDevice (renumberDevice, device);
 
         made.values.push_back (copy);
         made.originalsAndCopies.emplace_back (from.id, copy.id);
@@ -271,10 +273,10 @@ TrackCopies makeTrackCopies (Song& song, TrackID original, CopiedIDs& copied)
         if (const auto* list = tracks.findList (from.id))
             for (const auto inside : *list)
                 if (const auto* value = tracks.tracks.find (inside.getRaw()))
-                    add (*value, copy.id);
+                    self (self, *value, copy.id);
     };
 
-    add (*held, held->parent);
+    add (add, *held, held->parent);
     return made;
 }
 } // namespace phazite

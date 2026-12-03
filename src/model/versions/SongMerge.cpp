@@ -256,8 +256,9 @@ namespace
         // What the other side added since the base (items, channels' faders and VCAs, alias groups) keeps its ID where this side
         // has nothing with it; where this side has something else with it (both counted on from the same place), it gets a new
         // one. An item this side has too, the same and in the same place, is the same: added on both sides, or taken into both.
-        // Inside what the other side added, nothing is this side's.
-        const std::function<void (juce::ValueTree, bool)> renumber = [&] (juce::ValueTree tree, bool insideAdded)
+        // Inside what the other side added, nothing is this side's. A lambda handed itself, not a std::function that holds
+        // it, which would allocate on libstdc++ for its references.
+        const auto renumber = [&inBase, &inOurs, &ourItems, &newID] (const auto& self, juce::ValueTree tree, bool insideAdded) -> void
         {
             for (auto child : tree)
             {
@@ -286,11 +287,11 @@ namespace
                         if (const auto old = readID (child[*property]); inBase.count (old) == 0 && inOurs.count (old) > 0)
                             child.setProperty (*property, (juce::int64) newID (old), nullptr);
 
-                renumber (child, added);
+                self (self, child, added);
             }
         };
 
-        renumber (result.song, false);
+        renumber (renumber, result.song, false);
 
         // Notes added to clips the base has: a new ID where this side's clip has another note with it, the same in each clip of an
         // alias group. A clip the other side added keeps its notes' IDs, its own.

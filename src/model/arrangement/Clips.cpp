@@ -1677,7 +1677,8 @@ namespace
             setClipProperty (*given, clash.property, *values[value]);
 
             // Nothing written where a clip wouldn't hold the value chosen as it is (a start before the song's, a MIDI
-            // clip's length under the shortest, a property of the other kind of clip's: Clips.h, getClipValueAsSet()):
+            // clip's length under the shortest, a property of the other kind of clip's, as where a side's commit holds the
+            // clip's ID as the other kind: Clips.h, getClipValueAsSet()):
             // what it would hold compared with it, set again, as the value compares (a number exactly, text exactly),
             // its length too, which an audio clip's value doesn't compare. The choice stays as it was.
             const auto asSet = getClipValueAsSet (song, *given);

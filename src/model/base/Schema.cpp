@@ -139,8 +139,9 @@ CopiedIDs giveNewIDs (Song& song, juce::ValueTree& copy)
     CopiedIDs copied;
 
     // What holds an ID (schema::holdsID()), but a note's, which a copy of its clip keeps, and an alias group's, which the
-    // copies join.
-    const std::function<void (juce::ValueTree)> renumber = [&] (juce::ValueTree tree)
+    // copies join. A lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its
+    // three references.
+    const auto renumber = [&song, &copied] (const auto& self, juce::ValueTree tree) -> void
     {
         if (tree.hasType (schema::NOTE))
             return;
@@ -156,7 +157,7 @@ CopiedIDs giveNewIDs (Song& song, juce::ValueTree& copy)
         }
 
         for (const auto& child : tree)
-            renumber (child);
+            self (self, child);
     };
 
     // What names one (schema::namesID()): a lane, a modulation and a sidechain name what they show, modulate or listen to,
@@ -176,7 +177,7 @@ CopiedIDs giveNewIDs (Song& song, juce::ValueTree& copy)
             rename (child);
     };
 
-    renumber (copy);
+    renumber (renumber, copy);
     rename (copy);
     return copied;
 }

@@ -337,8 +337,9 @@ bool SongPlayer::takeTracks (const std::vector<TrackChange>& changed, const Song
     heldTracks->tracks = now;
     auto taken = false;
 
-    // A plain folder's VCA turns the tracks in it, those in its folders too, from the lists handed.
-    const std::function<void (TrackID)> turn = [this, &now, &turn] (TrackID folder)
+    // A plain folder's VCA turns the tracks in it, those in its folders too, from the lists handed. A lambda handed itself,
+    // not a std::function that holds it, which would allocate on libstdc++ for its three references.
+    const auto turn = [this, &now] (const auto& self, TrackID folder) -> void
     {
         if (const auto* list = now.findList (folder))
         {
@@ -347,7 +348,7 @@ bool SongPlayer::takeTracks (const std::vector<TrackChange>& changed, const Song
                 if (const auto* track = now.tracks.find (id.getRaw()))
                 {
                     setChannelFrom (now, *track);
-                    turn (id);
+                    self (self, id);
                 }
             }
         }
@@ -361,7 +362,7 @@ bool SongPlayer::takeTracks (const std::vector<TrackChange>& changed, const Song
         taken = true;
 
         if (track.now->isFolder() && ! track.now->fader.isValid())
-            turn (track.id);
+            turn (turn, track.id);
         else
             setChannelFrom (now, *track.now);
     }
@@ -1381,7 +1382,9 @@ std::vector<SongPlayer::ChannelInfo> SongPlayer::getChannels (const SongTracks& 
                         info.needs.push_back (other.id);
         }
 
-        const std::function<void (const DeviceValue&)> addSidechains = [&info, &all, &addSidechains] (const DeviceValue& device)
+        // A lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its three
+        // references.
+        const auto addSidechains = [&info, &all] (const auto& self, const DeviceValue& device) -> void
         {
             if (isDeviceForm (device))
             {
@@ -1390,11 +1393,11 @@ std::vector<SongPlayer::ChannelInfo> SongPlayer::getChannels (const SongTracks& 
             }
             else
             {
-                forEachInside (all, device, addSidechains);
+                forEachInside (all, device, [&self] (const DeviceValue& inside) { self (self, inside); });
             }
         };
 
-        forEachOnChannel (all, info.value, addSidechains);
+        forEachOnChannel (all, info.value, [&addSidechains] (const DeviceValue& device) { addSidechains (addSidechains, device); });
 
         if (info.padSource != 0)
             info.needs.push_back (info.padSource);
@@ -2238,12 +2241,13 @@ void SongPlayer::updateAudibility()
                            && std::any_of (tracks.tracks.begin(), tracks.tracks.end(),
                                            [&isOn, &held] (const auto& entry) { return isOn (held.solos, entry.second); });
 
-    // A bus carries a soloed track in it.
-    const std::function<bool (TrackID)> holdsSoloed = [&] (TrackID folder)
+    // A bus carries a soloed track in it. A lambda handed itself, not a std::function that holds it, which would allocate
+    // on libstdc++ for its references.
+    const auto holdsSoloed = [&tracks, &held, &isOn, &findHeld] (const auto& self, TrackID folder) -> bool
     {
         if (const auto* list = tracks.findList (folder))
             for (const auto id : *list)
-                if (const auto* child = findHeld (id); child != nullptr && (isOn (held.solos, *child) || holdsSoloed (id)))
+                if (const auto* child = findHeld (id); child != nullptr && (isOn (held.solos, *child) || self (self, id)))
                     return true;
 
         return false;
@@ -2296,7 +2300,7 @@ void SongPlayer::updateAudibility()
     const auto isRendered = [&] (const TrackValue& track) { return beforeFader && (std::int64_t) track.id.getRaw() == rendered->channel; };
     const auto isSoloedOut = [&] (const TrackValue& track)
     {
-        const auto soloed = getSwitches (track).soloed || (track.isFolder() && holdsSoloed (track.id));
+        const auto soloed = getSwitches (track).soloed || (track.isFolder() && holdsSoloed (holdsSoloed, track.id));
         return ! isRendered (track) && anySoloed && ! soloed && ! track.isReturn();
     };
     const auto isHeard = [&] (const TrackValue& track)

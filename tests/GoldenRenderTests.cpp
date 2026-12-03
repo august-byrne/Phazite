@@ -262,6 +262,103 @@ bool soundsLikeTheDrums (const Fingerprint& fingerprint, const juce::AudioBuffer
 }
 
 //==============================================================================
+// Phazite's drum sampler with its kit and three pads' filters on, at 120 BPM: the kick through a resonant low pass at
+// 150 Hz, the snare through a high pass at 2 kHz, and the closed hi-hat through a band pass at 8 kHz that a soft hit closes
+// by up to three octaves. Each alone for a beat first (the kick, the snare, the hi-hat hit hard, then softly), then a bar
+// of them together: the kick on the first and third beats, the snare on the second and fourth, the hi-hat on every half
+// beat, hard and soft in turn.
+void addDrumFiltersSong (TestSong& song)
+{
+    using phazite::devices::DrumSampler;
+    song.setTempo (120.0);
+    const auto track = song.firstTrack;
+    const auto drums = song.setInstrument (track, DrumSampler::typeID);
+    song.setParameter (drums, "pad36Filter", (float) DrumSampler::FilterType::lowPass);
+    song.setParameter (drums, "pad36Cutoff", 150.0f);
+    song.setParameter (drums, "pad36Resonance", 0.6f);
+    song.setParameter (drums, "pad38Filter", (float) DrumSampler::FilterType::highPass);
+    song.setParameter (drums, "pad38Cutoff", 2000.0f);
+    song.setParameter (drums, "pad42Filter", (float) DrumSampler::FilterType::bandPass);
+    song.setParameter (drums, "pad42Cutoff", 8000.0f);
+    song.setParameter (drums, "pad42VelocityToCutoff", 36.0f);
+
+    const auto clip = song.addMidiClip (track, 0.0, 8.0);
+    song.addNote (clip, 36, 0.0, 0.25);
+    song.addNote (clip, 38, 1.0, 0.25);
+    song.addNote (clip, 42, 2.0, 0.25, 127);
+    song.addNote (clip, 42, 3.0, 0.25, 32);
+
+    for (int beatNumber = 4; beatNumber < 8; ++beatNumber)
+        song.addNote (clip, beatNumber % 2 == 0 ? 36 : 38, beatNumber, 0.25);
+
+    for (int half = 8; half < 16; ++half)
+        song.addNote (clip, 42, half * 0.5, 0.25, half % 2 == 0 ? 127 : 48);
+}
+
+// The band of a block that holds the most.
+size_t findLoudestBand (const Fingerprint& fingerprint, size_t block)
+{
+    const auto& bands = fingerprint[block].bands;
+    return (size_t) (std::max_element (bands.begin(), bands.end()) - bands.begin());
+}
+
+// A block's bands, for a check's message.
+juce::String describeBands (const Fingerprint& fingerprint, size_t block)
+{
+    juce::String text;
+
+    for (const auto band : fingerprint[block].bands)
+        text << formatLevel (band) << " ";
+
+    return text.trimEnd();
+}
+
+// Each filter heard alone: the kick low, with nothing from 1.4 kHz up; the snare high, its body (177 to 707 Hz) well under
+// its top (5.7 to 11.3 kHz); the hi-hat hit hard loudest from 5.7 kHz up, little of it under 1.4 kHz, and hit softly
+// darker, its band pass closed. Then each kick of the bar louder than the end of the beat before it.
+bool soundsLikeTheFilteredDrums (const Fingerprint& fingerprint, const juce::AudioBuffer<float>&)
+{
+    REQUIRE (fingerprint.size() == 40);
+    constexpr size_t kick = 1, snare = 5, hardHat = 10, softHat = 15; // a block of each alone
+
+    const auto& kickBands = fingerprint[kick].bands;
+    const auto lowKick = findLoudestBand (fingerprint, kick) <= 2
+                         && std::all_of (kickBands.begin() + 6, kickBands.end(), [&kickBands] (float band)
+                                         { return band < *std::max_element (kickBands.begin(), kickBands.end()) - 50.0f; });
+    CHECK_MESSAGE (lowKick, ("0.10-0.20 s: the kick, low-passed at 150 Hz, should be loudest under 177 Hz with every band from 1.4 kHz up "
+                             "50 dB under it; its bands are "
+                             + describeBands (fingerprint, kick))
+                                .toStdString());
+
+    const auto& snareBands = fingerprint[snare].bands;
+    const auto highSnare = std::max (snareBands[3], snareBands[4]) < snareBands[8] - 20.0f;
+    CHECK_MESSAGE (highSnare, ("0.50-0.60 s: the snare, high-passed at 2 kHz, should have its body 20 dB under its top; its bands are "
+                               + describeBands (fingerprint, snare))
+                                  .toStdString());
+
+    const auto& hard = fingerprint[hardHat].bands;
+    const auto& soft = fingerprint[softHat].bands;
+    const auto brightHat = findLoudestBand (fingerprint, hardHat) == 8 && hard[5] < hard[8] - 30.0f;
+    CHECK_MESSAGE (brightHat, ("1.00-1.10 s: the hi-hat hit hard, band-passed at 8 kHz, should be loudest from 5.7 to 11.3 kHz, 30 dB over "
+                               "707 Hz to 1.4 kHz; its bands are "
+                               + describeBands (fingerprint, hardHat))
+                                  .toStdString());
+
+    const auto darkerSoftly = hard[8] - hard[6] > soft[8] - soft[6] + 5.0f;
+    CHECK_MESSAGE (darkerSoftly, ("1.50-1.60 s: the hi-hat hit softly should be darker than hit hard, its band pass closed: 1.4 to 2.8 kHz "
+                                  "5 dB nearer its top; its bands are "
+                                  + describeBands (fingerprint, softHat) + ", hit hard " + describeBands (fingerprint, hardHat))
+                                     .toStdString());
+
+    auto kicks = true;
+
+    for (const auto beatNumber : { (size_t) 4, (size_t) 6 })
+        kicks = isLouder (fingerprint, beatNumber * 5, beatNumber * 5 - 1, 3.0f, "each kick of the bar") && kicks;
+
+    return lowKick && highSnare && brightHat && darkerSoftly && kicks;
+}
+
+//==============================================================================
 // Phazite's sampler as it is made, playing its 808 at 120 BPM: C2, its root, from 0 to 0.75 s, C3 from 1 to 1.75 s and G2
 // from 2 to 2.75 s.
 void addSamplerSong (TestSong& song)
@@ -848,6 +945,14 @@ TEST_SUITE ("golden")
     {
         renders (addDrumSong,
                  golden ("drums", "two bars of kick, snare and hi-hat on Phazite's drum sampler with its kit.", 4.0, soundsLikeTheDrums));
+    }
+
+    TEST_CASE ("Golden render: a beat on Phazite's drum sampler through its pads' filters, low pass, high pass and band pass")
+    {
+        renders (addDrumFiltersSong, golden ("drums-filters",
+                                             "a beat on Phazite's drum sampler with its kit, the kick through a resonant low pass, the "
+                                             "snare through a high pass and the closed hi-hat through a band pass that soft hits close.",
+                                             4.0, soundsLikeTheFilteredDrums));
     }
 
     TEST_CASE ("Golden render: Phazite's sampler as it is made, its 808 at its root key, an octave and a fifth up")

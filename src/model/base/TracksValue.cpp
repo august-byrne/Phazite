@@ -793,7 +793,8 @@ TrackOrder makeTrackOrder (const SongTracks& tracks)
     order.places.reserve (tracks.tracks.size());
     int number = 0;
 
-    const std::function<void (TrackID)> add = [&tracks, &order, &number, &add] (TrackID owner)
+    // A lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its references.
+    const auto add = [&tracks, &order, &number] (const auto& self, TrackID owner) -> void
     {
         const auto* list = tracks.findList (owner);
 
@@ -812,11 +813,11 @@ TrackOrder makeTrackOrder (const SongTracks& tracks)
             order.order.push_back (id);
 
             if (folder)
-                add (id);
+                self (self, id);
         }
     };
 
-    add ({});
+    add (add, TrackID());
     std::stable_sort (order.places.begin(), order.places.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
     return order;
 }

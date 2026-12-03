@@ -879,3 +879,108 @@ TEST_CASE ("The drum machines' hats, cymbals, claps and cowbells lie in the band
     CHECK (findPitch (cowbell->audio, 540.0, 0.0, 0.05) == doctest::Approx (540.0).epsilon (0.01));
     CHECK (findPitch (cowbell->audio, 800.0, 0.0, 0.05) == doctest::Approx (800.0).epsilon (0.01));
 }
+
+namespace
+{
+// How long a sound lasts: the end of its last 5 ms within 40 dB of its loudest 5 ms.
+double getLength (const Sound& sound)
+{
+    const auto seconds = sound.getNumSamples() / rate;
+    auto loudest = 0.0, end = 0.0;
+
+    for (auto from = 0.0; from < seconds; from += 0.005)
+        loudest = std::max (loudest, level (sound, from, from + 0.005));
+
+    for (auto from = 0.0; from < seconds; from += 0.005)
+        if (level (sound, from, from + 0.005) > 0.01 * loudest)
+            end = from + 0.005;
+
+    return end;
+}
+} // namespace
+
+TEST_CASE ("The drum machines' rims and claves ring at their pitches and last as long as they did")
+{
+    // Each measured as it plays (2026-12-03), within 3 % for a pitch and 15 % for a length, as the tuned voices are: the
+    // 808's rim, its two resonators (455 and 1667 Hz, high-passed resonantly at 590 Hz, which lifts the lower) cut short at
+    // 12 ms; the 808's claves, 2.5 kHz cut at 21 ms; the Rhythm Box's rim, 520 Hz and 1.65 kHz; its claves, 2.2 kHz over
+    // 50 ms; the hand percussion's claves, 2.5 kHz over 80 ms. Each pitch in its first 20 ms.
+    struct Voice
+    {
+        const char* name;
+        double hz, secondHz; // the loudest tone, and the second (0 for none)
+        double length;       // how long it lasts (getLength())
+    };
+
+    for (const auto& voice : std::initializer_list<Voice> { { "808 Rim", 467.0, 1666.0, 0.015 },
+                                                            { "808 Claves", 2500.0, 0.0, 0.025 },
+                                                            { "Rhythm Box Rim", 517.0, 1650.0, 0.04 },
+                                                            { "Rhythm Box Claves", 2200.0, 0.0, 0.105 },
+                                                            { "Percussion Claves", 2500.0, 0.0, 0.165 } })
+    {
+        CAPTURE (std::string (voice.name));
+        const auto drum = getDrum (voice.name);
+        const auto& sound = drum->audio;
+        CHECK (findPitch (sound, voice.hz, 0.0, 0.02) == doctest::Approx (voice.hz).epsilon (0.03));
+
+        if (voice.secondHz > 0.0)
+            CHECK (findPitch (sound, voice.secondHz, 0.0, 0.02) == doctest::Approx (voice.secondHz).epsilon (0.03));
+
+        CHECK (getLength (sound) == doctest::Approx (voice.length).epsilon (0.15));
+    }
+}
+
+TEST_CASE ("The drum machines' and the kits' maracas, shakers, tambourines, guiro and metal lie in their bands and last as long as they "
+           "did")
+{
+    // Each measured as it plays (2026-12-03), as the hats are by their bands, and within 15 % for its length: the 808's
+    // maracas, noise high-passed resonantly at 10 kHz, open for 32 ms; the Rhythm Box's guiro, ten bursts through a band
+    // pass rising from 1.8 to 4.3 kHz; its metal, three squares through a band pass at 5.6 kHz; its tambourine, noise above
+    // 5 kHz with a ring at 9 kHz, shaken twice; its maracas, noise above 7 kHz; the shaker (the Trap and the hand percussion
+    // kits' alike), grains above 5.5 kHz; and the tambourine (theirs alike), jingles above 6 kHz with its frame's knock at
+    // 380 Hz, which the bands under 177 Hz are well under.
+    struct Voice
+    {
+        const char* name;
+        int lowestLoudest, highestLoudest; // where the loudest band may be
+        int quietBelow;                    // the bands below this one
+        float under;                       // at least so many decibels under the loudest
+        double length;                     // how long it lasts (getLength())
+    };
+
+    // clang-format off
+    for (const auto& voice : std::initializer_list<Voice> {
+             { "808 Maracas",           band8kHz, band8kHz + 1, band2kHz,  30.0f, 0.04 },
+             { "Rhythm Box Guiro",      band2kHz, band4kHz,     band1kHz,  20.0f, 0.155 },
+             { "Rhythm Box Metal",      band4kHz, band8kHz,     band2kHz,  30.0f, 0.085 },
+             { "Rhythm Box Tambourine", band8kHz, band8kHz + 1, band2kHz,  30.0f, 0.225 },
+             { "Rhythm Box Maracas",    band8kHz, band8kHz + 1, band2kHz,  30.0f, 0.045 },
+             { "Trap Shaker",           band8kHz, band8kHz + 1, band1kHz,  30.0f, 0.125 },
+             { "Percussion Shaker",     band8kHz, band8kHz + 1, band1kHz,  30.0f, 0.125 },
+             { "Trap Tambourine",       band8kHz, band8kHz + 1, band250Hz, 30.0f, 0.37 },
+             { "Percussion Tambourine", band8kHz, band8kHz + 1, band250Hz, 30.0f, 0.37 } })
+    // clang-format on
+    {
+        CAPTURE (std::string (voice.name));
+        const auto drum = getDrum (voice.name);
+        const auto bands = getBands (drum->audio);
+        juce::String levels;
+
+        for (const auto bandLevel : bands)
+            levels << juce::String (bandLevel, 1) << " ";
+
+        const auto levelText = levels.toStdString();
+        CAPTURE (levelText);
+        const auto loudest = getLoudestBand (bands);
+        CHECK (loudest >= voice.lowestLoudest);
+        CHECK (loudest <= voice.highestLoudest);
+
+        for (int band = 0; band < voice.quietBelow; ++band)
+        {
+            CAPTURE (band);
+            CHECK (bands[(size_t) band] < bands[(size_t) loudest] - voice.under);
+        }
+
+        CHECK (getLength (drum->audio) == doctest::Approx (voice.length).epsilon (0.15));
+    }
+}

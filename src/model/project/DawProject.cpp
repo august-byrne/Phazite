@@ -771,9 +771,10 @@ namespace
             };
 
             // Points along a line from one beat to another, each value as Phazite plays it there: none where a straight line
-            // keeps close, else the middle, and as many on each half.
-            const std::function<void (double, double, double, double, int)> addAlong =
-                [&] (double start, double startValue, double end, double endValue, int halvings)
+            // keeps close, else the middle, and as many on each half. A lambda handed itself, not a std::function that holds
+            // it, which would allocate on libstdc++ for its references.
+            const auto addAlong = [&isClose, &toValue, &line, &add] (const auto& self, double start, double startValue, double end,
+                                                                     double endValue, int halvings) -> void
             {
                 auto close = true;
 
@@ -789,9 +790,9 @@ namespace
 
                 const auto middle = (start + end) / 2.0;
                 const auto middleValue = toValue (line.getPositionAt (middle));
-                addAlong (start, startValue, middle, middleValue, halvings + 1);
+                self (self, start, startValue, middle, middleValue, halvings + 1);
                 add (middle, middleValue, false);
-                addAlong (middle, middleValue, end, endValue, halvings + 1);
+                self (self, middle, middleValue, end, endValue, halvings + 1);
             };
 
             for (size_t i = 0; i < read.size(); ++i)
@@ -809,7 +810,7 @@ namespace
                 if (from.curve <= -1.0f)
                     add (from.beat, toValue (to.position), false); // it jumps as it starts, and holds there
                 else
-                    addAlong (from.beat, toValue (from.position), to.beat, toValue (to.position), 0);
+                    addAlong (addAlong, from.beat, toValue (from.position), to.beat, toValue (to.position), 0);
             }
         }
     };
