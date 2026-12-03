@@ -604,7 +604,9 @@ The history is the `Versions` folder beside the project file. Its format is writ
   Discard Changes of a line against it, as the last version is until a version is saved after), and a merge whose other
   side or parting is one, are refused with why ("... and the song number their tracks and clips differently (one of them
   is from before the song's items were numbered anew as it opened) ...", and what does work for that command), and take
-  on nothing of it, its count of IDs included. A merge's list keeps the stamp the song had as it was worked out, and
+  on nothing of it, its count of IDs included; the changes against it (since the version the song grew from, or against
+  one compared with it) are one line, the song's own, that says the same, where every track would have been listed as
+  removed and added, and the badge counts that line. A merge's list keeps the stamp the song had as it was worked out, and
   Merge refuses the same way where the song is stamped otherwise since (Restore This Version, Restore This Automatic Save,
   Discard All Changes or Undo of one while the list shows), changing nothing. What makes the song another whole matches
   nothing by ID and takes such a version as it is, numbered as it was: opening it in the song's place and A/B (Back to

@@ -691,14 +691,37 @@ std::vector<SongChange> findChanges (const juce::ValueTree& songBefore, const ju
     return changes;
 }
 
+juce::String describeNumberedOtherwise (const juce::String& version)
+{
+    return version
+           + " and the song number their tracks and clips differently (one of them is from before the song's items were "
+             "numbered anew as it opened), so Phazite can't tell which track is which.";
+}
+
+SongChange makeNumberedOtherwiseLine()
+{
+    SongChange line;
+    line.name = "Song";
+    line.what.add (describeNumberedOtherwise ("The version"));
+    return line;
+}
+
+bool isNumberedOtherwiseLine (const SongChange& change)
+{
+    return change == makeNumberedOtherwiseLine();
+}
+
 juce::String summarise (const std::vector<SongChange>& changes)
 {
-    // As a commit's message is written: in the imperative, what was added, updated and removed, a few names each.
+    // As a commit's message is written: in the imperative, what was added, updated and removed, a few names each; against a
+    // version numbered otherwise, what the song's own line said of a numbering that changed.
     juce::StringArray added, updated, removed;
 
     for (const auto& change : changes)
     {
-        if (change.where == SongChange::Where::song)
+        if (isNumberedOtherwiseLine (change))
+            updated.add ("items numbered anew");
+        else if (change.where == SongChange::Where::song)
             updated.addArray (change.what); // "tempo", "sections"
         else
             (change.kind == SongChange::Kind::added     ? added

@@ -955,6 +955,110 @@ TEST_CASE ("Commits' messages edited on each computer are kept apart and read to
     CHECK (getVersionsFolder (temporary).getChildFile ("messages").findChildFiles (juce::File::findFiles, false).size() == 2);
 }
 
+TEST_CASE ("The store's records are read as a project file is: one damaged so is left out, and one written whole again is moved "
+           "aside, never written over")
+{
+    // Each damaged as JUCE's parser took it and Phazite's reader of XML (XmlReader.h) doesn't: an end tag of another element,
+    // an entity XML doesn't define, something after the element.
+    TemporaryFolder temporary;
+    const auto versions = getVersionsFolder (temporary);
+    phazite::VersionStore store (versions, thisComputer);
+    auto main = makeBranch ("Main", juce::Colour (0xff56b4e9), "abc");
+    auto idea = makeBranch ("Idea", juce::Colour (0xff009e73), "def");
+    main.working = "111";
+    idea.working = "222";
+    REQUIRE (store.writeBranch (main));
+    REQUIRE (store.writeBranch (idea));
+    REQUIRE (store.writeMessage ("one", { "Mine", "A note", 2000 }));
+    REQUIRE (store.areRecordsWhole());
+
+    const auto damage = [] (const juce::File& file, const juce::String& from, const juce::String& to)
+    {
+        const auto text = file.loadFileAsString();
+        REQUIRE (text.contains (from));
+        REQUIRE (file.replaceWithText (text.replace (from, to)));
+    };
+
+    SUBCASE ("A branch's record: left out, and the records not whole")
+    {
+        const auto record = versions.getChildFile ("branches").getChildFile (idea.id).getChildFile (thisComputer + ".xml");
+        damage (record, "/>", "></BRANCHES>");
+        const auto branches = store.readBranches();
+        REQUIRE (branches.size() == 1);
+        CHECK (branches.front().id == main.id);
+        CHECK_FALSE (store.areRecordsWhole());
+    }
+
+    SUBCASE ("working.xml: read as holding nothing, then moved aside as a branch is left, the records not whole")
+    {
+        const auto working = store.getLocalFolder().getChildFile ("working.xml");
+        damage (working, "</WORKING>", "</WORKING>left over");
+        const auto damaged = working.loadFileAsString();
+        CHECK_FALSE (store.areRecordsWhole());
+
+        for (const auto& branch : store.readBranches())
+            CHECK (branch.working.isEmpty());
+
+        // A song left on main again: the damaged file kept beside, as it was, and nothing a sweep could let go of.
+        main.working = "333";
+        REQUIRE (store.writeBranch (main));
+        const auto aside = working.getSiblingFile ("working.unread");
+        CHECK (aside.loadFileAsString() == damaged);
+        CHECK_FALSE (store.areRecordsWhole());
+        const auto branches = store.readBranches();
+        CHECK (std::any_of (branches.begin(), branches.end(),
+                            [&main] (const phazite::BranchRecord& branch) { return branch.id == main.id && branch.working == "333"; }));
+    }
+
+    SUBCASE ("This computer's messages: read as none, then moved aside as one is edited")
+    {
+        const auto file = versions.getChildFile ("messages").getChildFile (thisComputer + ".xml");
+        damage (file, "A note", "A &note;");
+        const auto damaged = file.loadFileAsString();
+        CHECK (store.readMessages().empty());
+        CHECK (store.forgetMessages ({ "one" })); // nothing it can tell to take out: left as it is
+        CHECK (file.loadFileAsString() == damaged);
+
+        REQUIRE (store.writeMessage ("two", { "Two", {}, 3000 }));
+        CHECK (file.getSiblingFile (thisComputer + ".unread").loadFileAsString() == damaged);
+        const auto messages = store.readMessages();
+        REQUIRE (messages.size() == 1);
+        CHECK (messages.at ("two") == phazite::MessageEdit { "Two", {}, 3000 });
+    }
+
+    SUBCASE ("A record that holds nothing, as a power loss leaves one, is written over")
+    {
+        const auto working = store.getLocalFolder().getChildFile ("working.xml");
+        REQUIRE (working.replaceWithText ("\n"));
+        main.working = "444";
+        REQUIRE (store.writeBranch (main));
+        CHECK_FALSE (working.getSiblingFile ("working.unread").exists());
+        CHECK (store.areRecordsWhole());
+    }
+}
+
+TEST_CASE ("A piece's references are read as the piece is joined, and one refused that names pieces says so")
+{
+    PiecesSong made;
+    const auto pieces = phazite::splitSong (phazite::test::copyWholeSong (*made.song));
+    const auto& song = pieces.pieces.at (pieces.song);
+    auto unknown = true;
+    const auto references = phazite::findReferences (song, &unknown);
+    CHECK_FALSE (references.empty());
+    CHECK_FALSE (unknown);
+
+    // Something after its element, which JUCE's parser passed over: nothing it can tell, and that it names pieces all the same.
+    auto damaged = song;
+    damaged.append ("<x/>", 4);
+    CHECK (phazite::findReferences (damaged, &unknown).empty());
+    CHECK (unknown);
+
+    // A text that isn't a piece's (a plug-in's state, say) names nothing, and nothing unknown.
+    const juce::String state ("<state a=\"&nbsp;\"/>");
+    CHECK (phazite::findReferences ({ state.toRawUTF8(), state.getNumBytesAsUTF8() }, &unknown).empty());
+    CHECK_FALSE (unknown);
+}
+
 TEST_CASE ("Local History is this computer's list of snapshots, oldest first, a line cut off midway left out")
 {
     TemporaryFolder temporary;

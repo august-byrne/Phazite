@@ -20,6 +20,7 @@
 #include "model/automation/AutomationModel.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/WholeFile.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/CommandRegistry.h"
@@ -46,6 +47,8 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -78,6 +81,22 @@ const juce::XmlElement* find (const juce::XmlElement& in, const juce::String& ta
     }
 
     return nullptr;
+}
+
+// The same in a DAWproject as Phazite read it (readDawProject()): an invalid view for none.
+phazite::NodeView find (const phazite::xml::Document& in, std::string_view tag, std::string_view attribute, const juce::String& value)
+{
+    for (std::uint32_t i = 0; i < in.getNumNodes(); ++i)
+        if (const phazite::NodeView element (in, i); element.getTypeName() == tag && element.find (attribute).text() == value)
+            return element;
+
+    return {};
+}
+
+// A project.xml's text, as its elements say it, read as readDawProject() reads one.
+std::unique_ptr<phazite::xml::Document> readProjectXml (const juce::String& text)
+{
+    return phazite::readDawProjectText ({ text.toRawUTF8(), text.getNumBytesAsUTF8() });
 }
 
 juce::String id (const char* prefix, phazite::TrackID track)
@@ -752,12 +771,12 @@ TEST_CASE ("A note's MIDI channel goes into a DAWproject, counted from 0 there, 
     REQUIRE (phazite::writeDawProject (content, {}, file).wasOk());
     const auto read = phazite::readDawProject (file);
     REQUIRE (read.project != nullptr);
-    const auto* g = find (*read.project, "Note", "key", "43");
-    const auto* c = find (*read.project, "Note", "key", "36");
-    REQUIRE (g != nullptr);
-    REQUIRE (c != nullptr);
-    CHECK (g->getIntAttribute ("channel") == 9);
-    CHECK (c->getIntAttribute ("channel") == 0);
+    const auto g = find (*read.project, "Note", "key", "43");
+    const auto c = find (*read.project, "Note", "key", "36");
+    REQUIRE (g.isValid());
+    REQUIRE (c.isValid());
+    CHECK (g.find ("channel").whole() == 9);
+    CHECK (c.find ("channel").whole() == 0);
 
     TestSong into;
     phazite::takeDawProject (*phazite::findSong (into.context), read);
@@ -1003,10 +1022,13 @@ TEST_CASE ("A DAWproject export cancelled while its archive is written stops the
     CHECK (renders.findChildFiles (juce::File::findFiles, true).isEmpty());
 }
 
-TEST_CASE ("A DAWproject's long exponents are made readable only where a number is read: a device's ID that looks like one stays")
+TEST_CASE ("A DAWproject's long exponents are read as the numbers they are only where a number is read: a device's ID that looks "
+           "like one stays")
 {
     // A reviewer, of known bug 170's fix: every attribute but a name was rewritten, a VST3's device ID of 32 hexadecimal
-    // digits starting "5E1234567890" among them.
+    // digits starting "5E1234567890" among them. Each attribute is read as the file has it, and a number's exponent JUCE's
+    // reader of numbers would overflow is read as the same number where it is read as one (model/base/Json.h): the tempo
+    // past every double's, which is no tempo, so a new song's 120; a note's time 0.
     Song song;
     auto content = song.describe();
     content.bounces.clear();
@@ -1015,18 +1037,59 @@ TEST_CASE ("A DAWproject's long exponents are made readable only where a number 
     plugin->setAttribute ("deviceID", deviceID);
     plugin->setAttribute ("deviceName", "1e12345678901");
     plugin->setAttribute ("time", "1e12345678901");
+    content.project->getChildByName ("Transport")->getChildByName ("Tempo")->setAttribute ("value", "1e12345678901");
+    auto* g = const_cast<juce::XmlElement*> (find (*content.project, "Note", "key", "43"));
+    REQUIRE (g != nullptr);
+    g->setAttribute ("time", "-2e-12345678901");
     TemporaryFolder folder;
     const auto file = folder.folder.getChildFile ("Song.dawproject");
     REQUIRE (phazite::writeDawProject (content, {}, file).wasOk());
 
     const auto read = phazite::readDawProject (file);
     REQUIRE (read.project != nullptr);
-    const auto* readPlugin = read.project->getChildByName ("Vst3Plugin");
-    REQUIRE (readPlugin != nullptr);
-    CHECK (readPlugin->getStringAttribute ("deviceID") == deviceID);
-    CHECK (readPlugin->getStringAttribute ("deviceName") == "1e12345678901");
-    CHECK (readPlugin->getStringAttribute ("time") == "1e999");
+    const auto readPlugin = find (*read.project, "Vst3Plugin", "deviceID", deviceID);
+    REQUIRE (readPlugin.isValid());
+    CHECK (readPlugin.find ("deviceName").text() == "1e12345678901");
+    CHECK (readPlugin.find ("time").text() == "1e12345678901");
+
+    TestSong into;
+    auto& imported = *phazite::findSong (into.context);
+    phazite::takeDawProject (imported, read);
+    CHECK (phazite::getTempo (imported) == doctest::Approx (120.0));
+    std::map<int, double> starts; // by pitch, from its clip's start
+
+    for (const auto track : phazite::getTrackIDs (imported))
+        for (const auto clip : phazite::getClips (imported, track))
+            for (const auto& note : phazite::getClipNotes (imported, clip))
+                starts[note.pitch] = (note.start - phazite::getContentStart (imported, clip)).inBeats();
+
+    REQUIRE (starts.count (43) == 1);
+    CHECK (starts[43] == doctest::Approx (0.0));
+    checkSong (imported);
 }
+TEST_CASE ("A DAWproject taken into the song it came from matches its tracks as the song is written, reading no text of its own")
+{
+    // The song's own side is read from the elements describeDawProject() made, by the readers of the file's side, so that
+    // there is no reading of it that could fail (and match none of its tracks, adding each of the file's anew).
+    const auto song = phazite::createSong();
+    const auto tracks = phazite::ensureTracks (*song, 2);
+    phazite::setTrackName (*song, tracks[0], "Bass");
+    phazite::setTrackName (*song, tracks[1], "Keys");
+    auto content = phazite::describeDawProject (*song, "Back", {});
+    content.bounces.clear();
+    TemporaryFolder folder;
+    const auto file = folder.folder.getChildFile ("Back.dawproject");
+    REQUIRE (phazite::writeDawProject (content, {}, file).wasOk());
+    const auto read = phazite::readDawProject (file);
+    REQUIRE (read.project != nullptr);
+
+    const auto texts = phazite::xml::countOtherDocumentsRead();
+    const auto said = phazite::takeDawProject (*song, read);
+    CHECK (phazite::xml::countOtherDocumentsRead() == texts);
+    CHECK (phazite::getTrackIDs (*song) == tracks);
+    CHECK (said.isEmpty());
+}
+
 TEST_CASE ("A DAWproject carries the tempo's changes both ways: steps held, ramps straight, and bent ones in straight pieces")
 {
     // From 128 BPM, a ramp down to 96 at beat 8, bent up to 140 at beat 16, held, and a step to 110 at beat 24.
@@ -1091,7 +1154,8 @@ TEST_CASE ("A DAWproject carries the tempo's changes both ways: steps held, ramp
     }
 
     phazite::DawProjectFile other;
-    other.project = std::move (inSeconds);
+    other.project = readProjectXml (inSeconds->toString());
+    REQUIRE (other.project != nullptr);
     TestSong fromSeconds;
     phazite::takeDawProject (*phazite::findSong (fromSeconds.context), other);
     const auto changes = phazite::getTempoChanges (*phazite::findSong (fromSeconds.context));
@@ -1799,7 +1863,7 @@ TEST_CASE ("An archive's entry named as Windows names a device is unpacked under
 
     phazite::DawProjectFile in;
     in.file = archive;
-    in.project = juce::parseXML (R"(<Project><Audio><File path="audio/CON.wav"/></Audio><Audio><File path="audio/nul.flac"/></Audio>)"
+    in.project = readProjectXml (R"(<Project><Audio><File path="audio/CON.wav"/></Audio><Audio><File path="audio/nul.flac"/></Audio>)"
                                  R"(<Audio><File path="audio/Kick.wav"/></Audio></Project>)");
     REQUIRE (in.project != nullptr);
     const auto audio = folder.folder.getChildFile ("Audio");

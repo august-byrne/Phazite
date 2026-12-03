@@ -547,6 +547,11 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
     if (! s.songLine.what.isEmpty())
         result.changes.push_back (s.songLine);
 
+    // Against a version numbered otherwise than the song (Schema.h: idNumbering), whose items matched by ID would be taken for
+    // others (every track listed as removed and added): one line that says so, as a line's restore and a merge refuse it.
+    if (s.skeleton.isValid() && ! areNumberedAlike (s.reference, s.skeleton))
+        result.changes = { makeNumberedOtherwiseLine() };
+
     return result;
 }
 

@@ -4,6 +4,7 @@
 #include "model/base/KeptByAge.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/XmlReader.h"
 #include "model/versions/VersionsModel.h"
 
 #include <juce_cryptography/juce_cryptography.h>
@@ -12,6 +13,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <map>
+#include <memory>
+#include <optional>
 #include <set>
 
 namespace phazite
@@ -45,6 +49,86 @@ namespace
             return xml->toString();
 
         return {};
+    }
+
+    // What each record of the store holds at most, nested as Phazite writes it: a branch's record is one element of a few
+    // short values (1 MB); working.xml (16 MB) a LEFT of two ids for each branch left with a song; this computer's messages
+    // (64 MB) a MESSAGE for each version whose name or note was edited; files.xml (64 MB) a FILE of a path and a hash for each
+    // audio file ever read here.
+    constexpr xml::Limits branchRecord { .mostBytes = (std::size_t) 1 << 20, .mostDepth = 1 };
+    constexpr xml::Limits workingRecord { .mostBytes = (std::size_t) 16 << 20, .mostDepth = 2 };
+    constexpr xml::Limits messagesRecord { .mostBytes = (std::size_t) 64 << 20, .mostDepth = 2 };
+    constexpr xml::Limits filesRecord { .mostBytes = (std::size_t) 64 << 20, .mostDepth = 2 };
+
+    // A record of the store read as a project file is (XmlReader.h: Phazite's own reader of XML, which refuses a text cut
+    // short or otherwise not XML, each with its reason), within what it holds: none where it isn't there or can't be read.
+    std::optional<xml::Document> readRecord (const juce::File& file, const xml::Limits& limits)
+    {
+        auto bytes = std::make_shared<juce::MemoryBlock>();
+
+        if (! file.existsAsFile() || (juce::int64) limits.mostBytes < file.getSize() || ! file.loadFileAsData (*bytes))
+            return std::nullopt;
+
+        auto read = xml::readOther (std::move (bytes), schema::getNameTable(), limits);
+
+        if (read.problem != xml::Problem::none)
+            return std::nullopt;
+
+        return std::move (read.document);
+    }
+
+    // A record read and written whole again (working.xml, this computer's messages) that is there but can't be read is never
+    // written over: it is moved aside first, beside it as "<its name>.unread" (or the next such name that is free), which
+    // nothing reads, so that what it said stays, to be found by hand. working.unread, as a file no writer gives in this
+    // computer's folder, leaves a sweep unsure (VersionStore::areRecordsWhole()), as the songs left on branches it named are
+    // pieces; the messages name no piece, and their folder is no sweep's concern. One that holds nothing (white space and
+    // zero bytes alone: a power loss's) is written over. False where it couldn't be moved: then it isn't written over either.
+    bool keepUnreadAside (const juce::File& file)
+    {
+        juce::MemoryBlock bytes;
+
+        if (! file.existsAsFile())
+            return true;
+
+        if (! file.loadFileAsData (bytes))
+            return false;
+
+        const auto* data = static_cast<const char*> (bytes.getData());
+
+        if (std::all_of (data, data + bytes.getSize(), [] (char c) { return c == 0 || juce::CharacterFunctions::isWhitespace (c); }))
+            return true;
+
+        return file.moveFileTo (file.getSiblingFile (file.getFileNameWithoutExtension() + ".unread").getNonexistentSibling (false));
+    }
+
+    // working.xml: the songs left on branches, by branch (none for a file that isn't there); none where it can't be read, or
+    // isn't a WORKING.
+    std::optional<std::map<juce::String, juce::String>> readWorkingFile (const juce::File& file)
+    {
+        std::map<juce::String, juce::String> working;
+
+        if (! file.exists())
+            return working;
+
+        const auto read = readRecord (file, workingRecord);
+        const auto root = read.has_value() ? NodeView::root (*read) : NodeView();
+
+        if (! root.hasType (versions::WORKING))
+            return std::nullopt;
+
+        for (const auto left : root)
+            if (const auto branch = left[versions::leftBranch].text(); left.hasType (versions::LEFT) && branch.isNotEmpty())
+                working[branch] = left[versions::leftSong].text();
+
+        return working;
+    }
+
+    // A switch as juce::XmlElement::getBoolAttribute() reads one: its first character past white space "1", "t" or "y" in
+    // either case.
+    bool readSwitch (const Held& value)
+    {
+        const auto text = value.text().trimStart();
+        return text.startsWithChar ('1') || text.startsWithIgnoreCase ("t") || text.startsWithIgnoreCase ("y");
     }
 
     template <ElementView View>
@@ -237,24 +321,25 @@ std::vector<BranchRecord> VersionStore::readBranches() const
     {
         for (const auto& file : branchFolder.findChildFiles (juce::File::findFiles, false, "*.xml"))
         {
-            const auto xml = juce::parseXML (file);
+            const auto read = readRecord (file, branchRecord);
+            const auto record = read.has_value() ? NodeView::root (*read) : NodeView();
 
-            if (xml == nullptr || xml->getTagName() != versions::BRANCH.toString())
+            if (! record.hasType (versions::BRANCH))
                 continue;
 
             BranchRecord branch;
-            branch.id = xml->getStringAttribute (versions::branchID);
-            branch.name = xml->getStringAttribute (versions::branchName);
-            branch.colour = juce::Colour::fromString (xml->getStringAttribute (versions::branchColour));
-            branch.head = xml->getStringAttribute (versions::branchHead);
-            branch.changed = xml->getStringAttribute (versions::branchChanged).getLargeIntValue();
-            branch.deleted = xml->getBoolAttribute (versions::branchDeleted);
+            branch.id = record[versions::branchID].text();
+            branch.name = record[versions::branchName].text();
+            branch.colour = juce::Colour::fromString (record[versions::branchColour].text());
+            branch.head = record[versions::branchHead].text();
+            branch.changed = record[versions::branchChanged].text().getLargeIntValue();
+            branch.deleted = readSwitch (record[versions::branchDeleted]);
 
             branch.computer = file.getFileNameWithoutExtension();
 
-            for (const auto& attribute : xml->getAttributeIterator())
-                if (! isBranchProperty (attribute.name))
-                    branch.others.set (attribute.name, attribute.value);
+            for (int i = 0; i < record.getNumProperties(); ++i)
+                if (const auto name = record.getPropertyName (i); ! isBranchProperty (name))
+                    branch.others.set (name, record.getProperty (i).text());
 
             if (branch.id.isEmpty() || branch.id != branchFolder.getFileName())
                 continue;
@@ -291,8 +376,10 @@ bool VersionStore::writeBranch (const BranchRecord& branch)
     if (! replaceFile (getBranchFile (branch.id, computer), toText (element)))
         return false;
 
-    // The song left on it, on this computer alone.
-    auto working = readWorking();
+    // The song left on it, on this computer alone; a working.xml that can't be read moved aside first, never written over.
+    const auto file = getLocalFolder().getChildFile ("working.xml");
+    const auto read = readWorkingFile (file);
+    auto working = read.value_or (std::map<juce::String, juce::String>());
 
     if (const auto found = working.find (branch.id); (found != working.end() ? found->second : juce::String()) == branch.working)
         return true;
@@ -301,6 +388,9 @@ bool VersionStore::writeBranch (const BranchRecord& branch)
         working[branch.id] = branch.working;
     else
         working.erase (branch.id);
+
+    if (! read.has_value() && ! keepUnreadAside (file))
+        return false;
 
     return writeWorking (working);
 }
@@ -312,14 +402,7 @@ std::map<juce::String, juce::String> VersionStore::readWorking() const
 
 std::map<juce::String, juce::String> VersionStore::readWorkingIn (const juce::File& localFolder)
 {
-    std::map<juce::String, juce::String> working;
-
-    if (const auto xml = juce::parseXML (localFolder.getChildFile ("working.xml")))
-        for (const auto* left : xml->getChildWithTagNameIterator (versions::LEFT.toString()))
-            if (const auto branch = left->getStringAttribute (versions::leftBranch); branch.isNotEmpty())
-                working[branch] = left->getStringAttribute (versions::leftSong);
-
-    return working;
+    return readWorkingFile (localFolder.getChildFile ("working.xml")).value_or (std::map<juce::String, juce::String>());
 }
 
 bool VersionStore::writeWorking (const std::map<juce::String, juce::String>& working)
@@ -528,18 +611,6 @@ namespace
                && ! name.containsIgnoreCase ("conflict");
     }
 
-    // A file's XML, only where it parses without an error: JUCE's parser takes what it can of a file cut short (an
-    // attribute left open), which would read as a record that names less.
-    std::unique_ptr<juce::XmlElement> parseWhole (const juce::File& file)
-    {
-        if (! file.loadFileAsString().trimEnd().endsWithChar ('>'))
-            return nullptr; // cut off before its element's end
-
-        juce::XmlDocument document (file);
-        auto xml = document.getDocumentElement();
-        return document.getLastParseError().isEmpty() ? std::move (xml) : nullptr;
-    }
-
     // A temporary file a write of a whole file leaves beside it as it goes (WholeFile.h, juce::TemporaryFile): none of a
     // record's. And a file the system or a file browser puts in any folder (desktop.ini, Thumbs.db, .DS_Store, .directory
     // and other dot files): no record either.
@@ -591,11 +662,12 @@ bool VersionStore::areRecordsWhole() const
             if (isTemporary (file))
                 continue;
 
-            const auto xml = parseWhole (file);
+            // Read as a whole record, or not at all (readRecord(): a text cut short is refused).
+            const auto read = readRecord (file, branchRecord);
+            const auto record = read.has_value() ? NodeView::root (*read) : NodeView();
 
-            if (! isPlainName (file.getFileName()) || ! file.hasFileExtension ("xml") || xml == nullptr
-                || xml->getTagName() != versions::BRANCH.toString()
-                || xml->getStringAttribute (versions::branchID) != branchFolder.getFileName())
+            if (! isPlainName (file.getFileName()) || ! file.hasFileExtension ("xml") || ! record.hasType (versions::BRANCH)
+                || record[versions::branchID].text() != branchFolder.getFileName())
                 return false;
         }
     }
@@ -615,9 +687,9 @@ bool VersionStore::areRecordsWhole() const
 
             if (name == "working.xml")
             {
-                const auto xml = parseWhole (file);
+                const auto read = readRecord (file, workingRecord);
 
-                if (xml == nullptr || xml->getTagName() != versions::WORKING.toString())
+                if (! read.has_value() || ! NodeView::root (*read).hasType (versions::WORKING))
                     return false;
 
                 continue;
@@ -722,20 +794,26 @@ bool VersionStore::writeSwept (const Swept& swept)
 //==============================================================================
 namespace
 {
-    // One computer's edited messages, by commit.
-    std::map<juce::String, MessageEdit> readMessagesFile (const juce::File& file)
+    // One computer's edited messages, by commit (none for a file that isn't there); none where it can't be read, or isn't
+    // one of messages.
+    std::optional<std::map<juce::String, MessageEdit>> readMessagesFile (const juce::File& file)
     {
         std::map<juce::String, MessageEdit> edits;
 
-        if (const auto xml = juce::parseXML (file); xml != nullptr && xml->getTagName() == versions::MESSAGES.toString())
+        if (! file.exists())
+            return edits;
+
+        const auto read = readRecord (file, messagesRecord);
+        const auto root = read.has_value() ? NodeView::root (*read) : NodeView();
+
+        if (! root.hasType (versions::MESSAGES))
+            return std::nullopt;
+
+        for (const auto message : root)
         {
-            for (const auto* message : xml->getChildWithTagNameIterator (versions::MESSAGE.toString()))
-            {
-                if (const auto commit = message->getStringAttribute (versions::messageCommit); commit.isNotEmpty())
-                    edits[commit] = { message->getStringAttribute (versions::messageName),
-                                      message->getStringAttribute (versions::messageNote),
-                                      message->getStringAttribute (versions::messageChanged).getLargeIntValue() };
-            }
+            if (const auto commit = message[versions::messageCommit].text(); message.hasType (versions::MESSAGE) && commit.isNotEmpty())
+                edits[commit] = { message[versions::messageName].text(), message[versions::messageNote].text(),
+                                  message[versions::messageChanged].text().getLargeIntValue() };
         }
 
         return edits;
@@ -751,7 +829,7 @@ std::map<juce::String, MessageEdit> VersionStore::readMessages() const
     std::stable_partition (files.begin(), files.end(), [&mine] (const juce::File& file) { return file.getFileName() == mine; });
 
     for (const auto& file : files)
-        for (const auto& [commit, edit] : readMessagesFile (file))
+        for (const auto& [commit, edit] : readMessagesFile (file).value_or (std::map<juce::String, MessageEdit>()))
             if (const auto found = edits.find (commit); found == edits.end() || edit.changed > found->second.changed)
                 edits[commit] = edit;
 
@@ -760,9 +838,15 @@ std::map<juce::String, MessageEdit> VersionStore::readMessages() const
 
 bool VersionStore::writeMessage (const juce::String& versionID, const MessageEdit& edit)
 {
-    // This computer's file, read and written whole with the commit's message as it is now.
+    // This computer's file, read and written whole with the commit's message as it is now; one that can't be read moved
+    // aside first, never written over.
     const auto file = folder.getChildFile ("messages").getChildFile (makeUsableFileName (computer) + ".xml");
-    auto edits = readMessagesFile (file);
+    const auto read = readMessagesFile (file);
+
+    if (! read.has_value() && ! keepUnreadAside (file))
+        return false;
+
+    auto edits = read.value_or (std::map<juce::String, MessageEdit>());
     edits[versionID] = edit;
     juce::ValueTree element (versions::MESSAGES);
 
@@ -778,8 +862,9 @@ bool VersionStore::writeMessage (const juce::String& versionID, const MessageEdi
 
 bool VersionStore::forgetMessages (const juce::StringArray& versionIDs)
 {
+    // One that can't be read holds none it can tell, and is left as it is.
     const auto file = folder.getChildFile ("messages").getChildFile (makeUsableFileName (computer) + ".xml");
-    auto edits = readMessagesFile (file);
+    const auto edits = readMessagesFile (file).value_or (std::map<juce::String, MessageEdit>());
 
     if (std::none_of (versionIDs.begin(), versionIDs.end(), [&edits] (const juce::String& id) { return edits.count (id) > 0; }))
         return true;
@@ -893,11 +978,13 @@ std::vector<VersionRecord::File> VersionStore::hashFiles (const juce::StringArra
 
     std::map<juce::String, Known> known;
 
-    if (const auto xml = juce::parseXML (cacheFile))
-        for (const auto* file : xml->getChildWithTagNameIterator (versions::FILE.toString()))
-            known[file->getStringAttribute (versions::filePath)] = { file->getStringAttribute (versions::fileSize).getLargeIntValue(),
-                                                                     file->getStringAttribute (versions::fileModified).getLargeIntValue(),
-                                                                     file->getStringAttribute (versions::fileHash) };
+    // A cache that can't be read is as none: what it held is read again from the files, and written over.
+    if (const auto read = readRecord (cacheFile, filesRecord))
+        for (const auto file : NodeView::root (*read))
+            if (file.hasType (versions::FILE))
+                known[file[versions::filePath].text()] = { file[versions::fileSize].text().getLargeIntValue(),
+                                                           file[versions::fileModified].text().getLargeIntValue(),
+                                                           file[versions::fileHash].text() };
 
     std::vector<VersionRecord::File> hashed;
     bool readAny = false;

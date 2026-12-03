@@ -217,7 +217,22 @@ Named findNamedPieces (VersionStore& store, const juce::ValueTree& openMerging, 
             continue;
         }
 
-        for (const auto& reference : findReferences (*bytes))
+        // A song's piece whose text can't be read but names pieces (only another writer's can be so: a piece's bytes are
+        // checked against its name) might name anything, as one that can't be read at all.
+        auto unknown = false;
+        const auto references = findReferences (*bytes, &unknown);
+
+        if (unknown)
+        {
+            named.sure = false;
+
+            if (named.why.isEmpty())
+                named.why = "a piece something keeps (" + id.substring (0, 7) + ") isn't text Phazite can read";
+
+            continue;
+        }
+
+        for (const auto& reference : references)
         {
             if (reference.what.startsWith (schema::versions::BYTES.toString()) || reference.what == schema::versions::PARAMETERS.toString())
             {
@@ -454,8 +469,13 @@ Adopted adoptVersions (VersionStore& store, Adoption& left, const std::function<
             }
             else
             {
-                for (const auto& reference : findReferences (*bytes))
+                // A song's piece that can't be read but names pieces: what it names is unknown, so the tree isn't whole.
+                auto unknown = false;
+
+                for (const auto& reference : findReferences (*bytes, &unknown))
                     stack.push_back ({ reference.piece, false });
+
+                treeWhole = treeWhole && ! unknown;
 
                 if (startsWith (*bytes, "<PHAZITE"))
                     if (const auto merging = readElement (*bytes).getChildWithName (schema::MERGING); merging.isValid())

@@ -108,13 +108,15 @@ std::optional<xml::Document> joinSongDocument (const juce::String& name, const R
 bool holdsStandIn (const juce::ValueTree& element);
 
 // The pieces a piece names, in its order: its elements that are pieces of their own ("TRACK:12"), its runs ("_run"), its
-// bytes ("_bytes:state") and its plug-in's parameters ("_parameters"). Nothing for what isn't a piece.
+// bytes ("_bytes:state") and its plug-in's parameters ("_parameters"). Nothing for what isn't a piece. Its text is read as a
+// piece is joined (by Phazite's reader of XML: XmlReader.h); unknown, where given, is told whether the reader refused a text
+// that names such pieces all the same (it holds "<_piece", "<_bytes" or "<_parameters"), whose references can't be known.
 struct PieceReference
 {
     juce::String piece, what;
 };
 
-std::vector<PieceReference> findReferences (const juce::MemoryBlock& piece);
+std::vector<PieceReference> findReferences (const juce::MemoryBlock& piece, bool* unknown = nullptr);
 
 // An element as a piece writes it: its properties in the order of their names, its children in their order, with no
 // pieces of their own. For other plain records the versions keep (a version's own, Schema.h: VERSION).

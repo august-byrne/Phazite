@@ -1148,6 +1148,49 @@ TEST_CASE ("After a song's IDs were given anew as it opened, a line's Restore an
     checkSong (song());
 }
 
+TEST_CASE ("After a song's IDs were given anew as it opened, its changes against a version from before are one line that says "
+           "so, and against one saved after are listed as ever")
+{
+    // Matched by ID, every track given anew was listed as removed and added again, and the badge counted each line.
+    TestSong s;
+    const auto made = openGivenAnew (s);
+    const auto song = [&s]() -> phazite::Song& { return *phazite::findSong (s.context); };
+
+    const auto checkOneLine = [&s]
+    {
+        const auto lines = phazite::getChangesSinceLastVersion (withChangesIn (s.context));
+        REQUIRE (lines.size() == 1);
+        CHECK (lines.front().isSong);
+        CHECK (lines.front().kind == phazite::VersionChange::Kind::changed);
+        CHECK (lines.front().what.contains ("The version and the song " + otherNumbering));
+        CHECK (phazite::countChanges (s.context) == 1);
+        CHECK (phazite::describeNextCommit (s.context) == "Update items numbered anew");
+    };
+
+    // The song grew from "Before", saved before its IDs were given anew.
+    checkOneLine();
+
+    // A version saved after: no changes, then a track renamed, its line alone.
+    keepVersion (s.context, "After");
+    CHECK (phazite::getChangesSinceLastVersion (withChangesIn (s.context)).empty());
+    s.rename (made.bass, "Bass changed");
+    const auto renamed = phazite::getChangesSinceLastVersion (withChangesIn (s.context));
+    REQUIRE (renamed.size() == 1);
+    CHECK (renamed.front().track == made.bass);
+    CHECK (renamed.front().kind == phazite::VersionChange::Kind::changed);
+
+    // The other way round: the song made the version from before again (Restore This Version), against "After", and Undo
+    // brings the song and its list back.
+    REQUIRE (finished (s.context, [&] { return phazite::bringBackVersion (s.context, made.before); }));
+    REQUIRE (readNumbering (s.context).isEmpty());
+    checkOneLine();
+    phazite::undo (song());
+    REQUIRE (readNumbering (s.context) == made.stamp);
+    const auto back = phazite::getChangesSinceLastVersion (withChangesIn (s.context));
+    REQUIRE (back.size() == 1);
+    CHECK (back.front().track == made.bass);
+}
+
 namespace
 {
 // Every file in the project's Versions folder, with its size: what a refusal must leave as it is.

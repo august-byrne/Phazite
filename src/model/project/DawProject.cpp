@@ -12,6 +12,7 @@
 #include "model/base/WholeFile.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SectionsValue.h"
 #include "model/base/internal/SongText.h"
@@ -49,6 +50,7 @@
 #include <mutex>
 #include <set>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace phazite
@@ -1292,28 +1294,6 @@ namespace
                 callback (result); // last: it may delete this
         }
     };
-
-    // The attributes the reader below reads as numbers (readNumber(), readValue(), getDoubleAttribute(), getIntAttribute()),
-    // and nothing else: a device's ID, a path or a name can look like such a number ("5E12345678901...").
-    bool isReadAsNumber (const juce::String& attribute)
-    {
-        static const juce::StringArray names { "time",        "duration",   "value",       "vel",       "playStart",   "playStop",
-                                               "contentTime", "fadeInTime", "fadeOutTime", "numerator", "denominator", "key" };
-        return names.contains (attribute);
-    }
-
-    // Each of those whose exponent JUCE's reader would overflow (model/base/Json.h: hasExponentTooLongToRead()) made the same
-    // number in a text it reads.
-    void makeExponentsReadable (juce::XmlElement& element)
-    {
-        for (int i = element.getNumAttributes(); --i >= 0;)
-            if (const auto& value = element.getAttributeValue (i);
-                isReadAsNumber (element.getAttributeName (i)) && hasExponentTooLongToRead (value))
-                element.setAttribute (element.getAttributeName (i), makeExponentReadable (value));
-
-        for (auto* child : element.getChildIterator())
-            makeExponentsReadable (*child);
-    }
 } // namespace
 
 std::unique_ptr<ProgressItem> startDawProjectExport (Song& song, PluginHost* pluginHost, const juce::File& file, const juce::String& title,
@@ -1433,27 +1413,171 @@ namespace
         return { target, true };
     }
 
-    // The paths inside the archive of the audio files its clips name (Audio elements' File), each once, in order.
-    juce::StringArray findAudioPaths (const juce::XmlElement& project)
+    // A DAWproject's element, read as its readers below read one: a child by its type (the first of it), its children of a
+    // type, an attribute's text (another's where it hasn't it), and a number. A number is read as juce::String reads one, and
+    // one whose exponent that reader would overflow (model/base/Json.h: hasExponentTooLongToRead()) as the same number made
+    // one it reads, past every double's or 0: so each number is read so where it is read, and a name, a path or a device's ID
+    // that looks like one is never read as one (known bug 170). The element a NodeView of what a file's text was read into,
+    // or a WrittenView of what the song is written as (describeDawProject()), read by the same readers.
+    template <typename View>
+    View childOfType (const View& element, std::string_view type)
     {
-        juce::StringArray paths;
-        const std::function<void (const juce::XmlElement&)> visit = [&] (const juce::XmlElement& element)
-        {
-            for (const auto* child : element.getChildIterator())
-            {
-                if (child->hasTagName ("Audio"))
-                    if (const auto* file = child->getChildByName ("File"))
-                        paths.addIfNotAlreadyThere (file->getStringAttribute ("path"));
+        for (const auto child : element)
+            if (child.getTypeName() == type)
+                return child;
 
-                visit (*child);
+        return {};
+    }
+
+    template <typename View>
+    std::vector<View> childrenOfType (const View& element, std::string_view type)
+    {
+        std::vector<View> children;
+
+        for (const auto child : element)
+            if (child.getTypeName() == type)
+                children.push_back (child);
+
+        return children;
+    }
+
+    template <typename View>
+    juce::String attributeText (const View& element, std::string_view name, const juce::String& otherwise = {})
+    {
+        const auto value = element.find (name);
+        return value.isNone() ? otherwise : value.text();
+    }
+
+    template <typename View>
+    bool holdsAttribute (const View& element, std::string_view name)
+    {
+        return ! element.find (name).isNone();
+    }
+
+    template <typename View>
+    double attributeNumber (const View& element, std::string_view name, double otherwise = 0.0)
+    {
+        const auto value = element.find (name);
+        return value.isNone() ? otherwise : makeExponentReadable (value.text()).getDoubleValue();
+    }
+
+    template <typename View>
+    int attributeWhole (const View& element, std::string_view name, int otherwise = 0)
+    {
+        const auto value = element.find (name);
+        return value.isNone() ? otherwise : value.whole();
+    }
+
+    // An element of what the song is written as (describeDawProject()), viewed as a NodeView views one a file's text was read
+    // into: the song's own side of an import, read by the readers of the file's side, its text never written nor read again.
+    // A view of the element, which outlives it.
+    class WrittenView
+    {
+    public:
+        WrittenView() noexcept = default;
+        explicit WrittenView (const juce::XmlElement* e) noexcept
+            : element (e)
+        {
+        }
+
+        bool isValid() const noexcept { return element != nullptr; }
+
+        std::string_view getTypeName() const noexcept
+        {
+            if (element == nullptr)
+                return {};
+
+            const auto& tag = element->getTagName();
+            return { tag.toRawUTF8(), tag.getNumBytesAsUTF8() };
+        }
+
+        // An attribute's value as the file's side gives one (Held.h): its text as it is, which the element keeps.
+        Held find (std::string_view name) const noexcept
+        {
+            if (element != nullptr)
+                for (const auto& attribute : element->getAttributeIterator())
+                    if (std::string_view (attribute.name.getCharPointer().getAddress()) == name)
+                        return Held::ofText ({ attribute.value.toRawUTF8(), attribute.value.getNumBytesAsUTF8() }, false);
+
+            return {};
+        }
+
+        bool hasChildren() const noexcept { return element != nullptr && element->getFirstChildElement() != nullptr; }
+
+        int getNumChildren() const noexcept { return element != nullptr ? element->getNumChildElements() : 0; }
+
+        class Iterator
+        {
+        public:
+            explicit Iterator (const juce::XmlElement* e) noexcept
+                : at (e)
+            {
             }
+
+            WrittenView operator*() const noexcept { return WrittenView (at); }
+            Iterator& operator++() noexcept
+            {
+                at = at->getNextElement();
+                return *this;
+            }
+            bool operator== (const Iterator& other) const noexcept { return at == other.at; }
+            bool operator!= (const Iterator& other) const noexcept { return at != other.at; }
+
+        private:
+            const juce::XmlElement* at;
         };
 
-        visit (project);
+        Iterator begin() const noexcept { return Iterator (element != nullptr ? element->getFirstChildElement() : nullptr); }
+        Iterator end() const noexcept { return Iterator (nullptr); }
+
+    private:
+        const juce::XmlElement* element = nullptr;
+    };
+
+    // The paths inside the archive of the audio files its clips name (Audio elements' File), each once, in the order the
+    // text has them: its elements one after another, a parent before its children (XmlReader.h), with no recursion.
+    juce::StringArray findAudioPaths (const xml::Document& project)
+    {
+        juce::StringArray paths;
+
+        for (std::uint32_t i = 0; i < project.getNumNodes(); ++i)
+            if (const NodeView element (project, i); element.getTypeName() == "Audio")
+                if (const auto file = childOfType (element, "File"); file.isValid())
+                    paths.addIfNotAlreadyThere (attributeText (file, "path"));
+
         paths.removeEmptyStrings();
         return paths;
     }
+
+    // What a DAWproject's texts are read within: what such a text can be (maxDawProjectText: a project.xml holds a song's
+    // notes and automation points, its plug-ins' states and its audio being files of their own, so megabytes for a large
+    // song), and nested no more than 512 deep. A track in a folder is nested in the folder's Track, so a DAWproject is as
+    // deep as its song's folders and a few levels more: Phazite's own export of a song as deep as its file can be (256,
+    // XmlReader.h) is a few levels deeper than that. The readers below walk folders and lanes without calling themselves
+    // (ReadTracks::collect(), hasAutomation()); the one that does, an audio clip's events (findAudio()), goes 4 deep at most.
+    constexpr int mostDawProjectDepth = 512;
+
+    std::unique_ptr<xml::Document> readDawProjectXml (juce::MemoryBlock text, xml::Text textBetweenTags)
+    {
+        // Larger than such a text can be, or not UTF-8, which is no XML a DAWproject holds: none.
+        if (text.getSize() > (size_t) maxDawProjectText
+            || ! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (text.getData()), (int) text.getSize()))
+            return nullptr;
+
+        auto read = xml::readOther (std::make_shared<const juce::MemoryBlock> (std::move (text)), schema::getNameTable(),
+                                    { .mostBytes = (size_t) maxDawProjectText, .mostDepth = mostDawProjectDepth }, textBetweenTags);
+
+        if (read.problem != xml::Problem::none)
+            return nullptr;
+
+        return std::make_unique<xml::Document> (std::move (read.document));
+    }
 } // namespace
+
+std::unique_ptr<xml::Document> readDawProjectText (juce::MemoryBlock text)
+{
+    return readDawProjectXml (std::move (text), xml::Text::skipped);
+}
 
 DawProjectFile readDawProject (const juce::File& file)
 {
@@ -1463,7 +1587,7 @@ DawProjectFile readDawProject (const juce::File& file)
     const auto limit = std::min (maxDawProjectText, getUnpackLimit (file));
 
     // Read whole, up to what such a text can be: one larger is no DAWproject Phazite reads.
-    const auto parse = [&zip, limit] (const char* name) -> std::unique_ptr<juce::XmlElement>
+    const auto readEntry = [&zip, limit] (const char* name, xml::Text textBetweenTags) -> std::unique_ptr<xml::Document>
     {
         const auto index = zip.getIndexOfFileName (name);
         const std::unique_ptr<juce::InputStream> stream (index >= 0 ? zip.createStreamForEntry (index) : nullptr);
@@ -1472,39 +1596,31 @@ DawProjectFile readDawProject (const juce::File& file)
         if (stream == nullptr || (juce::int64) stream->readIntoMemoryBlock (text, (std::ptrdiff_t) limit + 1) > limit)
             return nullptr;
 
-        // Text that is no UTF-8 is no XML a DAWproject holds.
-        if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (text.getData()), (int) text.getSize()))
-            return nullptr;
-
-        // As readEntireStreamAsString() reads it: without a byte order mark at its start; and with each number whose
-        // exponent JUCE's reader would overflow made one it reads, before any is read (known bug 170).
-        auto xml = juce::parseXML (juce::String::createStringFromData (text.getData(), (int) text.getSize()));
-
-        if (xml != nullptr)
-            makeExponentsReadable (*xml);
-
-        return xml;
+        return readDawProjectXml (std::move (text), textBetweenTags);
     };
 
-    read.project = parse ("project.xml");
-    read.metadata = parse ("metadata.xml");
+    read.project = readEntry ("project.xml", xml::Text::skipped);
 
-    if (read.project == nullptr || read.project->getTagName() != "Project")
+    if (read.project == nullptr || NodeView::root (*read.project).getTypeName() != "Project")
     {
         read.error = file.getFileName() + " isn't a DAWproject Phazite can read.";
         read.project = nullptr;
         return read;
     }
 
-    // The version it came from, as Phazite's comment names it: the 64 hexadecimal digits of its id, in brackets.
-    if (const auto* comment = read.metadata != nullptr ? read.metadata->getChildByName ("Comment") : nullptr)
+    // The version it came from, as Phazite's comment names it: the 64 hexadecimal digits of its id, in brackets. Its metadata
+    // is text between tags, read where it can be, as it says nothing else Phazite takes.
+    if (const auto metadata = readEntry ("metadata.xml", xml::Text::kept))
     {
-        const auto text = comment->getAllSubText();
+        if (const auto comment = childOfType (NodeView::root (*metadata), "Comment"); comment.isValid())
+        {
+            const auto text = metadata->getText (comment.getIndex());
 
-        for (auto open = text.indexOfChar ('('); open >= 0; open = text.indexOfChar (open + 1, '('))
-            if (const auto id = text.substring (open + 1, open + 65);
-                id.length() == 64 && id.containsOnly ("0123456789abcdef") && text[open + 65] == ')')
-                read.fromVersion = id;
+            for (auto open = text.indexOfChar ('('); open >= 0; open = text.indexOfChar (open + 1, '('))
+                if (const auto id = text.substring (open + 1, open + 65);
+                    id.length() == 64 && id.containsOnly ("0123456789abcdef") && text[open + 65] == ')')
+                    read.fromVersion = id;
+        }
     }
 
     return read;
@@ -1518,67 +1634,107 @@ namespace
         return std::abs (a - b) <= within * std::max (1.0, std::abs (b));
     }
 
-    double readNumber (const juce::XmlElement&, const char* name, double otherwise, double low, double high);
+    // A number a file says, as Phazite takes it: within a range, and what it is otherwise for what is no finite number.
+    template <typename View>
+    double readNumber (const View& element, std::string_view name, double otherwise, double low, double high)
+    {
+        const auto value = attributeNumber (element, name, otherwise);
+        return std::isfinite (value) ? juce::jlimit (low, high, value) : otherwise;
+    }
 
     // A DAWproject's tracks, by their elements' ids and in order: those that are the song's (not the master, nor a bounce
-    // Phazite added, nor a folder, whose tracks are among them, and which are its groups), and their lanes.
+    // Phazite added, nor a folder, whose tracks are among them, and which are its groups), and their lanes. Of a file read
+    // (NodeView), or of the song as it is written into one (WrittenView).
+    template <typename View>
     struct ReadTracks
     {
-        std::vector<const juce::XmlElement*> tracks, groups;
-        std::map<juce::String, const juce::XmlElement*> byID, lanes;
-        const juce::XmlElement* master = nullptr;
+        std::vector<View> tracks, groups;
+        std::map<juce::String, View> byID, lanes;
+        View master;
 
-        explicit ReadTracks (const juce::XmlElement& project)
+        explicit ReadTracks (const View& project)
         {
-            if (const auto* structure = project.getChildByName ("Structure"))
-                collect (*structure);
+            if (const auto structure = childOfType (project, "Structure"); structure.isValid())
+                collect (structure);
 
-            if (const auto* arrangement = project.getChildByName ("Arrangement"))
-                if (const auto* all = arrangement->getChildByName ("Lanes"))
-                    for (const auto* lane : all->getChildWithTagNameIterator ("Lanes"))
-                        lanes[lane->getStringAttribute ("track")] = lane;
+            if (const auto arrangement = childOfType (project, "Arrangement"); arrangement.isValid())
+                if (const auto all = childOfType (arrangement, "Lanes"); all.isValid())
+                    for (const auto& lane : childrenOfType (all, "Lanes"))
+                        lanes[attributeText (lane, "track")] = lane;
         }
 
-        void collect (const juce::XmlElement& parent)
+        // The tracks in their order, a folder's tracks after it and before the tracks after it, without calling itself: a
+        // folder's tracks as deep as its file nests them (a list of the folders it is in, each with the place it is at).
+        void collect (const View& parent)
         {
-            for (const auto* track : parent.getChildWithTagNameIterator ("Track"))
+            struct Level
             {
-                const auto* channel = track->getChildByName ("Channel");
+                std::vector<View> tracks;
+                size_t next = 0;
+            };
 
-                if (channel != nullptr && channel->getStringAttribute ("role") == "master")
+            std::vector<Level> levels;
+            levels.push_back ({ childrenOfType (parent, "Track"), 0 });
+
+            while (! levels.empty())
+            {
+                if (levels.back().next == levels.back().tracks.size())
+                {
+                    levels.pop_back();
+
+                    // The folder whose tracks those were, named by its id once they are.
+                    if (! levels.empty())
+                    {
+                        const auto folder = levels.back().tracks[levels.back().next++];
+                        byID[attributeText (folder, "id")] = folder;
+                    }
+
+                    continue;
+                }
+
+                const auto track = levels.back().tracks[levels.back().next];
+                const auto channel = childOfType (track, "Channel");
+
+                if (channel.isValid() && attributeText (channel, "role") == "master")
+                {
                     master = track;
-                else if (track->getStringAttribute ("contentType").contains ("tracks"))
+                }
+                else if (attributeText (track, "contentType").contains ("tracks"))
                 {
                     groups.push_back (track);
-                    collect (*track);
+                    levels.push_back ({ childrenOfType (track, "Track"), 0 });
+                    continue;
                 }
-                else if (! isBounce (*track))
+                else if (! isBounce (track))
+                {
                     tracks.push_back (track);
+                }
 
-                byID[track->getStringAttribute ("id")] = track;
+                byID[attributeText (track, "id")] = track;
+                ++levels.back().next;
             }
         }
 
-        static bool isBounce (const juce::XmlElement& track) { return track.getStringAttribute ("name").endsWith (" (bounce)"); }
+        static bool isBounce (const View& track) { return attributeText (track, "name").endsWith (" (bounce)"); }
 
         // A lane's clips, in order: those with notes, or those that play audio (findAudio()).
-        std::vector<const juce::XmlElement*> getClips (const juce::XmlElement& track, bool withNotes) const
+        std::vector<View> getClips (const View& track, bool withNotes) const
         {
-            std::vector<const juce::XmlElement*> clips;
+            std::vector<View> clips;
 
-            if (const auto* lane = findLane (track))
-                for (const auto* group : lane->getChildWithTagNameIterator ("Clips"))
-                    for (const auto* clip : group->getChildWithTagNameIterator ("Clip"))
-                        if ((clip->getChildByName ("Notes") != nullptr) == withNotes && (withNotes || findAudio (*clip).audio != nullptr))
+            if (const auto lane = findLane (track); lane.isValid())
+                for (const auto& group : childrenOfType (lane, "Clips"))
+                    for (const auto& clip : childrenOfType (group, "Clip"))
+                        if (childOfType (clip, "Notes").isValid() == withNotes && (withNotes || findAudio (clip).audio.isValid()))
                             clips.push_back (clip);
 
             return clips;
         }
 
-        const juce::XmlElement* findLane (const juce::XmlElement& track) const
+        View findLane (const View& track) const
         {
-            const auto lane = lanes.find (track.getStringAttribute ("id"));
-            return lane != lanes.end() ? lane->second : nullptr;
+            const auto lane = lanes.find (attributeText (track, "id"));
+            return lane != lanes.end() ? lane->second : View();
         }
 
         // What an audio clip plays: its Audio, in the clip itself, in its Warps, or in a clip of its own Clips (as Bitwig
@@ -1586,25 +1742,25 @@ namespace
         // playStart, content's unit and fades apply), its Warps if any, and where the event starts in beats from the clip.
         struct AudioEvent
         {
-            const juce::XmlElement *audio = nullptr, *event = nullptr, *warps = nullptr;
+            View audio {}, event {}, warps {};
             double offset = 0.0;
         };
 
-        static AudioEvent findAudio (const juce::XmlElement& clip, int depth = 0)
+        static AudioEvent findAudio (const View& clip, int depth = 0)
         {
-            if (const auto* audio = clip.getChildByName ("Audio"))
-                return { audio, &clip, nullptr, 0.0 };
+            if (const auto audio = childOfType (clip, "Audio"); audio.isValid())
+                return { audio, clip, {}, 0.0 };
 
-            if (const auto* warps = clip.getChildByName ("Warps"); warps != nullptr && warps->getChildByName ("Audio") != nullptr)
-                return { warps->getChildByName ("Audio"), &clip, warps, 0.0 };
+            if (const auto warps = childOfType (clip, "Warps"); warps.isValid() && childOfType (warps, "Audio").isValid())
+                return { childOfType (warps, "Audio"), clip, warps, 0.0 };
 
-            if (const auto* inner = clip.getChildByName ("Clips"); inner != nullptr && depth < 4)
+            if (const auto inner = childOfType (clip, "Clips"); inner.isValid() && depth < 4)
             {
-                for (const auto* event : inner->getChildWithTagNameIterator ("Clip"))
+                for (const auto& event : childrenOfType (inner, "Clip"))
                 {
-                    if (auto found = findAudio (*event, depth + 1); found.audio != nullptr)
+                    if (auto found = findAudio (event, depth + 1); found.audio.isValid())
                     {
-                        found.offset += readNumber (*event, "time", 0.0, -maxSongBeats, maxSongBeats)
+                        found.offset += readNumber (event, "time", 0.0, -maxSongBeats, maxSongBeats)
                                         - readNumber (clip, "playStart", 0.0, -maxSongBeats, maxSongBeats);
                         return found;
                     }
@@ -1614,33 +1770,29 @@ namespace
             return {};
         }
 
-        static int countAudioEvents (const juce::XmlElement& clip)
+        static int countAudioEvents (const View& clip)
         {
-            const auto* inner = clip.getChildByName ("Clips");
-            return inner != nullptr ? inner->getNumChildElements() : 1;
+            const auto inner = childOfType (clip, "Clips");
+            return inner.isValid() ? inner.getNumChildren() : 1;
         }
     };
 
-    double readValue (const juce::XmlElement* channel, const char* parameter, double otherwise)
-    {
-        const auto* element = channel != nullptr ? channel->getChildByName (parameter) : nullptr;
-        return element != nullptr ? element->getDoubleAttribute ("value", otherwise) : otherwise;
-    }
+    using FileTracks = ReadTracks<NodeView>;
 
-    // A number a file says, as Phazite takes it: within a range, and what it is otherwise for what is no finite number.
-    double readNumber (const juce::XmlElement& element, const char* name, double otherwise, double low, double high)
+    template <typename View>
+    double readValue (const View& channel, std::string_view parameter, double otherwise)
     {
-        const auto value = element.getDoubleAttribute (name, otherwise);
-        return std::isfinite (value) ? juce::jlimit (low, high, value) : otherwise;
+        const auto element = childOfType (channel, parameter);
+        return element.isValid() ? attributeNumber (element, "value", otherwise) : otherwise;
     }
-
     // Places and lengths in beats, and times in a file, in seconds.
     constexpr double maxSeconds = 1.0e7;
 
-    bool readMute (const juce::XmlElement* channel)
+    template <typename View>
+    bool readMute (const View& channel)
     {
-        const auto* element = channel != nullptr ? channel->getChildByName ("Mute") : nullptr;
-        return element != nullptr && element->getStringAttribute ("value") == "true";
+        const auto element = childOfType (channel, "Mute");
+        return element.isValid() && attributeText (element, "value") == "true";
     }
 
     float toDecibels (double linear)
@@ -1658,10 +1810,13 @@ namespace
 
         void take()
         {
+            // The song as it is written into one (describeDawProject()), which what the file says is compared with, read by the
+            // same readers as the file, from the elements as they are written.
             const auto written = describeDawProject (song, {}, {});
-            const ReadTracks theirs (*in.project), ours (*written.project);
+            const FileTracks theirs (NodeView::root (*in.project));
+            const ReadTracks<WrittenView> ours (WrittenView (written.project.get()));
             const auto isNew = getTrackIDs (song).size() <= 1 && getClipCount() == 0;
-            std::set<const juce::XmlElement*> matched;
+            std::set<std::uint32_t> matched; // their tracks', by their elements
             std::vector<TrackID> gone;
 
             // Into a new song, the tempo, the time signature and the markers first: what its clips are placed by.
@@ -1669,10 +1824,10 @@ namespace
                 takeTransport();
 
             // Each of the song's tracks, matched by Phazite's id or by its name; a new song's own, none: its tracks are the file's.
-            for (const auto* track : ours.tracks)
+            for (const auto& track : ours.tracks)
             {
-                const auto id = TrackID::fromRaw ((std::uint64_t) track->getStringAttribute ("id").substring (1).getLargeIntValue());
-                const juce::XmlElement* found = nullptr;
+                const auto id = TrackID::fromRaw ((std::uint64_t) attributeText (track, "id").substring (1).getLargeIntValue());
+                NodeView found;
 
                 if (isNew)
                 {
@@ -1680,92 +1835,108 @@ namespace
                     continue;
                 }
 
-                if (const auto byID = theirs.byID.find (track->getStringAttribute ("id"));
-                    byID != theirs.byID.end() && ! ReadTracks::isBounce (*byID->second))
+                if (const auto byID = theirs.byID.find (attributeText (track, "id"));
+                    byID != theirs.byID.end() && ! FileTracks::isBounce (byID->second))
                     found = byID->second;
 
-                for (const auto* other : theirs.tracks)
-                    if (found == nullptr && matched.count (other) == 0
-                        && other->getStringAttribute ("name") == track->getStringAttribute ("name"))
+                for (const auto& other : theirs.tracks)
+                    if (! found.isValid() && matched.count (other.getIndex()) == 0
+                        && attributeText (other, "name") == attributeText (track, "name"))
                         found = other;
 
-                if (found == nullptr || matched.count (found) > 0)
+                if (! found.isValid() || matched.count (found.getIndex()) > 0)
                 {
                     gone.push_back (id);
                     continue;
                 }
 
-                matched.insert (found);
-                takeChannel (id, *found, *track);
-                takeNotes (id, theirs.getClips (*found, true));
+                matched.insert (found.getIndex());
+                takeChannel (id, found, track);
+                takeNotes (id, theirs.getClips (found, true));
             }
 
             if (! gone.empty())
                 deleteTracks (song, gone, nullptr);
 
             // The tracks it adds.
-            for (const auto* track : theirs.tracks)
-                if (matched.count (track) == 0)
-                    addTrack (*track, theirs);
+            for (const auto& track : theirs.tracks)
+                if (matched.count (track.getIndex()) == 0)
+                    addTrack (track, theirs);
 
             // The master's fader.
-            if (theirs.master != nullptr && ours.master != nullptr)
-                takeFader ({}, theirs.master->getChildByName ("Channel"), ours.master->getChildByName ("Channel"));
+            if (theirs.master.isValid() && ours.master.isValid())
+                takeFader ({}, childOfType (theirs.master, "Channel"), childOfType (ours.master, "Channel"));
 
             // What a new song has no place for: the groups (their tracks came in on their own), and the master's devices.
             if (isNew)
             {
-                for (const auto* group : theirs.groups)
-                    notTaken.add (getName (*group) + ": a group, whose tracks came in on their own, without its channel");
+                for (const auto& group : theirs.groups)
+                    notTaken.add (getName (group) + ": a group, whose tracks came in on their own, without its channel");
 
-                if (theirs.master != nullptr)
-                    tellChannel (*theirs.master, theirs);
+                if (theirs.master.isValid())
+                    tellChannel (theirs.master, theirs);
             }
         }
 
-        static juce::String getName (const juce::XmlElement& track)
+        static juce::String getName (const NodeView& track)
         {
-            const auto name = track.getStringAttribute ("name").trim();
+            const auto name = attributeText (track, "name").trim();
             return name.isNotEmpty() ? name : juce::String ("A track");
         }
 
         // What a track's channel holds that isn't taken: its devices, each by its name, its sends, and its automation.
-        void tellChannel (const juce::XmlElement& track, const ReadTracks& theirs)
+        void tellChannel (const NodeView& track, const FileTracks& theirs)
         {
-            const auto* channel = track.getChildByName ("Channel");
+            const auto channel = childOfType (track, "Channel");
             const auto name = getName (track);
 
-            if (const auto* devices = channel != nullptr ? channel->getChildByName ("Devices") : nullptr;
-                devices != nullptr && devices->getNumChildElements() > 0)
+            if (const auto devices = childOfType (channel, "Devices"); devices.hasChildren())
             {
                 juce::StringArray names;
 
-                for (const auto* device : devices->getChildIterator())
-                    names.add (device->getStringAttribute ("deviceName", device->getStringAttribute ("name", device->getTagName())));
+                for (const auto device : devices)
+                {
+                    const auto type = device.getTypeName();
+                    names.add (attributeText (device, "deviceName",
+                                              attributeText (device, "name", juce::String::fromUTF8 (type.data(), (int) type.size()))));
+                }
 
                 notTaken.add (name + ": its devices (" + names.joinIntoString (", ") + ")");
             }
 
-            if (const auto* sends = channel != nullptr ? channel->getChildByName ("Sends") : nullptr;
-                sends != nullptr && sends->getNumChildElements() > 0)
+            if (childOfType (channel, "Sends").hasChildren())
                 notTaken.add (name + ": its sends");
 
-            if (const auto* lane = theirs.findLane (track); lane != nullptr && hasAutomation (*lane))
+            if (const auto lane = theirs.findLane (track); lane.isValid() && hasAutomation (lane))
                 notTaken.add (name + ": its automation");
         }
 
-        static bool hasAutomation (const juce::XmlElement& lane)
+        // Whether a lane, or a lane in it however deep, holds points: walked without calling itself.
+        static bool hasAutomation (const NodeView& lane)
         {
-            for (const auto* child : lane.getChildIterator())
-                if (child->getTagName() == "Points" || (child->getTagName() == "Lanes" && hasAutomation (*child)))
-                    return true;
+            std::vector<NodeView> toVisit { lane };
+
+            while (! toVisit.empty())
+            {
+                const auto visiting = toVisit.back();
+                toVisit.pop_back();
+
+                for (const auto child : visiting)
+                {
+                    if (child.getTypeName() == "Points")
+                        return true;
+
+                    if (child.getTypeName() == "Lanes")
+                        toVisit.push_back (child);
+                }
+            }
 
             return false;
         }
 
         int getClipCount() const { return (int) getAllClips (song).size(); }
 
-        void takeFader (TrackID id, const juce::XmlElement* theirs, const juce::XmlElement* ours)
+        void takeFader (TrackID id, const NodeView& theirs, const WrittenView& ours)
         {
             if (const auto volume = readValue (theirs, "Volume", 1.0); ! isClose (volume, readValue (ours, "Volume", 1.0)))
                 setChannelVolume (song, id, toDecibels (volume));
@@ -1774,10 +1945,10 @@ namespace
                 setChannelPan (song, id, (float) juce::jlimit (-1.0, 1.0, pan * 2.0 - 1.0));
         }
 
-        void takeChannel (TrackID id, const juce::XmlElement& theirs, const juce::XmlElement& ours)
+        void takeChannel (TrackID id, const NodeView& theirs, const WrittenView& ours)
         {
-            const auto* theirChannel = theirs.getChildByName ("Channel");
-            const auto* ourChannel = ours.getChildByName ("Channel");
+            const auto theirChannel = childOfType (theirs, "Channel");
+            const auto ourChannel = childOfType (ours, "Channel");
             takeFader (id, theirChannel, ourChannel);
 
             if (const auto mute = readMute (theirChannel); mute != readMute (ourChannel))
@@ -1786,7 +1957,7 @@ namespace
 
         // Its MIDI clips' notes, clip by clip in order: those that are a note the clip has (within what the numbers keep)
         // stay as they are; the others come, and the clip's notes it hasn't go (but those a DAWproject has no place for).
-        void takeNotes (TrackID id, const std::vector<const juce::XmlElement*>& clips)
+        void takeNotes (TrackID id, const std::vector<NodeView>& clips)
         {
             std::vector<ClipID> ourClips;
 
@@ -1807,18 +1978,18 @@ namespace
                     if (! note.muted && ! note.slide)
                         unused.push_back (note);
 
-                std::vector<const juce::XmlElement*> added;
+                std::vector<NodeView> added;
 
-                for (const auto* note : clips[i]->getChildByName ("Notes")->getChildWithTagNameIterator ("Note"))
+                for (const auto& note : childrenOfType (childOfType (clips[i], "Notes"), "Note"))
                 {
                     const auto same = std::find_if (
                         unused.begin(), unused.end(),
-                        [note, contentStart] (const NoteData& ours)
+                        [&note, contentStart] (const NoteData& ours)
                         {
-                            return ours.pitch == note->getIntAttribute ("key") && ours.channel == readNoteChannel (*note)
-                                   && isClose ((ours.start - contentStart).inBeats(), note->getDoubleAttribute ("time"))
-                                   && isClose (ours.length.inBeats(), note->getDoubleAttribute ("duration"))
-                                   && std::abs (ours.velocity - roundToNearestInt (note->getDoubleAttribute ("vel", 0.8) * 127.0)) <= 1;
+                            return ours.pitch == attributeWhole (note, "key") && ours.channel == readNoteChannel (note)
+                                   && isClose ((ours.start - contentStart).inBeats(), attributeNumber (note, "time"))
+                                   && isClose (ours.length.inBeats(), attributeNumber (note, "duration"))
+                                   && std::abs (ours.velocity - roundToNearestInt (attributeNumber (note, "vel", 0.8) * 127.0)) <= 1;
                         });
 
                     if (same != unused.end())
@@ -1836,8 +2007,8 @@ namespace
                 removeClipNotesAlone (song, clipID, gone);
                 std::vector<NoteData> notesAdded;
 
-                for (const auto* note : added)
-                    notesAdded.push_back (readNote (clipID, contentStart, *note));
+                for (const auto& note : added)
+                    notesAdded.push_back (readNote (clipID, contentStart, note));
 
                 addNotes (song, notesAdded);
                 keepWithinSong (clipID);
@@ -1856,17 +2027,14 @@ namespace
         }
 
         // A note's MIDI channel, which DAWproject counts from 0: as the song counts them, from 1 to 16.
-        static int readNoteChannel (const juce::XmlElement& note)
-        {
-            return juce::roundToInt (readNumber (note, "channel", 0.0, 0.0, 15.0)) + 1;
-        }
+        static int readNoteChannel (const NodeView& note) { return juce::roundToInt (readNumber (note, "channel", 0.0, 0.0, 15.0)) + 1; }
 
         // A DAWproject's note as a note to add to a clip (Notes.h: addNotes()).
-        static NoteData readNote (ClipID clip, BeatPosition contentStart, const juce::XmlElement& note)
+        static NoteData readNote (ClipID clip, BeatPosition contentStart, const NodeView& note)
         {
             NoteData data;
             data.clip = clip;
-            data.pitch = juce::jlimit (0, 127, note.getIntAttribute ("key"));
+            data.pitch = juce::jlimit (0, 127, attributeWhole (note, "key"));
             data.start = contentStart + BeatDuration::fromBeats (readNumber (note, "time", 0.0, -maxSongBeats, maxSongBeats));
             data.length = BeatDuration::fromBeats (readNumber (note, "duration", 1.0, 1.0 / 64.0, maxSongBeats));
             data.velocity = juce::jlimit (1, 127, juce::roundToInt (readNumber (note, "vel", 0.8, 0.0, 1.0) * 127.0));
@@ -1874,7 +2042,7 @@ namespace
             return data;
         }
 
-        void addTrack (const juce::XmlElement& track, const ReadTracks& theirs)
+        void addTrack (const NodeView& track, const FileTracks& theirs)
         {
             const auto tracks = getTrackIDs (song);
             const auto id = insertTrack (song, tracks.empty() ? TrackID() : tracks.back(), nullptr);
@@ -1882,29 +2050,29 @@ namespace
             if (! id.isValid())
                 return;
 
-            setTrackName (song, id, track.getStringAttribute ("name"));
+            setTrackName (song, id, attributeText (track, "name"));
 
-            if (const auto colour = juce::Colour::fromString ("ff" + track.getStringAttribute ("color").trimCharactersAtStart ("#"));
-                track.hasAttribute ("color") && ! colour.isTransparent())
+            if (const auto colour = juce::Colour::fromString ("ff" + attributeText (track, "color").trimCharactersAtStart ("#"));
+                holdsAttribute (track, "color") && ! colour.isTransparent())
                 setTrackColour (song, id, colour);
 
-            const auto* channel = track.getChildByName ("Channel");
+            const auto channel = childOfType (track, "Channel");
             setChannelVolume (song, id, toDecibels (readValue (channel, "Volume", 1.0)));
             setChannelPan (song, id, (float) juce::jlimit (-1.0, 1.0, readValue (channel, "Pan", 0.5) * 2.0 - 1.0));
             setTrackMuted (song, id, readMute (channel));
             tellChannel (track, theirs);
 
-            for (const auto* clip : theirs.getClips (track, true))
+            for (const auto& clip : theirs.getClips (track, true))
             {
                 // A clip with its track's name gets none of its own: it is called after its track, as Phazite's are
                 // (getClipName()).
-                const auto start = readNumber (*clip, "time", 0.0, 0.0, maxSongBeats);
-                const auto name = clip->getStringAttribute ("name");
+                const auto start = readNumber (clip, "time", 0.0, 0.0, maxSongBeats);
+                const auto name = attributeText (clip, "name");
                 auto made = makeMidiClip (song, name == getTrackName (song, id) ? juce::String() : name,
                                           { BeatPosition::fromBeats (start),
-                                            BeatPosition::fromBeats (start + readNumber (*clip, "duration", 4.0, 0.25, maxSongBeats)) });
+                                            BeatPosition::fromBeats (start + readNumber (clip, "duration", 4.0, 0.25, maxSongBeats)) });
                 made.track = id;
-                made.offset = BeatDuration::fromBeats (readNumber (*clip, "playStart", 0.0, 0.0, maxSongBeats));
+                made.offset = BeatDuration::fromBeats (readNumber (clip, "playStart", 0.0, 0.0, maxSongBeats));
                 const auto clipID = addClip (song, made);
 
                 if (! clipID.isValid())
@@ -1913,8 +2081,8 @@ namespace
                 const auto contentStart = getContentStart (song, clipID);
                 std::vector<NoteData> notes;
 
-                for (const auto* note : clip->getChildByName ("Notes")->getChildWithTagNameIterator ("Note"))
-                    notes.push_back (readNote (clipID, contentStart, *note));
+                for (const auto& note : childrenOfType (childOfType (clip, "Notes"), "Note"))
+                    notes.push_back (readNote (clipID, contentStart, note));
 
                 addNotes (song, notes);
                 keepWithinSong (clipID);
@@ -1922,8 +2090,8 @@ namespace
 
             juce::StringArray audioNotTaken;
 
-            for (const auto* clip : theirs.getClips (track, false))
-                if (const auto why = addAudioClip (id, *clip); why.isNotEmpty())
+            for (const auto& clip : theirs.getClips (track, false))
+                if (const auto why = addAudioClip (id, clip); why.isNotEmpty())
                     audioNotTaken.addIfNotAlreadyThere (why);
 
             for (const auto& why : audioNotTaken)
@@ -1933,14 +2101,14 @@ namespace
         // An audio clip: its file copied out of the zip into the song's Audio folder, once for all the clips that play it, the
         // part of it the clip plays, its fades; and, where its warps stretch it (as Bitwig Studio's do to fit a loop to the
         // tempo), following the tempo at the tempo the warps give it. What of it isn't taken, or nothing.
-        juce::String addAudioClip (TrackID track, const juce::XmlElement& clip)
+        juce::String addAudioClip (TrackID track, const NodeView& clip)
         {
-            const auto found = ReadTracks::findAudio (clip);
-            const auto* file = found.audio != nullptr ? found.audio->getChildByName ("File") : nullptr;
-            const auto* warps = found.warps;
-            const auto& event = *found.event;
+            const auto found = FileTracks::findAudio (clip);
+            const auto file = childOfType (found.audio, "File");
+            const auto& warps = found.warps;
+            const auto& event = found.event;
 
-            if (file == nullptr)
+            if (! file.isValid())
                 return "audio clips without a file";
 
             // Where it is in the file is in seconds: as the clip's content says, or as its warps map it.
@@ -1951,20 +2119,20 @@ namespace
 
             std::vector<Warp> points;
 
-            if (warps != nullptr && warps->getStringAttribute ("contentTimeUnit") == "seconds"
-                && warps->getStringAttribute ("timeUnit", "beats") == "beats")
-                for (const auto* warp : warps->getChildWithTagNameIterator ("Warp"))
-                    points.push_back ({ readNumber (*warp, "time", 0.0, -maxSongBeats, maxSongBeats),
-                                        readNumber (*warp, "contentTime", 0.0, 0.0, maxSeconds) });
+            if (warps.isValid() && attributeText (warps, "contentTimeUnit") == "seconds"
+                && attributeText (warps, "timeUnit", "beats") == "beats")
+                for (const auto& warp : childrenOfType (warps, "Warp"))
+                    points.push_back ({ readNumber (warp, "time", 0.0, -maxSongBeats, maxSongBeats),
+                                        readNumber (warp, "contentTime", 0.0, 0.0, maxSeconds) });
 
             std::stable_sort (points.begin(), points.end(), [] (const Warp& a, const Warp& b) { return a.time < b.time; });
             const auto warped =
                 points.size() >= 2 && points.back().time > points.front().time && points.back().contentTime > points.front().contentTime;
 
-            if (! warped && event.getStringAttribute ("contentTimeUnit", "beats") != "seconds")
+            if (! warped && attributeText (event, "contentTimeUnit", "beats") != "seconds")
                 return "audio clips timed in beats without warps";
 
-            const auto copied = copyOut (file->getStringAttribute ("path"));
+            const auto copied = copyOut (attributeText (file, "path"));
 
             if (copied == juce::File())
                 return "audio clips whose files aren't in it";
@@ -1972,16 +2140,16 @@ namespace
             const auto start = readNumber (clip, "time", 0.0, 0.0, maxSongBeats) + found.offset + (warped ? points.front().time : 0.0);
             const auto from =
                 std::min (maxSeconds - 0.001, warped ? points.front().contentTime : readNumber (event, "playStart", 0.0, 0.0, maxSeconds));
-            const auto to = warped ? points.back().contentTime
-                                   : readNumber (event, "playStop", readNumber (*found.audio, "duration", from + 1.0, 0.0, maxSeconds), 0.0,
-                                                 maxSeconds);
-            auto made = makeAudioClip (song, clip.getStringAttribute ("name", copied.getFileNameWithoutExtension()), copied,
+            const auto to =
+                warped ? points.back().contentTime
+                       : readNumber (event, "playStop", readNumber (found.audio, "duration", from + 1.0, 0.0, maxSeconds), 0.0, maxSeconds);
+            auto made = makeAudioClip (song, attributeText (clip, "name", copied.getFileNameWithoutExtension()), copied,
                                        BeatPosition::fromBeats (std::max (0.0, start)),
                                        { from, std::min (maxSeconds, std::max (from + 0.001, to)) });
             made.track = track;
 
             // Fades in seconds, or in beats at the song's tempo.
-            if (const auto unit = clip.getStringAttribute ("fadeTimeUnit", "seconds"); unit == "seconds" || unit == "beats")
+            if (const auto unit = attributeText (clip, "fadeTimeUnit", "seconds"); unit == "seconds" || unit == "beats")
             {
                 const auto toSeconds = unit == "beats" ? 60.0 / getTempo (song) : 1.0;
                 made.fadeIn.seconds = readNumber (clip, "fadeInTime", 0.0, 0.0, maxSeconds) * toSeconds;
@@ -2000,7 +2168,7 @@ namespace
             if (points.size() > 2)
                 return "the warps inside its audio clips (each plays straight from its first to its last)";
 
-            if (ReadTracks::countAudioEvents (clip) > 1)
+            if (FileTracks::countAudioEvents (clip) > 1)
                 return "the audio events after the first in its audio clips";
 
             return {};
@@ -2036,39 +2204,35 @@ namespace
 
         void takeTransport()
         {
-            if (const auto* transport = in.project->getChildByName ("Transport"))
-            {
-                if (const auto* tempo = transport->getChildByName ("Tempo"))
-                    setTempo (song, readNumber (*tempo, "value", 120.0, minTempo, maxTempo));
+            const auto project = NodeView::root (*in.project);
 
-                if (const auto* signature = transport->getChildByName ("TimeSignature"))
-                    setTimeSignature (song, { signature->getIntAttribute ("numerator", 4), signature->getIntAttribute ("denominator", 4) });
+            if (const auto transport = childOfType (project, "Transport"); transport.isValid())
+            {
+                if (const auto tempo = childOfType (transport, "Tempo"); tempo.isValid())
+                    setTempo (song, readNumber (tempo, "value", 120.0, minTempo, maxTempo));
+
+                if (const auto signature = childOfType (transport, "TimeSignature"); signature.isValid())
+                    setTimeSignature (song, { attributeWhole (signature, "numerator", 4), attributeWhole (signature, "denominator", 4) });
             }
 
-            const auto* arrangement = in.project->getChildByName ("Arrangement");
+            const auto arrangement = childOfType (project, "Arrangement");
 
-            if (const auto* automation = arrangement != nullptr ? arrangement->getChildByName ("TempoAutomation") : nullptr)
+            if (const auto automation = childOfType (arrangement, "TempoAutomation"); automation.isValid())
             {
-                const auto* lanes = arrangement->getChildByName ("Lanes");
-                const auto unit =
-                    automation->getStringAttribute ("timeUnit", lanes != nullptr ? lanes->getStringAttribute ("timeUnit") : "");
-                takeTempoAutomation (*automation, unit == "seconds");
+                const auto lanes = childOfType (arrangement, "Lanes");
+                const auto unit = attributeText (automation, "timeUnit", attributeText (lanes, "timeUnit"));
+                takeTempoAutomation (automation, unit == "seconds");
             }
 
-            const auto* markers = arrangement != nullptr ? arrangement->getChildByName ("Markers") : nullptr;
-            std::vector<const juce::XmlElement*> all;
-
-            if (markers != nullptr)
-                for (const auto* marker : markers->getChildWithTagNameIterator ("Marker"))
-                    all.push_back (marker);
+            const auto all = childrenOfType (childOfType (arrangement, "Markers"), "Marker");
 
             // Each a section, up to the next.
             for (size_t i = 0; i < all.size(); ++i)
             {
-                const auto start = readNumber (*all[i], "time", 0.0, 0.0, maxSongBeats);
-                const auto end = i + 1 < all.size() ? readNumber (*all[i + 1], "time", 0.0, 0.0, maxSongBeats) : start + 32.0;
+                const auto start = readNumber (all[i], "time", 0.0, 0.0, maxSongBeats);
+                const auto end = i + 1 < all.size() ? readNumber (all[i + 1], "time", 0.0, 0.0, maxSongBeats) : start + 32.0;
                 SectionInfo section;
-                section.name = all[i]->getStringAttribute ("name");
+                section.name = attributeText (all[i], "name");
                 section.length = BeatDuration::fromBeats (std::max (1.0, end - start));
                 insertSection (song, BeatPosition::fromBeats (start), section);
             }
@@ -2076,7 +2240,7 @@ namespace
 
         // The tempo's changes: each point's tempo from its time, held until the next or ramping straight to it. Times in
         // seconds become beats along the tempos before them, a ramp's as straight in time, which its ends keep.
-        void takeTempoAutomation (const juce::XmlElement& automation, bool inSeconds)
+        void takeTempoAutomation (const NodeView& automation, bool inSeconds)
         {
             struct Point
             {
@@ -2086,10 +2250,10 @@ namespace
 
             std::vector<Point> points;
 
-            for (const auto* point : automation.getChildWithTagNameIterator ("RealPoint"))
-                points.push_back ({ readNumber (*point, "time", 0.0, -maxSongBeats, maxSongBeats),
-                                    readNumber (*point, "value", 120.0, minTempo, maxTempo),
-                                    point->getStringAttribute ("interpolation") == "linear" });
+            for (const auto& point : childrenOfType (automation, "RealPoint"))
+                points.push_back ({ readNumber (point, "time", 0.0, -maxSongBeats, maxSongBeats),
+                                    readNumber (point, "value", 120.0, minTempo, maxTempo),
+                                    attributeText (point, "interpolation") == "linear" });
 
             std::stable_sort (points.begin(), points.end(), [] (const Point& a, const Point& b) { return a.time < b.time; });
 

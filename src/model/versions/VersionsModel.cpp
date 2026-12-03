@@ -2,6 +2,7 @@
 #include "VersionsModel.h"
 #include "internal/ApplySong.h"
 #include "internal/AreaClashes.h"
+#include "internal/SongDiff.h"
 #include "internal/SongMerge.h"
 #include "internal/VersionHistory.h"
 #include "model/arrangement/internal/AudioClips.h"
@@ -157,22 +158,12 @@ namespace
                "(another tool wrote it), so what it holds can't be told from what the song has.";
     }
 
-    // Why a version's song numbered otherwise than the song (Schema.h: idNumbering, areNumberedAlike()) isn't matched with
-    // it by ID, for a line's restore and a merge to say, true whichever of the two is the older: a version from before the
-    // song's IDs were given anew as it opened, or the song itself (after Restore This Version of a version from before, or on
-    // a second computer still on the song from before) against a version saved after. Matched by ID, an item of one would be
-    // taken for another of the other's (known bug 186). What makes the song another whole (a version opened, Restore This
+    // Why a version's song numbered otherwise than the song isn't matched with it by ID, for a line's restore and a merge to
+    // say (SongDiff.h: describeNumberedOtherwise()). What makes the song another whole (a version opened, Restore This
     // Version) matches nothing that way, and takes it.
-    juce::String numberedOtherwise (const juce::String& version)
-    {
-        return version
-               + " and the song number their tracks and clips differently (one of them is from before the song's items were "
-                 "numbered anew as it opened), so Phazite can't tell which track is which.";
-    }
-
     juce::String otherNumberingRefusal (const juce::String& version)
     {
-        return "Nothing was restored: " + numberedOtherwise (version)
+        return "Nothing was restored: " + describeNumberedOtherwise (version)
                + " Open the version to hear it, or restore the whole version (Restore This Version).";
     }
 
@@ -196,7 +187,7 @@ namespace
         const auto name = version != nullptr ? "\"" + getDisplayName (*version) + "\"" : juce::String ("that version");
         const auto ownBranch = version != nullptr && branch != nullptr && version->branch == branch->id;
 
-        return "Nothing was merged: " + numberedOtherwise (name + " (or the version both lines have)")
+        return "Nothing was merged: " + describeNumberedOtherwise (name + " (or the version both lines have)")
                + (ownBranch
                       ? " To go on from the newer versions: Cancel Merge if its list is open, then Discard All Changes, then Take the "
                         "Newer Versions (an automatic save keeps the song as it is now)."
@@ -863,7 +854,7 @@ bool takeBack (ProjectContext& context, const VersionChange& line)
     {
         history->restoreRefused = compared != nullptr
                                       ? otherNumberingRefusal ("\"" + getDisplayName (*compared) + "\"")
-                                      : "Nothing was discarded: " + numberedOtherwise ("the last version")
+                                      : "Nothing was discarded: " + describeNumberedOtherwise ("the last version")
                                             + " Discard All Changes makes the whole song the last version again; or save a version "
                                               "first, and a line's changes can be discarded from then on.";
         history->tellNow();

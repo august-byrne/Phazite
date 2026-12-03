@@ -2,7 +2,8 @@
 // Phazite's own reader of XML: a text's bytes made a Document of elements and their attributes, each a view into the bytes,
 // for the song's text (a project file, a version's piece). What XML 1.0 asks of a reader of this format, and nothing else: the
 // declaration, comments and processing instructions skipped; elements and attributes; the five named entities and character
-// references; text and CDATA between tags skipped (the song holds none); a document type declaration skipped (its comments,
+// references; text and CDATA between tags skipped (the song holds none), or kept where asked (Text::kept: a DAWproject's
+// metadata, model/project/internal/DawProject.h); a document type declaration skipped (its comments,
 // processing instructions and quoted texts passed over whole), nothing in it expanded. Four leniencies keep the files
 // Phazite always opened opening: a name of any letters, digits, "_", ":", ".", "-" and any character past ASCII; "<" in a
 // value; raw tabs and line ends in a value, kept as they are; and NUL bytes and white space after the root. Everything else
@@ -124,6 +125,12 @@ public:
 
     void reserve (std::size_t numNodes, std::size_t numAttributes);
 
+    // The text an element holds between its tags, its own and not its children's, where the reader kept it (Text::kept): its
+    // pieces of text and of CDATA joined in their order, the text's entities unescaped, its line ends as they are; empty
+    // where it holds none, or none was kept. And a piece of it added (the reader's).
+    juce::String getText (std::uint32_t element) const;
+    void addText (std::uint32_t element, Held text);
+
     // What the reader did that a file Phazite wrote never needs: bytes that weren't UTF-8, or character references to what is
     // no character, read as U+FFFD; an attribute given twice left out (its first holds); a document type skipped; UTF-16
     // read. For the tests and the fuzzers, never for the song.
@@ -139,6 +146,7 @@ private:
     std::vector<Node> nodes;
     std::vector<Attribute> attributes;
     std::vector<std::unique_ptr<std::string>> ownTexts;
+    std::vector<std::pair<std::uint32_t, Held>> textPieces; // the text kept between tags, each piece by its element, in order
 
     void moveAttributesToEnd (std::uint32_t element);
 };
@@ -154,14 +162,26 @@ struct Read
     juce::String describe() const;
 };
 
+// Whether the text between tags is skipped (a song's, which holds none) or kept (Document::getText()).
+enum class Text
+{
+    skipped,
+    kept
+};
+
 // A text's bytes read as a Document. UTF-8 (a byte-order mark skipped); UTF-16 with a byte-order mark read as UTF-16 (a lone
 // surrogate as U+FFFD); any byte that isn't part of UTF-8 replaced by U+FFFD. Names numbered with the table given. The
 // bytes are kept by the Document.
-Read read (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTable&, Limits = {});
+Read read (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTable&, Limits = {}, Text = Text::skipped);
+
+// The same, for a text that is no song read to be loaded (a DAWproject's, a record of the versions' store, a piece read for
+// the pieces it names): counted apart from read()'s.
+Read readOther (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTable&, Limits = {}, Text = Text::skipped);
 
 // How many texts read() read since Phazite started, on any thread: what the speed gates count of an open and of a version's
-// song (tests/PerformanceGateTests.cpp).
+// song (tests/PerformanceGateTests.cpp); and how many readOther() read.
 int countDocumentsRead();
+int countOtherDocumentsRead();
 
 // Only the root's start tag (the versions' names a project file says it grew from: model/versions/internal/VersionHistory.h,
 // findVersionsNamedByProject()): its attributes, without reading what follows it.

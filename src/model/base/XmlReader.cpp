@@ -99,6 +99,22 @@ void Document::reserve (std::size_t numNodes, std::size_t numAttributes)
     attributes.reserve (attributes.size() + numAttributes);
 }
 
+juce::String Document::getText (std::uint32_t element) const
+{
+    juce::String text;
+
+    for (const auto& [holder, piece] : textPieces)
+        if (holder == element)
+            text += piece.text();
+
+    return text;
+}
+
+void Document::addText (std::uint32_t element, Held text)
+{
+    textPieces.emplace_back (element, text);
+}
+
 //==============================================================================
 namespace
 {
@@ -251,12 +267,13 @@ namespace
     {
     public:
         Parser (const char* textToRead, std::size_t textSize, std::size_t firstByte, const NameTable& table, const Limits& limitsToKeep,
-                Read& readInto)
+                Text textBetweenTags, Read& readInto)
             : s (textToRead),
               n (textSize),
               p (firstByte),
               names (table),
               limits (limitsToKeep),
+              keepText (textBetweenTags == Text::kept),
               result (readInto),
               document (readInto.document)
         {
@@ -291,6 +308,7 @@ namespace
         std::size_t p;
         const NameTable& names;
         const Limits& limits;
+        const bool keepText;
         Read& result;
         Document& document;
         std::vector<std::uint32_t> open {};
@@ -609,6 +627,31 @@ namespace
             }
         }
 
+        // Text in the open element, to the next '<', its entities checked: kept as a piece of the element's text (Text::kept).
+        bool readTextPiece()
+        {
+            const auto start = p;
+            auto escaped = false;
+
+            while (current() != '<' && current() != '\0')
+            {
+                if (current() == '&')
+                {
+                    escaped = true;
+
+                    if (! skipEntity())
+                        return false;
+                }
+                else
+                {
+                    ++p;
+                }
+            }
+
+            document.addText (open.back(), Held::ofText ({ s + start, p - start }, escaped));
+            return true;
+        }
+
         // What follows in the open element: its end tag, a child, a comment, text.
         bool readContent()
         {
@@ -616,6 +659,9 @@ namespace
 
             if (c == '\0')
                 return fail (Problem::unclosed);
+
+            if (keepText && c != '<')
+                return readTextPiece();
 
             if (c == '&')
                 return skipEntity();
@@ -654,7 +700,15 @@ namespace
             if (startsWith ("<![CDATA["))
             {
                 p += 9;
-                return skipPast ("]]>");
+                const auto start = p;
+
+                if (! skipPast ("]]>"))
+                    return false;
+
+                if (keepText)
+                    document.addText (open.back(), Held::ofText ({ s + start, p - 3 - start }, false));
+
+                return true;
             }
 
             if (next == '?')
@@ -700,7 +754,8 @@ namespace
         }
     };
 
-    Read readText (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTable& names, Limits limits, bool rootTagAlone)
+    Read readText (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTable& names, Limits limits, Text textBetweenTags,
+                   bool rootTagAlone)
     {
         Read result;
 
@@ -748,7 +803,7 @@ namespace
         result.document.keepBytes (bytes);
 
         const auto* text = static_cast<const char*> (bytes->getData());
-        Parser (text, bytes->getSize(), start, names, limits, result).parse (rootTagAlone);
+        Parser (text, bytes->getSize(), start, names, limits, textBetweenTags, result).parse (rootTagAlone);
 
         if (result.problem != Problem::none)
         {
@@ -764,7 +819,7 @@ namespace
 
 namespace
 {
-    std::atomic<int> documentsRead { 0 }; // countDocumentsRead()
+    std::atomic<int> documentsRead { 0 }, otherDocumentsRead { 0 }; // countDocumentsRead(), countOtherDocumentsRead()
 } // namespace
 
 namespace
@@ -778,13 +833,27 @@ namespace
     }
 } // namespace
 
-Read read (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTable& names, Limits limits)
+Read read (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTable& names, Limits limits, Text textBetweenTags)
 {
     ++documentsRead;
 
     try
     {
-        return readText (std::move (bytes), names, limits, false);
+        return readText (std::move (bytes), names, limits, textBetweenTags, false);
+    }
+    catch (const std::bad_alloc&)
+    {
+        return refusedForMemory();
+    }
+}
+
+Read readOther (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTable& names, Limits limits, Text textBetweenTags)
+{
+    ++otherDocumentsRead;
+
+    try
+    {
+        return readText (std::move (bytes), names, limits, textBetweenTags, false);
     }
     catch (const std::bad_alloc&)
     {
@@ -797,11 +866,16 @@ int countDocumentsRead()
     return documentsRead.load();
 }
 
+int countOtherDocumentsRead()
+{
+    return otherDocumentsRead.load();
+}
+
 Read readRootTag (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTable& names)
 {
     try
     {
-        return readText (std::move (bytes), names, {}, true);
+        return readText (std::move (bytes), names, {}, Text::skipped, true);
     }
     catch (const std::bad_alloc&)
     {

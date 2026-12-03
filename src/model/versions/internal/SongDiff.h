@@ -63,6 +63,18 @@ struct SongChange
     bool operator== (const SongChange&) const = default;
 };
 
+// Why a version's song numbered otherwise than the song (Schema.h: idNumbering, areNumberedAlike()) isn't matched with it by
+// ID, after the version's name ("\"Before\""), true whichever of the two is the older: a version from before the song's IDs
+// were given anew as it opened, or the song itself (after Restore This Version of a version from before, or on a second
+// computer still on the song from before) against a version saved after. Matched by ID, an item of one would be taken for
+// another of the other's (known bug 186). The one sentence a line's restore, a merge and the changes list say it in.
+juce::String describeNumberedOtherwise (const juce::String& version);
+
+// The changes list's one line against a version numbered otherwise (ChangesWorker.h), the song's own, which says so: no
+// track is listed as removed and added that is only numbered anew. And whether a line is that one.
+SongChange makeNumberedOtherwiseLine();
+bool isNumberedOtherwiseLine (const SongChange&);
+
 // The changes from one song to another: its tracks in the song's order, then the tracks it doesn't have any more, the
 // master, and the song's own. Nothing for a song that is the same.
 std::vector<SongChange> findChanges (const juce::ValueTree& songBefore, const juce::ValueTree& songAfter, const PluginValues& = {});

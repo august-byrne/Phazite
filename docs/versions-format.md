@@ -249,13 +249,25 @@ A writer that lets go of pieces must leave out only pieces of its own that nothi
 days before the keeping time; and, where its own records name a version or a song that only another computer's packs
 hold, write its own copy of it first, as that computer may let go of its own.
 
+**Reading the records.** A branch's record, `working.xml`, the messages and `files.xml` are read as a project file is
+([project-format.md, section 2](project-format.md#2-the-file)), each within what it holds: nested no deeper than it is
+written, and no larger than 1 MB (a branch's record), 16 MB (`working.xml`) or 64 MB (the messages, `files.xml`). One that
+doesn't read is as none: a branch's record left out, `working.xml` (or one that isn't a `WORKING`) and the messages
+read as holding nothing, `files.xml` as holding no hash (each audio file is hashed again). A writer that writes
+`working.xml` or its own messages whole again moves one there that doesn't read aside first, to `<its name>.unread` beside
+it, which no reader reads, and never writes over it (one that holds nothing but white space and zero bytes, as a power
+loss can leave, is written over). A `local/<computer>/working.unread` makes the sweep unsure, as a file no writer gives
+in that folder; `messages/<computer>.unread` doesn't, as messages name no piece. A piece's references are read as the
+piece is.
+
 **The sweep.** A writer joins its own packs as of the keeping time: now, but no more than a week past its last sweep
 (`local/<computer>/swept`: its first line when, a time after now taken as now; then a line for each version that went
 whose bounce and edited message are still to delete, none while nothing goes), by which Local History is thinned and
 the logs' 30 days are counted too; a writer's first sweep (none noted) notes the time. Every piece written within those
 30 days counts as named, with what it names. Where a file that names something doesn't read whole (a branch's record,
 `working.xml`, a recent line of a history or a log), or a sync program left its copy of one (a "conflicted copy", or
-another name no writer gives), or a named piece can't be read (damaged, or not arrived), the walk of what is named is
+another name no writer gives: `working.unread` too), or a named piece can't be read (damaged, or not arrived, or a song's
+piece whose text doesn't read but names pieces), the walk of what is named is
 unsure. A log's or a history's line of another shape, or zero bytes, count as a file that doesn't read whole only while
 they are recent: a line whose first word is a time within the last 30 days, or zero bytes beside such lines; older ones,
 and lines without a time, are passed over. Files a system puts in folders (`desktop.ini`, `Thumbs.db`, `.DS_Store`,

@@ -20,6 +20,7 @@
 #include "engine/core/TempoMap.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/internal/XmlReader.h"
 
 #include <functional>
 #include <map>
@@ -92,17 +93,23 @@ std::unique_ptr<ProgressItem> startDawProjectExport (Song&, PluginHost*, const j
                                                      const juce::String& comment, std::function<void (const juce::Result&)> onFinished);
 
 //==============================================================================
-// Reading one (step D2): its project.xml and metadata.xml, from its zip; the version it was exported from, which the comment
-// of a DAWproject Phazite wrote names ("(<the version's id>)"), or none; and why it couldn't be read.
+// Reading one (step D2): its project.xml, from its zip; the version it was exported from, which the comment of a DAWproject
+// Phazite wrote names in its metadata.xml ("(<the version's id>)"), or none; and why it couldn't be read. Both texts are
+// another program's, read by Phazite's own reader of XML (model/base/internal/XmlReader.h), which calls itself never, within
+// the limits of what such a text holds (no larger than maxDawProjectText, nested no more than 512 deep); a text it refuses,
+// or one that isn't UTF-8, is no DAWproject Phazite reads.
 struct DawProjectFile
 {
     juce::File file;
-    std::unique_ptr<juce::XmlElement> project, metadata;
+    std::unique_ptr<xml::Document> project;
     juce::String fromVersion;
     juce::String error;
 };
 
 DawProjectFile readDawProject (const juce::File&);
+
+// A project.xml's text read as readDawProject() reads it, as its Document; none where it can't be read. Any thread.
+std::unique_ptr<xml::Document> readDawProjectText (juce::MemoryBlock text);
 
 // What a DAWproject unpacks to at most as Phazite reads it, whoever made it: its project.xml and metadata.xml no larger
 // than maxDawProjectText each, and every file it copies out of it no larger than its entry says, nor, all together, than

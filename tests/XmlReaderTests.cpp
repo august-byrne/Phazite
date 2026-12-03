@@ -52,6 +52,46 @@ TEST_CASE ("The reader reads a song's elements and attributes, each value as its
     CHECK (unknown.find ("a").text() == "1");
 }
 
+TEST_CASE ("The reader keeps the text between an element's tags where asked, its entities unescaped, and skips it otherwise")
+{
+    // As a DAWproject's metadata holds its comment (model/project/internal/DawProject.h): the element's own text and CDATA,
+    // joined, without its children's or its comments'.
+    const std::string text = "<MetaData>\n  <Comment>One &amp; &#x41;<!-- not this --> two<![CDATA[ <three> ]]></Comment>"
+                             "<Title>A <b>bold</b> title</Title><Empty/></MetaData>";
+    const auto bytes = std::make_shared<const juce::MemoryBlock> (text.data(), text.size());
+    const auto kept = xml::read (bytes, schema::getNameTable(), {}, xml::Text::kept);
+    REQUIRE (kept.problem == xml::Problem::none);
+
+    const auto root = NodeView::root (kept.document);
+    const auto comment = *root.begin();
+    const auto title = *std::next (root.begin());
+    const auto bold = *title.begin();
+    CHECK (comment.getTypeName() == "Comment");
+    CHECK (kept.document.getText (comment.getIndex()) == "One & A two <three> ");
+    CHECK (kept.document.getText (title.getIndex()) == "A  title");
+    CHECK (kept.document.getText (bold.getIndex()) == "bold");
+    CHECK (kept.document.getText ((*std::next (root.begin(), 2)).getIndex()).isEmpty());
+    CHECK (kept.document.getText (root.getIndex()).trim().isEmpty()); // white space between its children alone
+
+    // Skipped: the same elements, no text.
+    const auto skipped = xml::read (bytes, schema::getNameTable());
+    REQUIRE (skipped.problem == xml::Problem::none);
+    CHECK (skipped.document.getNumNodes() == kept.document.getNumNodes());
+    CHECK (skipped.document.getText (comment.getIndex()).isEmpty());
+
+    // Kept or not, an entity XML doesn't define in the text is refused, and a text cut short in it.
+    for (const auto mode : { xml::Text::skipped, xml::Text::kept })
+    {
+        for (const std::string& damaged : { std::string ("<a>R&B</a>"), std::string ("<a>text") })
+        {
+            CAPTURE (damaged);
+            CHECK (xml::read (std::make_shared<const juce::MemoryBlock> (damaged.data(), damaged.size()), schema::getNameTable(), {}, mode)
+                       .problem
+                   != xml::Problem::none);
+        }
+    }
+}
+
 TEST_CASE ("The reader takes what Phazite always opened: any name's characters, '<' and raw line ends in a value, NUL bytes after the root")
 {
     const auto read = readText (std::string ("<PHAZITE><TRACKS><TRACK name=\"a<b\r\n\tc\" na\xc3\xa9me=\"1\"/></TRACKS></PHAZITE>\n")

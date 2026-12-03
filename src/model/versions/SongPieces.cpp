@@ -16,8 +16,10 @@
 #include <functional>
 #include <memory>
 #include <set>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace phazite
 {
@@ -276,16 +278,18 @@ namespace
 
     // What a reference names, made of what the reference says of it: a stand-in, its type and key alone (for the pieces a piece
     // names: findReferences()).
-    juce::ValueTree makeStandIn (const juce::XmlElement& reference)
+    juce::ValueTree makeStandIn (const NodeView& reference)
     {
-        if (! isValidXmlName (reference.getStringAttribute (versions::pieceType)))
+        const auto type = reference[versions::pieceType].text();
+
+        if (! isValidXmlName (type))
             return {}; // a damaged reference names no type an element can have
 
-        juce::ValueTree standIn (reference.getStringAttribute (versions::pieceType));
+        juce::ValueTree standIn (type);
 
-        for (const auto& attribute : reference.getAttributeIterator())
-            if (! attribute.name.toString().startsWithChar ('_'))
-                standIn.setProperty (attribute.name, attribute.value, nullptr);
+        for (int i = 0; i < reference.getNumProperties(); ++i)
+            if (! reference.getPropertyNameText (i).starts_with ('_'))
+                standIn.setProperty (reference.getPropertyName (i), reference.getProperty (i).text(), nullptr);
 
         standIn.setProperty (versions::missing, true, nullptr);
         return standIn;
@@ -688,46 +692,72 @@ bool holdsStandIn (const juce::ValueTree& element)
     return false;
 }
 
-std::vector<PieceReference> findReferences (const juce::MemoryBlock& piece)
+std::vector<PieceReference> findReferences (const juce::MemoryBlock& piece, bool* unknown)
 {
     // A piece whose bytes are no UTF-8 text (a plug-in's state) names nothing, as one whose text is no XML.
     std::vector<PieceReference> found;
 
+    if (unknown != nullptr)
+        *unknown = false;
+
     if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (piece.getData()), (int) piece.getSize()))
         return found;
 
-    const auto xml = juce::parseXML (piece.toString());
+    // Read by Phazite's reader of XML (XmlReader.h), as a piece is joined, within a song's limits. One it refuses names none
+    // it can tell, though it may name some (another writer's text, as a piece's bytes are checked against its name).
+    const auto read = xml::readOther (std::make_shared<const juce::MemoryBlock> (piece), schema::getNameTable());
 
-    if (xml == nullptr)
-        return found;
-
-    const std::function<void (const juce::XmlElement&)> visit = [&] (const juce::XmlElement& element)
+    if (read.problem != xml::Problem::none)
     {
-        for (const auto* child : element.getChildIterator())
+        if (unknown != nullptr)
         {
-            if (child->getTagName() == versions::PIECE.toString())
-            {
-                const auto type = child->getStringAttribute (versions::pieceType);
-                found.push_back ({ child->getStringAttribute (versions::pieceHash),
-                                   type == versions::RUN.toString() ? type : describe (makeStandIn (*child)) });
-            }
-            else if (child->getTagName() == versions::BYTES.toString())
-            {
-                found.push_back ({ child->getStringAttribute (versions::bytesHash),
-                                   versions::BYTES.toString() + ":" + child->getStringAttribute (versions::bytesName) });
-            }
-            else if (child->getTagName() == versions::PARAMETERS.toString())
-            {
-                found.push_back ({ child->getStringAttribute (versions::parametersHash), versions::PARAMETERS.toString() });
-            }
-            else
-            {
-                visit (*child);
-            }
-        }
-    };
+            const std::string_view text (static_cast<const char*> (piece.getData()), piece.getSize());
 
-    visit (*xml);
+            for (const auto* type : { &versions::PIECE, &versions::BYTES, &versions::PARAMETERS })
+                *unknown = *unknown || text.find ("<" + type->toString().toStdString()) != std::string_view::npos;
+        }
+
+        return found;
+    }
+
+    // The elements in the text's order, a parent before its children (XmlReader.h), without recursion: a reference, and
+    // nothing inside it, under the piece's element.
+    const auto& document = read.document;
+    std::vector<bool> inReference (document.getNumNodes(), false);
+
+    for (std::uint32_t i = 1; i < document.getNumNodes(); ++i)
+    {
+        const NodeView child (document, i);
+        const auto parent = document.node (i).parent;
+
+        if (inReference[parent])
+        {
+            inReference[i] = true;
+            continue;
+        }
+
+        inReference[i] = true;
+
+        if (child.hasType (versions::PIECE))
+        {
+            const auto type = child[versions::pieceType].text();
+            found.push_back (
+                { child[versions::pieceHash].text(), type == versions::RUN.toString() ? type : describe (makeStandIn (child)) });
+        }
+        else if (child.hasType (versions::BYTES))
+        {
+            found.push_back ({ child[versions::bytesHash].text(), versions::BYTES.toString() + ":" + child[versions::bytesName].text() });
+        }
+        else if (child.hasType (versions::PARAMETERS))
+        {
+            found.push_back ({ child[versions::parametersHash].text(), versions::PARAMETERS.toString() });
+        }
+        else
+        {
+            inReference[i] = false;
+        }
+    }
+
     return found;
 }
 

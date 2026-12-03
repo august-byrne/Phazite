@@ -1246,6 +1246,37 @@ TEST_CASE (
     CHECK_FALSE (s.holds (waiting));
 }
 
+TEST_CASE ("Another computer's version whose song's piece can't be read but names pieces isn't made this computer's own in part")
+{
+    // Its song's text with something after its element: Phazite's reader refuses it (as a song's join does), so what it names
+    // is unknown, and the tree isn't whole: nothing of it is copied, the version listed as unreadable.
+    SweepLetsGo letGo;
+    Store s;
+    phazite::VersionStore b (s.folder, "computer-b");
+    auto song = s.makeSong (-1.0f);
+    auto damaged = song.pieces.at (song.song);
+    damaged.append ("<x/>", 4);
+    song.pieces.erase (song.song);
+    song.song = phazite::getPieceName (damaged);
+    song.pieces.emplace (song.song, damaged);
+
+    phazite::VersionRecord record;
+    record.branch = "theirs";
+    record.saved = s.clock.get();
+    const auto version = b.writeVersion (record, song);
+    REQUIRE (version.isNotEmpty());
+    b.getPieces().closeFiles();
+
+    s.reopen();
+    phazite::Adoption work;
+    work.versions = { version };
+    const auto adopted = phazite::adoptVersions (*s.store, work, nullptr);
+    CHECK (adopted.unreadable == juce::StringArray { version });
+    CHECK_FALSE (s.store->getPieces().hasOwnCopy (version));
+    CHECK_FALSE (s.store->getPieces().hasOwnCopy (song.song));
+    s.store->getPieces().closeFiles();
+}
+
 TEST_CASE (
     "A pack this computer writes never takes the name of another computer's, though it holds the same pieces written the same millisecond")
 {

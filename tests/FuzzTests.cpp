@@ -216,11 +216,13 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
 
 namespace
 {
-// What Phazite's reader of XML made of a text (model/base/internal/XmlReader.h): refused with a reason, or a Document every
-// element and value of which reads (each value's text unescaped, UTF-8), within the reader's bounds.
-std::string checkXmlRead (const juce::MemoryBlock& input)
+// What Phazite's reader of XML made of a text (model/base/internal/XmlReader.h), its text between tags skipped and kept
+// (xml::Text::kept, as a DAWproject's metadata is read): the same refusal with a reason either way, or a Document every
+// element and value of which reads (each value's text unescaped, UTF-8), within the reader's bounds, and, kept, each
+// element's text UTF-8 too.
+std::string checkXmlReadAs (const juce::MemoryBlock& input, phazite::xml::Text mode)
 {
-    const auto read = phazite::xml::read (std::make_shared<const juce::MemoryBlock> (input), phazite::schema::getNameTable());
+    const auto read = phazite::xml::read (std::make_shared<const juce::MemoryBlock> (input), phazite::schema::getNameTable(), {}, mode);
 
     if (read.problem != phazite::xml::Problem::none)
         return read.document.isEmpty() && read.describe().isNotEmpty() ? std::string() : "refused, a Document kept or no reason given";
@@ -248,7 +250,32 @@ std::string checkXmlRead (const juce::MemoryBlock& input)
     };
 
     visit (phazite::NodeView::root (read.document), 1);
+
+    for (std::uint32_t i = 0; i < read.document.getNumNodes() && problem.empty() && mode == phazite::xml::Text::kept; ++i)
+    {
+        const auto text = read.document.getText (i);
+
+        if (! juce::CharPointer_UTF8::isValidString (text.toRawUTF8(), (int) text.getNumBytesAsUTF8()))
+            problem = "an element's text that isn't UTF-8";
+    }
+
     return problem;
+}
+
+std::string checkXmlRead (const juce::MemoryBlock& input)
+{
+    const auto bytes = std::make_shared<const juce::MemoryBlock> (input);
+    const auto skipped = phazite::xml::read (bytes, phazite::schema::getNameTable());
+    const auto kept = phazite::xml::read (bytes, phazite::schema::getNameTable(), {}, phazite::xml::Text::kept);
+
+    if (skipped.problem != kept.problem || skipped.document.getNumNodes() != kept.document.getNumNodes())
+        return "the text between tags kept and skipped read otherwise";
+
+    for (const auto mode : { phazite::xml::Text::skipped, phazite::xml::Text::kept })
+        if (auto problem = checkXmlReadAs (input, mode); ! problem.empty())
+            return problem;
+
+    return {};
 }
 
 std::string repeat (const std::string& text, int times)
@@ -280,6 +307,11 @@ TEST_CASE ("Fuzz: Phazite's reader of XML reads within its bytes or refuses")
             if (seeds.size() < 12)
                 seeds.push_back (bytes);
     }
+
+    // And a DAWproject's metadata, text between its tags, as kept text is read.
+    seeds.push_back (fuzz::toBlock ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<MetaData>\n  <Title>Song &amp; more</Title>\n"
+                                    "  <Comment>Exported &#x41; <![CDATA[<raw>]]> (0123456789abcdef)<!-- note --> end</Comment>\n"
+                                    "</MetaData>\n"));
 
     const auto check = [] (const std::string& text, const char* what)
     {
@@ -1025,26 +1057,109 @@ TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refu
                    });
     }
 
-    SUBCASE ("Its project.xml, zipped again with its files")
+    // The archive again with one of its texts given in place of its own, the rest as they were.
+    const auto zipWith = [&] (const juce::String& entry, const juce::MemoryBlock& input)
     {
-        fuzz::run ("DAWproject project.xml", { fuzz::toBlock (seedText) }, fuzz::Shape::xml, 150,
+        fed.deleteFile();
+        juce::ZipFile::Builder builder;
+        const juce::Time when (2026, 0, 1, 0, 0);
+        builder.addEntry (std::make_unique<juce::MemoryInputStream> (input, true), 0, entry, when);
+
+        if (entry != "project.xml")
+            builder.addEntry (std::make_unique<juce::MemoryInputStream> (fuzz::toBlock (seedText), true), 0, "project.xml", when);
+
+        for (const auto& [name, bytes] : otherEntries)
+            if (name != entry)
+                builder.addEntry (std::make_unique<juce::MemoryInputStream> (bytes, true), 0, name, when);
+
+        juce::FileOutputStream out (fed);
+        REQUIRE (builder.writeToStream (out, nullptr));
+    };
+
+    SUBCASE ("Its metadata.xml, read with the text between its tags, zipped again with the rest")
+    {
+        // As Phazite writes it, and as it names the version it came from, in a comment that holds entities, CDATA and a
+        // comment of XML's.
+        juce::MemoryBlock metadata;
+
+        for (const auto& [name, bytes] : otherEntries)
+            if (name == "metadata.xml")
+                metadata = bytes;
+
+        REQUIRE (! metadata.isEmpty());
+        const auto id = juce::String::repeatedString ("0123456789abcdef", 4);
+        const auto naming = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<MetaData><Title>Seed &amp; more</Title><Comment>Exported "
+                            "<![CDATA[from \"First\"]]> &#40;"
+                            + id + ")<!-- x --> again</Comment></MetaData>\n";
+        zipWith ("metadata.xml", fuzz::toBlock (naming));
+        CHECK (phazite::readDawProject (fed).fromVersion == id);
+
+        fuzz::run ("DAWproject metadata.xml", { metadata, fuzz::toBlock (naming) }, fuzz::Shape::xml, 100,
                    [&] (const juce::MemoryBlock& input)
                    {
-                       fed.deleteFile();
+                       zipWith ("metadata.xml", input);
+                       const auto read = phazite::readDawProject (fed);
 
-                       {
-                           juce::ZipFile::Builder builder;
-                           builder.addEntry (std::make_unique<juce::MemoryInputStream> (input, true), 0, "project.xml",
-                                             juce::Time (2026, 0, 1, 0, 0));
+                       if (read.fromVersion.isNotEmpty()
+                           && (read.fromVersion.length() != 64 || ! read.fromVersion.containsOnly ("0123456789abcdef")))
+                           return std::string ("a version named that is no version's id");
 
-                           for (const auto& [name, bytes] : otherEntries)
-                               builder.addEntry (std::make_unique<juce::MemoryInputStream> (bytes, true), 0, name,
-                                                 juce::Time (2026, 0, 1, 0, 0));
+                       return take (fed);
+                   });
+    }
 
-                           juce::FileOutputStream out (fed);
-                           REQUIRE (builder.writeToStream (out, nullptr));
-                       }
+    SUBCASE ("Its project.xml, zipped again with its files")
+    {
+        // A project.xml nested a thousand and a hundred thousand levels deep, of lanes in lanes: refused as it is read, with
+        // why, by a reader that never calls itself (XmlReader.h), so that no stack is deep enough to end the program.
+        std::vector<juce::MemoryBlock> seeds { fuzz::toBlock (seedText) };
 
+        for (const auto depth : { 1000, 100000 })
+        {
+            const auto deep = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Project version=\"1.0\"><Arrangement>"
+                              + juce::String::repeatedString ("<Lanes timeUnit=\"beats\">", depth)
+                              + juce::String::repeatedString ("</Lanes>", depth) + "</Arrangement></Project>\n";
+            seeds.push_back (fuzz::toBlock (deep));
+            zipWith ("project.xml", seeds.back());
+            CAPTURE (depth);
+            const auto read = phazite::readDawProject (fed);
+            CHECK (read.project == nullptr);
+            CHECK (read.error.isNotEmpty());
+        }
+
+        // A track in 500 folders, one in another, and its lane's points in 500 lanes: within what a DAWproject is read to (512
+        // deep), and taken in by readers that walk folders and lanes without calling themselves.
+        {
+            constexpr auto folders = 500;
+            juce::String nested;
+
+            for (int i = 0; i < folders; ++i)
+                nested << "<Track contentType=\"tracks\" id=\"f" << i << "\" name=\"Folder " << i << "\">";
+
+            nested << "<Track contentType=\"notes\" id=\"deep\" name=\"Deep\"><Channel role=\"regular\" id=\"c\"/></Track>"
+                   << juce::String::repeatedString ("</Track>", folders);
+            const auto lanes = juce::String::repeatedString ("<Lanes>", folders) + "<Points id=\"p\"/>"
+                               + juce::String::repeatedString ("</Lanes>", folders);
+            seeds.push_back (fuzz::toBlock ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Project version=\"1.0\"><Structure>" + nested
+                                            + "</Structure><Arrangement><Lanes timeUnit=\"beats\"><Lanes track=\"deep\">" + lanes
+                                            + "</Lanes></Lanes></Arrangement></Project>\n"));
+            zipWith ("project.xml", seeds.back());
+            const auto read = phazite::readDawProject (fed);
+            REQUIRE (read.project != nullptr);
+            CHECK (take (fed).empty());
+
+            auto song = phazite::createSong (project);
+            const auto said = phazite::takeDawProject (*song, read).joinIntoString ("\n");
+            CHECK (said.contains ("Folder 499: a group"));
+            CHECK (said.contains ("Deep: its automation"));
+            REQUIRE (phazite::getTrackIDs (*song).size() == 1);
+            CHECK (phazite::getTrackName (*song, phazite::getTrackIDs (*song).front()) == "Deep");
+        }
+
+        fuzz::run ("DAWproject project.xml", seeds, fuzz::Shape::xml, 150,
+                   [&] (const juce::MemoryBlock& input)
+                   {
+                       zipWith ("project.xml", input);
                        return take (fed);
                    });
     }
