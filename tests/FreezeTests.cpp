@@ -19,6 +19,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
@@ -43,6 +44,7 @@
 #include "ui/playlist/TrackHeader.h"
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -957,6 +959,45 @@ TEST_CASE ("A freeze cancelled leaves the track as it was")
 
     for (const auto& file : song.project->getCacheFolder().findChildFiles (juce::File::findFiles, false))
         CHECK_FALSE (file.getFileName().startsWith ("Frozen"));
+}
+
+TEST_CASE ("A bounce cancelled while its frozen file is copied ends part of the way, and leaves no part of the copy")
+{
+    // The copy of the bounce into the Cache folder, the original's frozen file, was made at once on the render's thread, with
+    // no look at a cancel: five minutes of stereo, 115 MB, held Cancel up until all of it was written.
+    Song song;
+    auto& model = song.getSong();
+    const auto longer = phazite::test::writeSound (song.temp.folder.getChildFile ("Long Sine.wav"), 8.0);
+    REQUIRE (phazite::test::addAudioClip (model, song.bass, "Long", longer, 1.5, 6.0).isValid()); // a copy of several pieces
+    const auto tracks = phazite::getTrackIDs (model).size();
+
+    // At the first piece written, the copy waits until the bounce is cancelled: its next look at its stop finds it.
+    std::atomic<int> pieces { 0 };
+    phazite::setFileCopyPieceHook (
+        [&pieces] (const std::function<bool()>& shouldStop)
+        {
+            ++pieces;
+            const auto start = juce::Time::getMillisecondCounter();
+
+            while (! shouldStop() && juce::Time::getMillisecondCounter() - start < (juce::uint32) phazite::test::hangTimeout)
+                juce::Thread::sleep (1);
+        });
+    const juce::ScopeGuard noHook { [] { phazite::setFileCopyPieceHook (nullptr); } };
+
+    REQUIRE (phazite::canBounceSelectedTrack (song.context));
+    phazite::bounceSelectedTrack (song.context, song.host);
+    REQUIRE (song.host.render != nullptr);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&pieces] { return pieces.load() > 0; }));
+
+    song.host.render = nullptr; // Cancel, which waits for the render's thread
+    phazite::test::dispatchPendingMessages();
+    CHECK (pieces.load() == 1);
+    CHECK (song.host.finished.isEmpty());
+    CHECK (phazite::getTrackIDs (model).size() == tracks);
+    CHECK_FALSE (phazite::isFrozen (song.context, song.bass));
+
+    for (const auto& file : song.project->getCacheFolder().findChildFiles (juce::File::findFiles, false))
+        CHECK_FALSE (file.getFileName().startsWith ("Bounced"));
 }
 
 TEST_CASE ("A freeze makes the render of a clip that isn't there yet on its own thread, and freezes the clip's sound")

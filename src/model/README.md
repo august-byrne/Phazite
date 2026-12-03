@@ -79,7 +79,7 @@ What every area builds on.
 | `Json.h` | JSON read from text (`parseJson()`), wherever Phazite reads it, without the numbers JUCE's parser can't count; and a number in any text with an exponent JUCE's reader of numbers would overflow, told and made one it reads (`hasExponentTooLongToRead()`, `makeExponentReadable()`, `readDouble()`, `readFloat()`). |
 | `KeptByAge.h` | What a history kept without asking keeps as it grows old (`keepByAge()`): every one of the last two hours, the newest of each hour for a day, the newest of each day for 30 days; one rule for Local History and a project's backups. |
 | `Numbers.h` | Whole numbers made of numbers that may be no finite number (from a plug-in, a file, a device, a division), without a cast that is undefined: `toWhole()`, `roundToWhole()`, `roundToNearestInt()`, `keepFinite()`. |
-| `WholeFile.h` | A file written whole or not at all, which the project file, the autosave, the versions' files and presets are written with, and the tests' hook that makes such a write fail or slow (`WholeFileHook`); and the file of a full path that such a file holds (`makeFileOfFullPath()`). |
+| `WholeFile.h` | A file written whole or not at all, which the project file, the autosave, the versions' files and presets are written with, and the tests' hook that makes such a write fail or slow (`WholeFileHook`); a file copied whole or not at all, a piece at a time, stopping between pieces once asked to, what it made deleted if it stops or fails (`copyWholeFile()`), which a first save's copy of the project and a bounce's copy of its file into the Cache folder are made with, and the tests' hooks into it (`setFileCopyRetryHook()`, `setFileCopyPieceHook()`); and the file of a full path that such a file holds (`makeFileOfFullPath()`). |
 
 ## commands/
 
@@ -115,7 +115,7 @@ The engine as the app and the UI reach it, and what Phazite reads and opens arou
 | File | What it holds |
 |---|---|
 | `AppInfo.h` | Phazite's name and version, and the notices the About box shows. |
-| `AudioFiles.h` | What Phazite reads of an audio file without playing it, a sound's key from its name or its loop data, and a file's identity on the disk (asked at most once a second), which the player and the renders' names go by. |
+| `AudioFiles.h` | What Phazite reads of an audio file without playing it, a sound's key from its name or its loop data, and a file's identity on the disk (asked at most once a second), which the player, the renders' names and the hits found in a file go by, with the same read on a thread of its own (`readFileIdentity()`). |
 | `internal/LiveInput.h` | Live MIDI, which plays one track of the open project. |
 | `Preview.h`, `internal/Preview.h` | Previews from the browser: each sound a plan of its own on the engine for previews, beside the song's; a loop plays in time with the project. |
 | `internal/PreviewLoop.h` | A preview's loop, stretched by Rubber Band into memory as it starts. |

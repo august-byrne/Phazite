@@ -226,6 +226,79 @@ TEST_CASE ("A file's hits are found once, however often they are asked for while
     CHECK (transients.getNumAnalysed() == 2);
 }
 
+TEST_CASE ("A file's hits are asked for without a look at the disk: a file written again is looked at again once an ask of the disk "
+           "finds it so")
+{
+    // The message thread asked the file's size and time at every ask, as the audio clip editor asks at each look.
+    phazite::test::TemporaryFolder temp;
+    const auto file = writeHitsAt (temp.folder.getChildFile ("Hits.wav"), { 0.0, 0.5 }, 1.0);
+    phazite::askFileIdentity (file); // as what plays the file asks about it
+    phazite::Transients transients;
+    std::optional<std::vector<double>> hits;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            hits = transients.find (file);
+            return hits.has_value();
+        }));
+    REQUIRE (hits->size() == 2);
+
+    // Written again, longer, with another hit: until an ask of the disk finds it so, the hits found are the file's, and
+    // asking for them asks the disk nothing.
+    REQUIRE (file.deleteFile());
+    writeHitsAt (file, { 0.0, 0.5, 1.0, 1.5 }, 2.0);
+    const auto asked = phazite::countFileIdentityAsks();
+    CHECK (transients.find (file) == hits);
+    CHECK (transients.lookUp (file) == hits);
+    CHECK (phazite::countFileIdentityAsks() == asked);
+    CHECK (transients.getNumAnalysed() == 1);
+
+    // Found written again: its hits are found again.
+    phazite::askFileIdentity (file);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            hits = transients.find (file);
+            return hits.has_value();
+        }));
+    CHECK (hits->size() == 4);
+    CHECK (transients.getNumAnalysed() == 2);
+}
+
+TEST_CASE ("A file's hits found by its identity as the thread read it are found again once an ask of the disk finds it written again")
+{
+    // The identity the thread read was its own: no ask told anyone of a change, and a file no one else asked about kept its
+    // first hits for the life of the project. The check that pins that is the one of the identity known after the first
+    // find() (keepFileIdentity()); the hits found again after the ask would come without it too, as find() keys by the
+    // identity the ask leaves known.
+    phazite::test::TemporaryFolder temp;
+    const auto file = writeHitsAt (temp.folder.getChildFile ("Hits " + juce::Uuid().toString() + ".wav"), { 0.0, 0.5 }, 1.0);
+    REQUIRE (phazite::findKnownFileIdentity (file).isEmpty()); // a path no test asked about before
+    phazite::Transients transients;
+    std::optional<std::vector<double>> hits;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            hits = transients.find (file);
+            return hits.has_value();
+        }));
+    REQUIRE (hits->size() == 2);
+    CHECK (phazite::findKnownFileIdentity (file).isNotEmpty()); // the thread's read, kept as the one known
+
+    // Written again with other hits, and the change told as the next ask tells it: the next find() finds them again.
+    REQUIRE (file.deleteFile());
+    writeHitsAt (file, { 0.0, 0.5, 1.0, 1.5 }, 2.0);
+    phazite::askFileIdentity (file);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            hits = transients.find (file);
+            return hits.has_value();
+        }));
+    CHECK (hits->size() == 4);
+    CHECK (transients.getNumAnalysed() == 2);
+}
+
 TEST_CASE ("Quantize Audio moves each hit a clip plays towards the grid line nearest it, through warp markers, as one undo step")
 {
     // Hits a little early and late of beats 1, 2 and 3, on a clip that doesn't follow the tempo yet.

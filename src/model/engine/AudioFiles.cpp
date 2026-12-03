@@ -570,11 +570,13 @@ namespace
     std::uint64_t identitiesAsked = 0;             // countFileIdentityAsks()'s count
 
     // What is known of each file's identity, by its path, and when the disk was asked (none: ask at the next
-    // getFileIdentity()); with the count of noteFilesWritten() as it was last seen, and those who hear of a change.
+    // getFileIdentity()), and the count of asks at the last, if it found the file not there; with the count of
+    // noteFilesWritten() as it was last seen, and those who hear of a change.
     struct KnownIdentity
     {
         juce::String identity;
         std::optional<juce::uint32> askedAt;
+        std::optional<std::uint64_t> foundGoneAt;
     };
 
     struct Identities
@@ -591,21 +593,41 @@ namespace
     }
 } // namespace
 
+namespace
+{
+    // A file's identity as the disk says now, and whether it is there (one that isn't has no time and no length).
+    struct DiskIdentity
+    {
+        juce::String identity;
+        bool there = false;
+    };
+
+    DiskIdentity readDiskIdentity (const juce::File& file)
+    {
+        // By its path, when it was written and how long it is: a file written again at the same path (a track frozen again)
+        // is another.
+        const auto modified = file.getLastModificationTime().toMilliseconds();
+        const auto size = file.getSize();
+        return { file.getFullPathName() + "|" + juce::String (modified) + "|" + juce::String (size), modified != 0 || size != 0 };
+    }
+} // namespace
+
+juce::String readFileIdentity (const juce::File& file)
+{
+    return readDiskIdentity (file).identity;
+}
+
 juce::String askFileIdentity (const juce::File& file)
 {
-    // By its path, when it was written and how long it is: a file written again at the same path (a track frozen again) is
-    // another.
     ++identitiesAsked;
-    const auto modified = file.getLastModificationTime().toMilliseconds();
-    const auto size = file.getSize();
-    const auto path = file.getFullPathName();
-    const auto identity = path + "|" + juce::String (modified) + "|" + juce::String (size);
-    auto& known = getIdentities().known[path];
+    const auto [identity, there] = readDiskIdentity (file);
+    auto& known = getIdentities().known[file.getFullPathName()];
     const auto changed = known.identity.isNotEmpty() && known.identity != identity;
 
-    // One that isn't there (no time, no length) is asked about every time: a render not made yet is looked for again.
+    // One that isn't there is asked about every time: a render not made yet is looked for again.
     known.identity = identity;
-    known.askedAt = modified != 0 || size != 0 ? std::optional (devices::Clock::getMillisecondCounter()) : std::nullopt;
+    known.askedAt = there ? std::optional (devices::Clock::getMillisecondCounter()) : std::nullopt;
+    known.foundGoneAt = there ? std::nullopt : std::optional (identitiesAsked);
 
     if (changed)
         getIdentities().listeners.call ([&file] (FileIdentityListener& l) { l.fileIdentityChanged (file); });
@@ -647,6 +669,20 @@ juce::String findKnownFileIdentity (const juce::File& file)
     const auto& known = getIdentities().known;
     const auto found = known.find (file.getFullPathName());
     return found != known.end() ? found->second.identity : juce::String();
+}
+
+std::optional<std::uint64_t> findWhenFoundGone (const juce::File& file)
+{
+    const auto& known = getIdentities().known;
+    const auto found = known.find (file.getFullPathName());
+    return found != known.end() ? found->second.foundGoneAt : std::nullopt;
+}
+
+void keepFileIdentity (const juce::File& file, const juce::String& identity)
+{
+    // Not trusted as asked now (askedAt): it may be older than a second, and the next getFileIdentity() asks the disk.
+    if (auto& known = getIdentities().known[file.getFullPathName()]; known.identity.isEmpty())
+        known.identity = identity;
 }
 
 std::uint64_t countFileIdentityAsks() noexcept

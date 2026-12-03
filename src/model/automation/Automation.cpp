@@ -1022,6 +1022,25 @@ void setCurves (Song& song, const ParameterRef& parameter, const std::vector<int
     curve.commit();
 }
 
+void setPointPositions (Song& song, const ParameterRef& parameter, const std::vector<int>& indices, float position)
+{
+    SongCurve curve (song, parameter);
+
+    // Each as movePoints() moves one point alone by no distance: its change cut to what keeps it from 0 to 1, its beat kept
+    // within its description's range (SongCurve::setPoint()), which a point the song holds is already.
+    for (const auto index : indices)
+    {
+        if (! juce::isPositiveAndBelow (index, curve.getNumPoints()))
+            continue;
+
+        const auto now = curve.getPointPosition (index);
+        const auto change = juce::jlimit (std::min (-now, 0.0f), std::max (1.0f - now, 0.0f), position - now);
+        curve.setPoint (index, curve.getPointBeat (index), limitPosition (now + change));
+    }
+
+    curve.commit();
+}
+
 void deletePoints (Song& song, const ParameterRef& parameter, const std::vector<int>& requested)
 {
     SongCurve curve (song, parameter);

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A file written whole or not at all: what the project file, the autosave and the versions' files are written with, so
 // that a write that fails (a full disk, a drive that went) never leaves a file cut short where a whole one was, and never
-// passes for one that worked.
+// passes for one that worked; and a file copied so, which a first save's copy of the project and a bounce's copy of its
+// file into the cache are made with.
 #pragma once
 
 #include <juce_core/juce_core.h>
 
+#include <atomic>
 #include <functional>
 
 namespace phazite
@@ -23,6 +25,22 @@ juce::Result writeWholeFile (const juce::File& file, const std::function<bool (j
 
 // The same, for bytes that are at hand.
 juce::Result writeWholeFile (const juce::File& file, const void* data, size_t size);
+
+// A file copied into a new one, whole or not at all: a piece (a megabyte) at a time, so that the copy stops between pieces
+// once shouldStop says so; with its time of change kept (a frozen track's file is known by it); what it copied added to
+// `copied`, if given. What it made of the copy is deleted if it was stopped (the result says the copy was cancelled) or
+// anything couldn't be read or written (the result says what, a full disk among them); one written again while it was
+// copied is no copy of it either. A file another program holds a moment (an antivirus, the indexer, a backup tool, as it
+// is made or changed) is tried again for a second or so, but on the message thread, which no wait may hold up. Any thread.
+juce::Result copyWholeFile (const juce::File& from, const juce::File& to, const std::function<bool()>& shouldStop,
+                            std::atomic<juce::int64>* copied = nullptr);
+
+// For tests: while one is set, called on the copying thread each time a copy (above) is about to try a file again that
+// couldn't be opened, read or written, with how many tries it made, so that a test can let go of a file it holds after a
+// few; and, while the other is set, after each piece it wrote, with what says whether to stop, so that a test can stop a
+// copy part of the way. None: nullptr. Any thread.
+void setFileCopyRetryHook (std::function<void (int tries)>);
+void setFileCopyPieceHook (std::function<void (const std::function<bool()>& shouldStop)>);
 
 // A folder nothing may write into for now: a project's Versions folder while a first save copies it, from the copy's start
 // until it is over (VersionHistory::copyFolder()), as what was written after the copy would be lost with the folder the

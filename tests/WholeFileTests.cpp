@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A file written whole or not at all (src/model/base/WholeFile.h): what the project file and the versions' files are
-// written with.
+// written with; and a file copied so.
 #include "TestHelpers.h"
 #include "model/base/WholeFile.h"
+
+#include <atomic>
+#include <functional>
 
 namespace
 {
@@ -99,4 +102,48 @@ TEST_CASE ("A file that can't be written beside, or can't be replaced, fails and
     CHECK (folder.isDirectory());
     CHECK (folder.getChildFile ("Kept").existsAsFile());
     CHECK (getFileNames (temp.folder) == juce::StringArray { "File", "Song.phazite" });
+}
+
+TEST_CASE ("A file is copied whole, a piece at a time, with its time of change; stopped between pieces, it leaves nothing")
+{
+    TemporaryFolder temp;
+    const auto from = temp.folder.getChildFile ("Bounce.wav");
+    juce::MemoryBlock bytes ((size_t) (3 << 20) + 12345);
+
+    for (size_t i = 0; i < bytes.getSize(); ++i)
+        bytes[i] = (char) (i * 7);
+
+    REQUIRE (from.replaceWithData (bytes.getData(), bytes.getSize()));
+    REQUIRE (from.setLastModificationTime (juce::Time (2026, 10, 1, 12, 0)));
+
+    // Whole: what it copied counted, its time of change kept.
+    const auto copy = temp.folder.getChildFile ("Copy.wav");
+    std::atomic<juce::int64> copied { 0 };
+    REQUIRE (phazite::copyWholeFile (from, copy, nullptr, &copied).wasOk());
+    juce::MemoryBlock read;
+    REQUIRE (copy.loadFileAsData (read));
+    CHECK (read == bytes);
+    CHECK (copied.load() == (juce::int64) bytes.getSize());
+    CHECK (copy.getLastModificationTime() == from.getLastModificationTime());
+
+    // Stopped once its first piece is written (asked between pieces, before the first too): it ends there, part of the way,
+    // says so, and leaves no part of the copy.
+    const auto stopped = temp.folder.getChildFile ("Stopped.wav");
+    auto asked = 0;
+    juce::int64 writtenWhenStopped = -1;
+    phazite::setFileCopyPieceHook ([&stopped, &writtenWhenStopped] (const std::function<bool()>&)
+                                   { writtenWhenStopped = stopped.getSize(); });
+    const juce::ScopeGuard noHook { [] { phazite::setFileCopyPieceHook (nullptr); } };
+    const auto result = phazite::copyWholeFile (from, stopped, [&asked] { return ++asked > 1; });
+    CHECK (result.failed());
+    CHECK (result.getErrorMessage().contains ("cancelled"));
+    CHECK (asked == 2);
+    CHECK (writtenWhenStopped > 0);
+    CHECK (writtenWhenStopped < (juce::int64) bytes.getSize());
+    CHECK_FALSE (stopped.exists());
+
+    // One it can't make (a folder that isn't there) fails, and makes nothing; nor does a file that isn't there.
+    CHECK (phazite::copyWholeFile (from, temp.folder.getChildFile ("Gone").getChildFile ("Copy.wav"), nullptr).failed());
+    CHECK (phazite::copyWholeFile (temp.folder.getChildFile ("None.wav"), temp.folder.getChildFile ("Of None.wav"), nullptr).failed());
+    CHECK (getFileNames (temp.folder) == juce::StringArray { "Bounce.wav", "Copy.wav" });
 }

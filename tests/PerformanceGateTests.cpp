@@ -2993,6 +2993,56 @@ TEST_CASE ("Performance gate: bending several selected points of a curve reads t
     CHECK (small <= (std::uint64_t) numPoints);
 }
 
+TEST_CASE ("Performance gate: several selected points given a value read the curve as often however many they are")
+{
+    // Each point given the value was moved alone (Automation.cpp: movePoints()), each move reading and comparing the whole curve:
+    // 1,000 points of a curve of 10,000 read 10,000,000. One edit of the curve for all of them (setPointPositions()) reads it
+    // as often for 4 as for 1,000. Counted as the points read into values or compared one by one (CurveValues.h:
+    // countCurvePointsRead()); the curve of 10,000 made as a song opens, as a drawn lane comes, without an edit for each point.
+    constexpr auto numPoints = 10000;
+
+    const auto pointsReadFor = [] (int numSet)
+    {
+        auto state = phazite::test::copyWholeSong (*phazite::createSong());
+        const phazite::ParameterRef volume { phazite::DeviceID::fromRaw (2), "master volume" };
+        juce::ValueTree curve (phazite::schema::CURVE,
+                               { { phazite::schema::curveDevice, "2" }, { phazite::schema::curveParameter, volume.parameter } });
+
+        for (int i = 0; i < numPoints; ++i)
+            curve.appendChild (juce::ValueTree (phazite::schema::POINT, { { phazite::schema::pointBeat, i * 0.25 },
+                                                                          { phazite::schema::pointValue, (float) (i % 2) * 0.5f } }),
+                               nullptr);
+
+        juce::ValueTree automation (phazite::schema::AUTOMATION);
+        automation.appendChild (curve, nullptr);
+        state.appendChild (automation, nullptr);
+        const auto song = phazite::makeSong (phazite::readSongTree (state));
+        REQUIRE (phazite::getPoints (*song, volume).size() == (size_t) numPoints);
+
+        phazite::ProjectContext context { phazite::test::getEngineContext() };
+        phazite::setSong (context, song.get());
+        std::vector<int> indices;
+
+        for (int i = 0; i < numSet; ++i)
+            indices.push_back (i * (numPoints / numSet));
+
+        const auto before = phazite::countCurvePointsRead();
+        phazite::setAutomationPointPositions (context, volume, indices, 0.75f);
+        const auto read = phazite::countCurvePointsRead() - before;
+        const auto after = phazite::getPoints (*song, volume);
+        REQUIRE (after.size() == (size_t) numPoints);
+        CHECK (after[(size_t) indices.back()].position == doctest::Approx (0.75f));
+        CHECK (song->getHistory().getUndoName() == juce::String ("Set Automation Value"));
+        phazite::setSong (context, nullptr);
+        return read;
+    };
+
+    const auto small = pointsReadFor (4), large = pointsReadFor (1000);
+    MESSAGE ("Points read giving a value to 4 points of 10,000: " << small << "; to 1,000: " << large);
+    CHECK (large == small);
+    CHECK (large <= (std::uint64_t) (2 * numPoints));
+}
+
 TEST_CASE ("Performance gate: asking whether each selected section is selected reads no value of the song's sections for each")
 {
     // A paint of the sections' strip and of the playlist asks it of each section in view (SectionsStrip.cpp, Playlist.cpp), and

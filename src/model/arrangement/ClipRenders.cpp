@@ -57,6 +57,13 @@ namespace
         return needed;
     }
 
+    // How many frames a render will have: its source's, stretched; one at least. On its job, which asks the disk.
+    juce::int64 readRenderLength (const Recipe& recipe)
+    {
+        const std::unique_ptr<juce::AudioFormatReader> reader (getAudioFormats().createReaderFor (recipe.source));
+        return std::max<juce::int64> (1, stretch::getStretchedLength (reader != nullptr ? reader->lengthInSamples : 0, recipe.settings));
+    }
+
     // How many renders renderClipAudio() made, on the message thread and elsewhere (countClipRendersMade()).
     std::atomic<int> madeOnMessageThread { 0 }, madeElsewhere { 0 };
 
@@ -224,11 +231,12 @@ void purgeClipRenders (const Song& song)
 //==============================================================================
 ClipRenders::ClipRenders (const Song& s)
     : song (s),
-      jobs ("Phazite clip renders", 2, juce::Thread::Priority::low)
+      jobs ("Phazite clip renders", 2, juce::Thread::Priority::low),
+      looks ("Phazite clip renders' folder", 1, juce::Thread::Priority::low)
 {
     song.getValues()->addListener (this);
     addFileIdentityListener (*this);
-    update();
+    update(); // which looks at the folder first
 }
 
 ClipRenders::~ClipRenders()
@@ -237,16 +245,29 @@ ClipRenders::~ClipRenders()
     removeFileIdentityListener (*this);
     stopTimer();
     jobs.removeAll (true); // each stops between blocks, and is waited for
+    looks.removeAll (true);
     cancelPendingUpdate();
 }
 
 bool ClipRenders::isRendering() const
 {
     for (const auto& [render, recipe] : getNeededRenders (song))
-        if (! render.existsAsFile() && ! hasFailed (render))
+        if (! isThere (render) && ! hasFailed (render))
             return true;
 
     return false;
+}
+
+bool ClipRenders::isThere (const juce::File& render) const
+{
+    // Known there, and not found gone by an ask of the disk since (what plays asks about a render it plays as it plans).
+    const auto known = present.find (render);
+
+    if (known == present.end())
+        return false;
+
+    const auto gone = findWhenFoundGone (render);
+    return ! (gone.has_value() && *gone > known->second);
 }
 
 bool ClipRenders::hasFailed (const juce::File& render) const
@@ -254,10 +275,53 @@ bool ClipRenders::hasFailed (const juce::File& render) const
     return failed.find (render) != failed.end();
 }
 
+const std::vector<ClipID>& ClipRenders::getFailedClips() const
+{
+    // Each clip added or changed since the list was last settled, looked at alone, now that the song is whole again (nothing
+    // of the song is read as the clips' listener is told: SongValues.h): listed if the render it plays failed, and no longer
+    // if it plays another. The render named by its source's identity as known, without asking the disk (Playlist::tick()
+    // asks this): a clip whose source's identity isn't known yet stays to be looked at, as the renders are found again
+    // (update(), which may ask), which looks at every clip.
+    std::set<ClipID> unknown;
+
+    for (const auto clip : std::exchange (clipsToCheck, {}))
+    {
+        auto fails = false;
+
+        if (isAudioClip (song, clip) && isRendered (song, clip))
+        {
+            const auto identity = findKnownFileIdentity (getClipFile (song, clip));
+
+            if (identity.isEmpty())
+            {
+                unknown.insert (clip);
+                continue;
+            }
+
+            fails = hasFailed (getRenderFileOf (song, identity, getClipStretch (song, clip)));
+        }
+
+        const auto listed = std::find (failedClips.begin(), failedClips.end(), clip);
+
+        if (fails && listed == failedClips.end())
+            failedClips.push_back (clip);
+        else if (! fails && listed != failedClips.end())
+            failedClips.erase (listed);
+    }
+
+    clipsToCheck = std::move (unknown);
+    return failedClips;
+}
+
 ClipRenders::Progress ClipRenders::getProgress() const
 {
+    // Of all their frames, those of the renders made since none was being made and those of the renders being made: one
+    // whose job hasn't read its length yet counts as long as those read so far in the batch are on average, with nothing of
+    // it made. Its real length may lower the share a little as it comes in, which isn't shown: it shows what it showed last
+    // until the share passes it (doneShown, reset as the batch ends: handleAsyncUpdate()).
     Progress progress;
-    auto written = framesMade;
+    auto written = framesMade, all = framesMade;
+    juce::int64 lengthsRead = rendersMade, lengthsToCome = 0;
 
     for (const auto& [render, made] : running)
     {
@@ -265,12 +329,24 @@ ClipRenders::Progress ClipRenders::getProgress() const
             continue;
 
         ++progress.renders;
-        written += std::min (made->written.load (std::memory_order_relaxed), made->length);
+
+        if (const auto length = made->length.load (std::memory_order_relaxed); length > 0)
+        {
+            written += std::min (made->written.load (std::memory_order_relaxed), length);
+            all += length;
+            ++lengthsRead;
+        }
+        else
+        {
+            ++lengthsToCome;
+        }
     }
 
-    if (progress.renders > 0 && framesAll > 0)
-        progress.done = juce::jlimit (0.0, 1.0, (double) written / (double) framesAll);
+    if (progress.renders == 0 || lengthsRead == 0)
+        return progress;
 
+    const auto total = (double) all + (double) lengthsToCome * (double) all / (double) lengthsRead;
+    progress.done = doneShown = std::max (juce::jlimit (0.0, 1.0, (double) written / total), doneShown);
     return progress;
 }
 
@@ -281,7 +357,8 @@ std::optional<double> ClipRenders::getProgressOf (const juce::File& render) cons
     if (made == running.end() || made->second->stopped.load())
         return std::nullopt;
 
-    return juce::jlimit (0.0, 1.0, (double) made->second->written.load (std::memory_order_relaxed) / (double) made->second->length);
+    const auto length = made->second->length.load (std::memory_order_relaxed);
+    return length > 0 ? juce::jlimit (0.0, 1.0, (double) made->second->written.load (std::memory_order_relaxed) / (double) length) : 0.0;
 }
 
 void ClipRenders::update()
@@ -290,21 +367,22 @@ void ClipRenders::update()
 
     // Those no clip plays any more stop, and leave the progress.
     for (const auto& [render, made] : running)
-    {
-        if (needed.find (render) == needed.end() && ! made->stopped.load())
-        {
+        if (needed.find (render) == needed.end())
             made->stopped.store (true);
-            framesAll -= made->length;
-        }
-    }
 
     // Failures no clip needs are forgotten: a clip that needs one again (by Undo) tries it again.
     for (auto i = failed.begin(); i != failed.end();)
         i = needed.find (i->first) == needed.end() ? failed.erase (i) : std::next (i);
 
+    // Another folder (a project saved somewhere else) is looked at before anything is made in it.
+    if (song.getCacheFolder() != lookedAt)
+        lookAtFolder();
+
     for (const auto& [render, recipe] : needed)
     {
-        if (render.existsAsFile() || running.find (render) != running.end())
+        // Those known to be on the disk need nothing; nor do those being made. Nothing starts while the folder is being
+        // looked at: what is there is known once that ends (handleAsyncUpdate(), which comes back here).
+        if (isThere (render) || running.find (render) != running.end() || looking)
             continue;
 
         // One that failed waits for its source to change, which names another render, or, for one that failed as its folder
@@ -315,21 +393,57 @@ void ClipRenders::update()
 
         ++rendersStarted;
         auto made = std::make_shared<Render>();
-        made->length =
-            std::max<juce::int64> (1, stretch::getStretchedLength (getAudioFileInfo (recipe.source).lengthInSamples, recipe.settings));
-        framesAll += made->length;
         running[render] = made;
         jobs.add (
             [this, toMake = recipe, file = render, shared = std::move (made)] (const BackgroundJobs::ShouldStop& shouldStop)
             {
-                const auto stopping = [&] { return shouldStop() || shared->stopped.load(); };
-                const auto rendered = renderClipAudio (toMake.source, toMake.settings, file, stopping, &shared->written);
+                shared->length.store (readRenderLength (toMake), std::memory_order_relaxed);
+                const std::function<bool()> stopping = [&] { return shouldStop() || shared->stopped.load(); };
+                const auto asking = [&]
+                {
+                    if (clipRenderStopSeam != nullptr)
+                        clipRenderStopSeam (stopping);
+
+                    return stopping();
+                };
+                const auto rendered = renderClipAudio (toMake.source, toMake.settings, file, asking, &shared->written);
                 const auto failedNow = ! rendered && ! stopping();
-                jobFinished ({ file, failedNow, failedNow && ! canWriteInto (file.getParentDirectory()) });
+                jobFinished ({ file, rendered, failedNow, failedNow && ! canWriteInto (file.getParentDirectory()) });
             });
     }
 
     findFailedClips();
+}
+
+void ClipRenders::lookAtFolder()
+{
+    // One look at a time: one asked for meanwhile follows it, and looks at the folder as it is then.
+    if (looking)
+    {
+        lookAgain = true;
+        return;
+    }
+
+    looking = true;
+    lookedAt = song.getCacheFolder();
+    asksAtLook = countFileIdentityAsks();
+    madeWhileLooking.clear();
+    looks.add (
+        [this, folder = lookedAt] (const BackgroundJobs::ShouldStop&)
+        {
+            std::vector<std::pair<juce::File, juce::String>> there; // each with its identity on the disk, read here
+
+            for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, juce::String (renderFilePrefix) + "*.wav"))
+                there.emplace_back (file, readFileIdentity (file));
+
+            {
+                const juce::ScopedLock sl (finishedLock);
+                lookFound = std::move (there);
+                lookEnded = true;
+            }
+
+            triggerAsyncUpdate();
+        });
 }
 
 void ClipRenders::findFailedClips()
@@ -342,7 +456,7 @@ void ClipRenders::findFailedClips()
                 clips.push_back (clip);
 
     failedClips = std::move (clips);
-    failedTakenOut.clear();
+    clipsToCheck.clear();
 }
 
 void ClipRenders::checkFailedAgain()
@@ -410,13 +524,39 @@ void ClipRenders::handleAsyncUpdate()
     std::vector<Finished> done;
     juce::Array<juce::File> made;
     std::vector<juce::File> open;
-    auto checked = false;
+    std::vector<std::pair<juce::File, juce::String>> there;
+    auto checked = false, looked = false;
 
     {
         const juce::ScopedLock sl (finishedLock);
         done.swap (finished);
         open.swap (foldersChecked);
         checked = std::exchange (folderCheckEnded, false);
+        there.swap (lookFound);
+        looked = std::exchange (lookEnded, false);
+    }
+
+    // What the folder holds, as it was looked at, and what the jobs made since the look began (which it may have missed). Each
+    // found with its identity as the look read it, kept as the one known where none is (AudioFiles.h: keepFileIdentity()), so
+    // that the first ask that finds it gone tells of it (fileIdentityChanged()), even one no plan had asked about before.
+    if (looked)
+    {
+        looking = false;
+        present.clear();
+
+        for (const auto& [render, identity] : there)
+        {
+            present[render] = asksAtLook;
+            keepFileIdentity (render, identity);
+        }
+
+        for (const auto& [render, known] : madeWhileLooking)
+            present[render] = known;
+
+        madeWhileLooking.clear();
+
+        if (std::exchange (lookAgain, false))
+            lookAtFolder();
     }
 
     // Those whose folders can be written now are forgotten, so that update() tries them again.
@@ -434,26 +574,42 @@ void ClipRenders::handleAsyncUpdate()
         if (const auto found = running.find (job.render); found != running.end())
         {
             if (! found->second->stopped.load())
-                framesMade += found->second->length;
+            {
+                framesMade += found->second->length.load (std::memory_order_relaxed);
+                ++rendersMade;
+            }
 
             running.erase (found);
         }
 
-        if (job.render.existsAsFile())
+        // As its job found it on the disk as it ended.
+        if (job.there)
+        {
             made.add (job.render);
+            present[job.render] = countFileIdentityAsks();
+
+            if (looking)
+                madeWhileLooking[job.render] = countFileIdentityAsks();
+        }
         else if (job.failed)
+        {
             failed[job.render] = { job.folderShut }; // not tried again until its source or its folder changes
+        }
+    }
+
+    // None being made: the next progress starts over, with what update() starts next.
+    if (running.empty())
+    {
+        framesMade = 0;
+        rendersMade = 0;
+        doneShown = 0.0;
     }
 
     announceClipRenders (song, made);
-    update(); // starts what waited for one that stopped
+    update(); // starts what waited for one that stopped, or for the folder's look
 
     if (! failed.empty() && ! isTimerRunning())
         startTimer (failedCheckMilliseconds);
-
-    // None being made: the next progress starts over.
-    if (running.empty())
-        framesMade = framesAll = 0;
 }
 
 void ClipRenders::tracksChanged (const std::vector<TrackChange>& tracks, const std::vector<TrackID>&, const SongTracks&)
@@ -473,21 +629,19 @@ void ClipRenders::clipsChanged (const std::vector<SongValues::ClipChange>& clips
 {
     // A clip's sound, or a clip added or taken out: the renders found again in a while. The clips listed as failed follow at
     // once by their IDs alone (nothing of the song is read as the clips' listener is told: SongValues.h): one taken out leaves
-    // the list, and comes back to it as it comes back (an undo, or a move to another track); the list is found again whole as
-    // the renders are (update()).
+    // the list; one added, come back or changed (a paste, a duplicate, an undo, other settings) is looked at alone as the list
+    // is next asked for (getFailedClips()), where any render failed; the list is found again whole as the renders are
+    // (update()).
     for (const auto& change : clips)
     {
         if (! change.after.isValid())
         {
-            if (const auto found = std::find (failedClips.begin(), failedClips.end(), change.id); found != failedClips.end())
-            {
-                failedClips.erase (found);
-                failedTakenOut.insert (change.id);
-            }
+            std::erase (failedClips, change.id);
+            clipsToCheck.erase (change.id);
         }
-        else if (! change.before.isValid() && failedTakenOut.erase (change.id) > 0)
+        else if (! failed.empty())
         {
-            failedClips.push_back (change.id);
+            clipsToCheck.insert (change.id);
         }
     }
 
@@ -496,7 +650,9 @@ void ClipRenders::clipsChanged (const std::vector<SongValues::ClipChange>& clips
 
 void ClipRenders::fileIdentityChanged (const juce::File&)
 {
-    // Whichever file it is: the renders the clips need are found again as they would be after a change of the clips.
+    // Whichever file it is: the renders the clips need are found again as they would be after a change of the clips. A
+    // source written again names another render; a render found gone (what plays asks about the renders it plays) is made
+    // again, as one an ask found gone since it was known there isn't taken for there (isThere()).
     rendersMayChange();
 }
 

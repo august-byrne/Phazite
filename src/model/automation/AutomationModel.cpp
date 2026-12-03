@@ -326,11 +326,7 @@ void setAutomationPointPositions (ProjectContext& context, const ParameterRef& p
         return;
 
     const UndoStep step (*song, "Set Automation Value");
-    const auto points = getPoints (*song, parameter);
-
-    for (const auto index : indices)
-        if (juce::isPositiveAndBelow (index, (int) points.size()))
-            movePoints (*song, parameter, { index }, {}, position - points[(size_t) index].position);
+    setPointPositions (*song, parameter, indices, position); // the curve read once, however many points
 }
 
 void setAutomationCurves (ProjectContext& context, const ParameterRef& parameter, const std::vector<int>& indices, float bend)

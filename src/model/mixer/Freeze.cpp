@@ -980,14 +980,15 @@ namespace
             };
 
             // The copy made on the render's thread, not the message thread's once it is done (a bounce of five minutes is
-            // 115 MB). One that can't be made fails nothing: there is no copy, and use() goes on without it (a bounce leaves
-            // the original unfrozen).
-            const auto copyIt = [from = rendered, to = copyTo] (OfflineRender&, int, const engine::LoudnessMeter::Readings&)
+            // 115 MB), a piece at a time, so that a cancel ends it between pieces, leaving no part of it (WholeFile.h:
+            // copyWholeFile()). One that can't be made (a full disk) fails nothing: there is no copy, and use() goes on
+            // without it (a bounce leaves the original unfrozen).
+            const auto copyIt = [from = rendered, to = copyTo] (OfflineRender& offline, int, const engine::LoudnessMeter::Readings&)
             {
                 jassert (! juce::MessageManager::existsAndIsCurrentThread());
 
-                if (to != juce::File() && ! (to.getParentDirectory().createDirectory().wasOk() && from.copyFileTo (to)))
-                    to.deleteFile();
+                if (to != juce::File() && to.getParentDirectory().createDirectory().wasOk())
+                    copyWholeFile (from, to, [&offline] { return offline.isCancelled(); });
 
                 return juce::Result::ok();
             };

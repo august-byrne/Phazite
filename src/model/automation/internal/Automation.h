@@ -60,6 +60,11 @@ void setCurve (Song&, const ParameterRef&, int index, float curve);
 // read and written once, however many they are: the same changes as setCurve() for each, one after another.
 void setCurves (Song&, const ParameterRef&, const std::vector<int>& indices, float curve);
 
+// One position given to several points of a curve (an index the curve hasn't is left out), each kept on the control's
+// travel as movePoints() keeps a point it moves alone, its beat where it is; the curve read and written once, however many
+// they are: the same points as movePoints() of each alone, one after another, by the change that takes it there.
+void setPointPositions (Song&, const ParameterRef&, const std::vector<int>& indices, float position);
+
 void deletePoints (Song&, const ParameterRef&, const std::vector<int>& indices);
 void replacePoints (Song&, const ParameterRef&, BeatRange, const std::vector<AutomationPoint>&);
 

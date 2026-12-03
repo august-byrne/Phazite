@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What Phazite reads of an audio file without playing it: how long it is, at what rate and in how many channels, whether it
 // is a loop that knows its beats, and its key, and its identity on the disk; with the readers of the formats it reads.
-// Message thread only, but for readAudioFileInfo(), getTempoFromName(), getKeyFromName(), getAudioFormats() and
-// noteFilesWritten().
+// Message thread only, but for readAudioFileInfo(), readFileIdentity(), getTempoFromName(), getKeyFromName(),
+// getAudioFormats() and noteFilesWritten().
 #pragma once
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -72,12 +72,26 @@ juce::String askFileIdentity (const juce::File&);
 juce::String getFileIdentity (const juce::File&, bool* asked = nullptr);
 inline constexpr juce::uint32 trustFilesMilliseconds = 1000;
 
+// The same identity as the disk says now, neither kept nor counted nor told: for what asks the disk on a thread of its own
+// (model/arrangement/internal/Transients.h). Any thread.
+juce::String readFileIdentity (const juce::File&);
+
 // The identity an ask of the disk (above) last found for a file, however long ago, without asking: nothing for a file never
 // asked about. For what paints, which never asks the disk (a clip's waveform: src/ui/playlist/ClipWaveform.cpp), and learns of a
 // file written again from the listeners below. Message thread.
 juce::String findKnownFileIdentity (const juce::File&);
 
-// How many times the disk was asked about a file's identity (askFileIdentity()), for tests.
+// Whether the last ask of the disk about a file (above) found it not there, and if so, the count of asks then
+// (countFileIdentityAsks()); nothing for a file found there, or never asked about. Without asking: for what keeps which of its
+// own files are there (ClipRenders.h), which an ask by what plays them may find gone. Message thread.
+std::optional<std::uint64_t> findWhenFoundGone (const juce::File&);
+
+// An identity read on another thread (readFileIdentity()) kept as the one known for a file none is known for yet, so that a
+// later ask that finds the file changed tells the listeners below; trusted by no getFileIdentity(), which asks the disk.
+// Message thread.
+void keepFileIdentity (const juce::File&, const juce::String& identity);
+
+// How many times the disk was asked about a file's identity (askFileIdentity()), for tests and for findWhenFoundGone().
 std::uint64_t countFileIdentityAsks() noexcept;
 
 // Phazite wrote a sound file where a song may play one already (a DAWproject's audio unpacked at a path that was free): the

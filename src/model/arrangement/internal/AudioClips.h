@@ -142,6 +142,9 @@ bool isRendered (const Song&, ClipID);
 // ClipRenders.h). Message thread.
 juce::File getRenderFile (const Song&, const juce::File& source, const stretch::Settings&);
 
+// The same, of a source by an identity given (one known already: findKnownFileIdentity()), which asks the disk nothing.
+juce::File getRenderFileOf (const Song&, const juce::String& sourceIdentity, const stretch::Settings&);
+
 // What the start of the name of every render file is, to tell them from the rest of the Cache folder.
 inline constexpr const char* renderFilePrefix = "phaziteClip_";
 

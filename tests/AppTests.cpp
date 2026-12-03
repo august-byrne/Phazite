@@ -1378,14 +1378,14 @@ namespace
 // A recording whose copy takes a while.
 constexpr juce::int64 largeRecording = (juce::int64) 8 << 20;
 
-// While one lives, a first save's copy that meets a file another program holds stops at its first try again (Project::
-// setCopyRetryHook()) until the test lets it go on (letGo()); as it goes, it lets the copy go on, so that nothing waits for
-// it. Made after the session, so that it goes first.
+// While one lives, a first save's copy that meets a file another program holds stops at its first try again (WholeFile.h:
+// setFileCopyRetryHook()) until the test lets it go on (letGo()); as it goes, it lets the copy go on, so that nothing waits
+// for it. Made after the session, so that it goes first.
 struct CopyStopped
 {
     CopyStopped()
     {
-        phazite::Project::setCopyRetryHook (
+        phazite::setFileCopyRetryHook (
             [state = state] (int)
             {
                 state->reached = true;
@@ -1398,7 +1398,7 @@ struct CopyStopped
     ~CopyStopped()
     {
         letGo();
-        phazite::Project::setCopyRetryHook (nullptr);
+        phazite::setFileCopyRetryHook (nullptr);
     }
 
     bool isReached() const { return state->reached.load(); }
@@ -1996,7 +1996,7 @@ TEST_CASE ("A first save tries again a file another program holds a moment, and 
         return;
     }
 
-    phazite::Project::setCopyRetryHook (
+    phazite::setFileCopyRetryHook (
         [held] (int tried)
         {
             held->tries = tried;
@@ -2005,7 +2005,7 @@ TEST_CASE ("A first save tries again a file another program holds a moment, and 
                 held->file = nullptr; // on the copy's thread, before it tries again
         });
 
-    const juce::ScopeGuard noHook { [] { phazite::Project::setCopyRetryHook (nullptr); } };
+    const juce::ScopeGuard noHook { [] { phazite::setFileCopyRetryHook (nullptr); } };
     REQUIRE (s.registry.invoke ("project.save"));
     CHECK (s.waitForSave());
     CHECK (s.errors.isEmpty());

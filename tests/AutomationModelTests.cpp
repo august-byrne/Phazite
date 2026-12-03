@@ -634,6 +634,76 @@ TEST_CASE ("A straight line is an even turn of the knob: a cutoff's halfway is i
     CHECK (song.describeUndo() == juce::String ("Undo Set Automation Value"));
 }
 
+TEST_CASE ("Several points given a value at once: each kept on the control's travel and where it is, at the curve's ends and among "
+           "neighbours at one beat alike, as one undo step")
+{
+    Song song;
+    auto& model = *song.song;
+    const auto makeup = song.makeup();
+
+    // A jump at beat 2 (two points there), and points at both ends of the travel; values a float holds exactly.
+    const std::vector<phazite::AutomationPoint> start { { beats (0), 0.125f, 0.0f }, { beats (2), 0.875f, 0.25f },
+                                                        { beats (2), 0.25f, 0.0f },  { beats (4), 0.5f, -0.5f },
+                                                        { beats (6), 0.0f, 0.0f },   { beats (8), 1.0f, 0.0f } };
+    {
+        const phazite::UndoStep step (model, "Draw");
+        phazite::replacePoints (model, makeup, { beats (0), beats (8) }, start);
+    }
+    model.getHistory().clear();
+    REQUIRE (phazite::getPoints (model, makeup).size() == start.size());
+
+    // Each point's value after, every point keeping its beat, its order and its bend; then undone, the curve as it was.
+    const auto given = [&] (const std::vector<int>& indices, float position)
+    {
+        phazite::setAutomationPointPositions (song.context, makeup, indices, position);
+        const auto points = phazite::getPoints (model, makeup);
+        REQUIRE (points.size() == start.size());
+        std::vector<float> positions;
+
+        for (size_t i = 0; i < points.size(); ++i)
+        {
+            CHECK (points[i].beat == start[i].beat);
+            CHECK (juce::exactlyEqual (points[i].curve, start[i].curve));
+            positions.push_back (points[i].position);
+        }
+
+        return positions;
+    };
+
+    const auto undone = [&]
+    {
+        CHECK (song.describeUndo() == juce::String ("Undo Set Automation Value"));
+        phazite::undo (model);
+        const auto points = phazite::getPoints (model, makeup);
+        REQUIRE (points.size() == start.size());
+
+        for (size_t i = 0; i < points.size(); ++i)
+            CHECK (juce::exactlyEqual (points[i].position, start[i].position));
+    };
+
+    // The curve's ends.
+    CHECK (given ({ 0, 5 }, 0.75f) == std::vector { 0.75f, 0.875f, 0.25f, 0.5f, 0.0f, 0.75f });
+    undone();
+
+    // Neighbours at one beat, a jump made flat.
+    CHECK (given ({ 1, 2 }, 0.375f) == std::vector { 0.125f, 0.375f, 0.375f, 0.5f, 0.0f, 1.0f });
+    undone();
+
+    // Past the travel's top, and its bottom: each kept on it.
+    CHECK (given ({ 2, 3, 4 }, 1.5f) == std::vector { 0.125f, 0.875f, 1.0f, 1.0f, 1.0f, 1.0f });
+    undone();
+    CHECK (given ({ 3, 5 }, -0.25f) == std::vector { 0.125f, 0.875f, 0.25f, 0.0f, 0.0f, 0.0f });
+    undone();
+
+    // In any order, those the curve hasn't left out.
+    CHECK (given ({ 5, 0, 9, -1, 3 }, 0.25f) == std::vector { 0.25f, 0.875f, 0.25f, 0.25f, 0.0f, 0.25f });
+    undone();
+
+    // Given the value they have: nothing changes, and no step is made.
+    CHECK (given ({ 2 }, 0.25f) == std::vector { 0.125f, 0.875f, 0.25f, 0.5f, 0.0f, 1.0f });
+    CHECK_FALSE (model.getHistory().canUndo());
+}
+
 TEST_CASE ("Selected points stay selected, and only they, as points are added or removed before them, undone and redone")
 {
     // The selection kept the points' indices: an earlier point's addition undone left it on the points after them, which

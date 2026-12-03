@@ -18,7 +18,6 @@
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
-#include "TestSongTrees.h"
 #include "TestTracks.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/synth/Synth.h"
@@ -27,7 +26,6 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"
-#include "model/base/internal/SongText.h"
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/TrackSwitchesValue.h"
 #include "model/base/internal/TracksArea.h"
@@ -44,6 +42,7 @@
 #include "model/playback/internal/SongPlayer.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/project/internal/SongLoader.h"
 #include "model/transport/RecordingModel.h"
 #include "model/versions/internal/ApplySong.h"
 #include "model/versions/internal/AreaClashes.h"
@@ -53,6 +52,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <utility>
@@ -512,19 +512,6 @@ bool toldAny (const Watched::Heard& heard, TrackID id, std::uint16_t parts)
     return found != heard.told.told.end() && (found->second.parts & parts) != 0;
 }
 
-juce::ValueTree parse (const juce::String& xml)
-{
-    const auto parsed = juce::parseXML (xml);
-    REQUIRE (parsed != nullptr);
-    return juce::ValueTree::fromXml (*parsed);
-}
-
-juce::String writeText (const juce::ValueTree& song)
-{
-    juce::MemoryOutputStream text;
-    phazite::writeProjectText (text, song);
-    return text.toString();
-}
 } // namespace
 
 TEST_CASE ("Song values' tracks: each edit of tracks, its Undo and its Redo tell each track that differs, and nothing else")
@@ -945,7 +932,7 @@ TEST_CASE ("Song values' tracks: MIDI learn of the master's fader ends as a merg
 }
 
 TEST_CASE ("Song values' tracks, benchmark: the 200-track benchmark song made and opened, its time and allocations, each track "
-           "read once as it opens"
+           "read twice as it opens"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
     phazite::test::TestSong s;
@@ -955,24 +942,38 @@ TEST_CASE ("Song values' tracks, benchmark: the 200-track benchmark song made an
     const auto made = juce::Time::getMillisecondCounterHiRes() - start;
     const auto readMaking = phazite::countTracksReadAsValues() - readBefore;
 
+    // Its text as a save writes it (SongState.h: writeProjectText()), read and made a song as a project opens it
+    // (SongLoader.h: readSongText(); Project.h: makeSong()).
     auto& song = *phazite::findSong (s.context);
-    const auto text = writeText (phazite::test::copyWholeSong (song));
+    juce::MemoryOutputStream written;
+    phazite::writeProjectText (written, phazite::getSongState (song));
+    const auto text = std::make_shared<const juce::MemoryBlock> (written.getMemoryBlock());
     const auto tracks = phazite::getTrackIDs (song).size();
+    REQUIRE_FALSE (phazite::getCurveKeys (song).empty());
 
     const auto readOpening = phazite::countTracksReadAsValues();
     const auto openStart = juce::Time::getMillisecondCounterHiRes();
     phazite::Song::Ptr opened;
-    const auto openAllocations = phazite::test::countAllocations ([&opened, &text] { opened = phazite::makeSong (parse (text)); });
+    juce::String whyNot;
+    const auto openAllocations = phazite::test::countAllocations (
+        [&opened, &text, &whyNot]
+        {
+            if (auto state = phazite::readSongText (text, {}, whyNot))
+                opened = phazite::makeSong (std::move (*state));
+        });
     const auto openTime = juce::Time::getMillisecondCounterHiRes() - openStart;
     const auto readOpened = phazite::countTracksReadAsValues() - readOpening;
-    REQUIRE (opened != nullptr);
+    REQUIRE_MESSAGE (opened != nullptr, whyNot);
 
     MESSAGE ("200-track song: " << tracks << " tracks; made in " << made << " ms, " << allocations.value_or (-1)
                                 << " allocations, tracks read whole " << readMaking << "; opened in " << openTime << " ms, "
                                 << openAllocations.value_or (-1) << " allocations, tracks read whole " << readOpened);
 
-    // Each track and the master once, as the keeper takes them; none by the loader's rule (a song Phazite wrote).
-    CHECK (readOpened == tracks + 1);
-    CHECK (readMaking >= tracks);
+    // Made through the tracks' setters, which read no track whole. Opened, each track and the master read twice: once by the
+    // loader's check of what the song's curves name (SongLoader.cpp: Keeper::locateHeld(), which reads them once for a song
+    // with curves or MIDI links, as this one has automation), and once as the song takes its values (TracksArea.h:
+    // readHeldTracksIn()); none by the loader's rule, which rewrites no track of a song Phazite wrote.
+    CHECK (readMaking == 0);
+    CHECK (readOpened == 2 * (tracks + 1));
     phazite::test::checkSong (*opened);
 }

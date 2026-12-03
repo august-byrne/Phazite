@@ -9,10 +9,12 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/synth/Synth.h"
+#include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/ClipRenders.h"
+#include "model/arrangement/internal/Clipboard.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -38,8 +40,12 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <functional>
+#include <set>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -63,6 +69,13 @@ std::pair<double, int> findLoudestMillisecond (const float* samples, int from, i
     }
 
     return loudest;
+}
+
+// A folder for a case's loop, of a name no other case uses: what Phazite knows of a file's identity is kept by its path for
+// the whole run (model/engine/AudioFiles.h), trusted for a second, and a temporary folder's name comes again.
+juce::File ownFolder (const juce::File& in, const juce::String& name)
+{
+    return in.getChildFile (name + " " + juce::Uuid().toString());
 }
 
 // What an audio clip plays, its file or Phazite's render of it; and how long it lasts, in the song's seconds.
@@ -320,6 +333,292 @@ TEST_CASE ("Deleting a tempo change starts the renders it makes needed: a loop a
     const auto render = playedFileOf (song, loop);
     CHECK (phazite::test::dispatchMessagesUntil ([&render] { return phazite::getAudioFileInfo (render).isValid(); }));
     phazite::purgeClipRenders (song);
+}
+
+TEST_CASE ("A project's renders know which are made without asking the disk as the clips change; one deleted behind them is made "
+           "again once an ask of the disk finds it gone")
+{
+    // They asked the disk on the message thread whether each render needed was there, at every look after a change.
+    phazite::test::TemporaryFolder temp;
+    const auto songPtr = phazite::createSong();
+    auto& song = *songPtr;
+    const auto track = phazite::getTrackIDs (song)[0];
+    const auto loop = phazite::importFile (song, track, writeClicks (ownFolder (temp.folder, "Loop"), 4, 120.0), phazite::BeatPosition());
+    REQUIRE (isAudioClip (song, loop));
+    phazite::ClipRenders renders (song);
+
+    phazite::setTempo (song, 100.0);
+    const auto render = playedFileOf (song, loop);
+    REQUIRE (phazite::isRendered (song, loop));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&renders] { return ! renders.isRendering(); }));
+    REQUIRE (render.existsAsFile());
+    phazite::askFileIdentity (render); // as what plays asks about the renders it plays
+    const auto started = renders.getRendersStarted();
+
+    // Deleted behind their back: the clips changing again, and their look at once, ask the disk nothing, so nothing starts and
+    // nothing waits.
+    REQUIRE (render.deleteFile());
+
+    {
+        const phazite::UndoStep step (song, "Change Clip Gain");
+        phazite::setClipGain (song, loop, -3.0f);
+    }
+
+    renders.checkFailedAgain(); // what its timer does: the renders found again
+    CHECK (renders.getRendersStarted() == started);
+    CHECK_FALSE (renders.isRendering());
+
+    // Once an ask of the disk finds it gone (what plays asks at its next plan), it is made again.
+    phazite::askFileIdentity (render);
+    CHECK (phazite::test::dispatchMessagesUntil ([&render] { return phazite::getAudioFileInfo (render).isValid(); }));
+    CHECK (renders.getRendersStarted() == started + 1);
+    phazite::purgeClipRenders (song);
+}
+
+TEST_CASE ("A render the renders knew there, deleted while no clip needed it, is made again once a clip needs it and an ask finds it "
+           "gone")
+{
+    // Known there by the look as the project opened, it was taken for there for good: an ask that found it gone told no one, as
+    // its identity had never been asked, and the clip that needed it again stayed silent.
+    phazite::test::TemporaryFolder temp;
+    const auto songPtr = phazite::createSong();
+    auto& song = *songPtr;
+    const auto track = phazite::getTrackIDs (song)[0];
+    const auto loop = phazite::importFile (song, track, writeClicks (ownFolder (temp.folder, "Loop"), 4, 120.0), phazite::BeatPosition());
+    REQUIRE (isAudioClip (song, loop));
+    phazite::setTempo (song, 100.0);
+    REQUIRE (phazite::renderMissingClipAudio (song)); // left in the cache, as by a crash (its source asked about now)
+    const auto render = playedFileOf (song, loop);
+    REQUIRE (render.existsAsFile());
+    song.getHistory().clear();
+
+    phazite::ClipRenders renders (song);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&renders] { return ! renders.isRendering(); })); // the look found it
+    CHECK (renders.getRendersStarted() == 0);
+
+    // No clip needs it, and it goes; an Undo needs it again, and what plays asks about it once.
+    phazite::setTempo (song, 120.0);
+    REQUIRE_FALSE (phazite::isRendered (song, loop));
+    REQUIRE (render.deleteFile());
+    phazite::undo (song);
+    REQUIRE (playedFileOf (song, loop) == render);
+    phazite::askFileIdentity (render);
+
+    CHECK (renders.isRendering());
+    renders.checkFailedAgain(); // the renders found again, as after a change
+    CHECK (renders.getRendersStarted() == 1);
+    CHECK (phazite::test::dispatchMessagesUntil ([&render] { return phazite::getAudioFileInfo (render).isValid(); }));
+    phazite::purgeClipRenders (song);
+}
+
+TEST_CASE ("A render the look found, deleted and then found gone by an ask after the renders were last found, is made again")
+{
+    // As a track frozen as the project opened, then unfrozen: no plan had asked about its clip's render, so the ask that found
+    // it gone, after the renders were found again, told no one, and the clip was silent until the next change.
+    phazite::test::TemporaryFolder temp;
+    const auto songPtr = phazite::createSong();
+    auto& song = *songPtr;
+    const auto track = phazite::getTrackIDs (song)[0];
+    const auto loop = phazite::importFile (song, track, writeClicks (ownFolder (temp.folder, "Loop"), 4, 120.0), phazite::BeatPosition());
+    REQUIRE (isAudioClip (song, loop));
+    phazite::setTempo (song, 100.0);
+    REQUIRE (phazite::renderMissingClipAudio (song));
+    const auto render = playedFileOf (song, loop);
+    REQUIRE (render.existsAsFile());
+
+    phazite::ClipRenders renders (song);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&renders] { return ! renders.isRendering(); })); // the look found it
+
+    // Gone, the renders found again before anything asks about it: it counts as there still.
+    REQUIRE (render.deleteFile());
+    renders.checkFailedAgain();
+    CHECK (renders.getRendersStarted() == 0);
+
+    // What plays asks about it now: it is made again, with nothing else changed.
+    phazite::askFileIdentity (render);
+    CHECK (phazite::test::dispatchMessagesUntil ([&render] { return phazite::getAudioFileInfo (render).isValid(); }));
+    CHECK (renders.getRendersStarted() == 1);
+    phazite::purgeClipRenders (song);
+}
+
+TEST_CASE ("The renders' progress shows what is made of all of them, never falls, and comes to its end")
+{
+    // A render's length counts once its job has read it; with two threads, a third waits with none. Left out of the whole,
+    // the share ran ahead (two renders of three half made showed half); counted in it only as its length came in, the share
+    // fell. Three renders of one length: the share shown is at most what is made of the three, as each says how far it has
+    // come (read after it), and never less than it showed before.
+    phazite::test::TemporaryFolder temp;
+    const auto songPtr = phazite::createSong();
+    auto& song = *songPtr;
+    const auto track = phazite::getTrackIDs (song)[0];
+    std::vector<phazite::ClipID> loops;
+
+    for (const auto& [fileName, startBeat] : { std::pair { "One", 0.0 }, std::pair { "Two", 16.0 }, std::pair { "Three", 32.0 } })
+    {
+        loops.push_back (
+            phazite::importFile (song, track, writeClicks (ownFolder (temp.folder, fileName), 16, 120.0), phazite::test::at (startBeat)));
+        REQUIRE (isAudioClip (song, loops.back()));
+    }
+
+    // Each job held at the stretcher's first ask until the test lets them go.
+    std::atomic<bool> held { true };
+    std::atomic<int> waiting { 0 };
+    phazite::setClipRenderStopSeam (
+        [&held, &waiting] (const std::function<bool()>& shouldStop)
+        {
+            ++waiting;
+
+            while (held.load() && ! shouldStop())
+                juce::Thread::sleep (1);
+
+            --waiting;
+        });
+    const juce::ScopeGuard noSeam { [] { phazite::setClipRenderStopSeam ({}); } };
+
+    {
+        phazite::ClipRenders renders (song);
+        phazite::setTempo (song, 100.0);
+        std::vector<juce::File> files;
+
+        for (const auto loop : loops)
+            files.push_back (playedFileOf (song, loop));
+
+        REQUIRE (std::set<juce::File> (files.begin(), files.end()).size() == 3);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&waiting] { return waiting.load() == 2; }));
+        REQUIRE (renders.getProgress().renders == 3);
+
+        // What is made of the three, each as far as it says it has come (one made says nothing), read after the share shown.
+        const auto made = [&renders, &files]
+        {
+            auto sum = 0.0;
+
+            for (const auto& file : files)
+                sum += renders.getProgressOf (file).value_or (1.0);
+
+            return sum / (double) files.size();
+        };
+
+        std::vector<double> shown, madeThen;
+        const auto read = [&]
+        {
+            const auto progress = renders.getProgress();
+
+            if (progress.renders > 0)
+            {
+                shown.push_back (progress.done);
+                madeThen.push_back (made());
+            }
+
+            return progress.renders == 0;
+        };
+
+        read();
+        held = false;
+        REQUIRE (phazite::test::dispatchMessagesUntil (read));
+        REQUIRE (shown.size() > 2);
+
+        for (size_t i = 0; i < shown.size(); ++i)
+        {
+            CAPTURE (i);
+            CHECK (shown[i] <= madeThen[i] + 0.02);
+
+            if (i > 0)
+                CHECK (shown[i] >= shown[i - 1]);
+        }
+
+        CHECK (shown.back() > 0.6); // the last of the three rendering alone, two made
+        CHECK_FALSE (renders.isRendering());
+    }
+
+    phazite::purgeClipRenders (song);
+}
+
+TEST_CASE ("A project's renders made before it opened are found by one look at its cache folder, and none is made again")
+{
+    phazite::test::TemporaryFolder temp;
+    const auto songPtr = phazite::createSong();
+    auto& song = *songPtr;
+    const auto track = phazite::getTrackIDs (song)[0];
+    const auto loop = phazite::importFile (song, track, writeClicks (ownFolder (temp.folder, "Loop"), 4, 120.0), phazite::BeatPosition());
+    REQUIRE (isAudioClip (song, loop));
+    phazite::setTempo (song, 100.0);
+    REQUIRE (phazite::renderMissingClipAudio (song)); // as the project was last open
+
+    // What the folder holds is known once the look ends: until then nothing starts, and the clip counts as waiting.
+    phazite::ClipRenders renders (song);
+    CHECK (renders.isRendering());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&renders] { return ! renders.isRendering(); }));
+    renders.checkFailedAgain();
+    CHECK (renders.getRendersStarted() == 0);
+    phazite::purgeClipRenders (song);
+}
+
+TEST_CASE ("A clip whose render failed is marked at once as it is duplicated or pasted, and loses its mark at once as it needs "
+           "another render")
+{
+    // The marks followed a clip added or changed only as the renders were found again, a while after the clips' last change
+    // (through a whole drag): no timer runs here, nor any message, between an edit and the look at its marks.
+    phazite::test::TestSong s;
+    phazite::test::TemporaryFolder temp;
+    auto& song = *phazite::findSong (s.context);
+    const auto cache = temp.folder.getChildFile ("Cache");
+    REQUIRE (cache.replaceWithText ("not a folder")); // where the renders go, a file: each fails
+    song.setCacheFolder (cache);
+
+    const auto loop =
+        phazite::importFile (song, s.firstTrack, writeClicks (ownFolder (temp.folder, "Loop"), 4, 120.0), phazite::BeatPosition());
+    REQUIRE (isAudioClip (song, loop));
+    phazite::setTempo (song, 100.0);
+    REQUIRE (phazite::isRendered (song, loop));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&s, loop]
+                                                   { return phazite::getClipsWhoseRenderFailed (s.context) == std::vector { loop }; }));
+
+    const auto isMarked = [&s] (phazite::ClipID clip)
+    {
+        const auto marked = phazite::getClipsWhoseRenderFailed (s.context);
+        return std::find (marked.begin(), marked.end(), clip) != marked.end();
+    };
+
+    // Duplicated: the copy plays the same render, which failed.
+    std::vector<phazite::ClipID> copies;
+    {
+        const phazite::UndoStep step (song, "Duplicate");
+        copies = phazite::duplicateClips (song, { loop }, false, nullptr);
+    }
+    REQUIRE (copies.size() == 1);
+    REQUIRE (playedFileOf (song, copies[0]) == playedFileOf (song, loop));
+    CHECK (isMarked (copies[0]));
+
+    // Pasted: the same.
+    const auto clipsBefore = phazite::getAudioClips (song);
+    s.select (loop);
+    phazite::Clipboard clipboard;
+    phazite::copySelection (clipboard, phazite::getSelection (s.context), phazite::getRangeSelection (s.context));
+    REQUIRE (clipboard.kind == phazite::Clipboard::Kind::clips);
+    phazite::movePlayhead (song, phazite::test::at (32.0));
+    {
+        const phazite::UndoStep step (song, phazite::describePaste (clipboard));
+        phazite::paste (clipboard, s.context);
+    }
+    std::vector<phazite::ClipID> pasted;
+
+    for (const auto clip : phazite::getAudioClips (song))
+        if (std::find (clipsBefore.begin(), clipsBefore.end(), clip) == clipsBefore.end())
+            pasted.push_back (clip);
+
+    REQUIRE (pasted.size() == 1);
+    REQUIRE (playedFileOf (song, pasted[0]) == playedFileOf (song, loop));
+    CHECK (isMarked (pasted[0]));
+
+    // Pitched, the first needs another render, which hasn't failed: no longer marked. Its Undo marks it again.
+    {
+        const phazite::UndoStep step (song, "Change Clip Pitch");
+        phazite::setClipPitch (song, loop, 2.0f);
+    }
+    CHECK_FALSE (isMarked (loop));
+    CHECK (isMarked (copies[0]));
+    phazite::undo (song);
+    CHECK (isMarked (loop));
 }
 
 TEST_CASE ("A loop stretched to the song's tempo plays every hit once and on its beat, as export renders it")

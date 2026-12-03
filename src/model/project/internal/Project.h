@@ -250,11 +250,6 @@ public:
     void setVersionsCopier (VersionsCopier copier) { versionsCopier = std::move (copier); }
     static constexpr const char* copyMarkerName = ".phazite-saving";
 
-    // For tests: while one is set, called on the copy's thread each time a first save's copy is about to try a file again
-    // that couldn't be opened, read or written (another program holds it), with how many tries it made, so that a test can
-    // let go of a file it holds after a few. None: nullptr. Any thread.
-    static void setCopyRetryHook (std::function<void (int tries)>);
-
     // For tests: the time backups are made and thinned by, in milliseconds since 1970, which a test moves through days and
     // weeks without waiting (with each saved version's time, its file's modification time, set as it goes); 0: the
     // computer's clock. Message thread.

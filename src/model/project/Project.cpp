@@ -251,13 +251,6 @@ namespace
                || listed.file.getLastModificationTime() != listed.modified;
     }
 
-    // Tries something again while it fails, for a second or so, as another program (an antivirus, the indexer, a backup
-    // tool) may hold a file a moment just as it is made or changed: on Windows such a hold refuses what asks for more
-    // sharing than it gives. Whether it worked in the end; it stops trying once shouldStop says so. Never on the message
-    // thread, which no sleep may hold up: there, it tries once.
-    std::mutex retryHookLock;
-    std::shared_ptr<const std::function<void (int)>> retryHook; // Project::setCopyRetryHook()'s
-
     juce::int64 backupTime = 0; // Project::setBackupTime()'s; 0 for the computer's clock
 
     juce::int64 getBackupTime()
@@ -332,101 +325,6 @@ namespace
         return found;
     }
 
-    bool tryAgainBriefly (const std::function<bool()>& attempt, const std::function<bool()>& shouldStop)
-    {
-        const auto mayWait = ! juce::MessageManager::existsAndIsCurrentThread();
-
-        for (int tries = 1;; ++tries)
-        {
-            if (attempt())
-                return true;
-
-            if (! mayWait || tries > 50 || shouldStop())
-                return false;
-
-            std::shared_ptr<const std::function<void (int)>> hook;
-
-            {
-                const std::scoped_lock held (retryHookLock);
-                hook = retryHook;
-            }
-
-            if (hook != nullptr)
-                (*hook) (tries);
-
-            juce::Thread::sleep (20);
-        }
-    }
-
-    // A file copied into a new one, a piece at a time, so that a copy can stop between pieces, with its time of change kept
-    // (a frozen track's file is known by it); counts what it copied. What kept it from being copied, if it stopped or
-    // anything couldn't be read or written; a file another program holds a moment is tried again (tryAgainBriefly()).
-    juce::Result copyFile (const juce::File& from, const juce::File& to, const std::function<bool()>& shouldStop,
-                           std::atomic<juce::int64>& copied)
-    {
-        std::unique_ptr<juce::FileInputStream> in;
-
-        // One that went is no hold to wait out.
-        tryAgainBriefly ([&] { return (in = std::make_unique<juce::FileInputStream> (from))->openedOk() || ! from.existsAsFile(); },
-                         shouldStop);
-
-        if (! in->openedOk())
-            return juce::Result::fail ("it couldn't be read (" + in->getStatus().getErrorMessage().trim() + ")");
-
-        juce::int64 total = 0;
-
-        {
-            std::unique_ptr<juce::FileOutputStream> stream;
-
-            if (! tryAgainBriefly ([&] { return (stream = std::make_unique<juce::FileOutputStream> (to))->openedOk(); }, shouldStop))
-                return juce::Result::fail ("its copy couldn't be made (" + stream->getStatus().getErrorMessage().trim() + ")");
-
-            auto& out = *stream;
-
-            constexpr int pieceBytes = 1 << 20;
-            juce::HeapBlock<char> piece (pieceBytes);
-
-            for (;;)
-            {
-                if (shouldStop())
-                    return juce::Result::fail ("the copy was cancelled");
-
-                const auto read = in->read (piece, pieceBytes);
-
-                if (read < 0)
-                    return juce::Result::fail ("it couldn't be read to its end (" + in->getStatus().getErrorMessage().trim() + ")");
-
-                if (read == 0)
-                    break;
-
-                if (! out.write (piece, (size_t) read))
-                    return juce::Result::fail ("its copy couldn't be written (" + out.getStatus().getErrorMessage().trim() + ")");
-
-                copied += read;
-                total += read;
-            }
-
-            out.flush();
-
-            if (out.getStatus().failed())
-                return juce::Result::fail ("its copy couldn't be written (" + out.getStatus().getErrorMessage().trim() + ")");
-        }
-
-        // What was read, whole; and the file as long as what was read still: one written again meanwhile is no copy of it.
-        if (to.getSize() != total)
-            return juce::Result::fail ("its copy holds " + juce::String (to.getSize()) + " bytes of " + juce::String (total));
-
-        if (const auto now = from.getSize(); now != total)
-            return juce::Result::fail ("it changed while it was copied (" + juce::String (total) + " bytes read, " + juce::String (now)
-                                       + " there now)");
-
-        if (const auto changed = from.getLastModificationTime();
-            changed != juce::Time() && ! tryAgainBriefly ([&] { return to.setLastModificationTime (changed); }, shouldStop))
-            return juce::Result::fail ("its copy's time of change couldn't be set");
-
-        return juce::Result::ok();
-    }
-
     // The folders listed copied into another project's folder, which holds every folder a project has once it is done
     // (those it hadn't made empty). Any thread; whatever it leaves is the caller's to delete.
     juce::Result copyFolders (const juce::File& from, const juce::File& to, const FoldersToCopy& list,
@@ -444,7 +342,9 @@ namespace
             const auto& file = listed.file;
             const auto target = to.getChildFile (file.getRelativePathFrom (from));
 
-            const auto copiedFile = copyFile (file, target, shouldStop, copied);
+            // Each a piece at a time, a file another program holds a moment tried again; what it made of one it couldn't copy
+            // deleted (WholeFile.h: copyWholeFile()).
+            const auto copiedFile = copyWholeFile (file, target, shouldStop, &copied);
 
             if (copiedFile.wasOk())
                 continue;
@@ -455,10 +355,7 @@ namespace
             // A clip's render or a commit's bounce that went or changed while the copy ran is left behind, as if it hadn't been
             // made yet.
             if (mayLeaveBehind (listed, from))
-            {
-                target.deleteFile();
                 continue;
-            }
 
             return juce::Result::fail ("Phazite couldn't copy " + file.getRelativePathFrom (from).replaceCharacter ('\\', '/')
                                        + " into the project's new folder: " + copiedFile.getErrorMessage() + ".");
@@ -1393,12 +1290,6 @@ std::unique_ptr<ProgressItem> Project::moveTo (const juce::File& parentFolder, c
     auto list = listFoldersToCopy (getFolder(), FoldersListed::allButVersions);
     const auto versionsBytes = listFoldersToCopy (getFolder(), FoldersListed::versions).bytes;
     return std::make_unique<FolderCopy> (*this, copy, folder, std::move (list), versionsBytes, std::move (onFinished));
-}
-
-void Project::setCopyRetryHook (std::function<void (int tries)> hook)
-{
-    const std::scoped_lock held (retryHookLock);
-    retryHook = hook != nullptr ? std::make_shared<const std::function<void (int)>> (std::move (hook)) : nullptr;
 }
 
 void Project::setBackupTime (juce::int64 now)

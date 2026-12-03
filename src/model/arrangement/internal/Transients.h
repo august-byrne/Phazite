@@ -3,8 +3,15 @@
 // shows under a clip's warp markers, what a marker is pulled from, and what Quantize Audio moves to the grid
 // (AudioClipModel.h), as Ableton Live finds a sample's transients as it loads. Found once for each file, by the sampler's
 // onset detection (devices/sampler/SampleAnalysis.h), on a thread of their own at a low priority, and kept while the
-// project context lives: by the file's path, size and last change, so that a file written again is looked at again.
+// project context lives: by the file's identity on the disk (its path, size and last change), so that a file written again
+// is looked at again once it is found so. That identity is the one last asked on the message thread (model/engine/
+// AudioFiles.h: findKnownFileIdentity(); what plays asks about each file its clips play), or, for a file no one has asked
+// about, what the thread found on the disk as it analysed it, then kept as the one known (keepFileIdentity()): the message
+// thread asks the disk nothing here. A file an ask finds written again loses its hits (FileIdentityListener), so that it
+// has fresh ones as soon as it has a fresh waveform.
 #pragma once
+
+#include "model/engine/AudioFiles.h"
 
 #include <juce_core/juce_core.h>
 
@@ -17,7 +24,8 @@
 
 namespace phazite
 {
-class Transients : private juce::Thread
+class Transients : private juce::Thread,
+                   private FileIdentityListener
 {
 public:
     Transients();
@@ -48,15 +56,24 @@ public:
     int getNumAnalysed() const noexcept { return analysed.load(); }
 
 private:
+    // A file asked for, with the key its hits are kept by: none where it had none, which the thread then reads.
+    struct Waiting
+    {
+        juce::File file;
+        juce::String key;
+    };
+
     std::mutex lock;
     std::map<juce::String, std::vector<double>> found; // by getKey()
-    std::vector<juce::File> waiting;
+    std::map<juce::String, juce::String> readKeys;     // by a file's path, the identity the thread read, until it is kept
+    std::vector<Waiting> waiting;
     juce::File analysing; // the one the thread is finding them in now, which isn't queued again meanwhile
     juce::WaitableEvent wake;
     std::atomic<int> analysed { 0 };
 
-    static juce::String getKey (const juce::File&);
+    juce::String getKey (const juce::File&); // message thread, under the lock
     void run() override;
+    void fileIdentityChanged (const juce::File&) override; // its hits go: found again as they are next asked for
 
     JUCE_DECLARE_NON_COPYABLE (Transients)
 };

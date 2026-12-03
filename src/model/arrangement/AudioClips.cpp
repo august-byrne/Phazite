@@ -538,12 +538,17 @@ bool isRendered (const Song& song, ClipID clip)
 
 juce::File getRenderFile (const Song& song, const juce::File& source, const stretch::Settings& settings)
 {
-    // Written into a stream, which grows by doubling: a String appended to point by point copies the whole key each time,
-    // which took a tenth of a second of the message thread at each plan for a clip with thousands of warp markers.
     // The source by its identity on the disk, as last asked (at most once a second: model/engine/AudioFiles.h): a source
     // written again in its place asks for a render of its own, and the old one is asked for no more (known bug 198).
+    return getRenderFileOf (song, getFileIdentity (source), settings);
+}
+
+juce::File getRenderFileOf (const Song& song, const juce::String& sourceIdentity, const stretch::Settings& settings)
+{
+    // Written into a stream, which grows by doubling: a String appended to point by point copies the whole key each time,
+    // which took a tenth of a second of the message thread at each plan for a clip with thousands of warp markers.
     juce::MemoryOutputStream key;
-    key << getFileIdentity (source) << "|" << juce::String (settings.timeRatio, 9) << "|" << juce::String (settings.semitones, 4) << "|"
+    key << sourceIdentity << "|" << juce::String (settings.timeRatio, 9) << "|" << juce::String (settings.semitones, 4) << "|"
         << (settings.reversed ? "backwards" : "forwards") << "|" << renderVersion;
 
     // Along tempo changes, the whole stretch: two clips under the same changes share it.

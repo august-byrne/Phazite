@@ -15,11 +15,13 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
+#include <utility>
 #include <vector>
 
 namespace phazite
@@ -51,8 +53,8 @@ std::vector<ClipRenderToMake> findMissingClipRenders (const Song&);
 juce::Array<juce::File> makeClipRenders (const std::vector<ClipRenderToMake>&, const std::function<bool()>& shouldStop = {},
                                          const std::function<void (double)>& progress = {});
 
-// For the tests: what is called on the thread that makes them (makeClipRenders()) each time the stretcher asks whether to
-// stop, with what says whether to; none if not set. Set while none are made.
+// For the tests: what is called on the thread that makes them (makeClipRenders(), and a project's ClipRenders' jobs, below)
+// each time the stretcher asks whether to stop, with what says whether to; none if not set. Set while none are made.
 void setClipRenderStopSeam (std::function<void (const std::function<bool()>& shouldStop)>);
 
 // Has renders newly made played: Phazite's engine plays them from its next plan. Message thread.
@@ -82,6 +84,13 @@ void purgeClipRenders (const Song&);
 // isn't there yet, a short while after the clips last changed (a drag of a clip's tempo makes no render for each value
 // it passes), or a source was found written again in its place (its render is named for what is on the disk:
 // getRenderFile()), two at a time. When one is ready, the engine plays it, so that the clip sounds.
+// Which renders are there it knows without asking the disk on the message thread: those its jobs made or found made, and
+// those one look at the song's cache folder found, on a thread of its own, as it starts and whenever the folder is another
+// (a project saved elsewhere), each with its identity as the look read it, kept as the one known (model/engine/
+// AudioFiles.h: keepFileIdentity()); and one an ask found gone since it was known there is taken for gone
+// (findWhenFoundGone()), the ask telling of it (FileIdentityListener; what plays asks about the renders it plays at a plan).
+// Nothing starts while the folder is looked at. So a render deleted behind Phazite's back while the project is open is
+// made again once the next plan that plays it finds it gone, and is silent until then.
 // One that no clip needs any more stops. One that fails (its source can't be read, or the cache folder written) is
 // remembered and not tried again until its source changes (its date or its size, which names another render), or, for one
 // whose folder couldn't be written, until the folder can be (both looked at every two seconds while any failed:
@@ -96,16 +105,19 @@ public:
     explicit ClipRenders (const Song&);
     ~ClipRenders() override;
 
-    // Whether any clip still waits for its render: those that failed wait for nothing.
+    // Whether any clip still waits for its render (one not known to be there, as the folder is looked at too): those that
+    // failed wait for nothing. Asks the disk nothing.
     bool isRendering() const;
 
     // Whether a render failed and won't be tried again until what it is made from changes; and whether any did.
     bool hasFailed (const juce::File& render) const;
     bool hasFailures() const noexcept { return ! failed.empty(); }
 
-    // The clips whose renders failed, as last found: again as the clips change and as failures are added or cleared, not
-    // each time this is asked (the playlist asks while it shows any).
-    const std::vector<ClipID>& getFailedClips() const noexcept { return failedClips; }
+    // The clips whose renders failed: found again whole as failures are added or cleared, and, for each clip added or
+    // changed since (a paste, a duplicate, a clip whose settings now need another render), by a look at that clip alone the
+    // next time this is asked, not each time (the playlist asks while it shows any). That look asks the disk nothing: a clip
+    // whose source's identity isn't known yet waits for the renders to be found again (update()), which may ask.
+    const std::vector<ClipID>& getFailedClips() const;
 
     // What its timer does every two seconds while any failed: tries again each whose source changed; and has the folders of
     // those whose folders couldn't be written looked at in the background, trying again, as that check ends, each whose
@@ -117,7 +129,8 @@ public:
     int getRendersStarted() const noexcept { return rendersStarted; }
 
     // How far the renders being made have come, since none was (for the status bar's bar): how many are being made or wait
-    // their turn (clips that play the same render count once), and how much of all their frames is done, from 0 to 1.
+    // their turn (clips that play the same render count once), and how much of all their frames is done, from 0 to 1, of
+    // those whose length their jobs have read; never less than it said last while any are being made.
     struct Progress
     {
         int renders = 0;
@@ -130,24 +143,39 @@ public:
     std::optional<double> getProgressOf (const juce::File& render) const;
 
 private:
-    // A render being made, as its job and the keeper share it: the switch that stops it, and its frames, written and all.
+    // A render being made, as its job and the keeper share it: the switch that stops it, and its frames, written and all
+    // (0 until its job has read its source's length).
     struct Render
     {
         std::atomic<bool> stopped { false };
-        std::atomic<juce::int64> written { 0 };
-        juce::int64 length = 0;
+        std::atomic<juce::int64> written { 0 }, length { 0 };
     };
 
     static_assert (std::atomic<juce::int64>::is_always_lock_free);
 
     const Song& song;
     BackgroundJobs jobs;
+    BackgroundJobs looks; // the looks at the cache folder, one at a time, never behind a render
 
     // The renders being made: never the jobs themselves, which go as they end, between any two calls here.
     std::map<juce::File, std::shared_ptr<Render>> running;
 
-    // The frames of the renders made and being made since none was, those stopped left out, for getProgress().
-    juce::int64 framesMade = 0, framesAll = 0;
+    // The frames of the renders made since none was being made, and how many they are, those stopped left out, for
+    // getProgress(); and what it showed last while any were being made, which it never shows less than until none is.
+    juce::int64 framesMade = 0;
+    juce::int64 rendersMade = 0;
+    mutable double doneShown = 0.0;
+
+    // The renders known to be on the disk, each with the count of the disk's asks about files as it was known so
+    // (AudioFiles.h: countFileIdentityAsks()): those the last look at the folder found, and those the jobs made or found since.
+    // One that a later ask found gone isn't taken for there (isThere()).
+    std::map<juce::File, std::uint64_t> present;
+    juce::File lookedAt;                                  // the folder looked at last, or being looked at
+    bool looking = false, lookAgain = false;              // a look is under way; another is asked for after it
+    std::uint64_t asksAtLook = 0;                         // the count of asks as the look began
+    std::map<juce::File, std::uint64_t> madeWhileLooking; // what the jobs made while it was, which it may have missed
+
+    bool isThere (const juce::File& render) const; // asks the disk nothing
 
     // The renders that failed, each with whether its folder couldn't be written as it failed. One whose source changed is
     // another render (getRenderFile()).
@@ -157,33 +185,39 @@ private:
     };
 
     std::map<juce::File, Failure> failed;
-    std::vector<ClipID> failedClips;
-    std::set<ClipID> failedTakenOut; // listed as failed, taken out since the list was found: listed again as they come back
+    mutable std::vector<ClipID> failedClips;
+    mutable std::set<ClipID> clipsToCheck; // added or changed since the list was found: looked at as it is next asked for
     int rendersStarted = 0;
 
-    // A job that ended, by the jobs, for the message thread to have played: whether it failed (not stopped, and no render),
-    // and whether the folder of its render couldn't be written as it failed.
+    // A job that ended, by the jobs, for the message thread to have played: whether its render is there as it ended (made,
+    // or someone else's), whether it failed (not stopped, and no render), and whether the folder of its render couldn't be
+    // written as it failed.
     struct Finished
     {
         juce::File render;
+        bool there = false;
         bool failed = false;
         bool folderShut = false;
     };
 
     juce::CriticalSection finishedLock;
     std::vector<Finished> finished;
-    std::vector<juce::File> foldersChecked; // by the check of folders, those that can be written (under finishedLock)
-    bool folderCheckEnded = false;          // likewise
-    bool checkingFolders = false;           // a check of folders is under way
+    std::vector<juce::File> foldersChecked;                     // by the check of folders, those that can be written (under finishedLock)
+    bool folderCheckEnded = false;                              // likewise
+    bool checkingFolders = false;                               // a check of folders is under way
+    std::vector<std::pair<juce::File, juce::String>> lookFound; // by the look at the cache folder, the renders it found with
+                                                                // their identities (under finishedLock)
+    bool lookEnded = false;                                     // likewise
 
     void update();
+    void lookAtFolder(); // in the background: which renders are there (present), told in handleAsyncUpdate()
     void findFailedClips();
     void rendersMayChange();     // the clips, or what they play, changed: update() in a while
     void jobFinished (Finished); // on its thread
 
     void timerCallback() override;
     void handleAsyncUpdate() override;
-    void fileIdentityChanged (const juce::File&) override; // a source may be written again: another render to make
+    void fileIdentityChanged (const juce::File&) override; // a source written again, or a render gone: another to make
 
     void clipsChanged (const std::vector<SongValues::ClipChange>&, const std::vector<TrackID>&) override; // SongValues.h
     void tempoMapChanged() override;                                                                      // SongValues.h
