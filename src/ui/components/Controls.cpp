@@ -1143,7 +1143,7 @@ void ParameterMenuClicks::mouseDown (const juce::MouseEvent& e)
         return;
 
     if (auto menu = getMenu(); menu.getNumItems() > 0)
-        menu.showMenuAsync (getContextMenuOptions (*e.eventComponent));
+        menu.showMenuAsync (getContextMenuOptions (*e.eventComponent, e));
 }
 
 void ParameterMenuClicks::mouseUp (const juce::MouseEvent&)

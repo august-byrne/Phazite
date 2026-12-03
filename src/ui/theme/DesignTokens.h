@@ -418,6 +418,7 @@ namespace SettingsTint
     inline constexpr int titleGap = 2, lineHeight = 18, valueGap = 9, controlHeight = 26;
     inline constexpr int choiceWidth = 320, numberWidth = 200, tickGap = 9;
     inline constexpr float groupAlpha = 0.9f, descriptionAlpha = 0.9f, hoverWash = 0.3f, focusWash = 0.6f;
+    inline constexpr float disabledAlpha = 0.5f; // a row whose command can't run now: its words, as a disabled control's
     inline constexpr int modifiedWidth = 2, modifiedLeft = 5, modifiedTop = 15, modifiedBottom = 18, switchModifiedBottom = 23;
     inline constexpr int gearSize = 22, gearTop = 8;
     inline constexpr int noResultsTop = 20;
@@ -439,6 +440,13 @@ namespace Shell
     // and to the metronome, as one control with it, so wide.
     inline constexpr int transportGap = Space::xs, transportGroupGap = Space::m;
     inline constexpr int transportButtonWidth = 36, transportArrowWidth = 18;
+
+    // Its controls with text, each as wide as its text needs: the tempo ("120 BPM"), the time signature, where the playhead
+    // is ("100.4.4") and its time ("12:34.5"), A/B, the master's meter (its bar so tall) and volume, and the computer keyboard
+    // ("C#4", "Off").
+    inline constexpr int transportTempoWidth = 96, transportTimeSignatureWidth = 52, transportPositionWidth = 84;
+    inline constexpr int transportTimeWidth = 72, transportCompareWidth = 44, transportMeterWidth = 64, transportMeterHeight = 12;
+    inline constexpr int transportVolumeWidth = 120, transportKeyboardWidth = 76;
     inline constexpr int tempoStretchWidth = 320; // what a tempo change stretches, under the tempo field as it changes
     inline constexpr int tempoStretchSeconds = 4; // how long that stays once the tempo stops changing
 

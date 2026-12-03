@@ -43,7 +43,8 @@ namespace
 {
     constexpr float newSendDb = -6.0f;
 
-    std::atomic<std::uint64_t> deviceLooks { 0 }; // countDeviceLooks(): a count alone, which orders nothing
+    std::atomic<std::uint64_t> deviceLooks { 0 };     // countDeviceLooks(): a count alone, which orders nothing
+    std::atomic<std::uint64_t> deviceTypeReads { 0 }; // countDeviceTypeReads(), the same
 
     // The description of one of Phazite's own devices a value is; nullptr for none, a plug-in, a container or a chain.
     const devices::DeviceInfo* findOwnInfo (const DeviceValue* value)
@@ -1555,6 +1556,7 @@ DeviceType makeDeviceType (const juce::PluginDescription& description)
 std::vector<DeviceType> getDeviceTypes (const PluginHost& host)
 {
     // Phazite's own devices (roadmap step 1.6), instruments first, then the plug-ins found by scanning.
+    deviceTypeReads.fetch_add (1, std::memory_order_relaxed);
     std::vector<DeviceType> types;
     addOwnDevices (types, devices::DeviceKind::instrument);
     addOwnDevices (types, devices::DeviceKind::effect);
@@ -1563,6 +1565,11 @@ std::vector<DeviceType> getDeviceTypes (const PluginHost& host)
         types.push_back (makeDeviceType (description));
 
     return types;
+}
+
+std::uint64_t countDeviceTypeReads() noexcept
+{
+    return deviceTypeReads.load (std::memory_order_relaxed);
 }
 
 std::optional<juce::PluginDescription> findKnownPlugin (const PluginHost& host, const juce::PluginDescription& wanted)

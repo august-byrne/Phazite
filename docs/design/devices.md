@@ -460,11 +460,12 @@ come with Phazite go by their names.
   new track. A track's makes a new track after the one it is dropped on, or at the end. Each is one undo step, "Add"
   and the preset's name, with new IDs throughout, so that a container's macros modulate the devices that came with
   them.
-- **Into a device:** a device's **Presets** button lists Phazite's presets for it by kind of sound, then the user's
-  under **Your Presets**. The one chosen replaces the device's settings and Mix as one undo step ("Load Preset Warm
-  Pad"). Every parameter the preset does not name goes to its default, so that a preset is the same starting point
-  whatever the device was set to. A plug-in's window's **Load Preset** does the same for the plug-in. A preset of
-  another device, of a container or of a track is refused.
+- **Into a device:** a device's **Presets** button lists its presets as Swap shows them in the browser: Phazite's
+  and the user's as one list, the folders first (Phazite's by kind of sound, a user's folder of the same name with
+  them), then the presets by name. The one chosen replaces the device's settings and Mix as one undo step ("Load
+  Preset Warm Pad"). Every parameter the preset does not name goes to its default, so that a preset is the same
+  starting point whatever the device was set to. A plug-in's window's **Load Preset** does the same for the plug-in. A
+  preset of another device, of a container or of a track is refused.
 
 ### Swap
 

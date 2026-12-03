@@ -2506,17 +2506,27 @@ void Browser::showDevicePresetMenu (DeviceID device, const juce::String& name, j
 
 namespace
 {
-    // The presets for a device in a folder and the folders in it, each a submenu.
-    juce::PopupMenu makePresetFolderMenu (const Library& library, const juce::File& folder, const juce::String& deviceName,
-                                          const std::function<void (const juce::File&)>& load)
+    // The presets for a device in the presets' folders of one name (the user's and Phazite's, as one), and the folders in
+    // them, each a submenu: those that hold none for it left out, as Swap mutes what it can't try. A folder whose rows aren't
+    // known yet holds a line that says so.
+    juce::PopupMenu makePresetFolderMenu (const Library& library, const KnownPresetRows& rows, const juce::Array<juce::File>& folders,
+                                          const juce::String& deviceName, const std::function<void (const juce::File&)>& load)
     {
         juce::PopupMenu menu;
+        const auto known = rows (folders);
 
-        for (const auto& item : library.listFolder (folder))
+        if (! known.has_value())
+        {
+            menu.addItem (readingPresetsText, false, false, nullptr);
+            return menu;
+        }
+
+        for (const auto& item : known->value_or (std::vector<LibraryItem>()))
         {
             if (item.kind == LibraryItem::Kind::folder)
             {
-                if (auto inside = makePresetFolderMenu (library, item.file, deviceName, load); inside.getNumItems() > 0)
+                if (auto inside = makePresetFolderMenu (library, rows, library.getPresetFoldersWith (item.file), deviceName, load);
+                    inside.getNumItems() > 0)
                     menu.addSubMenu (item.name, inside);
             }
             else if (item.preset.has_value() && item.preset->kind == PresetKind::device && item.preset->device == deviceName)
@@ -2532,23 +2542,16 @@ namespace
 juce::PopupMenu makeDevicePresetMenu (const Library& library, const juce::String& folderName, const juce::String& deviceName,
                                       std::function<void (const juce::File&)> load)
 {
-    juce::PopupMenu menu;
-    const auto factory = makePresetFolderMenu (library, library.getFactoryPresetsFolder().getChildFile (folderName), deviceName, load);
-    const auto own = makePresetFolderMenu (library, library.getPresetsFolder().getChildFile (folderName), deviceName, load);
+    const auto fromDisk = [&library] (const juce::Array<juce::File>& folders)
+    { return std::optional<std::optional<std::vector<LibraryItem>>> (std::in_place, library.listFolders (folders)); };
 
-    // Phazite's by kind of sound, each a submenu, as their folders are; then the user's.
-    for (juce::PopupMenu::MenuItemIterator item (factory); item.next();)
-        menu.addItem (item.getItem());
+    return makeDevicePresetMenu (library, fromDisk, folderName, deviceName, std::move (load));
+}
 
-    if (own.getNumItems() > 0)
-    {
-        menu.addSectionHeader ("Your Presets");
-
-        for (juce::PopupMenu::MenuItemIterator item (own); item.next();)
-            menu.addItem (item.getItem());
-    }
-
-    return menu;
+juce::PopupMenu makeDevicePresetMenu (const Library& library, const KnownPresetRows& rows, const juce::String& folderName,
+                                      const juce::String& deviceName, std::function<void (const juce::File&)> load)
+{
+    return makePresetFolderMenu (library, rows, library.getPresetFolders (folderName), deviceName, load);
 }
 
 void askWhereToSavePreset (std::unique_ptr<juce::FileChooser>& chooser, const juce::File& folder, const juce::String& name,

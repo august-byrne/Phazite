@@ -89,7 +89,8 @@ to widen it; a double-click puts it back. The funnel at the search's end has **M
 changed from their defaults. A setting changed from its default has a thin line at its left; its gear, a right-click, or
 Shift+F9 has **Reset Setting**. **Shortcuts**, at the foot of that list, shows the keymap and every command's keys. Audio
 Settings, MIDI Settings and Keyboard Shortcuts open it at their group. The settings that a menu also switches (Overdub,
-Auto Save, the theme...) show the same in both places.
+Auto Save, the theme...) show the same in both places. A setting that needs an open song, such as Count-In, is greyed
+while none is open.
 
 Close the settings with the X in the card's corner, a click on the dimmed window around it, or Escape in the list (in the
 search, Escape clears what you typed and stays there). The button beside the X, or a double-click on the card's title,

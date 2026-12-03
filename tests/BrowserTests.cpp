@@ -1711,9 +1711,11 @@ TEST_CASE ("A dragged item says what it is, and remembers being placed")
     CHECK_FALSE (phazite::ui::getDraggedFile (juce::var (relative)).has_value());
 }
 
-TEST_CASE ("A device's presets menu lists Phazite's for it by kind of sound, then the user's, and loads the one chosen")
+TEST_CASE ("A device's presets menu lists Phazite's and the user's as one, as Swap does: folders first, each holding both's of its "
+           "name, then by name; and loads the one chosen")
 {
-    // Phazite's presets, in a folder of their own, and the user's: an EQ's in each, and a compressor's that doesn't belong.
+    // Phazite's presets, in a folder of their own, and the user's: an EQ's in each (one in a folder Phazite's has too), and a
+    // compressor's that doesn't belong.
     phazite::test::TemporaryFolder temp;
     const auto factory = temp.folder.getChildFile ("Factory"), own = temp.folder.getChildFile ("Presets");
     const auto writePreset = [] (const juce::File& file, const juce::String& type, const juce::String& name, float lowShelf)
@@ -1727,6 +1729,7 @@ TEST_CASE ("A device's presets menu lists Phazite's for it by kind of sound, the
     writePreset (factory.getChildFile ("EQ/Mixing/Warm Lows.phazitepreset"), "phaziteEq", "EQ", 4.0f);
     writePreset (factory.getChildFile ("EQ/Mastering/Gentle Tilt.phazitepreset"), "phaziteEq", "EQ", 1.0f);
     writePreset (own.getChildFile ("EQ/Mine.phazitepreset"), "phaziteEq", "EQ", -2.0f);
+    writePreset (own.getChildFile ("EQ/Mixing/Bright Air.phazitepreset"), "phaziteEq", "EQ", 2.0f);
     writePreset (own.getChildFile ("EQ/Squash.phazitepreset"), "phaziteCompressor", "Compressor", 0.0f);
 
     phazite::Settings settings;
@@ -1736,7 +1739,8 @@ TEST_CASE ("A device's presets menu lists Phazite's for it by kind of sound, the
     juce::File loaded;
     const auto menu = phazite::ui::makeDevicePresetMenu (library, "EQ", "EQ", [&loaded] (const juce::File& file) { loaded = file; });
 
-    // Phazite's kinds of sound first, each a submenu; then the user's own, the compressor's left out.
+    // The folders first, each a submenu, the user's Mixing one with Phazite's; then the presets by name, the compressor's left
+    // out. No heading sets the user's apart, as none does in the browser.
     juce::StringArray top, mixing;
     juce::PopupMenu::Item* warm = nullptr;
 
@@ -1748,12 +1752,14 @@ TEST_CASE ("A device's presets menu lists Phazite's for it by kind of sound, the
             for (juce::PopupMenu::MenuItemIterator inside (*item.getItem().subMenu); inside.next();)
             {
                 mixing.add (inside.getItem().text);
-                warm = &inside.getItem();
+
+                if (inside.getItem().text == "Warm Lows")
+                    warm = &inside.getItem();
             }
     }
 
-    CHECK (top == juce::StringArray { "Mastering", "Mixing", "[Your Presets]", "Mine" });
-    CHECK (mixing == juce::StringArray { "Warm Lows" });
+    CHECK (top == juce::StringArray { "Mastering", "Mixing", "Mine" });
+    CHECK (mixing == juce::StringArray { "Bright Air", "Warm Lows" });
     REQUIRE (warm != nullptr);
     REQUIRE (warm->action != nullptr);
     warm->action();

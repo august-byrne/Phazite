@@ -19,6 +19,12 @@
 #include "ui/input/PluginKeys.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <map>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+
 namespace phazite
 {
 namespace
@@ -35,6 +41,104 @@ namespace
     }
 
     void updateWindowsKeys(); // every open window's, after a plug-in's switch changed
+
+    // What a plug-in's window knows of its presets' folders without asking the disk, for its menu to list them as it opens
+    // (ui::makeDevicePresetMenu()): the index's rows, where it holds the folders whole (which its patches keep up to date);
+    // else what the window's listings gave last (Library::startListing(): the disk read on a listing thread), each folder's
+    // folders listed in their turn as its rows come. The window lists its folders as it opens, and again each time its menu
+    // is used (lookAgain()), keeping what it knows until the new rows land: the menu open now can't change, the next one shows
+    // them. Nothing for a folder not listed yet.
+    class KnownPresets
+    {
+    public:
+        explicit KnownPresets (const Library& l)
+            : library (l)
+        {
+        }
+
+        // Listed, unless it is already.
+        void list (const juce::Array<juce::File>& folders)
+        {
+            if (const auto key = getKey (folders); listings.count (key) == 0)
+                start (key, folders);
+        }
+
+        // Every folder it knows listed again: where the index holds one whole, its rows at once and the disk read beside them,
+        // which patches the index where it differs (a preset copied in from outside); elsewhere the disk's rows, once read.
+        // Not a folder whose listing hasn't given its rows yet: a read under way isn't given up for a new one, which would
+        // only join it.
+        void lookAgain()
+        {
+            std::vector<std::pair<juce::String, juce::Array<juce::File>>> all;
+
+            for (const auto& [key, each] : listings)
+                if (! each.waiting)
+                    all.emplace_back (key, each.folders);
+
+            for (const auto& [key, folders] : all)
+                start (key, folders);
+        }
+
+        std::optional<std::optional<std::vector<LibraryItem>>> find (const juce::Array<juce::File>& folders) const
+        {
+            if (auto fromIndex = library.knowFolders (folders))
+                return fromIndex;
+
+            if (const auto found = known.find (getKey (folders)); found != known.end())
+                return std::optional<std::optional<std::vector<LibraryItem>>> (std::in_place, found->second);
+
+            return std::nullopt;
+        }
+
+    private:
+        // A folder's listing, and the one before it, kept until the next: what it gave on its way to the message thread as a new
+        // one started (Library::FolderListing: one cancelled gives nothing more) still lands.
+        struct Listing
+        {
+            juce::Array<juce::File> folders;
+            std::unique_ptr<Library::FolderListing> listing, previous;
+            bool waiting = false; // its rows not given yet
+        };
+
+        const Library& library;
+        std::map<juce::String, Listing> listings;                              // by their folders' paths
+        std::map<juce::String, std::optional<std::vector<LibraryItem>>> known; // what each gave last
+
+        static juce::String getKey (const juce::Array<juce::File>& folders)
+        {
+            juce::StringArray paths;
+
+            for (const auto& folder : folders)
+                paths.add (folder.getFullPathName());
+
+            return paths.joinIntoString ("\n");
+        }
+
+        void start (const juce::String& key, const juce::Array<juce::File>& folders)
+        {
+            // Waiting before it starts: a listing the index answers gives its rows, and lists their folders, before it returns.
+            auto& each = listings[key];
+            each.folders = folders;
+            each.waiting = true;
+            auto listing = library.startListing (folders, [this, key] (std::optional<std::vector<LibraryItem>> rows)
+                                                 { listed (key, std::move (rows)); });
+            auto& now = listings[key];
+            now.previous = std::move (now.listing);
+            now.listing = std::move (listing);
+        }
+
+        void listed (const juce::String& key, std::optional<std::vector<LibraryItem>> rows)
+        {
+            listings[key].waiting = false;
+
+            if (rows.has_value())
+                for (const auto& item : *rows)
+                    if (item.kind == LibraryItem::Kind::folder)
+                        list (library.getPresetFoldersWith (item.file));
+
+            known[key] = std::move (rows);
+        }
+    };
 
     // The menu bar's one menu (docs/design.md, section 9; roadmap step 2.12).
     class PluginMenu : public juce::MenuBarModel
@@ -54,6 +158,13 @@ namespace
                     identity = getIdentity (toDescription (device->plugin));
                 }
             }
+
+            // Its presets' folders listed as it opens, for the menu, which reads no disk.
+            if (isInOpenProject())
+            {
+                knownPresets = std::make_unique<KnownPresets> (services->library);
+                knownPresets->list (getPresetFolders());
+            }
         }
 
         juce::StringArray getMenuBarNames() override { return { "Plug-in" }; }
@@ -64,13 +175,22 @@ namespace
             const auto inProject = isInOpenProject();
             menu.addItem ("Save Preset...", inProject, false, whileOpen ([this] { savePreset(); }));
 
-            const auto presets = inProject ? makePresetMenu (getPresetFolder()) : juce::PopupMenu();
+            const auto presets = inProject && knownPresets != nullptr ? makePresetMenu() : juce::PopupMenu();
             menu.addSubMenu ("Load Preset", presets, presets.getNumItems() > 0);
 
             menu.addSeparator();
             menu.addItem ("Send All Keys to the Plug-in", services != nullptr && identity.isNotEmpty(), getsAllKeys(),
                           whileOpen ([this] { toggleAllKeys(); }));
+
+            // The presets' folders looked at again in the background, for the next time it opens.
+            lookAgainAtPresets();
             return menu;
+        }
+
+        void menuBarActivated (bool isActive) override
+        {
+            if (isActive)
+                lookAgainAtPresets();
         }
 
         void menuItemSelected (int, int) override {} // each item runs its own action
@@ -89,6 +209,7 @@ namespace
         const PluginWindowServices* const services; // none in tests
         juce::String name, identity;                // the plug-in's, as its window opened
         std::unique_ptr<juce::FileChooser> chooser;
+        std::unique_ptr<KnownPresets> knownPresets; // while it is a device of the open project as it opened
 
         // An item's action, which JUCE runs once the menu has closed: nothing if the window, and this menu with it, has
         // gone meanwhile.
@@ -117,25 +238,40 @@ namespace
             return services->library.getPresetsFolder().getChildFile (getPresetFolderName (services->context, id));
         }
 
-        // The presets saved for it, in its folder and the folders in it.
-        juce::PopupMenu makePresetMenu (const juce::File& folder)
+        // Its folders among the presets (in the user's, and in Phazite's, which has none for plug-ins).
+        juce::Array<juce::File> getPresetFolders() const
         {
-            juce::PopupMenu menu;
+            return services->library.getPresetFolders (getPresetFolderName (services->context, id));
+        }
 
-            for (const auto& item : services->library.listFolder (folder))
-            {
-                if (item.kind == LibraryItem::Kind::folder)
-                {
-                    if (const auto inside = makePresetMenu (item.file); inside.getNumItems() > 0)
-                        menu.addSubMenu (item.name, inside);
-                }
-                else if (item.preset.has_value() && item.preset->kind == PresetKind::device && item.preset->device == name)
-                {
-                    menu.addItem (item.name, whileOpen ([this, file = item.file] { loadPreset (file); }));
-                }
-            }
+        void lookAgainAtPresets()
+        {
+            if (knownPresets != nullptr && isInOpenProject())
+                knownPresets->lookAgain();
+        }
 
-            return menu;
+        // The presets saved for it, in its folder and the folders in it, from what the window knows of them: none read from the
+        // disk as the menu opens.
+        juce::PopupMenu makePresetMenu()
+        {
+            return ui::makeDevicePresetMenu (
+                services->library,
+                [this] (const juce::Array<juce::File>& folders)
+                {
+                    // One it doesn't know yet (a folder the index has that the window hasn't listed) is listed for next time.
+                    auto found = knownPresets->find (folders);
+
+                    if (! found.has_value())
+                        knownPresets->list (folders);
+
+                    return found;
+                },
+                getPresetFolderName (services->context, id), name,
+                [this, open = juce::Component::SafePointer<juce::Component> (&window)] (const juce::File& file)
+                {
+                    if (open != nullptr)
+                        loadPreset (file);
+                });
         }
 
         void savePreset()
@@ -152,10 +288,17 @@ namespace
                                           // Once the plug-in's state is in (known bug 166); a save that failed says why itself
                                           // (PresetModel.h: saveDevicePreset()).
                                           services->context.withPluginStates (
-                                              [context = &services->context, library = &services->library, device = id, file] (bool go)
+                                              [context = &services->context, library = &services->library, device = id, file,
+                                               open = juce::Component::SafePointer<juce::Component> (&window), this] (bool go)
                                               {
-                                                  if (go && saveDevicePreset (*context, device, file))
-                                                      library->notePresetSaved (file); // the browser shows it
+                                                  if (! go || ! saveDevicePreset (*context, device, file))
+                                                      return;
+
+                                                  library->notePresetSaved (file); // the browser shows it
+
+                                                  // And this menu, where the index doesn't hold its folders: what it shows stays until then.
+                                                  if (open != nullptr && knownPresets != nullptr && isInOpenProject())
+                                                      knownPresets->lookAgain();
                                               });
                                       });
         }

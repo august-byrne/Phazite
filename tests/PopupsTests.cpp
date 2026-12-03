@@ -4,6 +4,9 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <optional>
+#include <utility>
+
 using namespace phazite::ui;
 
 namespace
@@ -353,4 +356,63 @@ TEST_CASE ("Tooltips: inside the main window on frosted glass; on the desktop, t
     CHECK (outside.getTipFor (inWindow).isEmpty());
     CHECK (outside.getTipFor (elsewhere) == plain.getTipFor (elsewhere));
     window.setLookAndFeel (nullptr);
+}
+
+TEST_CASE ("A context menu opens where the pointer that pressed last pressed, a pen's or a finger's as well as the mouse's")
+{
+    Fill content (juce::Colours::white);
+    phazite::test::TestWindow window (content, 300, 200);
+    Fill target (juce::Colours::grey);
+    target.setBounds (20, 20, 260, 160);
+    content.addAndMakeVisible (target);
+    const auto at = [&target] (const juce::PopupMenu::Options& options)
+    { return target.getLocalPoint (nullptr, options.getTargetScreenArea().getPosition()); };
+
+    // A press of the mouse, then one of a pen elsewhere on the target, a moment later: the pen's place.
+    phazite::test::Mouse mouse (target);
+    mouse.click ({ 30, 30 });
+    CHECK (at (getContextMenuOptions (target)) == juce::Point<int> (30, 30));
+
+    auto* peer = window.getPeer();
+    REQUIRE (peer != nullptr);
+    const auto penAt = content.getLocalPoint (&target, juce::Point<int> (200, 120)).toFloat();
+    const auto time = juce::Desktop::getInstance().getMainMouseSource().getLastMouseDownTime().toMilliseconds() + 20;
+
+    // The pen comes near first, as a pen hovers before it touches (the first event of a pointer JUCE hasn't met makes its
+    // source, and goes no further).
+    const juce::ModifierKeys none, down (juce::ModifierKeys::leftButtonModifier);
+
+    for (const auto& [mods, when] : { std::pair { none, time - 10 }, std::pair { down, time }, std::pair { none, time + 20 } })
+        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::pen, penAt, mods, juce::MouseInputSource::defaultPressure,
+                                juce::MouseInputSource::defaultOrientation, when);
+
+    CHECK (at (getContextMenuOptions (target)) == juce::Point<int> (200, 120));
+
+    // The mouse pressed again after it: the mouse's.
+    mouse.click ({ 60, 40 });
+    CHECK (at (getContextMenuOptions (target)) == juce::Point<int> (60, 40));
+
+    // With the press's event, where that press was, whichever pointer pressed last since.
+    struct Pressed final : juce::MouseListener
+    {
+        juce::Component& on;
+        std::optional<juce::PopupMenu::Options> options;
+        explicit Pressed (juce::Component& c)
+            : on (c)
+        {
+        }
+        void mouseDown (const juce::MouseEvent& e) override { options = getContextMenuOptions (on, e); }
+    } pressed (target);
+
+    target.addMouseListener (&pressed, false);
+    mouse.press ({ 100, 80 });
+    mouse.release();
+    target.removeMouseListener (&pressed);
+    REQUIRE (pressed.options.has_value());
+    CHECK (at (*pressed.options) == juce::Point<int> (100, 80));
+
+    // A menu opened by a key, with the last press elsewhere: on the target.
+    target.setBounds (20, 20, 20, 20);
+    CHECK (getContextMenuOptions (target).getTargetScreenArea() == target.getScreenBounds());
+    CHECK (getContextMenuOptions (target).getTargetComponent() == &target);
 }

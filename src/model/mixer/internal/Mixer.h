@@ -443,9 +443,11 @@ DeviceSlot makeDeviceSlot (const ProjectContext&, DeviceID);
 //==============================================================================
 // The devices that can be added (DeviceType.h): Phazite's own and the plug-ins found by scanning, which the plug-in host
 // keeps (model/plugins/internal/PluginHost.h). The plug-in scanning found that a description names: by its identifier and
-// name, else by its name, maker and format, as a preset finds it.
+// name, else by its name, maker and format, as a preset finds it. And how many times the devices that can be added were
+// made into that list since the program started, any thread: for the tests that a menu of them reads them once.
 std::vector<DeviceType> getDeviceTypes (const PluginHost&);
 std::optional<juce::PluginDescription> findKnownPlugin (const PluginHost&, const juce::PluginDescription&);
+std::uint64_t countDeviceTypeReads() noexcept;
 
 // A plug-in's key parameters, by its own IDs (MixerModel.h): its first parameters that can be automated, as its instance
 // tells them, up to so many. None for a plug-in that doesn't play (with no instance), for Phazite's own devices, whose

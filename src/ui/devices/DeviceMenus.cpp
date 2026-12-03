@@ -16,6 +16,13 @@ namespace phazite::ui
 namespace
 {
     using Chosen = std::function<void (const DeviceType&)>;
+    using Types = std::shared_ptr<const std::vector<DeviceType>>;
+
+    // The devices that can be added, read once for a menu with all its submenus.
+    Types readTypes (ProjectContext& context)
+    {
+        return std::make_shared<const std::vector<DeviceType>> (getDeviceTypes (context));
+    }
 
     const juce::String noInstrumentPlugins = "No instrument plug-ins yet: Scan for Plug-ins, in the gear's menu at the bottom left, "
                                              "finds them";
@@ -24,9 +31,8 @@ namespace
     // The device types of one kind, after what the menu holds already: the built-in ones, then the plug-ins in a submenu for
     // each maker. Each item calls chosen with its type, unless its target has gone (the app closes menus when another project
     // opens, whose items could have the IDs chosen captures), so the menu works as well inside another as a submenu.
-    juce::PopupMenu makeMenu (ProjectContext& context, bool instruments, juce::Component& target, Chosen chosen, juce::PopupMenu menu = {})
+    juce::PopupMenu makeMenu (const Types& types, bool instruments, juce::Component& target, Chosen chosen, juce::PopupMenu menu = {})
     {
-        const auto types = std::make_shared<const std::vector<DeviceType>> (getDeviceTypes (context));
         const auto onChosen = std::make_shared<const Chosen> (std::move (chosen));
         const juce::Component::SafePointer<juce::Component> safeTarget (&target);
         std::map<juce::String, juce::PopupMenu> plugins;
@@ -63,6 +69,27 @@ namespace
         return menu;
     }
 
+    // The instruments' menu (makeInstrumentMenu()), of the types read for it, or for the menu it is a submenu of.
+    juce::PopupMenu makeInstrumentMenuOf (ProjectContext& context, const Types& types, TrackID track, juce::Component& target)
+    {
+        // An instrument container first, as the effects' menu starts with a container of effects: it layers instruments, or
+        // plays each on keys of its own; the instrument the track has goes into it, for others to be added beside it. Not
+        // while the instrument is one: its chains take more instruments.
+        const juce::Component::SafePointer<juce::Component> safeTarget (&target);
+        juce::PopupMenu start;
+        start.addItem ("Container", canAddInstrumentContainer (context, track), false,
+                       [&context, track, safeTarget]
+                       {
+                           if (safeTarget != nullptr)
+                               addInstrumentContainer (context, track);
+                       });
+        start.addSeparator();
+
+        return makeMenu (
+            types, true, target, [&context, track] (const DeviceType& type) { chooseInstrument (context, track, type); },
+            std::move (start));
+    }
+
     // Dropped from the button that asks for it.
     void show (juce::PopupMenu menu, juce::Component& target)
     {
@@ -72,21 +99,7 @@ namespace
 
 juce::PopupMenu makeInstrumentMenu (ProjectContext& context, TrackID track, juce::Component& target)
 {
-    // An instrument container first, as the effects' menu starts with a container of effects: it layers instruments, or
-    // plays each on keys of its own; the instrument the track has goes into it, for others to be added beside it. Not while
-    // the instrument is one: its chains take more instruments.
-    const juce::Component::SafePointer<juce::Component> safeTarget (&target);
-    juce::PopupMenu start;
-    start.addItem ("Container", canAddInstrumentContainer (context, track), false,
-                   [&context, track, safeTarget]
-                   {
-                       if (safeTarget != nullptr)
-                           addInstrumentContainer (context, track);
-                   });
-    start.addSeparator();
-
-    return makeMenu (
-        context, true, target, [&context, track] (const DeviceType& type) { chooseInstrument (context, track, type); }, std::move (start));
+    return makeInstrumentMenuOf (context, readTypes (context), track, target);
 }
 
 void showInstrumentMenu (ProjectContext& context, TrackID track, juce::Component& target)
@@ -109,8 +122,9 @@ juce::PopupMenu makeEffectMenu (ProjectContext& context, TrackID track, juce::Co
                    });
     start.addSeparator();
 
+    const auto types = readTypes (context);
     auto menu = makeMenu (
-        context, false, target, [&context, track] (const DeviceType& type) { addEffect (context, track, type); }, std::move (start));
+        types, false, target, [&context, track] (const DeviceType& type) { addEffect (context, track, type); }, std::move (start));
 
     // Effects change a sound. A track whose notes have no instrument makes none for them to change, so the menu
     // offers the instrument first, and the effects after it.
@@ -119,7 +133,7 @@ juce::PopupMenu makeEffectMenu (ProjectContext& context, TrackID track, juce::Co
         auto effects = std::move (menu);
         menu = juce::PopupMenu();
         menu.addSectionHeader ("Notes make no sound without an instrument");
-        menu.addSubMenu ("Choose Instrument", makeInstrumentMenu (context, track, target));
+        menu.addSubMenu ("Choose Instrument", makeInstrumentMenuOf (context, types, track, target));
         menu.addSeparator();
         menu.addSubMenu ("Effects, Which Change the Sound", effects);
     }
@@ -134,24 +148,28 @@ void showEffectMenu (ProjectContext& context, TrackID track, juce::Component& ta
 
 juce::PopupMenu makeReplaceEffectMenu (ProjectContext& context, DeviceID effect, juce::Component& target)
 {
-    return makeMenu (context, false, target, [&context, effect] (const DeviceType& type) { replaceEffect (context, effect, type); });
+    return makeMenu (readTypes (context), false, target,
+                     [&context, effect] (const DeviceType& type) { replaceEffect (context, effect, type); });
 }
 
 void showNewReturnMenu (ProjectContext& context, TrackID sender, juce::Component& target)
 {
-    show (makeMenu (context, false, target, [&context, sender] (const DeviceType& type) { addReturnWith (context, sender, type); }),
+    show (makeMenu (readTypes (context), false, target,
+                    [&context, sender] (const DeviceType& type) { addReturnWith (context, sender, type); }),
           target);
 }
 
 void showChainEffectMenu (ProjectContext& context, DeviceID chain, juce::Component& target)
 {
-    show (makeMenu (context, false, target, [&context, chain] (const DeviceType& type) { addEffectToChain (context, chain, type); }),
+    show (makeMenu (readTypes (context), false, target,
+                    [&context, chain] (const DeviceType& type) { addEffectToChain (context, chain, type); }),
           target);
 }
 
 juce::PopupMenu makeChainInstrumentMenu (ProjectContext& context, DeviceID chain, juce::Component& target)
 {
-    return makeMenu (context, true, target, [&context, chain] (const DeviceType& type) { chooseChainInstrument (context, chain, type); });
+    return makeMenu (readTypes (context), true, target,
+                     [&context, chain] (const DeviceType& type) { chooseChainInstrument (context, chain, type); });
 }
 
 void showChainInstrumentMenu (ProjectContext& context, DeviceID chain, juce::Component& target)

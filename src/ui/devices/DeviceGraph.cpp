@@ -993,7 +993,7 @@ void HandleDrag::mouseDown (const juce::MouseEvent& e)
 
     if (const auto handle = getHandleAt (e.position))
         if (auto menu = getMenu (*handle); menu.getNumItems() > 0)
-            menu.showMenuAsync (getContextMenuOptions (graph));
+            menu.showMenuAsync (getContextMenuOptions (graph, e));
 }
 
 void HandleDrag::mouseDrag (const juce::MouseEvent& e)

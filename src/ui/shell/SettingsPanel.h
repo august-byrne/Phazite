@@ -56,7 +56,8 @@ static_assert (juce::exactlyEqual ((double) interfaceScales.front(), Settings::i
 // makeSwitch(), its sentence the description, beside it, a click on which switches it too), or any other control under the
 // description; or none, for a row that only says something. A note under the control says why the last choice failed, in
 // the warning colour; a warning row says all of it so. Its control takes the settings' colours (Palette::settingsDropdown,
-// settingsField, checkbox...), set again as the theme changes.
+// settingsField, checkbox...), set again as the theme changes. Disabled (a switch whose command can't run now), it is greyed,
+// its words fainter (SettingsTint::disabledAlpha), and neither its control nor Reset Setting acts.
 class SettingRow : public juce::Component
 {
 public:
@@ -116,6 +117,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void enablementChanged() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
@@ -159,15 +161,18 @@ private:
 
 //==============================================================================
 // The Settings (above). It reads everything as it is made, which is as its card opens (MainWindow::showSettings(); it goes as
-// the card closes), and a row again as what it shows tells of a change: a setting (Settings' listeners), the engine's devices
-// and options, which its AudioIO tells of (overdub, the MIDI inputs, the recording correction, a buffer Low Latency changed...),
-// and the song (another project; its tracks and devices, for the delay and the track live MIDI plays). A few times a second,
-// at the displays' ticks, it looks only at what tells no one (pollWhatTellsNoOne()), and reads a row again only once that
-// changed.
+// the card closes), and again as what it shows tells of a change: a setting (Settings' listeners), the engine's devices and
+// options, which its AudioIO tells of (overdub, the MIDI inputs, the recording correction, a buffer Low Latency changed...),
+// and another project. Each marks it, and it reads everything once, at the next turn of the message loop, however many told
+// meanwhile (a device chosen writes seven settings): what a click on a row changes shows in that row at once. The song's
+// tracks and devices, for the delay and the track live MIDI plays, read those rows alone. A few times a second, at the
+// displays' ticks, it looks only at what tells no one (pollWhatTellsNoOne()), and reads a row again only once that changed.
+// A switch's row is greyed while its command can't run (Count-In without a song).
 class SettingsPanel : public juce::Component,
                       private Settings::Listener,
                       private juce::ChangeListener,
-                      private ProjectContext::Listener
+                      private ProjectContext::Listener,
+                      private juce::AsyncUpdater
 {
 public:
     // The groups, in the order the table of contents lists them; Shortcuts is a page of its own, last.
@@ -322,6 +327,7 @@ private:
     // command palette and the shortcuts show them, runs the command, and puts the setting's default back. None where the
     // command isn't registered.
     void addSwitch (const char* group, const juce::String& commandID, const BoolSetting&);
+    bool isCommandEnabled (const juce::String& commandID) const; // a switch's row is greyed while it isn't
 
     // The computer keyboard's switch, which runs its command ("input.computerKeyboard") as the others do, but with words of
     // its own: they name the keys the layout in use types, which the command's fixed sentence can't. None where the command
@@ -333,7 +339,9 @@ private:
     void updateAudio();
     bool updateDelay(); // the delay's sentences and the Bluetooth warning: whether they changed
     void updateMidi();
-    void refreshAll();
+    void refreshAll();  // every row read again, now
+    void refreshSoon(); // the same at the next turn of the message loop, once however often asked meanwhile
+    void handleAsyncUpdate() override;
 
     // What tells no one, looked at about four times a second (every eighth tick of the displays' ticker: DisplayTicker.h), the
     // devices' delays at every third look (at least once a second), and each row read again only once what it shows changed:

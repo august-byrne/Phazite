@@ -2687,6 +2687,23 @@ std::optional<std::vector<LibraryItem>> Library::listFolders (const juce::Array<
     return mergeListings (parts, together);
 }
 
+std::optional<std::optional<std::vector<LibraryItem>>> Library::knowFolders (const juce::Array<juce::File>& folders,
+                                                                             Together together) const
+{
+    const auto indexed = getWholeIndex(); // held while it is gone through: the index thread may replace it meanwhile
+    std::vector<std::optional<std::vector<LibraryItem>>> parts;
+
+    for (const auto& folder : folders)
+    {
+        if (! isListedFromIndex (*indexed, folder))
+            return std::nullopt;
+
+        parts.push_back (indexed->listChildren (folder));
+    }
+
+    return std::optional<std::optional<std::vector<LibraryItem>>> (std::in_place, mergeListings (parts, together));
+}
+
 juce::Array<juce::File> Library::getPresetFolders (const juce::String& folderName) const
 {
     juce::Array<juce::File> folders;

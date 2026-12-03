@@ -145,9 +145,10 @@ Window**, **On**, **Automate**, **Replace** (point at it for what can take the d
 **Move Up** and **Move Down**, **Move to Chain**, **Group into Container** or **Ungroup Container**, **Save Device
 Preset...** and **Remove**.
 
-**Presets.** A device's **Presets** button lists the presets that come with Phazite for it, by kind of sound, then
-yours under **Your Presets**, and has **Save Preset...**. For Phazite's own devices its first item, **Swap: Try Them
-in Place**, tries presets in the song as it plays ([The browser](browser.md#swap)).
+**Presets.** A device's **Presets** button lists its presets as the browser does: those that come with Phazite and
+yours together, the folders first (Phazite's by kind of sound), then the presets by name; and it has **Save
+Preset...**. For Phazite's own devices its first item, **Swap: Try Them in Place**, tries presets in the song as it
+plays ([The browser](browser.md#swap)).
 
 ## Containers
 

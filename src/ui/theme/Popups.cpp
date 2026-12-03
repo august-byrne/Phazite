@@ -96,17 +96,44 @@ juce::Component* findWindowForPopups (juce::Point<int> screenPosition)
     return component != nullptr ? findWindowForPopups (*component) : nullptr;
 }
 
+namespace
+{
+    // A pointer's last press, on the screen: the press that opens the menu, held down (on the component or on a part of it
+    // beside it, a slider's readout), or the click on the component that it opens at. Otherwise a key opened it.
+    juce::PopupMenu::Options atPress (juce::Component& target, juce::Point<int> press, bool held)
+    {
+        const auto options = juce::PopupMenu::Options().withTargetComponent (&target);
+
+        if (! held && ! target.getScreenBounds().contains (press))
+            return options;
+
+        return options.withTargetScreenArea (juce::Rectangle<int>().withPosition (press));
+    }
+
+    // The pointer that pressed last, whichever it is (JUCE's Desktop::getLastMouseDownPosition() is the main mouse's alone);
+    // the main mouse if none pressed after it.
+    juce::MouseInputSource findLastPressed()
+    {
+        auto& desktop = juce::Desktop::getInstance();
+        auto last = desktop.getMainMouseSource();
+
+        for (const auto& source : desktop.getMouseSources())
+            if (source.getLastMouseDownTime() > last.getLastMouseDownTime())
+                last = source;
+
+        return last;
+    }
+} // namespace
+
 juce::PopupMenu::Options getContextMenuOptions (juce::Component& target)
 {
-    // The main mouse's last press, on the screen: the press that opens the menu (on the component or on a part of it beside
-    // it, a slider's readout), or the click on the component that it opens at. Otherwise a key opened it.
-    const auto options = juce::PopupMenu::Options().withTargetComponent (&target);
-    const auto press = juce::Desktop::getLastMouseDownPosition();
+    const auto source = findLastPressed();
+    return atPress (target, source.getLastMouseDownPosition().roundToInt(), source.isDragging());
+}
 
-    if (! juce::Desktop::getInstance().getMainMouseSource().isDragging() && ! target.getScreenBounds().contains (press))
-        return options;
-
-    return options.withTargetScreenArea (juce::Rectangle<int>().withPosition (press));
+juce::PopupMenu::Options getContextMenuOptions (juce::Component& target, const juce::MouseEvent& press)
+{
+    return atPress (target, press.getMouseDownScreenPosition(), press.source.isDragging());
 }
 
 juce::Image paintBehind (const juce::Component& front, juce::Rectangle<int> area, float scale)

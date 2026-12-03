@@ -315,6 +315,11 @@ public:
                                                                   Together = Together::merged);
     std::optional<std::vector<LibraryItem>> listFolders (const juce::Array<juce::File>&, Together = Together::merged) const;
 
+    // The same as far as the index knows it, without the disk: where it holds each folder whole (isListedFromIndex(), which
+    // a preset Phazite saves keeps up to date: notePresetSaved()), what they hold as one (the inner none: none of them is
+    // there); else nothing. Message thread.
+    std::optional<std::optional<std::vector<LibraryItem>>> knowFolders (const juce::Array<juce::File>&, Together = Together::merged) const;
+
     // Whether a folder is being read for a listing, or waits to be (tests). Message thread.
     bool isReadingFolders() const;
 

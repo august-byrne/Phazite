@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SettingsPanel.h"
+#include "model/commands/CommandRegistry.h"
 #include "model/mixer/MixerModel.h"
 #include "model/transport/TransportModel.h"
 #include "ui/theme/Icons.h"
@@ -437,23 +438,32 @@ void SettingRow::paint (juce::Graphics& g)
                     contents.getHeight() - SettingsTint::modifiedTop - bottom);
     }
 
-    // "Audio: Driver", both semibold in the heading colour, the group fainter (setting-item-category).
+    // "Audio: Driver", both semibold in the heading colour, the group fainter (setting-item-category); all of it fainter
+    // still while the row is disabled.
     const auto inner = contents.reduced (SettingsTint::padSide, 0);
+    const auto enabledAlpha = isEnabled() ? 1.0f : SettingsTint::disabledAlpha;
     juce::AttributedString name;
     name.setJustification (juce::Justification::centredLeft);
     name.setWordWrap (juce::AttributedString::none);
-    name.append (group + ": ", getNameFont(), p.heading.withMultipliedAlpha (SettingsTint::groupAlpha));
-    name.append (title, getNameFont(), p.heading);
+    name.append (group + ": ", getNameFont(), p.heading.withMultipliedAlpha (SettingsTint::groupAlpha * enabledAlpha));
+    name.append (title, getNameFont(), p.heading.withMultipliedAlpha (enabledAlpha));
     name.draw (g, inner.withY (SettingsTint::padTop).withHeight (SettingsTint::lineHeight).toFloat());
 
     const auto text = getDescriptionArea();
-    drawLines (g, description, getBodyFont(), warning ? p.warning : p.text.withMultipliedAlpha (SettingsTint::descriptionAlpha), text);
+    drawLines (g, description, getBodyFont(),
+               (warning ? p.warning : p.text.withMultipliedAlpha (SettingsTint::descriptionAlpha)).withMultipliedAlpha (enabledAlpha),
+               text);
 
     if (note.isNotEmpty())
     {
         const auto top = (control != nullptr && ! switchRow ? control->getBottom() : text.getBottom()) + Space::xs;
         drawLines (g, note, getBodyFont(), p.warning, inner.withY (top).withHeight (getTextHeight (note, inner.getWidth())));
     }
+}
+
+void SettingRow::enablementChanged()
+{
+    repaint(); // its words greyed, or not
 }
 
 void SettingRow::updateHover()
@@ -499,12 +509,16 @@ juce::PopupMenu SettingRow::getMenu()
     if (reset == nullptr)
         return menu;
 
+    // What it puts back shows in the row at once, as its own control's change does.
     juce::PopupMenu::Item item ("Reset Setting");
-    item.isEnabled = isModified == nullptr || isModified();
+    item.isEnabled = isEnabled() && (isModified == nullptr || isModified());
     item.action = [safeThis = juce::Component::SafePointer<SettingRow> (this)]
     {
         if (safeThis != nullptr && safeThis->reset != nullptr)
             safeThis->reset();
+
+        if (safeThis != nullptr)
+            safeThis->update();
     };
     menu.addItem (std::move (item));
     return menu;
@@ -1088,18 +1102,29 @@ void SettingsPanel::addSwitch (const char* group, const juce::String& commandID,
         const auto* found = commands.getRegistry().find (commandID);
         return found != nullptr && found->isTicked != nullptr && found->isTicked();
     };
-    const auto setOn = [this, commandID, isOn] (bool on)
+    const auto setOn = [this, commandID, isOn, &row] (bool on)
     {
         if (isOn() != on)
             commands.invoke (commandID);
 
-        refreshAll();
+        row.update(); // what the click made shows now; what else it changed, at the next turn
+        refreshSoon();
     };
 
     button.onClick = [&button, setOn] { setOn (button.getToggleState()); };
-    row.refresh = [&button, isOn] { button.setToggleState (isOn(), juce::dontSendNotification); };
+    row.refresh = [this, commandID, &row, &button, isOn]
+    {
+        button.setToggleState (isOn(), juce::dontSendNotification);
+        row.setEnabled (isCommandEnabled (commandID));
+    };
     row.isModified = [isOn, defaultValue] { return isOn() != defaultValue; };
     row.reset = [setOn, defaultValue] { setOn (defaultValue); };
+}
+
+bool SettingsPanel::isCommandEnabled (const juce::String& commandID) const
+{
+    const auto* command = commands.getRegistry().find (commandID);
+    return command != nullptr && CommandRegistry::isEnabled (*command);
 }
 
 //==============================================================================
@@ -1315,19 +1340,21 @@ void SettingsPanel::addKeyboardSwitch()
         const auto* command = commands.getRegistry().find (commandID);
         return command != nullptr && command->isTicked != nullptr && command->isTicked();
     };
-    const auto setOn = [this, commandID, isOn] (bool on)
+    const auto setOn = [this, commandID, isOn, &row] (bool on)
     {
         if (isOn() != on)
             commands.invoke (commandID);
 
-        refreshAll();
+        row.update();
+        refreshSoon();
     };
 
     button.onClick = [&button, setOn] { setOn (button.getToggleState()); };
-    row.refresh = [this, &button, &row, isOn]
+    row.refresh = [this, commandID, &button, &row, isOn]
     {
         ++reads;
         button.setToggleState (isOn(), juce::dontSendNotification);
+        row.setEnabled (isCommandEnabled (commandID));
 
         // The keys as the layout in use types them: a switch of layouts tells no one (pollWhatTellsNoOne()).
         polledLayout = computerKeyboard.getLayout().getFingerprint();
@@ -1427,11 +1454,7 @@ void SettingsPanel::addPreferenceRows()
         };
         row.isModified = [this]
         { return ! juce::exactlyEqual (engine.getRecordingCorrection(), Settings::recordingCorrection.defaultValue); };
-        row.reset = [this]
-        {
-            engine.setRecordingCorrection (Settings::recordingCorrection.defaultValue);
-            refreshAll();
-        };
+        row.reset = [this] { engine.setRecordingCorrection (Settings::recordingCorrection.defaultValue); };
         row.setControl (std::move (field), SettingsTint::numberWidth);
     }
 
@@ -1442,14 +1465,15 @@ void SettingsPanel::addPreferenceRows()
         auto box = std::make_unique<juce::ComboBox>();
         auto& made = *box;
         made.addItemList (themeNames, 1);
-        made.onChange = [this, &made]
+        made.onChange = [this, &made, &row]
         {
             const auto index = made.getSelectedItemIndex();
 
             if (juce::isPositiveAndBelow (index, themeCommands.size()))
                 commands.invoke (themeCommands[index]);
 
-            refreshAll();
+            row.update();
+            refreshSoon();
         };
         row.refresh = [this, &made]
         { made.setSelectedItemIndex (juce::jmax (0, themeValues.indexOf (settings.get (Settings::theme))), juce::dontSendNotification); };
@@ -1457,7 +1481,7 @@ void SettingsPanel::addPreferenceRows()
         row.reset = [this]
         {
             commands.invoke (themeCommands[themeValues.indexOf (Settings::theme.defaultValue)]);
-            refreshAll();
+            refreshSoon();
         };
         row.setControl (std::move (box), SettingsTint::choiceWidth);
     }
@@ -1538,6 +1562,7 @@ void SettingsPanel::addPreferenceRows()
 //==============================================================================
 void SettingsPanel::refreshAll()
 {
+    cancelPendingUpdate(); // read now: what marked it meanwhile is read with the rest
     ++reads;
     updateAudio();
     updateMidi();
@@ -1550,19 +1575,29 @@ void SettingsPanel::refreshAll()
     layOutList();
 }
 
-void SettingsPanel::settingChanged (const juce::String&)
+void SettingsPanel::refreshSoon()
+{
+    triggerAsyncUpdate();
+}
+
+void SettingsPanel::handleAsyncUpdate()
 {
     refreshAll();
+}
+
+void SettingsPanel::settingChanged (const juce::String&)
+{
+    refreshSoon();
 }
 
 void SettingsPanel::changeListenerCallback (juce::ChangeBroadcaster*)
 {
-    refreshAll();
+    refreshSoon();
 }
 
 void SettingsPanel::projectChanged()
 {
-    refreshAll();
+    refreshSoon();
 }
 
 void SettingsPanel::songChanged (const SongChanges& changes)

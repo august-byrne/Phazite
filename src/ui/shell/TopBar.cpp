@@ -17,12 +17,8 @@ namespace phazite::ui
 {
 namespace
 {
-    // The farthest a place or a time can be typed; and the widths of the controls with text, each as its text needs: the tempo
-    // ("120 BPM"), the time signature, the position ("100.4.4") and the time ("12:34.5"), A/B, the master's meter and volume,
-    // and the computer keyboard ("C#4", "Off"). Buttons with an icon are Shell::transportButtonWidth wide.
+    // The farthest a place or a time can be typed.
     constexpr double latestBeat = 1.0e6, latestSeconds = 1.0e6;
-    constexpr int tempoWidth = 96, timeSignatureWidth = 52, positionWidth = 84, timeWidth = 72, compareWidth = 44;
-    constexpr int meterWidth = 64, meterHeight = 12, volumeWidth = 120, keyboardWidth = 76;
 } // namespace
 
 void TopBar::JoinedButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
@@ -580,30 +576,32 @@ void TopBar::resized()
     place (metronomeButton, transportGap, button);
     place (metronomeMenuButton, 0, arrow);
 
-    place (tempoField, transportGroupGap, tempoWidth);
-    place (timeSignatureButton, transportGap, timeSignatureWidth);
+    place (tempoField, transportGroupGap, Shell::transportTempoWidth);
+    place (timeSignatureButton, transportGap, Shell::transportTimeSignatureWidth);
 
-    keyboardButton.setBounds (area.removeFromRight (keyboardWidth));
+    keyboardButton.setBounds (area.removeFromRight (Shell::transportKeyboardWidth));
     area.removeFromRight (transportGroupGap);
-    masterVolume.setBounds (area.removeFromRight (volumeWidth));
+    masterVolume.setBounds (area.removeFromRight (Shell::transportVolumeWidth));
     area.removeFromRight (transportGap);
-    masterMeter.setBounds (area.removeFromRight (meterWidth).withSizeKeepingCentre (meterWidth, meterHeight));
+    masterMeter.setBounds (
+        area.removeFromRight (Shell::transportMeterWidth).withSizeKeepingCentre (Shell::transportMeterWidth, Shell::transportMeterHeight));
     area.removeFromRight (transportGroupGap); // the least room before the master's group
 
     // Where the playhead is, while there is room for it before what compares versions: in a narrow window the time goes
     // first, then the bars, as VS Code's status bar drops its items.
     const auto comparing = compareButton.isVisible() || hearing.isVisible();
-    const auto compareRoom = comparing ? transportGroupGap + compareWidth : 0;
-    const auto showsPosition = area.getWidth() >= transportGroupGap + positionWidth + compareRoom;
-    const auto showsTime = area.getWidth() >= transportGroupGap + positionWidth + transportGap + timeWidth + compareRoom;
+    const auto compareRoom = comparing ? transportGroupGap + Shell::transportCompareWidth : 0;
+    const auto showsPosition = area.getWidth() >= transportGroupGap + Shell::transportPositionWidth + compareRoom;
+    const auto showsTime =
+        area.getWidth() >= transportGroupGap + Shell::transportPositionWidth + transportGap + Shell::transportTimeWidth + compareRoom;
     positionField.setVisible (showsPosition);
     timeField.setVisible (showsTime);
 
     if (showsPosition)
-        place (positionField, transportGroupGap, positionWidth);
+        place (positionField, transportGroupGap, Shell::transportPositionWidth);
 
     if (showsTime)
-        place (timeField, transportGap, timeWidth);
+        place (timeField, transportGap, Shell::transportTimeWidth);
 
     // A/B, and what is heard beside it.
     if (! comparing)
@@ -613,7 +611,7 @@ void TopBar::resized()
 
     if (compareButton.isVisible())
     {
-        compareButton.setBounds (area.removeFromLeft (compareWidth));
+        compareButton.setBounds (area.removeFromLeft (Shell::transportCompareWidth));
         area.removeFromLeft (transportGap);
     }
 

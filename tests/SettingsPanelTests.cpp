@@ -8,6 +8,8 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/base/Song.h"
+#include "model/commands/CommandRegistry.h"
+#include "model/project/NewProject.h"
 #include "services/Settings.h"
 #include "ui/shell/SettingsPanel.h"
 #include "ui/theme/LookAndFeel.h"
@@ -468,6 +470,74 @@ TEST_CASE ("A preference switched in a menu shows in its row at once, as the men
     // The main window's own (a theme, Hover Help, the startup sound, the update check) aren't registered here: no rows for them.
     CHECK (s.panel.findRow ("Theme") == nullptr);
     CHECK (s.panel.findRow ("Startup Sound") == nullptr);
+}
+
+TEST_CASE ("Settings written in one turn of the message loop are read once, at the next; what a row's own click changes shows "
+           "at once")
+{
+    SettingsScreen s;
+    auto& settings = s.screen.services.settings;
+
+    // One setting written: nothing read in its frame, everything once at the next turn.
+    const auto first = s.panel.countReads();
+    settings.set (Settings::undoSteps, 500.0);
+    CHECK (s.panel.countReads() == first);
+    phazite::test::dispatchPendingMessages();
+    const auto once = s.panel.countReads() - first;
+    REQUIRE (once > 0);
+
+    // Seven, as choosing an audio device writes: read once too.
+    const auto seven = s.panel.countReads();
+    settings.set (Settings::undoSteps, 600.0);
+    settings.set (Settings::settingsContentsWidth, 250.0);
+
+    for (const auto* setting :
+         { &Settings::hoverHelp, &Settings::guide, &Settings::versionBounce, &Settings::versionShowAutomatic, &Settings::startupSound })
+        settings.set (*setting, ! settings.get (*setting));
+
+    phazite::test::dispatchPendingMessages();
+    CHECK (s.panel.countReads() - seven == once);
+
+    // A switch's Reset Setting: its tick box shows it in the frame of the click, the rest read at the next turn.
+    auto& scroll = s.row ("Scroll Continuously");
+    auto* button = dynamic_cast<juce::Button*> (scroll.getControl());
+    REQUIRE (button != nullptr);
+    REQUIRE (s.screen.registry.invoke ("view.scrollContinuously"));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (button->getToggleState());
+    const auto beforeReset = s.panel.countReads();
+    REQUIRE (phazite::test::runMenuItem (scroll.getMenu(), { "Reset Setting" }));
+    CHECK_FALSE (button->getToggleState());
+    CHECK (s.panel.countReads() == beforeReset);
+    phazite::test::dispatchPendingMessages();
+    CHECK (s.panel.countReads() == beforeReset + once);
+}
+
+TEST_CASE ("A switch's row is greyed while its command can't run, and follows it as a project opens: Count-In without a song")
+{
+    SettingsScreen s;
+    REQUIRE_FALSE (s.screen.session.getContext().hasProject());
+    auto& countIn = s.row ("Count-In");
+    auto* button = dynamic_cast<juce::Button*> (countIn.getControl());
+    REQUIRE (button != nullptr);
+
+    // No song: the command can't run, nor can the row's tick box or its Reset Setting; its words are fainter.
+    CHECK_FALSE (countIn.isEnabled());
+    CHECK_FALSE (button->isEnabled());
+    CHECK_FALSE (phazite::test::findMenuItem (countIn.getMenu(), { "Reset Setting" })->isEnabled);
+    CHECK (s.row ("Scroll Continuously").isEnabled()); // a switch that needs no song
+
+    // A song opened: the row can be used, and switches the command.
+    REQUIRE (s.screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    phazite::test::dispatchPendingMessages();
+    CHECK (countIn.isEnabled());
+    CHECK (button->isEnabled());
+    const auto wasOn = button->getToggleState();
+    s.panel.showGroup (SettingsPanel::recording);
+    phazite::test::Mouse mouse (*button);
+    mouse.click (button->getLocalBounds().getCentre());
+    CHECK (button->getToggleState() != wasOn);
+    CHECK (s.screen.registry.find ("transport.countIn")->isTicked() != wasOn);
 }
 
 TEST_CASE ("Tab goes through the search, its buttons as one stop, the contents and the rows' controls, each with its setting's name "

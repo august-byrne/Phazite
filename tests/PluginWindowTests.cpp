@@ -17,12 +17,16 @@
 #include "model/project/internal/ProjectContext.h"
 #include "services/Library.h"
 #include "services/Settings.h"
+#include "ui/browser/Browser.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/input/KeyDispatcher.h"
 #include "ui/input/PluginKeys.h"
 #include "ui/mixer/DevicesView.h"
+
+#include <atomic>
+#include <memory>
 
 namespace
 {
@@ -49,6 +53,7 @@ struct Studio
 
     TestPlugin testPlugin; // before the project that holds one, and gone after it
     phazite::test::TemporaryFolder temp;
+    const bool presetsFolderMade = temp.folder.getChildFile ("Presets").createDirectory().wasOk(); // there as the library walks
     phazite::test::TestSong song;
     phazite::DeviceID plugin;
     phazite::Settings settings;
@@ -80,16 +85,21 @@ TEST_CASE ("A plug-in window's menu loads the presets saved for its plug-in into
     const auto menuBar = phazite::createPluginMenu (context, studio.plugin, studio.window, &studio.services);
     CHECK (menuBar->getMenuBarNames() == juce::StringArray { "Plug-in" });
 
-    // Nothing saved for it yet: Save Preset... only.
+    // Nothing saved for it yet: Save Preset... only. (The presets' folder was there as the library walked: the index holds
+    // it whole.)
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&studio] { return ! studio.library.isIndexing(); }));
+    REQUIRE (studio.library.isListedFromIndex (*studio.library.getWholeIndex(), studio.library.getPresetsFolder()));
     auto menu = menuBar->getMenuForIndex (0, "Plug-in");
     CHECK (item (menu, { "Save Preset..." }).isEnabled);
     CHECK_FALSE (item (menu, { "Load Preset" }).isEnabled);
 
-    // Presets saved for it (as Save Preset... does, once its dialog has a file) in its folder and a folder in it; and one of
-    // another device, put there by hand, which it doesn't offer.
+    // Presets saved for it while its window is open: one as the Devices view's Save Preset... saves it, telling the library;
+    // one in a folder in its folder, put there from outside Phazite, telling no one; and one of another device, put there by
+    // hand, which it doesn't offer.
     CHECK (phazite::getPresetFolderName (context, studio.plugin) == juce::String ("Plug-ins/Test Effect"));
     TestPlugin::setGain (song, studio.plugin, 0.9f);
     REQUIRE (phazite::saveDevicePreset (context, studio.plugin, studio.presetFile ("Plug-ins/Test Effect/Loud")));
+    studio.library.notePresetSaved (studio.presetFile ("Plug-ins/Test Effect/Loud"));
     TestPlugin::setGain (song, studio.plugin, 0.3f);
     REQUIRE (phazite::saveDevicePreset (context, studio.plugin, studio.presetFile ("Plug-ins/Test Effect/Soft/Quiet")));
     const auto eq = studio.song.addEffect (studio.song.firstTrack, "phaziteEq");
@@ -97,9 +107,17 @@ TEST_CASE ("A plug-in window's menu loads the presets saved for its plug-in into
     TestPlugin::setGain (song, studio.plugin, 0.5f);
     song.getHistory().clear();
 
+    // The same window's menu shows them at a later opening: each use of it looks at its folders again in the background.
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&menuBar]
+        {
+            const auto shown = menuBar->getMenuForIndex (0, "Plug-in");
+            return phazite::test::findMenuItem (shown, { "Load Preset", "Loud" }) != nullptr
+                   && phazite::test::findMenuItem (shown, { "Load Preset", "Soft", "Quiet" }) != nullptr;
+        }));
+
     menu = menuBar->getMenuForIndex (0, "Plug-in");
     CHECK (item (menu, { "Load Preset" }).isEnabled);
-    CHECK (phazite::test::findMenuItem (menu, { "Load Preset", "Soft", "Quiet" }) != nullptr);
     CHECK (phazite::test::findMenuItem (menu, { "Load Preset", "Not This One" }) == nullptr);
 
     // One loaded: its settings, as one undo step named after it, which undo takes back.
@@ -111,6 +129,83 @@ TEST_CASE ("A plug-in window's menu loads the presets saved for its plug-in into
 
     REQUIRE (phazite::test::runMenuItem (menu, { "Load Preset", "Soft", "Quiet" }));
     CHECK (TestPlugin::getGain (song, studio.plugin) == doctest::Approx (0.3f));
+
+    // Where the index doesn't hold the folders (a library larger than it holds): one saved as the Devices view saves it, and
+    // one dropped in from outside, show the same, from the window's own listings.
+    studio.library.setListsFromIndex (false);
+    const juce::ScopeGuard fromIndexAgain { [&studio] { studio.library.setListsFromIndex (true); } };
+    REQUIRE (phazite::saveDevicePreset (context, studio.plugin, studio.presetFile ("Plug-ins/Test Effect/Told")));
+    studio.library.notePresetSaved (studio.presetFile ("Plug-ins/Test Effect/Told"));
+    REQUIRE (studio.presetFile ("Plug-ins/Test Effect/Loud").copyFileTo (studio.presetFile ("Plug-ins/Test Effect/Soft/Dropped In")));
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&menuBar]
+        {
+            const auto shown = menuBar->getMenuForIndex (0, "Plug-in");
+            return phazite::test::findMenuItem (shown, { "Load Preset", "Told" }) != nullptr
+                   && phazite::test::findMenuItem (shown, { "Load Preset", "Soft", "Dropped In" }) != nullptr;
+        }));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&studio] { return ! studio.library.isReadingFolders(); }));
+}
+
+TEST_CASE ("A plug-in window's menu lists its presets without reading the disk as it opens: what its window listed as it opened")
+{
+    Studio studio;
+    auto& context = studio.song.context;
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&studio] { return ! studio.library.isIndexing(); }));
+    const auto file = studio.presetFile ("Plug-ins/Test Effect/Saved Before");
+    REQUIRE (phazite::saveDevicePreset (context, studio.plugin, file));
+
+    // The disk's reads held, as a drive asleep holds them, and nothing taken from the index: the window opens, its folder's
+    // listing starts, and its menu says the presets are being read, without reading the disk itself.
+    auto& library = studio.library;
+    library.setListsFromIndex (false);
+    const auto going = std::make_shared<std::atomic<bool>> (false);
+    const juce::ScopeGuard alwaysLetGo { [going, &library]
+                                         {
+                                             *going = true;
+                                             phazite::test::dispatchMessagesUntil ([&library] { return ! library.isReadingFolders(); });
+                                             library.setBeforeListing (nullptr);
+                                             library.setListsFromIndex (true);
+                                         } };
+    library.setBeforeListing (
+        [going] (const juce::File&)
+        {
+            while (! going->load())
+                juce::Thread::sleep (1);
+        });
+
+    const auto menuBar = phazite::createPluginMenu (context, studio.plugin, studio.window, &studio.services);
+    const auto queries = phazite::Library::getFileQueriesOnMessageThread();
+    auto menu = menuBar->getMenuForIndex (0, "Plug-in");
+    CHECK (phazite::Library::getFileQueriesOnMessageThread() == queries);
+    CHECK (item (menu, { "Load Preset" }).isEnabled);
+    CHECK_FALSE (item (menu, { "Load Preset", phazite::ui::readingPresetsText }).isEnabled);
+    CHECK (phazite::test::findMenuItem (menu, { "Load Preset", "Saved Before" }) == nullptr);
+
+    // Its listing in: the preset, still without a read of the disk as the menu opens.
+    *going = true;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&menuBar]
+        { return phazite::test::findMenuItem (menuBar->getMenuForIndex (0, "Plug-in"), { "Load Preset", "Saved Before" }) != nullptr; }));
+    const auto after = phazite::Library::getFileQueriesOnMessageThread();
+    menu = menuBar->getMenuForIndex (0, "Plug-in");
+    CHECK (phazite::Library::getFileQueriesOnMessageThread() == after);
+    CHECK (phazite::test::findMenuItem (menu, { "Load Preset", phazite::ui::readingPresetsText }) == nullptr);
+
+    // Looked at again while the disk is held (each use of the menu, and a save from the window, does): what it showed stays,
+    // with no line of a read under way, until the new rows land.
+    phazite::test::dispatchMessagesUntil ([&library] { return ! library.isReadingFolders(); });
+    *going = false;
+
+    for (int opening = 0; opening < 3; ++opening)
+    {
+        menu = menuBar->getMenuForIndex (0, "Plug-in");
+        phazite::test::dispatchPendingMessages();
+        CHECK (phazite::test::findMenuItem (menu, { "Load Preset", "Saved Before" }) != nullptr);
+        CHECK (phazite::test::findMenuItem (menu, { "Load Preset", phazite::ui::readingPresetsText }) == nullptr);
+    }
+
+    CHECK (library.isReadingFolders());
 }
 
 TEST_CASE ("A plug-in window's Send All Keys to the Plug-in is kept for the plug-in in the settings, for every project")

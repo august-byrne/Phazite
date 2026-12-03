@@ -6,6 +6,7 @@
 // in the dock at the default window size, without scrolling.
 #include "AppScreen.h"
 #include "EnginePlayback.h"
+#include "TestClips.h"
 #include "TestPlugin.h"
 #include "UiTestHelpers.h"
 #include "devices/dynamics/Compressor.h"
@@ -827,6 +828,21 @@ TEST_CASE ("A container is one line in the column; beside it, its macros and its
         }));
     CHECK (view.isOpen (container));
     CHECK_FALSE (view.isOpen (phazite::getContainerDevices (context, container).back().id));
+}
+
+TEST_CASE ("The effects' menu of a track whose notes have no instrument reads the devices that can be added once, for its "
+           "instruments' submenu too")
+{
+    Screen screen;
+    const auto track = screen.track (1);
+    phazite::test::addMidiClip (*screen.song, track, { phazite::test::at (0.0), phazite::test::at (4.0) });
+    REQUIRE (phazite::getChannel (screen.context, track)->needsInstrument);
+
+    const auto before = phazite::countDeviceTypeReads();
+    const auto menu = phazite::ui::makeEffectMenu (screen.context, track, screen.view);
+    CHECK (phazite::countDeviceTypeReads() == before + 1);
+    CHECK (phazite::test::findMenuItem (menu, { "Choose Instrument", screen.find ("phaziteSynth").name }) != nullptr);
+    CHECK (phazite::test::findMenuItem (menu, { "Effects, Which Change the Sound", screen.find ("phaziteReverb").name }) != nullptr);
 }
 
 TEST_CASE ("The effects' menu offers an empty container first, which shows its one chain beside the column, with its own + Effect")

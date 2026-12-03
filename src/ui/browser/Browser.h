@@ -338,10 +338,18 @@ private:
 };
 
 // A menu of the presets for a device, by its folder's name among the presets (PresetModel.h: getPresetFolderName()) and
-// its name as its presets give it: Phazite's, from the factory presets' folder, by kind of sound; then the user's, from
-// theirs, with the folders in it as submenus. Choosing one calls load with its file. Empty if there are none.
+// its name as its presets give it, as the browser lists them when Swap shows them: Phazite's and the user's as one list
+// (Library::getPresetFolders(), listFolders()), the folders first, each a submenu holding both's of its name, then the
+// presets by name. Choosing one calls load with its file. Empty if there are none. Read from the disk as it is made; or,
+// for a menu that waits for no disk, from rows (what is known of a folder's folders: Library::knowFolders(), listings made
+// beforehand), where a folder not known yet holds "Reading the presets...", disabled.
 juce::PopupMenu makeDevicePresetMenu (const Library&, const juce::String& folderName, const juce::String& deviceName,
                                       std::function<void (const juce::File&)> load);
+
+using KnownPresetRows = std::function<std::optional<std::optional<std::vector<LibraryItem>>> (const juce::Array<juce::File>& folders)>;
+juce::PopupMenu makeDevicePresetMenu (const Library&, const KnownPresetRows& rows, const juce::String& folderName,
+                                      const juce::String& deviceName, std::function<void (const juce::File&)> load);
+inline constexpr const char* readingPresetsText = "Reading the presets...";
 
 // Asks where to save a preset, in a dialog that starts in a folder of the user's presets (made if it isn't there), with
 // the name of what the preset holds. Calls save with the file chosen, with the presets' extension, unless the dialog is
