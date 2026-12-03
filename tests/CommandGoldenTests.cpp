@@ -93,9 +93,9 @@ phazite::BeatPosition beats (double b)
 
 // What runs the freezes and bounces the commands start: the main window's part, which outlives the registry as the
 // window does.
-phazite::test::RenderHost& getRenders()
+phazite::test::TestProgressHost& getRenders()
 {
-    static phazite::test::RenderHost renders;
+    static phazite::test::TestProgressHost renders;
     return renders;
 }
 
@@ -413,7 +413,7 @@ struct Script
 
     // Runs a command that starts a render (a freeze, a bounce), and waits for the render: what it makes of the song is
     // the command's change.
-    void runRender (const juce::String& id)
+    void runRendering (const juce::String& id)
     {
         auto& renders = getRenders();
         renders.finished.clear();
@@ -779,9 +779,9 @@ TEST_SUITE ("golden")
 
         // Its track frozen and live again, and bounced in place: the bounce is a new track under it, selected.
         s.select ("Two", { two });
-        s.runRender ("track.freeze");
+        s.runRendering ("track.freeze");
         s.run ({ "track.freeze" });
-        s.runRender ("track.bounceInPlace");
+        s.runRendering ("track.bounceInPlace");
 
         s.setup ("select the tone on Two",
                  [&s, two]

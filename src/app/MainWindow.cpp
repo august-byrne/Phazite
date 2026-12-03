@@ -16,8 +16,8 @@
 #include "ui/shell/AboutPanel.h"
 #include "ui/shell/CleanUpPanel.h"
 #include "ui/shell/ExportPanel.h"
+#include "ui/shell/ProgressPanel.h"
 #include "ui/shell/ProgressionsPanel.h"
-#include "ui/shell/RenderPanel.h"
 #include "ui/shell/UpdatePanel.h"
 #include "ui/theme/Icons.h"
 
@@ -239,8 +239,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     session.onProjectClosing = [this]
     {
         delete exportWindow.getComponent();       // its export holds the song
-        delete renderWindow.getComponent();       // its freeze or bounce too
-        rendersWaiting.clear();                   // and those waiting their turn
+        delete progressWindow.getComponent();     // its freeze, bounce or wait too
+        progressWaiting.clear();                  // and those waiting their turn
         delete progressionsWindow.getComponent(); // it plays and changes that project's chords
         delete cleanUpWindow.getComponent();      // it lists that project's files
         deviceWindows->closeAll();                // storing what their plug-ins changed into the song
@@ -287,7 +287,7 @@ MainWindow::~MainWindow()
     getAudioWork (session.getContext()).setHost (nullptr);
     session.getContext().setInputHolder (nullptr);
     session.getInputHold().setWindow (nullptr, nullptr, nullptr);
-    rendersWaiting.clear();
+    progressWaiting.clear();
 
     // Close the dialogs: they point into the engine context and the commands, which are destroyed after this window, and
     // an export, a freeze or a bounce into the project's song. And the devices' windows, which use the keys and services
@@ -297,7 +297,7 @@ MainWindow::~MainWindow()
             panel->onClosedWhileExporting = nullptr;
 
     delete exportWindow.getComponent();
-    delete renderWindow.getComponent();
+    delete progressWindow.getComponent();
     delete progressionsWindow.getComponent();
     delete cleanUpWindow.getComponent();
     delete pluginListWindow.getComponent();
@@ -306,7 +306,7 @@ MainWindow::~MainWindow()
     delete updatesWindow.getComponent(); // it listens to the update check, the services'
     deviceWindows = nullptr;
 
-    session.letGoOfRenderHost(); // the work holding the window cancelled, and no wait's window ended on this after
+    session.letGoOfProgressHost(); // the work holding the window cancelled, and no wait's window ended on this after
     commands.getCommandManager().getKeyMappings()->removeChangeListener (this);
     windowKeys = nullptr;
     computerKeyboard.onChange = nullptr;
@@ -940,45 +940,45 @@ void MainWindow::showCleanUp()
     cleanUpWindow = launch (panel, panel->getTitle());
 }
 
-void MainWindow::runRender (std::unique_ptr<ProgressItem> render)
+void MainWindow::runProgress (std::unique_ptr<ProgressItem> item)
 {
     // One at a time (the window is modal): another waits its turn, never replacing the one that shows, whose work would go
     // on unseen or, cancelled by its going, be lost (an import's copy, say).
-    if (render == nullptr)
+    if (item == nullptr)
         return;
 
-    if (renderWindow != nullptr)
+    if (progressWindow != nullptr)
     {
-        rendersWaiting.push_back (std::move (render));
+        progressWaiting.push_back (std::move (item));
         return;
     }
 
-    auto* panel = new ui::RenderPanel (std::move (render));
+    auto* panel = new ui::ProgressPanel (std::move (item));
     panel->onCancelled = [safeThis = juce::Component::SafePointer<MainWindow> (this)]
     {
         juce::MessageManager::callAsync (
             [safeThis]
             {
                 if (safeThis != nullptr)
-                    safeThis->showNextRender();
+                    safeThis->showNextProgress();
             });
     };
     panel->onHeldKey = [this] (const juce::KeyPress& key) { return shortcutKeys.keyPressed (key, nullptr); };
     panel->onHeldKeyState = [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); };
-    renderWindow = launch (panel, panel->getTitle(), { .escapeCloses = false }); // Cancel stops it, on purpose
+    progressWindow = launch (panel, panel->getTitle(), { .escapeCloses = false }); // Cancel stops it, on purpose
 }
 
-void MainWindow::showNextRender()
+void MainWindow::showNextProgress()
 {
-    if (renderWindow != nullptr || rendersWaiting.empty())
+    if (progressWindow != nullptr || progressWaiting.empty())
         return;
 
-    auto next = std::move (rendersWaiting.front());
-    rendersWaiting.pop_front();
-    runRender (std::move (next));
+    auto next = std::move (progressWaiting.front());
+    progressWaiting.pop_front();
+    runProgress (std::move (next));
 }
 
-void MainWindow::renderFinished (const ProgressItem* item, const juce::String& title, const juce::Result& result)
+void MainWindow::progressFinished (const ProgressItem* item, const juce::String& title, const juce::Result& result)
 {
     // What it says, taken first: the title and the result may be the item's, which goes with its window.
     const auto shownTitle = title;
@@ -987,24 +987,24 @@ void MainWindow::renderFinished (const ProgressItem* item, const juce::String& t
 
     // One waiting its turn ends where it waits; the one that shows, whose window goes, and the next shows; one that never
     // started (none) has nothing here to go.
-    const auto waiting = std::find_if (rendersWaiting.begin(), rendersWaiting.end(),
+    const auto waiting = std::find_if (progressWaiting.begin(), progressWaiting.end(),
                                        [item] (const std::unique_ptr<ProgressItem>& r) { return r.get() == item; });
-    auto* shown = renderWindow != nullptr ? dynamic_cast<ui::RenderPanel*> (renderWindow->getContentComponent()) : nullptr;
+    auto* shown = progressWindow != nullptr ? dynamic_cast<ui::ProgressPanel*> (progressWindow->getContentComponent()) : nullptr;
 
-    if (waiting != rendersWaiting.end())
+    if (waiting != progressWaiting.end())
     {
         auto ended = std::move (*waiting); // which is calling back: it lets go of itself last
-        rendersWaiting.erase (waiting);
+        progressWaiting.erase (waiting);
         ended = nullptr;
     }
     else if (shown != nullptr && shown->shows (item))
     {
-        delete renderWindow.getComponent(); // and the item, which is calling back: it lets go of itself last
+        delete progressWindow.getComponent(); // and the item, which is calling back: it lets go of itself last
         juce::MessageManager::callAsync (
             [safeThis = juce::Component::SafePointer<MainWindow> (this)]
             {
                 if (safeThis != nullptr)
-                    safeThis->showNextRender();
+                    safeThis->showNextProgress();
             });
     }
 
@@ -1012,7 +1012,7 @@ void MainWindow::renderFinished (const ProgressItem* item, const juce::String& t
         tell (shownTitle, error, true);
 }
 
-void MainWindow::renderWrote (const juce::String& title, const juce::File& file)
+void MainWindow::progressWrote (const juce::String& title, const juce::File& file)
 {
     // Where it went, and the folder shown on asking.
     tell (title, "Phazite wrote " + file.getFileName() + " into " + file.getParentDirectory().getFullPathName() + ".", false,

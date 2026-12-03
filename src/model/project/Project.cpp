@@ -9,6 +9,7 @@
 #include "model/base/BackgroundJobs.h"
 #include "model/base/Json.h"
 #include "model/base/KeptByAge.h"
+#include "model/base/Progress.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesArea.h"

@@ -381,6 +381,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/ModulationValue.cpp
     src/model/base/NotesArea.cpp
     src/model/base/Numbers.h
+    src/model/base/Progress.h
     src/model/base/SavedValues.cpp
     src/model/base/SectionsArea.cpp
     src/model/base/SectionsValue.cpp
@@ -1179,8 +1180,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/Panels.h
     src/ui/shell/ProgressionsPanel.cpp
     src/ui/shell/ProgressionsPanel.h
-    src/ui/shell/RenderPanel.cpp
-    src/ui/shell/RenderPanel.h
+    src/ui/shell/ProgressPanel.cpp
+    src/ui/shell/ProgressPanel.h
     src/ui/shell/SettingsPanel.cpp
     src/ui/shell/SettingsPanel.h
     src/ui/shell/ShellLayout.cpp

@@ -95,7 +95,7 @@ struct Song
 
     void close()
     {
-        host.render = nullptr;
+        host.shown = nullptr;
         setSong (context, nullptr);
     }
 
@@ -119,7 +119,7 @@ struct Song
     {
         host.finished.clear();
         phazite::toggleFreeze (context, host);
-        REQUIRE (host.render != nullptr);
+        REQUIRE (host.shown != nullptr);
         REQUIRE (phazite::test::dispatchMessagesUntil ([this] { return ! host.finished.isEmpty(); }));
         REQUIRE (host.finished == juce::StringArray { "Freezing Bass: ok" });
         REQUIRE (phazite::isFrozen (context, bass));
@@ -135,7 +135,7 @@ struct Song
     phazite::test::TemporaryFolder temp;
     std::unique_ptr<phazite::Project> project;
     phazite::ProjectContext context { phazite::test::getEngineContext() };
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     TrackID bass, reverb;
     phazite::ClipID clip;
     DeviceID stereo;
@@ -936,7 +936,7 @@ TEST_CASE ("Returns, buses and empty tracks aren't frozen or bounced, and say wh
     CHECK_FALSE (phazite::canToggleFreeze (song.context));
     phazite::toggleFreeze (song.context, song.host);
     CHECK (song.host.finished == juce::StringArray { "Freezing Empty: Empty has nothing to freeze: it has no clips." });
-    CHECK (song.host.render == nullptr);
+    CHECK (song.host.shown == nullptr);
 }
 
 TEST_CASE ("A freeze cancelled leaves the track as it was")
@@ -945,10 +945,10 @@ TEST_CASE ("A freeze cancelled leaves the track as it was")
     auto& model = song.getSong();
     phazite::setTrackMuted (model, song.bass, true);
     phazite::toggleFreeze (song.context, song.host);
-    REQUIRE (song.host.render != nullptr);
+    REQUIRE (song.host.shown != nullptr);
     CHECK (phazite::isTrackMuted (model, song.bass, false)); // nothing of the song changes while Phazite's engine renders it
 
-    song.host.render = nullptr;
+    song.host.shown = nullptr;
     phazite::test::dispatchPendingMessages();
     CHECK (song.host.finished.isEmpty());
     CHECK_FALSE (phazite::isFrozen (song.context, song.bass));
@@ -986,10 +986,10 @@ TEST_CASE ("A bounce cancelled while its frozen file is copied ends part of the 
 
     REQUIRE (phazite::canBounceSelectedTrack (song.context));
     phazite::bounceSelectedTrack (song.context, song.host);
-    REQUIRE (song.host.render != nullptr);
+    REQUIRE (song.host.shown != nullptr);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&pieces] { return pieces.load() > 0; }));
 
-    song.host.render = nullptr; // Cancel, which waits for the render's thread
+    song.host.shown = nullptr; // Cancel, which waits for the render's thread
     phazite::test::dispatchPendingMessages();
     CHECK (pieces.load() == 1);
     CHECK (song.host.finished.isEmpty());
@@ -1050,8 +1050,8 @@ TEST_CASE ("Bounce in Place renders a track before its fader onto a new audio tr
     auto& model = song.getSong();
     CHECK (phazite::canBounceSelectedTrack (song.context));
     phazite::bounceSelectedTrack (song.context, song.host);
-    REQUIRE (song.host.render != nullptr);
-    CHECK (song.host.render->getTitle() == "Bouncing Bass");
+    REQUIRE (song.host.shown != nullptr);
+    CHECK (song.host.shown->getTitle() == "Bouncing Bass");
     REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return ! song.host.finished.isEmpty(); }));
     REQUIRE (song.host.finished == juce::StringArray { "Bouncing Bass: ok" });
 
@@ -1115,7 +1115,7 @@ void bounce (Song& song)
 {
     song.host.finished.clear();
     phazite::bounceSelectedTrack (song.context, song.host);
-    REQUIRE (song.host.render != nullptr);
+    REQUIRE (song.host.shown != nullptr);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return ! song.host.finished.isEmpty(); }));
     REQUIRE (song.host.finished == juce::StringArray { "Bouncing Bass: ok" });
     phazite::test::dispatchPendingMessages();
@@ -1264,7 +1264,7 @@ TEST_CASE ("Bounce in Place takes the automation and the modulation of the track
     const auto levelPoints = phazite::getPoints (model, level);
 
     phazite::bounceSelectedTrack (song.context, song.host);
-    REQUIRE (song.host.render != nullptr);
+    REQUIRE (song.host.shown != nullptr);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return ! song.host.finished.isEmpty(); }));
     REQUIRE (song.host.finished == juce::StringArray { "Bouncing Bass: ok" });
 
@@ -1371,7 +1371,7 @@ TEST_CASE ("Bounce in Place gives a macro copied onto the new track its original
                 [&]
                 {
                     phazite::bounceSelectedTrack (song.context, song.host);
-                    REQUIRE (song.host.render != nullptr);
+                    REQUIRE (song.host.shown != nullptr);
                     REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return ! song.host.finished.isEmpty(); }));
                     REQUIRE (song.host.finished == juce::StringArray { "Bouncing Bass: ok" });
                 });

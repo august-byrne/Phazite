@@ -27,7 +27,7 @@
 #include "SongPlayer.h"
 #include "engine/nodes/LoudnessMeter.h"
 #include "model/arrangement/internal/ClipRenders.h"
-#include "model/mixer/FreezeModel.h"
+#include "model/base/Progress.h"
 
 #include <atomic>
 #include <functional>

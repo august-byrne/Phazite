@@ -18,7 +18,7 @@ namespace phazite
 {
 class CommandRegistry;
 class ProgressItem;
-class TrackRenderHost;
+class ProgressHost;
 
 struct VersionInfo
 {
@@ -487,7 +487,7 @@ juce::StringArray getDivergentVersions (const ProjectContext&);
 juce::String describeDivergence (const ProjectContext&);
 
 // The one or the other: in a host, which runs the song's and is told how it ended, or why a bounce couldn't start.
-void bounceVersion (ProjectContext&, const juce::String& versionID, TrackRenderHost&);
+void bounceVersion (ProjectContext&, const juce::String& versionID, ProgressHost&);
 
 // Delete Bounce: its file goes, and the room it took with it; one rendering in the background stops.
 bool deleteBounce (ProjectContext&, const juce::String& versionID);
@@ -583,7 +583,7 @@ juce::String describeCompare (const ProjectContext&);   // the A/B button's tool
 // which says where it went. What it is called now ("Export "Verse 2" as DAWproject..."), and whether it can be.
 juce::String describeDawProjectExport (const ProjectContext&);
 bool canExportDawProject (const ProjectContext&);
-void exportDawProject (ProjectContext&, TrackRenderHost&);
+void exportDawProject (ProjectContext&, ProgressHost&);
 
 // The commands on the version the Versions view selects (version.hear: Now while none is; version.bounce: the last while none
 // is; version.deleteBounce), each render ending in the host, as Freeze Track's does. Hear It only on a version with a bounce
@@ -591,7 +591,7 @@ void exportDawProject (ProjectContext&, TrackRenderHost&);
 void hearSelectedVersion (ProjectContext&);
 bool canHearSelected (const ProjectContext&);
 juce::String describeHearSelected (const ProjectContext&);
-void bounceSelectedVersion (ProjectContext&, TrackRenderHost&);
+void bounceSelectedVersion (ProjectContext&, ProgressHost&);
 bool canBounceSelected (const ProjectContext&);
 void deleteSelectedBounce (ProjectContext&);
 bool canDeleteSelectedBounce (const ProjectContext&);
@@ -599,12 +599,12 @@ bool canDeleteSelectedBounce (const ProjectContext&);
 // Save Version (version.save): the project saved first (saveProjectThen), then a version recorded. Then its bounce, with a
 // bounce (getBounceWithVersion()), in the host. Greyed while the history is read or a version is saved, while nothing has
 // changed, and while the branch's last version can't be read and one that reads is offered (canResetToReadable()).
-void saveProjectAndVersion (ProjectContext&, const SaveProjectThen&, TrackRenderHost&);
+void saveProjectAndVersion (ProjectContext&, const SaveProjectThen&, ProgressHost&);
 bool canSaveVersion (const ProjectContext&);
 
 // The versions' commands: version.save, the commands on the version and the line the Versions view selects, those of
 // branches and merges, and those of bounces, which render in the host.
-void addVersionCommands (CommandRegistry&, ProjectContext&, SaveProjectThen, TrackRenderHost&);
+void addVersionCommands (CommandRegistry&, ProjectContext&, SaveProjectThen, ProgressHost&);
 void newBranchFromSelection (ProjectContext&, const SaveProjectThen&);
 void switchToSelectedBranch (ProjectContext&, const SaveProjectThen&);
 void mergeSelectedVersion (ProjectContext&);

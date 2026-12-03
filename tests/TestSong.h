@@ -39,7 +39,7 @@ public:
 
     ProjectContext context { getEngineContext() };
     CommandRegistry commands; // the song's commands, as the app registers them (app/AppCommands.h)
-    RenderHost renders;       // what runs the freezes and bounces they start
+    TestProgressHost renders; // what runs the freezes and bounces they start
     TrackID firstTrack;
 
     Project& getProject() const;

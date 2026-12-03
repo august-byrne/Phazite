@@ -1361,24 +1361,24 @@ namespace
     }
 
     // Starts a render in the host, or tells the host why it can't.
-    void runOrExplain (TrackRenderHost& host, const juce::String& title, const juce::String& whyNot,
+    void runOrExplain (ProgressHost& host, const juce::String& title, const juce::String& whyNot,
                        const std::function<std::unique_ptr<ProgressItem> (std::function<void (const juce::Result&)>)>& start)
     {
         if (whyNot.isNotEmpty())
         {
-            host.renderFinished (nullptr, title, juce::Result::fail (whyNot));
+            host.progressFinished (nullptr, title, juce::Result::fail (whyNot));
             return;
         }
 
         // The render names itself as it ends: known once it is made, before it calls back (a message after its thread ends).
         const auto made = std::make_shared<const ProgressItem*> (nullptr);
-        auto render = start ([&host, title, made] (const juce::Result& result) { host.renderFinished (*made, title, result); });
+        auto render = start ([&host, title, made] (const juce::Result& result) { host.progressFinished (*made, title, result); });
         *made = render.get();
 
         if (render != nullptr)
-            host.runRender (std::move (render));
+            host.runProgress (std::move (render));
         else
-            host.renderFinished (nullptr, title, juce::Result::fail ("Phazite couldn't start rendering."));
+            host.progressFinished (nullptr, title, juce::Result::fail ("Phazite couldn't start rendering."));
     }
 } // namespace
 
@@ -1472,7 +1472,7 @@ std::unique_ptr<ProgressItem> startConsolidate (ProjectContext& context, std::fu
 }
 
 //==============================================================================
-void toggleFreeze (ProjectContext& context, TrackRenderHost& host)
+void toggleFreeze (ProjectContext& context, ProgressHost& host)
 {
     const auto id = getSelectedTrackID (context);
 
@@ -1505,7 +1505,7 @@ juce::String getFreezeCommandName (const ProjectContext& context)
     return isSelectedTrackFrozen (context) ? "Unfreeze Track" : "Freeze Track";
 }
 
-void bounceSelectedTrack (ProjectContext& context, TrackRenderHost& host)
+void bounceSelectedTrack (ProjectContext& context, ProgressHost& host)
 {
     const auto id = getSelectedTrackID (context);
     runOrExplain (host, getRenderTitle (context, id, "Bouncing"), getWhyNotBounce (context, id),
@@ -1518,13 +1518,13 @@ bool canBounceSelectedTrack (const ProjectContext& context)
     return getWhyNotBounce (context, getSelectedTrackID (context)).isEmpty();
 }
 
-void consolidateSelection (ProjectContext& context, TrackRenderHost& host)
+void consolidateSelection (ProjectContext& context, ProgressHost& host)
 {
     const auto title = juce::String ("Consolidating");
 
     if (const auto whyNot = getWhyNotConsolidate (context); whyNot.isNotEmpty())
     {
-        host.renderFinished (nullptr, title, juce::Result::fail (whyNot));
+        host.progressFinished (nullptr, title, juce::Result::fail (whyNot));
         return;
     }
 
@@ -1544,7 +1544,7 @@ bool canConsolidateSelection (const ProjectContext& context)
     return getWhyNotConsolidate (context).isEmpty();
 }
 
-void addFreezeCommands (CommandRegistry& registry, ProjectContext& context, TrackRenderHost& host)
+void addFreezeCommands (CommandRegistry& registry, ProjectContext& context, ProgressHost& host)
 {
     registry.add ({ .id = "track.freeze",
                     .name = "Freeze Track",

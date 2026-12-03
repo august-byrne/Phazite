@@ -10,7 +10,7 @@
 // To the user they behave as they did when they read at once: from the moment a job starts, the window takes no input (the
 // InputHolder, the app's), so that nothing the user does lands between the command and its step (an undo, a drag, a
 // gain turned, a selection made); a short job ends before anyone notices, and one that takes longer than a second shows
-// its progress with Cancel, in the window a render shows (TrackRenderHost: the app's progress window), which only its
+// its progress with Cancel, in the progress window (ProgressHost: the app's, which renders show in too), which only its
 // Cancel cancels. Cancel stops it and leaves the project as it was. A job's change is made on the message thread, as one
 // named undo step of its own, never inside a drag in progress (a Gesture) or a Swap's open trial (a Trial, which it keeps
 // first as it starts, as an edit made at once would; on a version open in the song's place, it is an edit of that version,
@@ -36,7 +36,7 @@ class InputHolder; // ProjectContext.h
 class ProgressItem;
 class ProjectContext;
 class Song;
-class TrackRenderHost;
+class ProgressHost;
 
 class AudioWork final : private juce::Timer
 {
@@ -115,7 +115,7 @@ public:
 
     // What shows a job's progress window and its Cancel, and what holds input, the app's (none in most tests), and how long a
     // job reads before it is shown.
-    void setHost (TrackRenderHost* host) noexcept { renders = host; }
+    void setHost (ProgressHost* host) noexcept { progressHost = host; }
     void setInputHolder (InputHolder*);
     void setShowAfter (int milliseconds) noexcept { showAfter = milliseconds; }
     static constexpr int showAfterMilliseconds = 1000;
@@ -173,7 +173,7 @@ private:
 
     ProjectContext& context;
     Song* song = nullptr;
-    TrackRenderHost* renders = nullptr;
+    ProgressHost* progressHost = nullptr;
     InputHolder* holder = nullptr;
     bool holding = false;
     int showAfter = showAfterMilliseconds;

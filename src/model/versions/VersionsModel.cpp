@@ -10,6 +10,7 @@
 #include "model/arrangement/internal/Selection.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Progress.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
@@ -18,7 +19,6 @@
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AppInfo.h"
 #include "model/engine/internal/EngineContext.h"
-#include "model/mixer/FreezeModel.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/AutomationWriter.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -742,7 +742,7 @@ bool undoLastCommit (ProjectContext& context)
         });
 }
 
-void saveProjectAndVersion (ProjectContext& context, const SaveProjectThen& saveProjectThen, TrackRenderHost& renders)
+void saveProjectAndVersion (ProjectContext& context, const SaveProjectThen& saveProjectThen, ProgressHost& host)
 {
     if (! backToNow (context)) // on Now, never on a version open in its place (docs/design/versions.md: A version open)
         return;
@@ -750,17 +750,17 @@ void saveProjectAndVersion (ProjectContext& context, const SaveProjectThen& save
     // The project first, which its first save puts where the user says (its versions go beside it there), then the version,
     // and then, with a bounce, the version's bounce, which the song is.
     saveProjectThen (
-        [&context, &renders] (bool saved)
+        [&context, &host] (bool saved)
         {
             if (! saved)
                 return;
 
             saveVersion (context,
-                         [&context, &renders] (juce::Result result)
+                         [&context, &host] (juce::Result result)
                          {
                              if (const auto last = getLastVersion (context);
                                  result.wasOk() && last.has_value() && getBounceWithVersion (context))
-                                 bounceVersion (context, last->id, renders);
+                                 bounceVersion (context, last->id, host);
                          });
         });
 }
@@ -2971,7 +2971,7 @@ juce::String describeDivergence (const ProjectContext& context)
            + branch->name + "' in its menu joins the lines.";
 }
 
-void bounceVersion (ProjectContext& context, const juce::String& versionID, TrackRenderHost& host)
+void bounceVersion (ProjectContext& context, const juce::String& versionID, ProgressHost& host)
 {
     if (! backToNow (context)) // on Now, never on a version open in its place (docs/design/versions.md: A version open)
         return;
@@ -2982,9 +2982,9 @@ void bounceVersion (ProjectContext& context, const juce::String& versionID, Trac
 
     if (! canBounce (context, versionID))
     {
-        host.renderFinished (nullptr, title,
-                             juce::Result::fail ("It can't be bounced now: it has a bounce already, or the song is being bounced, "
-                                                 "exported or recorded."));
+        host.progressFinished (nullptr, title,
+                               juce::Result::fail ("It can't be bounced now: it has a bounce already, or the song is being bounced, "
+                                                   "exported or recorded."));
         return;
     }
 
@@ -2992,7 +2992,7 @@ void bounceVersion (ProjectContext& context, const juce::String& versionID, Trac
     if (! isSongNow (*history, versionID))
     {
         if (! startBackgroundBounce (context, versionID))
-            host.renderFinished (nullptr, title, juce::Result::fail (getBounceProblem (context)));
+            host.progressFinished (nullptr, title, juce::Result::fail (getBounceProblem (context)));
 
         return;
     }
@@ -3001,14 +3001,14 @@ void bounceVersion (ProjectContext& context, const juce::String& versionID, Trac
     const auto made = std::make_shared<const ProgressItem*> (nullptr);
 
     if (auto render = startBounce (context, versionID,
-                                   [&host, title, made] (const juce::Result& result) { host.renderFinished (*made, title, result); }))
+                                   [&host, title, made] (const juce::Result& result) { host.progressFinished (*made, title, result); }))
     {
         *made = render.get();
-        host.runRender (std::move (render));
+        host.runProgress (std::move (render));
     }
     else
     {
-        host.renderFinished (nullptr, title, juce::Result::fail ("Phazite couldn't start rendering."));
+        host.progressFinished (nullptr, title, juce::Result::fail ("Phazite couldn't start rendering."));
     }
 }
 
@@ -3751,7 +3751,7 @@ namespace
     }
 } // namespace
 
-void bounceSelectedVersion (ProjectContext& context, TrackRenderHost& host)
+void bounceSelectedVersion (ProjectContext& context, ProgressHost& host)
 {
     bounceVersion (context, getVersionToBounce (context), host);
 }
@@ -3821,7 +3821,7 @@ bool canExportDawProject (const ProjectContext& context)
            && (findVersionToExport (context) != nullptr || getSongEnd (*song) > BeatPosition());
 }
 
-void exportDawProject (ProjectContext& context, TrackRenderHost& host)
+void exportDawProject (ProjectContext& context, ProgressHost& host)
 {
     if (! backToNow (context)) // on Now, never on a version open in its place (docs/design/versions.md: A version open)
         return;
@@ -3848,17 +3848,17 @@ void exportDawProject (ProjectContext& context, TrackRenderHost& host)
     const auto shown = std::make_shared<const ProgressItem*> (nullptr);
     const auto finished = [&host, heading, file, shown] (const juce::Result& result)
     {
-        host.renderFinished (*shown, heading, result); // which may delete the render
+        host.progressFinished (*shown, heading, result); // which may delete the render
 
         if (result.wasOk())
-            host.renderWrote (heading, file);
+            host.progressWrote (heading, file);
     };
 
     if (version == nullptr)
     {
         auto exporting = startDawProjectExport (*open, nullptr, file, title, comment, finished);
         *shown = exporting.get();
-        host.runRender (std::move (exporting));
+        host.runProgress (std::move (exporting));
         return;
     }
 
@@ -3867,7 +3867,7 @@ void exportDawProject (ProjectContext& context, TrackRenderHost& host)
     auto exporting = std::make_unique<VersionExport> ("Reading " + title);
     auto* reading = exporting.get();
     *shown = reading;
-    host.runRender (std::move (exporting));
+    host.runProgress (std::move (exporting));
     findHistory (context)->readCommitInBackground (
         version->id,
         [&context, reading, living = reading->getAlive(), title, comment, file, finished] (const std::optional<SongState>& state)
@@ -3894,7 +3894,7 @@ void exportDawProject (ProjectContext& context, TrackRenderHost& host)
         });
 }
 
-void addVersionCommands (CommandRegistry& registry, ProjectContext& context, SaveProjectThen saveProjectThen, TrackRenderHost& renders)
+void addVersionCommands (CommandRegistry& registry, ProjectContext& context, SaveProjectThen saveProjectThen, ProgressHost& host)
 {
     // In plain words (docs/design/versions.md: Decisions); git's words stay as search words, so that "commit" and "checkout" still
     // find them.
@@ -3909,7 +3909,7 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
            .description = "Saves the project and a version of the song as it is on the current branch, named as typed, to go back "
                           "to, hear and compare later.",
            .synonyms = { "commit", "snapshot", "checkpoint", "history", "version", "git commit" },
-           .perform = [&context, saveProjectThen, &renders] { saveProjectAndVersion (context, saveProjectThen, renders); },
+           .perform = [&context, saveProjectThen, &host] { saveProjectAndVersion (context, saveProjectThen, host); },
            .isEnabled = [&context] { return canSaveVersion (context); },
            .needsPluginStates = true });
 
@@ -4079,7 +4079,7 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
            .name = "Bounce",
            .description = "Renders the selected version, as Export Song renders the song, to hear it later against the song.",
            .synonyms = { "render", "bounce", "mixdown", "audio" },
-           .perform = [&context, &renders] { bounceSelectedVersion (context, renders); },
+           .perform = [&context, &host] { bounceSelectedVersion (context, host); },
            .isEnabled = [&context] { return canBounceSelected (context); } });
 
     add ({ .id = "version.deleteBounce",
@@ -4095,7 +4095,7 @@ void addVersionCommands (CommandRegistry& registry, ProjectContext& context, Sav
            .description = "Writes the selected version, or the song as it is, as a DAWproject file, which Bitwig Studio, Studio One "
                           "and Cubase open, into the project's Renders folder. What they can't play is bounced beside its notes.",
            .synonyms = { "dawproject", "bitwig", "studio one", "cubase", "share", "collaborate", "interchange" },
-           .perform = [&context, &renders] { exportDawProject (context, renders); },
+           .perform = [&context, &host] { exportDawProject (context, host); },
            .isEnabled = [&context] { return canExportDawProject (context); },
            .currentName = [&context] { return describeDawProjectExport (context); },
            .needsPluginStates = true });

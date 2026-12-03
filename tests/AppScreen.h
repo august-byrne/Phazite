@@ -37,8 +37,8 @@ struct AppScreen
                  services.soundPack, services.library, *services.previewer, maker)
     {
         // As Main.cpp and MainWindow do.
-        addSongCommands (registry, session.getContext(), renders);
-        session.addCommands (registry, renders);
+        addSongCommands (registry, session.getContext(), progressHost);
+        session.addCommands (registry, progressHost);
         shell.addCommands (registry);
         keyboard.leaveKeysOf (&commands); // as MainWindow does
 
@@ -68,7 +68,7 @@ struct AppScreen
                            { .settingsInMemory = true,
                              .packsFolder = temp.folder.getChildFile ("Packs"),
                              .presetsFolder = temp.folder.getChildFile ("Presets") } };
-    RenderHost renders; // the main window's part
+    TestProgressHost progressHost; // the main window's part
     CommandRegistry registry;
     ui::CommandBridge commands { registry };
     ui::InputGate gate; // the main window's (ui/input/InputGate.h)

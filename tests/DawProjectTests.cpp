@@ -19,6 +19,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Progress.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
@@ -26,7 +27,6 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/DeviceType.h"
-#include "model/mixer/FreezeModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
@@ -1776,7 +1776,7 @@ TEST_CASE ("Import DAWproject unpacks its audio before the open project closes: 
     phazite::Settings settings;
     phazite::RecentProjects recent (settings);
     phazite::ProjectSession session (getEngineContext(), recent, folder.folder, unsaved);
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     phazite::CommandRegistry registry;
     session.addCommands (registry, host);
     session.setAutoSave (false);
@@ -1792,8 +1792,8 @@ TEST_CASE ("Import DAWproject unpacks its audio before the open project closes: 
 
     // Cancelled while it unpacks: the open project as it was, no question asked, no staging folder left.
     session.importDawProject (file);
-    REQUIRE (host.render != nullptr); // the unpack's window
-    host.render = nullptr;            // its Cancel
+    REQUIRE (host.shown != nullptr); // the unpack's window
+    host.shown = nullptr;            // its Cancel
     dispatchPendingMessages();
     REQUIRE (session.getProject() != nullptr);
     CHECK (session.getProject()->getFile() == open);

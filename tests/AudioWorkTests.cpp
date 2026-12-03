@@ -232,19 +232,19 @@ TEST_CASE ("A job that reads for long shows its progress window, whose Cancel st
 {
     phazite::test::TestSong s;
     auto& work = phazite::getAudioWork (s.context);
-    phazite::test::RenderHost window;
+    phazite::test::TestProgressHost window;
     work.setHost (&window);
     work.setShowAfter (0);
 
     // Cancelled: the window goes while it reads.
     auto cancelled = std::make_shared<HeldJob::Outcome>();
     work.add (std::make_unique<HeldJob> (cancelled));
-    REQUIRE (phazite::test::runTimersUntil ([&window] { return window.render != nullptr; }));
-    CHECK (window.render->getTitle() == juce::String ("Holding"));
+    REQUIRE (phazite::test::runTimersUntil ([&window] { return window.shown != nullptr; }));
+    CHECK (window.shown->getTitle() == juce::String ("Holding"));
     // As its read says, once its thread has begun (the window may show before it, at 0).
-    CHECK (phazite::test::runTimersUntil ([&window] { return juce::exactlyEqual (window.render->getProgress(), 0.5f); }));
-    window.render->cancel(); // as its Cancel does, before its window deletes it
-    window.render = nullptr;
+    CHECK (phazite::test::runTimersUntil ([&window] { return juce::exactlyEqual (window.shown->getProgress(), 0.5f); }));
+    window.shown->cancel(); // as its Cancel does, before its window deletes it
+    window.shown = nullptr;
     REQUIRE (phazite::test::runTimersUntil ([&work] { return ! work.isBusy(); }));
     CHECK (cancelled->discarded);
     CHECK_FALSE (cancelled->finished);
@@ -255,9 +255,9 @@ TEST_CASE ("A job that reads for long shows its progress window, whose Cancel st
     // show, and changes what it was to.
     auto closed = std::make_shared<HeldJob::Outcome>();
     work.add (std::make_unique<HeldJob> (closed));
-    REQUIRE (phazite::test::runTimersUntil ([&window] { return window.render != nullptr; }));
-    window.render = nullptr;
-    REQUIRE (phazite::test::runTimersUntil ([&window] { return window.render != nullptr; })); // shown again
+    REQUIRE (phazite::test::runTimersUntil ([&window] { return window.shown != nullptr; }));
+    window.shown = nullptr;
+    REQUIRE (phazite::test::runTimersUntil ([&window] { return window.shown != nullptr; })); // shown again
     CHECK_FALSE (closed->discarded);
     closed->letGo = true;
     REQUIRE (phazite::test::runTimersUntil ([&work] { return ! work.isBusy(); }));
@@ -267,11 +267,11 @@ TEST_CASE ("A job that reads for long shows its progress window, whose Cancel st
     // Done while it shows: the window closes, and the change is made.
     auto done = std::make_shared<HeldJob::Outcome>();
     work.add (std::make_unique<HeldJob> (done));
-    REQUIRE (phazite::test::runTimersUntil ([&window] { return window.render != nullptr; }));
+    REQUIRE (phazite::test::runTimersUntil ([&window] { return window.shown != nullptr; }));
     done->letGo = true;
     REQUIRE (phazite::test::runTimersUntil ([&work] { return ! work.isBusy(); }));
     CHECK (done->finished);
-    CHECK (window.render == nullptr);
+    CHECK (window.shown == nullptr);
     CHECK (window.finished == juce::StringArray { "Holding: ok" });
 
     // The cancelled one's read, given up, returned too: no thread of this work is left to the next case.
@@ -537,7 +537,7 @@ TEST_CASE ("A read stuck in the system is given up: Cancel lets go of input at o
 {
     phazite::test::TestSong s;
     auto& work = phazite::getAudioWork (s.context);
-    phazite::test::RenderHost window;
+    phazite::test::TestProgressHost window;
     work.setHost (&window);
     work.setShowAfter (0);
 
@@ -566,11 +566,11 @@ TEST_CASE ("A read stuck in the system is given up: Cancel lets go of input at o
     const auto take = phazite::test::writeSound (s.getSoundsFolder().getChildFile ("Take.wav"), 30.0);
     REQUIRE (phazite::importFilesInBackground (s.context, { take.getFullPathName() }, s.firstTrack, at (0.0)));
     CHECK (holder.holds == 1);
-    REQUIRE (phazite::test::runTimersUntil ([&window, &reserved] { return window.render != nullptr && reserved.existsAsFile(); }));
+    REQUIRE (phazite::test::runTimersUntil ([&window, &reserved] { return window.shown != nullptr && reserved.existsAsFile(); }));
 
     // Cancel: the input is let go at once, the read still stuck.
-    window.render->cancel();
-    window.render = nullptr;
+    window.shown->cancel();
+    window.shown = nullptr;
     REQUIRE (phazite::test::runTimersUntil ([&work] { return ! work.isBusy(); }));
     CHECK (holder.holds == 0);
     CHECK (reserved.existsAsFile());
@@ -825,7 +825,7 @@ TEST_CASE ("A copy a given-up read made is no other job's to take: the next impo
     phazite::test::TestSong s;
     auto& song = getSong (s);
     auto& work = phazite::getAudioWork (s.context);
-    phazite::test::RenderHost window;
+    phazite::test::TestProgressHost window;
     work.setHost (&window);
     work.setShowAfter (0);
     const auto take = phazite::test::writeSound (s.getSoundsFolder().getChildFile ("Take.wav"), 2.0);
@@ -843,9 +843,9 @@ TEST_CASE ("A copy a given-up read made is no other job's to take: the next impo
 
     REQUIRE (phazite::importFilesInBackground (s.context, { take.getFullPathName() }, s.firstTrack, at (0.0)));
     REQUIRE (phazite::test::runTimersUntil ([&window, &copied, &take]
-                                            { return window.render != nullptr && copied.getSize() == take.getSize(); }));
-    window.render->cancel();
-    window.render = nullptr;
+                                            { return window.shown != nullptr && copied.getSize() == take.getSize(); }));
+    window.shown->cancel();
+    window.shown = nullptr;
     REQUIRE (phazite::test::runTimersUntil ([&work] { return ! work.isBusy(); }));
 
     // The same file again: not the given-up one's copy, which it deletes once let go.

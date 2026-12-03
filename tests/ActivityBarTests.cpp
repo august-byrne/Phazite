@@ -465,8 +465,8 @@ TEST_CASE ("With a bounce, each version saved is bounced; its play mark hears it
     CHECK (phazite::getBounceWithVersion (context));
 
     screen.saveVersion ("Bounced");
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.renders.finished.isEmpty(); }));
-    CHECK (screen.renders.finished[0] == "Bouncing \"Bounced\": ok");
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.progressHost.finished.isEmpty(); }));
+    CHECK (screen.progressHost.finished[0] == "Bouncing \"Bounced\": ok");
     REQUIRE (phazite::test::dispatchMessagesUntil ([&view] { return view.describeHistoryRow (1).contains (", with a bounce"); }));
     CHECK (view.getRoomText().startsWith ("Versions take "));
     CHECK (view.getRoomText().contains (", bounces "));

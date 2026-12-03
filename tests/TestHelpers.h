@@ -5,9 +5,9 @@
 #include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/internal/AudioWork.h"
+#include "model/base/Progress.h"
 #include "model/base/internal/SongHistory.h"
 #include "model/base/internal/WholeState.h"
-#include "model/mixer/FreezeModel.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -123,30 +123,30 @@ inline void waitForAudioWork()
     REQUIRE (runTimersUntil ([] { return ! AudioWork::isAnyBusy(); }));
 }
 
-// Runs freezes and bounces as the app's main window does, without a window: it keeps the render while it runs, and
-// what came of each.
-struct RenderHost : public TrackRenderHost
+// Runs freezes, bounces and waits as the app's main window does, without a window: it keeps what is in progress while
+// it goes on (the last it was given), and what came of each.
+struct TestProgressHost : public ProgressHost
 {
-    std::unique_ptr<ProgressItem> render;
+    std::unique_ptr<ProgressItem> shown;
     juce::StringArray finished; // "<title>: ok", or "<title>: <why it failed>"
 
-    void runRender (std::unique_ptr<ProgressItem> r) override { render = std::move (r); }
+    void runProgress (std::unique_ptr<ProgressItem> item) override { shown = std::move (item); }
 
-    // As the main window's: the render that ended goes first, if it is the one kept (it is calling back, and lets go of
-    // itself last), and what it said is used after, so that a render whose title or result goes with it fails here too.
-    void renderFinished (const ProgressItem* item, const juce::String& title, const juce::Result& result) override
+    // As the main window's: what ended goes first, if it is the one kept (it is calling back, and lets go of itself
+    // last), and what it said is used after, so that one whose title or result goes with it fails here too.
+    void progressFinished (const ProgressItem* item, const juce::String& title, const juce::Result& result) override
     {
-        if (item != nullptr && item == render.get())
-            render = nullptr;
+        if (item != nullptr && item == shown.get())
+            shown = nullptr;
 
         finished.add (title + ": " + (result.wasOk() ? juce::String ("ok") : result.getErrorMessage()));
     }
 
     juce::Array<juce::File> wrote; // the files renders wrote for the user
 
-    void renderWrote (const juce::String&, const juce::File& file) override { wrote.add (file); }
+    void progressWrote (const juce::String&, const juce::File& file) override { wrote.add (file); }
 
-    bool isShowingRender() const override { return render != nullptr; }
+    bool isShowingProgress() const override { return shown != nullptr; }
 };
 
 // What a project's history that went still writes, waited for (model/versions/VersionsModel.h: waitForVersionsFinished()).

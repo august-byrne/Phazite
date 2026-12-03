@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "RenderPanel.h"
+#include "ProgressPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
 namespace phazite::ui
@@ -9,12 +9,12 @@ namespace
     constexpr int buttonWidth = 96; // as the export window's
 } // namespace
 
-RenderPanel::RenderPanel (std::unique_ptr<ProgressItem> r)
+ProgressPanel::ProgressPanel (std::unique_ptr<ProgressItem> toShow)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 10.0),
-      render (std::move (r))
+      item (std::move (toShow))
 {
-    setTitle (render != nullptr ? render->getTitle() : juce::String());
-    title.setText ((render != nullptr ? render->getTitle() : juce::String ("Rendering")) + "...", juce::dontSendNotification);
+    setTitle (item != nullptr ? item->getTitle() : juce::String());
+    title.setText ((item != nullptr ? item->getTitle() : juce::String ("Rendering")) + "...", juce::dontSendNotification);
     title.setFont (juce::FontOptions (TextSize::heading, juce::Font::bold));
     progressBar.setTitle ("Progress");
     cancelButton.setTooltip ("Stops it, leaving the project as it was");
@@ -25,7 +25,7 @@ RenderPanel::RenderPanel (std::unique_ptr<ProgressItem> r)
 
     // A second way out, where it has one (a command's wait for the plug-ins' states: Go On Without Them, its Cancel then
     // dropping the command); and Escape is Cancel.
-    if (const auto name = render != nullptr ? render->getGoOnName() : juce::String(); name.isNotEmpty())
+    if (const auto name = item != nullptr ? item->getGoOnName() : juce::String(); name.isNotEmpty())
     {
         goOnButton.setButtonText (name);
         goOnButton.setTooltip ("Goes on with the settings each plug-in gave last");
@@ -39,17 +39,17 @@ RenderPanel::RenderPanel (std::unique_ptr<ProgressItem> r)
     setSize (width, height);
 }
 
-RenderPanel::~RenderPanel()
+ProgressPanel::~ProgressPanel()
 {
-    render = nullptr; // cancels a render that is still going
+    item = nullptr; // cancels what is still going
 }
 
-void RenderPanel::cancel()
+void ProgressPanel::cancel()
 {
-    if (render != nullptr)
-        render->cancel();
+    if (item != nullptr)
+        item->cancel();
 
-    render = nullptr;
+    item = nullptr;
     const auto cancelled = onCancelled; // this goes with its window
 
     if (auto* window = findParentComponentOfClass<juce::DialogWindow>())
@@ -59,18 +59,18 @@ void RenderPanel::cancel()
         cancelled();
 }
 
-void RenderPanel::goOn()
+void ProgressPanel::goOn()
 {
-    // What it does first, then the window goes as Cancel's does, the render finished.
-    if (render != nullptr)
-        render->goOn();
+    // What it does first, then the window goes as Cancel's does, what it showed finished.
+    if (item != nullptr)
+        item->goOn();
 
     cancel();
 }
 
-bool RenderPanel::keyPressed (const juce::KeyPress& key)
+bool ProgressPanel::keyPressed (const juce::KeyPress& key)
 {
-    const auto isHold = render != nullptr && render->isHold();
+    const auto isHold = item != nullptr && item->isHold();
 
     // Escape is Cancel for a wait with a second way out, and for a hold; a hold passes on the keys that run while a mouse
     // button is down (play and stop), which change nothing it waits for, and uses up the rest.
@@ -91,10 +91,10 @@ bool RenderPanel::keyPressed (const juce::KeyPress& key)
     return false;
 }
 
-bool RenderPanel::keyStateChanged (bool isKeyDown)
+bool ProgressPanel::keyStateChanged (bool isKeyDown)
 {
     // A hold's: what runs its keys hears them let go, so that Space pressed again stops what it started (InputHold.h).
-    if (render == nullptr || ! render->isHold())
+    if (item == nullptr || ! item->isHold())
         return false;
 
     if (onHeldKeyState != nullptr)
@@ -103,18 +103,18 @@ bool RenderPanel::keyStateChanged (bool isKeyDown)
     return true;
 }
 
-void RenderPanel::tick()
+void ProgressPanel::tick()
 {
-    if (render == nullptr)
+    if (item == nullptr)
         return;
 
-    progress = render->getProgress();
+    progress = item->getProgress();
 
     // A plug-in it has waited for as long as a hang takes live, named on the bar (known bug 42): Cancel is the user's.
-    showWait (progressBar, shownWait, render->getWait());
+    showWait (progressBar, shownWait, item->getWait());
 }
 
-void RenderPanel::showWait (juce::ProgressBar& bar, juce::String& shown, const std::optional<RenderWait>& wait)
+void ProgressPanel::showWait (juce::ProgressBar& bar, juce::String& shown, const std::optional<RenderWait>& wait)
 {
     const auto text = wait.has_value() ? "Waiting for " + wait->plugin + " (" + juce::String ((int) wait->seconds) + " s)" : juce::String();
 
@@ -130,12 +130,12 @@ void RenderPanel::showWait (juce::ProgressBar& bar, juce::String& shown, const s
         bar.setTextToDisplay (text);
 }
 
-void RenderPanel::paint (juce::Graphics& g)
+void ProgressPanel::paint (juce::Graphics& g)
 {
     g.fillAll (getPalette (*this).surface);
 }
 
-void RenderPanel::resized()
+void ProgressPanel::resized()
 {
     auto area = getLocalBounds().reduced (Space::xl);
     title.setBounds (area.removeFromTop (controlHeight));

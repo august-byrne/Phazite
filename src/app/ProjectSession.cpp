@@ -2,10 +2,10 @@
 #include "ProjectSession.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/base/BackgroundJobs.h"
+#include "model/base/Progress.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/LiveInput.h"
-#include "model/mixer/FreezeModel.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginHost.h"
 #include "model/plugins/internal/PluginInstances.h"
@@ -46,7 +46,7 @@ namespace
     using Doing = SessionState::Doing;
     using Waiting = SessionState::Waiting;
 
-    // A wait for the plug-ins' states, or for the versions' writes, as the progress window (the renders' host) shows it: with
+    // A wait for the plug-ins' states, or for the versions' writes, as the progress window (ProgressHost) shows it: with
     // what title, and the window while it does; for the plug-ins' states, whether it is a command's, whose window offers to
     // go on without them or to drop the command, and whether the command was dropped. Whether the wait is over is its
     // operation's step (SessionState.h), which the window watches.
@@ -156,12 +156,12 @@ namespace
     };
 
     // The wait itself, while the work holds the window (its input is the session's one hold, InputHold.h, which the context
-    // holds: ProjectContext::holdForWork()): its progress window, once handed to the render queue, goes as it does, shown or
+    // holds: ProjectContext::holdForWork()): its progress window, once handed to the progress queue, goes as it does, shown or
     // still waiting its turn.
     struct WorkShown final : ProjectContext::WorkHold
     {
-        WorkShown (std::shared_ptr<TrackRenderHost*> host, std::shared_ptr<WorkWait> w)
-            : renders (std::move (host)),
+        WorkShown (std::shared_ptr<ProgressHost*> host, std::shared_ptr<WorkWait> w)
+            : progressHost (std::move (host)),
               wait (std::move (w))
         {
         }
@@ -173,11 +173,11 @@ namespace
             // The host as it is now: none once the main window has gone (it may go first, at a quit: the wait's hold lives on in
             // what keeps it, a value typed into a plug-in's control in its instance's ask, which goes with the session). It
             // deletes its window, or takes it out of the queue.
-            if (auto* host = *renders; wait->shown != nullptr && host != nullptr)
-                host->renderFinished (wait->shown, wait->title, juce::Result::ok());
+            if (auto* host = *progressHost; wait->shown != nullptr && host != nullptr)
+                host->progressFinished (wait->shown, wait->title, juce::Result::ok());
         }
 
-        std::shared_ptr<TrackRenderHost*> renders;
+        std::shared_ptr<ProgressHost*> progressHost;
         std::shared_ptr<WorkWait> wait;
     };
 
@@ -698,7 +698,7 @@ void ProjectSession::holdWhileCopying (std::unique_ptr<ProgressItem> copying, co
     // In the background, however small, the window held as for any work it waits for (ProjectContext::holdForWork()): its
     // progress window shows after a second, so a small project's copy looks as if it were done at once. Its Cancel, Escape
     // before it shows, or a quit stop the copy, leaving nothing of it, and the project stays where it was.
-    const auto* render = copying.get();
+    const auto* item = copying.get();
     projectCopy = std::move (copying);
     projectCopyHold = context.holdForWork (
         title,
@@ -709,7 +709,7 @@ void ProjectSession::holdWhileCopying (std::unique_ptr<ProgressItem> copying, co
             if (why.isNotEmpty())
                 showError ("Phazite didn't save the project", why);
         },
-        [render] { return render->getProgress(); });
+        [item] { return item->getProgress(); });
 }
 
 void ProjectSession::letGoOfProjectCopy()
@@ -815,8 +815,8 @@ void ProjectSession::withPluginStates (const Ticket& ticket, std::function<void 
         const auto sameProject = ! wait->dropped && isStillFor (waiting);
         const auto after = SessionState::move (waiting, Waiting::nothing);
 
-        if (wait->shown != nullptr && renders != nullptr)
-            renders->renderFinished (wait->shown, wait->title, juce::Result::ok()); // which deletes the window
+        if (wait->shown != nullptr && progressHost != nullptr)
+            progressHost->progressFinished (wait->shown, wait->title, juce::Result::ok()); // which deletes the window
 
         then (sameProject, after);
     };
@@ -837,13 +837,13 @@ void ProjectSession::withPluginStates (const Ticket& ticket, std::function<void 
 
     *calledAt = false;
 
-    if (! waiting.isCurrent() || renders == nullptr)
+    if (! waiting.isCurrent() || progressHost == nullptr)
         return;
 
     juce::Timer::callAfterDelay (waitShownMilliseconds,
                                  [this, session, watched = SessionState::Watch (waiting), wait]
                                  {
-                                     if (session.expired() || ! isStillFor (watched) || renders == nullptr)
+                                     if (session.expired() || ! isStillFor (watched) || progressHost == nullptr)
                                          return;
 
                                      // One window at a time: another wait shown already waits for the same answers.
@@ -854,7 +854,7 @@ void ProjectSession::withPluginStates (const Ticket& ticket, std::function<void 
                                      shownWait = wait;
                                      auto& song = project->getSong();
                                      wait->title = "Waiting for the settings of " + getPluginsAnswering (song).joinIntoString (", ");
-                                     renders->runRender (std::make_unique<WaitForStates> (song, wait, watched));
+                                     progressHost->runProgress (std::make_unique<WaitForStates> (song, wait, watched));
                                  });
 }
 
@@ -1026,7 +1026,7 @@ void ProjectSession::closeAndFinishThen (std::function<void()> callback)
 {
     setProject (nullptr);
 
-    if (countVersionsBeingFinished() == 0 || renders == nullptr)
+    if (countVersionsBeingFinished() == 0 || progressHost == nullptr)
     {
         callback();
         return;
@@ -1042,7 +1042,7 @@ void ProjectSession::closeAndFinishThen (std::function<void()> callback)
     const auto quitting = SessionState::move (state.begin (Doing::quitting, context.getProjectNumber()), Waiting::versions);
     const auto wait = std::make_shared<StatesWait>();
     wait->title = "Finishing the versions of " + getProjectsBeingFinished().joinIntoString (", ");
-    renders->runRender (std::make_unique<WaitForVersions> (wait));
+    progressHost->runProgress (std::make_unique<WaitForVersions> (wait));
 
     auto timer = std::make_unique<Finishing>();
     timer->tick = [this, wait, callback, quitting]
@@ -1053,8 +1053,8 @@ void ProjectSession::closeAndFinishThen (std::function<void()> callback)
         finishing->stopTimer(); // it goes with the session, or the next quit's
         SessionState::end (quitting);
 
-        if (wait->shown != nullptr && renders != nullptr)
-            renders->renderFinished (wait->shown, wait->title, juce::Result::ok()); // which deletes the window
+        if (wait->shown != nullptr && progressHost != nullptr)
+            progressHost->progressFinished (wait->shown, wait->title, juce::Result::ok()); // which deletes the window
 
         callback();
     };
@@ -1620,15 +1620,15 @@ std::unique_ptr<ProjectContext::WorkHold> ProjectSession::holdForWork (const juc
     wait->title = title;
     wait->cancel = std::move (cancel);
     wait->progress = std::move (progress);
-    auto hold = std::make_unique<WorkShown> (rendersNow, wait);
+    auto hold = std::make_unique<WorkShown> (progressHostNow, wait);
     std::erase_if (workWaits, [] (const std::weak_ptr<void>& w) { return w.expired(); });
     workWaits.push_back (wait);
 
     juce::Timer::callAfterDelay (workShownAfter,
                                  [this, session = std::weak_ptr<bool> (alive), wait]
                                  {
-                                     if (! session.expired() && ! wait->over && renders != nullptr)
-                                         renders->runRender (std::make_unique<WaitForWork> (wait));
+                                     if (! session.expired() && ! wait->over && progressHost != nullptr)
+                                         progressHost->runProgress (std::make_unique<WaitForWork> (wait));
                                  });
     return hold;
 }
@@ -1641,17 +1641,17 @@ void ProjectSession::afterPluginStatesGate (std::function<void()> then)
         then();
 }
 
-void ProjectSession::letGoOfRenderHost()
+void ProjectSession::letGoOfProgressHost()
 {
     cancelWork(); // what holds the window told first, while the host is there to take the windows' progress back
-    renders = nullptr;
-    *rendersNow = nullptr;
+    progressHost = nullptr;
+    *progressHostNow = nullptr;
 }
 
-void ProjectSession::addCommands (CommandRegistry& registry, TrackRenderHost& host)
+void ProjectSession::addCommands (CommandRegistry& registry, ProgressHost& host)
 {
-    renders = &host;
-    *rendersNow = &host;
+    progressHost = &host;
+    *progressHostNow = &host;
 
     // A command that reads the plug-ins' states runs once they are in, as everything does that reads them (the context's
     // gate: gatePluginStates()).
@@ -1895,7 +1895,7 @@ void ProjectSession::unpackThenImport (const juce::File& file, std::shared_ptr<D
     }
 
     // Without a window to show it (a session of the tests' without one), unpacked here, at once.
-    if (renders == nullptr)
+    if (progressHost == nullptr)
     {
         closeThenImport (file, read, unpackDawProjectAudio (*read, staging->getFolder()), staging, importing);
         return;
@@ -1920,17 +1920,17 @@ void ProjectSession::unpackThenImport (const juce::File& file, std::shared_ptr<D
                     if (session.expired() || ! unpacking.isCurrent()) // cancelled meanwhile
                         return;
 
-                    // The window goes (renderFinished() deletes it), what was unpacked kept: then into the new project.
+                    // The window goes (progressFinished() deletes it), what was unpacked kept: then into the new project.
                     const auto next = SessionState::move (unpacking, Waiting::nothing);
 
-                    if (renders != nullptr)
-                        renders->renderFinished (shown, title, juce::Result::ok());
+                    if (progressHost != nullptr)
+                        progressHost->progressFinished (shown, title, juce::Result::ok());
 
                     closeThenImport (file, read, *audio, staging, next);
                 });
         });
 
-    renders->runRender (std::move (window));
+    progressHost->runProgress (std::move (window));
 }
 
 void ProjectSession::closeThenImport (const juce::File& file, std::shared_ptr<DawProjectFile> read, UnpackedAudio audio,

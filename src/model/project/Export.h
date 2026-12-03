@@ -11,7 +11,7 @@
 // stem is complete; the folder they replace goes to the recycle bin.
 #pragma once
 
-#include "model/mixer/FreezeModel.h"
+#include "model/base/Progress.h"
 
 #include <juce_core/juce_core.h>
 
@@ -85,7 +85,7 @@ public:
     ~SongExport();
 
     float getProgress() const;                 // from 0 to 1
-    std::optional<RenderWait> getWait() const; // a plug-in it waits for (model/mixer/FreezeModel.h)
+    std::optional<RenderWait> getWait() const; // a plug-in it waits for (model/base/Progress.h)
 
     struct Impl; // the render, and what its thread shares with this (Export.cpp)
     explicit SongExport (std::unique_ptr<Impl>);

@@ -67,7 +67,7 @@ TestSong::TestSong (Start start)
 
 TestSong::~TestSong()
 {
-    renders.render = nullptr; // a freeze or a bounce still running, which needs the project
+    renders.shown = nullptr; // a freeze or a bounce still running, which needs the project
 }
 
 TestSong::SongDetacher::~SongDetacher()

@@ -23,6 +23,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/Json.h"
+#include "model/base/Progress.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 #include "model/commands/CommandRegistry.h"
@@ -69,7 +70,7 @@
 #include "ui/input/PluginKeys.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/DeviceSlots.h"
-#include "ui/shell/RenderPanel.h"
+#include "ui/shell/ProgressPanel.h"
 #include "ui/versions/BranchPicker.h"
 
 #include <algorithm>
@@ -302,7 +303,7 @@ TEST_CASE ("A plug-in in a helper keeps its settings as the project saves, and t
     song.saveWithPluginStates();
 
     // Frozen: Phazite's engine renders the track offline through the helper, at that gain.
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     song.context.getSongSelection().selectOnly (track);
     phazite::toggleFreeze (song.context, host);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, 60000));
@@ -1442,7 +1443,7 @@ TEST_CASE ("A plug-in that crashes as its track is frozen fails the render, whic
     song.setParameter (effect, crashCrash, 1.0f);
     helperHasTaken (song, effect); // its helper has it before the render's first block
 
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     song.context.getSongSelection().selectOnly (track);
     phazite::toggleFreeze (song.context, host);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, 60000));
@@ -1473,19 +1474,19 @@ TEST_CASE ("A render waits for a plug-in that keeps its block as long as it take
     song.setParameter (slow, hangHang, 1.0f);
     helperHasTaken (song, slow); // its helper has it before the render's first block
 
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     song.context.getSongSelection().selectOnly (track);
     phazite::toggleFreeze (song.context, host);
-    REQUIRE (host.render != nullptr);
+    REQUIRE (host.shown != nullptr);
 
     // Named once it has kept the block as long as a hang takes live; still waited for past the old limit, its helper kept.
     const auto waitedFor = [&host]
     {
-        const auto wait = host.render != nullptr ? host.render->getWait() : std::nullopt;
+        const auto wait = host.shown != nullptr ? host.shown->getWait() : std::nullopt;
         return wait.has_value() ? wait->seconds : 0.0;
     };
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return host.render->getWait().has_value(); }));
-    CHECK (host.render->getWait()->plugin == "Test Hang");
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return host.shown->getWait().has_value(); }));
+    CHECK (host.shown->getWait()->plugin == "Test Hang");
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return waitedFor() >= 7.0 || ! host.finished.isEmpty(); }));
     CHECK (host.finished.isEmpty());
     auto& instance = getSandboxed (song, slow);
@@ -1516,16 +1517,16 @@ TEST_CASE ("A render cancelled while a plug-in keeps its block doesn't wait for 
     auto& engineHost = phazite::getPlaybackHost (phazite::test::getEngineContext());
     engineHost.prepare (48000.0, EnginePlayback::blockSize);
     const juce::ScopeGuard rateAsBefore { [&engineHost] { engineHost.prepare (44100.0, EnginePlayback::blockSize); } };
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     song.context.getSongSelection().selectOnly (track);
     phazite::toggleFreeze (song.context, host);
-    REQUIRE (host.render != nullptr);
+    REQUIRE (host.shown != nullptr);
     REQUIRE (waitForBlockKept()); // the render's first block, which the plug-in keeps
     REQUIRE (host.finished.isEmpty());
 
     // Cancelled, as its window's Cancel and quitting do: at once, not once the plug-in is taken for hung.
     const auto cancelledAt = juce::Time::getMillisecondCounterHiRes();
-    host.render = nullptr;
+    host.shown = nullptr;
     // (a wait for the plug-in would last the prepare's minute at the least, and the plug-in is taken for hung only at a
     // hang's limit: half a minute tells them apart however busy the machine is; it took 3 s once beside other builds)
     CHECK (juce::Time::getMillisecondCounterHiRes() - cancelledAt < 30000.0);
@@ -1921,7 +1922,7 @@ TEST_CASE ("A render of a plug-in that had crashed before it began fails at once
     instance.getRemote().getHelper().kill();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.hasCrashed(); }));
 
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     song.context.getSongSelection().selectOnly (track);
     phazite::toggleFreeze (song.context, host);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, 60000));
@@ -2038,7 +2039,7 @@ TEST_CASE ("A plug-in is told that it plays offline as its track is frozen, and 
     const auto track = addToneTrack (song, song.firstTrack, "Tone", 1.0);
     const auto effect = song.addEffect (track, "PhaziteTestPlayhead");
 
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     song.context.getSongSelection().selectOnly (track);
     phazite::toggleFreeze (song.context, host);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, 60000));
@@ -2069,7 +2070,7 @@ TEST_CASE ("A crashed plug-in that is switched off fails no render: it isn't hea
     instance.getRemote().getHelper().kill();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.hasCrashed(); }));
 
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     song.context.getSongSelection().selectOnly (track);
     phazite::toggleFreeze (song.context, host);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, 60000));
@@ -2322,7 +2323,7 @@ TEST_CASE (
     CHECK (phazite::getPluginStatus (opened, slow) == Status::loading);
 
     // A render started meanwhile says why it can't, rather than render without them.
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     song.context.getSongSelection().selectOnly (track);
     phazite::toggleFreeze (song.context, host);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, longWait));
@@ -2376,7 +2377,7 @@ TEST_CASE ("A plug-in added, or brought back by an undo, loads in the background
                                                    longWait));
 
     // A render started meanwhile says why it can't, rather than render without it.
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     song.context.getSongSelection().selectOnly (track);
     phazite::toggleFreeze (song.context, host);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, longWait));
@@ -3911,7 +3912,7 @@ TEST_CASE ("A command that reads the plug-ins' states runs once one changed in i
 
     // Turned again, and a version saved at once (the versions' commands, as the app's session adds them, saving as it saves):
     // the version holds it, and the Versions view shows nothing left to save.
-    phazite::test::RenderHost renders;
+    phazite::test::TestProgressHost renders;
     phazite::addVersionCommands (song.commands, song.context, song.save, renders);
     const auto commit = [&]
     {
@@ -3982,7 +3983,7 @@ TEST_CASE ("Delete of notes waits for no plug-in; a macro, Bring Back and a pres
 
     // Bring Back of the commit before the change, straight after it: set back where it differs from what the plug-in has now
     // (the turned Level, not the one it gave before), and Undo gives the turned one back.
-    phazite::test::RenderHost renders;
+    phazite::test::TestProgressHost renders;
     phazite::addVersionCommands (song.commands, song.context, song.save, renders);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! instance.isStateUnasked() && ! instance.isAskingState(); }, longWait));
     song.saveWithPluginStates();
@@ -4066,7 +4067,7 @@ TEST_CASE ("Save As straight after a change in a plug-in's window holds it; whil
     session.setAutoSave (false);
     session.chooseSaveFile = [&temp] (const juce::File&, std::function<void (const juce::File&)> chosen)
     { chosen (temp.folder.getChildFile ("Copy")); };
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     phazite::CommandRegistry registry;
     session.addCommands (registry, host);
     session.openProject (file);
@@ -4134,9 +4135,9 @@ TEST_CASE ("A render's wait shows on its progress bar in the place of its percen
     };
 
     juce::String shown;
-    phazite::ui::RenderPanel::showWait (bar, shown, phazite::RenderWait { "Test Hang", 7.4 });
+    phazite::ui::ProgressPanel::showWait (bar, shown, phazite::RenderWait { "Test Hang", 7.4 });
     CHECK (draw() == "Waiting for Test Hang (7 s)");
-    phazite::ui::RenderPanel::showWait (bar, shown, std::nullopt);
+    phazite::ui::ProgressPanel::showWait (bar, shown, std::nullopt);
     CHECK (draw().endsWith ("%"));
     bar.setLookAndFeel (nullptr);
 }
@@ -4446,17 +4447,17 @@ TEST_CASE ("A render waits for a plug-in's channel for its rate, cancelled at on
         instance.askState (phazite::SandboxedInstance::Ask::all);
         instance.prepareToPlay (otherRate, 512);
         REQUIRE (instance.isPreparing());
-        phazite::test::RenderHost host;
+        phazite::test::TestProgressHost host;
         phazite::toggleFreeze (song.context, host);
-        REQUIRE (host.render != nullptr);
+        REQUIRE (host.shown != nullptr);
         // It waits for the channel, holding it, which the helper can't make while its gate is shut (named once it has waited as
         // long as a block takes to be a hang, which the tests' long limit puts past the prepare's minute: not waited for here).
         waitUntilHeld(); // giving its state, the channel asked for behind it
         REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.isHeld() || ! host.finished.isEmpty(); }));
-        REQUIRE (host.render != nullptr);
+        REQUIRE (host.shown != nullptr);
         REQUIRE (host.finished.isEmpty());
         // (a wait for the channel would last the prepare's minute: half a minute tells them apart however busy the machine)
-        CHECK (timeKept ([&host] { host.render = nullptr; }) < 30000.0);
+        CHECK (timeKept ([&host] { host.shown = nullptr; }) < 30000.0);
         CHECK_FALSE (phazite::isFrozen (song.context, track));
     }
 
@@ -4465,9 +4466,9 @@ TEST_CASE ("A render waits for a plug-in's channel for its rate, cancelled at on
         SlowGate gate;
         instance.askState (phazite::SandboxedInstance::Ask::all);
         instance.prepareToPlay (juce::exactlyEqual (rate, 48000.0) ? 44100.0 : 48000.0, 512);
-        phazite::test::RenderHost host;
+        phazite::test::TestProgressHost host;
         phazite::toggleFreeze (song.context, host);
-        REQUIRE (host.render != nullptr);
+        REQUIRE (host.shown != nullptr);
         // Begun: it holds the channel as it waits for it (unless it is over already).
         REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.isHeld() || ! host.finished.isEmpty(); }));
         gate.open();
@@ -4708,7 +4709,7 @@ TEST_CASE ("A close and a save that wait on a slow plug-in each go on once, for 
     session.askToSave = [] (const juce::File&, const juce::String&, std::function<void (phazite::ProjectSession::UnsavedChanges)> answer)
     { answer (phazite::ProjectSession::UnsavedChanges::discard); };
     session.setAutoSave (false);
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     phazite::CommandRegistry registry;
     session.addCommands (registry, host);
     session.openProject (file);
@@ -4728,9 +4729,9 @@ TEST_CASE ("A close and a save that wait on a slow plug-in each go on once, for 
     {
         SlowGate gate;
         session.saveProject();
-        REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return host.render != nullptr; }, longWait));
-        CHECK (host.render->getTitle() == "Waiting for the settings of Test Slow");
-        host.render = nullptr; // Cancel
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return host.shown != nullptr; }, longWait));
+        CHECK (host.shown->getTitle() == "Waiting for the settings of Test Slow");
+        host.shown = nullptr; // Cancel
         REQUIRE (phazite::test::dispatchMessagesUntil ([&errors] { return errors.contains ("Plug-in settings not saved"); }, longWait));
     }
 
@@ -4907,7 +4908,7 @@ struct SlowSession
     phazite::Settings settings;
     phazite::RecentProjects recent { settings };
     phazite::ProjectSession session { phazite::test::getEngineContext(), recent, temp.folder, temp.folder.getChildFile ("Unsaved") };
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     phazite::CommandRegistry registry;
     juce::File file;
     phazite::TrackID track;
@@ -5047,13 +5048,13 @@ TEST_CASE ("A command's wait offers to go on without the plug-ins or to drop the
         turnInItsWindow (*s.instance, goOn ? 0.25f : 0.5f);
         SlowGate gate;
         REQUIRE (s.registry.invoke ("edit.delete"));
-        REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return s.host.render != nullptr; }, longWait));
-        CHECK (s.host.render->getGoOnName() == "Go On Without Them");
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return s.host.shown != nullptr; }, longWait));
+        CHECK (s.host.shown->getGoOnName() == "Go On Without Them");
 
         if (goOn)
-            s.host.render->goOn();
+            s.host.shown->goOn();
 
-        s.host.render = nullptr; // the window goes
+        s.host.shown = nullptr; // the window goes
         REQUIRE (phazite::test::dispatchMessagesUntil ([&s] { return ! s.registry.isWaitingForPluginStates(); }, longWait));
         phazite::test::dispatchPendingMessages(); // what the wait's end posted
         CHECK (phazite::test::dispatchMessagesUntil ([&s, goOn] { return s.hasTrack() == ! goOn; }));
@@ -5145,7 +5146,7 @@ TEST_CASE ("A preset loaded or a chain duplicated or a version saved straight af
     CHECK (getStoredLevel (opened, slow) == doctest::Approx (0.75f));
 
     // A version saved at once, as Save Version does (its command): it waits for the state, and records the turned one.
-    phazite::test::RenderHost renders;
+    phazite::test::TestProgressHost renders;
     phazite::addVersionCommands (song.commands, song.context, song.save, renders);
     REQUIRE (phazite::test::waitForVersionHistory (song.context));
     turnInItsWindow (instance, 0.125f);
@@ -5204,7 +5205,7 @@ TEST_CASE ("A branch merged from the branch picker straight after a change in a 
     const auto slow = addSlow (song, song.firstTrack);
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&] { return ! getSandboxed (song, slow).isStateUnasked() && ! getSandboxed (song, slow).isAskingState(); }, longWait));
-    phazite::test::RenderHost renders;
+    phazite::test::TestProgressHost renders;
     phazite::addVersionCommands (song.commands, song.context, song.save, renders);
     REQUIRE (phazite::test::waitForVersionHistory (song.context));
     const auto commit = [&]
@@ -5424,17 +5425,17 @@ TEST_CASE ("A render whose plug-in's channel doesn't come in the prepare's time 
         SlowGate gate; // the helper busy giving a state, the channel asked for behind it
         instance.askState (phazite::SandboxedInstance::Ask::all);
         instance.prepareToPlay (juce::exactlyEqual (rate, 96000.0) ? 48000.0 : 96000.0, 512);
-        phazite::test::RenderHost host;
+        phazite::test::TestProgressHost host;
         phazite::toggleFreeze (song.context, host);
         REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, longWait));
-        CHECK (host.render == nullptr);
+        CHECK (host.shown == nullptr);
         CHECK (host.finished[0].contains ("Test Slow"));
         CHECK_FALSE (phazite::isFrozen (song.context, track));
         REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.hasCrashed(); }, longWait));
     }
 
     CHECK_FALSE (reloadAndWait (song, slow).has_value());
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     phazite::toggleFreeze (song.context, host);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&host] { return ! host.finished.isEmpty(); }, longWait));
     CHECK (phazite::isFrozen (song.context, track));

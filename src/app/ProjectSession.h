@@ -23,7 +23,7 @@
 namespace phazite
 {
 class ProgressItem;
-class TrackRenderHost;
+class ProgressHost;
 struct DawProjectFile;
 struct UnpackedAudio;
 
@@ -187,7 +187,7 @@ public:
 
     // The host of the renders' and the waits' windows (addCommands()') going: the work cancelled first (cancelWork()), and no
     // window of a wait shown or ended on it after. The main window calls it as it goes.
-    void letGoOfRenderHost();
+    void letGoOfProgressHost();
 
     // How long the work that holds the window waits before its progress window shows (tests: 0, at the next turn).
     void setWorkShownAfter (int milliseconds) noexcept { workShownAfter = milliseconds; }
@@ -205,7 +205,7 @@ public:
 
     // The "project." commands, and the versions', whose bounces render in a host (the main window's progress window), where
     // the work the window holds for shows too (holdForWork(): a new project's first save's copy, Project::moveTo()).
-    void addCommands (CommandRegistry&, TrackRenderHost&);
+    void addCommands (CommandRegistry&, ProgressHost&);
 
 private:
     using Ticket = SessionState::Ticket;
@@ -223,8 +223,8 @@ private:
     std::unique_ptr<Project> project;
     std::unique_ptr<AutosaveTimer> autosaveTimer;
     std::unique_ptr<juce::FileChooser> fileChooser;
-    TrackRenderHost* renders = nullptr;                                                          // addCommands()'
-    std::shared_ptr<TrackRenderHost*> rendersNow = std::make_shared<TrackRenderHost*> (nullptr); // the same, for a wait's window
+    ProgressHost* progressHost = nullptr;                                                       // addCommands()'
+    std::shared_ptr<ProgressHost*> progressHostNow = std::make_shared<ProgressHost*> (nullptr); // the same, for a wait's window
     std::unique_ptr<ProgressItem> projectCopy;                 // a first save's or Save As's copy of the folder, until it is over
     std::unique_ptr<ProjectContext::WorkHold> projectCopyHold; // the window's hold while it runs (holdForWork())
 

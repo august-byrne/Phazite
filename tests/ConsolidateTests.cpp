@@ -51,7 +51,7 @@ struct Song
 
     ~Song()
     {
-        host.render = nullptr;
+        host.shown = nullptr;
         setSong (context, nullptr);
     }
 
@@ -76,14 +76,14 @@ struct Song
         host.finished.clear();
         phazite::consolidateSelection (context, host);
 
-        if (host.render != nullptr)
+        if (host.shown != nullptr)
             REQUIRE (phazite::test::dispatchMessagesUntil ([this] { return ! host.finished.isEmpty(); }));
     }
 
     phazite::test::TemporaryFolder temp;
     std::unique_ptr<phazite::Project> project;
     phazite::ProjectContext context { phazite::test::getEngineContext() };
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     phazite::TrackID keys, bass;
 };
 
@@ -128,7 +128,7 @@ TEST_CASE ("Consolidate joins a track's selected MIDI clips into one, their note
     REQUIRE (phazite::canConsolidateSelection (song.context));
     CHECK_FALSE (phazite::doesConsolidateRender (song.context)); // notes alone: no render
     song.consolidate();
-    CHECK (song.host.render == nullptr);
+    CHECK (song.host.shown == nullptr);
 
     // One clip from the first's start to the last's end, selected, its notes where and as long as they played.
     const auto clips = phazite::getClips (model, song.keys);

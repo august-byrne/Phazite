@@ -32,7 +32,7 @@
 #include "ui/project/ProjectView.h"
 #include "ui/shell/ActivityBar.h"
 #include "ui/shell/PanelLayout.h"
-#include "ui/shell/RenderPanel.h"
+#include "ui/shell/ProgressPanel.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/versions/VersionsView.h"
 
@@ -1168,7 +1168,7 @@ TEST_CASE ("While the window holds its input, a key runs only what runs while a 
     };
 
     bool gone = false;
-    phazite::ui::RenderPanel panel (std::make_unique<Hold> (gone));
+    phazite::ui::ProgressPanel panel (std::make_unique<Hold> (gone));
     juce::Array<juce::KeyPress> passedOn;
     panel.onHeldKey = [&passedOn] (const juce::KeyPress& key)
     {
@@ -1182,7 +1182,7 @@ TEST_CASE ("While the window holds its input, a key runs only what runs while a 
     CHECK_FALSE (gone);
     CHECK (asComponent.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
     CHECK (gone);
-    CHECK_FALSE (panel.isRendering());
+    CHECK_FALSE (panel.isInProgress());
 }
 
 TEST_CASE ("What the window's views look at, each at its own rate on the displays' ticker, shows a change within a second and "

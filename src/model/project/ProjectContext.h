@@ -196,12 +196,12 @@ public:
     //   dropped on the window (JUCE gives a drop to no component a modal one blocks).
     // - After a second a progress window shows title, what is waited for ("Reading branch 'idea-2'"), with progress's value
     //   (0 to 1, read at the window's ticks on the message thread: an atomic the work sets; none, or below 0, shows it busy),
-    //   through the app's render queue, so that it waits its turn behind another's window, never on top of it. Its Cancel, and
-    //   Escape (in the first second too, before it shows: app/ProjectSession.h, cancelHeldWork()), call cancel with no why:
-    //   the caller stops its work, lets go of the hold and changes nothing. A quit or the computer's session ending calls
-    //   cancel too (ProjectSession::cancelWork(), which gives up an audio file's work alike), with why ('Stopped, as Phazite
-    //   was closing'), which the caller says where it says its problems, and the close goes on to its question. cancel is
-    //   called on the message thread, at most once, and never after the hold went.
+    //   through the app's progress queue (ProgressHost), so that it waits its turn behind another's window, never on top of
+    //   it. Its Cancel, and Escape (in the first second too, before it shows: app/ProjectSession.h, cancelHeldWork()), call
+    //   cancel with no why: the caller stops its work, lets go of the hold and changes nothing. A quit or the computer's
+    //   session ending calls cancel too (ProjectSession::cancelWork(), which gives up an audio file's work alike), with why
+    //   ('Stopped, as Phazite was closing'), which the caller says where it says its problems, and the close goes on to its
+    //   question. cancel is called on the message thread, at most once, and never after the hold went.
     // - The wait is over as what holdForWork() returns goes. Holds can follow one another, the next made before the one before
     //   goes, without the window taking input in between.
     // The app's session shows the wait (setWorkHolder()); without one (as in most tests), nothing shows, and the hold is still

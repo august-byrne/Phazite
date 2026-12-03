@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/AudioWork.h"
+#include "model/base/Progress.h"
 #include "model/commands/internal/Undo.h"
-#include "model/mixer/FreezeModel.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
@@ -221,8 +221,8 @@ void AudioWork::giveUpAll (const juce::String& why)
     {
         giveUp (entry);
 
-        if (entry.state->shown != nullptr && renders != nullptr)
-            renders->renderFinished (entry.state->shown, entry.state->title, juce::Result::ok());
+        if (entry.state->shown != nullptr && progressHost != nullptr)
+            progressHost->progressFinished (entry.state->shown, entry.state->title, juce::Result::ok());
     }
 
     hold (false);
@@ -384,8 +384,8 @@ void AudioWork::endFirst()
     first.state->over = true;
 
     // Its window goes: the host deletes it, which cancels nothing.
-    if (first.state->shown != nullptr && renders != nullptr)
-        renders->renderFinished (first.state->shown, first.state->title, juce::Result::ok());
+    if (first.state->shown != nullptr && progressHost != nullptr)
+        progressHost->progressFinished (first.state->shown, first.state->title, juce::Result::ok());
 
     startFirst();
 }
@@ -411,10 +411,10 @@ void AudioWork::timerCallback()
             return;
         }
 
-        // A second of reading, then its window, unless another render's shows: it waits its turn (one at a time).
-        if (state.shown == nullptr && renders != nullptr && ! renders->isShowingRender()
+        // A second of reading, then its window, unless another progress window shows: it waits its turn (one at a time).
+        if (state.shown == nullptr && progressHost != nullptr && ! progressHost->isShowingProgress()
             && juce::Time::getMillisecondCounterHiRes() - state.started >= showAfter)
-            renders->runRender (std::make_unique<Shown> (first.state));
+            progressHost->runProgress (std::make_unique<Shown> (first.state));
 
         return;
     }

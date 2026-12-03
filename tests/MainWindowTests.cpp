@@ -45,7 +45,7 @@
 #include "ui/input/Keymap.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/shell/ExportPanel.h"
-#include "ui/shell/RenderPanel.h"
+#include "ui/shell/ProgressPanel.h"
 #include "ui/shell/SettingsPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -874,7 +874,7 @@ const phazite::ProgressItem* runStandIn (MainScreen& screen, const juce::String&
 {
     auto render = std::make_unique<StandInRender> (title, gone);
     const phazite::ProgressItem* item = render.get();
-    screen.window->runRender (std::move (render));
+    screen.window->runProgress (std::move (render));
     dispatchPendingMessages();
     return item;
 }
@@ -895,7 +895,7 @@ int countShowing (const MainScreen& screen, const juce::String& title)
 bool isShowingItem (const MainScreen& screen, const phazite::ProgressItem* item)
 {
     for (auto* dialog : screen.getOpenDialogs())
-        if (const auto* panel = dynamic_cast<const phazite::ui::RenderPanel*> (dialog->getContentComponent());
+        if (const auto* panel = dynamic_cast<const phazite::ui::ProgressPanel*> (dialog->getContentComponent());
             panel != nullptr && panel->shows (item))
             return true;
 
@@ -1002,7 +1002,7 @@ TEST_CASE ("A render asked for while another's window shows waits its turn, whic
         phazite::test::waitForAudioWork (context);
         CHECK (phazite::getClips (context, track).size() == 1); // not cancelled: it landed
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return isShowing (screen, "Waiting for the plug-ins"); }));
-        screen.window->renderFinished (waiting, "Waiting for the plug-ins", juce::Result::ok());
+        screen.window->progressFinished (waiting, "Waiting for the plug-ins", juce::Result::ok());
     }
 
     SUBCASE ("Another's window first: the import's waits for it, and reads meanwhile")
@@ -1016,7 +1016,7 @@ TEST_CASE ("A render asked for while another's window shows waits its turn, whic
         CHECK (isShowing (screen, "Freezing Bass"));
         CHECK_FALSE (isShowing (screen, "Importing Take.wav"));
 
-        screen.window->renderFinished (freezing, "Freezing Bass", juce::Result::ok());
+        screen.window->progressFinished (freezing, "Freezing Bass", juce::Result::ok());
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return isShowing (screen, "Importing Take.wav"); }));
         gate.letGo = true;
         phazite::test::waitForAudioWork (context);
@@ -1037,7 +1037,7 @@ TEST_CASE ("The progress window tells apart two of the same title: the one that 
         const auto* second = runStandIn (screen, "Freezing Bass", &secondGone);
         REQUIRE (isShowingItem (screen, first));
 
-        screen.window->renderFinished (first, "Freezing Bass", juce::Result::ok());
+        screen.window->progressFinished (first, "Freezing Bass", juce::Result::ok());
         CHECK (firstGone);
         CHECK_FALSE (secondGone);
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen, second] { return isShowingItem (screen, second); }));
@@ -1050,12 +1050,12 @@ TEST_CASE ("The progress window tells apart two of the same title: the one that 
         const auto* second = runStandIn (screen, "Freezing Bass", &secondGone);
         const auto* third = runStandIn (screen, "Freezing Bass", &thirdGone);
 
-        screen.window->renderFinished (third, "Freezing Bass", juce::Result::ok());
+        screen.window->progressFinished (third, "Freezing Bass", juce::Result::ok());
         CHECK (thirdGone);
         CHECK_FALSE (secondGone);
         CHECK (isShowingItem (screen, shown));
 
-        screen.window->renderFinished (shown, "Bouncing Lead", juce::Result::ok());
+        screen.window->progressFinished (shown, "Bouncing Lead", juce::Result::ok());
         CHECK (firstGone);
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen, second] { return isShowingItem (screen, second); }));
         CHECK_FALSE (secondGone);
@@ -1064,7 +1064,7 @@ TEST_CASE ("The progress window tells apart two of the same title: the one that 
     SUBCASE ("One that couldn't start, of the title of the one that shows: told, and the one that shows stays")
     {
         const auto* shown = runStandIn (screen, "Freezing Bass", &firstGone);
-        screen.window->renderFinished (nullptr, "Freezing Bass", juce::Result::fail ("Bass is frozen already."));
+        screen.window->progressFinished (nullptr, "Freezing Bass", juce::Result::fail ("Bass is frozen already."));
         dispatchPendingMessages();
         CHECK_FALSE (firstGone);
         CHECK (isShowingItem (screen, shown));
@@ -1075,7 +1075,7 @@ namespace
 {
 // Something in progress that ends only as its window says, as a command's wait for the plug-ins' states does
 // (app/ProjectSession.cpp: WaitForStates, whose second way out is Go On Without Them): what it was told, and when it is gone.
-struct WaitingRender final : phazite::ProgressItem
+struct WindowEndedItem final : phazite::ProgressItem
 {
     // Each call stamped with its place in the order they came, from 1; 0 while it hasn't come.
     struct Told
@@ -1084,13 +1084,13 @@ struct WaitingRender final : phazite::ProgressItem
         bool gone = false;
     };
 
-    WaitingRender (juce::String goOnName, Told& toldTo)
+    WindowEndedItem (juce::String goOnName, Told& toldTo)
         : goOnText (std::move (goOnName)),
           told (toldTo)
     {
     }
 
-    ~WaitingRender() override { told.gone = true; }
+    ~WindowEndedItem() override { told.gone = true; }
 
     float getProgress() const override { return -1.0f; }
     juce::String getTitle() const override { return "Waiting for the plug-ins"; }
@@ -1102,10 +1102,10 @@ struct WaitingRender final : phazite::ProgressItem
     Told& told;
 };
 
-phazite::ui::RenderPanel* findProgressWindow (const MainScreen& screen)
+phazite::ui::ProgressPanel* findProgressWindow (const MainScreen& screen)
 {
     for (auto* dialog : screen.getOpenDialogs())
-        if (auto* panel = dynamic_cast<phazite::ui::RenderPanel*> (dialog->getContentComponent()))
+        if (auto* panel = dynamic_cast<phazite::ui::ProgressPanel*> (dialog->getContentComponent()))
             return panel;
 
     return nullptr;
@@ -1114,13 +1114,13 @@ phazite::ui::RenderPanel* findProgressWindow (const MainScreen& screen)
 
 TEST_CASE ("The progress window's Cancel, clicked, cancels what it shows and closes; its Go On, where offered, goes on first")
 {
-    WaitingRender::Told told; // before the screen, whose window deletes the stand-in
+    WindowEndedItem::Told told; // before the screen, whose window deletes the stand-in
     MainScreen screen;
 
     // What the window shows, once it shows it.
     const auto show = [&screen, &told] (const juce::String& goOnName)
     {
-        screen.window->runRender (std::make_unique<WaitingRender> (goOnName, told));
+        screen.window->runProgress (std::make_unique<WindowEndedItem> (goOnName, told));
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return findProgressWindow (screen) != nullptr; }));
         return findProgressWindow (screen);
     };
@@ -1185,7 +1185,7 @@ TEST_CASE ("A wait of the project's and a render share the progress window's que
         CHECK (isShowing (screen, "Freezing Bass"));
         CHECK_FALSE (isShowing (screen, "Reading branch 'main'"));
 
-        screen.window->renderFinished (render, "Freezing Bass", juce::Result::ok());
+        screen.window->progressFinished (render, "Freezing Bass", juce::Result::ok());
         CHECK (renderGone);
         REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return isShowing (screen, "Reading branch 'main'"); }));
 
@@ -1339,12 +1339,12 @@ TEST_CASE ("While work holds the window with the settings open over it, Space st
     peer->handleKeyUpOrDown (false);
     CHECK_FALSE (phazite::isSongPlaying (song));
 
-    phazite::ui::RenderPanel* progress = nullptr;
+    phazite::ui::ProgressPanel* progress = nullptr;
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&screen, &progress]
         {
             for (auto* dialog : screen.getOpenDialogs())
-                if (auto* shown = dynamic_cast<phazite::ui::RenderPanel*> (dialog->getContentComponent()))
+                if (auto* shown = dynamic_cast<phazite::ui::ProgressPanel*> (dialog->getContentComponent()))
                     progress = shown;
 
             return progress != nullptr;
@@ -1450,7 +1450,7 @@ TEST_CASE ("A read of the versions holds the window with the one hold: Space pla
 
 TEST_CASE ("A read of the versions and audio work, one after the other: each window waits its turn, and a quit stops both")
 {
-    // The last step of known bug 126: their progress windows go through the main window's render queue, so that they never
+    // The last step of known bug 126: their progress windows go through the main window's progress queue, so that they never
     // stack; one call stops every kind of work that holds the window (ProjectSession::cancelWork()).
     MainScreen screen;
     auto& context = screen.session.getContext();

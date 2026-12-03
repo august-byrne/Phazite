@@ -4,7 +4,7 @@
 #include "AppServices.h"
 #include "PluginWindow.h"
 #include "ProjectSession.h"
-#include "model/mixer/FreezeModel.h"
+#include "model/base/Progress.h"
 #include "ui/components/WindowServices.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/input/PluginKeys.h"
@@ -23,7 +23,7 @@ namespace phazite
 {
 // Phazite's one window: the AppShell, whose title bar shows this window's menus. It also owns the dialogs, the devices'
 // windows, and the computer keyboard, which plays notes while this window has the keyboard focus. Renders (a freeze, a
-// bounce) and waits show in a progress window over it (TrackRenderHost).
+// bounce) and waits show in a progress window over it (ProgressHost).
 // How the main window meets the system: by default as the app runs, on the screen and in JUCE's application. The tests
 // (tests/MainWindowTests.cpp) build it with neither: they put it on the desktop themselves, as a window on no screen, open
 // its dialogs the same way, and say what quitting does.
@@ -36,7 +36,7 @@ struct MainWindowSurroundings
 };
 
 class MainWindow : public juce::DocumentWindow,
-                   public TrackRenderHost,
+                   public ProgressHost,
                    private juce::MenuBarModel,
                    private juce::ChangeListener,
                    private juce::DarkModeSettingListener,
@@ -52,10 +52,10 @@ public:
     ~MainWindow() override;
 
     // A render or a wait, in a progress window with Cancel, one at a time; and what came of it, an error if it failed.
-    void runRender (std::unique_ptr<ProgressItem>) override;
-    void renderFinished (const ProgressItem*, const juce::String& title, const juce::Result&) override;
-    void renderWrote (const juce::String& title, const juce::File&) override;
-    bool isShowingRender() const override { return renderWindow != nullptr || ! rendersWaiting.empty(); }
+    void runProgress (std::unique_ptr<ProgressItem>) override;
+    void progressFinished (const ProgressItem*, const juce::String& title, const juce::Result&) override;
+    void progressWrote (const juce::String& title, const juce::File&) override;
+    bool isShowingProgress() const override { return progressWindow != nullptr || ! progressWaiting.empty(); }
 
     ui::AppShell& getShell() noexcept { return *shell; }
 
@@ -103,14 +103,14 @@ private:
     // Hover help: tips inside this window, on frosted glass, and those of the other windows (ui::Tooltips); null when it is
     // turned off.
     std::unique_ptr<ui::Tooltips> tipsInside, tipsElsewhere;
-    juce::Component::SafePointer<juce::DialogWindow> pluginListWindow, welcomeWindow, exportWindow, progressionsWindow, renderWindow,
+    juce::Component::SafePointer<juce::DialogWindow> pluginListWindow, welcomeWindow, exportWindow, progressionsWindow, progressWindow,
         cleanUpWindow, aboutWindow, updatesWindow;
     juce::Component::SafePointer<ui::SettingsPanel> settingsPanel; // in the shell's modal card while the settings show
     juce::Component::SafePointer<ui::WelcomePanel> welcomePanel;
 
     // Renders and waits waiting for the one that shows to end (one at a time).
-    std::deque<std::unique_ptr<ProgressItem>> rendersWaiting;
-    void showNextRender();
+    std::deque<std::unique_ptr<ProgressItem>> progressWaiting;
+    void showNextProgress();
 
     // A dialog, modal, over this window, in the app's look, with a title bar of the system's: its content (which it owns
     // from here on), its title, and where it differs from most dialogs, how it closes and resizes (without a shape, as
@@ -183,7 +183,7 @@ private:
     void timerCallback() override
     {
         updateTitle();
-        showNextRender(); // one waiting its turn, if the window before went without saying so
+        showNextProgress(); // one waiting its turn, if the window before went without saying so
         lookAgainIfBackInFront();
     }
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the keys changed, or the update check

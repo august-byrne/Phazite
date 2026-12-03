@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ExportPanel.h"
-#include "RenderPanel.h"
+#include "ProgressPanel.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -527,7 +527,7 @@ void ExportPanel::tick()
     progress = running->getProgress();
 
     // A plug-in it has waited for as long as a hang takes live, named on the bar (known bug 42): Cancel is the user's.
-    RenderPanel::showWait (progressBar, shownWait, running->getWait());
+    ProgressPanel::showWait (progressBar, shownWait, running->getWait());
 }
 
 void ExportPanel::lookAndFeelChanged()

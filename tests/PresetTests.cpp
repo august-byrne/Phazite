@@ -711,7 +711,7 @@ TEST_CASE ("A preset's load whose sounds are being copied in changes nothing if 
     Song second (temp.folder, "Second");
     auto& context = second.context;
     auto& work = phazite::getAudioWork (context);
-    phazite::test::RenderHost window;
+    phazite::test::TestProgressHost window;
     work.setHost (&window);
     work.setShowAfter (0);
     juce::StringArray problems;
@@ -731,10 +731,10 @@ TEST_CASE ("A preset's load whose sounds are being copied in changes nothing if 
     {
         const auto songBefore = phazite::test::writeSong (second.getSong(), phazite::test::SongPart::whole);
         REQUIRE (phazite::loadPreset (context, file, second.track (0)));
-        REQUIRE (phazite::test::runTimersUntil ([&window] { return window.render != nullptr; }));
-        CHECK (window.render->getTitle() == juce::String ("Loading Kit"));
-        window.render->cancel(); // as its Cancel does, before its window deletes it
-        window.render = nullptr;
+        REQUIRE (phazite::test::runTimersUntil ([&window] { return window.shown != nullptr; }));
+        CHECK (window.shown->getTitle() == juce::String ("Loading Kit"));
+        window.shown->cancel(); // as its Cancel does, before its window deletes it
+        window.shown = nullptr;
         REQUIRE (phazite::test::runTimersUntil ([&work] { return ! work.isBusy() && work.countReadsGivenUp() == 0; }));
         CHECK (phazite::test::writeSong (second.getSong(), phazite::test::SongPart::whole) == songBefore);
         CHECK (problems.isEmpty());

@@ -103,8 +103,8 @@ TEST_CASE ("The session opens and saves a project")
 
         // Its commands save it.
         phazite::CommandRegistry registry;
-        phazite::test::RenderHost renders;
-        session.addCommands (registry, renders);
+        phazite::test::TestProgressHost progressHost;
+        session.addCommands (registry, progressHost);
         const auto* save = registry.find ("project.save");
         REQUIRE (save != nullptr);
         CHECK (save->isEnabled());
@@ -222,8 +222,8 @@ TEST_CASE ("An example song opens as a new untitled project, with the computer k
 
     // Help > Example Songs.
     phazite::CommandRegistry registry;
-    phazite::test::RenderHost renders;
-    session.addCommands (registry, renders);
+    phazite::test::TestProgressHost progressHost;
+    session.addCommands (registry, progressHost);
     REQUIRE (registry.invoke ("help.example.exodus"));
     phazite::test::dispatchPendingMessages();
 
@@ -551,8 +551,8 @@ TEST_CASE ("A new project is untitled until its first save asks what to call it 
     phazite::RecentProjects recent (settings);
     phazite::ProjectSession session (engine, recent, projects, unsaved);
     phazite::CommandRegistry registry;
-    phazite::test::RenderHost renders;
-    session.addCommands (registry, renders);
+    phazite::test::TestProgressHost progressHost;
+    session.addCommands (registry, progressHost);
 
     // The save dialog: what it suggests, and what it answers (no file: Cancel).
     juce::Array<juce::File> suggested;
@@ -631,8 +631,8 @@ TEST_CASE ("A first save and Save As wait for the versions being written, which 
     phazite::RecentProjects recent (settings);
     phazite::ProjectSession session (engine, recent, projects, temp.folder.getChildFile ("Unsaved"));
     phazite::CommandRegistry registry;
-    phazite::test::RenderHost renders;
-    session.addCommands (registry, renders);
+    phazite::test::TestProgressHost progressHost;
+    session.addCommands (registry, progressHost);
 
     auto answer = projects.getChildFile ("Beat.phazite");
     session.chooseSaveFile = [&answer] (const juce::File&, std::function<void (const juce::File&)> callback) { callback (answer); };
@@ -921,8 +921,8 @@ TEST_CASE ("A save that fails says so, and the project stays open with its chang
     juce::StringArray errors;
     session.onError = [&errors] (const juce::String& title, const juce::String& message) { errors.add (title + ": " + message); };
     phazite::CommandRegistry registry;
-    phazite::test::RenderHost renders;
-    session.addCommands (registry, renders);
+    phazite::test::TestProgressHost progressHost;
+    session.addCommands (registry, progressHost);
     session.setAutoSave (true);
     session.openProject (file);
     REQUIRE (session.getProject() != nullptr);
@@ -1469,8 +1469,8 @@ TEST_CASE ("A new project's first save copies its folders in the background, wit
     phazite::RecentProjects recent (settings);
     phazite::ProjectSession session (engine, recent, projects, temp.folder.getChildFile ("Unsaved"));
     phazite::CommandRegistry registry;
-    phazite::test::RenderHost renders;
-    session.addCommands (registry, renders);
+    phazite::test::TestProgressHost progressHost;
+    session.addCommands (registry, progressHost);
     session.setWorkShownAfter (0); // its progress window at the next turn, not after a second
     session.chooseSaveFile = [&projects] (const juce::File&, std::function<void (const juce::File&)> callback)
     { callback (projects.getChildFile ("Beat")); };
@@ -1500,15 +1500,16 @@ TEST_CASE ("A new project's first save copies its folders in the background, wit
         // until it is whole.
         REQUIRE (registry.invoke ("project.save"));
         CHECK (session.getContext().isHoldingForWork());
-        REQUIRE (phazite::test::dispatchMessagesUntil ([&renders, &stopped] { return renders.render != nullptr && stopped.isReached(); }));
-        CHECK (renders.render->getTitle() == "Saving Beat");
-        CHECK (renders.render->getProgress() >= 0.0f);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&progressHost, &stopped]
+                                                       { return progressHost.shown != nullptr && stopped.isReached(); }));
+        CHECK (progressHost.shown->getTitle() == "Saving Beat");
+        CHECK (progressHost.shown->getProgress() >= 0.0f);
         CHECK (session.isUntitled());
         CHECK (session.getProject()->getFile() == untitled);
 
         // Cancelled, nothing is left of the copy, and the project is still untitled.
         stopped.letGo(); // its next try sees it is to stop
-        renders.render = nullptr;
+        progressHost.shown = nullptr;
         phazite::test::dispatchPendingMessages();
         CHECK (session.isUntitled());
         CHECK_FALSE (session.getContext().isHoldingForWork());
@@ -1521,7 +1522,7 @@ TEST_CASE ("A new project's first save copies its folders in the background, wit
     REQUIRE (registry.invoke ("project.save"));
     REQUIRE (phazite::test::dispatchMessagesUntil ([&session] { return ! session.isUntitled(); }));
     phazite::test::dispatchPendingMessages();
-    CHECK (renders.render == nullptr);
+    CHECK (progressHost.shown == nullptr);
     CHECK_FALSE (session.getContext().isHoldingForWork());
     const auto file = projects.getChildFile ("Beat").getChildFile ("Beat.phazite");
     CHECK (session.getProject()->getFile() == file);
@@ -1545,8 +1546,8 @@ TEST_CASE ("Save As copies the project's folders in the background, with its pro
     phazite::RecentProjects recent (settings);
     phazite::ProjectSession session (engine, recent, temp.folder, temp.folder.getChildFile ("Unsaved"));
     phazite::CommandRegistry registry;
-    phazite::test::RenderHost renders;
-    session.addCommands (registry, renders);
+    phazite::test::TestProgressHost progressHost;
+    session.addCommands (registry, progressHost);
     session.setWorkShownAfter (0); // its progress window at the next turn, not after a second
     session.setAutoSave (false);   // the project it came from keeps its last saved version, without the change
     session.chooseSaveFile = [&copies] (const juce::File&, std::function<void (const juce::File&)> callback)
@@ -1580,15 +1581,15 @@ TEST_CASE ("Save As copies the project's folders in the background, with its pro
             // The copy runs in the background, the window held, its progress window showing; the project stays where it was.
             REQUIRE (registry.invoke ("project.saveAs"));
             CHECK (session.getContext().isHoldingForWork());
-            REQUIRE (
-                phazite::test::dispatchMessagesUntil ([&renders, &stopped] { return renders.render != nullptr && stopped.isReached(); }));
-            CHECK (renders.render->getTitle() == "Saving Song copy");
-            CHECK (renders.render->getProgress() >= 0.0f);
+            REQUIRE (phazite::test::dispatchMessagesUntil ([&progressHost, &stopped]
+                                                           { return progressHost.shown != nullptr && stopped.isReached(); }));
+            CHECK (progressHost.shown->getTitle() == "Saving Song copy");
+            CHECK (progressHost.shown->getProgress() >= 0.0f);
             CHECK (session.getProject()->getFile() == file);
 
             // Cancelled, nothing is left of the copy, and the project is where it was, its change unsaved.
             stopped.letGo(); // its next try sees it is to stop
-            renders.render = nullptr;
+            progressHost.shown = nullptr;
             phazite::test::dispatchPendingMessages();
             CHECK (session.getProject()->getFile() == file);
             CHECK (session.getProject()->hasUnsavedChanges());
@@ -1624,7 +1625,7 @@ TEST_CASE ("Save As copies the project's folders in the background, with its pro
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&session, &copied] { return session.getProject() != nullptr && session.getProject()->getFile() == copied; }));
     phazite::test::dispatchPendingMessages();
-    CHECK (renders.render == nullptr);
+    CHECK (progressHost.shown == nullptr);
     CHECK_FALSE (session.getContext().isHoldingForWork());
     CHECK (copied.getSiblingFile ("Audio").getChildFile ("Take 1.wav").getSize() == take.getSize());
     CHECK (copied.loadFileAsString().contains ("Copied"));
@@ -1689,7 +1690,7 @@ struct FirstSave
     explicit FirstSave (bool withHost = true)
     {
         if (withHost)
-            session.addCommands (registry, renders);
+            session.addCommands (registry, progressHost);
 
         session.chooseSaveFile = [this] (const juce::File&, std::function<void (const juce::File&)> callback)
         { callback (projects.getChildFile ("Beat")); };
@@ -1724,7 +1725,7 @@ struct FirstSave
     phazite::RecentProjects recent { settings };
     phazite::ProjectSession session { phazite::test::getEngineContext(), recent, projects, temp.folder.getChildFile ("Unsaved") };
     phazite::CommandRegistry registry;
-    phazite::test::RenderHost renders;
+    phazite::test::TestProgressHost progressHost;
     juce::StringArray errors;
 };
 } // namespace
@@ -1912,7 +1913,7 @@ TEST_CASE ("A first save whose background copy fails says why, and the project s
     // Its folder made meanwhile: the copy can't take its place.
     REQUIRE (s.projects.getChildFile ("Beat").createDirectory());
     CHECK_FALSE (s.waitForSave());
-    CHECK (s.renders.render == nullptr); // its progress window gone
+    CHECK (s.progressHost.shown == nullptr); // its progress window gone
     REQUIRE (s.errors.size() == 1);
     CHECK (s.errors[0].startsWith ("Phazite couldn't save the project: "));
     CHECK (s.errors[0].contains ("Beat"));
@@ -2066,8 +2067,8 @@ TEST_CASE ("A first save that fails part way leaves no folder where it was going
     phazite::RecentProjects recent (settings);
     phazite::ProjectSession session (engine, recent, projects, unsaved);
     phazite::CommandRegistry registry;
-    phazite::test::RenderHost renders;
-    session.addCommands (registry, renders);
+    phazite::test::TestProgressHost progressHost;
+    session.addCommands (registry, progressHost);
     session.chooseSaveFile = [&projects] (const juce::File&, std::function<void (const juce::File&)> callback)
     { callback (projects.getChildFile ("Beat.phazite")); };
     juce::StringArray errors;
@@ -2313,7 +2314,7 @@ TEST_CASE ("The window's hold while a branch's song is read lets play and stop t
     phazite::Settings settings;
     phazite::RecentProjects recent (settings);
     phazite::ProjectSession session (engine, recent, temp.folder, temp.folder.getChildFile ("Unsaved"));
-    phazite::test::RenderHost host;
+    phazite::test::TestProgressHost host;
     phazite::CommandRegistry registry;
     session.setAutoSave (false); // so that closing with changes asks
     session.onError = [] (const juce::String&, const juce::String&) {};

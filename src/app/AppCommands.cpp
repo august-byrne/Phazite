@@ -23,7 +23,7 @@
 
 namespace phazite
 {
-void addSongCommands (CommandRegistry& registry, ProjectContext& context, TrackRenderHost& renders)
+void addSongCommands (CommandRegistry& registry, ProjectContext& context, ProgressHost& host)
 {
     auto& selection = getSelection (context);
     auto& range = getRangeSelection (context);
@@ -38,7 +38,7 @@ void addSongCommands (CommandRegistry& registry, ProjectContext& context, TrackR
     addSectionCommands (registry, selection);
     addOutlineCommands (registry, selection);
     addMixerCommands (registry, selection);
-    addFreezeCommands (registry, context, renders);
+    addFreezeCommands (registry, context, host);
     addContainerCommands (registry, selection);
     addAutomationCommands (registry, context);
     addMidiLinkCommands (registry, context);

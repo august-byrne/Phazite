@@ -21,7 +21,7 @@
 // Holds are counted: it is let go of at the releaseInput() that matches the last holdInput(), so a hold begun while
 // another holds keeps it held across both. One begun only after another was released holds afresh: ProjectSession's wait
 // for the plug-ins' states lets go before it runs its command, and an import that command starts holds again in the same
-// call, nothing run between. A progress window that shows after a second (the render host's, TrackRenderHost) is modal
+// call, nothing run between. A progress window that shows after a second (ProgressHost: the main window's) is modal
 // above it and takes its own input (its Cancel). It says nothing while it holds: no sound or window brought forward when
 // input is tried, nothing for a screen reader (the progress window speaks for the wait).
 //
@@ -32,8 +32,8 @@
 //
 // For work of the model's own that holds it (a ProjectContext's hold for work to come, an audio file's work): the model
 // reaches it as an InputHolder through the context (ProjectContext::setInputHolder(), which MainWindow gives this and which
-// hands it to the audio work too); their progress windows go through MainWindow's render queue
-// (TrackRenderHost::runRender()), so that two never show at once, one waiting for the other's to end; Escape before a
+// hands it to the audio work too); their progress windows go through MainWindow's progress queue
+// (ProgressHost::runProgress()), so that two never show at once, one waiting for the other's to end; Escape before a
 // progress window shows cancels the newest work that holds it (ProjectSession::cancelHeldWork(), from setWindow()'s
 // passKey); and a quit cancels every kind at once (ProjectSession::cancelWork()), waiting for none of their reads.
 #pragma once
