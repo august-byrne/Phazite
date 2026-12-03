@@ -45,6 +45,13 @@ public:
     void setWriting (int parameter, bool) noexcept;
     bool isWriting (int parameter) const noexcept;
 
+    // Message thread: its program changed otherwise than by a program change its strip played (in its own window, by a
+    // preset, an undo or the model), so that what its strip sent it last is forgotten and the next chase sends the song's
+    // program again (StripState::programsSent). Audio thread: how many times so far, which its strip compares as a stretch
+    // starts. Lock-free: a count only moves on.
+    void forgetProgramsSent() noexcept { programsForgotten.fetch_add (1, std::memory_order_relaxed); }
+    std::uint32_t countProgramsForgotten() const noexcept { return programsForgotten.load (std::memory_order_relaxed); }
+
     // Any thread: a parameter's value as the device played it last, and without its modulation.
     float getPlayedValue (int parameter) const noexcept;
     float getPlayedBaseValue (int parameter) const noexcept;
@@ -74,6 +81,7 @@ private:
     bool valuesTaken = false;
     FixedList<DeviceRunner::Automated> automated; // the audio thread's, for each block: as long as there are parameters
     std::atomic<bool> on { true };
+    std::atomic<std::uint32_t> programsForgotten { 0 };
     bool wasOn = true;                                                                          // the audio thread's
     bool started = false;                                                                       // the audio thread's: a block started, on
     bool takeBlock (DeviceRunner::Block&, std::span<const ParameterCurve> automation) noexcept; // false while it is off

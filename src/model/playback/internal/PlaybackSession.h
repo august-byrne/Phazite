@@ -320,11 +320,13 @@ private:
     }
 
     // A value set by hand (a plug-in's, by a control or in its window, plays at once), and one a program the song set set (a
-    // plug-in's, which plays at once too); a plug-in's own window's gestures; and its latency, which needs a new plan.
+    // plug-in's, which plays at once too); a plug-in's own window's gestures; its latency, which needs a new plan; and its
+    // program changed otherwise than by the song, which its node forgets the program sent it for (no plan: at once).
     void valueSetByHand (const ParameterRef&, float value, bool byPlugin) override;
     void valueSetByProgram (const ParameterRef&, float value) override;
     void pluginGestureChanged (const ParameterRef&, bool starting) override;
     void pluginLatencyChanged() override { triggerAsyncUpdate(); }
+    void pluginProgramChanged (DeviceID) override;
 
     JUCE_DECLARE_NON_COPYABLE (PlaybackSession)
 };

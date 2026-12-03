@@ -75,6 +75,13 @@ namespace
         bool isAutomatable() const override { return automatable; }
         bool automatable = true; // as it is added: false for one the user can't set (a meter)
 
+        // As it is added: a switch, on or off, as a plug-in says of one (a VST3's of one step, which JUCE's host tells as
+        // two).
+        bool isDiscrete() const override { return isSwitch; }
+        int getNumSteps() const override { return isSwitch ? 2 : juce::AudioProcessorParameter::getNumSteps(); }
+        bool isBoolean() const override { return isSwitch; }
+        bool isSwitch = false;
+
         juce::String getText (float v, int) const override
         {
             if (beforeText != nullptr)
@@ -234,6 +241,17 @@ namespace
 
         void setCurrentProgram (int index) override
         {
+            // As a plug-in whose programs load samples: waiting while the program gate is shut, its setting file there meanwhile.
+            if (TestPlugins::getProgramGate().existsAsFile())
+            {
+                TestPlugins::getProgramSetting().create();
+
+                while (TestPlugins::getProgramGate().existsAsFile())
+                    juce::Thread::sleep (2);
+
+                TestPlugins::getProgramSetting().deleteFile();
+            }
+
             program = juce::jlimit (0, 1, index);
 
             if (gain != nullptr)
@@ -662,9 +680,23 @@ namespace
         TestMidiLog()
             : StandIn (Kind::midiLog, BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
         {
+            // Its Pick, set, picks its program as a control of its own window would (below a half the first, from a half the
+            // second), telling the host.
+            add ("70", "Pick", 0.0f)->whenSet = [this] (float value) { setCurrentProgram (value >= 0.5f ? 1 : 0); };
         }
 
         void reset() override { count.store (0, std::memory_order_release); }
+
+        // Its programs, One and Two, which change nothing it plays, and tell the host so, as a plug-in's programs do.
+        int getNumPrograms() override { return 2; }
+        int getCurrentProgram() override { return program.load(); }
+        const juce::String getProgramName (int index) override { return index == 0 ? "One" : index == 1 ? "Two" : ""; }
+
+        void setCurrentProgram (int index) override
+        {
+            program = juce::jlimit (0, 1, index);
+            updateHostDisplay (ChangeDetails().withProgramChanged (true));
+        }
 
         using StandIn::processBlock;
         void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) override
@@ -705,6 +737,7 @@ namespace
     private:
         std::array<std::array<juce::uint8, 3>, 4096> log {};
         std::atomic<int> count { 0 };
+        std::atomic<int> program { 0 };
     };
 
     class TestMono final : public StandIn
@@ -715,6 +748,11 @@ namespace
                                        .withInput ("Input", juce::AudioChannelSet::mono(), true)
                                        .withOutput ("Output", juce::AudioChannelSet::mono(), true))
         {
+            // A switch with texts of its own for its two values, which does nothing.
+            polarity = add ("80", "Polarity", 0.0f);
+            polarity->isSwitch = true;
+            polarity->textOf = [] (float value) { return value >= 0.5f ? "Inverted" : "Normal"; };
+            polarity->valueOf = [] (const juce::String& text) { return text.trim().equalsIgnoreCase ("Inverted") ? 1.0f : 0.0f; };
         }
 
         bool isBusesLayoutSupported (const BusesLayout& layout) const override
@@ -725,6 +763,21 @@ namespace
 
         using StandIn::processBlock;
         void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override { buffer.applyGain (0.5f); }
+
+        // Given a state, it takes its Polarity as its own window would set it, telling the host where it changes.
+        void setStateInformation (const void* data, int size) override
+        {
+            juce::MemoryInputStream in (data, (size_t) size, false);
+
+            if (in.getNumBytesRemaining() < 4)
+                return;
+
+            if (const auto value = in.readFloat(); ! juce::exactlyEqual (value, polarity->getValue()))
+                polarity->setValueNotifyingHost (value);
+        }
+
+    private:
+        StandInParameter* polarity = nullptr;
     };
 
     // While the slow gate is shut (TestPlugins::getSlowGate()), as a plug-in that takes long to load, to give its state or to
@@ -986,6 +1039,16 @@ juce::File TestPlugins::getStateGate()
 juce::File TestPlugins::getStateSetting()
 {
     return getSlowGate().getSiblingFile ("PhaziteTestStateSetting");
+}
+
+juce::File TestPlugins::getProgramGate()
+{
+    return getSlowGate().getSiblingFile ("PhaziteTestProgramGate");
+}
+
+juce::File TestPlugins::getProgramSetting()
+{
+    return getSlowGate().getSiblingFile ("PhaziteTestProgramSetting");
 }
 
 juce::File TestPlugins::getSlowWaiting (Kind kind)

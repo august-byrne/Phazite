@@ -156,6 +156,10 @@ public:
         virtual ~Listener() = default;
         virtual void pluginGestureChanged (const ParameterRef&, bool starting) = 0;
         virtual void pluginLatencyChanged() = 0; // what plays needs a new plan
+
+        // A plug-in's program changed otherwise than by a program change the song played (SandboxedInstance::
+        // onProgramChanged): what plays it forgets the program it sent it last.
+        virtual void pluginProgramChanged (DeviceID) = 0;
     };
 
     void setListener (Listener* l) noexcept { listener = l; }

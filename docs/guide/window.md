@@ -155,6 +155,7 @@ note you draw is on channel 1; one you record keeps the channel your keyboard pl
 | Selection | What is selected: "Bass", "3 clips", "16 notes" | |
 | MIDI | Which track live MIDI plays: "MIDI → Bass" | Opens the MIDI settings |
 | Hint bar | What clicking, dragging and the modifier keys do under the pointer | |
+| Plug-ins loading | "Loading 2 plug-ins", while a project's plug-ins load: each is silent until it has loaded | |
 | Audio output | Its sample rate and delay ("48 kHz · 10 ms") | Opens the audio settings |
 | Low latency | Lit while it is on. While on, what you play has no delay: devices that look ahead are bypassed, delay compensation is off and the buffer shrinks. Turn it on to play or record, off to mix | Turns it on or off |
 | CPU | How busy the engine is, in the warning colour near its limit | |

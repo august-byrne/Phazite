@@ -30,7 +30,7 @@ The base controls and what the left panel's views share.
 | `WheelBurst.*` | A burst of the mouse wheel on a control as one gesture, until the wheel rests, a press, a key or the pointer leaving: knobs, faders and the graphs' handles turn through it. |
 | `ModulatorDrag.h` | What a modulator dragged onto a knob carries. |
 | `ValueText.h` | How values read as text, and how typed text reads as values: decibels, pan, a parameter's units. |
-| `ParameterText.*` | A parameter's value as text, read back as typed (a plug-in's by the plug-in, the window's input held meanwhile). |
+| `ParameterText.*` | A parameter's value as text, read back as typed (a plug-in's by the plug-in, its switches' too, the window's input held meanwhile). |
 | `WindowServices.*` | What a window offers the controls in it, found from any of them through its parents as the palette is (the hold while a plug-in reads a value typed): the main window owns its own, and a panel in a window of its own offers the main window's. |
 | `TypedField.*` | The field a value is typed in, over a control or an automation point. |
 | `ArmButton.*`, `TrackSwitch.*` | A track's arm switch, and its one switch for mute and solo, in its header and its mixer strip. |
@@ -222,7 +222,7 @@ The window's content and everything around the views.
 | `TitleBar.*` | The title bar: Phazite's logo, the menus, Undo and Redo beside the command search, the panels' switches and, on Windows, where it is the window's own, the window's buttons and what its frame does where. |
 | `TopBar.*` | The transport bar, its controls in groups, with the playhead's place and time as fields that move it, and A/B, which opens the last version in place of the song, live, and goes back to Now, while there is one to compare with, with what is open or heard beside it. |
 | `TempoStretchPanel.*` | What a tempo change stretches, under the transport bar's tempo field while the tempo changes. |
-| `StatusBar.*` | The status bar: the save state, the audio output, Low Latency's switch, the CPU, and between them the hint bar. |
+| `StatusBar.*` | The status bar: the save state, the plug-ins still loading, the audio output, Low Latency's switch, the CPU, and between them the hint bar. |
 | `HintBar.*` | The hint bar, which shows a drag's readout while one moves something, for a few seconds what a command made that its name doesn't say (copies that didn't fit), and otherwise the guide's next step. |
 | `Guide.*` | The guide whose next step the hint bar shows. |
 | `Lessons.*` | The lessons of Help > Lessons. |

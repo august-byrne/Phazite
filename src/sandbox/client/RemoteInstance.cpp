@@ -267,10 +267,16 @@ void RemoteInstance::handleNotice (const HelperNotice& notice)
             }
             else if constexpr (std::is_same_v<Notice, messages::StateChanged>)
             {
-                program = keepProgram (said.program, numPrograms);
+                const auto now = keepProgram (said.program, numPrograms);
+                const auto before = program.exchange (now);
 
                 if (told != nullptr)
+                {
+                    if (now != before)
+                        told->programChanged();
+
                     told->stateChanged();
+                }
             }
             else if constexpr (std::is_same_v<Notice, messages::ProgramPlayed>)
             {

@@ -130,6 +130,7 @@ PluginInstances::~PluginInstances()
             instance->onParameterSetByProgram = nullptr;
             instance->onGesture = nullptr;
             instance->onStateChanged = nullptr;
+            instance->onProgramChanged = nullptr;
             instance->onLatencyChanged = nullptr;
             instance->onStateMayChange = nullptr;
             instance->answerTextsAsGone();
@@ -623,6 +624,13 @@ void PluginInstances::listen (DeviceID id, SandboxedInstance& instance)
             listener->pluginLatencyChanged();
     };
 
+    // Its program changed otherwise than by the song's program changes: what plays it sends the song's again at the next chase.
+    instance.onProgramChanged = [this, id]
+    {
+        if (listener != nullptr)
+            listener->pluginProgramChanged (id);
+    };
+
     // Asked for its state once it is quiet after a change, whoever made it.
     instance.onStateMayChange = [this] { lookSoon(); };
     lookSoon(); // one opened from no state of the song's is asked for its own
@@ -649,6 +657,7 @@ void PluginInstances::sync()
                            instance->onParameterSetByProgram = nullptr;
                            instance->onGesture = nullptr;
                            instance->onStateChanged = nullptr;
+                           instance->onProgramChanged = nullptr;
                            instance->onLatencyChanged = nullptr;
                            instance->onStateMayChange = nullptr;
                            instance->answerTextsAsGone(); // a text typed for it is set on nothing
@@ -886,6 +895,7 @@ void PluginInstances::takeAnswers()
         waiting.instance->onParameterSetByProgram = nullptr;
         waiting.instance->onGesture = nullptr;
         waiting.instance->onStateChanged = nullptr;
+        waiting.instance->onProgramChanged = nullptr;
         waiting.instance->onLatencyChanged = nullptr;
         waiting.instance->onStateMayChange = nullptr;
     }

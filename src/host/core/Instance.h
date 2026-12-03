@@ -133,8 +133,8 @@ private:
     void tellOffline();     // message thread: setOffline() where offlineWanted says otherwise than it was told
     void run() override;
     bool takeLockWithin (const juce::CriticalSection&, int numSamples) const noexcept; // entered, within half a block
-    void play() noexcept;
-    void playPiece (int start, int numSamples) noexcept;
+    void play (bool rendering) noexcept;                                               // the block, a render's or not as run() found it
+    void playPiece (int start, int numSamples, bool rendering) noexcept;
     void endNotes (int midiChannel, int sample) noexcept; // a note-off into the piece's MIDI for each of a channel's notes
 
     void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}

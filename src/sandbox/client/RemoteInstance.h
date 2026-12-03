@@ -34,6 +34,11 @@ public:
 
         // A parameter's value that a program the song's MIDI set set: the song's, no change of the plug-in's own.
         virtual void parameterSetByProgram (int /* index */, float /* value */) {}
+
+        // Its program changed otherwise than by the song's MIDI (in its own window, or with a state of its own), as the
+        // helper told its settings changed with another program than the last it told or was set to: before stateChanged().
+        // A program the song's MIDI set comes as the song's (parameterSetByProgram()), never as this.
+        virtual void programChanged() {}
     };
 
     // Opened in the helper, from the plug-in's description (JUCE's XML for it) and state (empty for its own defaults), at

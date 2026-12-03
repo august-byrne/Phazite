@@ -46,6 +46,22 @@ namespace
     {
         return (size_t) (channel & 15) * 128 + (size_t) std::clamp (pitch, 0, 127);
     }
+
+    // How many times the programs sent to a strip's instruments were forgotten, all told (a count that only moves on, so
+    // that any forgetting since the last look makes it another); none for a strip without an instrument.
+    std::uint32_t countProgramsForgotten (const Plan::Strip& strip) noexcept
+    {
+        std::uint32_t count = 0;
+
+        if (strip.instrument == 0)
+            return count;
+
+        for (const auto& device : strip.devices)
+            if (device.node->getDeviceInfo().kind == devices::DeviceKind::instrument)
+                count += device.node->countProgramsForgotten();
+
+        return count;
+    }
 } // namespace
 
 void Engine::playStrips (const Plan& plan, int offset, int numSamples) noexcept
@@ -151,11 +167,15 @@ void Engine::takeEvents (const Span& span, const Plan::Strip& strip) noexcept
     auto& state = *strip.state;
     state.numEvents = 0;
 
-    // The programs sent last are the instrument's: another in its place has been sent none.
-    if (state.programsSentTo != strip.instrument)
+    // The programs sent last are the instrument's: another in its place has been sent none, nor has one whose program
+    // changed otherwise since they were sent (DeviceNode::forgetProgramsSent()), so that the chase sends the song's again.
+    const auto forgotten = countProgramsForgotten (strip);
+
+    if (state.programsSentTo != strip.instrument || state.programsForgotten != forgotten)
     {
         state.programsSent = StripState::makeNoPrograms();
         state.programsSentTo = strip.instrument;
+        state.programsForgotten = forgotten;
     }
 
     addNotes (strip, *span.plan, span.numSamples);

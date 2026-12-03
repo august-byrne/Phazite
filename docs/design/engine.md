@@ -184,9 +184,10 @@ r8brain-free-src and Phazite's devices only.
   are its own, chased and reset on that channel. A program change is chased too, but sent only where it differs from
   the program the instrument was sent last on that channel (from the song or played live; each strip keeps these from
   one plan to the next, for the instrument they were sent to: another instrument in its place, or a plug-in loaded
-  again after a crash, has been sent none), so that a plug-in that loads samples for a program doesn't load them again
-  at every round of a loop; before a channel's first program change in the clips nothing is sent, and the instrument
-  keeps the program it has.
+  again after a crash, has been sent none, nor has one whose program changed otherwise since, which the message thread
+  tells its node lock-free and the strip finds as the next stretch starts: `DeviceNode::forgetProgramsSent()`), so
+  that a plug-in that loads samples for a program doesn't load them again at every round of a loop; before a
+  channel's first program change in the clips nothing is sent, and the instrument keeps the program it has.
 - **MIDI channels.** A note and a controller play on their MIDI channel (the song's 1 to 16, the events' 0 to 15:
   `devices::NoteEvent::channel`): from the song, from a MIDI input as it was played (the computer keyboard and a note
   drawn in the piano roll are on channel 1), into a take. Two notes of one pitch on two channels both sound, each to

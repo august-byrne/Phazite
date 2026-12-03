@@ -452,12 +452,12 @@ void Instance::run()
         if (rendering)
         {
             const juce::ScopedLock held (lock);
-            play();
+            play (rendering);
             played = true;
         }
         else if (takeLockWithin (lock, channel->getInfo().numSamples))
         {
-            play();
+            play (rendering);
             lock.exit();
             played = true;
         }
@@ -488,7 +488,7 @@ bool Instance::takeLockWithin (const juce::CriticalSection& lock, int numSamples
     return false;
 }
 
-void Instance::play() noexcept
+void Instance::play (bool rendering) noexcept
 {
     const auto& info = channel->getInfo();
     const auto& limits = channel->getLimits();
@@ -515,7 +515,7 @@ void Instance::play() noexcept
                 parameters[changes[next].index]->setValue (juce::jlimit (0.0f, 1.0f, changes[next].value));
 
         const auto end = next < numChanges ? juce::jlimit (start + 1, numSamples, changes[next].sample) : numSamples;
-        playPiece (start, end - start);
+        playPiece (start, end - start, rendering);
         start = end;
     }
 
@@ -525,7 +525,7 @@ void Instance::play() noexcept
             parameters[changes[next].index]->setValue (juce::jlimit (0.0f, 1.0f, changes[next].value));
 }
 
-void Instance::playPiece (int start, int numSamples) noexcept
+void Instance::playPiece (int start, int numSamples, bool rendering) noexcept
 {
     const auto& info = channel->getInfo();
     const auto& limits = channel->getLimits();
@@ -594,9 +594,12 @@ void Instance::playPiece (int start, int numSamples) noexcept
             else if (status == 0xb0 && (number == 123 || number == 120)) // all notes off, all sound off
                 endNotes (midiChannel, at);
         }
-        else if (event.size == 2 && (event.bytes[0] & 0xf0) == 0xc0)
+        else if (event.size == 2 && (event.bytes[0] & 0xf0) == 0xc0 && ! rendering)
         {
-            askForProgram (event.bytes[1] & 0x7f); // which the message thread sets (takeNotices())
+            // A live block's program, which the message thread sets at its next tick (takeNotices()). A render's block has
+            // had its program set before it plays (run()), so its MIDI asks for none: a program asked for stays asked for
+            // until that tick, and would set the plug-in to it again over one picked by hand before then.
+            askForProgram (event.bytes[1] & 0x7f);
         }
 
         midi.addEvent (event.bytes, event.size, at);

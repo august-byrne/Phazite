@@ -42,6 +42,7 @@
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
+#include "model/plugins/internal/DeviceStore.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/plugins/internal/SandboxedInstance.h"
 #include "model/plugins/internal/SandboxedProcessor.h"
@@ -76,6 +77,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <span>
 #include <string>
@@ -627,6 +629,115 @@ TEST_CASE ("The program sent last is the instrument's: another instrument in its
     phazite::playOrStop (state);
     playback.play (0.25);
     CHECK (programsHeard() == std::vector<int> { 5 });
+    phazite::stopAndReturn (state);
+}
+
+TEST_CASE ("A plug-in's program changed otherwise than by the song is sent the song's again where playback jumps, and only then")
+{
+    // The song's program sent last was taken for the one the plug-in was on, whatever changed it since, so that one picked in
+    // its window, by a preset or by Undo stayed through every jump. The MIDI log stand-in has two programs, and its Pick picks
+    // one as its own window would. Program 1 (Two) on channel 1 at beat 1, played past; then jumps to beat 2, where the chase
+    // finds program 1.
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    song.setTempo (120.0);
+    auto& state = getSong (song);
+    const auto midiLog = song.setInstrument (song.firstTrack, "PhaziteTestMidiLog");
+    auto& instance = getSandboxed (song, midiLog);
+    REQUIRE (instance.getNumPrograms() == 2);
+    const auto clip = song.addMidiClip (song.firstTrack, 0.0, 16.0);
+    phazite::addControl (state, clip, phazite::BeatPosition::fromBeats (1.0), phazite::ControlKind::programChange, 0, 1, 1);
+    EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+    playback.play (0.05);
+
+    // The program changes it was given since it was last reset (at Play and at each jump).
+    const auto programsHeard = [&song, midiLog]
+    {
+        const auto block = getSandboxed (song, midiLog).getRemote().getState (phazite::test::hangTimeout);
+        REQUIRE (block.has_value());
+        std::vector<int> programs;
+
+        for (const auto& message : phazite::test::TestPlugins::readMidiLog (*block))
+            if (message.isProgramChange())
+                programs.push_back (message.getProgramChangeNumber());
+
+        return programs;
+    };
+
+    const auto onProgram = [&instance] (int program)
+    { return phazite::test::dispatchMessagesUntil ([&instance, program] { return instance.getCurrentProgram() == program; }); };
+
+    // How many times what plays it forgot the programs its strip sent it (engine/nodes/DeviceNode.h), and a change that is
+    // to make it forget, made and waited for until it has: the plug-in's notice of it comes a message after its program.
+    const auto countForgotten = [&song, midiLog]
+    {
+        auto* session = phazite::getSession (song.context);
+        REQUIRE (session != nullptr);
+        auto* node = session->getPlayer().findDevice ((std::int64_t) midiLog.getRaw());
+        REQUIRE (node != nullptr);
+        return node->countProgramsForgotten();
+    };
+
+    const auto forgetting = [&countForgotten] (const std::function<void()>& change)
+    {
+        const auto before = countForgotten();
+        change();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return countForgotten() != before; }));
+    };
+
+    const auto jumpToBeatTwo = [&state, &playback]
+    {
+        phazite::movePlayhead (state, phazite::BeatPosition::fromBeats (2.0));
+        playback.play (0.25);
+    };
+
+    phazite::playOrStop (state);
+    playback.play (0.75); // to beat 1.5
+    CHECK (programsHeard() == std::vector<int> { 1 });
+    REQUIRE (onProgram (1));
+
+    // Nothing changed it since: a jump sends it no program again (the helper's echo of the song's program is no change).
+    phazite::test::dispatchPendingMessages(); // what the helper told is heard
+    const auto echoed = countForgotten();
+    jumpToBeatTwo();
+    CHECK (programsHeard().empty());
+    CHECK (countForgotten() == echoed);
+
+    // Picked in its own window: the next jump sends the song's again, and the one after it nothing.
+    const auto pick = instance.findParameter ("70");
+    REQUIRE (pick >= 0);
+    forgetting ([&] { instance.setParameterValue (pick, 0.0f); });
+    REQUIRE (onProgram (0));
+    jumpToBeatTwo();
+    CHECK (programsHeard() == std::vector<int> { 1 });
+    REQUIRE (onProgram (1));
+    jumpToBeatTwo();
+    CHECK (programsHeard().empty());
+
+    // Set by a preset: the same.
+    forgetting (
+        [&state, midiLog]
+        {
+            const phazite::UndoStep step (state, "Load Preset");
+            phazite::setPluginProgramInStep (state, midiLog, 0);
+        });
+    REQUIRE (onProgram (0));
+    jumpToBeatTwo();
+    CHECK (programsHeard() == std::vector<int> { 1 });
+    REQUIRE (onProgram (1));
+
+    // Undone: the device's stored program and state as they were (none of either), its state given again, which may leave it
+    // on another program: the next jump sends the song's again. Redone: program 0 again, and the song's after the next jump.
+    forgetting ([&state] { phazite::undo (state); });
+    jumpToBeatTwo();
+    CHECK (programsHeard() == std::vector<int> { 1 });
+    jumpToBeatTwo();
+    CHECK (programsHeard().empty());
+    forgetting ([&state] { phazite::redo (state); });
+    REQUIRE (onProgram (0));
+    jumpToBeatTwo();
+    CHECK (programsHeard() == std::vector<int> { 1 });
+    REQUIRE (onProgram (1));
     phazite::stopAndReturn (state);
 }
 
@@ -5342,6 +5453,71 @@ TEST_CASE ("A plug-in that never comes back from being given a state is taken fo
     CHECK (juce::Time::getMillisecondCounterHiRes() - from
            >= phazite::SandboxedInstance::getSettingMilliseconds() + SandboxedPlugins::messageHangMilliseconds);
     CHECK (synth.instance->getRemote().getHelper().wasEndedForHanging());
+}
+
+TEST_CASE ("A plug-in opened again on a program and a state takes both within one setting's time, the program's taken off the state's")
+{
+    // A plug-in opened again with a saved program and state was given a setting's time for each on its loading thread: the
+    // program's, then the state's, which the helper takes only after the program, so that one slow to take its program showed
+    // as loading, and renders refused to start, twice as long. The effect stand-in waits as it is set to a program while its
+    // gate is shut, which stays shut past the setting's time.
+    struct SettingLimit
+    {
+        SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (3000); }
+        ~SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (0); }
+    } limit;
+
+    struct ProgramGate
+    {
+        ProgramGate()
+        {
+            phazite::test::TestPlugins::getProgramSetting().deleteFile();
+            REQUIRE (phazite::test::TestPlugins::getProgramGate().create());
+        }
+
+        ~ProgramGate() { open(); }
+        void open() const { phazite::test::TestPlugins::getProgramGate().deleteFile(); }
+    } gate;
+
+    SandboxedPlugins sandboxed;
+    auto& host = SandboxedPlugins::getHost();
+    juce::MemoryBlock state; // its Gain at 0.8, its Tone at 0.3
+    {
+        juce::MemoryOutputStream out (state, false);
+        out.writeFloat (0.8f);
+        out.writeFloat (0.3f);
+    }
+
+    // Opened on its loading thread, as a project's plug-in is, on its second program, the gate shut until it has opened.
+    std::optional<phazite::PluginHost::Opened> opened;
+    std::atomic<bool> done { false };
+    std::thread loading (
+        [&]
+        {
+            opened = host.open (phazite::test::TestPlugins::getDescription (Kind::effect), state, 1, 48000.0, 512);
+            done = true;
+        });
+    const juce::ScopeGuard joined { [&]
+                                    {
+                                        gate.open();
+                                        loading.join();
+                                    } };
+
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&done] { return done.load(); }));
+    REQUIRE (opened.has_value());
+    INFO (opened->error.toStdString());
+    REQUIRE (opened->remote != nullptr);
+
+    // The program wasn't set within the setting's time: the state was given none of its own, sent without a wait (it was
+    // given a setting's time of its own, and the plug-in showed as loading twice as long).
+    CHECK (opened->stateMilliseconds == 0);
+
+    // As before when the time passes: it opened, and its state reaches it still, which it takes once it has taken its program.
+    gate.open();
+    const auto taken = opened->remote->getState (phazite::test::hangTimeout);
+    REQUIRE (taken.has_value());
+    juce::MemoryInputStream in (*taken, false);
+    CHECK (juce::exactlyEqual (in.readFloat(), 0.8f)); // not the second program's Gain, 0.5
 }
 
 TEST_CASE ("A plug-in prepared while a render holds its channel waits for no render: it is prepared once the render lets go")

@@ -126,4 +126,8 @@ struct ProjectPlugin
 // In the order of their channels, top to bottom, the master last, and on each in the order its sound goes through them,
 // those in containers too.
 std::vector<ProjectPlugin> getProjectPlugins (const ProjectContext&);
+
+// How many of the song's plug-ins are still loading (PluginState::loading, those that reload after a crash too), without
+// listing them: 0 without a song.
+int countPluginsLoading (const ProjectContext&);
 } // namespace phazite

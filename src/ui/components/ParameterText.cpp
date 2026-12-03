@@ -9,6 +9,17 @@
 
 namespace phazite::ui
 {
+std::optional<devices::ParameterInfo> getInfoForText (const ParameterHandle& handle)
+{
+    // A plug-in's switch is described as Phazite's own are, so that the same controls show it; its texts are the plug-in's.
+    auto info = handle.getInfo();
+
+    if (info.has_value() && info->unit == devices::Unit::toggle && handle.readsTextLater())
+        return std::nullopt;
+
+    return info;
+}
+
 juce::String formatParameterText (const ParameterHandle& handle, ParameterKind kind, float value, std::function<void()> whenKnown)
 {
     switch (kind)
@@ -19,7 +30,7 @@ juce::String formatParameterText (const ParameterHandle& handle, ParameterKind k
             return formatPan (value);
         case ParameterKind::other:
         default:
-            if (const auto info = handle.getInfo())
+            if (const auto info = getInfoForText (handle))
                 return formatParameterValue (*info, value);
 
             return handle.getText (value, std::move (whenKnown));
@@ -44,7 +55,7 @@ std::optional<float> parseParameterText (const ParameterHandle& handle, Paramete
 
         case ParameterKind::other:
         default:
-            if (const auto info = handle.getInfo())
+            if (const auto info = getInfoForText (handle))
                 return parseParameterValue (*info, text);
 
             return handle.readText (text); // a plug-in's as a number
@@ -58,7 +69,7 @@ void parseParameterText (const juce::Component& typedInto, const ParameterHandle
         return;
 
     // A plug-in's as the plug-in reads it, asked of its helper without waiting; any other at once.
-    if (kind == ParameterKind::other && ! handle.getInfo().has_value())
+    if (kind == ParameterKind::other && ! getInfoForText (handle).has_value())
         readTypedValue (typedInto, handle, text, std::move (then));
     else
         then (parseParameterText (handle, kind, text));

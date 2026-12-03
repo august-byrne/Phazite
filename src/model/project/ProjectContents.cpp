@@ -342,4 +342,10 @@ std::vector<ProjectPlugin> getProjectPlugins (const ProjectContext& context)
 
     return plugins;
 }
+
+int countPluginsLoading (const ProjectContext& context)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? getPluginsLoading (*song).size() : 0;
+}
 } // namespace phazite

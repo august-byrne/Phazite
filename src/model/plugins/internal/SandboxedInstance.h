@@ -155,6 +155,12 @@ public:
     // has taken in.
     std::function<void (int parameter, float value)> onParameterSetByProgram;
     std::function<void()> onStateChanged, onLatencyChanged;
+
+    // Its program changed otherwise than by a program change the song played (message thread): in its own window or with a
+    // state of its own, as the helper tells it, or as Phazite sets it a program or gives it a state (a preset, an undo, a
+    // version), whatever program that leaves it on. What plays it forgets the program it sent it last, so that the next chase
+    // sends the song's again. A program the song's MIDI set, which the helper tells as the song's, isn't one.
+    std::function<void()> onProgramChanged;
     std::function<void()> onStateMayChange; // any change counted that may have changed its state, whoever made it (message thread)
 
     // What its editor in the helper tells (message thread), for the editor's window in Phazite: its new size, as the
@@ -342,7 +348,7 @@ private:
 
     std::vector<GestureTold> gesturesTold; // by parameter
     std::vector<int> gesturesByPlugin;     // the parameters told, each once, in the order they first came
-    bool latencyCame = false, stateCame = false, lossCame = false;
+    bool latencyCame = false, stateCame = false, programCame = false, lossCame = false;
     int latency = 0;
 
     struct EditorKey
@@ -415,6 +421,7 @@ private:
     void gestureChanged (int index, bool starting) override;
     void latencyChanged (int samples) override;
     void stateChanged() override;
+    void programChanged() override;
     void parametersChanged (const std::vector<sandbox::ParameterInfo>&) override {}
     void editorResized (int width, int height) override;
     void editorKey (bool isDown, int keyCode, int modifiers, int scanCode) override;

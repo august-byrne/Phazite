@@ -3,6 +3,7 @@
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/mixer/MixerModel.h"
+#include "model/project/ProjectContents.h"
 #include "model/transport/TransportModel.h"
 #include "model/versions/VersionsModel.h"
 #include "ui/input/CommandUI.h"
@@ -243,6 +244,7 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
       selectionItem (std::make_unique<Item> ("Selection")),
       midiItem (std::make_unique<Item> ("MIDI")),
       renderItem (std::make_unique<Item> ("Stretching")),
+      pluginsItem (std::make_unique<Item> ("Plug-ins loading")),
       delayItem (std::make_unique<Item> ("Delay compensation")),
       audioItem (std::make_unique<Item> ("Audio output")),
       lowLatencyItem (std::make_unique<Item> ("Low latency")),
@@ -265,12 +267,14 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
     selectionItem->setTooltip ("What is selected in the song: what Delete, Duplicate, the arrow keys and the other edits act on");
     renderItem->setTooltip ("Audio clips that follow the tempo, or are pitched or reversed, are being made again in the background "
                             "after a change: each one is silent until it is ready");
+    pluginsItem->setTooltip ("This project's plug-ins are still loading. Each plays once it has loaded, and is silent meanwhile.");
     cpuItem->setTooltip ("How much of the time available for each audio block the engine uses. Near 100%, the sound breaks up: "
                          "freeze tracks, or choose a larger buffer in the audio settings");
 
     addAndMakeVisible (hintBar);
 
-    for (auto* item : { saveItem.get(), branchItem.get(), selectionItem.get(), midiItem.get(), renderItem.get(), delayItem.get() })
+    for (auto* item :
+         { saveItem.get(), branchItem.get(), selectionItem.get(), midiItem.get(), renderItem.get(), pluginsItem.get(), delayItem.get() })
         addChildComponent (*item);
 
     addAndMakeVisible (*audioItem);
@@ -519,6 +523,22 @@ void StatusBar::showRenders()
         resized();
 }
 
+// "Loading 2 plug-ins", while the project's plug-ins load in the background (model/project/ProjectContents.h); nothing once
+// none does. Read at the ticks, as the renders are: what the plug-ins' loading tells reaches no view as a change of the song.
+void StatusBar::showPluginsLoading()
+{
+    const auto loading = context.hasProject() ? countPluginsLoading (context) : 0;
+    const auto wasVisible = pluginsItem->isVisible();
+    const auto oldWidth = pluginsItem->getPreferredWidth();
+    pluginsItem->setVisible (loading > 0);
+
+    if (loading > 0)
+        pluginsItem->show ("Loading " + count ((size_t) loading, "plug-in", "plug-ins"), Item::Emphasis::normal);
+
+    if (wasVisible != pluginsItem->isVisible() || oldWidth != pluginsItem->getPreferredWidth())
+        resized();
+}
+
 // "Delay comp. 12 ms": how late the song plays so that every track lines up with the devices that look ahead, when it
 // does (MixerModel.h); what is played live comes out as late.
 void StatusBar::showDelay()
@@ -575,6 +595,11 @@ juce::String StatusBar::getRenderText() const
     return renderItem->isVisible() ? renderItem->getButtonText() : juce::String();
 }
 
+juce::String StatusBar::getPluginsLoadingText() const
+{
+    return pluginsItem->isVisible() ? pluginsItem->getButtonText() : juce::String();
+}
+
 double StatusBar::getRenderProgress() const
 {
     return renderItem->progress.value_or (0.0);
@@ -624,6 +649,7 @@ void StatusBar::changeListenerCallback (juce::ChangeBroadcaster*)
 void StatusBar::tick()
 {
     showRenders();
+    showPluginsLoading();
     showMidi();
     showLowLatency(); // switched by its key too
 
@@ -659,8 +685,10 @@ void StatusBar::resized()
     audioItem->setBounds (area.removeFromRight (audioItem->getPreferredWidth()));
 
     // The others as they fit, leaving the hints room: what is selected goes first, then where MIDI goes, the delay
-    // compensation and the renders; whether the project is saved stays.
-    Item* const optional[] = { renderItem.get(), delayItem.get(), midiItem.get(), selectionItem.get() }; // most needed first
+    // compensation, the renders and, last, the plug-ins still loading (while they load, the song is silent where they are);
+    // whether the project is saved stays.
+    Item* const optional[] = { pluginsItem.get(), renderItem.get(), delayItem.get(), midiItem.get(),
+                               selectionItem.get() }; // most needed first
     auto room = area.getWidth() - Shell::statusHintsMinimumWidth - (saveItem->isVisible() ? saveItem->getPreferredWidth() : 0)
                 - (branchItem->isVisible() ? branchItem->getPreferredWidth() : 0);
     std::vector<Item*> fitting;
@@ -675,11 +703,15 @@ void StatusBar::resized()
             room -= item->getPreferredWidth();
             fitting.push_back (item);
         }
+        else if (item == pluginsItem.get())
+        {
+            break; // too narrow for the plug-ins loading: none less needed shows (a short selection would fit where it doesn't)
+        }
     }
 
     const auto fits = [&fitting] (Item* item) { return std::find (fitting.begin(), fitting.end(), item) != fitting.end(); };
 
-    for (auto* item : { delayItem.get(), renderItem.get() })
+    for (auto* item : { delayItem.get(), renderItem.get(), pluginsItem.get() })
         item->setBounds (fits (item) ? area.removeFromRight (item->getPreferredWidth()) : juce::Rectangle<int>());
 
     for (auto* item : { saveItem.get(), branchItem.get(), selectionItem.get(), midiItem.get() })

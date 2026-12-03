@@ -17,7 +17,9 @@ struct TestPlugins
     enum class Kind
     {
         effect,         // scales its sound by its Gain ("1"), and has a Tone ("0") that does nothing but make its editor larger
-                        // (300 by 200, 360 by 240 above 0.9); keeps both as its state; its programs, Full and Half, set its Gain
+                        // (300 by 200, 360 by 240 above 0.9); keeps both as its state; its programs, Full and Half, set its Gain,
+                        // and it waits as it is set to one while the program gate is shut (getProgramGate()), as a plug-in
+                        // whose programs load samples
         synth,          // a sine for each note held, at its Level ("10"), until the note ends or the synth is reset; note 127
                         // turns its Level to 0.75 itself, in a gesture held while the note is (as a control of its window would).
                         // It takes no controller, all notes off included, as a VST3 that maps none gets none from JUCE's host;
@@ -42,9 +44,12 @@ struct TestPlugins
                         // block it played started (TestPlugins::Playhead); its Watch ("50") does nothing, but moved by a
                         // modulator it cuts the helper's blocks into pieces
         synthWithInput, // the synth with an input bus besides, as an instrument that takes sound in has (a vocoder)
-        mono,           // an effect in mono alone, in and out, that plays its sound at half
+        mono,           // an effect in mono alone, in and out, that plays its sound at half; its Polarity ("80"), which does
+                        // nothing, is a switch with texts of its own for its two values, "Normal" and "Inverted", which it
+                        // takes from a state as its own window would set it
         midiLog,        // an instrument that plays nothing and keeps, as its state, the MIDI messages it was given since it was last
-                        // reset (as playback starts and jumps), up to 4096 of them (TestPlugins::readMidiLog())
+                        // reset (as playback starts and jumps), up to 4096 of them (TestPlugins::readMidiLog()); it has two
+                        // programs, One and Two, and its Pick ("70"), set, picks one as its own window would (from 0.5 Two)
         slow,           // an effect that passes its sound at its Level ("60"), and waits while a slow gate is shut
         slowToo,        // (getSlowGate()): as it is made, as its state is taken, as it makes its editor and as its Level's text
                         // is written or read, or as it goes; the second in a file of its own,
@@ -71,6 +76,11 @@ struct TestPlugins
     // leaves its setting file meanwhile, for a test to see it has begun.
     static juce::File getStateGate();
     static juce::File getStateSetting();
+
+    // While the program gate is there, the effect set to a program waits (on the helper's message thread), and leaves its
+    // setting file meanwhile, for a test to see it has begun.
+    static juce::File getProgramGate();
+    static juce::File getProgramSetting();
 
     // The playhead stand-in's state: its place in quarter notes (ppqPosition), its time in samples, its tempo, its time
     // signature, whether the song played, and where the bar it is in starts, in quarter notes, and which bar that is; each

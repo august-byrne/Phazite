@@ -49,9 +49,11 @@ public:
     // chase where playback starts or jumps compares a program with, sending it only where it differs (EngineStrips.cpp), so that
     // a plug-in that loads samples for a program doesn't load them again at every round of a loop. Kept from one plan to
     // the next with the strip, for the instrument they were sent to (Plan::Strip::instrument): another one in its place, or
-    // a strip made anew, starts at none.
+    // a strip made anew, starts at none, as does one whose program changed otherwise since, which its instruments' nodes
+    // count (DeviceNode::forgetProgramsSent(): programsForgotten, the sum of their counts as they were last looked at).
     std::array<std::int8_t, 16> programsSent = makeNoPrograms();
     std::uint64_t programsSentTo = 0;
+    std::uint32_t programsForgotten = 0;
     static constexpr std::array<std::int8_t, 16> makeNoPrograms() noexcept
     {
         std::array<std::int8_t, 16> none {};

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The strip along the bottom of the window (src/ui/shell/StatusBar.h), in the window's content as the app builds it: whether
-// the project is saved, what is selected, where MIDI goes, the hints, how far clips being stretched have come, the delay
-// compensation, the audio output and the CPU, each item doing what it is about when clicked.
+// the project is saved, what is selected, where MIDI goes, the hints, how many plug-ins still load, how far clips being
+// stretched have come, the delay compensation, the audio output and the CPU, each item doing what it is about when clicked.
 #include "AppScreen.h"
 #include "GoldenFiles.h"
 #include "HostedDevice.h"
+#include "SandboxedPlugins.h"
 #include "TestClips.h"
+#include "TestDeviceValues.h"
+#include "host/TestPlugins.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -13,6 +16,8 @@
 #include "model/mixer/MixerModel.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/PlaybackHost.h"
+#include "model/plugins/internal/PluginInstances.h"
+#include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TransportModel.h"
 #include "ui/shell/StatusBar.h"
@@ -310,4 +315,85 @@ TEST_CASE ("While clips are stretched in the background after a tempo change, th
             status.refreshNow();
             return status.getRenderText().isEmpty();
         }));
+}
+
+TEST_CASE ("While the project's plug-ins load, the status bar says how many, and drops that after what is selected")
+{
+    // Two slow stand-ins, held back as they are made (host/TestPlugins.h: the slow gate), in a project opened as the app
+    // opens one: they load in the background, the song silent where they are meanwhile.
+    phazite::test::SandboxedPlugins sandboxed;
+    Screen screen;
+    juce::File file;
+
+    {
+        juce::String error;
+        auto made = phazite::Project::create (screen.temp.folder, "Slow", error);
+        REQUIRE (made != nullptr);
+        auto& song = made->getSong();
+        const auto track = phazite::getTrackIDs (song).front();
+
+        for (const auto kind : { phazite::test::TestPlugins::Kind::slow, phazite::test::TestPlugins::Kind::slowToo })
+            phazite::test::addPluginDevice (song, track, phazite::test::TestPlugins::getDescription (kind));
+
+        REQUIRE (made->save().wasOk());
+        file = made->getFile();
+    }
+
+    const auto gate = phazite::test::TestPlugins::getSlowGate();
+    REQUIRE (gate.create());
+    const juce::ScopeGuard opened { [&gate] { gate.deleteFile(); } };
+    screen.session.openProject (file);
+    auto* song = phazite::findSong (screen.session.getContext());
+    REQUIRE (song != nullptr);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([song] { return phazite::getPluginsLoading (*song).size() == 2; }));
+
+    auto& status = screen.shell.getStatusBar();
+    status.refreshNow();
+    CHECK (status.getPluginsLoadingText() == juce::String ("Loading 2 plug-ins"));
+    auto* item = phazite::test::findComponentWithTitle (status, "Loading 2 plug-ins");
+    REQUIRE (item != nullptr);
+    auto* button = dynamic_cast<juce::Button*> (item);
+    REQUIRE (button != nullptr);
+    CHECK (button->getTooltip()
+           == juce::String ("This project's plug-ins are still loading. Each plays once it has loaded, and is silent meanwhile."));
+    CHECK (button->onClick == nullptr); // a click does nothing
+    phazite::test::checkChildrenApart (status);
+
+    // In a narrow window it goes after what is selected, the hints keeping their room.
+    auto& context = screen.session.getContext();
+    context.getSongSelection().selectOnly (phazite::getTrackIDs (*song).front());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (status.getSelectionText().isNotEmpty());
+    auto* selected = phazite::test::findComponentWithTitle (status, status.getSelectionText());
+    REQUIRE (selected != nullptr);
+    auto shownAlone = false, gone = false;
+
+    for (int width = 1600; width >= 300; width -= 10)
+    {
+        screen.shell.setSize (width, screen.shell.getHeight());
+        const auto loadingShown = ! item->getBounds().isEmpty(), selectionShown = ! selected->getBounds().isEmpty();
+        CAPTURE (width);
+        CHECK ((loadingShown || ! selectionShown));
+
+        if (loadingShown) // it goes before the hints give up their room (narrower still, the items that always show take it)
+            CHECK (status.getHintBar().getWidth() >= phazite::ui::Shell::statusHintsMinimumWidth);
+
+        shownAlone = shownAlone || (loadingShown && ! selectionShown);
+        gone = gone || ! loadingShown;
+        phazite::test::checkChildrenApart (status);
+    }
+
+    CHECK (shownAlone);
+    CHECK (gone);
+    screen.shell.setSize (1600, screen.shell.getHeight());
+
+    // Once they are in, it goes.
+    gate.deleteFile();
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&status]
+        {
+            status.refreshNow();
+            return status.getPluginsLoadingText().isEmpty();
+        }));
+    CHECK_FALSE (item->isVisible());
 }

@@ -4,6 +4,7 @@
 #include "sandbox/client/Helper.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace phazite
@@ -341,7 +342,7 @@ void PluginHost::track (Running& running, std::int64_t id, SandboxedInstance& in
 PluginHost::Opened PluginHost::open (const juce::PluginDescription& description, const juce::MemoryBlock& state, int programWanted,
                                      double sampleRate, int blockSize, const std::function<bool()>& abandoned)
 {
-    Opened opened { description, state, nullptr, nullptr, {} };
+    Opened opened { description, state, nullptr, nullptr, {}, -1 };
     const auto isAbandoned = [&abandoned, &opened]
     {
         if (abandoned == nullptr || ! abandoned())
@@ -402,17 +403,23 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
         return opened;
 
     // Where its state left another program: that program, then the state again, so that the settings are never overridden
-    // by a program set after them (a plug-in's state needn't say which program it is on). Each within the time a state given
-    // may take to be set, as long as the plug-in had to load with it: the helper isn't taken for hung meanwhile.
-    const auto settingMilliseconds = SandboxedInstance::getSettingMilliseconds();
-
+    // by a program set after them (a plug-in's state needn't say which program it is on). Both within the time a state given
+    // may take to be set, as long as the plug-in had to load with it, what the program took taken off what the state may
+    // take: the helper isn't taken for hung meanwhile, and the plug-in shows as loading (and renders refuse to start) for
+    // that long at most. A program not set in that time leaves the state none: it is still sent, without a wait, and the
+    // helper takes it once it has set the program, if it ever comes back from it.
     if (programWanted >= 0 && juce::isPositiveAndBelow (programWanted, (int) opened.remote->getInfo().programs.size())
         && opened.remote->getProgram() != programWanted)
     {
-        opened.remote->setProgram (programWanted, settingMilliseconds);
+        const auto until = juce::Time::getMillisecondCounterHiRes() + SandboxedInstance::getSettingMilliseconds();
+        const auto left = [until] { return std::max (0, (int) std::ceil (until - juce::Time::getMillisecondCounterHiRes())); };
+        const auto programSet = opened.remote->setProgram (programWanted, left());
 
         if (state.getSize() > 0)
-            opened.remote->setState (state, settingMilliseconds);
+        {
+            opened.stateMilliseconds = programSet ? left() : 0;
+            opened.remote->setState (state, opened.stateMilliseconds);
+        }
     }
 
     opened.running = std::move (running);

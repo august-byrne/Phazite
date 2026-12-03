@@ -284,6 +284,12 @@ void PlaybackSession::pluginGestureChanged (const ParameterRef& parameter, bool 
     writer.pluginGestureChanged (parameter, starting);
 }
 
+void PlaybackSession::pluginProgramChanged (DeviceID device)
+{
+    if (auto* node = player.findDevice ((std::int64_t) device.getRaw()))
+        node->forgetProgramsSent();
+}
+
 bool PlaybackSession::isPlayingProject() const
 {
     return host.getPlayingSession() == this;

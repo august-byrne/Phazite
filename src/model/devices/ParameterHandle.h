@@ -65,7 +65,8 @@ public:
     bool readsTextLater() const; // whether the second calls back later: a plug-in's parameter, its plug-in loaded
 
     // For a parameter of one of Phazite's own devices: its description (unit, choices), so that controls show it as
-    // its unit says. Nothing for other plug-ins.
+    // its unit says; for a plug-in's switch, on or off as Phazite's own switches are (its texts stay the plug-in's). Nothing
+    // for a plug-in's other parameters.
     std::optional<devices::ParameterInfo> getInfo() const;
 
     // Changing it. A drag is a gesture: beginGesture() starts its undo step, setValue() moves the value as often as

@@ -9,6 +9,7 @@
 #include "model/mixer/ContainerModel.h"
 #include "model/modulation/ModulationModel.h"
 #include "ui/components/ModulatorDrag.h"
+#include "ui/components/ParameterText.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceMenus.h"
@@ -21,6 +22,7 @@
 #include <functional>
 #include <limits>
 #include <utility>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -131,7 +133,8 @@ namespace
     };
 
     //==============================================================================
-    // A plug-in's key knobs, which the model offers, each named (its mix is in its slot): its own controls are in its window.
+    // A plug-in's key knobs, which the model offers, each named (its mix is in its slot), a switch for one it says is on or
+    // off: its own controls are in its window.
     // And, for one that can listen to another track, what it listens to (SidechainMenus.h), above them, as Phazite's own
     // devices show theirs in their editors here: also for a plug-in without a window of its own, which has no other place.
     struct KeyKnobs : public juce::Component,
@@ -151,19 +154,38 @@ namespace
                 addAndMakeVisible (keyLabel);
             }
 
+            // A switch (a parameter the plug-in says is on or off, or one of two values) as a switch that says the plug-in's
+            // word for its value; any other as a knob. Each in a cell of its own, in the plug-in's order.
             for (auto& control : getKeyControls (context, device.id, maxKeyKnobs))
-                addParameterKnob (*this, knobs, attachments, std::move (control));
-
-            for (auto* knob : knobs)
             {
-                auto* name = names.add (new juce::Label ({}, knob->getTitle()));
+                if (const auto info = control.getInfo(); info.has_value() && info->unit == devices::Unit::toggle)
+                {
+                    const auto title = control.getName();
+                    auto* each = switches.add (new Switch (getParameter (context, control.getRef())));
+                    each->button.setTitle (title);
+                    each->button.setTooltip (title);
+                    each->attachment.setParameter (std::move (control));
+                    each->attachment.onSwitched = [this, each] { showWord (*each); };
+                    showWord (*each);
+                    addAndMakeVisible (each->button);
+                    cells.push_back (&each->button);
+                }
+                else if (auto* knob = addParameterKnob (*this, knobs, attachments, std::move (control)))
+                {
+                    cells.push_back (knob);
+                }
+            }
+
+            for (auto* cell : cells)
+            {
+                auto* name = names.add (new juce::Label ({}, cell->getTitle()));
                 name->setJustificationType (juce::Justification::centred);
                 name->setFont (juce::FontOptions (TextSize::small));
                 name->setInterceptsMouseClicks (false, false);
                 addAndMakeVisible (name);
             }
 
-            const auto rows = std::max (1, (knobs.size() + keyKnobColumns - 1) / keyKnobColumns);
+            const auto rows = std::max (1, ((int) cells.size() + keyKnobColumns - 1) / keyKnobColumns);
             setSize (keyKnobColumns * (knobSize + Space::l) + Space::l,
                      getKnobsTop() + rows * (knobSize + labelHeight + Space::s) + Space::l);
         }
@@ -175,6 +197,12 @@ namespace
         {
             for (auto* attachment : attachments)
                 attachment->update();
+
+            for (auto* each : switches)
+            {
+                each->attachment.update();
+                showWord (*each); // the plug-in's word follows its value, set by the plug-in itself too
+            }
 
             if (key != nullptr)
                 key->refresh();
@@ -189,11 +217,15 @@ namespace
                 key->setBounds (row.withWidth (std::max (SidechainButton::minimumWidth, std::min (row.getWidth(), 3 * knobSize))));
             }
 
-            for (int i = 0; i < knobs.size(); ++i)
+            // A switch as tall as a control and as wide as the name under it, in the middle of a knob's place.
+            for (int i = 0; i < (int) cells.size(); ++i)
             {
                 const auto x = Space::l + (i % keyKnobColumns) * (knobSize + Space::l);
                 const auto y = getKnobsTop() + (i / keyKnobColumns) * (knobSize + labelHeight + Space::s);
-                knobs[i]->setBounds (x, y, knobSize, knobSize);
+                const juce::Rectangle<int> place (x, y, knobSize, knobSize);
+                auto* cell = cells[(size_t) i];
+                cell->setBounds (
+                    dynamic_cast<Knob*> (cell) != nullptr ? place : place.withSizeKeepingCentre (knobSize + 2 * Space::s, controlHeight));
                 names[i]->setBounds (x - Space::s, y + knobSize, knobSize + 2 * Space::s, labelHeight);
             }
         }
@@ -205,7 +237,37 @@ namespace
         juce::Label keyLabel;
         juce::OwnedArray<Knob> knobs;
         juce::OwnedArray<ParameterAttachment> attachments;
+        // A switch: a button that a click flips, which says the plug-in's own word for the value it has now ("Stereo"), and
+        // a handle of the same parameter for that word.
+        struct Switch
+        {
+            explicit Switch (ParameterHandle handle)
+                : shown (std::move (handle))
+            {
+            }
+
+            juce::TextButton button;
+            ToggleAttachment attachment { button };
+            ParameterHandle shown;
+        };
+
+        juce::OwnedArray<Switch> switches;
+        std::vector<juce::Component*> cells; // the knobs and switches, in the plug-in's order
         juce::OwnedArray<juce::Label> names;
+
+        // A switch's word for its value now, as the plug-in writes it: once its helper has answered, if it hasn't yet.
+        void showWord (Switch& each)
+        {
+            const auto word = formatParameterText (each.shown, ParameterKind::other, each.shown.getValue(),
+                                                   [safeThis = juce::Component::SafePointer<KeyKnobs> (this)]
+                                                   {
+                                                       if (safeThis != nullptr)
+                                                           safeThis->updateValues();
+                                                   });
+
+            if (word != each.button.getButtonText())
+                each.button.setButtonText (word);
+        }
     };
 
     //==============================================================================

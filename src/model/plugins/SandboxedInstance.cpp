@@ -861,6 +861,9 @@ void SandboxedInstance::setCurrentProgram (int index)
     {
         noteStateChange();
         keepGiven (remote->askToSetProgram (index).getPending());
+
+        if (onProgramChanged != nullptr)
+            onProgramChanged();
     }
 }
 
@@ -916,9 +919,13 @@ void SandboxedInstance::setStateInformation (const void* data, int size)
     stateTakenAt = stateChanges;
     editorSinceTaken = editorsOpen > 0;
 
-    // Without waiting for the helper (known bug 166): what is asked of it after this, it answers after it.
+    // Without waiting for the helper (known bug 166): what is asked of it after this, it answers after it. A state may leave
+    // it on another program, whatever it says.
     if (! hasCrashed())
         keepGiven (remote->askToSetState (lastState).getPending());
+
+    if (onProgramChanged != nullptr)
+        onProgramChanged();
 }
 
 void SandboxedInstance::keepStateAsOpened() noexcept
@@ -1170,6 +1177,16 @@ void SandboxedInstance::stateChanged()
     triggerAsyncUpdate();
 }
 
+void SandboxedInstance::programChanged()
+{
+    {
+        const juce::ScopedLock locked (lock);
+        programCame = true;
+    }
+
+    triggerAsyncUpdate();
+}
+
 void SandboxedInstance::editorResized (int width, int height)
 {
     {
@@ -1206,7 +1223,7 @@ void SandboxedInstance::handleAsyncUpdate()
     std::vector<Told> gestures;
     std::vector<EditorKey> keys;
     std::optional<std::pair<int, int>> newEditorSize;
-    bool newLatency = false, newState = false, lost = false;
+    bool newLatency = false, newState = false, newProgram = false, lost = false;
     int samples = 0;
 
     {
@@ -1227,6 +1244,7 @@ void SandboxedInstance::handleAsyncUpdate()
         std::swap (newEditorSize, editorSize);
         std::swap (newLatency, latencyCame);
         std::swap (newState, stateCame);
+        std::swap (newProgram, programCame);
         std::swap (lost, lossCame);
         samples = latency;
     }
@@ -1317,6 +1335,9 @@ void SandboxedInstance::handleAsyncUpdate()
 
     if (newState)
         noteStateChange();
+
+    if (newProgram && onProgramChanged != nullptr)
+        onProgramChanged();
 
     if (newState && onStateChanged != nullptr)
         onStateChanged();

@@ -249,6 +249,7 @@ where their actions are.
 | Left | What is selected: "Bass", "3 clips", "16 notes", "Bars 5 to 8" | |
 | Left | Where played notes go: "MIDI → Bass" | Opens the MIDI settings |
 | Middle | The hint bar | |
+| Right | "Loading 2 plug-ins", while the project's plug-ins load (each silent until it has) | |
 | Right | "Stretching 2 clips" with a progress bar, while clips are rendered in the background | |
 | Right | The song's delay compensation, while it has some | Opens the audio settings |
 | Right | The audio output's sample rate and delay ("48 kHz · 10 ms"; a Bluetooth output's in the warning colour) | Opens the audio settings |
@@ -256,7 +257,7 @@ where their actions are.
 | Right | How busy the engine is (CPU), in the warning colour near its limit | |
 
 Each item says more under the pointer. In a narrow window the items leave the hints room, what is selected going
-first.
+first and the plug-ins loading last.
 
 **The hint bar** says what clicking, dragging and the modifier keys do under the pointer, shows the guide's next step,
 and shows alerts such as no audio output. For six seconds after a command made less than its name says (Duplicate or

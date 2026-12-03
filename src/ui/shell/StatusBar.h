@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The strip along the bottom of the window (docs/design.md, section 4), as VS Code's status bar: on the left, whether the
 // project is saved, what is selected and where MIDI goes; in the middle, the hint bar (HintBar.h: what the control under
-// the pointer does, or the guide's next step, and alerts such as no audio output); on the right, while clips are being
-// stretched in the background, how far that has come, as a bar; the song's delay compensation, when it has some; the audio
-// output (its sample rate and delay); Low Latency, a state of the audio engine set once and left (as Logic keeps it out
-// of its control bar), lit while it is on; and how busy the engine is. Each item says more under the pointer, and a click on
-// one does what it is about: saves, opens the audio or MIDI settings, or switches Low Latency. Items that don't fit leave
-// the hints room, the least needed first.
+// the pointer does, or the guide's next step, and alerts such as no audio output); on the right, while the project's
+// plug-ins load, how many; while clips are being stretched in the background, how far that has come, as a bar; the
+// song's delay compensation, when it has some; the audio output (its sample rate and delay); Low Latency, a state of the
+// audio engine set once and left (as Logic keeps it out of its control bar), lit while it is on; and how busy the engine
+// is. Each item says more under the pointer, and a click on one does what it is about: saves, opens the audio or MIDI
+// settings, or switches Low Latency. Items that don't fit leave the hints room, the least needed first.
 #pragma once
 
 #include "HintBar.h"
@@ -55,7 +55,8 @@ public:
     juce::String getSelectionText() const;
     juce::String getMidiText() const;
     juce::String getRenderText() const;
-    double getRenderProgress() const; // the bar's, from 0 to 1
+    juce::String getPluginsLoadingText() const; // "Loading 2 plug-ins", while the project's plug-ins load
+    double getRenderProgress() const;           // the bar's, from 0 to 1
     juce::String getDelayText() const;
     juce::String getAudioText() const;
     juce::String getCpuText() const;
@@ -64,7 +65,8 @@ public:
     // Puts the current shortcuts into the tooltips; call after adding commands or changing keymap.
     void refreshTooltips();
 
-    // Brings what its ticks show up to date now: the CPU, the renders, where MIDI goes and the delay compensation. For tests.
+    // Brings what its ticks show up to date now: the CPU, the renders, the plug-ins loading, where MIDI goes and the delay
+    // compensation. For tests.
     void refreshNow() { tick(); }
 
     void paint (juce::Graphics&) override;
@@ -77,7 +79,8 @@ private:
     CommandBridge& commands;
     ProjectContext& context;
     HintBar hintBar;
-    std::unique_ptr<Item> saveItem, branchItem, selectionItem, midiItem, renderItem, delayItem, audioItem, lowLatencyItem, cpuItem;
+    std::unique_ptr<Item> saveItem, branchItem, selectionItem, midiItem, renderItem, pluginsItem, delayItem, audioItem, lowLatencyItem,
+        cpuItem;
     int shownCpu = -1;         // the percentage shown, to repaint only on changes
     double polledDelay = -1.0; // the engine's delay as the delay shown was worked out, to work it out again only on changes
     bool polledLowLatency = false;
@@ -87,6 +90,7 @@ private:
     void showBranch();
     void showMidi();
     void showRenders();
+    void showPluginsLoading();
     void showDelay();
     void showLowLatency();
 

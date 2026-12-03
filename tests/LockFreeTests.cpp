@@ -25,6 +25,7 @@
 #include "engine/core/EventQueue.h"
 #include "engine/core/Handover.h"
 #include "engine/core/PlayheadClock.h"
+#include "engine/nodes/DeviceNode.h"
 #include "model/base/internal/Immer.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"
@@ -1820,4 +1821,40 @@ TEST_CASE ("Values built and dropped on several threads at once: each holds what
         thread.join();
 
     CHECK (wrong.load() == 0);
+}
+
+TEST_CASE ("A device's programs forgotten raced: the audio thread's counts never go back, and see every forgetting once the "
+           "message thread is done")
+{
+    // The message thread forgets what a strip sent a device (its program changed otherwise: engine/nodes/DeviceNode.h) while
+    // the audio thread reads the count as each stretch starts, which tells it to forget the programs it sent.
+    namespace devices = phazite::devices;
+    engine::DeviceNode node (devices::Synth::info, std::make_unique<devices::Synth>());
+    constexpr std::uint32_t times = 200000;
+    std::atomic<bool> done { false };
+    std::atomic<int> wentBack { 0 };
+    std::uint32_t lastSeen = 0;
+
+    std::thread audio (
+        [&]
+        {
+            for (auto finished = false; ! finished;)
+            {
+                finished = done.load();
+                const auto seen = node.countProgramsForgotten();
+
+                if (seen < lastSeen)
+                    ++wentBack;
+
+                lastSeen = seen;
+            }
+        });
+
+    for (std::uint32_t i = 0; i < times; ++i)
+        node.forgetProgramsSent();
+
+    done = true;
+    audio.join();
+    CHECK (wentBack.load() == 0);
+    CHECK (lastSeen == times);
 }

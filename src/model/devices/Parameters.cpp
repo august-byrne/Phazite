@@ -406,10 +406,22 @@ ParameterDescription describeParameter (const Song& song, const FoundParameter& 
 
         case ParameterSource::plugin:
         {
-            // From 0 to 1, in its steps if it says it has some, as the plug-in told it as it opened.
+            // From 0 to 1, in its steps if it says it has some, as the plug-in told it as it opened. One its helper calls a
+            // switch is described as Phazite's own switches are (on or off: Unit::toggle), so that the same controls show a
+            // switch and its lane steps between the two; its texts stay the plug-in's own (getParameterText()), which name
+            // its two states ("Mono", "Stereo"). What the song holds of it is its value from 0 to 1, as for any other.
             if (const auto [instance, index] = findPluginParameter (song, parameter.ref); instance != nullptr)
             {
                 const auto& info = instance->getParameterInfos()[(size_t) index];
+
+                if (info.isBoolean)
+                    return { parameter.source,
+                             info.name,
+                             { 0.0f, 1.0f, 1.0f },
+                             info.defaultValue,
+                             devices::ParameterInfo { .defaultValue = info.defaultValue >= 0.5f ? 1.0f : 0.0f,
+                                                      .unit = devices::Unit::toggle } };
+
                 const auto step = info.numSteps > 1 ? 1.0f / (float) (info.numSteps - 1) : 0.0f;
                 return { parameter.source, info.name, { 0.0f, 1.0f, step }, info.defaultValue, {} };
             }

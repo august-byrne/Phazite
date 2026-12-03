@@ -1025,7 +1025,7 @@ void ParameterAttachment::setParameter (ParameterHandle newHandle)
 
 void ParameterAttachment::showDeviceText()
 {
-    if (const auto info = handle.getInfo())
+    if (const auto info = getInfoForText (handle))
     {
         showAsParameter (slider, *info);
 

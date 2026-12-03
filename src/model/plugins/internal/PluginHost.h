@@ -84,6 +84,10 @@ public:
         std::shared_ptr<void> running; // its helper's
         std::unique_ptr<sandbox::RemoteInstance> remote;
         juce::String error;
+
+        // Where it was set to another program than it opened on, then given its state again: how long the state was given
+        // to be set in, what the program left of the setting's time (0 once the program took it all); -1 where it wasn't.
+        int stateMilliseconds = -1;
     };
 
     Opened open (const juce::PluginDescription&, const juce::MemoryBlock& state, int program, double sampleRate, int blockSize,

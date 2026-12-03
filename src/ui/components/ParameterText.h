@@ -17,6 +17,11 @@
 
 namespace phazite::ui
 {
+// The description a parameter's values are written and read by in Phazite's own words ("1.20 kHz", "On"), as
+// ParameterHandle::getInfo() gives it: one of Phazite's devices' and the modulators', and a chain's crossover's; none for
+// a plug-in's, a switch's too, whose texts are the plug-in's own ("Mono", "Stereo"), nor for any without one.
+std::optional<devices::ParameterInfo> getInfoForText (const ParameterHandle&);
+
 // A plug-in's as its helper wrote it last, whenKnown called (once) as the text asked for now comes (ParameterHandle::getText()).
 juce::String formatParameterText (const ParameterHandle&, ParameterKind, float value, std::function<void()> whenKnown = {});
 

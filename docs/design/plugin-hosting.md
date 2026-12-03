@@ -80,7 +80,9 @@ helper with it, and Phazite, the song and the other plug-ins go on.
 - Phazite reads back only what it handed over (the block's channels and samples), never what the helper's side of the
   shared memory says: a block that says otherwise is as one the helper did not play.
 - A plug-in's switch is a switch: a parameter of two steps, as JUCE's VST3 host tells a VST3's switch, with the
-  plug-in's own texts for its two values.
+  plug-in's own texts for its two values. Phazite describes it as its own switches are (on or off), so that the Devices
+  view's key controls show it as a switch that says the plug-in's word for its value now, and its lane steps between
+  the two; its texts stay the plug-in's, and the song holds its value from 0 to 1, as any of a plug-in's.
 - The helper plays a block in pieces between its parameters' changes, so automation and modulation land on their
   samples, and gives the plug-in a playhead with the song's place, time signature and bar.
 
@@ -119,12 +121,14 @@ Phazite's window never waits for a plug-in as a project opens, saves or closes, 
 window opens, or as its values' texts are written and read, as most DAWs' windows do.
 
 - **Opening:** the plug-ins of a project that opens load in the background, one at a time in each helper and the
-  helpers beside each other, each plug-in's time limit counted from when its own load begins. The song is there at once,
-  and plays and edits meanwhile; each plug-in comes in as it is ready, its sound fading in over 5 milliseconds. The
-  Project view lists each as "loading" until it has, and its slot reads "*name* - Loading". A plug-in added, one the song
-  gets back (an undo, a redo), one scanning finds and one reloaded load in the background in the same way, whenever they
-  come; what the song gives it meanwhile (a preset's state, an undo's) is what it comes in with. One that a closed project
-  or an undo no longer holds is abandoned before it opens, or closed as soon as it has.
+  helpers beside each other, each plug-in's time limit counted from when its own load begins; one whose state leaves
+  another program than the song's is then set to the song's program and given its state again, the two within one
+  minute together, not a minute each. The song is there at once, and plays and edits meanwhile; each plug-in comes in
+  as it is ready, its sound fading in over 5 milliseconds. The Project view lists each as "loading" until it has, and
+  its slot reads "*name* - Loading". A plug-in added, one the song gets back (an undo, a redo), one scanning finds and
+  one reloaded load in the background in the same way, whenever they come; what the song gives it meanwhile (a preset's
+  state, an undo's) is what it comes in with. One that a closed project or an undo no longer holds is abandoned before
+  it opens, or closed as soon as it has.
 - **What is heard while a project loads:** a plug-in still loading is silent in its place, as a late or crashed one is:
   an instrument plays nothing, and an effect silences what passes through it (an effect that can't play is silent, never
   dry), so the strip it is on is silent until it has loaded (on the master, the whole song: right for a limiter). A
@@ -202,7 +206,11 @@ window opens, or as its values' texts are written and read, as most DAWs' window
   silent, as when Phazite sets its program. An Undo that sets the device's stored program or state back puts the
   plug-in on the stored program, whatever the song had set. Program changes are chased where playback starts or jumps,
   but only where they differ from the program sent last to that instrument on their channel ([engine.md](engine.md));
-  another instrument in its place, or a plug-in loaded again after a crash, has been sent none.
+  another instrument in its place, or a plug-in loaded again after a crash, has been sent none, nor has one whose program
+  changed otherwise since (in its own window, by a preset, Undo or Redo, a state given), which the next chase (Play, a
+  jump, the loop's turn) puts back on the song's program for that place. The program the song played, which the helper
+  tells back as the song's (`programPlayed`), is no such change: told apart from a change of the plug-in's own by its
+  message, it makes nothing be sent again.
 - What the plug-in tells of its parameters later, of its own accord (a JUCE plug-in's restart a moment after its
   program changed), is told as its own change, as it is for a program set by hand.
 
