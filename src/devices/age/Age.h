@@ -256,6 +256,7 @@ private:
     dsp::Crossover sideSplit, middlePhase;
     dsp::FilterCoefficients lowCutTarget, highCutTarget, lowCutNow, highCutNow;
     bool curveRests = true, tapeCurveRests = true; // its curves have no sound in them
+    bool bumpRests = true, bandRests = true;       // and the head bump's filters, and the band's
 
     SurfaceNoise noiseOfRecord;
     TapeWear wear;
@@ -273,6 +274,7 @@ private:
     void restDrift() noexcept;
     void restTapeFlutter() noexcept;
     void restBand() noexcept;
+    void restBump() noexcept;
     void restDry() noexcept;
     void rest (int numSamples) noexcept;
 
@@ -282,6 +284,31 @@ private:
     void turnBy (double samples) noexcept;
     float getTurnNow() const noexcept; // 0 to 1
     void setSplit (double frequency) noexcept;
+
+    // The steps of process(), in its order (Age.cpp): what it works out once for a block (BlockState), which they read, the
+    // song followed, the glides aimed, whether it rests, and the copy for its mix set going; then, for each sample, the
+    // glides and fades, what comes in, the cut, the turn, the wow's and the flutter's delays, the pitch, the curves woken,
+    // the medium, its noise, the player, and the copy; and what its editor reads as the block ends.
+    struct BlockState;
+    struct Cut;
+    BlockState startBlock (const ProcessContext&);
+    void followTransport (BlockState&) noexcept;
+    void aimGlides (const BlockState&) noexcept;
+    bool restIfSilent (BlockState&) noexcept;
+    void startDryCopy (BlockState&) noexcept;
+    void glideAndFade (const BlockState&) noexcept;
+    void listenForSound (float l, float r) noexcept;
+    Cut cutLowsToMono (const BlockState&, float& l, float& r) noexcept;
+    void advanceTurn() noexcept;
+    double moveWow (const BlockState&) noexcept;
+    double moveFlutter (const BlockState&) noexcept;
+    void notePitch (double moved, bool endsBlock, float& lastPitch) noexcept;
+    void wakeCurves() noexcept;
+    void playMedium (const BlockState&, double halfway, double delay, float& l, float& r) noexcept;
+    void addNoise (const BlockState&, float& l, float& r, float& deepestDip) noexcept;
+    void playPlayer (const BlockState&, int sample, float l, float r) noexcept;
+    void delayCopy (const BlockState&, int sample, const Cut&) noexcept;
+    void endBlock (const BlockState&, float lastPitch, float deepestDip) noexcept;
 };
 
 // Its enum of its parameters, which editors name them by (DeviceParameter.h).

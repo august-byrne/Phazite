@@ -257,8 +257,33 @@ private:
 
     static_assert (std::atomic<double>::is_always_lock_free);
 
-    float compress (Compressor&, std::span<const float> values, int band, float level, bool compresses) noexcept;
+    struct Timing;
+    float compress (Compressor&, const Timing&, float level, bool compresses) noexcept;
     void resetKey() noexcept;
+
+    // The steps of process(), in its order (Multiband.cpp): what it works out once for a block (BlockState), which they
+    // read: its curves, filters and look-ahead, each band's settings, the key, the gains aimed and the saturations; then, for
+    // each sample, the key, the split into bands, the saturations' fades, each band played and added up (with what its
+    // detector hears), the bands mixed for the master band, the master band, and Listen; and the meters as the block ends.
+    struct BlockState;
+    struct Split;
+    struct BandSums;
+    struct Reached;
+    BlockState startBlock (const ProcessContext&);
+    void readBands (BlockState&);
+    void startKey (BlockState&, const ProcessContext&);
+    bool aimGains (const BlockState&) noexcept;
+    void startSaturations (BlockState&, bool startsAfresh) noexcept;
+    float hear (const BlockState&, int band, float left, float right) noexcept;
+    void hearKey (const BlockState&, int sample, const std::array<float, 2>& input, std::array<float, 2>& keyed) noexcept;
+    void splitAt (const BlockState&, size_t crossover, size_t channel, float sound, float& below, float& above) noexcept;
+    void splitBands (const BlockState&, const std::array<float, 2>& input, Split& parts) noexcept;
+    void moveBlends (const BlockState&) noexcept;
+    void playBand (const BlockState&, int band, const Split&, const std::array<float, 2>& keyed, BandSums&, Reached&) noexcept;
+    std::array<float, 2> mixBands (const BlockState&, const Split&, const BandSums&) noexcept;
+    void playMaster (const BlockState&, const std::array<float, 2>& midHeard, float& l, float& r, Reached&) noexcept;
+    void playKeyToListen (const BlockState&, float& l, float& r) noexcept;
+    void raiseMeters (const Reached&) noexcept;
 };
 
 // Its enum of the parameters outside its bands, which editors name them by (DeviceParameter.h); its bands' are worked out

@@ -390,6 +390,16 @@ void Age::restBand() noexcept
         channel.lowCut.reset();
         channel.highCut.reset();
     }
+
+    bandRests = true;
+}
+
+void Age::restBump() noexcept
+{
+    for (auto& channel : channels)
+        channel.bump.reset();
+
+    bumpRests = true;
 }
 
 void Age::reset()
@@ -400,9 +410,9 @@ void Age::reset()
         channel.line.reset();
         channel.late.fill (0.0f);
         channel.lateAt = 0;
-        channel.bump.reset();
     }
 
+    restBump();
     restBand();
     restDry();
     dryRan = false;
@@ -517,9 +527,9 @@ void Age::rest (int numSamples) noexcept
             channel.oversampler.reset();
             channel.line.reset();
             channel.late.fill (0.0f);
-            channel.bump.reset();
         }
 
+        restBump();
         restBand();
         restCurves();
         restTapeCurves();
@@ -547,15 +557,48 @@ Played Age::sayWhatItPlayed (const ProcessContext& block) const noexcept
              .tailSeconds = getTailSeconds() };
 }
 
-Played Age::process (const ProcessContext& block)
+// Every step of process() below is forced inline. As plain calls they cost about 10 % (measured 2026-12-03): those of a
+// sample a call each, and those of a block, which take its working state by reference, let that state leave process(), so
+// that the compiler reads it again after each store in the loop.
+
+// What process() works out once for a block, which its steps read for each sample.
+struct Age::BlockState
 {
-    const juce::ScopedNoDenormals noDenormals;
-    silenceWhatIsNotSound (block);
+    const ProcessContext& block;
+    std::span<const float> values;
+    int numChannels = 0;
+    float* left = nullptr;
+    float* right = nullptr; // none in mono
+    const GrooveCurve* groove = nullptr;
+
+    // Where each part is going: the medium, and each part on or off; and where each parameter is going.
+    Medium targetMedium = Medium::record;
+    bool onTape = false, bandOn = false;
+    float targetWow = 0.0f, targetRate = 0.01f, targetFlutter = 0.0f, targetDistortion = 0.0f, targetBump = 0.0f;
+    float targetWidth = 1.0f, targetBass = 0.0f, targetTape = 0.0f;
+
+    // The noise the medium makes, as its parts are set; and whether the song plays (followTransport()).
+    bool recordNoise = false, tapeHiss = false, tapeDips = false, makesNoise = false;
+    bool playing = false;
+
+    // Whether nothing comes in (restIfSilent()), and whether the copy for its mix goes the sound's way (startDryCopy()).
+    bool quietIn = true, dryRuns = false;
+};
+
+// What the cut leaves the copy for its mix: whether it turned the bass, how far it had before this sample, and whether it
+// has just come to rest, its all-pass with it.
+struct Age::Cut
+{
+    bool turnsBass = false;
+    float bassShare = 0.0f;
+    bool resetsDryPhase = false;
+};
+
+// Where each part is going and each parameter, the band's filters' targets and the noise's levels.
+forcedinline Age::BlockState Age::startBlock (const ProcessContext& block)
+{
     const auto& values = block.parameters;
     const auto numChannels = std::min (block.numChannels, 2);
-
-    if (numChannels <= 0 || block.numSamples <= 0)
-        return sayWhatItPlayed (block);
 
     // Where each part is going: the medium, and each part on or off.
     const auto targetMedium = getMedium (values);
@@ -584,7 +627,33 @@ Played Age::process (const ProcessContext& block)
     noiseOfRecord.setLevels (hissGain, crackleGain, std::max (0.0f, values[density]));
     wear.setLevels (hissGain, dropoutAmount);
 
-    // The medium plays while the song does: its noise starts over with the song, and waits for sound only once some came.
+    return { .block = block,
+             .values = values,
+             .numChannels = numChannels,
+             .left = block.channels[0],
+             .right = numChannels > 1 ? block.channels[1] : nullptr,
+             .groove = &getGrooveCurve(),
+             .targetMedium = targetMedium,
+             .onTape = onTape,
+             .bandOn = bandOn,
+             .targetWow = targetWow,
+             .targetRate = targetRate,
+             .targetFlutter = targetFlutter,
+             .targetDistortion = targetDistortion,
+             .targetBump = targetBump,
+             .targetWidth = targetWidth,
+             .targetBass = targetBass,
+             .targetTape = targetTape,
+             .recordNoise = recordNoise,
+             .tapeHiss = tapeHiss,
+             .tapeDips = tapeDips,
+             .makesNoise = makesNoise };
+}
+
+// The medium plays while the song does: its noise starts over with the song, and waits for sound only once some came.
+forcedinline void Age::followTransport (BlockState& now) noexcept
+{
+    const auto& block = now.block;
     const auto playing = block.isPlaying || block.isRendering;
 
     if (playing && ! wasPlaying)
@@ -594,36 +663,48 @@ Played Age::process (const ProcessContext& block)
     }
 
     wasPlaying = playing;
+    now.playing = playing;
+
     // The noise is on the medium, as late as the sound: a moment of it is where the song was the latency ago.
     const auto beatsPerSample = playing ? block.tempo / 60.0 / sampleRate : 0.0;
     noiseOfRecord.setPosition (block.beat, beatsPerSample, -latency * beatsPerSample);
     wear.setPosition (block.beat, beatsPerSample, -latency * beatsPerSample);
+}
 
-    // The first block since a reset (its glides not yet aimed): the glides start where they are set, and the rest with them.
+// The glides aimed where the block's values are. The first block since a reset (its glides not yet aimed): the glides start
+// where they are set, and the rest with them.
+forcedinline void Age::aimGlides (const BlockState& now) noexcept
+{
     const auto starts = ! wowNow.isAimed();
-    wowNow.aim (targetWow);
-    rateNow.aim (targetRate);
-    flutterNow.aim (targetFlutter);
-    distortionNow.aim (targetDistortion);
-    bumpNow.aim (targetBump);
-    widthNow.aim (targetWidth);
-    bassAmount.aim (targetBass);
+    wowNow.aim (now.targetWow);
+    rateNow.aim (now.targetRate);
+    flutterNow.aim (now.targetFlutter);
+    distortionNow.aim (now.targetDistortion);
+    bumpNow.aim (now.targetBump);
+    widthNow.aim (now.targetWidth);
+    bassAmount.aim (now.targetBass);
 
     if (starts)
     {
-        swingNow = getSwing (targetWow) / (twoPi * (double) targetRate) * 2.0 * sampleRate;
-        bandShare = bandOn ? 1.0f : 0.0f;
-        tapeShare = flutterTapeShare = targetTape;
-        wowShape = targetMedium;
-        setSplit (std::max ((double) values[bassMono], 20.0));
+        swingNow = getSwing (now.targetWow) / (twoPi * (double) now.targetRate) * 2.0 * sampleRate;
+        bandShare = now.bandOn ? 1.0f : 0.0f;
+        tapeShare = flutterTapeShare = now.targetTape;
+        wowShape = now.targetMedium;
+        setSplit (std::max ((double) now.values[bassMono], 20.0));
         lowCutNow = lowCutTarget;
         highCutNow = highCutTarget;
-        noiseOfRecord.jumpTo (playing && recordNoise);
-        wear.jumpTo (playing && tapeHiss, playing && tapeDips);
+        noiseOfRecord.jumpTo (now.playing && now.recordNoise);
+        wear.jumpTo (now.playing && now.tapeHiss, now.playing && now.tapeDips);
         lastDelay = centre;
     }
+}
 
-    // Resting: nothing coming in, no noise playing or about to, and its delay line long empty.
+// Resting: nothing coming in, no noise playing or about to, and its delay line long empty. Then it rests this block (its
+// output silent, the record turning on, what its editor reads kept going), and says so.
+forcedinline bool Age::restIfSilent (BlockState& now) noexcept
+{
+    const auto& block = now.block;
+    const auto numChannels = now.numChannels;
     auto quietIn = true;
 
     for (int channel = 0; channel < numChannels && quietIn; ++channel)
@@ -632,7 +713,8 @@ Played Age::process (const ProcessContext& block)
         quietIn = range.getEnd() <= silence && range.getStart() >= -silence;
     }
 
-    const auto noiseWanted = playing && makesNoise && (! heardSound || silentFor < holdSamples);
+    now.quietIn = quietIn;
+    const auto noiseWanted = now.playing && now.makesNoise && (! heardSound || silentFor < holdSamples);
 
     if (quietIn && ! noiseWanted && ! noiseOfRecord.isSounding() && ! wear.isSounding() && restingFor >= restAfter)
     {
@@ -652,7 +734,7 @@ Played Age::process (const ProcessContext& block)
         turn.set (getTurnNow());
         pitchNow.set (wowShape == Medium::record ? getWowCents (wowNow.value, turn.get()) : 0.0f);
         wear.getDip().set (0.0f);
-        return sayWhatItPlayed (block);
+        return true;
     }
 
     rested = false;
@@ -660,25 +742,25 @@ Played Age::process (const ProcessContext& block)
     if (! quietIn)
         restingFor = 0;
 
-    const auto& groove = getGrooveCurve();
-    auto* left = block.channels[0];
-    auto* right = numChannels > 1 ? block.channels[1] : nullptr;
-    auto lastPitch = 0.0f, deepestDip = 0.0f;
-    auto resetsDryPhase = false;
+    return false;
+}
 
-    // The copy for its mix: at every mix, 0 % too, the sound's linear way (the same oversampling and delay, and Bass Mono's
-    // all-pass as far as the sound's own split has come in), so that the two meet in phase at any mix; at no mix, what came in
-    // with its phase turned, its level kept within a few tenths of a decibel to 18 kHz. A copy merely delayed cancelled the
-    // top octave against the sound (5 to 18 dB at 15 and 18 kHz, half and half), and one merely delayed at 0 % but turned
-    // above it cancelled the bass at Bass Mono's frequency by tens of decibels at a Mix resting under 5 %. Made whole only while
-    // the mix uses it, and for a second after the Mix reaches 100 % (so that a Mix moved through 100 % and back, or automation
-    // that touches it, goes on with it); meanwhile only its way into its delay line, at twice the rate. As the Mix leaves 100 %
-    // after a rest, its way back is made again from the line's last reads, so that its first samples are as if it had never
-    // stopped: 128 samples' work at any rate, where making it all again from what came in took its latency's and 256 more
-    // (14 times a 32-sample call's work at 48 kHz, 37 times at 192).
+// The copy for its mix: at every mix, 0 % too, the sound's linear way (the same oversampling and delay, and Bass Mono's
+// all-pass as far as the sound's own split has come in), so that the two meet in phase at any mix; at no mix, what came in
+// with its phase turned, its level kept within a few tenths of a decibel to 18 kHz. A copy merely delayed cancelled the
+// top octave against the sound (5 to 18 dB at 15 and 18 kHz, half and half), and one merely delayed at 0 % but turned
+// above it cancelled the bass at Bass Mono's frequency by tens of decibels at a Mix resting under 5 %. Made whole only while
+// the mix uses it, and for a second after the Mix reaches 100 % (so that a Mix moved through 100 % and back, or automation
+// that touches it, goes on with it); meanwhile only its way into its delay line, at twice the rate. As the Mix leaves 100 %
+// after a rest, its way back is made again from the line's last reads, so that its first samples are as if it had never
+// stopped: 128 samples' work at any rate, where making it all again from what came in took its latency's and 256 more
+// (14 times a 32-sample call's work at 48 kHz, 37 times at 192).
+forcedinline void Age::startDryCopy (BlockState& now) noexcept
+{
+    const auto& values = now.values;
     const auto mixed = values[mix] < 1.0f || lastMix < 1.0f;
-    const auto dryRuns = block.dry != nullptr && (mixed || sinceMixed < dryHold);
-    sinceMixed = mixed ? 0 : std::min (sinceMixed + block.numSamples, dryHold);
+    const auto dryRuns = now.block.dry != nullptr && (mixed || sinceMixed < dryHold);
+    sinceMixed = mixed ? 0 : std::min (sinceMixed + now.block.numSamples, dryHold);
     lastMix = values[mix];
 
     if (dryRuns && ! dryRan)
@@ -690,354 +772,471 @@ Played Age::process (const ProcessContext& block)
     }
 
     dryRan = dryRuns;
+    now.dryRuns = dryRuns;
+}
 
-    for (int i = 0; i < block.numSamples; ++i)
+// The steps of a sample below run for every sample, each reading what it needs of the block's working state into locals
+// before it stores anything, so that the loop does no more a sample than one function would.
+
+// The parameters glide, and the parts and the medium fade.
+forcedinline void Age::glideAndFade (const BlockState& now) noexcept
+{
+    const auto targetRate = now.targetRate, targetWow = now.targetWow, targetFlutter = now.targetFlutter;
+    const auto targetDistortion = now.targetDistortion, targetWidth = now.targetWidth, targetBass = now.targetBass;
+    const auto targetBump = now.targetBump;
+    const auto onTape = now.onTape, bandOn = now.bandOn;
+
+    if (! rateNow.isAt (targetRate))
     {
-        // The parameters glide, and the parts and the medium fade.
-        if (! rateNow.isAt (targetRate))
+        auto glided = rateNow.stepped (targetRate, wowSmoothing);
+
+        if (std::abs (targetRate - glided) <= 1.0e-6f * targetRate)
+            glided = targetRate;
+
+        // Rising, the rate outruns no swing: how far the wow swings the delay falls only so fast (swingStep), and at a rate
+        // much faster than it is set for, a swing that wide bends the pitch far past the Wow. So it rises only as far as
+        // turns the swing there is 1.5 times as fast as the Wow's (a record's second hump on it, 1.25 times that: under
+        // twice the Wow); at a steady rate, or falling, it is never held.
+        if (glided > rateNow.value && swingNow > 0.0)
         {
-            auto glided = rateNow.stepped (targetRate, wowSmoothing);
+            const auto most = 1.5 * getSwing (wowNow.value) * 2.0 * sampleRate / (twoPi * swingNow);
+            glided = std::max (rateNow.value, (float) std::min ((double) glided, most));
+        }
 
-            if (std::abs (targetRate - glided) <= 1.0e-6f * targetRate)
-                glided = targetRate;
+        rateNow.value = glided;
+    }
 
-            // Rising, the rate outruns no swing: how far the wow swings the delay falls only so fast (swingStep), and at a rate
-            // much faster than it is set for, a swing that wide bends the pitch far past the Wow. So it rises only as far as
-            // turns the swing there is 1.5 times as fast as the Wow's (a record's second hump on it, 1.25 times that: under
-            // twice the Wow); at a steady rate, or falling, it is never held.
-            if (glided > rateNow.value && swingNow > 0.0)
+    wowNow.stepAndRest (targetWow, wowSmoothing, 1.0e-6f);
+    flutterNow.stepAndRest (targetFlutter, flutterSmoothing, 1.0e-9f);
+    distortionNow.stepAndRest (targetDistortion, smoothing, 1.0e-6f);
+    widthNow.stepAndLand (targetWidth, smoothing, 1.0e-6f);
+    bassAmount.step (targetBass, smoothing); // it rests with the split (cutLowsToMono())
+
+    if (! bumpNow.isAt (targetBump))
+        bumpNow.stepAndLand (targetBump, smoothing, 1.0e-6f);
+
+    tapeShare = fade (tapeShare, onTape, fadeStep);
+    flutterTapeShare = fade (flutterTapeShare, onTape, flutterFadeStep);
+    bandShare = fade (bandShare, bandOn, fadeStep);
+
+    glide (lowCutNow, lowCutTarget, bandSmoothing);
+    glide (highCutNow, highCutTarget, bandSmoothing);
+}
+
+// What comes in, for the noise's hold.
+forcedinline void Age::listenForSound (float l, float r) noexcept
+{
+    if (std::abs (l) > soundFloor || std::abs (r) > soundFloor)
+    {
+        heardSound = true;
+        silentFor = 0;
+    }
+    else if (silentFor < holdSamples)
+    {
+        ++silentFor;
+    }
+}
+
+// The cut: the lows in mono, the split gliding to its frequency in octaves.
+forcedinline Age::Cut Age::cutLowsToMono (const BlockState& now, float& l, float& r) noexcept
+{
+    const auto targetBass = now.targetBass;
+    const auto& values = now.values;
+    Cut cut;
+    cut.turnsBass = now.right != nullptr && (bassAmount.value > 0.0f || targetBass > 0.0f);
+    cut.bassShare = bassAmount.value;
+
+    if (cut.turnsBass)
+    {
+        if (++sinceSplitMoved >= splitStep)
+        {
+            sinceSplitMoved = 0;
+            const auto wanted = std::max ((double) values[bassMono], 20.0);
+
+            if (targetBass > 0.0f && std::abs (std::log (wanted / splitFrequency)) > 1.0e-4)
+                setSplit (splitFrequency * std::pow (wanted / splitFrequency, (double) splitSmoothing));
+        }
+
+        auto middle = 0.5f * (l + r), side = 0.5f * (l - r);
+        const auto highSide = sideSplit.process (side).high;
+        const auto phasedMiddle = middlePhase.processAllPass (middle);
+        side += bassAmount.value * (highSide - side);
+        middle += bassAmount.value * (phasedMiddle - middle);
+        l = middle + side;
+        r = middle - side;
+
+        if (targetBass <= 0.0f && bassAmount.value < 1.0e-6f)
+        {
+            bassAmount.value = 0.0f;
+            sideSplit.reset();
+            middlePhase.reset();
+            cut.resetsDryPhase = true;
+        }
+    }
+
+    return cut;
+}
+
+// The turn (the record's, or the tape's sine) a sample on, by a pair that turns it as far each sample, worked out again only
+// as the rate moves, and kept on its circle.
+forcedinline void Age::advanceTurn() noexcept
+{
+    if (! juce::exactlyEqual ((double) rateNow.value, stepRate))
+    {
+        stepRate = rateNow.value;
+        const auto step = twoPi * stepRate / sampleRate;
+        stepCos = std::cos (step);
+        stepSin = std::sin (step);
+    }
+
+    const auto turnedCos = turnCos * stepCos - turnSin * stepSin;
+    turnSin = turnSin * stepCos + turnCos * stepSin;
+    turnCos = turnedCos;
+
+    if (++sinceNormalised >= 256)
+    {
+        sinceNormalised = 0;
+        const auto size = 1.0 / std::sqrt (turnCos * turnCos + turnSin * turnSin);
+        turnCos *= size;
+        turnSin *= size;
+    }
+}
+
+// The wow's delay. How far the wow swings the delay: its depth over the rate, gliding there no faster than swingStep a
+// sample. A change of medium takes it down to nothing in the old one's shape first, then up in the new one's.
+forcedinline double Age::moveWow (const BlockState& now) noexcept
+{
+    const auto targetMedium = now.targetMedium;
+    const auto swingTarget = wowShape == targetMedium ? getSwing (wowNow.value) / (twoPi * (double) rateNow.value) * 2.0 * sampleRate : 0.0;
+    swingNow += std::clamp (swingTarget - swingNow, -swingStep, swingStep);
+
+    if (wowShape != targetMedium && juce::exactlyEqual (swingNow, 0.0))
+    {
+        wowShape = targetMedium;
+        restDrift();
+    }
+
+    if (wowShape == Medium::record)
+        return -swingNow * turnSin + 0.125 * swingNow * 2.0 * turnSin * turnCos;
+
+    // The tape's: 0.63 of the sine, and 0.27 of a drift, held inside the record's reach. The drift is noise low-passed at
+    // half the rate, made RMS 1, a delay whose slope's RMS is its corner's (pi times the rate) times its own; a sine of
+    // the swing has a slope 2 pi times the rate over the square root of two times the swing, RMS. So a drift whose
+    // slope is as loud as that sine's is the square root of two times the swing, of which 0.27 (with 0.63 of the sine, its
+    // 99th percentile over a minute is at the Wow).
+    if (! juce::exactlyEqual ((double) rateNow.value, driftRate))
+    {
+        driftRate = rateNow.value;
+        const auto driftHertz = 0.5 * driftRate;
+        // makeFilter() keeps a frequency at 1 Hz or more, and the drift's is as low as an eighth of a hertz: the same
+        // filter, both scaled up alike (its tangent, the filter's one number of them, is their ratio's).
+        driftShape = dsp::makeFilter (dsp::FilterShape::lowPass, 64.0 * driftHertz, 64.0 * sampleRate, butterworthQ);
+        const auto driftCorner = twoPi * driftHertz;
+        driftScale = (float) (1.0 / std::sqrt ((1.0 / 3.0) * driftCorner / (2.0 * std::sqrt (2.0) * sampleRate)));
+    }
+
+    // Its noise scaled as it goes in, so that what the filter holds is RMS 1 at any corner: as the rate moves, the drift
+    // keeps its size, rather than jumping with a scale applied after the filter.
+    const auto drift = (double) driftFilter.process (driftScale * driftNoise.nextBipolar(), driftShape);
+    const auto driftShare = tapeDrift * std::sqrt (2.0);
+    return softLimit (swingNow * (-tapeSine * turnSin + driftShare * drift), wowReach);
+}
+
+// The flutter's delay: the record's noise, and the tape's as far as the medium is the tape's.
+forcedinline double Age::moveFlutter (const BlockState& now) noexcept
+{
+    const auto onTape = now.onTape;
+    auto flutterDelay = softLimit (
+        (double) (flutterNow.value * flutterScale * flutterFilter.process (flutterNoise.nextBipolar(), flutterShape)), flutterReach);
+
+    if (flutterTapeShare > 0.0f)
+    {
+        // The tape's: a pitch of a unit's depth in its band, gathered into a delay (two samples at twice the rate a sample, less
+        // its pitch), then made as deep as the flutter: so that it is nothing the moment the flutter is (Wobble off).
+        const auto pitch =
+            (double) (tapeFlutterScale
+                      * tapeFlutterHigh.process (tapeFlutterLow.process (tapeFlutterNoise.nextBipolar(), tapeFlutterLowShape),
+                                                 tapeFlutterHighShape));
+        tapeFlutterDelay = tapeFlutterLeak * tapeFlutterDelay - 2.0 * pitch;
+        const auto tapeFlutter = softLimit ((double) flutterNow.value * tapeFlutterDelay, flutterReach);
+        flutterDelay = flutterTapeShare >= 1.0f ? tapeFlutter : flutterDelay + (double) flutterTapeShare * (tapeFlutter - flutterDelay);
+    }
+    else if (! onTape && ! juce::exactlyEqual (tapeFlutterDelay, 0.0))
+    {
+        restTapeFlutter(); // faded out: the next starts from its seed
+    }
+
+    return flutterDelay;
+}
+
+// The pitch it plays, every 10 ms for its editor's history, and as the block ends.
+forcedinline void Age::notePitch (double moved, bool endsBlock, float& lastPitch) noexcept
+{
+    const auto isReading = ++sinceReading >= readingEvery;
+
+    if (isReading || endsBlock)
+        lastPitch = (float) (1200.0 * std::log2 (std::max (0.5, 1.0 - 0.5 * moved)));
+
+    if (isReading)
+    {
+        sinceReading = 0;
+        pitchTap.push (&lastPitch, &lastPitch, 1);
+    }
+}
+
+// The curves wake as Distortion turns up in their medium, and rest once it is down or the medium is the other's.
+forcedinline void Age::wakeCurves() noexcept
+{
+    const auto recordCurve = distortionNow.value > 0.0f && tapeShare < 1.0f;
+    const auto tapeCurve = distortionNow.value > 0.0f && tapeShare > 0.0f;
+
+    if (curveRests && recordCurve)
+        curveRests = false;
+    else if (! curveRests && ! recordCurve)
+        restCurves();
+
+    if (tapeCurveRests && tapeCurve)
+        tapeCurveRests = false;
+    else if (! tapeCurveRests && ! tapeCurve)
+        restTapeCurves();
+}
+
+// Each channel at twice the rate, through the moving delay (read halfway to where it is going, then there) and the medium's
+// curve; then the tape's head bump.
+forcedinline void Age::playMedium (const BlockState& now, double halfway, double delay, float& l, float& r) noexcept
+{
+    const auto& groove = *now.groove;
+    const auto numChannels = now.numChannels;
+    const auto targetBump = now.targetBump;
+    const auto grooveDrive = getDrive (distortionNow.value);
+    const auto back = distortionNow.value / grooveDrive;
+    const auto tapeDrive = getTapeDrive (distortionNow.value);
+    const auto tapeBack = distortionNow.value / tapeDrive;
+
+    for (int channel = 0; channel < numChannels; ++channel)
+    {
+        auto& state = channels[(size_t) channel];
+
+        // At twice the rate, through the moving delay and the medium's curve.
+        const auto [first, second] = state.oversampler.up (channel == 0 ? l : r);
+        float played[2];
+
+        for (int k = 0; k < 2; ++k)
+        {
+            state.line.push (k == 0 ? first : second);
+            const auto heard = state.line.read ((float) (k == 0 ? halfway : delay));
+            state.lateAt = (state.lateAt + 1) & 7;
+            state.late[(size_t) state.lateAt] = heard;
+            auto added = 0.0f;
+
+            if (! curveRests)
             {
-                const auto most = 1.5 * getSwing (wowNow.value) * 2.0 * sampleRate / (twoPi * swingNow);
-                glided = std::max (rateNow.value, (float) std::min ((double) glided, most));
+                const auto driven = grooveDrive * state.highs.process (heard, highsShape);
+                const auto residue = (state.bent.process (driven, groove) - state.straight.process (driven, dsp::StraightCurve {})) * back;
+                state.residueOut = residuePole * (state.residueOut + residue - state.residueLast);
+                state.residueLast = residue;
+                added = state.residueOut;
             }
 
-            rateNow.value = glided;
-        }
-
-        wowNow.stepAndRest (targetWow, wowSmoothing, 1.0e-6f);
-        flutterNow.stepAndRest (targetFlutter, flutterSmoothing, 1.0e-9f);
-        distortionNow.stepAndRest (targetDistortion, smoothing, 1.0e-6f);
-        widthNow.stepAndLand (targetWidth, smoothing, 1.0e-6f);
-        bassAmount.step (targetBass, smoothing); // it rests with the split, below
-
-        if (! bumpNow.isAt (targetBump))
-            bumpNow.stepAndLand (targetBump, smoothing, 1.0e-6f);
-
-        tapeShare = fade (tapeShare, onTape, fadeStep);
-        flutterTapeShare = fade (flutterTapeShare, onTape, flutterFadeStep);
-        bandShare = fade (bandShare, bandOn, fadeStep);
-
-        glide (lowCutNow, lowCutTarget, bandSmoothing);
-        glide (highCutNow, highCutTarget, bandSmoothing);
-
-        // What comes in, for the noise's hold.
-        auto l = left[i], r = right != nullptr ? right[i] : left[i];
-
-        if (std::abs (l) > soundFloor || std::abs (r) > soundFloor)
-        {
-            heardSound = true;
-            silentFor = 0;
-        }
-        else if (silentFor < holdSamples)
-        {
-            ++silentFor;
-        }
-
-        // The cut: the lows in mono, the split gliding to its frequency in octaves.
-        const auto turnsBass = right != nullptr && (bassAmount.value > 0.0f || targetBass > 0.0f);
-        const auto bassShare = bassAmount.value;
-
-        if (turnsBass)
-        {
-            if (++sinceSplitMoved >= splitStep)
+            if (! tapeCurveRests)
             {
-                sinceSplitMoved = 0;
-                const auto wanted = std::max ((double) values[bassMono], 20.0);
-
-                if (targetBass > 0.0f && std::abs (std::log (wanted / splitFrequency)) > 1.0e-4)
-                    setSplit (splitFrequency * std::pow (wanted / splitFrequency, (double) splitSmoothing));
+                // The tape's: its top lifted into a symmetric curve, and what the curve bends lowered again.
+                const auto driven = tapeDrive * state.lifted.process (heard, liftShape);
+                const auto residue =
+                    (state.tapeBent.process (driven, dsp::SoftCurve {}) - state.tapeStraight.process (driven, dsp::StraightCurve {}))
+                    * tapeBack;
+                const auto unshelved = state.lowered.process (residue, lowerShape);
+                state.tapeOut = tapePole * (state.tapeOut + unshelved - state.tapeLast);
+                state.tapeLast = unshelved;
+                const auto tapeAdded = state.tapeOut;
+                added = tapeShare >= 1.0f ? tapeAdded : added + tapeShare * (tapeAdded - added);
             }
 
-            auto middle = 0.5f * (l + r), side = 0.5f * (l - r);
-            const auto highSide = sideSplit.process (side).high;
-            const auto phasedMiddle = middlePhase.processAllPass (middle);
-            side += bassAmount.value * (highSide - side);
-            middle += bassAmount.value * (phasedMiddle - middle);
-            l = middle + side;
-            r = middle - side;
-
-            if (targetBass <= 0.0f && bassAmount.value < 1.0e-6f)
-            {
-                bassAmount.value = 0.0f;
-                sideSplit.reset();
-                middlePhase.reset();
-                resetsDryPhase = true;
-            }
+            played[k] = state.late[(size_t) ((state.lateAt - dsp::AntialiasedCurve::delay) & 7)] + added;
         }
 
-        // The wobble: the turn (the record's, or the tape's sine), its swing; and the flutter's noise, as delays.
-        if (! juce::exactlyEqual ((double) rateNow.value, stepRate))
+        auto out = state.oversampler.down (played[0], played[1]);
+
+        // The tape's head bump: the band around 60 Hz lifted, as far as it says.
+        if (bumpNow.value > 0.0f || targetBump > 0.0f)
         {
-            stepRate = rateNow.value;
-            const auto step = twoPi * stepRate / sampleRate;
-            stepCos = std::cos (step);
-            stepSin = std::sin (step);
+            out += bumpNow.value * state.bump.process (out, bumpShape);
+            bumpRests = false;
         }
 
-        const auto turnedCos = turnCos * stepCos - turnSin * stepSin;
-        turnSin = turnSin * stepCos + turnCos * stepSin;
-        turnCos = turnedCos;
-
-        if (++sinceNormalised >= 256)
-        {
-            sinceNormalised = 0;
-            const auto size = 1.0 / std::sqrt (turnCos * turnCos + turnSin * turnSin);
-            turnCos *= size;
-            turnSin *= size;
-        }
-
-        // How far the wow swings the delay: its depth over the rate, gliding there no faster than swingStep a sample. A change
-        // of medium takes it down to nothing in the old one's shape first, then up in the new one's.
-        const auto swingTarget =
-            wowShape == targetMedium ? getSwing (wowNow.value) / (twoPi * (double) rateNow.value) * 2.0 * sampleRate : 0.0;
-        swingNow += std::clamp (swingTarget - swingNow, -swingStep, swingStep);
-
-        if (wowShape != targetMedium && juce::exactlyEqual (swingNow, 0.0))
-        {
-            wowShape = targetMedium;
-            restDrift();
-        }
-
-        auto wowDelay = 0.0;
-
-        if (wowShape == Medium::record)
-        {
-            wowDelay = -swingNow * turnSin + 0.125 * swingNow * 2.0 * turnSin * turnCos;
-        }
+        if (channel == 0)
+            l = out;
         else
-        {
-            // The tape's: 0.63 of the sine, and 0.27 of a drift, held inside the record's reach. The drift is noise low-passed at
-            // half the rate, made RMS 1, a delay whose slope's RMS is its corner's (pi times the rate) times its own; a sine of
-            // the swing has a slope 2 pi times the rate over the square root of two times the swing, RMS. So a drift whose
-            // slope is as loud as that sine's is the square root of two times the swing, of which 0.27 (with 0.63 of the sine, its
-            // 99th percentile over a minute is at the Wow).
-            if (! juce::exactlyEqual ((double) rateNow.value, driftRate))
-            {
-                driftRate = rateNow.value;
-                const auto driftHertz = 0.5 * driftRate;
-                // makeFilter() keeps a frequency at 1 Hz or more, and the drift's is as low as an eighth of a hertz: the same
-                // filter, both scaled up alike (its tangent, the filter's one number of them, is their ratio's).
-                driftShape = dsp::makeFilter (dsp::FilterShape::lowPass, 64.0 * driftHertz, 64.0 * sampleRate, butterworthQ);
-                const auto driftCorner = twoPi * driftHertz;
-                driftScale = (float) (1.0 / std::sqrt ((1.0 / 3.0) * driftCorner / (2.0 * std::sqrt (2.0) * sampleRate)));
-            }
+            r = out;
+    }
 
-            // Its noise scaled as it goes in, so that what the filter holds is RMS 1 at any corner: as the rate moves, the drift
-            // keeps its size, rather than jumping with a scale applied after the filter.
-            const auto drift = (double) driftFilter.process (driftScale * driftNoise.nextBipolar(), driftShape);
-            const auto driftShare = tapeDrift * std::sqrt (2.0);
-            wowDelay = softLimit (swingNow * (-tapeSine * turnSin + driftShare * drift), wowReach);
-        }
+    // Down to nothing, its filters rest, holding nothing until it lifts again.
+    if (! bumpRests && juce::exactlyEqual (bumpNow.value, 0.0f) && targetBump <= 0.0f)
+        restBump();
+}
 
-        auto flutterDelay = softLimit (
-            (double) (flutterNow.value * flutterScale * flutterFilter.process (flutterNoise.nextBipolar(), flutterShape)), flutterReach);
+// The medium's noise (a tape's dropouts dip the sound first), while the song plays and for the hold after the sound stops.
+forcedinline void Age::addNoise (const BlockState& now, float& l, float& r, float& deepestDip) noexcept
+{
+    const auto playing = now.playing, recordNoise = now.recordNoise, tapeHiss = now.tapeHiss, tapeDips = now.tapeDips;
+    const auto held = playing && (! heardSound || silentFor < holdSamples);
+    noiseOfRecord.addSample (l, r, held && recordNoise);
+    wear.process (l, r, held && tapeHiss, playing && tapeDips);
+    deepestDip = std::max (deepestDip, wear.getLastDip());
+}
 
-        if (flutterTapeShare > 0.0f)
-        {
-            // The tape's: a pitch of a unit's depth in its band, gathered into a delay (two samples at twice the rate a sample, less
-            // its pitch), then made as deep as the flutter: so that it is nothing the moment the flutter is (Wobble off).
-            const auto pitch =
-                (double) (tapeFlutterScale
-                          * tapeFlutterHigh.process (tapeFlutterLow.process (tapeFlutterNoise.nextBipolar(), tapeFlutterLowShape),
-                                                     tapeFlutterHighShape));
-            tapeFlutterDelay = tapeFlutterLeak * tapeFlutterDelay - 2.0 * pitch;
-            const auto tapeFlutter = softLimit ((double) flutterNow.value * tapeFlutterDelay, flutterReach);
-            flutterDelay = flutterTapeShare >= 1.0f ? tapeFlutter : flutterDelay + (double) flutterTapeShare * (tapeFlutter - flutterDelay);
-        }
-        else if (! onTape && ! juce::exactlyEqual (tapeFlutterDelay, 0.0))
-        {
-            restTapeFlutter(); // faded out: the next starts from its seed
-        }
+// The player: its two sides, and its band, into the block.
+forcedinline void Age::playPlayer (const BlockState& now, int i, float l, float r) noexcept
+{
+    auto* const left = now.left;
+    auto* const right = now.right;
+    const auto bandOn = now.bandOn;
 
-        const auto delay = centre + wowDelay + flutterDelay;
-        const auto halfway = 0.5 * (lastDelay + delay);
-        const auto moved = delay - lastDelay; // in samples at twice the rate: the read moves 2 less this, a sample
-        lastDelay = delay;
+    if (right != nullptr)
+    {
+        const auto middle = 0.5f * (l + r), side = 0.5f * (l - r) * widthNow.value;
+        l = middle + side;
+        r = middle - side;
+    }
 
-        // The pitch it plays, every 10 ms for its editor's history, and as the block ends.
-        const auto isReading = ++sinceReading >= readingEvery;
+    if (bandShare >= 1.0f)
+    {
+        bandRests = false;
+        left[i] = channels[0].highCut.process (channels[0].lowCut.process (l, lowCutNow), highCutNow);
 
-        if (isReading || i == block.numSamples - 1)
-            lastPitch = (float) (1200.0 * std::log2 (std::max (0.5, 1.0 - 0.5 * moved)));
-
-        if (isReading)
-        {
-            sinceReading = 0;
-            pitchTap.push (&lastPitch, &lastPitch, 1);
-        }
-
-        // The curves wake as Distortion turns up in their medium, and rest once it is down or the medium is the other's.
-        const auto recordCurve = distortionNow.value > 0.0f && tapeShare < 1.0f;
-        const auto tapeCurve = distortionNow.value > 0.0f && tapeShare > 0.0f;
-
-        if (curveRests && recordCurve)
-            curveRests = false;
-        else if (! curveRests && ! recordCurve)
-            restCurves();
-
-        if (tapeCurveRests && tapeCurve)
-            tapeCurveRests = false;
-        else if (! tapeCurveRests && ! tapeCurve)
-            restTapeCurves();
-
-        const auto grooveDrive = getDrive (distortionNow.value);
-        const auto back = distortionNow.value / grooveDrive;
-        const auto tapeDrive = getTapeDrive (distortionNow.value);
-        const auto tapeBack = distortionNow.value / tapeDrive;
-
-        for (int channel = 0; channel < numChannels; ++channel)
-        {
-            auto& state = channels[(size_t) channel];
-
-            // At twice the rate, through the moving delay and the medium's curve.
-            const auto [first, second] = state.oversampler.up (channel == 0 ? l : r);
-            float played[2];
-
-            for (int k = 0; k < 2; ++k)
-            {
-                state.line.push (k == 0 ? first : second);
-                const auto heard = state.line.read ((float) (k == 0 ? halfway : delay));
-                state.lateAt = (state.lateAt + 1) & 7;
-                state.late[(size_t) state.lateAt] = heard;
-                auto added = 0.0f;
-
-                if (! curveRests)
-                {
-                    const auto driven = grooveDrive * state.highs.process (heard, highsShape);
-                    const auto residue =
-                        (state.bent.process (driven, groove) - state.straight.process (driven, dsp::StraightCurve {})) * back;
-                    state.residueOut = residuePole * (state.residueOut + residue - state.residueLast);
-                    state.residueLast = residue;
-                    added = state.residueOut;
-                }
-
-                if (! tapeCurveRests)
-                {
-                    // The tape's: its top lifted into a symmetric curve, and what the curve bends lowered again.
-                    const auto driven = tapeDrive * state.lifted.process (heard, liftShape);
-                    const auto residue =
-                        (state.tapeBent.process (driven, dsp::SoftCurve {}) - state.tapeStraight.process (driven, dsp::StraightCurve {}))
-                        * tapeBack;
-                    const auto unshelved = state.lowered.process (residue, lowerShape);
-                    state.tapeOut = tapePole * (state.tapeOut + unshelved - state.tapeLast);
-                    state.tapeLast = unshelved;
-                    const auto tapeAdded = state.tapeOut;
-                    added = tapeShare >= 1.0f ? tapeAdded : added + tapeShare * (tapeAdded - added);
-                }
-
-                played[k] = state.late[(size_t) ((state.lateAt - dsp::AntialiasedCurve::delay) & 7)] + added;
-            }
-
-            auto out = state.oversampler.down (played[0], played[1]);
-
-            // The tape's head bump: the band around 60 Hz lifted, as far as it says.
-            if (bumpNow.value > 0.0f || targetBump > 0.0f)
-                out += bumpNow.value * state.bump.process (out, bumpShape);
-
-            if (channel == 0)
-                l = out;
-            else
-                r = out;
-        }
-
-        if (juce::exactlyEqual (bumpNow.value, 0.0f) && targetBump <= 0.0f)
-            for (auto& channel : channels)
-                channel.bump.reset();
-
-        // The medium's noise (a tape's dropouts dip the sound first), then the player: its two sides, and its band.
-        const auto held = playing && (! heardSound || silentFor < holdSamples);
-        noiseOfRecord.addSample (l, r, held && recordNoise);
-        wear.process (l, r, held && tapeHiss, playing && tapeDips);
-        deepestDip = std::max (deepestDip, wear.getLastDip());
+        if (right != nullptr)
+            right[i] = channels[1].highCut.process (channels[1].lowCut.process (r, lowCutNow), highCutNow);
+    }
+    else if (bandShare > 0.0f || bandOn)
+    {
+        // The band fading in or out: what it keeps, faded with the sound as it came.
+        bandRests = false;
+        const auto lBand = channels[0].highCut.process (channels[0].lowCut.process (l, lowCutNow), highCutNow);
+        left[i] = l + bandShare * (lBand - l);
 
         if (right != nullptr)
         {
-            const auto middle = 0.5f * (l + r), side = 0.5f * (l - r) * widthNow.value;
-            l = middle + side;
-            r = middle - side;
+            const auto rBand = channels[1].highCut.process (channels[1].lowCut.process (r, lowCutNow), highCutNow);
+            right[i] = r + bandShare * (rBand - r);
         }
+    }
+    else
+    {
+        left[i] = l;
 
-        if (bandShare >= 1.0f)
-        {
-            left[i] = channels[0].highCut.process (channels[0].lowCut.process (l, lowCutNow), highCutNow);
-
-            if (right != nullptr)
-                right[i] = channels[1].highCut.process (channels[1].lowCut.process (r, lowCutNow), highCutNow);
-        }
-        else if (bandShare > 0.0f || bandOn)
-        {
-            // The band fading in or out: what it keeps, faded with the sound as it came.
-            const auto lBand = channels[0].highCut.process (channels[0].lowCut.process (l, lowCutNow), highCutNow);
-            left[i] = l + bandShare * (lBand - l);
-
-            if (right != nullptr)
-            {
-                const auto rBand = channels[1].highCut.process (channels[1].lowCut.process (r, lowCutNow), highCutNow);
-                right[i] = r + bandShare * (rBand - r);
-            }
-        }
-        else
-        {
-            left[i] = l;
-
-            if (right != nullptr)
-                right[i] = r;
-        }
-
-        if (bandShare <= 0.0f && ! bandOn)
-            restBand();
-
-        // The copy of what came in, for its mix: the sound's way, but for what moves it and colours it (the wobble, the drive,
-        // the sides of the lows, the noise, the width and the band), so that the two meet in phase at any mix; merely delayed
-        // at no mix, which leaves what came in exactly.
-        if (block.dry != nullptr)
-        {
-            for (int channel = 0; channel < numChannels; ++channel)
-            {
-                auto& way = dryWays[(size_t) channel];
-                auto& came = block.dry[channel][i];
-                way.plain.push (came);
-                const auto delayed = way.plain.read (latency);
-
-                // Bass Mono's all-pass, always, cheap: what makes the copy again is through it, and settled.
-                auto phased = came;
-
-                if (turnsBass)
-                    phased += bassShare * (way.phase.processAllPass (came) - came);
-
-                if (dryRuns)
-                {
-                    came = way.turn (phased, centre + dsp::AntialiasedCurve::delay);
-                }
-                else
-                {
-                    way.feed (phased); // the way the copy is made again from; as late either way, and at 100 % nothing hears it
-                    came = delayed;
-                }
-            }
-        }
-
-        if (std::exchange (resetsDryPhase, false))
-            for (auto& way : dryWays)
-                way.phase.reset();
+        if (right != nullptr)
+            right[i] = r;
     }
 
-    // Resting comes after its delay line has emptied of what last came in.
-    restingFor = quietIn && ! noiseOfRecord.isSounding() && ! wear.isSounding() ? std::min (restingFor + block.numSamples, restAfter) : 0;
+    // Off, its filters rest, holding nothing until it fades in again.
+    if (bandShare <= 0.0f && ! bandOn && ! bandRests)
+        restBand();
+}
+
+// The copy of what came in, for its mix: the sound's way, but for what moves it and colours it (the wobble, the drive, the
+// sides of the lows, the noise, the width and the band), so that the two meet in phase at any mix; merely delayed at no mix,
+// which leaves what came in exactly. Its all-pass from nothing once the cut has come to rest.
+forcedinline void Age::delayCopy (const BlockState& now, int i, const Cut& cut) noexcept
+{
+    auto* const* dry = now.block.dry;
+    const auto numChannels = now.numChannels;
+    const auto dryRuns = now.dryRuns;
+    const auto turnsBass = cut.turnsBass;
+    const auto bassShare = cut.bassShare;
+
+    if (dry != nullptr)
+    {
+        for (int channel = 0; channel < numChannels; ++channel)
+        {
+            auto& way = dryWays[(size_t) channel];
+            auto& came = dry[channel][i];
+            way.plain.push (came);
+            const auto delayed = way.plain.read (latency);
+
+            // Bass Mono's all-pass, always, cheap: what makes the copy again is through it, and settled.
+            auto phased = came;
+
+            if (turnsBass)
+                phased += bassShare * (way.phase.processAllPass (came) - came);
+
+            if (dryRuns)
+            {
+                came = way.turn (phased, centre + dsp::AntialiasedCurve::delay);
+            }
+            else
+            {
+                way.feed (phased); // the way the copy is made again from; as late either way, and at 100 % nothing hears it
+                came = delayed;
+            }
+        }
+    }
+
+    if (cut.resetsDryPhase)
+        for (auto& way : dryWays)
+            way.phase.reset();
+}
+
+// Resting comes after its delay line has emptied of what last came in; and what its editor reads, as the block ends.
+forcedinline void Age::endBlock (const BlockState& now, float lastPitch, float deepestDip) noexcept
+{
+    restingFor =
+        now.quietIn && ! noiseOfRecord.isSounding() && ! wear.isSounding() ? std::min (restingFor + now.block.numSamples, restAfter) : 0;
 
     turn.set (getTurnNow());
     pitchNow.set (lastPitch);
     wear.getDip().set (deepestDip / TapeWear::deepestDip);
+}
+
+Played Age::process (const ProcessContext& block)
+{
+    const juce::ScopedNoDenormals noDenormals;
+    silenceWhatIsNotSound (block);
+
+    if (std::min (block.numChannels, 2) <= 0 || block.numSamples <= 0)
+        return sayWhatItPlayed (block);
+
+    // Where each part and each parameter is going, and the song; the glides aimed; then, while nothing comes in and nothing
+    // is to play, it rests; and the copy for its mix set going.
+    auto now = startBlock (block);
+    followTransport (now);
+    aimGlides (now);
+
+    if (restIfSilent (now))
+        return sayWhatItPlayed (block);
+
+    startDryCopy (now);
+    auto* const left = now.left;
+    auto* const right = now.right;
+    auto lastPitch = 0.0f, deepestDip = 0.0f;
+
+    // Each sample in the order a medium makes it (Age.h): the glides; what comes in, for the noise's hold; the cut; the
+    // wobble's delays, the pitch they play, and the medium's curves through them; its noise; then the player's sides and band;
+    // and the copy for its mix, which goes through the cut's all-pass.
+    for (int i = 0; i < block.numSamples; ++i)
+    {
+        glideAndFade (now);
+        auto l = left[i], r = right != nullptr ? right[i] : left[i];
+        listenForSound (l, r);
+        const auto cut = cutLowsToMono (now, l, r);
+
+        // The wobble: the turn (the record's, or the tape's sine), its swing; and the flutter's noise, as delays.
+        advanceTurn();
+        const auto wowDelay = moveWow (now);
+        const auto flutterDelay = moveFlutter (now);
+        const auto delay = centre + wowDelay + flutterDelay;
+        const auto halfway = 0.5 * (lastDelay + delay);
+        const auto moved = delay - lastDelay; // in samples at twice the rate: the read moves 2 less this, a sample
+        lastDelay = delay;
+        notePitch (moved, i == block.numSamples - 1, lastPitch);
+
+        wakeCurves();
+        playMedium (now, halfway, delay, l, r);
+        addNoise (now, l, r, deepestDip);
+        playPlayer (now, i, l, r);
+        delayCopy (now, i, cut);
+    }
+
+    endBlock (now, lastPitch, deepestDip);
     return sayWhatItPlayed (block);
 }
 } // namespace phazite::devices

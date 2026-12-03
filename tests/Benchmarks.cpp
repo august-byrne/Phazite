@@ -385,6 +385,12 @@ TEST_CASE ("Benchmark: each device's CPU, latency and time to sound" * doctest::
         { "Filter", maker<dev::FilterEffect>(), &dev::FilterEffect::info },
         { "Compressor", maker<dev::Compressor>(), &dev::Compressor::info },
         { "Multiband", maker<dev::Multiband>(), &dev::Multiband::info },
+        { "Multiband, every band saturating", maker<dev::Multiband>(), &dev::Multiband::info, 0,
+          [] (std::vector<float>& v)
+          {
+              for (int band = 0; band < dev::Multiband::numBands; ++band)
+                  v[(size_t) dev::Multiband::getBandParameter (band, dev::Multiband::saturation)] = band % 2 == 0 ? 0.5f : -0.5f;
+          } },
         { "Limiter", maker<dev::Limiter>(), &dev::Limiter::info },
         { "Saturator", maker<dev::Saturator>(), &dev::Saturator::info },
         { "Saturator, its Band from 1 to 8 kHz, Tube with Colour", maker<dev::Saturator>(), &dev::Saturator::info, 0,
@@ -460,10 +466,17 @@ TEST_CASE ("Benchmark: each device's CPU, latency and time to sound" * doctest::
         CHECK (std::any_of (cases.begin(), cases.end(), [info] (const DeviceCase& c) { return c.info == info; }));
     }
 
+    // PHAZITE_BENCHMARK_DEVICES, when it is set, plays only the cases whose names start with one of its words, separated by
+    // | ("Age|Multiband"): to measure a device or two, an old build and a new one in turns.
+    const auto only = juce::StringArray::fromTokens (juce::SystemStats::getEnvironmentVariable ("PHAZITE_BENCHMARK_DEVICES", {}), "|", {});
     juce::String report ("\n| Device | CPU (% of a core) | Latency | Heard after (-60 / -30 dB) |\n|---|---|---|---|\n");
 
     for (const auto& c : cases)
     {
+        if (! only.isEmpty()
+            && std::none_of (only.begin(), only.end(), [&c] (const juce::String& word) { return c.name.startsWith (word); }))
+            continue;
+
         auto processor = c.make();
         auto values = defaultsOf (*c.info);
 
