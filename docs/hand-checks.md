@@ -424,6 +424,19 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | LA28 | In the playlist: drag a clip past the right edge and past the bottom so that the view scrolls; drag a clip of a frozen track a step; click a clip, a track's header and an empty place in a lane; then press Down until the selected track is out of view; with the last track in view selected, click the Add Track button | The clip stays under the pointer in every frame while the view scrolls; the frozen track plays live again with no frame of its clip moved and still frosted; a click scrolls nothing; the key and the Add Track button bring the selected track into view | |
 | LA29 | While a song with automation and a modulator plays: watch a channel strip's fader and pan follow, the master's loudness, the inspector, the Devices view, an automation lane's value, the title bar's Undo and Redo after an edit, the top bar and the status bar's readouts, the hint bar under the pointer and during a drag, a modulator's scope, the Progressions panel's play button; export a song and watch its progress; minimise the window for a while as it plays and restore it; stop, and leave the window alone | Each shows what it did, as often as before (the strips about eight times a second, the bars about four); after a restore everything is current within a moment; at rest with nothing turned, nothing repaints | |
 
+## What the backlog's sweep changed (from 2026-12-02)
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| BS1 | With two MIDI keyboards (or one and the computer keyboard), hold a key on each on the live track, then unplug the first keyboard | Only the first keyboard's note stops; the other sounds until its key is let go. If both hold the same key, it sounds until the second lets go | |
+| BS2 | Put a Limiter on a loud master, open it and play | Its history shows each dip and release as a smooth line, as fine as the Compressor's | |
+| BS3 | In the Compressor, point at the curve's bottom left point; then load "Gate under -40 dB" and point at its floor; then right-click a middle point, Type Values, enter `-30, -60` | The first reads "Out -60.0 dB"; the gate's floor reads "silence"; the typed point reads back -60.0 dB | |
+| BS4 | In the Reverb's picture, press beside the pre-delay line and beside the corner point; in the Multiband's, beside a crossover line; right-click a line and choose Type a Value | A line is taken only close to it, a point from a little farther; the field opens on the line or the point it sets | |
+| BS5 | Narrow the dock under a Saturator until its parts go onto pages | The curve narrows beside Drive and Colour first; the six shapes' names stay whole at every width | |
+| BS6 | Bounce in Place a track several minutes long, and press Cancel as the bar nears its end | The window closes at once, and no `Bounced` file is left in the project's Cache folder | |
+| BS7 | Select many points of a dense automation lane and type a value for them in the inspector | All take the value at once, as one undo step | |
+| BS8 | Make a loop follow a slower tempo, so that it plays from a render; delete that `phaziteClip_*.wav` from the project's Cache folder in Explorer, then change something in the song | The clip is rendered again and sounds | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

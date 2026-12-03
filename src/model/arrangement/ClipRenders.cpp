@@ -60,7 +60,7 @@ namespace
     // How many frames a render will have: its source's, stretched; one at least. On its job, which asks the disk.
     juce::int64 readRenderLength (const Recipe& recipe)
     {
-        const std::unique_ptr<juce::AudioFormatReader> reader (getAudioFormats().createReaderFor (recipe.source));
+        const auto reader = makeAudioReader (recipe.source);
         return std::max<juce::int64> (1, stretch::getStretchedLength (reader != nullptr ? reader->lengthInSamples : 0, recipe.settings));
     }
 

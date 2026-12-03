@@ -26,7 +26,9 @@ side before can't be read; what is left of it waits for the other keyed elements
 the tempo map's switch (the same step, 2026-11-22), and waits for the owner's decision of what a tempo change moved
 onto another's beat does. 249 and 250 were found by the review of Phazite's own reader of a song's text (2026-11-28): 249
 waits for the owner's choice of what the user is told, 250 for the owner's choice of the rule. 251 was seen once, in CI's full run before
-the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was.
+the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was. 259 was
+seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
+find it.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -404,6 +406,21 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   from the step before, or `finishBackgroundSave()` writing again where it found the song changed meanwhile. To fix,
   once a failure names its step: let the step wait for the writer to rest before it counts, or count the writes of
   the save's own path as the trees are counted.
+- **259. `FuzzTests` on Windows ended with a damaged heap, once** (2026-12-03, the whole `ctest` of `windows-debug`
+  on this PC, with the first pieces of the backlog's sweep applied: exit code 0xc0000374 after 133 s, four test files
+  running at once). The last case that had printed its time was "Fuzz: a device's preset loads into it within its
+  parameters' ranges, or not at all"; the program's output is cut off after it, so the case it ended in is that one's
+  successor, "Fuzz: a DAWproject is taken into a song that holds together, or refused", or one after it. Not seen
+  again: the file alone passed once, the DAWproject case 12 times and the audio files' headers' case 8 times in a row,
+  and the file as `ctest` runs it 5 times, beside three builds. Windows left no dump, as `ctest` turns its error
+  reports off. Read and found sound: who owns the stream in the one function that makes a sound file's reader
+  (`makeAudioReader()`), the threads of the clip renders' look at their folder and of the transients (the identities'
+  table is read and written on the message thread alone), and the engine's fixed lists (a full one drops). Not ruled
+  out: a race that needs the machine as loaded as the whole run makes it, in the sweep's pieces or older. How to find
+  it: CI's `linux-asan` and `linux-tsan` run the same file and name the place if it happens there; here, run the file
+  under `windows-asan`, or with the debug heap checked at every allocation (`_CrtSetDbgFlag` with
+  `_CRTDBG_CHECK_ALWAYS_DF` in `tests/TestMain.cpp` for one run), beside a build.
+
 ## The build
 
 - **214. The compiler of CI's Windows jobs (MSVC 19.52) gets some sums of beats wrong in optimized builds**

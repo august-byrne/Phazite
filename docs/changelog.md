@@ -8,6 +8,34 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The backlog's sweep (from 2026-12-02)
+
+The small rows of the [backlog](backlog.md) that belonged to no stage, built in pieces, each read by a reviewer.
+Before it every row was checked against the code: finished rows went, and the rest say what is left.
+
+- **The engine's and the sound files' edges** (2026-12-03): a MIDI keyboard that is unplugged ends only the notes and
+  the pedal it held, and a note another keyboard still holds plays on; a sound file whose header says a rate above
+  768 kHz, or none, is refused wherever a file is read, through the one function that makes a reader; a render lets go
+  of the Ogg Vorbis files it has played, as of WAV, AIFF and FLAC, now that a place read again is shown to give the
+  same samples; an export, a freeze or a bounce started while the audio device's callback hangs says "Playback is
+  busy. Try again in a moment." after five seconds, where it waited without end; an audio file's chunks are let go of
+  in an order the language guarantees; and the audio thread's last lists that could grow are fixed lists.
+- **Clip renders, a bounce's copy and many points at once** (2026-12-03): the list of a project's renders asks the
+  disk nothing on the message thread (it knows which renders are made from its jobs and from one look at the cache
+  folder in the background), and a file's hits are asked for the same way; a clip whose render failed is marked at
+  once when it is duplicated or pasted, and loses the mark at once when its settings change; Cancel on a bounce
+  answers while its frozen copy is made, which is copied a megabyte at a time; and a value typed for many selected
+  automation points is one edit of their curve (1,000 points of a curve of 10,000 read it once, where they read it
+  1,000 times). The nightly's benchmark of the 200-track song says what is true again: a song with automation is
+  read twice as it opens, once by the loader's check.
+- **The device editors** (2026-12-03): the Limiter's history is drawn from readings every half millisecond, as the
+  Compressor's, so a short dip shows; the Compressor's curve reads "-60.0 dB" at its bottom where that is what plays,
+  and "silence" only where the curve lies along the floor, and a typed -60 stays -60; a graph's handles are taken
+  alike (a dot within the shared grab distance, a line within half of it: the Reverb's and the Multiband's lines had
+  numbers of their own) and a typed value opens on the handle it sets; the Saturator's curve narrows with the dock as
+  far as its shapes' names stay whole; a device says its family in its own description, which colours its editor;
+  every tab is painted by one painter; and the Synth's Phase has its help in its description.
+
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 
 - **The layer audit's sections 7 and 8** ([layer-audit-checklist.md](layer-audit-checklist.md)): the devices and the
