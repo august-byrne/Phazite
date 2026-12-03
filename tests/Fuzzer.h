@@ -9,7 +9,8 @@
 // the golden tests' actual folder (GoldenFiles.h: getActualFolder()). The environment variables:
 //   PHAZITE_FUZZ_ROUNDS   rounds for each case, in place of its own (a nightly run: 20000)
 //   PHAZITE_FUZZ_ROUND    one round alone, to run again the one that failed
-// A case's rounds are its own count times nothing else, so that the default run stays well under a minute in Debug.
+// A case's rounds are its own count times nothing else, and its seeds small, so that the default run of the file stays at a
+// few minutes in Debug and under the sanitizers (ctest gives a file ten minutes): a round costs what its seed weighs.
 #pragma once
 
 #include "TestHelpers.h"

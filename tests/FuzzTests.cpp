@@ -1134,9 +1134,15 @@ TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refu
             const auto deep = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Project version=\"1.0\"><Arrangement>"
                               + juce::String::repeatedString ("<Lanes timeUnit=\"beats\">", depth)
                               + juce::String::repeatedString ("</Lanes>", depth) + "</Arrangement></Project>\n";
-            seeds.push_back (fuzz::toBlock (deep));
-            zipWith ("project.xml", seeds.back());
+            const auto block = fuzz::toBlock (deep);
+            zipWith ("project.xml", block);
             CAPTURE (depth);
+
+            // A seed of the rounds below at a thousand levels alone: three megabytes changed and zipped again for a round
+            // made this case most of the file's time, and say no more than the thousand do.
+            if (depth == 1000)
+                seeds.push_back (block);
+
             const auto read = phazite::readDawProject (fed);
             CHECK (read.project == nullptr);
             CHECK (read.error.isNotEmpty());
