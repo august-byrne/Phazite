@@ -1045,6 +1045,22 @@ namespace
         return item;
     }
 
+    // Whether a file is there under its name as it is spelled: on a system whose names ignore case, a file renamed in its
+    // case alone is there as the other spelling, which its folder's listing gives (the index holds files by their paths
+    // as spelled).
+    bool isThereAsSpelled (const juce::File& file)
+    {
+        if (! file.existsAsFile())
+            return false;
+
+        for (const auto& entry :
+             juce::RangedDirectoryIterator (file.getParentDirectory(), false, file.getFileName(), juce::File::findFiles))
+            if (entry.getFile().getFileName() == file.getFileName())
+                return true;
+
+        return false;
+    }
+
     //==============================================================================
     // The SHA-256 of a file's first 64 KiB: with its size, what a set knows it by.
     juce::String readStart (const juce::File& file)
@@ -3726,7 +3742,7 @@ void Library::notePresetSaved (const juce::File& file)
             if (beforeHeader != nullptr)
                 beforeHeader (made.change.file);
 
-            if (made.change.file.existsAsFile())
+            if (isThereAsSpelled (made.change.file))
             {
                 if (auto info = readPresetInfo (made.change.file))
                 {
@@ -4651,6 +4667,41 @@ std::vector<LibraryItem> Library::getCollection (const juce::String& name) const
         return {};
 
     return getItems (collection->members);
+}
+
+void Library::noteFileMoved (const juce::File& from, const juce::File& to)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    const auto key = from.getFullPathName();
+    const Member moved { to.getFullPathName(), to.existsAsFile() ? to.getSize() : -1, to.existsAsFile() ? readStart (to) : juce::String() };
+
+    const auto follow = [&key, &moved] (std::vector<Member>& members)
+    {
+        auto any = false;
+
+        for (auto& member : members)
+        {
+            if (member.key == key)
+            {
+                member = moved;
+                any = true;
+            }
+        }
+
+        return any;
+    };
+
+    if (follow (favorites))
+        writeFavorites();
+
+    auto collectionsMoved = false;
+
+    for (auto& collection : collections)
+        collectionsMoved = follow (collection.members) || collectionsMoved;
+
+    if (collectionsMoved)
+        writeCollections();
 }
 
 //==============================================================================

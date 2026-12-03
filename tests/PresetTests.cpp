@@ -5,6 +5,7 @@
 // project with its macros working. And a device's preset loaded into a device of its kind, as a plug-in window's Load
 // Preset does (step 2.12) and a device's Presets menu does.
 #include "EnginePlayback.h"
+#include "GoldenFiles.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
@@ -12,17 +13,23 @@
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
+#include "devices/delay/Delay.h"
 #include "devices/dynamics/Compressor.h"
+#include "devices/eq/Equalizer.h"
+#include "devices/sampler/Sampler.h"
+#include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/devices/internal/SamplerSound.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/DeviceType.h"
@@ -30,11 +37,16 @@
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/ModulationModel.h"
+#include "model/modulation/internal/Modulation.h"
+#include "model/plugins/internal/DeviceStore.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+
+#include <limits>
+#include <memory>
 
 namespace
 {
@@ -1102,4 +1114,506 @@ TEST_CASE ("A preset's choices are read by their names, in a device added from i
     REQUIRE (phazite::loadPresetInto (song.context, chorus, file));
     CHECK (song.valueOf ({ chorus, "division" }) == doctest::Approx (division.minimum + (float) *bar));
     CHECK (song.valueOf ({ chorus, "shape" }) == doctest::Approx (shape.minimum + (float) *sine));
+}
+
+TEST_CASE ("A preset saved again over itself takes the sounds it no longer names out of its folder, and only those")
+{
+    // Each removed as the tests remove a preset's files (deleted, and listed here), not to the system's bin.
+    juce::Array<juce::File> removed;
+    phazite::setPresetFileRemoval (
+        [&removed] (const juce::File& gone)
+        {
+            removed.add (gone);
+            return gone.deleteRecursively();
+        });
+    const juce::ScopeGuard asTheAppDoes { [] { phazite::setPresetFileRemoval (nullptr); } };
+
+    phazite::test::TemporaryFolder temp;
+    const auto file = temp.folder.getChildFile ("Presets/Kit" + juce::String (phazite::presetExtension));
+    const auto sounds = file.getSiblingFile ("Kit Sounds");
+    const auto boom = phazite::test::writeSound (temp.folder.getChildFile ("Sounds/Boom.wav"), 0.2);
+    const auto snare = phazite::test::writeSound (temp.folder.getChildFile ("Sounds/Snare.wav"), 0.2, 330.0);
+    const auto hat = phazite::test::writeSound (temp.folder.getChildFile ("Sounds/Hat.wav"), 0.1, 440.0);
+
+    Song song (temp.folder, "Song");
+    phazite::chooseInstrument (song.context, song.track (0), song.find ("phaziteDrums"));
+    const auto drums = phazite::getInstrument (song.context, song.track (0))->id;
+    auto handle = phazite::makeDeviceHandle (song.getSong(), drums);
+
+    // Two pads that share the boom, and a snare; and a file of the user's beside them, which no preset names.
+    REQUIRE (handle.setPadSound (0, boom));
+    REQUIRE (handle.setPadSound (1, boom));
+    REQUIRE (handle.setPadSound (2, snare));
+    phazite::test::waitForAudioWork(); // its sounds copied into the project in the background (known bug 123)
+    REQUIRE (phazite::saveDevicePreset (song.context, drums, file));
+    REQUIRE (sounds.getChildFile ("Boom.wav").existsAsFile());
+    REQUIRE (sounds.getChildFile ("Snare.wav").existsAsFile());
+    REQUIRE (sounds.getChildFile ("Notes.txt").replaceWithText ("mine"));
+    CHECK (removed.isEmpty());
+
+    // A save that fails, as a full disk does, takes nothing out: the snare swapped for the hat, the preset not written.
+    REQUIRE (handle.setPadSound (2, hat));
+    phazite::test::waitForAudioWork();
+
+    {
+        const phazite::WholeFileHook full ([] (const juce::File&) { return false; });
+        juce::StringArray problems;
+        phazite::setProblemReporter (song.context, [&problems] (const juce::String& title, const juce::String&) { problems.add (title); });
+        CHECK_FALSE (phazite::saveDevicePreset (song.context, drums, file));
+        phazite::setProblemReporter (song.context, nullptr);
+        CHECK (problems.size() == 1);
+    }
+
+    CHECK (removed.isEmpty());
+    CHECK (sounds.getChildFile ("Snare.wav").existsAsFile());
+    CHECK_FALSE (sounds.getChildFile ("Hat.wav").exists()); // the copy it made, taken back
+
+    // Saved again: the snare goes, the hat comes; the boom, which two pads still share after one lets go of it, stays, and so
+    // does the user's file.
+    REQUIRE (handle.setPadSound (0, hat));
+    phazite::test::waitForAudioWork();
+    REQUIRE (phazite::saveDevicePreset (song.context, drums, file));
+    CHECK (removed == juce::Array<juce::File> { sounds.getChildFile ("Snare.wav") });
+    CHECK_FALSE (sounds.getChildFile ("Snare.wav").exists());
+    CHECK (sounds.getChildFile ("Hat.wav").existsAsFile());
+    CHECK (sounds.getChildFile ("Boom.wav").existsAsFile());
+    CHECK (sounds.getChildFile ("Notes.txt").existsAsFile());
+
+    // What it names is what its folder holds of sounds, and it loads them all.
+    const auto read = phazite::readPreset (file);
+    CHECK (read[keys::device][keys::sounds][phazite::schema::getPadSoundFile (1)].toString()
+           == sounds.getChildFile ("Boom.wav").getFullPathName());
+    CHECK (read[keys::device][keys::sounds][phazite::schema::getPadSoundFile (2)].toString()
+           == sounds.getChildFile ("Hat.wav").getFullPathName());
+
+    // Saved as another preset, nothing of this one's folder goes.
+    removed.clear();
+    REQUIRE (phazite::saveDevicePreset (song.context, drums, file.getSiblingFile ("Other" + juce::String (phazite::presetExtension))));
+    CHECK (removed.isEmpty());
+}
+
+TEST_CASE ("A preset's plug-in that isn't installed stays in its place as a missing plug-in, with its settings, and the load "
+           "says so")
+{
+    // As a project's plug-in that isn't installed stays in the song: a track's preset, and a container's, saved where the
+    // plug-in was, loaded where it isn't.
+    phazite::test::TemporaryFolder temp;
+    const auto trackFile = temp.folder.getChildFile ("Shimmer Track" + juce::String (phazite::presetExtension));
+    const auto containerFile = temp.folder.getChildFile ("Shimmer Rack" + juce::String (phazite::presetExtension));
+    juce::PluginDescription shimmer;
+    shimmer.name = "Shimmer";
+    shimmer.manufacturerName = "Nobody Audio";
+    shimmer.pluginFormatName = "VST3";
+    shimmer.fileOrIdentifier = "Shimmer.vst3";
+    shimmer.uniqueId = 1234;
+
+    {
+        Song first (temp.folder, "First");
+        auto& s = first.getSong();
+        const auto track = first.track (0);
+        DeviceID plugin, container;
+
+        {
+            const phazite::UndoStep step (s, "Build");
+            phazite::test::addOwnDevice (s, track, phazite::devices::Compressor::typeID);
+            plugin = phazite::test::addPluginDevice (s, track, shimmer, juce::MemoryBlock ("settings", 8));
+            phazite::setPluginProgramInStep (s, plugin, 3);
+            phazite::setMix (s, plugin, 0.5f);
+
+            // The same plug-in in a container's chain on the other track.
+            container = phazite::addContainer (s, first.track (1));
+            phazite::DeviceType type;
+            type.name = shimmer.name;
+            type.description = shimmer;
+            const auto inside = phazite::insertIntoChain (s, phazite::getChains (s, container).front(), phazite::makeDevice (s, type));
+            REQUIRE (inside.isValid());
+            phazite::setPluginStateInStep (s, inside, juce::MemoryBlock ("inside", 6));
+        }
+
+        REQUIRE (phazite::saveTrackPreset (first.context, track, trackFile));
+        REQUIRE (phazite::saveDevicePreset (first.context, container, containerFile));
+    }
+
+    Song second (temp.folder, "Second");
+    auto& s = second.getSong();
+    juce::StringArray problems;
+    phazite::setProblemReporter (second.context, [&problems] (const juce::String& title, const juce::String& message)
+                                 { problems.add (title + ": " + message); });
+
+    // The track's: the compressor, then the plug-in as a missing one, with its settings, program and mix.
+    REQUIRE (phazite::loadPreset (second.context, trackFile, second.track (0)));
+    const auto track = phazite::getTrackIDs (s)[1];
+    const auto effects = phazite::getEffects (s, track);
+    REQUIRE (effects.size() == 2);
+    const auto plugin = effects[1];
+    REQUIRE (phazite::isPlugin (s, plugin));
+    CHECK (phazite::getDeviceName (s, plugin) == juce::String ("Shimmer"));
+    CHECK (phazite::getPluginState (s, plugin) == juce::MemoryBlock ("settings", 8));
+    CHECK (phazite::getPluginProgram (s, plugin) == 3);
+    CHECK (phazite::getMix (s, plugin) == doctest::Approx (0.5f));
+    REQUIRE (problems.size() == 1);
+    INFO (problems[0].toStdString());
+    CHECK (problems[0].contains ("Shimmer isn't installed on this computer"));
+
+    // Saved again from here, it is the preset it was.
+    const auto again = temp.folder.getChildFile ("Again" + juce::String (phazite::presetExtension));
+    REQUIRE (phazite::saveTrackPreset (second.context, track, again));
+    auto before = juce::JSON::parse (trackFile), after = juce::JSON::parse (again);
+    CHECK (juce::JSON::toString (before[keys::track][keys::effects]) == juce::JSON::toString (after[keys::track][keys::effects]));
+
+    // The container's: the plug-in in its chain.
+    problems.clear();
+    REQUIRE (phazite::loadPreset (second.context, containerFile, second.track (0)));
+    const auto rack = phazite::getEffects (s, second.track (0)).back();
+    REQUIRE (phazite::isContainer (s, rack));
+    const auto inside = phazite::getChainDevices (s, phazite::getChains (s, rack).front());
+    REQUIRE (inside.size() == 1);
+    CHECK (phazite::isPlugin (s, inside[0]));
+    CHECK (phazite::getPluginState (s, inside[0]) == juce::MemoryBlock ("inside", 6));
+    REQUIRE (problems.size() == 1);
+    CHECK (problems[0].contains ("Shimmer isn't installed on this computer"));
+    phazite::setProblemReporter (second.context, nullptr);
+}
+
+TEST_CASE ("A preset of the user's is renamed with its folder of sounds, and loads them; deleted, both go to the bin; Phazite's "
+           "own, a name taken and a name no file can have are refused")
+{
+    // Removed as the tests remove a preset's files (deleted, and listed here), not to the system's bin; or refused, as a bin
+    // may.
+    juce::Array<juce::File> removed;
+    auto refuse = false;
+    phazite::setPresetFileRemoval (
+        [&removed, &refuse] (const juce::File& gone)
+        {
+            if (refuse)
+                return false;
+
+            removed.add (gone);
+            return gone.deleteRecursively();
+        });
+    const juce::ScopeGuard asTheAppDoes { [] { phazite::setPresetFileRemoval (nullptr); } };
+
+    phazite::test::TemporaryFolder temp;
+    const auto own = temp.folder.getChildFile ("Presets");
+    const auto kit = own.getChildFile ("Drum Sampler/Kit" + juce::String (phazite::presetExtension));
+    const auto other = kit.getSiblingFile ("Other" + juce::String (phazite::presetExtension));
+
+    {
+        Song first (temp.folder, "First");
+        phazite::chooseInstrument (first.context, first.track (0), first.find ("phaziteDrums"));
+        const auto drums = phazite::getInstrument (first.context, first.track (0))->id;
+        REQUIRE (phazite::makeDeviceHandle (first.getSong(), drums)
+                     .setPadSound (0, phazite::test::writeSound (temp.folder.getChildFile ("Sounds/Boom.wav"), 0.2)));
+        phazite::test::waitForAudioWork(); // its sound copied into the project in the background (known bug 123)
+        REQUIRE (phazite::saveDevicePreset (first.context, drums, kit));
+        REQUIRE (phazite::saveDevicePreset (first.context, drums, other));
+    }
+
+    // Refused, each with its reason, changing nothing: one of Phazite's own (outside the user's folder), no name, a name no
+    // file can have, a name another preset has.
+    const auto shipped = temp.folder.getChildFile ("Factory/Drum Sampler/808 Kit" + juce::String (phazite::presetExtension));
+    REQUIRE (shipped.getParentDirectory().createDirectory());
+    REQUIRE (kit.copyFileTo (shipped));
+    CHECK (phazite::renameUserPreset (own, shipped, "Mine").failed());
+    CHECK (phazite::deleteUserPreset (own, shipped).failed());
+    CHECK (shipped.existsAsFile());
+    CHECK (phazite::renameUserPreset (own, kit, "  ").getErrorMessage() == juce::String ("A preset needs a name."));
+    CHECK (phazite::renameUserPreset (own, kit, "Big/Kit").getErrorMessage().contains ("can't be a file's name"));
+    CHECK (phazite::renameUserPreset (own, kit, "Other").getErrorMessage().contains ("There is a preset named \"Other\""));
+    CHECK (kit.existsAsFile());
+    CHECK (kit.getSiblingFile ("Kit Sounds/Boom.wav").existsAsFile());
+
+    // Renamed: the file and its folder of sounds take the name, and what it names follows.
+    REQUIRE (phazite::renameUserPreset (own, kit, " Big Kit ").wasOk());
+    const auto renamed = kit.getSiblingFile ("Big Kit" + juce::String (phazite::presetExtension));
+    CHECK_FALSE (kit.exists());
+    CHECK_FALSE (kit.getSiblingFile ("Kit Sounds").exists());
+    REQUIRE (renamed.existsAsFile());
+    CHECK (renamed.getSiblingFile ("Big Kit Sounds/Boom.wav").existsAsFile());
+    CHECK (juce::JSON::parse (renamed)[keys::device][keys::sounds][phazite::schema::getPadSoundFile (0)].toString()
+           == juce::String ("Big Kit Sounds/Boom.wav"));
+
+    // Another project takes it with its sound.
+    {
+        Song second (temp.folder, "Second");
+        REQUIRE (phazite::loadPreset (second.context, renamed, second.track (0)));
+        phazite::test::waitForAudioWork (second.context);
+        const auto drums = phazite::getInstrument (second.context, second.track (0));
+        REQUIRE (drums.has_value());
+        CHECK (getPadFile (second.getSong(), drums->id) == juce::String ("Audio/Boom.wav"));
+    }
+
+    // Its name changed in its case alone is a rename too.
+    REQUIRE (phazite::renameUserPreset (own, renamed, "big kit").wasOk());
+    const auto lower = renamed.getSiblingFile ("big kit" + juce::String (phazite::presetExtension));
+    juce::StringArray names;
+
+    for (const auto& each : lower.getParentDirectory().findChildFiles (juce::File::findFilesAndDirectories, false))
+        names.add (each.getFileName());
+
+    names.sort (false);
+    CHECK (names == juce::StringArray { "Other Sounds", "Other.phazitepreset", "big kit Sounds", "big kit.phazitepreset" });
+    CHECK (lower.getSiblingFile ("big kit Sounds/Boom.wav").existsAsFile());
+
+    // A bin that refuses keeps the preset and says so; one that takes it takes its folder of sounds with it.
+    refuse = true;
+    CHECK (phazite::deleteUserPreset (own, lower).getErrorMessage().contains ("couldn't move \"big kit\" to the recycle bin"));
+    CHECK (lower.existsAsFile());
+    refuse = false;
+    REQUIRE (phazite::deleteUserPreset (own, lower).wasOk());
+    CHECK (removed.size() == 2);
+    CHECK_FALSE (lower.exists());
+    CHECK_FALSE (lower.getSiblingFile ("big kit Sounds").exists());
+    CHECK (other.existsAsFile());
+    CHECK (other.getSiblingFile ("Other Sounds/Boom.wav").existsAsFile());
+}
+
+TEST_CASE ("A preset saved over itself keeps a sound its device names but couldn't take, and the save says so")
+{
+    // The reviewer's steps: a kit loaded into a project, the project's copy of its sound gone (moved without its audio),
+    // the kit saved over its preset. The sound wasn't taken, and the preset's folder holds its last copy: it stays.
+    juce::Array<juce::File> removed;
+    phazite::setPresetFileRemoval (
+        [&removed] (const juce::File& gone)
+        {
+            removed.add (gone);
+            return gone.deleteRecursively();
+        });
+    const juce::ScopeGuard asTheAppDoes { [] { phazite::setPresetFileRemoval (nullptr); } };
+
+    phazite::test::TemporaryFolder temp;
+    const auto file = writeKitPreset (temp.folder);
+    Song second (temp.folder, "Second");
+    juce::StringArray problems;
+    phazite::setProblemReporter (second.context, [&problems] (const juce::String& title, const juce::String& message)
+                                 { problems.add (title + ": " + message); });
+    REQUIRE (phazite::loadPreset (second.context, file, second.track (0)));
+    phazite::test::waitForAudioWork (second.context);
+    const auto drums = phazite::getInstrument (second.context, second.track (0));
+    REQUIRE (drums.has_value());
+    REQUIRE (getPadFile (second.getSong(), drums->id) == juce::String ("Audio/Boom.wav"));
+    REQUIRE (second.project->getAudioFolder().getChildFile ("Boom.wav").deleteFile());
+    CHECK (problems.isEmpty());
+
+    REQUIRE (phazite::saveDevicePreset (second.context, drums->id, file));
+    CHECK (removed.isEmpty());
+    CHECK (file.getSiblingFile ("Kit Sounds/Boom.wav").existsAsFile());
+    REQUIRE (problems.size() == 1);
+    INFO (problems[0].toStdString());
+    CHECK (problems[0].contains ("Boom.wav (not found)"));
+    phazite::setProblemReporter (second.context, nullptr);
+}
+
+TEST_CASE ("A preset renamed to a name whose folder of sounds is there is refused, though it holds no sounds")
+{
+    // A folder of sounds a deleted preset left behind (its bin refused it) would become this one's, which its next save
+    // over itself would sweep, and its Delete take with it.
+    phazite::test::TemporaryFolder temp;
+    const auto own = temp.folder.getChildFile ("Presets");
+    const auto plain = own.getChildFile ("EQ/Plain" + juce::String (phazite::presetExtension));
+    const juce::var preset (new juce::DynamicObject());
+    preset.getDynamicObject()->setProperty (keys::kind, keys::deviceKind);
+    REQUIRE (phazite::writePreset (preset, plain));
+    const auto left = phazite::test::writeSound (own.getChildFile ("EQ/New Sounds/Boom.wav"), 0.1);
+
+    const auto refused = phazite::renameUserPreset (own, plain, "New");
+    CHECK (refused.failed());
+    CHECK (refused.getErrorMessage().contains ("\"New Sounds\""));
+    CHECK (plain.existsAsFile());
+    CHECK_FALSE (plain.getSiblingFile ("New" + juce::String (phazite::presetExtension)).exists());
+    CHECK (left.existsAsFile());
+}
+
+TEST_CASE ("A preset's plug-in that isn't installed and is an instrument where none can go is said to be left out")
+{
+    // A container of effects whose chain holds an instrument plug-in that isn't installed (another program could write
+    // one): the container goes in without it, and the load says the plug-in was left out, not that it stays.
+    phazite::test::TemporaryFolder temp;
+    const auto file = temp.folder.getChildFile ("Odd Rack" + juce::String (phazite::presetExtension));
+    REQUIRE (file.replaceWithText (R"({ "kind": "container", "container": { "name": "Odd Rack", "chains": [ { "name": "Chain 1",
+        "devices": [ { "name": "Synthy", "instrument": true, "plugin": { "format": "VST3", "name": "Synthy",
+        "manufacturer": "Nobody Audio", "identifier": "Synthy.vst3", "uid": 99 }, "state": "", "program": 0, "mix": 1.0 },
+        { "name": "Echoey", "instrument": false, "plugin": { "format": "VST3", "name": "Echoey",
+        "manufacturer": "Nobody Audio", "identifier": "Echoey.vst3", "uid": 98 }, "state": "", "program": 0, "mix": 1.0 } ] } ],
+        "macros": [] } })"));
+
+    Song song (temp.folder, "Song");
+    juce::StringArray problems;
+    phazite::setProblemReporter (song.context, [&problems] (const juce::String& title, const juce::String& message)
+                                 { problems.add (title + ": " + message); });
+    REQUIRE (phazite::loadPreset (song.context, file, song.track (0)));
+    const auto rack = phazite::getEffects (song.getSong(), song.track (0)).back();
+    REQUIRE (phazite::isContainer (song.getSong(), rack));
+    const auto inside = phazite::getChainDevices (song.getSong(), phazite::getChains (song.getSong(), rack).front());
+    REQUIRE (inside.size() == 1);
+    CHECK (phazite::getDeviceName (song.getSong(), inside[0]) == juce::String ("Echoey"));
+    REQUIRE (problems.size() == 1);
+    INFO (problems[0].toStdString());
+    CHECK (problems[0].contains ("Echoey isn't installed on this computer: its device stays"));
+    CHECK (problems[0].contains ("Synthy isn't installed on this computer, and was left out"));
+    phazite::setProblemReporter (song.context, nullptr);
+}
+
+TEST_CASE ("A preset's plug-in found by its ID alone, renamed and moved since, is installed, and nothing is said of it")
+{
+    // As a song's plug-in's instance finds it: by its format's ID and its maker first.
+    phazite::test::TestPlugin testPlugin;
+    const auto installed = phazite::test::TestPlugin::getDescription();
+    REQUIRE (installed.uniqueId != 0);
+    phazite::test::TemporaryFolder temp;
+    const auto file = temp.folder.getChildFile ("Moved" + juce::String (phazite::presetExtension));
+    auto identity = std::make_unique<juce::DynamicObject>();
+    identity->setProperty (keys::format, installed.pluginFormatName);
+    identity->setProperty (keys::name, "Old Name");
+    identity->setProperty (keys::manufacturer, installed.manufacturerName);
+    identity->setProperty (keys::identifier, "Somewhere Else.vst3");
+    identity->setProperty (keys::uid, installed.uniqueId);
+    auto device = std::make_unique<juce::DynamicObject>();
+    device->setProperty (keys::name, "Old Name");
+    device->setProperty (keys::instrument, false);
+    device->setProperty (keys::plugin, juce::var (identity.release()));
+    device->setProperty (keys::state, "");
+    device->setProperty (keys::program, 0);
+    auto preset = std::make_unique<juce::DynamicObject>();
+    preset->setProperty (keys::kind, keys::deviceKind);
+    preset->setProperty (keys::device, juce::var (device.release()));
+    REQUIRE (phazite::writePreset (juce::var (preset.release()), file));
+
+    {
+        Song song (temp.folder, "Song");
+        juce::StringArray problems;
+        phazite::setProblemReporter (song.context, [&problems] (const juce::String& title, const juce::String& message)
+                                     { problems.add (title + ": " + message); });
+        REQUIRE (phazite::loadPreset (song.context, file, song.track (0)));
+        const auto added = phazite::getEffects (song.getSong(), song.track (0)).back();
+        CHECK (phazite::getDeviceName (song.getSong(), added) == installed.name);
+        CHECK (problems.isEmpty());
+        phazite::setProblemReporter (song.context, nullptr);
+    }
+}
+
+TEST_CASE ("A preset's numbers past every type's range load at the ends of their ranges, or name nothing")
+{
+    // A JSON number cast to an int past its range is undefined behaviour: a program, a chain's notes, and where a modulation
+    // points, each 1e300, -1e300 or 1e19, from a preset someone sent.
+    phazite::test::TemporaryFolder temp;
+    const auto file = temp.folder.getChildFile ("Huge" + juce::String (phazite::presetExtension));
+    REQUIRE (file.replaceWithText (phazite::test::getHugeNumbersPreset()));
+
+    Song song (temp.folder, "Song");
+    auto& s = song.getSong();
+    REQUIRE (phazite::loadPreset (song.context, file, song.track (0)));
+    const auto track = phazite::getTrackIDs (s)[1];
+    const auto effects = phazite::getEffects (s, track);
+    REQUIRE (effects.size() == 2);
+    CHECK (phazite::getPluginProgram (s, effects[0]) == std::numeric_limits<int>::max());
+    CHECK (phazite::getPluginProgram (s, effects[1]) == std::numeric_limits<int>::lowest());
+    const auto instrument = phazite::getInstrument (s, track);
+    REQUIRE (phazite::isContainer (s, instrument));
+    const auto chain = phazite::getChains (s, instrument).front();
+    CHECK (phazite::getChainKeys (s, chain).low == 127);
+    CHECK (phazite::getChainKeys (s, chain).high == 0);
+    CHECK (phazite::getChainVelocities (s, chain).low == 127);
+    CHECK (phazite::getChainVelocities (s, chain).high == 1);
+}
+
+TEST_SUITE ("golden")
+{
+    // A preset of each kind as Save Preset writes it, compared byte for byte with tests/golden/presets: one of Phazite's own
+    // devices with a sound file, a plug-in with its own settings, a container of effects and an instrument container with
+    // their chains, macros and what those modulate, and a track's with its devices, modulators and macros. What a preset holds
+    // is read from the song's values; a change in what it writes shows here line by line. A plug-in that isn't installed here,
+    // so that no helper is asked anything and the text is the same on every machine.
+    TEST_CASE ("Golden presets: a preset of each kind is written as it was")
+    {
+        namespace dev = phazite::devices;
+        phazite::test::TemporaryFolder temp;
+        Song song (temp.folder, "Presets");
+        auto& s = song.getSong();
+        const auto lead = song.track (0), other = song.track (1);
+        const auto vox = phazite::test::writeSound (temp.folder.getChildFile ("Sounds/Vox.wav"), 0.5, 330.0);
+        const auto toID = [] (std::string_view id) { return juce::String (id.data(), id.size()); };
+
+        juce::PluginDescription shimmer;
+        shimmer.name = "Shimmer";
+        shimmer.manufacturerName = "Nobody Audio";
+        shimmer.pluginFormatName = "VST3";
+        shimmer.fileOrIdentifier = "Shimmer.vst3";
+        shimmer.uniqueId = 1234;
+        DeviceID sampler, equalizer, plugin, container, instruments;
+
+        {
+            const phazite::UndoStep step (s, "Build");
+            sampler = phazite::test::setOwnInstrument (s, lead, dev::Sampler::typeID);
+            REQUIRE (phazite::setSampleFile (s, sampler, vox));
+            equalizer = phazite::test::addOwnDevice (s, lead, dev::Equalizer::typeID);
+            phazite::setValueSetByHand (s, { equalizer, toID (dev::Equalizer::info.parameters[2].id) }, 0.25f);
+            plugin = phazite::test::addPluginDevice (s, lead, shimmer, juce::MemoryBlock ("settings", 8));
+            phazite::setPluginProgramInStep (s, plugin, 3);
+            phazite::setMix (s, plugin, 0.5f);
+
+            // A container of effects in bands: two chains, named, one muted and one soloed, each with a volume, a pan and a
+            // crossover, and a device in each.
+            container = phazite::addContainer (s, lead);
+            const auto low = phazite::getChains (s, container).front();
+            const auto high = phazite::addChain (s, container);
+            phazite::setContainerSplit (s, container, phazite::ContainerSplit::bands);
+            phazite::setChainName (s, high, "Highs");
+            phazite::setChainVolume (s, low, -3.5f);
+            phazite::setChainPan (s, high, 0.25f);
+            phazite::setChainCrossover (s, low, 400.0f);
+            phazite::setChainMuted (s, low, true);
+            phazite::setChainSoloed (s, high, true);
+            const auto delay = phazite::test::addOwnDeviceToChain (s, low, dev::Delay::typeID);
+            const auto compressor = phazite::test::addOwnDeviceToChain (s, high, dev::Compressor::typeID);
+            phazite::setValueSetByHand (s, { compressor, toID (dev::Compressor::info.parameters[1].id) }, 0.5f);
+            phazite::setMix (s, container, 0.75f);
+            const auto macros = phazite::getContainerMacros (s, container);
+            phazite::renameMacro (s, macros[0], "Air");
+            phazite::setMacroValue (s, macros[0], 0.375f);
+            phazite::setModulation (s, macros[0], { delay, toID (dev::Delay::info.parameters[0].id) }, 0.5f);
+            phazite::setModulation (s, macros[1], { high, phazite::schema::chainVolumeParameter }, -0.25f);
+
+            // An instrument container on the other track: two chains of synths, each playing its own keys and velocities.
+            instruments = phazite::addInstrumentContainer (s, other);
+            const auto bass = phazite::getChains (s, instruments).front();
+            const auto top = phazite::addChain (s, instruments);
+            phazite::setChainKeys (s, bass, { 0, 59 });
+            phazite::setChainKeys (s, top, { 60, 127 });
+            phazite::setChainVelocities (s, top, { 20, 110 });
+            phazite::test::addOwnDeviceToChain (s, bass, dev::Synth::typeID);
+            phazite::test::addOwnDeviceToChain (s, top, dev::Synth::typeID);
+
+            // The lead track's modulators and macro.
+            const auto lfo = phazite::addModulator (s, lead, ModulatorType::lfo);
+            phazite::setModulation (s, lfo, { sampler, toID (dev::Sampler::info.parameters[0].id) }, 0.25f);
+            const auto steps = phazite::addModulator (s, lead, ModulatorType::steps);
+            phazite::setModulatorStep (s, steps, 1, 0.5f);
+            phazite::setModulatorStep (s, steps, 3, -0.25f);
+            phazite::setModulation (s, steps, { compressor, toID (dev::Compressor::info.parameters[1].id) }, 0.125f);
+            const auto swell = phazite::addMacro (s, lead, "Swell");
+            phazite::setMacroValue (s, swell, 0.4f);
+            phazite::setModulation (s, swell, { phazite::getFader (s, lead), phazite::getVolumeParameterID (s, lead) }, -0.5f);
+            phazite::setTrackColour (s, lead, juce::Colours::orange);
+        }
+
+        const auto folder = temp.folder.getChildFile ("Saved");
+        const auto check = [&folder] (const juce::String& name, bool saved)
+        {
+            REQUIRE (saved);
+            const auto file = folder.getChildFile (name + phazite::presetExtension);
+            phazite::test::checkGoldenText ("presets/" + file.getFileName(), file.loadFileAsString(),
+                                            [] (const juce::String& expected, const juce::String& actual)
+                                            { return phazite::test::compareLines (expected, actual, 20); });
+        };
+
+        const auto fileOf = [&folder] (const char* name) { return folder.getChildFile (juce::String (name) + phazite::presetExtension); };
+        check ("Vox Sampler", phazite::saveDevicePreset (song.context, sampler, fileOf ("Vox Sampler")));
+        check ("Shimmer", phazite::saveDevicePreset (song.context, plugin, fileOf ("Shimmer")));
+        check ("Bands", phazite::saveDevicePreset (song.context, container, fileOf ("Bands")));
+        check ("Split Keys", phazite::saveDevicePreset (song.context, instruments, fileOf ("Split Keys")));
+        check ("Lead Track", phazite::saveTrackPreset (song.context, lead, fileOf ("Lead Track")));
+        check ("Keys Track", phazite::saveTrackPreset (song.context, other, fileOf ("Keys Track")));
+        CHECK (folder.getChildFile ("Vox Sampler Sounds").getChildFile ("Vox.wav").existsAsFile());
+    }
 }

@@ -1,0 +1,410 @@
+{
+  "kind": "track",
+  "track": {
+    "name": "Track 1",
+    "colour": "ffffa500",
+    "volume": 0.0,
+    "pan": 0.0,
+    "instrument": {
+      "name": "Sampler",
+      "instrument": true,
+      "type": "phaziteSampler",
+      "parameters": {
+        "mode": "Classic",
+        "root": 64.0,
+        "transpose": 0.0,
+        "fine": 0.0,
+        "start": 0.0,
+        "startRandom": 0.0,
+        "end": 1.0,
+        "reverse": 0,
+        "loopOn": 0,
+        "loopStart": 0.6666667,
+        "loopEnd": 1.0,
+        "loopCrossfade": 0.1,
+        "playback": "Trigger",
+        "fadeIn": 0.0,
+        "fadeOut": 10.0,
+        "sliceBy": "Transients",
+        "sensitivity": 0.5,
+        "sliceDivision": "1/16",
+        "sliceCount": 8.0,
+        "playThrough": 0,
+        "choke": 1,
+        "attack": 1.0,
+        "decay": 300.0,
+        "sustain": 1.0,
+        "release": 50.0,
+        "attackCurve": -0.14663371,
+        "decayCurve": -0.46151206,
+        "releaseCurve": -0.46151206,
+        "keyTime": 0.0,
+        "filterOn": 0,
+        "filterType": "Low Pass",
+        "cutoff": 3000.0,
+        "resonance": 0.15,
+        "filterSlope": "12 dB",
+        "keyTracking": 0.5,
+        "filterVelocity": 0.0,
+        "filterEnvelope": 24.0,
+        "filterEnvelopeOn": 0,
+        "filterAttack": 1.0,
+        "filterDecay": 400.0,
+        "filterSustain": 0.2,
+        "filterRelease": 300.0,
+        "filterAttackCurve": -0.14663371,
+        "filterDecayCurve": -0.46151206,
+        "filterReleaseCurve": -0.46151206,
+        "lfoOn": 0,
+        "lfoShape": "Sine",
+        "lfoTarget": "Pitch",
+        "lfoRate": 5.0,
+        "lfoDepth": 0.25,
+        "voiceMode": "Poly",
+        "glide": 0.0,
+        "bendRange": 2.0,
+        "velocity": 0.6,
+        "level": -6.0
+      },
+      "sounds": {
+        "sampleFile": "Lead Track Sounds/Vox.wav"
+      }
+    },
+    "effects": [
+      {
+        "name": "EQ",
+        "instrument": false,
+        "type": "phaziteEq",
+        "parameters": {
+          "band1On": 0,
+          "band1Type": "Low Cut",
+          "band1Frequency": 20.0,
+          "band1Gain": 0.0,
+          "band1Q": 0.71,
+          "band1Slope": "24 dB/oct",
+          "band1Placement": "Stereo",
+          "band1Dynamic": 0.0,
+          "band1Threshold": -24.0,
+          "band2On": 1,
+          "band2Type": "Low Shelf",
+          "band2Frequency": 100.0,
+          "band2Gain": 0.0,
+          "band2Q": 0.71,
+          "band2Slope": "24 dB/oct",
+          "band2Placement": "Stereo",
+          "band2Dynamic": 0.0,
+          "band2Threshold": -24.0,
+          "band3On": 1,
+          "band3Type": "Bell",
+          "band3Frequency": 250.0,
+          "band3Gain": 0.0,
+          "band3Q": 1.0,
+          "band3Slope": "24 dB/oct",
+          "band3Placement": "Stereo",
+          "band3Dynamic": 0.0,
+          "band3Threshold": -24.0,
+          "band4On": 1,
+          "band4Type": "Bell",
+          "band4Frequency": 800.0,
+          "band4Gain": 0.0,
+          "band4Q": 1.0,
+          "band4Slope": "24 dB/oct",
+          "band4Placement": "Stereo",
+          "band4Dynamic": 0.0,
+          "band4Threshold": -24.0,
+          "band5On": 1,
+          "band5Type": "Bell",
+          "band5Frequency": 2500.0,
+          "band5Gain": 0.0,
+          "band5Q": 1.0,
+          "band5Slope": "24 dB/oct",
+          "band5Placement": "Stereo",
+          "band5Dynamic": 0.0,
+          "band5Threshold": -24.0,
+          "band6On": 1,
+          "band6Type": "Bell",
+          "band6Frequency": 6000.0,
+          "band6Gain": 0.0,
+          "band6Q": 1.0,
+          "band6Slope": "24 dB/oct",
+          "band6Placement": "Stereo",
+          "band6Dynamic": 0.0,
+          "band6Threshold": -24.0,
+          "band7On": 1,
+          "band7Type": "High Shelf",
+          "band7Frequency": 10000.0,
+          "band7Gain": 0.0,
+          "band7Q": 0.71,
+          "band7Slope": "24 dB/oct",
+          "band7Placement": "Stereo",
+          "band7Dynamic": 0.0,
+          "band7Threshold": -24.0,
+          "band8On": 0,
+          "band8Type": "High Cut",
+          "band8Frequency": 18000.0,
+          "band8Gain": 0.0,
+          "band8Q": 0.71,
+          "band8Slope": "24 dB/oct",
+          "band8Placement": "Stereo",
+          "band8Dynamic": 0.0,
+          "band8Threshold": -24.0,
+          "output": 0.0,
+          "phase": "Minimum",
+          "mix": 1.0
+        }
+      },
+      {
+        "name": "Shimmer",
+        "instrument": false,
+        "plugin": {
+          "format": "VST3",
+          "name": "Shimmer",
+          "manufacturer": "Nobody Audio",
+          "identifier": "Shimmer.vst3",
+          "uid": 1234
+        },
+        "state": "c2V0dGluZ3M=",
+        "program": 3,
+        "mix": 0.5
+      },
+      {
+        "container": {
+          "name": "Container",
+          "mix": 0.75,
+          "split": "bands",
+          "chains": [
+            {
+              "name": "Chain 1",
+              "volume": -3.5,
+              "pan": 0.0,
+              "mute": true,
+              "crossover": 400.0,
+              "devices": [
+                {
+                  "name": "Delay",
+                  "instrument": false,
+                  "type": "phaziteDelay",
+                  "parameters": {
+                    "sync": 1,
+                    "note": "1/8D",
+                    "time": 375.0,
+                    "link": 1,
+                    "noteRight": "1/8D",
+                    "timeRight": 375.0,
+                    "feedback": 0.35,
+                    "pingPong": 0,
+                    "character": "Tape",
+                    "modRate": 0.5,
+                    "modDepth": 0.0,
+                    "duck": 0.0,
+                    "freeze": 0,
+                    "transition": "Repitch",
+                    "lowCut": 100.0,
+                    "highCut": 8000.0,
+                    "mix": 0.25
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Highs",
+              "volume": 0.0,
+              "pan": 0.25,
+              "solo": true,
+              "crossover": 250.0,
+              "devices": [
+                {
+                  "name": "Compressor",
+                  "instrument": false,
+                  "type": "phaziteCompressor",
+                  "parameters": {
+                    "mode": "Compress",
+                    "character": "VCA",
+                    "inputGain": 0.0,
+                    "lookahead": 0.0,
+                    "threshold": -24.0,
+                    "depth": 12.0,
+                    "attack": 10.0,
+                    "hold": 0.0,
+                    "levelHold": 0.0,
+                    "release": 120.0,
+                    "releaseCurve": 0.0,
+                    "makeup": 0.0,
+                    "autoMakeup": 0,
+                    "drive": 0.0,
+                    "punch": 0.0,
+                    "sustain": 0.0,
+                    "speed": 10.0,
+                    "keyLowCut": 20.0,
+                    "keyHighCut": 20000.0,
+                    "points": 3.0,
+                    "point1X": 0.0,
+                    "point1Y": 0.0,
+                    "point1Tension": 0.0,
+                    "point1Type": "Single Curve",
+                    "point2X": 0.5829997,
+                    "point2Y": 0.5829997,
+                    "point2Tension": 0.0,
+                    "point2Type": "Single Curve",
+                    "point3X": 1.0,
+                    "point3Y": 0.6872498,
+                    "point3Tension": 0.0,
+                    "point3Type": "Single Curve",
+                    "point4X": 1.0,
+                    "point4Y": 0.6872498,
+                    "point4Tension": 0.0,
+                    "point4Type": "Single Curve",
+                    "point5X": 1.0,
+                    "point5Y": 0.6872498,
+                    "point5Tension": 0.0,
+                    "point5Type": "Single Curve",
+                    "point6X": 1.0,
+                    "point6Y": 0.6872498,
+                    "point6Tension": 0.0,
+                    "point6Type": "Single Curve",
+                    "point7X": 1.0,
+                    "point7Y": 0.6872498,
+                    "point7Tension": 0.0,
+                    "point7Type": "Single Curve",
+                    "point8X": 1.0,
+                    "point8Y": 0.6872498,
+                    "point8Tension": 0.0,
+                    "point8Type": "Single Curve",
+                    "mix": 1.0
+                  }
+                }
+              ]
+            }
+          ],
+          "macros": [
+            {
+              "name": "Air",
+              "value": 0.375,
+              "modulates": [
+                {
+                  "chain": 0,
+                  "device": 0,
+                  "parameter": "sync",
+                  "amount": 0.5
+                }
+              ]
+            },
+            {
+              "name": "Macro 2",
+              "value": 0.0,
+              "modulates": [
+                {
+                  "chain": 1,
+                  "parameter": "volume",
+                  "amount": -0.25
+                }
+              ]
+            },
+            {
+              "name": "Macro 3",
+              "value": 0.0,
+              "modulates": []
+            },
+            {
+              "name": "Macro 4",
+              "value": 0.0,
+              "modulates": []
+            },
+            {
+              "name": "Macro 5",
+              "value": 0.0,
+              "modulates": []
+            },
+            {
+              "name": "Macro 6",
+              "value": 0.0,
+              "modulates": []
+            },
+            {
+              "name": "Macro 7",
+              "value": 0.0,
+              "modulates": []
+            },
+            {
+              "name": "Macro 8",
+              "value": 0.0,
+              "modulates": []
+            }
+          ]
+        }
+      }
+    ],
+    "modulators": [
+      {
+        "type": "lfo",
+        "parameters": {
+          "wave": "Sine",
+          "syncType": "Free",
+          "rate": 1.0,
+          "rateType": "1 Bar",
+          "depth": 1.0,
+          "bipolar": "Bipolar",
+          "phase": 0.0,
+          "offset": 0.0
+        },
+        "modulates": [
+          {
+            "instrument": true,
+            "parameter": "mode",
+            "amount": 0.25
+          }
+        ]
+      },
+      {
+        "type": "steps",
+        "parameters": {
+          "syncType": "Free",
+          "numSteps": 16.0,
+          "rate": 1.0,
+          "rateType": "1 Bar",
+          "depth": 1.0
+        },
+        "steps": [
+          -1.0,
+          0.5,
+          -0.733299970626831,
+          -0.25,
+          -0.466699987649918,
+          -0.333299994468689,
+          -0.200000002980232,
+          -0.066699996590614,
+          0.066699996590614,
+          0.200000002980232,
+          0.333299994468689,
+          0.466699987649918,
+          0.600000023841858,
+          0.733299970626831,
+          0.866699993610382,
+          1.0
+        ],
+        "modulates": [
+          {
+            "chain": 1,
+            "inside": 0,
+            "effect": 2,
+            "parameter": "character",
+            "amount": 0.125
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "name": "Swell",
+        "value": 0.400000005960464,
+        "modulates": [
+          {
+            "mixer": true,
+            "parameter": "volume",
+            "amount": -0.5
+          }
+        ]
+      }
+    ]
+  }
+}

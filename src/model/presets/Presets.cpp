@@ -33,6 +33,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -73,12 +74,10 @@ namespace
     }
 
     //==============================================================================
-    // The description of one of Phazite's own devices an element names (a whole copy's, or one a preset made), or nullptr (a
-    // plug-in, a container); read through the devices' conversion (DevicesValue.h). One the song holds is by its ID (Mixer.h:
-    // getOwnDeviceInfo()).
-    const devices::DeviceInfo* findOwnInfo (const juce::ValueTree& device)
+    // The description of one of Phazite's own devices a value is, or nullptr (a plug-in, a container, a chain).
+    const devices::DeviceInfo* findOwnInfo (const DeviceValue& device)
     {
-        return readDeviceForm (device) == DeviceValue::Form::own ? findOwnDevice (readDeviceType (device).toStdString()) : nullptr;
+        return device.form == DeviceValue::Form::own ? findOwnDevice (std::string_view (device.type.toRawUTF8())) : nullptr;
     }
 
     // A value as a preset holds it: a choice by its name, as the song keeps it (model/devices/internal/Parameters.h:
@@ -96,11 +95,13 @@ namespace
         return error == std::errc() ? juce::String (text.data(), (size_t) (end - text.data())).getDoubleValue() : (double) value;
     }
 
-    // The plug-in a preset names (Schema.h: preset::plugin), which the plug-in host finds among those scanning found: by its
-    // identifier, else by its name, maker and format.
+    // The plug-in a preset names (Schema.h: preset::plugin), which the plug-in host finds among those scanning found as a
+    // song's plug-in's instance finds it (findKnownPlugin()): by its format's ID with its maker, else by its identifier, else
+    // by its name, maker and format.
     juce::PluginDescription readIdentity (const juce::var& identity)
     {
         juce::PluginDescription wanted;
+        wanted.uniqueId = toWhole<int> (identity[keys::uid]);
         wanted.fileOrIdentifier = identity[keys::identifier].toString();
         wanted.name = identity[keys::name].toString();
         wanted.manufacturerName = identity[keys::manufacturer].toString();
@@ -126,21 +127,20 @@ namespace
     }
 
     //==============================================================================
-    // A device as a preset holds it, read from its whole copy (Mixer.h: copyWholeDevice()), never the song's own element: its
-    // values set by hand, not what automation or modulation played; its sound files by their full paths; nothing that ties
-    // it to its project (its automation, what modulates it, its sidechain, whether it is on). Void for an element that is
-    // neither one of Phazite's own devices nor a plug-in.
-    juce::var describeDevice (const Song& song, const juce::ValueTree& device)
+    // A device as a preset holds it, read from its value in the song's devices (DevicesValue.h) and what the store keeps of it
+    // (DeviceStore.h): its values set by hand, not what automation or modulation played; its sound files by their full paths;
+    // nothing that ties it to its project (its automation, what modulates it, its sidechain, whether it is on). Void for a
+    // value that is neither one of Phazite's own devices nor a plug-in.
+    juce::var describeDevice (const Song& song, const DeviceValue& device)
     {
-        const auto id = readDeviceElementID (device);
         const auto* own = findOwnInfo (device);
 
-        if (own == nullptr && readDeviceForm (device) != DeviceValue::Form::plugin)
+        if (own == nullptr && ! device.isPlugin())
             return {};
 
         auto preset = makeObject();
-        set (preset, keys::name, getDeviceName (song, id));
-        set (preset, keys::instrument, readIsInstrument (device));
+        set (preset, keys::name, getDeviceName (song, device.id));
+        set (preset, keys::instrument, device.isInstrument());
 
         if (own != nullptr)
         {
@@ -149,21 +149,19 @@ namespace
             // Every parameter, so that the preset sets the whole device wherever it loads.
             const auto parameters = makeObject();
 
-            for (const auto& parameter : own->parameters)
-                set (parameters, juce::Identifier (toString (parameter.id)),
-                     toPresetValue (parameter, readDeviceParameterValue (device, parameter)));
+            for (size_t i = 0; i < own->parameters.size(); ++i)
+                set (parameters, juce::Identifier (toString (own->parameters[i].id)),
+                     toPresetValue (own->parameters[i], device.getParameterValue ((int) i)));
 
             set (preset, keys::parameters, parameters);
 
-            // Its sounds, its files by their full paths.
-            auto copy = device.createCopy();
-            writeDeviceFilePaths (song, copy);
-            const auto sounds = copy.getChildWithName (schema::SOUNDS);
+            // Its sounds, in its type's order, its files by their full paths.
+            const auto& properties = getSoundProperties (*own);
             const auto saved = makeObject();
 
-            for (const auto& property : getSoundProperties (*own))
-                if (sounds.hasProperty (property))
-                    set (saved, property, sounds[property].toString());
+            for (size_t i = 0; i < properties.size(); ++i)
+                if (const auto* sound = device.sounds.find ((std::uint16_t) i))
+                    set (saved, properties[i], getPresetSoundPath (song, properties[i], *sound));
 
             if (! saved.getDynamicObject()->getProperties().isEmpty())
                 set (preset, keys::sounds, saved);
@@ -171,9 +169,9 @@ namespace
             return preset;
         }
 
-        // A plug-in: which one it is, and what it keeps of its own (its state and its program, stored into its element as
-        // the caller stored the song's devices), and its mix.
-        const auto description = toDescription (readPluginIdentity (device));
+        // A plug-in: which one it is, and what it keeps of its own (its state and its program, which the caller stored into
+        // the song's store first), and its mix.
+        const auto description = toDescription (device.plugin);
         const auto identity = makeObject();
         set (identity, keys::format, description.pluginFormatName);
         set (identity, keys::name, description.name);
@@ -181,9 +179,10 @@ namespace
         set (identity, keys::identifier, description.fileOrIdentifier);
         set (identity, keys::uid, description.uniqueId);
         set (preset, keys::plugin, identity);
-        set (preset, keys::state, device[schema::pluginState].toString());
-        set (preset, keys::program, (int) device[schema::pluginProgram]);
-        set (preset, keys::mix, getMix (song, id));
+        const auto state = getPluginState (song, device.id);
+        set (preset, keys::state, state.getSize() > 0 ? writeBytes (state) : juce::String());
+        set (preset, keys::program, getPluginProgram (song, device.id).value_or (0));
+        set (preset, keys::mix, getMix (song, device.id));
         return preset;
     }
 
@@ -220,51 +219,52 @@ namespace
         return preset;
     }
 
-    // A whole copy's chains (a container's CHAINs, read through the devices' conversion: DevicesValue.h), in their order; and
-    // a chain's devices and containers (a container in a chain, which no edit makes and the loader takes away, among them).
-    std::vector<juce::ValueTree> getChainsOf (const juce::ValueTree& container)
+    // A container's chains in their order, and a chain's devices (and a container in a chain, which no edit makes and the
+    // loader takes away), each from the song's devices' lists (DevicesValue.h: SongDevices), as values; none for none.
+    std::vector<const DeviceValue*> getListed (const SongDevices& devices,
+                                               const immer::map<std::uint64_t, immer::flex_vector<DeviceID>>& lists, DeviceID owner)
     {
-        std::vector<juce::ValueTree> chains;
+        std::vector<const DeviceValue*> listed;
 
-        for (const auto& child : container)
-            if (readDeviceForm (child) == DeviceValue::Form::chain)
-                chains.push_back (child);
+        if (const auto* list = lists.find (owner.getRaw()))
+            for (const auto id : *list)
+                if (const auto* value = devices.find (id))
+                    listed.push_back (value);
 
-        return chains;
+        return listed;
     }
 
-    std::vector<juce::ValueTree> getDevicesOf (const juce::ValueTree& chain)
+    std::vector<const DeviceValue*> getChainsOf (const SongDevices& devices, DeviceID container)
     {
-        std::vector<juce::ValueTree> devices;
+        return getListed (devices, devices.chains, container);
+    }
 
-        for (const auto& child : chain)
-            if (const auto form = readDeviceForm (child); form.has_value() && *form != DeviceValue::Form::chain)
-                devices.push_back (child);
-
-        return devices;
+    std::vector<const DeviceValue*> getDevicesOf (const SongDevices& devices, DeviceID chain)
+    {
+        return getListed (devices, devices.chainDevices, chain);
     }
 
     // Where a parameter is among a container's chains, as a preset names it, written into the target: "chain", its chain's
     // index, with its device's index among the chain's (under deviceKey), or none for the chain's own volume, pan or
-    // crossover. False for one that is in none of them. Of the container's whole copy (Mixer.h: copyWholeDevice()).
-    bool locateInChains (const juce::ValueTree& container, const juce::var& target, const ParameterRef& parameter,
+    // crossover. False for one that is in none of them.
+    bool locateInChains (const SongDevices& devices, DeviceID container, const juce::var& target, const ParameterRef& parameter,
                          const juce::Identifier& deviceKey)
     {
-        const auto chains = getChainsOf (container);
+        const auto chains = getChainsOf (devices, container);
 
         for (size_t c = 0; c < chains.size(); ++c)
         {
-            if (readDeviceElementID (chains[c]) == parameter.device)
+            if (chains[c]->id == parameter.device)
             {
                 set (target, keys::chain, (int) c);
                 return true;
             }
 
-            const auto devices = getDevicesOf (chains[c]);
+            const auto inChain = getDevicesOf (devices, chains[c]->id);
 
-            for (size_t d = 0; d < devices.size(); ++d)
+            for (size_t d = 0; d < inChain.size(); ++d)
             {
-                if (readDeviceElementID (devices[d]) == parameter.device)
+                if (inChain[d]->id == parameter.device)
                 {
                     set (target, keys::chain, (int) c);
                     set (target, deviceKey, (int) d);
@@ -276,56 +276,78 @@ namespace
         return false;
     }
 
-    // A container: its chains, each with its devices, its volume and pan, its mute and solo, its crossover and the notes it
-    // plays; its kind, split and mix; and its macros with what they modulate in it. Read from its whole copy (Mixer.h:
-    // copyWholeDevice()), never the song's own element.
-    juce::var describeContainer (const Song& song, const juce::ValueTree& container)
+    // The word a preset names a container's split by (Schema.h: containerSplit's words), none for layers.
+    juce::String getSplitName (ContainerSplit split)
     {
-        const auto id = readDeviceElementID (container);
-        auto preset = makeObject();
-        set (preset, keys::name, container[schema::containerName].toString());
+        switch (split)
+        {
+            case ContainerSplit::bands:
+                return schema::splitBands;
+            case ContainerSplit::midSide:
+                return schema::splitMidSide;
+            case ContainerSplit::leftRight:
+                return schema::splitLeftRight;
+            case ContainerSplit::layers:
+                break;
+        }
 
-        if ((bool) container[schema::containerInstrument])
+        return {};
+    }
+
+    // A container: its chains, each with its devices, its volume and pan, its mute and solo, its crossover and the notes it
+    // plays; its kind, split and mix; and its macros with what they modulate in it. Read from the song's devices' values and
+    // what the store keeps of its chains (DeviceStore.h).
+    juce::var describeContainer (const Song& song, const SongDevices& devices, const DeviceValue& container)
+    {
+        const auto id = container.id;
+        auto preset = makeObject();
+        set (preset, keys::name, container.name);
+
+        if (container.instrument)
             set (preset, keys::instrument, true);
         else
             set (preset, keys::mix, getMix (song, id));
 
-        if (const auto split = container[schema::containerSplit].toString(); split.isNotEmpty())
+        if (const auto split = getSplitName (container.split); split.isNotEmpty())
             set (preset, keys::split, split);
 
         juce::Array<juce::var> chainPresets, macroPresets;
 
-        for (const auto& chain : getChainsOf (container))
+        for (const auto* chain : getChainsOf (devices, id))
         {
             auto saved = makeObject();
-            set (saved, keys::name, chain[schema::chainName].toString());
-            set (saved, keys::volume, (float) chain.getProperty (schema::channelVolume, 0.0f));
-            set (saved, keys::pan, (float) chain.getProperty (schema::channelPan, 0.0f));
+            set (saved, keys::name, chain->name);
+            set (saved, keys::volume, chain->volume);
+            set (saved, keys::pan, chain->pan);
 
-            for (const auto& [property, key] :
-                 { std::pair { &schema::chainMute, &keys::mute }, std::pair { &schema::chainSolo, &keys::solo } })
-                if ((bool) chain[*property])
-                    set (saved, *key, true);
+            if (isChainMuted (song, chain->id))
+                set (saved, keys::mute, true);
 
-            for (const auto& [property, key] : { std::pair { &schema::chainCrossover.getName(), &keys::crossover },
-                                                 std::pair { &schema::chainLowKey.getName(), &keys::lowKey },
-                                                 std::pair { &schema::chainHighKey.getName(), &keys::highKey },
-                                                 std::pair { &schema::chainLowVelocity.getName(), &keys::lowVelocity },
-                                                 std::pair { &schema::chainHighVelocity.getName(), &keys::highVelocity } })
-                if (chain.hasProperty (*property))
-                    set (saved, *key, chain[*property]);
+            if (isChainSoloed (song, chain->id))
+                set (saved, keys::solo, true);
+
+            // Each where the song holds it otherwise than its default, as its file would.
+            if (chain->crossover.has_value())
+                set (saved, keys::crossover, *chain->crossover);
+
+            for (const auto& [number, none, key] : { std::tuple { chain->keys.low, allKeys.low, &keys::lowKey },
+                                                     std::tuple { chain->keys.high, allKeys.high, &keys::highKey },
+                                                     std::tuple { chain->velocities.low, allVelocities.low, &keys::lowVelocity },
+                                                     std::tuple { chain->velocities.high, allVelocities.high, &keys::highVelocity } })
+                if (number != none)
+                    set (saved, *key, number);
 
             juce::Array<juce::var> devicePresets;
 
-            for (const auto& device : getDevicesOf (chain))
-                devicePresets.add (describeDevice (song, device));
+            for (const auto* device : getDevicesOf (devices, chain->id))
+                devicePresets.add (describeDevice (song, *device));
 
             set (saved, keys::devices, devicePresets);
             chainPresets.add (saved);
         }
 
-        const auto inContainer = [&container] (const juce::var& target, const ParameterRef& parameter)
-        { return locateInChains (container, target, parameter, keys::device); };
+        const auto inContainer = [&devices, id] (const juce::var& target, const ParameterRef& parameter)
+        { return locateInChains (devices, id, target, parameter, keys::device); };
 
         for (const auto& macro : getOwnedModulators (song, { .container = id }))
             if (macro.isMacro())
@@ -362,14 +384,23 @@ namespace
     }
 
     // A plug-in made from a preset: which plug-in it is, as scanning found it, what it keeps of its own (its state and its
-    // program, which its instance opens with, the store's entries of it) and an effect's mix; none for one the plug-in host
-    // doesn't know.
+    // program, which its instance opens with, the store's entries of it) and an effect's mix. One the plug-in host doesn't
+    // know (not installed here) is made as the preset names it, as a project keeps one: it stays in its place with its
+    // settings, playing nothing until scanning finds it, and a preset saved from it again holds it whole. None for a preset
+    // that names no plug-in.
     MadeDevices makePluginFromPreset (Song& song, const PluginHost& host, const juce::var& saved)
     {
-        const auto description = findKnownPlugin (host, readIdentity (saved[keys::plugin]));
+        const auto& identity = saved[keys::plugin];
+        auto description = findKnownPlugin (host, readIdentity (identity));
 
         if (! description.has_value())
-            return {};
+        {
+            description = readIdentity (identity);
+            description->isInstrument = (bool) saved[keys::instrument];
+
+            if (description->name.isEmpty() && description->fileOrIdentifier.isEmpty())
+                return {};
+        }
 
         DeviceType type;
         type.name = description->name;
@@ -385,7 +416,7 @@ namespace
                     made.store.states.set (id, PluginBytes { .bytes = std::make_shared<const juce::MemoryBlock> (std::move (*bytes)) });
 
         if (saved.hasProperty (keys::program))
-            made.store.programs = made.store.programs.set (id, (int) saved[keys::program]);
+            made.store.programs = made.store.programs.set (id, toWhole<int> (saved[keys::program]));
 
         if (const auto mix = juce::jlimit (0.0f, 1.0f, toFloat (saved.getProperty (keys::mix, 1.0f), 1.0f));
             ! plugin.isInstrument() && mix < 1.0f)
@@ -437,20 +468,21 @@ namespace
 
     // A container made from a preset (Schema.h: CONTAINER), with its chains and the devices they hold (Mixer.h: MadeDevices),
     // and the IDs of its chains and of their devices by their places in the preset (none for a device that couldn't be made,
-    // so that the others keep their places: a plug-in that isn't installed, or an instrument where none can go: in a container
-    // of effects, or after a chain's first device), what modulates them is found by.
+    // so that the others keep their places: one that names nothing it knows, or an instrument where none can go: in a
+    // container of effects, or after a chain's first device), what modulates them is found by.
     struct MadeContainer
     {
         MadeDevices made {};
         std::vector<DeviceID> chains {};
         std::vector<std::vector<DeviceID>> devices {}; // each chain's
+        juce::StringArray leftOut {};                  // the plug-ins it couldn't put where the preset has them, by name
     };
 
     // What a target names among a made container's chains (locateInChains()): a chain's own parameter, or one of its devices'
     // by its index under deviceKey; invalid for nothing there.
     ParameterRef findInChains (const MadeContainer& made, const juce::var& target, const juce::Identifier& deviceKey)
     {
-        const auto chain = (int) target.getProperty (keys::chain, -1);
+        const auto chain = toWhole<int> (target.getProperty (keys::chain, -1));
         const auto id = target[keys::parameter].toString();
 
         if (! juce::isPositiveAndBelow (chain, (int) made.chains.size()))
@@ -460,14 +492,14 @@ namespace
             return { made.chains[(size_t) chain], id };
 
         const auto& devices = made.devices[(size_t) chain];
-        const auto device = (int) target[deviceKey];
+        const auto device = toWhole<int> (target[deviceKey]);
         return juce::isPositiveAndBelow (device, (int) devices.size()) ? ParameterRef { devices[(size_t) device], id } : ParameterRef();
     }
 
     // A chain's whole number from a preset, kept in its range; its range's end for none.
     int readChainNumber (const juce::var& saved, NoteRange range, int none)
     {
-        return saved.isVoid() ? none : juce::jlimit (range.low, range.high, (int) saved);
+        return saved.isVoid() ? none : juce::jlimit (range.low, range.high, toWhole<int> (saved));
     }
 
     MadeContainer makeContainerFromPreset (Song& song, const PluginHost& host, const juce::var& saved)
@@ -548,7 +580,12 @@ namespace
                     devices.push_back (fits ? inside.devices.front().id : DeviceID());
 
                     if (! fits)
+                    {
+                        if (! inside.devices.empty() && inside.devices.front().isPlugin())
+                            made.leftOut.addIfNotAlreadyThere (inside.devices.front().plugin.name);
+
                         continue;
+                    }
 
                     auto& value = inside.devices.front();
                     value.place.container = container.id;
@@ -729,6 +766,36 @@ namespace
         return presetFile.getSiblingFile (presetFile.getFileNameWithoutExtension() + " Sounds");
     }
 
+    // How a preset's file or folder is removed (Presets.h: setPresetFileRemoval()): to the system's recycle bin, unless a
+    // test set another way. Message thread.
+    std::function<bool (const juce::File&)>& getPresetFileRemoval()
+    {
+        static std::function<bool (const juce::File&)> removal;
+        return removal;
+    }
+
+    bool removePresetFile (const juce::File& file)
+    {
+        const auto& removal = getPresetFileRemoval();
+        return removal != nullptr ? removal (file) : file.moveToTrash();
+    }
+
+    // A preset's folder of sounds once the preset was saved over itself: the sounds at its top that the preset just written
+    // doesn't name (named) removed, to the recycle bin, as each may be the only copy of a sound; then the folder, if that
+    // left it empty. Sounds alone, where Phazite copies them: a file of another kind, or one in a folder within it, is the
+    // user's. A user's own sound put there can't be told from a copy, and goes with them.
+    void sweepSoundsFolder (const juce::File& folder, const juce::Array<juce::File>& named)
+    {
+        if (! folder.isDirectory())
+            return;
+
+        for (const auto& file : folder.findChildFiles (juce::File::findFiles, false))
+            if (getFileKind (file) == FileKind::audio && ! named.contains (file))
+                removePresetFile (file);
+
+        folder.deleteFile(); // only an empty folder goes
+    }
+
     bool haveSameBytes (const juce::File& a, const juce::File& b)
     {
         if (a.getSize() != b.getSize())
@@ -787,8 +854,10 @@ namespace
     // from there, those that can't be taken left out; and a plug-in installed for the user alone (its file under their home
     // folder) named by its file's name, which finds it as its ID, maker and name do (findKnownPlugin()). Returns the names
     // of the sounds it should have taken and couldn't copy (a full disk, a file where the folder goes, a source that can't be
-    // read), and adds the files it copied to made.
-    juce::StringArray prepareForFile (const juce::var& preset, const juce::File& presetFile, juce::Array<juce::File>& made)
+    // read), adds the files it copied to made, and every file of its folder of sounds it names, copied or there already, to
+    // named; and the sounds it can't take, each by its file's name and why (getWhySoundNotTaken()), to notTaken.
+    juce::StringArray prepareForFile (const juce::var& preset, const juce::File& presetFile, juce::Array<juce::File>& made,
+                                      juce::Array<juce::File>& named, juce::StringArray& notTaken)
     {
         juce::StringArray notCopied;
         const auto folder = getSoundsFolder (presetFile);
@@ -811,8 +880,18 @@ namespace
                 {
                     const auto path = sounds->getProperty (name).toString();
 
-                    if (! isSoundFileToTake (path))
+                    // One it can't take is left out, and told (notTaken); a file of its name in its folder of sounds, which may be
+                    // the last copy of it (its project's gone), counts as named, so that a save over itself keeps it.
+                    if (const auto why = getWhySoundNotTaken (path); why.isNotEmpty())
                     {
+                        const auto fileName = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
+
+                        if (const auto kept = folder.getChildFile (fileName); fileName.isNotEmpty() && kept.existsAsFile())
+                            named.addIfNotAlreadyThere (kept);
+
+                        if (path.isNotEmpty())
+                            notTaken.addIfNotAlreadyThere (fileName + " (" + why + ")");
+
                         sounds->removeProperty (name);
                         continue;
                     }
@@ -820,10 +899,15 @@ namespace
                     const auto sound = findSoundFileToTake (path);
 
                     if (const auto copied = copyBeside (sound, folder, made); copied != juce::File())
+                    {
+                        named.addIfNotAlreadyThere (copied);
                         sounds->setProperty (name,
                                              copied.getRelativePathFrom (presetFile.getParentDirectory()).replaceCharacter ('\\', '/'));
+                    }
                     else
+                    {
                         notCopied.addIfNotAlreadyThere (sound.getFileName());
+                    }
                 }
             });
 
@@ -833,16 +917,30 @@ namespace
     // A preset of the song's written to its file, its sounds copied beside it, whole or not at all: a sound it can't keep
     // fails the save, as a file it can't write does, and leaves nothing it made, its copies and the folder of sounds if it
     // made that. A failure is told as a problem with the song (internal/ProjectContext.h: reportProblem()), which the app
-    // shows, naming what couldn't be kept.
+    // shows, naming what couldn't be kept. Saved over itself, once written, its folder of sounds keeps only the sounds it
+    // names now (sweepSoundsFolder()).
     bool savePresetFile (const ProjectContext& context, const juce::var& preset, const juce::File& file)
     {
         const auto folder = getSoundsFolder (file);
         const auto folderWasThere = folder.exists();
-        juce::Array<juce::File> made;
-        const auto notCopied = prepareForFile (preset, file, made);
+        const auto savedOver = file.existsAsFile();
+        juce::Array<juce::File> made, named;
+        juce::StringArray notTaken;
+        const auto notCopied = prepareForFile (preset, file, made, named, notTaken);
 
         if (notCopied.isEmpty() && writePreset (preset, file))
+        {
+            if (savedOver)
+                sweepSoundsFolder (folder, named);
+
+            // Saved without what it couldn't take, which a load tells too: said now, while the sound can still be found.
+            if (! notTaken.isEmpty())
+                reportProblem (context, "Some of a preset's sounds weren't saved",
+                               "\"" + file.getFileNameWithoutExtension() + "\" was saved without " + notTaken.joinIntoString (", ")
+                                   + ": its devices play their own sounds in their place.");
+
             return true;
+        }
 
         for (const auto& copy : made)
             copy.deleteFile();
@@ -931,14 +1029,62 @@ namespace
         return files;
     }
 
-    // What a preset loaded without, told as a problem with the song (the app shows it: model/project/internal/
-    // ProjectContext.h, reportProblem()).
-    void tellSoundsNotTaken (const ProjectContext& context, const juce::File& file, const juce::StringArray& notTaken)
+    // The plug-ins a preset names that the plug-in host doesn't know (not installed here), each by its name once, which the
+    // preset's devices keep as missing plug-ins (makePluginFromPreset()).
+    juce::StringArray findPluginsNotInstalled (const juce::var& preset, const PluginHost& host)
     {
+        juce::StringArray notInstalled;
+
+        forEachObject (preset,
+                       [&notInstalled, &host] (juce::DynamicObject& object)
+                       {
+                           if (const auto identity = object.getProperty (keys::plugin); identity.isObject())
+                               if (const auto wanted = readIdentity (identity); ! findKnownPlugin (host, wanted).has_value())
+                                   notInstalled.addIfNotAlreadyThere (wanted.name.isNotEmpty() ? wanted.name : wanted.fileOrIdentifier);
+                       });
+
+        notInstalled.removeEmptyStrings();
+        return notInstalled;
+    }
+
+    // What a preset loaded without, told as a problem with the song (the app shows it: model/project/internal/
+    // ProjectContext.h, reportProblem()): the sounds it couldn't take, which their devices play their own in place of, and the
+    // plug-ins that aren't installed here, which stay in their places, playing nothing until they are.
+    // Those of them left out where the preset has them (leftOut: an instrument where none can go) are said to be.
+    void tellWhatIsMissing (const ProjectContext& context, const juce::File& file, const juce::StringArray& notTaken,
+                            const juce::StringArray& notInstalled, const juce::StringArray& leftOut = {})
+    {
+        if (notTaken.isEmpty() && notInstalled.isEmpty())
+            return;
+
+        const auto name = "\"" + file.getFileNameWithoutExtension() + "\"";
+        juce::StringArray said, staying, left;
+
+        for (const auto& plugin : notInstalled)
+            (leftOut.contains (plugin) ? left : staying).add (plugin);
+
         if (! notTaken.isEmpty())
-            reportProblem (context, "Some of a preset's sounds weren't taken",
-                           "\"" + file.getFileNameWithoutExtension() + "\" plays its devices' own sounds in place of "
-                               + notTaken.joinIntoString (", ") + ".");
+            said.add (name + " plays its devices' own sounds in place of " + notTaken.joinIntoString (", ") + ".");
+
+        if (staying.size() == 1)
+            said.add (staying[0] + " isn't installed on this computer: its device stays in " + name
+                      + " with its settings, and plays once it is installed.");
+        else if (staying.size() > 1)
+            said.add (staying.joinIntoString (", ") + " aren't installed on this computer: their devices stay in " + name
+                      + " with their settings, and play once they are installed.");
+
+        if (left.size() == 1)
+            said.add (left[0] + " isn't installed on this computer, and was left out: it is an instrument where " + name
+                      + " puts it, among effects or after another instrument.");
+        else if (left.size() > 1)
+            said.add (left.joinIntoString (", ") + " aren't installed on this computer, and were left out: each is an instrument where "
+                      + name + " puts it, among effects or after another instrument.");
+
+        reportProblem (context,
+                       notInstalled.isEmpty() ? "Some of a preset's sounds weren't taken"
+                       : notTaken.isEmpty()   ? "Some of a preset's plug-ins aren't installed"
+                                              : "Some of a preset's sounds and plug-ins are missing",
+                       said.joinIntoString (" "));
     }
 } // namespace
 
@@ -948,19 +1094,23 @@ juce::var makeDevicePreset (Song& song, DeviceID id)
     if (! holdsDevice (song, id))
         return {};
 
-    // What its channel's plug-ins keep of their own, in their elements first; then the device whole, as the song holds it.
+    // What its channel's plug-ins keep of their own, in the song's store first; then the device as the song holds it.
     song.storeDeviceStates (getDeviceChannel (song, id).getRaw());
-    const auto copy = copyWholeDevice (song, id);
+    const auto devices = getDevicesValue (song);
+    const auto* device = devices.find (id);
     auto preset = makeObject();
 
-    if (readDeviceForm (copy) == DeviceValue::Form::container)
+    if (device == nullptr)
+        return {};
+
+    if (device->form == DeviceValue::Form::container)
     {
         set (preset, keys::kind, keys::containerKind);
-        set (preset, keys::container, describeContainer (song, copy));
+        set (preset, keys::container, describeContainer (song, devices, *device));
         return preset;
     }
 
-    const auto described = describeDevice (song, copy);
+    const auto described = describeDevice (song, *device);
 
     if (! described.isObject())
         return {};
@@ -1001,51 +1151,46 @@ juce::var makeTrackPreset (Song& song, TrackID track)
     set (saved, keys::volume, getChannelVolume (song, track));
     set (saved, keys::pan, getChannelPan (song, track));
 
-    // Its instrument, and its effects and containers, in their order, each whole as the song holds it.
+    // Its instrument, and its effects and containers, in their order, each as the song holds it.
+    const auto devices = getDevicesValue (song);
     const auto instrument = getInstrument (song, track);
     const auto effects = getEffects (song, track);
-    const auto instrumentCopy = copyWholeDevice (song, instrument);
-    std::vector<juce::ValueTree> effectCopies;
-
-    for (const auto effect : effects)
-        effectCopies.push_back (copyWholeDevice (song, effect));
-
-    const auto isContainerCopy = [] (const juce::ValueTree& copy) { return readDeviceForm (copy) == DeviceValue::Form::container; };
-
-    if (isContainerCopy (instrumentCopy))
+    const auto isContainer = [&devices] (DeviceID id)
     {
+        const auto* value = devices.find (id);
+        return value != nullptr && value->form == DeviceValue::Form::container;
+    };
+
+    // A device's or a container's preset, as the track's preset holds it; void for one the song hasn't.
+    const auto describe = [&song, &devices] (DeviceID id)
+    {
+        const auto* value = devices.find (id);
+
+        if (value == nullptr)
+            return juce::var();
+
+        if (value->form != DeviceValue::Form::container)
+            return describeDevice (song, *value);
+
         auto container = makeObject();
-        set (container, keys::container, describeContainer (song, instrumentCopy));
-        set (saved, keys::instrument, container);
-    }
-    else if (instrument.isValid())
-    {
-        set (saved, keys::instrument, describeDevice (song, instrumentCopy));
-    }
+        set (container, keys::container, describeContainer (song, devices, *value));
+        return container;
+    };
+
+    if (instrument.isValid())
+        set (saved, keys::instrument, describe (instrument));
 
     juce::Array<juce::var> effectPresets;
 
-    for (const auto& effectCopy : effectCopies)
-    {
-        if (isContainerCopy (effectCopy))
-        {
-            auto container = makeObject();
-            set (container, keys::container, describeContainer (song, effectCopy));
-            effectPresets.add (container);
-        }
-        else
-        {
-            effectPresets.add (describeDevice (song, effectCopy));
-        }
-    }
+    for (const auto effect : effects)
+        effectPresets.add (describe (effect));
 
     set (saved, keys::effects, effectPresets);
 
     // Its modulators and macros, with what they modulate on it: its devices', those in its containers, its volume and pan.
     const auto fader = getFader (song, track);
 
-    const auto onTrack = [fader, instrument, &effects, &instrumentCopy, &effectCopies, &isContainerCopy] (const juce::var& target,
-                                                                                                          const ParameterRef& parameter)
+    const auto onTrack = [fader, instrument, &effects, &devices, &isContainer] (const juce::var& target, const ParameterRef& parameter)
     {
         if (parameter.device == fader)
         {
@@ -1060,7 +1205,7 @@ juce::var makeTrackPreset (Song& song, TrackID track)
         }
 
         // In an instrument container's chains, or a container of effects': by the chain, and the device's place in it.
-        if (isContainerCopy (instrumentCopy) && locateInChains (instrumentCopy, target, parameter, keys::inside))
+        if (isContainer (instrument) && locateInChains (devices, instrument, target, parameter, keys::inside))
         {
             set (target, keys::instrument, true);
             return true;
@@ -1074,7 +1219,7 @@ juce::var makeTrackPreset (Song& song, TrackID track)
                 return true;
             }
 
-            if (isContainerCopy (effectCopies[i]) && locateInChains (effectCopies[i], target, parameter, keys::inside))
+            if (isContainer (effects[i]) && locateInChains (devices, effects[i], target, parameter, keys::inside))
             {
                 set (target, keys::effect, (int) i);
                 return true;
@@ -1161,12 +1306,19 @@ bool writePreset (const juce::var& preset, const juce::File& file)
     return writeWholeFile (file, text.toRawUTF8(), text.getNumBytesAsUTF8()).wasOk();
 }
 
-MadeDevices makeDeviceFromPreset (Song& song, const PluginHost& host, const juce::var& preset)
+MadeDevices makeDeviceFromPreset (Song& song, const PluginHost& host, const juce::var& preset, juce::StringArray* leftOut)
 {
     const auto kind = findKind (preset[keys::kind].toString());
 
     if (kind == PresetKind::container)
-        return makeContainerFromPreset (song, host, preset[keys::container]).made;
+    {
+        auto made = makeContainerFromPreset (song, host, preset[keys::container]);
+
+        if (leftOut != nullptr)
+            leftOut->mergeArray (made.leftOut);
+
+        return std::move (made.made);
+    }
 
     if (kind == PresetKind::device)
         return makeFromPreset (song, host, preset[keys::device]);
@@ -1174,14 +1326,24 @@ MadeDevices makeDeviceFromPreset (Song& song, const PluginHost& host, const juce
     return {};
 }
 
-DeviceID addDeviceFromPreset (Song& song, const PluginHost& host, TrackID channel, const juce::var& preset, Selection* selection)
+DeviceID addDeviceFromPreset (Song& song, const PluginHost& host, TrackID channel, const juce::var& preset, Selection* selection,
+                              juce::StringArray* leftOut)
 {
-    auto device = makeDeviceFromPreset (song, host, preset);
+    auto device = makeDeviceFromPreset (song, host, preset, leftOut);
     return ! device.devices.empty() ? placeDevice (song, channel, std::move (device), selection) : DeviceID();
 }
 
-TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, const juce::var& preset, Selection* selection)
+TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, const juce::var& preset, Selection* selection,
+                            juce::StringArray* leftOut)
 {
+    // The plug-ins left out where the preset has them (an instrument among the effects, in a container of effects or after
+    // a chain's first device), told by name.
+    const auto tell = [leftOut] (const juce::StringArray& names)
+    {
+        if (leftOut != nullptr)
+            leftOut->mergeArray (names);
+    };
+
     const auto saved = preset[keys::track];
 
     if (! saved.isObject())
@@ -1237,6 +1399,7 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
             auto made = makeContainerFromPreset (song, host, container);
             instrumentContainer.chains = made.chains;
             instrumentContainer.devices = made.devices;
+            tell (made.leftOut);
 
             if (instrument = setInstrument (song, track, std::move (made.made)); ! instrument.isValid())
                 instrumentContainer = {};
@@ -1262,13 +1425,31 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
                 auto made = makeContainerFromPreset (song, host, container);
                 inside.chains = made.chains;
                 inside.devices = made.devices;
+                tell (made.leftOut);
 
-                if (made.made.devices.front().isInstrument() || ! (added = insertDevice (song, track, std::move (made.made))).isValid())
+                // An instrument container among the effects goes whole, with every plug-in in it.
+                if (made.made.devices.front().isInstrument())
+                {
+                    juce::StringArray plugins;
+
+                    for (const auto& device : made.made.devices)
+                        if (device.isPlugin())
+                            plugins.addIfNotAlreadyThere (device.plugin.name);
+
+                    tell (plugins);
                     inside = {};
+                }
+                else if (! (added = insertDevice (song, track, std::move (made.made))).isValid())
+                {
+                    inside = {};
+                }
             }
-            else if (auto made = makeFromPreset (song, host, effect); ! made.devices.empty() && ! made.devices.front().isInstrument())
+            else if (auto made = makeFromPreset (song, host, effect); ! made.devices.empty())
             {
-                added = insertDevice (song, track, std::move (made));
+                if (! made.devices.front().isInstrument())
+                    added = insertDevice (song, track, std::move (made));
+                else if (made.devices.front().isPlugin())
+                    tell (juce::StringArray (made.devices.front().plugin.name));
             }
 
             effects.push_back (added);
@@ -1296,7 +1477,7 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
             return target.hasProperty (keys::chain) ? findInChains (instrumentContainer, target, keys::inside)
                                                     : ParameterRef { instrument, id };
 
-        const auto effect = (int) target.getProperty (keys::effect, -1);
+        const auto effect = toWhole<int> (target.getProperty (keys::effect, -1));
 
         if (! juce::isPositiveAndBelow (effect, (int) effects.size()))
             return {};
@@ -1327,7 +1508,7 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
 
             if (const auto* steps = modulator[keys::steps].getArray())
                 for (int i = 0; i < steps->size(); ++i)
-                    setModulatorStep (song, added, i, (float) steps->getReference (i));
+                    setModulatorStep (song, added, i, toFloat (steps->getReference (i)));
 
             applyModulations (song, added, modulator, find);
         }
@@ -1351,6 +1532,11 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
     }
 
     return track;
+}
+
+void setPresetFileRemoval (std::function<bool (const juce::File&)> removal)
+{
+    getPresetFileRemoval() = std::move (removal);
 }
 
 //==============================================================================
@@ -1438,6 +1624,8 @@ namespace
         const auto notTaken = findSoundsNotTaken (preset);
         auto& selection = getSelection (context);
         const auto& host = getPluginHost (getEngineContext (context));
+        const auto notInstalled = findPluginsNotInstalled (preset, host);
+        juce::StringArray leftOut;
         auto added = false;
 
         {
@@ -1445,12 +1633,12 @@ namespace
 
             if (findKind (preset[keys::kind].toString()) == PresetKind::track)
             {
-                added = addTrackFromPreset (*song, host, target, preset, &selection).isValid();
+                added = addTrackFromPreset (*song, host, target, preset, &selection, &leftOut).isValid();
             }
             else
             {
                 // A container is named after its preset.
-                const auto device = addDeviceFromPreset (*song, host, target, preset, &selection);
+                const auto device = addDeviceFromPreset (*song, host, target, preset, &selection, &leftOut);
 
                 if (device.isValid() && isContainer (*song, device))
                     setContainerName (*song, device, name);
@@ -1460,7 +1648,7 @@ namespace
         }
 
         if (added)
-            tellSoundsNotTaken (context, file, notTaken);
+            tellWhatIsMissing (context, file, notTaken, notInstalled, leftOut);
 
         return added;
     }
@@ -1481,7 +1669,7 @@ namespace
             loadInto (*song, id, *own, saved);
         }
 
-        tellSoundsNotTaken (context, file, findSoundsNotTaken (preset));
+        tellWhatIsMissing (context, file, findSoundsNotTaken (preset), {});
         return true;
     }
 } // namespace
@@ -1555,7 +1743,7 @@ bool loadPresetInto (ProjectContext& context, DeviceID id, const juce::File& fil
 
     // Into the store, by its ID (model/plugins/internal/DeviceStore.h).
     if (saved.hasProperty (keys::program))
-        setPluginProgramInStep (*song, id, (int) saved[keys::program]);
+        setPluginProgramInStep (*song, id, toWhole<int> (saved[keys::program]));
 
     setPluginStateInStep (*song, id, saved[keys::state].toString()); // none taken away
 
@@ -1604,5 +1792,157 @@ bool tryPresetIn (Song& song, DeviceID id, const juce::File& file)
 
     loadInto (song, id, *getOwnDeviceInfo (song, id), readPreset (file)[keys::device], false);
     return true;
+}
+//==============================================================================
+namespace
+{
+    // Whether a file is a preset of the user's: a preset file there in their presets' folder, never one of Phazite's own,
+    // which live beside the app.
+    bool isUserPreset (const juce::File& userPresets, const juce::File& file)
+    {
+        return userPresets != juce::File() && isPresetFile (file) && file.isAChildOf (userPresets) && file.existsAsFile();
+    }
+
+    // A file or a folder moved to another name. Where the two are one on this system (a name changed in its case alone, on
+    // Windows), through a name of its own first, as a move onto a file takes that file's place, which is the one moved.
+    bool moveTo (const juce::File& from, const juce::File& to)
+    {
+        if (from.getFullPathName() == to.getFullPathName())
+            return true;
+
+        if (from != to)
+            return ! to.exists() && from.moveFileTo (to);
+
+        const auto between = from.getNonexistentSibling (false);
+
+        if (! from.moveFileTo (between))
+            return false;
+
+        if (between.moveFileTo (to))
+            return true;
+
+        between.moveFileTo (from);
+        return false;
+    }
+
+    // The sounds a preset names from one folder of sounds beside it named from another, by the folder's name at the start of
+    // each path, after either separator. Whether any was.
+    bool renameSoundsFolderIn (const juce::var& preset, const juce::String& from, const juce::String& to)
+    {
+        auto renamed = false;
+
+        forEachObject (preset,
+                       [&] (juce::DynamicObject& object)
+                       {
+                           auto* sounds = object.getProperty (keys::sounds).getDynamicObject();
+
+                           if (sounds == nullptr)
+                               return;
+
+                           for (const auto& name : getSoundFileNames (*sounds))
+                           {
+                               const auto path = sounds->getProperty (name).toString();
+
+                               for (const auto* separator : { "/", "\\" })
+                               {
+                                   if (path.startsWith (from + separator))
+                                   {
+                                       sounds->setProperty (name, to + separator + path.substring (from.length() + 1));
+                                       renamed = true;
+                                       break;
+                                   }
+                               }
+                           }
+                       });
+
+        return renamed;
+    }
+} // namespace
+
+juce::Result renameUserPreset (const juce::File& userPresets, const juce::File& preset, const juce::String& newName)
+{
+    if (! isUserPreset (userPresets, preset))
+        return juce::Result::fail ("Only your own presets can be renamed.");
+
+    const auto name = newName.trim();
+
+    if (name.isEmpty())
+        return juce::Result::fail ("A preset needs a name.");
+
+    if (makeUsableFileName (name) != name)
+        return juce::Result::fail ("\"" + name
+                                   + "\" can't be a file's name. Leave out \\ / : * ? \" < > | and a dot or a space at its end.");
+
+    const auto target = preset.getSiblingFile (name + presetExtension);
+
+    if (target.getFullPathName() == preset.getFullPathName())
+        return juce::Result::ok();
+
+    const auto sounds = getSoundsFolder (preset), targetSounds = getSoundsFolder (target);
+    const auto hasSounds = sounds.isDirectory();
+
+    // Taken: another preset of the name, or a folder where its sounds' would go, whatever this one holds (a folder of sounds
+    // left by a preset deleted would be this one's, which its next save would sweep). A name changed in its case alone is
+    // its own.
+    if (target != preset && target.exists())
+        return juce::Result::fail ("There is a preset named \"" + name + "\" there already.");
+
+    if (targetSounds != sounds && targetSounds.exists())
+        return juce::Result::fail ("There is a folder named \"" + targetSounds.getFileName() + "\" there already, which a preset named \""
+                                   + name + "\" would take for its sounds.");
+
+    // What it holds, its sounds named from the folder's new name, read before anything moves.
+    const auto text = parseJson (preset);
+    const auto rewrite = hasSounds && text.isObject() && renameSoundsFolderIn (text, sounds.getFileName(), targetSounds.getFileName());
+
+    // Why it failed, and where each is then: as it was, where what was done was put back; else where each was left.
+    const auto failed = [&] (bool putBack)
+    {
+        const auto start = "Phazite couldn't rename \"" + preset.getFileNameWithoutExtension() + "\"";
+        const auto ask = " Is it, or a sound beside it, open in another program?";
+
+        if (putBack)
+            return juce::Result::fail (start + ", and left it as it was." + ask);
+
+        auto where = start + ", nor put it back as it was: the preset is " + (preset.existsAsFile() ? preset : target).getFullPathName();
+
+        if (hasSounds)
+            where << ", and its sounds are in " << (sounds.isDirectory() ? sounds : targetSounds).getFullPathName();
+
+        return juce::Result::fail (where + "." + ask);
+    };
+
+    // Its folder of sounds, then its file, then what it holds, each put back if a later one fails.
+    if (hasSounds && ! moveTo (sounds, targetSounds))
+        return failed (true);
+
+    if (! moveTo (preset, target))
+        return failed (! hasSounds || moveTo (targetSounds, sounds));
+
+    if (rewrite && ! writePreset (text, target))
+    {
+        const auto fileBack = moveTo (target, preset);
+        const auto soundsBack = moveTo (targetSounds, sounds);
+        return failed (fileBack && soundsBack);
+    }
+
+    return juce::Result::ok();
+}
+
+juce::Result deleteUserPreset (const juce::File& userPresets, const juce::File& preset)
+{
+    if (! isUserPreset (userPresets, preset))
+        return juce::Result::fail ("Only your own presets can be deleted.");
+
+    const auto name = "\"" + preset.getFileNameWithoutExtension() + "\"";
+
+    if (! removePresetFile (preset))
+        return juce::Result::fail ("Phazite couldn't move " + name + " to the recycle bin, and kept it. Is it open in another program?");
+
+    if (const auto sounds = getSoundsFolder (preset); sounds.isDirectory() && ! removePresetFile (sounds))
+        return juce::Result::fail (name + " is in the recycle bin, but its sounds couldn't go with it: they are still in "
+                                   + sounds.getFullPathName() + ".");
+
+    return juce::Result::ok();
 }
 } // namespace phazite

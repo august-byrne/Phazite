@@ -197,4 +197,24 @@ void writeDeviceSoundByHand (Song& song, DeviceID id, const juce::Identifier& pr
     const Song::OutsideHistory outside (song);
     setDeviceSound (song, id, property, value);
 }
+
+juce::String getHugeNumbersPreset()
+{
+    return R"({ "kind": "track", "track": { "name": "Huge", "volume": 0.0, "pan": 0.0,
+  "instrument": { "container": { "name": "Keys", "instrument": true,
+    "chains": [ { "name": "A", "lowKey": 1e300, "highKey": -1e300, "lowVelocity": 1e19, "highVelocity": -1e19, "devices": [] } ],
+    "macros": [ { "name": "M", "value": 0.5, "modulates": [ { "chain": 1e300, "device": -1e300, "parameter": "volume", "amount": 0.5 },
+                                                           { "chain": -1e19, "parameter": "volume", "amount": 0.5 } ] } ] } },
+  "effects": [
+    { "name": "Big", "instrument": false, "plugin": { "format": "VST3", "name": "Big", "manufacturer": "Nobody Audio",
+      "identifier": "Big.vst3", "uid": 1e300 }, "state": "", "program": 1e300, "mix": 1.0 },
+    { "name": "Small", "instrument": false, "plugin": { "format": "VST3", "name": "Small", "manufacturer": "Nobody Audio",
+      "identifier": "Small.vst3", "uid": -1e19 }, "state": "", "program": -1e300, "mix": 1.0 } ],
+  "modulators": [ { "type": "steps", "parameters": {}, "steps": [ 1e300, -1e300, 1e19 ],
+    "modulates": [ { "effect": 1e300, "parameter": "1", "amount": 0.5 },
+                   { "effect": -1e19, "chain": 1e19, "inside": -1e300, "parameter": "1", "amount": 0.5 },
+                   { "instrument": true, "chain": 1e300, "inside": 1e19, "parameter": "1", "amount": 0.5 } ] } ],
+  "macros": [] } }
+)";
+}
 } // namespace phazite::test

@@ -24,6 +24,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/PlaybackSession.h"
+#include "model/presets/internal/Presets.h"
 #include "model/project/internal/ProjectContext.h"
 
 #include <algorithm>
@@ -348,9 +349,8 @@ TEST_CASE ("A sampler's preset carries its sound file to another project, and it
     auto& song = screen.getSong();
     REQUIRE (phazite::setSampleFile (song, screen.sampler, writeTone (screen.temp.folder.getChildFile ("Vox.wav"), 330.0, 0.5)));
 
-    auto state = phazite::test::copyDevice (song, screen.sampler);
-    phazite::writeDeviceFilePaths (song, state);
-    const auto path = state.getChildWithName (phazite::schema::SOUNDS)[phazite::schema::samplerSampleFile].toString();
+    const auto sounds = phazite::makeDevicePreset (song, screen.sampler)[phazite::schema::preset::device][phazite::schema::preset::sounds];
+    const auto path = sounds[phazite::schema::samplerSampleFile].toString();
     CHECK (juce::File::isAbsolutePath (path));
     CHECK (juce::File (path).existsAsFile());
 

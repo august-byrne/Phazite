@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Presets (model/presets/PresetModel.h), for the model, the app and tests; not for the UI: a preset as its file holds it,
-// in Phazite's own names (Schema.h: schema::preset), made from a device or a track of the song, read and written, and
-// what it holds made into the song's elements, with new IDs of the song's (Schema.h: DEVICE, CONTAINER, MODULATOR, MACRO).
+// in Phazite's own names (Schema.h: schema::preset), made from a device or a track of the song as the song's values hold
+// them (DevicesValue.h, ModulationValue.h, and the devices' store: DeviceStore.h), read and written, and what it holds made
+// into the song's values, with new IDs of the song's.
 #pragma once
 
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
 #include "model/base/internal/Selection.h"
 #include "model/mixer/internal/Mixer.h"
+
+#include <functional>
 
 namespace phazite
 {
@@ -29,22 +32,31 @@ juce::var makeTrackPreset (Song&, TrackID);
 juce::var readPreset (const juce::File&);
 bool writePreset (const juce::var& preset, const juce::File&);
 
+// How a preset's files are removed: a sound its preset, saved again over itself, no longer names (PresetModel.h:
+// saveDevicePreset()), and a preset of the user's deleted with its folder of sounds (deleteUserPreset()). To the system's
+// recycle bin (juce::File::moveToTrash()), unless set: the tests delete them, so that a run fills nobody's bin (and Linux CI
+// has none), or refuse, as a bin may. True if it went. Set none to remove them as the app does. Message thread.
+void setPresetFileRemoval (std::function<bool (const juce::File&)> removal);
+
 // A device preset's device or a container preset's container as the devices' makers make one (model/mixer/internal/Mixer.h:
 // MadeDevices: with its chains and their devices, its macros and what they modulate), with new IDs, on no channel yet: one of
 // Phazite's own devices with its values and its sounds (their files copied into the project), or a plug-in with its own
-// settings (the store's entries of it) and its mix; none for a plug-in that the plug-in host doesn't know (not installed
-// here), or for a preset of a track. The files are copied at once, on the calling
+// settings (the store's entries of it) and its mix, one the plug-in host doesn't know (not installed here) kept as a
+// missing plug-in, as a project keeps one; none for a preset of a track. The files are copied at once, on the calling
 // thread (copyIntoProject()): loadPreset() (PresetModel.h) brings them into the project first, in the background, so that
-// this, and the two below, find each copy made without reading.
-MadeDevices makeDeviceFromPreset (Song&, const PluginHost&, const juce::var& preset);
+// this, and the two below, find each copy made without reading. The plug-ins it leaves out where the preset has them (an
+// instrument in a container of effects, or after a chain's first device) are added to leftOut by name, if given.
+MadeDevices makeDeviceFromPreset (Song&, const PluginHost&, const juce::var& preset, juce::StringArray* leftOut = nullptr);
 
 // What a preset holds, made anew in the song: a device's or a container's on a channel (a track's, or the master's with
 // none) as a dropped device goes (Mixer.h: placeDevice()), and a track's as a new track after another (at the end with
 // none), with its devices, its modulators and macros and what they modulate on it, its volume and pan. Each returns what it
-// added, or none (a plug-in that isn't installed, say), and joins the caller's undo step. What plays the song makes the
-// plug-ins' instances.
-DeviceID addDeviceFromPreset (Song&, const PluginHost&, TrackID, const juce::var& preset, Selection*);
-TrackID addTrackFromPreset (Song&, const PluginHost&, TrackID after, const juce::var& preset, Selection*);
+// added, or none (an instrument where none can go, say), and joins the caller's undo step. What plays the song makes the
+// plug-ins' instances. The plug-ins left out where the preset has them (an instrument among a track's effects, too) are
+// added to leftOut by name, if given.
+DeviceID addDeviceFromPreset (Song&, const PluginHost&, TrackID, const juce::var& preset, Selection*, juce::StringArray* leftOut = nullptr);
+TrackID addTrackFromPreset (Song&, const PluginHost&, TrackID after, const juce::var& preset, Selection*,
+                            juce::StringArray* leftOut = nullptr);
 
 // Whether a file is a preset of one of Phazite's own devices of a device's type, as Swap tries them (model/devices/
 // SwapModel.h). And its settings put into the device as loadPresetInto() puts them (PresetModel.h), in the caller's undo step

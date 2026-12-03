@@ -447,7 +447,11 @@ The sound files a device plays (a Drum Sampler's pads', a Sampler's sound, a Syn
 are copied into a folder beside it named after it ("Kit Sounds"), and the preset names each by its path from its own
 folder ("Kit Sounds/Boom.wav"), as a sampler's patch keeps its samples beside it. Copied with that folder, a preset
 works on any computer, and it holds no path of the computer it was saved on. A sound that can't be copied there (a
-full disk, a file where the folder goes) fails the save, which says which sound and leaves nothing behind. A project
+full disk, a file where the folder goes) fails the save, which says which sound and leaves nothing behind. Saved again
+over itself, once it is written, a preset's folder keeps only the sounds it names now: the others there go to the
+recycle bin (only sound files at the folder's top, where Phazite copies them; a file of another kind, or in a folder
+within it, stays; and so does one of the name of a sound the device names but the save couldn't take, a
+sound the project lost, say, which the save names as a load does). A project
 that takes the preset copies them into its own folder; the sounds it can't take (on a network share, not there, or not
 beside the preset: named by a full path, or out of its folder by "..") are told by name. The sounds and tables that
 come with Phazite go by their names.
@@ -459,7 +463,11 @@ come with Phazite go by their names.
   effects, or on the master when dropped below the tracks. An instrument's takes the place of the track's, or makes a
   new track. A track's makes a new track after the one it is dropped on, or at the end. Each is one undo step, "Add"
   and the preset's name, with new IDs throughout, so that a container's macros modulate the devices that came with
-  them.
+  them. A plug-in the preset holds that isn't installed here stays in its place with its settings, as a project's does,
+  playing nothing until a scan finds it, so that the preset saved again, or opened where the plug-in is, is whole; the
+  load names it ("Shimmer isn't installed on this computer") in the message that names the sounds it couldn't take. One
+  that is an instrument where none can go (in a container of effects, or after a chain's first device) is left out,
+  and the message says so.
 - **Into a device:** a device's **Presets** button lists its presets as Swap shows them in the browser: Phazite's
   and the user's as one list, the folders first (Phazite's by kind of sound, a user's folder of the same name with
   them), then the presets by name. The one chosen replaces the device's settings and Mix as one undo step ("Load

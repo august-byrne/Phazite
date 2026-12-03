@@ -1596,27 +1596,6 @@ PluginIdentity readPluginIdentity (const View& device)
              .instrument = device[schema::pluginInstrument].isOn() };
 }
 
-bool readIsInstrument (const juce::ValueTree& element)
-{
-    switch (readDeviceForm (element).value_or (Form::chain))
-    {
-        case Form::own:
-        {
-            const auto* info = findInfo (element[schema::deviceType].toString());
-            return info != nullptr && info->kind == devices::DeviceKind::instrument;
-        }
-
-        case Form::plugin:
-            return element[schema::pluginInstrument];
-        case Form::container:
-            return element[schema::containerInstrument];
-        case Form::chain:
-            break;
-    }
-
-    return false;
-}
-
 template <ElementView View>
 juce::String readDeviceElementName (const View& element)
 {
@@ -1642,16 +1621,6 @@ template PluginIdentity readPluginIdentity (const NodeView&);
 template PluginIdentity readPluginIdentity (const TreeView&);
 template juce::String readDeviceElementName (const NodeView&);
 template juce::String readDeviceElementName (const TreeView&);
-
-float readDeviceParameterValue (const juce::ValueTree& device, const devices::ParameterInfo& info)
-{
-    return readDeviceParameterValue (device, info, juce::Identifier (toString (info.id)));
-}
-
-float readDeviceParameterValue (const juce::ValueTree& device, const devices::ParameterInfo& info, const juce::Identifier& id)
-{
-    return readSavedValue (info, device.getChildWithName (schema::VALUES).getProperty (id));
-}
 
 juce::String readSoundsProperty (const juce::ValueTree& sounds, const juce::Identifier& property)
 {

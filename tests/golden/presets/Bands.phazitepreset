@@ -1,0 +1,167 @@
+{
+  "kind": "container",
+  "container": {
+    "name": "Container",
+    "mix": 0.75,
+    "split": "bands",
+    "chains": [
+      {
+        "name": "Chain 1",
+        "volume": -3.5,
+        "pan": 0.0,
+        "mute": true,
+        "crossover": 400.0,
+        "devices": [
+          {
+            "name": "Delay",
+            "instrument": false,
+            "type": "phaziteDelay",
+            "parameters": {
+              "sync": 1,
+              "note": "1/8D",
+              "time": 375.0,
+              "link": 1,
+              "noteRight": "1/8D",
+              "timeRight": 375.0,
+              "feedback": 0.35,
+              "pingPong": 0,
+              "character": "Tape",
+              "modRate": 0.5,
+              "modDepth": 0.0,
+              "duck": 0.0,
+              "freeze": 0,
+              "transition": "Repitch",
+              "lowCut": 100.0,
+              "highCut": 8000.0,
+              "mix": 0.25
+            }
+          }
+        ]
+      },
+      {
+        "name": "Highs",
+        "volume": 0.0,
+        "pan": 0.25,
+        "solo": true,
+        "crossover": 250.0,
+        "devices": [
+          {
+            "name": "Compressor",
+            "instrument": false,
+            "type": "phaziteCompressor",
+            "parameters": {
+              "mode": "Compress",
+              "character": "VCA",
+              "inputGain": 0.0,
+              "lookahead": 0.0,
+              "threshold": -24.0,
+              "depth": 12.0,
+              "attack": 10.0,
+              "hold": 0.0,
+              "levelHold": 0.0,
+              "release": 120.0,
+              "releaseCurve": 0.0,
+              "makeup": 0.0,
+              "autoMakeup": 0,
+              "drive": 0.0,
+              "punch": 0.0,
+              "sustain": 0.0,
+              "speed": 10.0,
+              "keyLowCut": 20.0,
+              "keyHighCut": 20000.0,
+              "points": 3.0,
+              "point1X": 0.0,
+              "point1Y": 0.0,
+              "point1Tension": 0.0,
+              "point1Type": "Single Curve",
+              "point2X": 0.5829997,
+              "point2Y": 0.5829997,
+              "point2Tension": 0.0,
+              "point2Type": "Single Curve",
+              "point3X": 1.0,
+              "point3Y": 0.6872498,
+              "point3Tension": 0.0,
+              "point3Type": "Single Curve",
+              "point4X": 1.0,
+              "point4Y": 0.6872498,
+              "point4Tension": 0.0,
+              "point4Type": "Single Curve",
+              "point5X": 1.0,
+              "point5Y": 0.6872498,
+              "point5Tension": 0.0,
+              "point5Type": "Single Curve",
+              "point6X": 1.0,
+              "point6Y": 0.6872498,
+              "point6Tension": 0.0,
+              "point6Type": "Single Curve",
+              "point7X": 1.0,
+              "point7Y": 0.6872498,
+              "point7Tension": 0.0,
+              "point7Type": "Single Curve",
+              "point8X": 1.0,
+              "point8Y": 0.6872498,
+              "point8Tension": 0.0,
+              "point8Type": "Single Curve",
+              "mix": 1.0
+            }
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "name": "Air",
+        "value": 0.375,
+        "modulates": [
+          {
+            "chain": 0,
+            "device": 0,
+            "parameter": "sync",
+            "amount": 0.5
+          }
+        ]
+      },
+      {
+        "name": "Macro 2",
+        "value": 0.0,
+        "modulates": [
+          {
+            "chain": 1,
+            "parameter": "volume",
+            "amount": -0.25
+          }
+        ]
+      },
+      {
+        "name": "Macro 3",
+        "value": 0.0,
+        "modulates": []
+      },
+      {
+        "name": "Macro 4",
+        "value": 0.0,
+        "modulates": []
+      },
+      {
+        "name": "Macro 5",
+        "value": 0.0,
+        "modulates": []
+      },
+      {
+        "name": "Macro 6",
+        "value": 0.0,
+        "modulates": []
+      },
+      {
+        "name": "Macro 7",
+        "value": 0.0,
+        "modulates": []
+      },
+      {
+        "name": "Macro 8",
+        "value": 0.0,
+        "modulates": []
+      }
+    ]
+  }
+}

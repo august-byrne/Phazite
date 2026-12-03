@@ -1,0 +1,17 @@
+{
+  "kind": "device",
+  "device": {
+    "name": "Shimmer",
+    "instrument": false,
+    "plugin": {
+      "format": "VST3",
+      "name": "Shimmer",
+      "manufacturer": "Nobody Audio",
+      "identifier": "Shimmer.vst3",
+      "uid": 1234
+    },
+    "state": "c2V0dGluZ3M=",
+    "program": 3,
+    "mix": 0.5
+  }
+}

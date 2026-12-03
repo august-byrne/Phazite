@@ -595,22 +595,27 @@ TEST_CASE ("Devices value: a drum sampler with every field and every sound set r
     CHECK (held.values.size() == 3329);
     CHECK (held.sounds.size() == 1024);
 
+    // One parameter read alone from the element, as the song's values read it (SavedValues.h).
+    const auto readOne = [&element] (const phazite::devices::ParameterInfo& info)
+    {
+        return phazite::readSavedValue (
+            info, element.getChildWithName (schema::VALUES).getProperty (juce::Identifier (juce::String (info.id.data(), info.id.size()))));
+    };
+
     for (int i = 0; i < (int) DrumSampler::info.parameters.size(); i += 97)
-        CHECK (juce::exactlyEqual (held.getParameterValue (i),
-                                   phazite::readDeviceParameterValue (element, DrumSampler::info.parameters[(size_t) i])));
+        CHECK (juce::exactlyEqual (held.getParameterValue (i), readOne (DrumSampler::info.parameters[(size_t) i])));
 
     // What reading it costs: whole, as the song holds it, against the old reading of one parameter, and of every one.
     const auto place = phazite::readDevicePlace (element);
     std::optional<DeviceValue> readWhole;
     auto sum = 0.0f;
     const auto whole = phazite::test::countAllocations ([&] { readWhole = phazite::readHeldDevice (element, place); });
-    const auto one =
-        phazite::test::countAllocations ([&] { sum += phazite::readDeviceParameterValue (element, DrumSampler::info.parameters[1000]); });
+    const auto one = phazite::test::countAllocations ([&] { sum += readOne (DrumSampler::info.parameters[1000]); });
     const auto every = phazite::test::countAllocations (
         [&]
         {
             for (const auto& info : DrumSampler::info.parameters)
-                sum += phazite::readDeviceParameterValue (element, info);
+                sum += readOne (info);
         });
     CHECK (std::isfinite (sum));
     const auto start = juce::Time::getMillisecondCounterHiRes();

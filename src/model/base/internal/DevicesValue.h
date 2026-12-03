@@ -357,8 +357,6 @@ inline PluginIdentity readPluginIdentity (const juce::ValueTree& device)
     return readPluginIdentity (TreeView (device));
 }
 
-bool readIsInstrument (const juce::ValueTree& element); // DeviceValue::isInstrument()
-
 template <ElementView View>
 juce::String readDeviceElementName (const View& element); // a CONTAINER's (containerName), a CHAIN's (chainName)
 extern template juce::String readDeviceElementName (const NodeView&);
@@ -369,12 +367,8 @@ inline juce::String readDeviceElementName (const juce::ValueTree& element)
     return readDeviceElementName (TreeView (element));
 }
 
-// Phazite's own device's value set by hand of one of its parameters (its VALUES' property of the parameter's ID, as
-// readSavedValue() reads it), the parameter's default for none, its name made a text, or taken as the caller holds it; and
-// one of a SOUNDS' properties, empty for none (what the sounds' loaders take: model/devices/internal/DrumKit.h,
+// One of a SOUNDS' properties, empty for none (what the sounds' loaders take: model/devices/internal/DrumKit.h,
 // SamplerSound.h, Wavetables.h).
-float readDeviceParameterValue (const juce::ValueTree& device, const devices::ParameterInfo&);
-float readDeviceParameterValue (const juce::ValueTree& device, const devices::ParameterInfo&, const juce::Identifier& id);
 juce::String readSoundsProperty (const juce::ValueTree& sounds, const juce::Identifier& property);
 
 // The IDs of what an owner's element lists, in its order (readDeviceElementID()): a TRACK's or the MASTER's DEVICEs and

@@ -189,7 +189,7 @@ The mixer, the Devices view and the inspector.
 
 | File | What it holds |
 |---|---|
-| `Browser.*` | The browser. It also saves presets and shows them, swaps a pad's sound or a device's preset in place (Swap) with its strip over the search, and names collections in a field over its tree. |
+| `Browser.*` | The browser. It also saves presets and shows them, swaps a pad's sound or a device's preset in place (Swap) with its strip over the search, and names collections in a field over its tree; renames and deletes the user's own presets from their rows. |
 | `FilterBar.*` | The filters under its search. |
 | `SoundView.*` | What a sound selected in the browser holds, under its tree: its waveform, whether it is a loop (at what tempo, how many bars) or a one-shot, how long it lasts, and its format. |
 | `PluginPicker.*` | The plug-in picker (F8). |

@@ -4,6 +4,7 @@
 #include "model/base/WholeFile.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/notes/NoteValues.h"
+#include "model/presets/PresetModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
@@ -2113,7 +2114,132 @@ juce::PopupMenu Browser::getItemMenu (const LibraryItem& item, bool canRemoveFol
                           safeThis->rebuildPlaces();
                       });
 
+    // A preset of the user's, as a collection: its name typed anew over its row, or it deleted once asked (to the recycle bin,
+    // with its sounds). Phazite's own presets have neither.
+    if (isUserPreset (item))
+    {
+        menu.addSeparator();
+        menu.addItem ("Rename...",
+                      [safeThis, file = item.file]
+                      {
+                          if (safeThis != nullptr)
+                              safeThis->renamePreset (file);
+                      });
+        menu.addItem ("Delete Preset",
+                      [safeThis, file = item.file]
+                      {
+                          if (safeThis == nullptr)
+                              return;
+
+                          const auto name = file.getFileNameWithoutExtension();
+                          juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                                            .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                                            .withTitle ("Delete the preset " + name + "?")
+                                                            .withMessage ("It moves to the recycle bin, with its sounds.")
+                                                            .withButton ("Delete", 1)
+                                                            .withButton ("Cancel", 0)
+                                                            .withAssociatedComponent (safeThis.getComponent()),
+                                                        [safeThis, file] (int chosen)
+                                                        {
+                                                            if (safeThis != nullptr && chosen == 1)
+                                                                safeThis->deletePreset (file);
+                                                        });
+                      });
+    }
+
     return menu;
+}
+
+bool Browser::isUserPreset (const LibraryItem& item) const
+{
+    return item.kind == LibraryItem::Kind::preset && library.getPresetsFolder() != juce::File()
+           && item.file.isAChildOf (library.getPresetsFolder());
+}
+
+void Browser::renamePreset (const juce::File& preset)
+{
+    // Over its row: the selected one if it shows it (a preset can show in Favorites and under its device at once), else
+    // the first that does.
+    const juce::TreeViewItem* row = nullptr;
+    const auto shows = [&preset] (juce::TreeViewItem* each)
+    {
+        const auto* node = dynamic_cast<Node*> (each);
+        const auto* item = node != nullptr ? node->getItem() : nullptr;
+        return item != nullptr && item->kind == LibraryItem::Kind::preset && item->file == preset;
+    };
+
+    if (auto* selected = tree->getSelectedItem (0); selected != nullptr && shows (selected))
+        row = selected;
+
+    for (int i = 0; i < tree->getNumRowsInTree() && row == nullptr; ++i)
+        if (shows (tree->getItemOnRow (i)))
+            row = tree->getItemOnRow (i);
+
+    const juce::Component::SafePointer<Browser> safeThis (this);
+    askForName (row, preset.getFileNameWithoutExtension(),
+                [safeThis, preset] (const juce::String& newName)
+                {
+                    if (safeThis == nullptr || newName == preset.getFileNameWithoutExtension())
+                        return;
+
+                    if (const auto renamed = renameUserPreset (safeThis->library.getPresetsFolder(), preset, newName); renamed.failed())
+                        safeThis->showPresetProblem ("Phazite couldn't rename the preset", renamed.getErrorMessage());
+                    else
+                        safeThis->presetFileChanged (preset, preset.getSiblingFile (newName.trim() + presetExtension));
+                });
+}
+
+void Browser::deletePreset (const juce::File& preset)
+{
+    const auto deleted = deleteUserPreset (library.getPresetsFolder(), preset);
+
+    if (deleted.failed())
+        showPresetProblem ("Phazite couldn't delete the preset", deleted.getErrorMessage());
+
+    // Told whether or not it all went: its folder of sounds may stay when the preset went.
+    presetFileChanged (preset, {});
+}
+
+void Browser::presetFileChanged (const juce::File& from, const juce::File& to)
+{
+    // Its place in favorites and collections follows it (its text, and so what they know it by, changed with its folder of
+    // sounds); the index takes the one away and the other in, as for a preset saved (onIndexChanged then lists the places
+    // again: a device's row whose count changed, search).
+    if (to != juce::File())
+        library.noteFileMoved (from, to);
+
+    library.notePresetSaved (from);
+
+    if (to != juce::File())
+        library.notePresetSaved (to);
+
+    // The rows that showed it, under a device or in a folder, looked at again from the disk at once, where the count of
+    // their presets alone wouldn't list them again (a rename); and the sets that show it.
+    std::set<Node*> folders;
+
+    for (int i = 0; i < tree->getNumRowsInTree(); ++i)
+        if (auto* node = dynamic_cast<Node*> (tree->getItemOnRow (i)))
+            if (const auto* item = node->getItem(); item != nullptr && item->kind == LibraryItem::Kind::preset && item->file == from)
+                if (auto* parent = dynamic_cast<Node*> (node->getParentItem()))
+                    folders.insert (parent);
+
+    for (auto* folder : folders)
+        folder->lookAgain (true);
+
+    refreshPlace (BrowserPlace::Kind::favorites);
+    refreshPlace (BrowserPlace::Kind::collection);
+    refreshPlace (BrowserPlace::Kind::recent);
+}
+
+void Browser::showPresetProblem (const juce::String& heading, const juce::String& reason)
+{
+    juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                      .withIconType (juce::MessageBoxIconType::WarningIcon)
+                                      .withTitle (heading)
+                                      .withMessage (reason)
+                                      .withButton ("OK", 0)
+                                      .withAssociatedComponent (this),
+                                  nullptr);
 }
 
 juce::PopupMenu Browser::getPlaceMenu (const BrowserPlace& place)

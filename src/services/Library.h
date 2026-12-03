@@ -224,10 +224,10 @@ public:
     juce::File getFactoryPresetsFolder() const { return factoryPresetsFolder; }
 
     // A preset Phazite has written (a new one, or one saved over another), put into the index by its path without a walk:
-    // its header read and its entry added or replaced (taken away, if it isn't there), on a thread of its own, then
-    // onIndexChanged told; isIndexing() meanwhile. Nothing for a file outside the library's folders, which no walk finds
-    // either. A walk under way as it is saved takes it in too, where it listed the preset's folder before the save.
-    // Message thread.
+    // its header read and its entry added or replaced (taken away, if it isn't there as its path spells it: one renamed in
+    // its case alone, where names ignore case), on a thread of its own, then onIndexChanged told; isIndexing() meanwhile.
+    // Nothing for a file outside the library's folders, which no walk finds either. A walk under way as it is saved takes it
+    // in too, where it listed the preset's folder before the save. Message thread.
     void notePresetSaved (const juce::File&);
 
     // The devices that can be added changed (a plug-in scan found others, or lost some): onIndexChanged is told, so that what
@@ -533,6 +533,12 @@ public:
     bool isInCollection (const LibraryItem&, const juce::String& collection) const;
     void setInCollection (const LibraryItem&, const juce::String& collection, bool);
     std::vector<LibraryItem> getCollection (const juce::String& name) const; // those still there, in the order added
+
+    // A file Phazite renamed or moved itself (a preset of the user's, model/presets/PresetModel.h: renameUserPreset()): its
+    // place in favorites and in the collections given the file where it is now, by its key and what its start holds now (a
+    // preset's text names its folder of sounds, which a rename changes), so that it stays in them at once, as it would once
+    // the index found it again by its start, had that not changed. Message thread.
+    void noteFileMoved (const juce::File& from, const juce::File& to);
 
     // Items put into the song, newest first.
     void noteUsed (const LibraryItem&);

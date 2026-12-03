@@ -363,7 +363,7 @@ TEST_CASE ("Every choice of Phazite's devices and modulators is saved by a name 
                        == juce::String::fromUTF8 (phazite::devices::getChoiceName (parameter, i).data(),
                                                   (int) phazite::devices::getChoiceName (parameter, i).size()));
 
-            CHECK (phazite::readDeviceParameterValue (element, parameter) == doctest::Approx (value));
+            CHECK (phazite::readSavedValue (parameter, saved) == doctest::Approx (value));
         }
     }
 }

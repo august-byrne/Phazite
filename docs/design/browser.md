@@ -328,6 +328,13 @@ keymaps and Alt+F8 in FL Studio's.
   Collection**: the collections are ticked where the item is in them (choosing one again takes it out), and **New
   Collection...** names a new one in a field over the tree. A collection's menu has **Rename...** and **Delete
   Collection**, which asks first; its sounds stay where they are on disk.
+- **The user's own presets** have **Rename...** and **Delete Preset** in their right-click menus, as a collection has:
+  Rename names one in a field over its row, and the preset's file and its folder of sounds ("Kit Sounds") take the name
+  together, the paths it holds following, so that it loads its sounds as before; a name taken there, or one no file can
+  have, is refused with the reason. Delete asks first, then moves the preset and its folder of sounds to the recycle bin;
+  where the bin refuses, the preset stays and the browser says so. Its rows follow, its folder looked at again on the
+  disk. Favorites and collections keep a renamed preset (the library is told where it went); a deleted one shows in
+  neither, and shows again if it comes back from the bin. Phazite's own presets have neither.
 - **Kept by file:** a sound, MIDI file or preset is known by its size and the SHA-256 of its first 64 KiB besides its
   path, so one renamed or moved stays in its collections and among the favorites, found again in the folder it was
   in, or anywhere in the library. The index looks for them on its own thread as it is built; a listing that misses

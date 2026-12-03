@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/DeviceFiles.h"
-#include "devices/drums/DrumSampler.h"
-#include "devices/sampler/Sampler.h"
-#include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/DevicesValue.h"
@@ -17,26 +14,6 @@ namespace
     juce::File getProjectFolder (const Song& song)
     {
         return song.getFile() != juce::File() ? song.getFile().getParentDirectory() : juce::File();
-    }
-
-    // The properties of a device's sounds (Schema.h: SOUNDS) that name files: a drum sampler's pads' and a synth's
-    // oscillators', whose names differ; none for other elements.
-    std::vector<juce::Identifier> getFileProperties (const juce::ValueTree& state)
-    {
-        std::vector<juce::Identifier> properties;
-
-        if (! state.hasType (schema::SOUNDS))
-            return properties;
-
-        for (int pad = 0; pad < devices::DrumSampler::numPads; ++pad)
-            for (int layer = 0; layer < devices::DrumSampler::numLayers; ++layer)
-                properties.push_back (schema::getPadSoundFile (pad, layer));
-
-        for (int osc = 0; osc < devices::Synth::numOscillators; ++osc)
-            properties.push_back (schema::getOscillatorWavetableFile (osc));
-
-        properties.push_back (schema::samplerSampleFile);
-        return properties;
     }
 } // namespace
 
@@ -56,15 +33,13 @@ juce::File findProjectFile (const Song& song, const juce::String& path)
     return readSongPath (path, getProjectFolder (song));
 }
 
-void writeDeviceFilePaths (const Song& song, juce::ValueTree& state)
+juce::String getPresetSoundPath (const Song& song, const juce::Identifier& property, const juce::String& path)
 {
-    for (const auto& property : getFileProperties (state))
-        if (const auto path = state[property].toString(); path.isNotEmpty() && (! juce::File::isAbsolutePath (path) || isHomePath (path)))
-            if (const auto file = findProjectFile (song, path); file != juce::File())
-                state.setProperty (property, file.getFullPathName(), nullptr);
+    if (schema::isSoundFileProperty (property) && path.isNotEmpty() && (! juce::File::isAbsolutePath (path) || isHomePath (path)))
+        if (const auto file = findProjectFile (song, path); file != juce::File())
+            return file.getFullPathName();
 
-    for (auto child : state)
-        writeDeviceFilePaths (song, child);
+    return path;
 }
 
 juce::String getWhySoundNotTaken (const juce::String& path)

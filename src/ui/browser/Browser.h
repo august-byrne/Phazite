@@ -147,11 +147,16 @@ public:
     static juce::int64 countRowsMade() noexcept;
     int lookAgainAtOpenFolders (bool cameToFront); // how many it looked at again
 
-    // A row's menu, as a right-click shows it: an item's (into the song, favorites, collections, its folder), or a place's
-    // (a collection's: rename or delete it). And the field that names a collection, while it shows.
+    // A row's menu, as a right-click shows it: an item's (into the song, favorites, collections, its folder; a preset of the
+    // user's: rename or delete it), or a place's (a collection's: rename or delete it). And the field that names a collection
+    // or a preset, while it shows.
     juce::PopupMenu getItemMenu (const LibraryItem&, bool canRemoveFolder);
     juce::PopupMenu getPlaceMenu (const BrowserPlace&);
     juce::TextEditor* getNameField() noexcept;
+
+    // A preset of the user's deleted, as its row's Delete Preset does once its question is answered Delete (the model's
+    // deleteUserPreset(): to the recycle bin, with its folder of sounds); what goes wrong is shown.
+    void deletePreset (const juce::File& preset);
 
     static constexpr int rowHeight = ListRow::height;
 
@@ -311,6 +316,13 @@ private:
     // given at first; done gets the name typed, as Enter or a click elsewhere leaves it, unless Esc does.
     void askForName (const juce::TreeViewItem*, const juce::String& name, std::function<void (const juce::String&)> done);
     void newCollection (std::optional<LibraryItem> toAdd); // named as the user types, with an item in it if one is given
+
+    // A preset of the user's (in the library's presets folder, not one of Phazite's own); renamed in a field over its row;
+    // and, once renamed or deleted, the library told, and the rows that showed it looked at again from the disk.
+    bool isUserPreset (const LibraryItem&) const;
+    void renamePreset (const juce::File& preset);
+    void presetFileChanged (const juce::File& from, const juce::File& to);
+    void showPresetProblem (const juce::String& heading, const juce::String& reason);
 
     // The search the rows of searchRoot show: its text and its filters, which a search for the same shows again without
     // looking (a swap's end, which puts back the rows as they were).

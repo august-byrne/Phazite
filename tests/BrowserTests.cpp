@@ -16,6 +16,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/plugins/internal/PluginHost.h"
 #include "model/presets/PresetModel.h"
+#include "model/presets/internal/Presets.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playback.h"
@@ -2247,6 +2248,137 @@ TEST_CASE ("An open device's row lists its presets again as one is saved for it 
     CHECK (screen.rows().contains ("Acid Bass, Synth")); // Bass open still
     REQUIRE (screen.browser->getSelectedItem().has_value());
     CHECK (screen.browser->getSelectedItem()->name == juce::String ("My Synth"));
+}
+
+TEST_CASE ("A preset of the user's is renamed over its row and deleted from its menu, its row following; Phazite's own have "
+           "neither; favorites and collections keep it renamed")
+{
+    // Removed as the tests remove a preset's files (deleted, not to the system's bin, which Linux CI hasn't).
+    phazite::setPresetFileRemoval ([] (const juce::File& gone) { return gone.deleteRecursively(); });
+    const juce::ScopeGuard asTheAppDoes { [] { phazite::setPresetFileRemoval (nullptr); } };
+
+    PresetScreen screen;
+    auto& library = screen.library;
+    screen.makeBrowser();
+    auto& browser = *screen.browser;
+    screen.click ("Instruments");
+    screen.clickChevron ("Synth");
+    screen.click ("Bass");
+    const auto shows = [&screen] (const juce::String& name)
+    {
+        for (const auto& row : screen.rows())
+            if (row.upToFirstOccurrenceOf (",", false, false) == name)
+                return true;
+
+        return false;
+    };
+
+    REQUIRE (shows ("My Synth"));
+    REQUIRE (shows ("Acid Bass"));
+
+    // Phazite's own preset's menu has neither; the user's has both.
+    const auto shipped = library.findItem (screen.factory.getChildFile ("Synth/Bass/Acid Bass.phazitepreset").getFullPathName());
+    const auto mine = library.findItem (screen.own.getChildFile ("Synth/My Synth.phazitepreset").getFullPathName());
+    REQUIRE (shipped.has_value());
+    REQUIRE (mine.has_value());
+    CHECK (phazite::test::findMenuItem (browser.getItemMenu (*shipped, false), { "Rename..." }) == nullptr);
+    CHECK (phazite::test::findMenuItem (browser.getItemMenu (*shipped, false), { "Delete Preset" }) == nullptr);
+    CHECK (phazite::test::findMenuItem (browser.getItemMenu (*mine, false), { "Delete Preset" }) != nullptr);
+
+    // A favorite, and in a collection.
+    library.setFavorite (*mine, true);
+    library.addCollection ("Leads");
+    library.setInCollection (*mine, "Leads", true);
+
+    // Rename... names it in a field over its row: its row shows its new name, once the disk is looked at again.
+    REQUIRE (phazite::test::runMenuItem (browser.getItemMenu (*mine, false), { "Rename..." }));
+    auto* field = browser.getNameField();
+    REQUIRE (field != nullptr);
+    CHECK (field->getText() == juce::String ("My Synth"));
+    CHECK (field->getY() == getRow (browser, "My Synth").getY() + browser.getTree().getY());
+    field->selectAll();
+    field->insertTextAtCaret ("Lead Synth");
+    phazite::test::dispatchPendingMessages();
+    screen.window->pressKey (returnKey);
+    const auto renamed = screen.own.getChildFile ("Synth/Lead Synth.phazitepreset");
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return shows ("Lead Synth") && ! shows ("My Synth") && ! library.isIndexing() && ! library.isReadingFolders(); }));
+    CHECK (renamed.existsAsFile());
+    CHECK_FALSE (mine->file.exists());
+    CHECK (shows ("Acid Bass"));
+
+    // Still a favorite and in its collection, under its new name.
+    const auto now = library.findItem (renamed.getFullPathName());
+    REQUIRE (now.has_value());
+    CHECK (library.isFavorite (*now));
+    CHECK (library.isInCollection (*now, "Leads"));
+    REQUIRE (library.getFavorites().size() == 1);
+    CHECK (library.getFavorites()[0].file == renamed);
+    REQUIRE (library.getCollection ("Leads").size() == 1);
+    CHECK (library.getCollection ("Leads")[0].file == renamed);
+
+    // Deleted, as Delete Preset does once asked: its row goes, and neither its favorites nor its collection show it.
+    browser.deletePreset (renamed);
+    CHECK_FALSE (renamed.exists());
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return ! shows ("Lead Synth") && ! library.isIndexing() && ! library.isReadingFolders(); }));
+    CHECK (shows ("Acid Bass"));
+    CHECK (library.getFavorites().empty());
+    CHECK (library.getCollection ("Leads").empty());
+}
+
+TEST_CASE ("A preset of the user's renamed in its case alone shows one row, of its new name")
+{
+    // On Windows the two names are one file: the index may hold both spellings for a moment, and ends with one.
+    PresetScreen screen;
+    auto& library = screen.library;
+    screen.makeBrowser();
+    auto& browser = *screen.browser;
+    screen.click ("Instruments");
+    screen.clickChevron ("Synth");
+    const auto countRows = [&screen] (const juce::String& name)
+    {
+        auto count = 0;
+
+        for (const auto& row : screen.rows())
+            if (row.upToFirstOccurrenceOf (",", false, false).equalsIgnoreCase (name))
+                ++count;
+
+        return count;
+    };
+
+    REQUIRE (countRows ("My Synth") == 1);
+    const auto mine = library.findItem (screen.own.getChildFile ("Synth/My Synth.phazitepreset").getFullPathName());
+    REQUIRE (mine.has_value());
+    REQUIRE (phazite::test::runMenuItem (browser.getItemMenu (*mine, false), { "Rename..." }));
+    auto* field = browser.getNameField();
+    REQUIRE (field != nullptr);
+    field->selectAll();
+    field->insertTextAtCaret ("my synth");
+    phazite::test::dispatchPendingMessages();
+    screen.window->pressKey (returnKey);
+
+    const auto shownAsNew = [&screen]
+    {
+        for (const auto& row : screen.rows())
+            if (row.upToFirstOccurrenceOf (",", false, false) == "my synth")
+                return true;
+
+        return false;
+    };
+
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return shownAsNew() && countRows ("my synth") == 1 && ! library.isIndexing() && ! library.isReadingFolders(); }));
+    phazite::test::dispatchPendingMessages();
+    CHECK (countRows ("my synth") == 1);
+
+    // The folder holds the new name alone.
+    juce::StringArray names;
+
+    for (const auto& each : screen.own.getChildFile ("Synth").findChildFiles (juce::File::findFiles, false))
+        names.add (each.getFileName());
+
+    CHECK (names == juce::StringArray { "my synth.phazitepreset" });
 }
 
 TEST_CASE ("A device's row left open while it has no presets forgets the folders that were open within it")

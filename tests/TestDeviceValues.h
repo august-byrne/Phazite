@@ -92,4 +92,11 @@ void setPluginStateInStep (Song&, DeviceID, const juce::MemoryBlock&);
 
 // One of a device's sounds (Schema.h: SOUNDS) written outside the history, as a sound file gone since the song took it.
 void writeDeviceSoundByHand (Song&, DeviceID, const juce::Identifier& property, const juce::String& value);
+
+//==============================================================================
+// A track preset's text with a number past every type's range (1e300, -1e300, 1e19, -1e19) in each field Phazite reads as a
+// whole number: two plug-ins' programs and IDs (neither installed), an instrument container's chain's notes, and where its
+// macros' and the track's modulator's modulations point; a step sequencer's steps too. For the presets' reader
+// (tests/PresetTests.cpp) and its fuzzing (tests/FuzzTests.cpp).
+juce::String getHugeNumbersPreset();
 } // namespace phazite::test

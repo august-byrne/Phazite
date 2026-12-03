@@ -23,10 +23,11 @@ const std::vector<juce::Identifier>& getSoundProperties (const devices::DeviceIn
 juce::String getProjectPath (const Song&, const juce::File&);
 juce::File findProjectFile (const Song&, const juce::String& path);
 
-// Devices' states as a preset holds them before it is written (model/presets/internal/Presets.h): their files by their full
-// paths, so that another project can copy them in (a preset's file names them from its own folder: PresetModel.h). It goes
-// through a state and everything in it (a container's, a track's), and isn't an undo step: the state isn't in a project.
-void writeDeviceFilePaths (const Song& from, juce::ValueTree& state);
+// One of a device's sounds (a property of its type's, getSoundProperties(), and the song's text of it) as a preset holds it
+// before it is written (model/presets/internal/Presets.h): a file by its full path, so that another project can copy it in
+// (a preset's file names it from its own folder: PresetModel.h); any other sound, and a file the path names none of, as the
+// song holds it.
+juce::String getPresetSoundPath (const Song& from, const juce::Identifier& property, const juce::String& path);
 
 // Whether a path a preset names is a sound file a device can take from it: a full path to a file there, whose name says it
 // is audio (model/arrangement/internal/Import.h: getFileKind()), and never a network path, which isn't even looked at. A

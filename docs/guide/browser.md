@@ -39,6 +39,10 @@ folder in `Plug-ins`, so a plug-in called "Reverb" keeps its presets apart from 
 holds your presets kept elsewhere: at the top of your presets folder, or in a folder of a plug-in that isn't scanned
 (yet). Once you scan that plug-in, its presets show under it.
 
+Your own presets have **Rename...** and **Delete Preset** in their right-click menus. A preset renamed keeps its sounds
+(its folder of sounds takes the new name with it), its star and its collections; one deleted goes to the recycle bin
+with its sounds, after Phazite asks. The presets that come with Phazite can't be renamed or deleted.
+
 ## Search and tags
 
 Type in the search field to list what matches across the sounds, the presets, the folders and the devices: every word

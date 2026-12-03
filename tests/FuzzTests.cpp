@@ -8,6 +8,7 @@
 #include "GoldenFiles.h"
 #include "SongCheck.h"
 #include "TestClips.h"
+#include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
@@ -126,8 +127,8 @@ std::string findNonAudio (const juce::File& folder)
     return {};
 }
 
-// The seeds of the presets' cases: a preset of each kind of device Phazite has (the first that ships for each), and a track's
-// and a container's, made here.
+// The seeds of the presets' cases: a preset of each kind of device Phazite has (the first that ships for each), the golden
+// presets of each kind, one with numbers past every type's range, and a track's made here.
 std::vector<juce::MemoryBlock> getPresetSeeds (TestSong& s, const juce::File& folder)
 {
     std::vector<juce::MemoryBlock> seeds;
@@ -144,6 +145,20 @@ std::vector<juce::MemoryBlock> getPresetSeeds (TestSong& s, const juce::File& fo
         if (! presets.isEmpty())
             seeds.push_back (readBytes (presets[0]));
     }
+
+    // A preset of each kind as Save Preset writes it (tests/golden/presets: a sampler with its sound, a plug-in that isn't
+    // installed, a container of effects and an instrument container, and two tracks'), in the order of their names.
+    auto golden = getGoldenFolder().getChildFile ("presets").findChildFiles (juce::File::findFiles, false,
+                                                                             juce::String ("*") + phazite::presetExtension);
+    golden.sort();
+    REQUIRE (golden.size() == 6);
+
+    for (const auto& preset : golden)
+        seeds.push_back (readBytes (preset));
+
+    // And one with numbers past every type's range where it holds whole numbers.
+    const auto huge = getHugeNumbersPreset();
+    seeds.push_back (juce::MemoryBlock (huge.toRawUTF8(), huge.getNumBytesAsUTF8()));
 
     auto& song = *phazite::findSong (s.context);
     const auto track = s.addTrack ("Lead");

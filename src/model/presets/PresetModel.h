@@ -78,7 +78,8 @@ bool saveTrackPreset (const ProjectContext&, TrackID, const juce::File&);
 // (the user is told); the device plays as it was until then. Returns whether anything went in, or true once that copy
 // started. The sounds it names that can't be taken (on a network share, or not there), which their devices play their own
 // sounds in place of, are told by name as a problem with the song (internal/ProjectContext.h: reportProblem());
-// loadPresetInto() does all this the same.
+// loadPresetInto() does all this the same. A plug-in it holds that isn't installed here stays in its place with its
+// settings, as a project's does, playing nothing until it is, and the same problem names it.
 bool loadPreset (ProjectContext&, const juce::File&, TrackID);
 
 // Puts a device preset's settings and mix into a device of the preset's kind, in place of its own, as one undo step named
@@ -92,4 +93,16 @@ bool loadPresetInto (ProjectContext&, DeviceID, const juce::File&);
 // browser's menus and a plug-in's window load one: the undo step then brings back what the plug-in has now (known bug
 // 166). Then is told whether it loaded; not at all if the load was dropped (the wait's Cancel, another project).
 void loadPresetWithPluginStates (ProjectContext&, DeviceID, const juce::File&, std::function<void (bool loaded)> then = {});
+
+// A preset of the user's (a preset file in their presets' folder, given: Documents/Phazite/Presets, the library's) renamed:
+// its file and its folder of sounds ("Kit Sounds") take the new name, and the sounds it names from that folder are named from
+// the folder's new name, so that it loads them as before. Refused, with the reason as words to show, for a preset outside
+// that folder (one of Phazite's own), a name that is empty or that a file can't have, and a name another preset or folder
+// there has; a step that fails midway puts back what was done and says so. And one deleted: its file and its folder of
+// sounds moved to the system's recycle bin (internal/Presets.h: setPresetFileRemoval()); refused for one outside the folder,
+// and, where the bin refuses it, the preset is kept and that is said (its folder, if it alone was refused, is named).
+// Neither is an undo step: they change files, not the project. What a library or a browser shows of them is told by the
+// caller.
+juce::Result renameUserPreset (const juce::File& userPresets, const juce::File& preset, const juce::String& newName);
+juce::Result deleteUserPreset (const juce::File& userPresets, const juce::File& preset);
 } // namespace phazite
