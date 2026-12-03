@@ -3,6 +3,7 @@
 #include "engine/automation/Curve.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/SongValues.h"
@@ -481,7 +482,8 @@ namespace
     // set forgetWhatNamesTheGone() erases the curves of the gone by): a device's, a container's chain's (its volume, pan and
     // crossover), a channel's fader's or VCA's, a send's, a modulator's or a macro's, each an automated parameter's owner as
     // locateParameter() finds it, whether or not it knows the parameter now (a plug-in that isn't installed, or doesn't
-    // load, knows none of its own). The one notion of a curve's owner: the edits', the loader's and the erase's.
+    // load, knows none of its own). The one notion of a curve's owner: the edits', the loader's and the erase's; asked of one
+    // curve, the same of the song by the one ID (IDsHeld.h: holdsNameableID()).
     bool isCurveOwnerThere (const std::set<std::uint64_t>& items, DeviceID owner)
     {
         return items.contains (owner.getRaw());
@@ -1704,9 +1706,9 @@ std::optional<PointSelection> getSelectedPoints (const Selection& selection)
     auto* song = selection.getSong();
     const auto& parameter = selection.getPointsParameter();
 
-    // Of a curve whose device is there (one of a plug-in that isn't loaded too), as Selection::getNumObjectsSelected()
-    // counts them.
-    if (song == nullptr || ! parameter.isValid() || ! isCurveOwnerThere (getItemIDs (*song), parameter.device))
+    // Of a curve whose owner is there (a plug-in that isn't loaded too), by the one notion of a curve's owner asked of the song
+    // for its one ID (IDsHeld.h: holdsNameableID()), as Selection::getNumObjectsSelected() counts them.
+    if (song == nullptr || ! parameter.isValid() || ! holdsNameableID (*song, parameter.device.getRaw()))
         return {};
 
     // Where each selected point is in its curve now, by its key: the curve looked up once, and its points walked once, each

@@ -569,7 +569,14 @@ void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
     // loop's drag too.
     if (const auto* drag = gesture->getDrag())
         if (const auto directions = drag->getAutoScrollDirections())
-            editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions);
+            editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions,
+                               [this] (const juce::MouseEvent* again)
+                               {
+                                   if (again != nullptr && gesture != nullptr)
+                                       gesture->move (*again);
+
+                                   return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
+                               });
 
     if (gesture->startIfFarEnough (e))
         gesture->move (e);
@@ -715,6 +722,7 @@ struct TimelineEditor::UseListener : public juce::MouseListener
     void mouseUp (const juce::MouseEvent&) override
     {
         editor.holdsTimeline = false;
+        editor.letGoOfHeldDrag();
 
         if (const auto back = editor.toolChoice.mouseWentUp())
             editor.setTool (*back);
@@ -901,6 +909,7 @@ void TimelineEditor::showProject()
     zoomHistory.clear();
     handScrolls.dropRowsAim(); // scrolls by hand on their way were the last project's
     handScrolls.dropZoomAim();
+    letGoOfHeldDrag(); // and a drag held at an edge, the last project's
     updateGridControls();
     updateFollowButton();
     setViewStart ({});
@@ -954,7 +963,10 @@ void TimelineEditor::setScrollingAtFrames (bool atFrames)
     handScrolls.setAtFrames (atFrames);
 
     if (! atFrames)
+    {
         finishScrolls();
+        letGoOfHeldDrag(); // each report scrolls from now on
+    }
 }
 
 void TimelineEditor::showDisplayFrame (double seconds)
@@ -1300,7 +1312,11 @@ int TimelineEditor::takeWheelSteps (float wheelDelta, double stepsPerNotch, doub
 
 bool TimelineEditor::keyPressed (const juce::KeyPress& key)
 {
-    return key == juce::KeyPress::escapeKey && toolChoice.isMouseDown() && (ruler.cancelDrag() || cancelDrag());
+    if (key != juce::KeyPress::escapeKey || ! toolChoice.isMouseDown() || ! (ruler.cancelDrag() || cancelDrag()))
+        return false;
+
+    letGoOfHeldDrag(); // the view stays where the drag scrolled it
+    return true;
 }
 
 void TimelineEditor::mouseMagnify (const juce::MouseEvent& e, float scaleFactor)
@@ -1325,10 +1341,34 @@ void TimelineEditor::scrollByWheel (float wheelDelta)
     scrollViewTo (getScrollTarget() + BeatDuration::fromBeats (whole / getView().pixelsPerBeat));
 }
 
-void TimelineEditor::autoScroll (const juce::MouseEvent& e, juce::Rectangle<int> area, ScrollDirections directions)
+void TimelineEditor::autoScroll (const juce::MouseEvent& e, juce::Rectangle<int> area, ScrollDirections directions,
+                                 HeldDragCallback placeAgain)
 {
     const auto alongTime = directions != ScrollDirections::upAndDown && ! isViewFixed();
     const auto acrossRows = directions != ScrollDirections::sideways;
+
+    // While the display's frames come, the frames scroll (scrollHeldDrag()): a report says only how fast, from where the pointer
+    // is, and what to place again once a frame has scrolled. Away from the edges, nothing more.
+    if (handScrolls.isAtFrames() && isShowing())
+    {
+        const auto speed = TimelineScrolls::getDragScrollSpeeds (e.getPosition(), area, alongTime, acrossRows);
+
+        if (juce::exactlyEqual (speed.x, 0.0) && juce::exactlyEqual (speed.y, 0.0))
+        {
+            letGoOfHeldDrag();
+            return;
+        }
+
+        handScrolls.holdAtEdge (speed);
+        heldDrag.emplace (e);
+        heldDragComponent = e.eventComponent;
+        placeHeldDrag = std::move (placeAgain);
+        return;
+    }
+
+    if (handScrolls.isHeldAtEdge())
+        letGoOfHeldDrag(); // the frames stopped coming: each report scrolls from now on
+
     const auto pixels = handScrolls.takeDragScroll (e, area, editorView.getStep(), alongTime, acrossRows);
 
     if (! juce::exactlyEqual (pixels.x, 0.0))
@@ -1342,6 +1382,60 @@ void TimelineEditor::autoScroll (const juce::MouseEvent& e, juce::Rectangle<int>
 
     if (! juce::exactlyEqual (pixels.y, 0.0))
         scrollVerticallyBy ((int) pixels.y);
+}
+
+void TimelineEditor::scrollHeldDrag (double seconds)
+{
+    // Its component gone, or blocked by a modal component over it (the settings' card, the window's hold), which takes its drags
+    // as it takes the mouse's; the mouse up (a release the editor didn't hear of), nothing shown, or the drag no longer running
+    // (one that stopped itself, its items gone): it holds nothing more.
+    if (! heldDrag.has_value() || heldDragComponent == nullptr || heldDragComponent->isCurrentlyBlockedByAnotherModalComponent()
+        || ! timelineContext.hasProject() || ! isShowing() || ! isMouseButtonDown (true) || placeHeldDrag == nullptr
+        || ! HeldDragCallback (placeHeldDrag) (nullptr))
+    {
+        letGoOfHeldDrag();
+        return;
+    }
+
+    // As far as the frame's time takes it at the edge's speed, the view as a scroll by hand puts it at a frame (finishScrolls()),
+    // and the rows; then what is dragged, placed again from the mouse's last report in the view this frame shows.
+    const auto pixels = handScrolls.takeEdgeScroll (seconds, editorView.getStep());
+    auto moved = false;
+
+    if (! juce::exactlyEqual (pixels.x, 0.0))
+    {
+        const auto before = getView().start;
+        handScrolls.dropViewAim();
+        placeView (getView().xToBeat (pixels.x), false);
+
+        if (getView().start != before)
+        {
+            moved = true;
+            pauseFollowing();
+        }
+    }
+
+    if (! juce::exactlyEqual (pixels.y, 0.0))
+        moved = scrollVerticallyBy ((int) pixels.y) || moved;
+
+    // From copies: what it places may end the drag (Escape's, another project's), which lets go of what is held; and once it
+    // stops itself, nothing more.
+    if (moved)
+    {
+        const auto place = placeHeldDrag;
+        const auto report = *heldDrag;
+
+        if (! place (&report))
+            letGoOfHeldDrag();
+    }
+}
+
+void TimelineEditor::letGoOfHeldDrag()
+{
+    handScrolls.letGoOfEdge();
+    heldDrag.reset();
+    heldDragComponent = nullptr;
+    placeHeldDrag = nullptr;
 }
 
 //==============================================================================
@@ -1611,6 +1705,11 @@ void TimelineEditor::setSubPixel (float shift)
 void TimelineEditor::showFrame (double seconds)
 {
     handScrolls.frameShown();
+
+    // A drag held at an edge scrolls by the frame's share, and what it drags goes where the pointer is in the view this frame
+    // shows, before the song's changes are told (the next paragraph), so that the frame shows both.
+    if (handScrolls.isHeldAtEdge())
+        scrollHeldDrag (seconds);
 
     // While the mouse is down in a press or a drag of the editor's own (on any of its parts: the lanes, the strips, the headers,
     // the ruler, which are its children), what changed in the song since the views were told last is told now rather than

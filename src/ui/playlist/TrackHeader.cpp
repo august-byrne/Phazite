@@ -5,7 +5,9 @@
 #include "model/mixer/MixerModel.h"
 #include "model/transport/RecordingModel.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/timeline/TimelineGesture.h"
 
+#include <memory>
 #include <utility>
 
 namespace phazite::ui
@@ -15,7 +17,6 @@ namespace
     constexpr int resizeEdgeHeight = 5; // the bottom edge, which resizes the track when dragged
     constexpr int buttonSize = 24;
     constexpr int minButtonSize = 16;     // the switches shrink to fit a short row, down to this
-    constexpr int dragThreshold = 4;      // pixels the mouse moves before a press becomes a drag that moves the tracks
     constexpr float kindIconAlpha = 0.6f; // a folder's or a return's icon is drawn in the header's ink, a little muted
     constexpr float kindIconSize = 14.0f;
     constexpr int kindIconRoom = 180;   // a header narrower than this gives its folder's or return's icon's room to its name
@@ -51,6 +52,57 @@ void paintTrackStrips (juce::Graphics& g, const juce::Component& component, cons
     g.setColour (row.colour);
     g.fillRect (x, 0, TrackStrip::width, height);
 }
+
+//==============================================================================
+// A header's drags (ui/timeline/TimelineGesture.h). The selected tracks, moved to another place among the playlist's tracks,
+// where the playlist shows they would go (Owner::trackDragged()) and puts them as the mouse goes up, in one step; or carried
+// out past the playlist's left edge, toward the browser (Owner::trackDraggedOut()), which drags and drops them from then on.
+struct TrackHeader::MoveTracks : public TimelineDrag
+{
+    explicit MoveTracks (TrackHeader& h)
+        : header (h)
+    {
+    }
+
+    bool start (const juce::MouseEvent&) override
+    {
+        header.setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+        return true;
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        if (header.owner.trackDraggedOut (header, e))
+            return false; // the drag-and-drop container has it now
+
+        header.owner.trackDragged (header, e);
+        return true;
+    }
+
+    void finish (const juce::MouseEvent& e) override { header.owner.trackDragEnded (header, e); }
+
+    TrackHeader& header;
+};
+
+// The track's height, as view state (no undo step), from where it was by as far as the mouse has gone up or down.
+struct TrackHeader::ResizeTrack : public TimelineDrag
+{
+    explicit ResizeTrack (TrackHeader& h)
+        : header (h),
+          heightAtPress (getShownTrackHeight (h.row))
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        setShownTrackHeight (header.context, header.row.id, heightAtPress + e.getDistanceFromDragStartY());
+        header.owner.trackHeightChanged();
+        return true;
+    }
+
+    TrackHeader& header;
+    const int heightAtPress;
+};
 
 //==============================================================================
 TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackRow& shown)
@@ -111,6 +163,8 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
 
     updateColours();
 }
+
+TrackHeader::~TrackHeader() = default;
 
 void TrackHeader::update (const TrackRow& shown, bool isSelected)
 {
@@ -330,8 +384,7 @@ void TrackHeader::mouseExit (const juce::MouseEvent&)
 
 void TrackHeader::mouseDown (const juce::MouseEvent& e)
 {
-    drag = Drag::none;
-    selectOnMouseUp = false;
+    gesture = nullptr;
 
     // The master's row only names the lanes under it: no selecting, moving, resizing or renaming it.
     if (isMaster())
@@ -352,8 +405,8 @@ void TrackHeader::mouseDown (const juce::MouseEvent& e)
             return;
         }
 
-        drag = Drag::resize;
-        heightAtDragStart = getShownTrackHeight (row);
+        gesture = std::make_unique<TimelineGesture>();
+        gesture->begin (std::make_unique<ResizeTrack> (*this));
         return;
     }
 
@@ -377,51 +430,42 @@ void TrackHeader::mouseDown (const juce::MouseEvent& e)
 
     // Clicking a selected track keeps the selection, so that all of it can be dragged; without a drag, the click selects
     // this track alone when the mouse goes up.
+    gesture = std::make_unique<TimelineGesture>();
+    gesture->propose (std::make_unique<MoveTracks> (*this));
+
     if (selected && ! (e.mods.isCommandDown() || e.mods.isShiftDown()))
-        selectOnMouseUp = true;
+        gesture->clickOnMouseUp = true;
     else
         owner.trackClicked (row.id, e.mods);
-
-    drag = Drag::pending;
 }
 
 void TrackHeader::mouseDrag (const juce::MouseEvent& e)
 {
-    if (drag == Drag::resize)
-    {
-        setShownTrackHeight (context, row.id, heightAtDragStart + e.getDistanceFromDragStartY());
-        owner.trackHeightChanged();
-        return;
-    }
-
-    if (drag == Drag::pending && e.getDistanceFromDragStart() > dragThreshold)
-    {
-        drag = Drag::move;
-        selectOnMouseUp = false;
-        setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-    }
-
-    if (drag == Drag::move)
-    {
-        if (owner.trackDraggedOut (*this, e))
-            drag = Drag::out; // the drag-and-drop container has it now
-        else
-            owner.trackDragged (*this, e);
-    }
+    if (gesture != nullptr && gesture->startIfFarEnough (e))
+        gesture->move (e);
 }
 
 void TrackHeader::mouseUp (const juce::MouseEvent& e)
 {
-    if (drag == Drag::move)
-        owner.trackDragEnded (*this, e);
-    else if (selectOnMouseUp)
-        owner.trackClicked (row.id, {});
+    if (gesture == nullptr)
+        return;
 
-    if (drag == Drag::move || drag == Drag::out)
+    // A click, or the tracks put where the drag took them; the cursor back from the moving hand, unless the drag sized the track.
+    const auto ended = std::move (gesture);
+
+    if (ended->isPending())
+    {
+        if (ended->clickOnMouseUp)
+            owner.trackClicked (row.id, {});
+
+        return;
+    }
+
+    const auto resized = dynamic_cast<const ResizeTrack*> (ended->getDrag()) != nullptr;
+    ended->finish (e);
+
+    if (! resized)
         setMouseCursor (juce::MouseCursor::NormalCursor);
-
-    drag = Drag::none;
-    selectOnMouseUp = false;
 }
 
 void TrackHeader::focusOfChildComponentChanged (FocusChangeType cause)

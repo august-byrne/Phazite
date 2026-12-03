@@ -295,6 +295,10 @@ std::uint64_t findLargestIDIn (const SongTracks&);
 void forEachIDHeld (const SongTracks&, const std::function<void (std::uint64_t)>& each);
 void forEachIDNamed (const SongTracks&, const std::function<void (std::uint64_t)>& each);
 
+// Whether forEachIDHeld() gives this ID (0 is none): a track's by its key, the master's, and a fader's or a VCA's by a walk of
+// the tracks, which the value keeps no map of. Nothing allocated.
+bool isIDHeld (const SongTracks&, std::uint64_t);
+
 //==============================================================================
 // One field of one element read as readTrackValue() reads it, without reading the rest (none counted:
 // countTracksReadAsValues()): what finds a track's element in a tree that holds tracks (a file's, a whole copy's, the loader's)

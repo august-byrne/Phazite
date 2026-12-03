@@ -583,7 +583,14 @@ void TempoLane::mouseDrag (const juce::MouseEvent& e)
 
     // Past an edge of what shows of it, the time line scrolls along.
     if (const auto directions = gesture->getAutoScrollDirections())
-        editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions);
+        editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions,
+                           [this] (const juce::MouseEvent* again)
+                           {
+                               if (again != nullptr && gesture != nullptr)
+                                   gesture->move (*again);
+
+                               return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
+                           });
 
     gesture->move (e);
 }

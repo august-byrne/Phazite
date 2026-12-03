@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Clipboard.h"
+#include "PlaylistModel.h"
 #include "SongSelection.h"
 #include "internal/Clips.h"
 #include "internal/Selection.h"
 #include "internal/Tracks.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SongText.h"
 #include "model/base/internal/SongValues.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
@@ -219,7 +218,7 @@ namespace
         const auto cutOf = [&clipboard, isRange] (const Clipboard::CopiedClip& copied)
         { return isRange ? copied.beats.getIntersectionWith (clipboard.range) : copied.beats; };
 
-        // At the playhead, or as far as the latest clip can start there (SongText.h: keepDistanceDescribed()): near the song's
+        // At the playhead, or as far as the latest clip can start there (PlaylistModel.h: keepClipsMoveInSong()): near the song's
         // last beat, earlier, the clips as far apart as they were.
         auto distance = getPlayheadBeat (*song) - clipboard.range.getStart();
 
@@ -233,7 +232,7 @@ namespace
                 latest = std::max (latest, cutOf (copied).getStart());
             }
 
-            distance = keepDistanceDescribed (distance, earliest, latest, schema::clipStart);
+            distance = keepClipsMoveInSong (distance, earliest, latest);
         }
 
         // Clips from more tracks than there are from the target down: empty tracks are added after the last, as REAPER,

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TimelineOverview.h"
 #include "TimelineEditor.h"
+#include "TimelineGesture.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <algorithm>
+#include <memory>
 
 namespace phazite::ui
 {
@@ -11,6 +15,75 @@ namespace
     constexpr double leastBeats = 1.0; // the least the thumb shrinks to, zooming
 } // namespace
 
+//==============================================================================
+// The overview's drags (TimelineGesture.h), each from the press, over the time line as the drag began, and within it. The
+// view grows the time line as it moves past its end, so a pointer read over the time line as it is now went further with each
+// move: carried far past the strip's end, it took the view out to beats too far to draw, and Phazite froze (the owner,
+// 2026-11-06). The view goes where the pointer has taken its part of the overview at the display's next frame, gliding, and
+// zooms there (TimelineEditor::scrollViewTo(), zoomViewTo()): once a frame, however often the mouse reports. Neither changes
+// the song; following the playhead pauses.
+struct TimelineOverview::ViewDrag : public TimelineDrag
+{
+    ViewDrag (TimelineOverview& o, const juce::MouseEvent& e)
+        : overview (o),
+          range (o.getRange()),
+          view (o.getViewRange()),
+          beatAtPress (o.beatAt (e.position.x, range))
+    {
+    }
+
+    // How far the pointer has gone since the press, in beats of the time line as it was then.
+    double getMoved (const juce::MouseEvent& e) const { return overview.beatAt (e.position.x, range) - beatAtPress; }
+
+    TimelineOverview& overview;
+    const juce::Range<double> range, view; // the time line's and the part in view, as the drag began
+    const double beatAtPress;
+};
+
+// The part in view, to scroll.
+struct TimelineOverview::MoveView : public ViewDrag
+{
+    using ViewDrag::ViewDrag;
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        auto& timeline = overview.editor;
+        timeline.pauseFollowing();
+        const auto latest = std::max (range.getStart(), range.getEnd() - view.getLength());
+        timeline.scrollViewTo (BeatPosition::fromBeats (juce::jlimit (range.getStart(), latest, view.getStart() + getMoved (e))));
+        return true;
+    }
+};
+
+// An end of it, to zoom, the other end staying where it was, as far as the time line's ends.
+struct TimelineOverview::ZoomView : public ViewDrag
+{
+    ZoomView (TimelineOverview& o, const juce::MouseEvent& e, bool movesStart)
+        : ViewDrag (o, e),
+          startMoves (movesStart)
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        auto& timeline = overview.editor;
+        timeline.pauseFollowing();
+        const auto moved = getMoved (e);
+        auto first = view.getStart(), last = view.getEnd();
+
+        if (startMoves)
+            first = juce::jlimit (range.getStart(), std::max (range.getStart(), last - leastBeats), first + moved);
+        else
+            last = juce::jlimit (first + leastBeats, std::max (first + leastBeats, range.getEnd()), last + moved);
+
+        timeline.zoomViewTo ({ BeatPosition::fromBeats (first), BeatPosition::fromBeats (last) });
+        return true;
+    }
+
+    const bool startMoves;
+};
+
+//==============================================================================
 TimelineOverview::TimelineOverview (TimelineEditor& e)
     : editor (e)
 {
@@ -19,6 +92,8 @@ TimelineOverview::TimelineOverview (TimelineEditor& e)
                     "zoom, or press elsewhere to go there");
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
 }
+
+TimelineOverview::~TimelineOverview() = default;
 
 juce::Range<double> TimelineOverview::getRange() const
 {
@@ -48,17 +123,17 @@ juce::Rectangle<float> TimelineOverview::getThumbArea() const
     return juce::Rectangle<float>::leftTopRightBottom (left, 1.0f, right, (float) getHeight() - 1.0f);
 }
 
-TimelineOverview::Drag TimelineOverview::getDragAt (juce::Point<float> position) const
+TimelineOverview::Place TimelineOverview::getPlaceAt (juce::Point<float> position) const
 {
     const auto thumb = getThumbArea();
 
     if (std::abs (position.x - thumb.getX()) <= edgeGrab)
-        return Drag::start;
+        return Place::start;
 
     if (std::abs (position.x - thumb.getRight()) <= edgeGrab)
-        return Drag::end;
+        return Place::end;
 
-    return thumb.contains (position) ? Drag::move : Drag::none;
+    return thumb.contains (position) ? Place::thumb : Place::away;
 }
 
 void TimelineOverview::contentChanged()
@@ -112,7 +187,7 @@ void TimelineOverview::paint (juce::Graphics& g)
     const auto exact = getThumbArea();
     const auto toPixels = [scale] (float x) { return std::round (x * scale) / scale; };
     const auto thumb = exact.withX (toPixels (exact.getX())).withWidth (std::max (1.0f / scale, toPixels (exact.getWidth())));
-    const auto lit = drag != Drag::none || hovered != Drag::none;
+    const auto lit = gesture != nullptr || hovered != Place::away;
     g.setColour (p.text.withAlpha (lit ? OverviewTint::thumbLit : OverviewTint::thumb));
     g.fillRoundedRectangle (thumb, cornerRadius);
     g.setColour (p.text.withAlpha (OverviewTint::thumbEdge));
@@ -121,17 +196,18 @@ void TimelineOverview::paint (juce::Graphics& g)
 
 void TimelineOverview::mouseMove (const juce::MouseEvent& e)
 {
-    if (const auto at = getDragAt (e.position); at != hovered)
+    if (const auto at = getPlaceAt (e.position); at != hovered)
     {
         hovered = at;
-        setMouseCursor (at == Drag::start || at == Drag::end ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
+        setMouseCursor (at == Place::start || at == Place::end ? juce::MouseCursor::LeftRightResizeCursor
+                                                               : juce::MouseCursor::NormalCursor);
         repaint();
     }
 }
 
 void TimelineOverview::mouseExit (const juce::MouseEvent&)
 {
-    hovered = Drag::none;
+    hovered = Place::away;
     repaint();
 }
 
@@ -141,10 +217,10 @@ void TimelineOverview::mouseDown (const juce::MouseEvent& e)
         return;
 
     // Away from the thumb, that part comes into view, centred where the time line has room, and the drag goes on from
-    // there.
-    drag = getDragAt (e.position);
+    // there, over the part in view as it is then.
+    const auto place = getPlaceAt (e.position);
 
-    if (drag == Drag::none)
+    if (place == Place::away)
     {
         const auto whole = getRange();
         const auto length = getViewRange().getLength();
@@ -152,50 +228,27 @@ void TimelineOverview::mouseDown (const juce::MouseEvent& e)
         editor.pauseFollowing();
         editor.scrollViewTo (
             BeatPosition::fromBeats (juce::jlimit (whole.getStart(), latest, beatAt (e.position.x, whole) - length / 2.0)));
-        drag = Drag::move;
     }
 
-    rangeAtDragStart = getRange();
-    viewAtDragStart = getViewRange();
-    beatAtDragStart = beatAt (e.position.x, rangeAtDragStart);
+    gesture = std::make_unique<TimelineGesture>();
+
+    if (place == Place::start || place == Place::end)
+        gesture->begin (std::make_unique<ZoomView> (*this, e, place == Place::start));
+    else
+        gesture->begin (std::make_unique<MoveView> (*this, e));
+
     repaint();
 }
 
 void TimelineOverview::mouseDrag (const juce::MouseEvent& e)
 {
-    if (drag == Drag::none)
-        return;
-
-    // Over the time line as the drag began, and within it. The view grows the time line as it moves past its end, so a
-    // pointer read over the time line as it is now went further with each move: carried far past the strip's end, it
-    // took the view out to beats too far to draw, and Phazite froze (the owner, 2026-11-06). The view goes where the
-    // pointer has taken its part of the overview at the display's next frame, gliding, and zooms there
-    // (TimelineEditor::scrollViewTo(), zoomViewTo()): once a frame, however often the mouse reports.
-    const auto whole = rangeAtDragStart;
-    const auto moved = beatAt (e.position.x, whole) - beatAtDragStart;
-    editor.pauseFollowing();
-
-    if (drag == Drag::move)
-    {
-        const auto latest = std::max (whole.getStart(), whole.getEnd() - viewAtDragStart.getLength());
-        editor.scrollViewTo (BeatPosition::fromBeats (juce::jlimit (whole.getStart(), latest, viewAtDragStart.getStart() + moved)));
-        return;
-    }
-
-    // An end dragged zooms, the other end staying where it was, as far as the time line's ends.
-    auto start = viewAtDragStart.getStart(), end = viewAtDragStart.getEnd();
-
-    if (drag == Drag::start)
-        start = juce::jlimit (whole.getStart(), std::max (whole.getStart(), end - leastBeats), start + moved);
-    else
-        end = juce::jlimit (start + leastBeats, std::max (start + leastBeats, whole.getEnd()), end + moved);
-
-    editor.zoomViewTo ({ BeatPosition::fromBeats (start), BeatPosition::fromBeats (end) });
+    if (gesture != nullptr)
+        gesture->move (e);
 }
 
 void TimelineOverview::mouseUp (const juce::MouseEvent&)
 {
-    drag = Drag::none;
+    gesture = nullptr;
     repaint();
 }
 

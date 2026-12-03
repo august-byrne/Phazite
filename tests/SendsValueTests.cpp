@@ -430,8 +430,6 @@ TEST_CASE ("Sends value: the song's sends read whole, one of each ID, and the se
     CHECK (phazite::getSendValues (model, sending.track) == std::vector<SendValue> { *value });
     CHECK (phazite::getSendValues (model, sending.reverb).empty());
     CHECK (phazite::getSendValues (model, phazite::getMasterID (model)).empty());
-    CHECK (phazite::holdsSend (model, sending.send));
-    CHECK_FALSE (phazite::holdsSend (model, sending.equalizer));
     CHECK_FALSE (phazite::getSendValue (model, sending.equalizer).has_value());
     CHECK_FALSE (phazite::getSendTrack (model, DeviceID()).isValid());
 
@@ -451,7 +449,6 @@ TEST_CASE ("Sends value: the song's sends read whole, one of each ID, and the se
     CHECK (handle.getValue() == doctest::Approx (phazite::decibelsToFaderPosition (-3.0f)));
     phazite::removeSend (model, sending.send);
     CHECK_FALSE (phazite::getSendValue (model, sending.send).has_value());
-    CHECK_FALSE (phazite::holdsSend (model, sending.send));
     CHECK_FALSE (phazite::locateParameter (model, sending.sendLevel).has_value());
 }
 

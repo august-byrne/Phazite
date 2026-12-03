@@ -48,6 +48,18 @@ void forEachNameableIDHeld (const Song& song, const std::function<void (std::uin
     forEachIDHeld (values->tracks.get(), each);
 }
 
+bool holdsNameableID (const Song& song, std::uint64_t id)
+{
+    if (id == 0)
+        return false;
+
+    // The areas forEachNameableIDHeld() walks, each asked for the one ID: modulation's, the sends' and the devices' by the key
+    // each keeps its items under (their IDs), and the tracks' (TracksValue.h: isIDHeld()).
+    const auto* values = song.getValues();
+    return values->modulation.get().modulators.find (id) != nullptr || values->sends.get().sends.find (id) != nullptr
+           || values->devices.get().devices.find (id) != nullptr || isIDHeld (values->tracks.get(), id);
+}
+
 std::uint64_t countHeldID (std::uint64_t largest, std::uint64_t held) noexcept
 {
     return held < schema::maxID ? std::max (largest, held) : largest;

@@ -27,6 +27,11 @@ std::uint64_t findLargestIDHeld (const Song&);
 // removeBrokenReferences(); tests/ReferencesTests.cpp).
 void forEachNameableIDHeld (const Song&, const std::function<void (std::uint64_t)>& each);
 
+// Whether forEachNameableIDHeld() gives this ID (0 is none), asked of each area for the one ID, nothing allocated: what asks
+// about one item (model/automation/Automation.cpp: getSelectedPoints(), the selection's count of points). A pass that asks of
+// many gathers them once instead (model/mixer/internal/Mixer.h: getItemIDs()).
+bool holdsNameableID (const Song&, std::uint64_t);
+
 // The larger of the largest counted so far and an ID held, where that is below schema::maxID (else the largest so far): how
 // each area's count counts each ID it holds.
 std::uint64_t countHeldID (std::uint64_t largest, std::uint64_t held) noexcept;

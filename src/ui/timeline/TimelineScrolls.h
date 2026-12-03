@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A time line editor's scrolls by hand (TimelineEditor.h: scrollViewTo(), scrollRowsTo(), zoomViewTo()): where the view,
 // the rows and the zoom are on their way to, which the display's next frame takes, once for all the mouse reported since,
-// the view gliding there over a few frames; whether the display's frames come to wait for; the parts of a step the wheel
-// and a drag past an edge have scrolled by, kept until they make a whole one; and how long its time line is in its scroll bar
+// the view gliding there over a few frames; whether the display's frames come to wait for; a drag held at an edge, which the
+// frames scroll; the parts of a step the wheel and a drag past an edge have scrolled by, kept until they make a whole one; and
+// how long its time line is in its scroll bar
 // for where its content ends (KeptSong.h).
 #pragma once
 
@@ -70,8 +71,19 @@ public:
     juce::Point<double> takeDragScroll (const juce::MouseEvent&, juce::Rectangle<int> area, int step, bool sideways, bool upAndDown);
 
     // How fast a drag at a position along an area scrolls it, in pixels a second: toward the edge it is near or past
-    // (negative toward the start), or not at all.
+    // (negative toward the start), or not at all; and both ways at a point in an area, those not asked for not at all.
     static double getDragScrollSpeed (int position, int size);
+    static juce::Point<double> getDragScrollSpeeds (juce::Point<int>, juce::Rectangle<int> area, bool sideways, bool upAndDown);
+
+    // A drag held near or past an edge while the display's frames come (TimelineEditor::autoScroll()): how fast it scrolls the
+    // view sideways and the rows up and down, from the mouse's last report, in pixels a second; and how far each frame takes
+    // them (takeEdgeScroll()), by whole steps and whole pixels, by the time since the frame before (the first counting as a
+    // frame), so that the speed is the same however often the mouse reports, and the parts of a step are kept for the next.
+    // Let go, nothing more.
+    void holdAtEdge (juce::Point<double> pixelsPerSecond) noexcept;
+    void letGoOfEdge() noexcept;
+    bool isHeldAtEdge() const noexcept { return ! (juce::exactlyEqual (edgeSpeed.x, 0.0) && juce::exactlyEqual (edgeSpeed.y, 0.0)); }
+    juce::Point<double> takeEdgeScroll (double seconds, int step);
 
     // How long the time line is in the scroll bar, from its origin, for where the content ends (KeptSong::getContentEnd()) and
     // where the view ends, in beats: the content and some room after it, and as far as the view goes, rounded up to 16 bars of
@@ -88,5 +100,7 @@ private:
     double wheelRest = 0.0;                 // the part of a step the wheel has turned the view by
     juce::Time lastDragTime;                // the drag's before (juce::MouseEvent::eventTime)
     double dragRest = 0.0, dragRestY = 0.0; // the part of a step a drag past an edge has scrolled, sideways and up or down
+    juce::Point<double> edgeSpeed;          // a drag held at an edge, while the frames scroll it (holdAtEdge())
+    std::optional<double> lastEdgeFrame;    // the frame before that scrolled it
 };
 } // namespace phazite::ui

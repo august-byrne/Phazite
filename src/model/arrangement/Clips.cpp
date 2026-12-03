@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Clips.h"
+#include "PlaylistModel.h"
 #include "internal/AudioClips.h"
 #include "internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
@@ -228,8 +229,8 @@ namespace
         return clip.isAudio() ? getAudioFileRange (song, clip).end : std::numeric_limits<double>::max();
     }
 
-    // How far clips moved together go: as far as the earliest and the latest start can within a clip's start's range
-    // (SongText.h: keepDistanceDescribed()), so that they keep their distances.
+    // How far clips moved together go: as far as the earliest and the latest start can within the song (PlaylistModel.h:
+    // keepClipsMoveInSong()), so that they keep their distances.
     BeatDuration keepMoveOfStarts (ClipsRead& read, const std::vector<ClipID>& clips, BeatDuration distance)
     {
         std::optional<BeatRange> starts;
@@ -238,7 +239,7 @@ namespace
             if (const auto clip = read.find (id))
                 starts = starts.has_value() ? starts->getUnionWith ({ clip->start, clip->start }) : BeatRange (clip->start, clip->start);
 
-        return starts.has_value() ? keepDistanceDescribed (distance, starts->getStart(), starts->getEnd(), schema::clipStart) : distance;
+        return starts.has_value() ? keepClipsMoveInSong (distance, starts->getStart(), starts->getEnd()) : distance;
     }
 
     // Where clips are on their tracks, for the automation under them (Automation.h: moveAutomation()).
@@ -1511,7 +1512,7 @@ void toggleClipsMuted (Song& song, const std::vector<ClipID>& clips)
 
 void nudgeClips (Song& song, const std::vector<ClipID>& clips, BeatDuration amount)
 {
-    // The earliest clip decides how far back they can go, and the latest how far on (SongText.h: keepDistanceDescribed()). The
+    // The earliest clip decides how far back they can go, and the latest how far on (keepMoveOfStarts()). The
     // automation under them goes along.
     ClipsRead read (song);
     amount = keepMoveOfStarts (read, clips, amount);

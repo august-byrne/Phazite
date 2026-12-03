@@ -445,15 +445,6 @@ SongSends getSendsValue (const Song& song)
     return song.getValues()->sends.get();
 }
 
-bool holdsSend (const Song& song, DeviceID id)
-{
-    if (! id.isValid())
-        return false;
-
-    countSendLook();
-    return song.getValues()->sends.get().find (id) != nullptr;
-}
-
 //==============================================================================
 std::uint64_t findLargestIDIn (const SongSends& sends)
 {

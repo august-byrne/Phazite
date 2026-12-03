@@ -17,8 +17,12 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <memory>
+
 namespace phazite::ui
 {
+class TimelineGesture;
+
 // A header's left edge, as a track's and its automation lanes' show it: for each folder the track is in, a rail in the
 // folder's color, which runs on down the folder's tracks, beside the folder's tint; then the track's own color, which runs
 // on down its lanes (and a folder's down its tracks' rails). And how wide that is.
@@ -46,6 +50,7 @@ public:
     };
 
     TrackHeader (Owner&, ProjectContext&, const TrackRow&);
+    ~TrackHeader() override;
 
     TrackID getTrack() const noexcept { return row.id; }
 
@@ -79,14 +84,11 @@ public:
     void focusOfChildComponentChanged (FocusChangeType) override;
 
 private:
-    enum class Drag
-    {
-        none,
-        pending, // the mouse went down, but hasn't moved far enough to move the tracks yet
-        move,
-        resize,
-        out // moved out of the playlist, carried elsewhere
-    };
+    // What a press does (ui/timeline/TimelineGesture.h): anywhere but on the bottom edge, once the mouse has moved far enough
+    // (until then the press is a click), the selected tracks moved to another place, or carried out of the playlist, after which
+    // it does nothing more; on the bottom edge, from the press, the track's height.
+    struct MoveTracks;
+    struct ResizeTrack;
 
     Owner& owner;
     ProjectContext& context;
@@ -111,9 +113,9 @@ private:
     void updateFrozenButton();
     void showArmedInput();
 
-    Drag drag = Drag::none;
-    bool selectOnMouseUp = false; // a click on a selected track selects it alone, unless it starts a drag
-    int heightAtDragStart = 0;
+    // From the press until the mouse goes up. A click on a selected track selects it alone as the mouse goes up, unless it
+    // starts a drag (TimelineGesture::clickOnMouseUp).
+    std::unique_ptr<TimelineGesture> gesture;
 
     juce::Rectangle<int> getColourArea() const;    // the track's colour strip, as drawn
     juce::Rectangle<int> getColourHitArea() const; // what takes a click for its menu: the strip and some of the header beside it

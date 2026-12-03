@@ -141,15 +141,27 @@ void Playlist::showColourMenu (TrackID track, juce::Component& target)
 
 void Playlist::trackDragged (TrackHeader&, const juce::MouseEvent& e)
 {
-    // Past the top or bottom, the tracks scroll along.
+    // Past the top or bottom, the tracks scroll along, and where they would go is found under the pointer then (while the
+    // display's frames come, a frame scrolls, and finds it again).
     const auto inLanes = e.getEventRelativeTo (lanes.get());
-    const auto position = inLanes.getPosition();
-    beginDragAutoRepeat (autoRepeatInterval);
-    autoScroll (inLanes, getTimelineArea().withZeroOrigin().withTrimmedTop (pinnedHeight), ScrollDirections::upAndDown);
+    const auto showDrop = [this] (const juce::MouseEvent& at)
+    {
+        fadeMovingHeaders (true);
+        trackDrop = findTrackDrop (at.getPosition().y);
+        repaint();
+    };
 
-    fadeMovingHeaders (true);
-    trackDrop = findTrackDrop (position.y);
-    repaint();
+    beginDragAutoRepeat (autoRepeatInterval);
+    // The header's move runs until the mouse goes up, or it carries the tracks out (trackDraggedOut(), which lets go).
+    autoScroll (inLanes, getTimelineArea().withZeroOrigin().withTrimmedTop (pinnedHeight), ScrollDirections::upAndDown,
+                [showDrop] (const juce::MouseEvent* again)
+                {
+                    if (again != nullptr)
+                        showDrop (*again);
+
+                    return true;
+                });
+    showDrop (inLanes);
 }
 
 bool Playlist::trackDraggedOut (TrackHeader& header, const juce::MouseEvent& e)
@@ -161,6 +173,7 @@ bool Playlist::trackDraggedOut (TrackHeader& header, const juce::MouseEvent& e)
 
     trackDrop.reset();
     fadeMovingHeaders (false);
+    letGoOfHeldDrag(); // the rows scroll no more for it
     repaint();
     startDragging (makeTrackDrag (header.getTrack()), &header, juce::ScaledImage (header.createComponentSnapshot (header.getLocalBounds())),
                    true);

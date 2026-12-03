@@ -102,11 +102,22 @@ bool Playlist::Gesture::MoveClips::move (const juce::MouseEvent& e)
     const auto& shownRows = playlist.rows;
 
     // The clips move by the grid's steps from where they were, so that a clip off the grid stays as far off it, and a drag to
-    // another track alone moves none in time (TimelineEditor::snapMove()); no clip moves before the start of the song.
+    // another track alone moves none in time (TimelineEditor::snapMove()); they go together only as far as the earliest and the
+    // latest can start within the song, so that they keep their distances at either end (keepClipsMoveInSong()).
     auto delta = playlist.snapMove (anchorStart, getBeatAt (e) - gesture.startBeat, e.mods);
 
-    for (const auto& m : moving)
-        delta = std::max (delta, BeatPosition() - m.start);
+    if (! moving.empty())
+    {
+        auto earliest = moving.front().start, latest = earliest;
+
+        for (const auto& m : moving)
+        {
+            earliest = std::min (earliest, m.start);
+            latest = std::max (latest, m.start);
+        }
+
+        delta = keepClipsMoveInSong (delta, earliest, latest);
+    }
 
     // Up or down by whole rows, as long as every clip lands on a track that can hold it: not a folder, a return or the master's
     // row, and of its kind (audio and notes don't share a track: model/arrangement/PlaylistModel.h, canPlaceClips()). Where

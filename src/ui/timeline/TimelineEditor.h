@@ -231,12 +231,19 @@ public:
     void setFollowingPlayback (bool shouldFollow);
     void setScrollingContinuously (bool shouldScroll);
 
-    // Scrolling while something is dragged past an edge. Call autoScroll() on each mouse drag, with the drag
-    // and the area it scrolls, in the coordinates of the drag's position (juce::MouseEvent::getEventRelativeTo()):
-    // near or past an edge, the view scrolls that way, faster the further out the pointer is, by the time since the
-    // drag before (the events' own times), however often the mouse reports. Sideways that is the time line; up and
-    // down, scrollVerticallyBy(). A drag that may scroll calls
-    // juce::Component::beginDragAutoRepeat() when it starts, so drags keep coming while the mouse is still.
+    // Scrolling while something is dragged past an edge. Call autoScroll() on each mouse drag, with the drag, the area it
+    // scrolls, in the coordinates of the drag's position (juce::MouseEvent::getEventRelativeTo()), and what places what it
+    // drags from that drag (its move), then place it: near or past an edge, the view scrolls that way, faster the further out
+    // the pointer is, however often the mouse reports. Sideways that is the time line; up and down, scrollVerticallyBy(). While
+    // the display's frames come (TimelineScrolls::isAtFrames()), the frames scroll it, as the scrolls by hand go (scrollViewTo()):
+    // each frame by its time since the one before, after which what is dragged is placed again from the mouse's last drag, so
+    // that the frame shows it under the pointer in the view it shows; a drag's report scrolls nothing then, and the mouse resting
+    // at the edge scrolls on. Without frames (a window on no screen, the tests' unless they ask), each drag scrolls by the time
+    // since the drag before (the events' own times). A drag that may scroll calls juce::Component::beginDragAutoRepeat() when
+    // it starts, so drags keep coming while the mouse is still. The mouse up, Escape, another project, a modal component over
+    // the editor, the pointer away from the edges or the drag no longer running ends the scrolling. The drag's callback says
+    // whether the drag still runs (it may have stopped itself, as a drag whose items went does), and given a report, places
+    // what it drags again from it first.
     enum class ScrollDirections
     {
         sideways,
@@ -244,7 +251,8 @@ public:
         both
     };
 
-    void autoScroll (const juce::MouseEvent&, juce::Rectangle<int> area, ScrollDirections = ScrollDirections::both);
+    using HeldDragCallback = std::function<bool (const juce::MouseEvent* again)>;
+    void autoScroll (const juce::MouseEvent&, juce::Rectangle<int> area, ScrollDirections, HeldDragCallback);
     static constexpr int autoRepeatInterval = 16; // milliseconds, for beginDragAutoRepeat()
 
     //==============================================================================
@@ -382,6 +390,9 @@ protected:
     void zoomViewTo (BeatRange);
     // Scrolls the content up (negative) or down by some pixels, for autoScroll(); returns true if it moved.
     virtual bool scrollVerticallyBy (int /*pixels*/) { return false; }
+
+    // A drag held at an edge scrolls no more (autoScroll()): what it drags went out of the editor (a track header carried away).
+    void letGoOfHeldDrag();
     // Where the playhead shows instead of the song's position, in song beats: the piano roll shows there where the
     // notes it edits are playing while a clip linked to its own plays elsewhere in the song. Nothing as a rule.
     virtual std::optional<double> getLinkedPlayheadBeat (double /*songBeat*/) const { return {}; }
@@ -462,6 +473,13 @@ private:
     juce::VBlankAttachment playheadFrames;      // showFrame() at each frame of the display, while a project shows
     std::unique_ptr<UseListener> useListener;
     double playheadX = 0.0; // getPlayheadX()
+
+    // A drag held at an edge while the display's frames come (autoScroll()): the mouse's last report of it, what it was a report
+    // to, and what places what it drags again; and a frame's scroll of it.
+    std::optional<juce::MouseEvent> heldDrag;
+    juce::Component::SafePointer<juce::Component> heldDragComponent;
+    HeldDragCallback placeHeldDrag;
+    void scrollHeldDrag (double seconds);
 
     void placeView (BeatPosition, bool readContent); // setViewStart(), a scroll on its way kept; the content's end read again or not
     void advanceScrolls (double seconds);            // a frame's share of the scrolls by hand on their way

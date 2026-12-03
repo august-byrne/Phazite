@@ -182,6 +182,12 @@ std::vector<NoteShape> getNoteShapes (const ProjectContext&, ClipID);
 ClipID placeClip (ProjectContext&, TrackID, BeatPosition start, ClipID lastUsed);
 
 void moveClip (ProjectContext&, ClipID, BeatPosition start, TrackID);
+
+// How far clips moved together go, by the earliest and the latest of their starts: the distance given, as far as each can
+// start within the song (from its start to its last beat), so that they keep their distances rather than pile up at an end. The
+// one rule of every edit that moves clips together: a drag, a nudge, a duplicate and a paste.
+BeatDuration keepClipsMoveInSong (BeatDuration distance, BeatPosition earliestStart, BeatPosition latestStart);
+
 void trimClipStart (ProjectContext&, ClipID, BeatPosition);
 void trimClipEnd (ProjectContext&, ClipID, BeatPosition);
 

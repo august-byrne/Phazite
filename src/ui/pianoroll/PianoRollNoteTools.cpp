@@ -272,12 +272,30 @@ void PianoRoll::NoteGrid::mouseDrag (const juce::MouseEvent& e)
         return;
 
     // Past an edge of what shows of the grid (its window, a pixel narrower), it scrolls along, and the drag goes on from what is
-    // under the pointer then.
-    if (const auto directions = gesture->getAutoScrollDirections())
-        roll.autoScroll (e, roll.getTimelineParts().getArea (*this).withZeroOrigin(), *directions);
+    // under the pointer then (while the display's frames come, a frame scrolls, and moves the drag again).
+    const auto moveDrag = [this] (const juce::MouseEvent& at)
+    {
+        if (gesture != nullptr)
+        {
+            gesture->move (at);
+            roll.setDragReadout (gesture->describe());
+        }
+    };
 
-    gesture->move (e);
-    roll.setDragReadout (gesture->describe());
+    if (const auto directions = gesture->getAutoScrollDirections())
+        roll.autoScroll (e, roll.getTimelineParts().getArea (*this).withZeroOrigin(), *directions,
+                         [this, moveDrag] (const juce::MouseEvent* again)
+                         {
+                             if (again != nullptr)
+                             {
+                                 const juce::ScopeGuard readAgain { [this] { roll.readShownAfterOwnEdit(); } };
+                                 moveDrag (*again);
+                             }
+
+                             return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
+                         });
+
+    moveDrag (e);
 }
 
 void PianoRoll::NoteGrid::mouseUp (const juce::MouseEvent& e)

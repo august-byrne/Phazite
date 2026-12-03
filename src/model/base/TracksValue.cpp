@@ -1003,6 +1003,24 @@ void forEachIDHeld (const SongTracks& tracks, const std::function<void (std::uin
     visit (tracks.master);
 }
 
+bool isIDHeld (const SongTracks& tracks, std::uint64_t id)
+{
+    if (id == 0)
+        return false;
+
+    const auto holds = [id] (const TrackValue& value)
+    { return value.id.getRaw() == id || value.fader.getRaw() == id || value.vca.getRaw() == id; };
+
+    if (tracks.tracks.find (id) != nullptr || holds (tracks.master))
+        return true;
+
+    for (const auto& [key, value] : tracks.tracks)
+        if (holds (value))
+            return true;
+
+    return false;
+}
+
 void forEachIDNamed (const SongTracks& tracks, const std::function<void (std::uint64_t)>& each)
 {
     for (const auto& [key, value] : tracks.tracks)

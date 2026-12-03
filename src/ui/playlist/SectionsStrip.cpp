@@ -410,7 +410,16 @@ void SectionsStrip::mouseDrag (const juce::MouseEvent& e)
 
     // Past an edge of what shows of it (its window, a pixel narrower), the time line scrolls along.
     if (const auto directions = gesture->getAutoScrollDirections())
-        editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions);
+        editor.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions,
+                           [this] (const juce::MouseEvent* again)
+                           {
+                               const SongSelection::ByPointer byPointerAgain (selection);
+
+                               if (again != nullptr && gesture != nullptr)
+                                   gesture->move (*again);
+
+                               return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
+                           });
 
     gesture->move (e);
 }

@@ -310,10 +310,11 @@ private:
     void songChanged (const SongChanges&) override;
 
     // Audio clips whose renders are being made (model/arrangement/AudioClipModel.h): silent until then, and shown so, with
-    // how far each has come: asked at every third of the ticker's ticks (ten times a second), which walks the song's audio
-    // clips while anything renders, and nothing otherwise.
+    // how far each has come: asked ten times a second (every third of the ticker's ticks), which walks the song's audio clips
+    // while anything renders, and nothing otherwise.
     bool showsRendering = false;
-    int ticksToSkip = 0;
+    void lookAtRenders();
+    TickedLook renderLook { static_cast<juce::Component&> (*this), 10.0, [this] { lookAtRenders(); } };
     void tick() override;
 
     // What is being recorded, on each track it records onto, growing as it comes in, as Ableton Live draws it

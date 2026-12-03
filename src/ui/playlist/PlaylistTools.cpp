@@ -515,12 +515,24 @@ void Playlist::lanesMouseDrag (const juce::MouseEvent& e)
     // Past an edge, the lanes scroll along, and the drag goes on from what is under the pointer then. Rows are
     // found where the pointer is, or at the edge it is past. (The view scrolled lays the clips out where the song had them,
     // before the drag moves them: the next frame shows them where the drag put them, as the song's changes are told before it
-    // is painted, TimelineEditor::showFrame().)
-    if (const auto directions = gesture->getAutoScrollDirections())
-        autoScroll (e, getTimelineArea().withZeroOrigin().withTrimmedTop (pinnedHeight), *directions);
+    // is painted, TimelineEditor::showFrame().) While the display's frames come, a frame scrolls, and moves the drag again.
+    const auto moveDrag = [this] (const juce::MouseEvent* again)
+    {
+        const SongSelection::ByPointer byPointerAgain (selection);
 
-    gesture->move (e);
-    setDragReadout (gesture->describe());
+        if (again != nullptr && gesture != nullptr)
+        {
+            gesture->move (*again);
+            setDragReadout (gesture->describe());
+        }
+
+        return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
+    };
+
+    if (const auto directions = gesture->getAutoScrollDirections())
+        autoScroll (e, getTimelineArea().withZeroOrigin().withTrimmedTop (pinnedHeight), *directions, moveDrag);
+
+    moveDrag (&e);
 }
 
 bool Playlist::cancelDrag()

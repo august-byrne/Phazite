@@ -2492,3 +2492,281 @@ TEST_CASE ("Escape puts back exactly what was selected as the mouse went down, w
         CHECK_FALSE (screen.getSong().getHistory().canUndo());
     }
 }
+//==============================================================================
+namespace
+{
+juce::ScrollBar* findTimelineBar (phazite::ui::Playlist& playlist)
+{
+    for (auto* bar : phazite::test::findAll<juce::ScrollBar> (playlist))
+        if (! bar->isVertical())
+            return bar;
+
+    return nullptr;
+}
+
+// The playlist's track headers, from the top: it keeps them by their tracks, in no order.
+std::vector<phazite::ui::TrackHeader*> headersFromTop (PlaylistScreen& screen)
+{
+    auto headers = phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist);
+    std::sort (headers.begin(), headers.end(), [] (const auto* a, const auto* b) { return a->getY() < b->getY(); });
+    return { headers.begin(), headers.end() };
+}
+} // namespace
+
+TEST_CASE ("The overview's drags: the part in view moved scrolls and an end zooms, Escape leaves them going, and neither the song "
+           "changed nor another project opened changes where they take the view")
+{
+    PlaylistScreen screen;
+    screen.addMidiClip (0, 0.0, 4.0);
+    screen.addMidiClip (2, 32.0, 4.0);
+    phazite::test::deliverChanges();
+    screen.getSong().getHistory().clear();
+
+    auto* overview = phazite::test::findComponentWithTitle (screen.playlist, "Overview");
+    auto* timeline = findTimelineBar (screen.playlist);
+    REQUIRE (overview != nullptr);
+    REQUIRE (timeline != nullptr);
+    Mouse mouse (*overview);
+    const auto whole = timeline->getRangeLimit();
+    const auto beatsPerPixel = whole.getLength() / overview->getWidth();
+    const auto xFor = [&] (double beat) { return juce::roundToInt ((beat - whole.getStart()) / whole.getLength() * overview->getWidth()); };
+    const auto middle = overview->getHeight() / 2;
+    const auto start = [&screen] { return screen.playlist.getView().start.inBeats(); };
+    const auto end = [timeline] { return timeline->getCurrentRange().getEnd(); };
+    const auto pixel = [&screen] { return 1.0 / screen.playlist.getView().pixelsPerBeat + 1.0e-9; }; // the view starts on one
+    const auto shown = timeline->getCurrentRange();
+    const juce::Point<int> thumb (xFor (shown.getStart() + shown.getLength() / 2.0), middle);
+
+    SUBCASE ("The part in view moved: the view goes as far as the pointer, and stays as the mouse goes up")
+    {
+        const auto before = start();
+        mouse.press (thumb);
+        CHECK (start() == doctest::Approx (before)); // a press on it moves nothing
+        mouse.dragTo (thumb.translated (20, 0));
+        CHECK (std::abs (start() - (before + 20.0 * beatsPerPixel)) <= pixel());
+        mouse.release();
+        CHECK (std::abs (start() - (before + 20.0 * beatsPerPixel)) <= pixel());
+    }
+
+    SUBCASE ("Its right end dragged zooms out, its start staying; its left end dragged zooms in, its end staying")
+    {
+        const auto before = start();
+        const auto endBefore = end();
+        const juce::Point<int> right (xFor (shown.getEnd()), middle);
+        mouse.press (right);
+        mouse.dragTo (right.translated (30, 0));
+        mouse.release();
+        mouse.pause();
+        CHECK (start() == doctest::Approx (before));
+        CHECK (end() > endBefore + 20.0 * beatsPerPixel);
+
+        const auto zoomedEnd = end();
+        const auto left = juce::Point<int> (xFor (timeline->getCurrentRange().getStart()), middle);
+        mouse.press (left);
+        mouse.dragTo (left.translated (10, 0));
+        mouse.release();
+        mouse.pause();
+        CHECK (start() > before);
+        CHECK (std::abs (end() - zoomedEnd) <= 2.0 * pixel());
+    }
+
+    SUBCASE ("A press away from the part in view brings that part into view, centred, and the drag goes on from there")
+    {
+        const auto length = shown.getLength();
+        const juce::Point<int> away (xFor (48.0), middle);
+        mouse.press (away);
+        CHECK (std::abs (start() - (48.0 - length / 2.0)) <= length / 50.0);
+        const auto centred = start();
+        mouse.dragTo (away.translated (10, 0));
+        CHECK (std::abs (start() - (centred + 10.0 * beatsPerPixel)) <= pixel());
+        mouse.release();
+    }
+
+    SUBCASE ("Escape in the middle: the drag goes on as the mouse goes on")
+    {
+        const auto before = start();
+        mouse.press (thumb);
+        mouse.dragTo (thumb.translated (10, 0));
+        screen.window.pressKey (escape);
+        mouse.dragTo (thumb.translated (30, 0));
+        CHECK (std::abs (start() - (before + 30.0 * beatsPerPixel)) <= pixel());
+        mouse.release();
+        mouse.pause();
+        CHECK (std::abs (start() - (before + 30.0 * beatsPerPixel)) <= pixel());
+    }
+
+    SUBCASE ("The song changed in the middle: the drag goes on over the time line as it began, and changes nothing of the song")
+    {
+        const auto before = start();
+        mouse.press (thumb);
+        mouse.dragTo (thumb.translated (10, 0));
+        screen.addMidiClip (1, 400.0, 4.0); // the time line grows, at the editor's next tick
+        phazite::test::deliverChanges();
+        screen.playlist.tickNow();
+        REQUIRE (timeline->getRangeLimit().getEnd() > whole.getEnd());
+        const auto songBefore = writeSong (screen.getSong(), SongPart::undoable);
+        const auto undoBefore = screen.describeUndo();
+        mouse.dragTo (thumb.translated (30, 0));
+        CHECK (std::abs (start() - (before + 30.0 * beatsPerPixel)) <= pixel());
+        mouse.release();
+        CHECK (writeSong (screen.getSong(), SongPart::undoable) == songBefore);
+        CHECK (screen.describeUndo() == undoBefore);
+    }
+
+    SUBCASE ("Another project opened in the middle: the drag goes on over the time line as it began, in the project open now, and "
+             "changes neither song")
+    {
+        const auto before = start();
+        mouse.press (thumb);
+        mouse.dragTo (thumb.translated (10, 0));
+        auto copy = phazite::makeSong (phazite::test::copyWholeSong (screen.getSong()));
+        const auto copyBefore = writeSong (*copy, SongPart::undoable);
+        setSong (screen.context, copy.get());
+        phazite::test::deliverChanges();
+        mouse.dragTo (thumb.translated (30, 0));
+        CHECK (std::abs (start() - (before + 30.0 * beatsPerPixel)) <= pixel());
+        mouse.release();
+        CHECK (writeSong (*copy, SongPart::undoable) == copyBefore);
+        CHECK_FALSE (copy->getHistory().canUndo());
+        CHECK_FALSE (screen.getSong().getHistory().canUndo());
+        setSong (screen.context, nullptr);
+    }
+}
+
+TEST_CASE ("A track header's drags: the tracks moved, the track resized, Escape leaving either going, and the song changed or "
+           "another project opened in the middle")
+{
+    PlaylistScreen screen;
+    phazite::test::deliverChanges();
+    const auto headers = headersFromTop (screen);
+    REQUIRE (headers.size() == 3);
+    REQUIRE (headers[0]->getTrack() == screen.tracks[0]);
+    Mouse mouse (screen.playlist);
+    const auto inPlaylist = [&screen] (phazite::ui::TrackHeader& header, juce::Point<int> p)
+    { return screen.playlist.getLocalPoint (&header, p); };
+    const auto standard = phazite::ui::TrackHeight::standard;
+    const auto order = [&screen] { return phazite::getTrackIDs (screen.getSong()); };
+    using Tracks = std::vector<phazite::TrackID>;
+    const Tracks moved { screen.tracks[1], screen.tracks[2], screen.tracks[0] };
+    const auto middleOf = [&] (phazite::ui::TrackHeader& header) { return inPlaylist (header, header.getLocalBounds().getCentre()); };
+    const auto edgeOf = [&] (phazite::ui::TrackHeader& header)
+    { return inPlaylist (header, { header.getWidth() / 2, header.getHeight() - 2 }); };
+    const auto heightOf = [&screen] (int track) { return screen.heightOf (track); };
+
+    SUBCASE ("Moved: a press selects it, a drag of a few pixels is still a click, past them the tracks follow, and the mouse let go "
+             "moves them in one step")
+    {
+        const auto from = middleOf (*headers[0]);
+        mouse.press (from);
+        CHECK (phazite::getSelectedTracks (getSelection (screen.context)) == Tracks { screen.tracks[0] });
+        mouse.dragTo (from.translated (0, 3));
+        CHECK (headers[0]->getAlpha() == 1.0f); // not moving yet
+        mouse.dragTo (from.translated (0, 2 * standard + 10));
+        CHECK (headers[0]->getAlpha() < 1.0f);
+        CHECK (order() == screen.tracks); // nothing moves until the mouse goes up
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        CHECK (order() == moved);
+        CHECK (screen.describeUndo() == "Undo Move Track");
+        CHECK (headers[0]->getAlpha() == 1.0f);
+    }
+
+    SUBCASE ("Moved, Escape in the middle: the drag goes on, and the mouse let go moves them")
+    {
+        const auto from = middleOf (*headers[0]);
+        mouse.press (from);
+        mouse.dragTo (from.translated (0, standard));
+        screen.window.pressKey (escape);
+        mouse.dragTo (from.translated (0, 2 * standard + 10));
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        CHECK (order() == moved);
+    }
+
+    SUBCASE ("Resized: its edge follows the mouse, as view state, no undo step; Escape in the middle leaves it going")
+    {
+        const auto edge = edgeOf (*headers[0]);
+        mouse.press (edge);
+        mouse.dragTo (edge.translated (0, 10));
+        CHECK (heightOf (0) == standard + 10);
+        screen.window.pressKey (escape);
+        mouse.dragTo (edge.translated (0, 25));
+        CHECK (heightOf (0) == standard + 25);
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        CHECK (heightOf (0) == standard + 25);
+        CHECK (order() == screen.tracks);
+        CHECK_FALSE (screen.getSong().getHistory().canUndo());
+    }
+
+    SUBCASE ("The song changed in the middle of a move: a track added at the end, the tracks still go where the mouse is let go")
+    {
+        const auto from = middleOf (*headers[0]);
+        mouse.press (from);
+        mouse.dragTo (from.translated (0, standard));
+        const auto added = phazite::ensureTracks (screen.getSong(), 4)[3];
+        phazite::test::deliverChanges();
+        mouse.dragTo (from.translated (0, 2 * standard + 10));
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        CHECK (order() == Tracks { screen.tracks[1], screen.tracks[2], screen.tracks[0], added });
+    }
+
+    SUBCASE ("The track deleted in the middle of a resize: the song as the model has it")
+    {
+        const auto edge = edgeOf (*headers[0]);
+        mouse.press (edge);
+        mouse.dragTo (edge.translated (0, 10));
+        {
+            const phazite::UndoStep step (screen.getSong(), "Delete Track");
+            phazite::deleteTracks (screen.getSong(), { screen.tracks[0] }, nullptr);
+        }
+        phazite::test::deliverChanges();
+        mouse.dragTo (edge.translated (0, 25));
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        CHECK (order() == Tracks { screen.tracks[1], screen.tracks[2] });
+        CHECK (screen.describeUndo() == "Undo Delete Track");
+    }
+
+    SUBCASE ("Another project opened in the middle of a move or a resize: neither song changes")
+    {
+        auto copy = phazite::makeSong (phazite::test::copyWholeSong (screen.getSong()));
+        const auto copyBefore = writeSong (*copy, SongPart::undoable);
+        const auto songBefore = writeSong (screen.getSong(), SongPart::undoable);
+        const auto resize = edgeOf (*headers[1]);
+        const auto from = middleOf (*headers[0]);
+
+        mouse.press (from);
+        mouse.dragTo (from.translated (0, standard));
+        setSong (screen.context, copy.get());
+        phazite::test::deliverChanges();
+        mouse.dragTo (from.translated (0, 2 * standard + 10));
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        CHECK (writeSong (*copy, SongPart::undoable) == copyBefore);
+        CHECK_FALSE (copy->getHistory().canUndo());
+
+        setSong (screen.context, &screen.getSong());
+        phazite::test::deliverChanges();
+        mouse.press (resize);
+        mouse.dragTo (resize.translated (0, 10));
+        setSong (screen.context, copy.get());
+        phazite::test::deliverChanges();
+        mouse.dragTo (resize.translated (0, 25));
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        CHECK (writeSong (*copy, SongPart::undoable) == copyBefore);
+        CHECK_FALSE (copy->getHistory().canUndo());
+        CHECK (writeSong (screen.getSong(), SongPart::undoable) == songBefore);
+        CHECK_FALSE (screen.getSong().getHistory().canUndo());
+        setSong (screen.context, nullptr);
+    }
+}

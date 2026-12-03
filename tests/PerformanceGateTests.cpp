@@ -5974,3 +5974,55 @@ TEST_CASE ("Performance gate: a device's graph painted as its values move makes 
     MESSAGE ("Lists of handles made for 10 changes under a still pointer, each painted 3 times: " << made - entered);
     CHECK (made - entered <= 10);
 }
+
+TEST_CASE ("Performance gate: the selected automation points are found allocating as much on a song of 200 tracks as on one of 4")
+{
+    // Whether the points' curve's owner is in the song is asked of the song for its one ID (IDsHeld.h: holdsNameableID()); a
+    // set of the IDs of every track, fader, VCA, device, send and modulator, made at each ask, grew with the song. A fader's
+    // curve (its owner found among the tracks) and a device's.
+    const auto allocationsFor = [] (int numTracks) -> std::optional<std::pair<int, int>>
+    {
+        phazite::test::TestSong s;
+        std::vector<phazite::TrackID> tracks { s.firstTrack };
+
+        while (tracks.size() < (size_t) numTracks)
+            tracks.push_back (s.addTrack ("Track"));
+
+        const auto synth = s.setInstrument (tracks[0], phazite::devices::Synth::typeID);
+        const auto volume = s.getVolumeParameter (tracks[0]);
+        const phazite::ParameterRef cutoff { synth, "cutoff" };
+        auto& selection = phazite::getSelection (s.context);
+        std::vector<int> counts;
+
+        for (const auto& parameter : { volume, cutoff })
+        {
+            REQUIRE (phazite::addAutomationPoint (s.context, parameter, { at (0.0), 0.25f }) >= 0);
+            REQUIRE (phazite::addAutomationPoint (s.context, parameter, { at (4.0), 0.75f }) >= 0);
+            phazite::selectPoints (selection, parameter, { 0, 1 });
+            REQUIRE (phazite::getSelectedPoints (selection).has_value());
+            auto found = false;
+            const auto allocations =
+                phazite::test::countAllocations ([&selection, &found] { found = phazite::getSelectedPoints (selection).has_value(); });
+            CHECK (found);
+
+            if (! allocations.has_value())
+                return std::nullopt; // nothing counted on this build (PerformanceCounts.h)
+
+            counts.push_back (*allocations);
+        }
+
+        return std::pair (counts[0], counts[1]);
+    };
+
+    const auto few = allocationsFor (4), many = allocationsFor (200);
+
+    if (! few.has_value() || ! many.has_value())
+        return;
+
+    INFO ("a fader's curve: " << few->first << " allocations on 4 tracks, " << many->first << " on 200; a device's: " << few->second << ", "
+                              << many->second);
+
+    // Measured 2026-12-03 (MSVC's Debug build): 5 and 5 for either curve; 18 and 410 while each ask made the set.
+    CHECK (many->first == few->first);
+    CHECK (many->second == few->second);
+}

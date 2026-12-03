@@ -137,7 +137,7 @@ TEST_CASE ("A selected track stays selected while the song holds it, the master 
 TEST_CASE ("A selected automation point of a fader counts as selected while the song holds its channel")
 {
     // The selection counts the points still in their curve whose owner the song holds (Selection::getNumObjectsSelected()): a
-    // track's fader, a plain folder's VCA and the master's fader (model/base/Selection.cpp: holdsCurveOwner()); none once the
+    // track's fader, a plain folder's VCA and the master's fader (model/base/internal/IDsHeld.h: holdsNameableID()); none once the
     // track is gone, its curve with it, and again once its Undo brings both back.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);

@@ -8,11 +8,13 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <memory>
 #include <vector>
 
 namespace phazite::ui
 {
 class TimelineEditor;
+class TimelineGesture;
 
 // A mark of the overview (TimelineEditor::getOverviewMarks()).
 struct OverviewMark
@@ -27,6 +29,7 @@ class TimelineOverview : public juce::Component
 {
 public:
     explicit TimelineOverview (TimelineEditor&);
+    ~TimelineOverview() override;
 
     // What the editor gives it changed: its marks read again (TimelineEditor::overviewContentChanged()).
     void contentChanged();
@@ -42,11 +45,17 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
-    enum class Drag
+    // What a press does (TimelineGesture.h), from the press: the part in view moved, to scroll, or one of its ends, to zoom.
+    struct ViewDrag; // what they share
+    struct MoveView;
+    struct ZoomView;
+
+    // Where the pointer is, for what a press there does.
+    enum class Place
     {
-        none,
-        move,  // the thumb, to scroll
-        start, // its left end, to zoom
+        away,  // a press brings that part into view, and moves it from there
+        thumb, // the part in view
+        start, // its left end
         end    // its right end
     };
 
@@ -55,16 +64,15 @@ private:
     juce::Image picture;            // the marks, drawn over the range they were drawn for, at the display's scale
     juce::Range<double> drawnRange; // that range
     float drawnScale = 0.0f;
-    Drag drag = Drag::none, hovered = Drag::none;
-    juce::Range<double> rangeAtDragStart, viewAtDragStart; // the time line's and the part in view, as the drag began
-    double beatAtDragStart = 0.0;
+    std::unique_ptr<TimelineGesture> gesture; // from the press until the mouse goes up
+    Place hovered = Place::away;
 
     juce::Range<double> getRange() const;     // the time line's, as its scroll bar has it
     juce::Range<double> getViewRange() const; // the part in view, or the part the view is on its way to: where its thumb shows
     float xFor (double beat) const;
     double beatAt (float x, juce::Range<double> over) const; // over a range: the time line's now, or the one a drag began over
     juce::Rectangle<float> getThumbArea() const;
-    Drag getDragAt (juce::Point<float>) const;
+    Place getPlaceAt (juce::Point<float>) const;
     void drawPicture (float scale);
 };
 } // namespace phazite::ui

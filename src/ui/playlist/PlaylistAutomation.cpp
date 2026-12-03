@@ -98,20 +98,28 @@ namespace
 
 //==============================================================================
 // An automation lane's drags (ui/timeline/TimelineGesture.h). What they share: the lane, the press, and the points as the
-// mouse went down (or as a point pulled from the line left them).
+// mouse went down (or as a point pulled from the line left them). Each but a bend scrolls the view at its edges, as the
+// playlist's own drags do, and goes on from the press's beat, wherever the view has scrolled or zoomed since.
 struct Playlist::AutomationLaneView::PointsDrag : public TimelineDrag
 {
     PointsDrag (AutomationLaneView& l, juce::Point<float> pressedAt)
         : lane (l),
           gesture (*l.gesture),
           pressPosition (pressedAt),
+          pressBeat (l.xToBeat (pressedAt.x)),
           before (l.points)
     {
+    }
+
+    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
+    {
+        return TimelineEditor::ScrollDirections::sideways;
     }
 
     AutomationLaneView& lane;
     TimelineGesture& gesture;
     const juce::Point<float> pressPosition;
+    const BeatPosition pressBeat; // the beat under the press, which the view scrolling or zooming leaves where it is
     const std::vector<AutomationPoint> before;
 };
 
@@ -155,8 +163,8 @@ struct Playlist::AutomationLaneView::MovePoints : public PointsDrag
             return false;
 
         const auto& from = before[(size_t) pressed];
-        const auto target = lane.limitBeat (
-            from.beat + lane.playlist.snapMove (from.beat, lane.xToBeat (e.position.x) - lane.xToBeat (pressPosition.x), e.mods));
+        const auto target =
+            lane.limitBeat (from.beat + lane.playlist.snapMove (from.beat, lane.xToBeat (e.position.x) - pressBeat, e.mods));
         valueDrag += (e.position.y - lastDragY) * (e.mods.isShiftDown() ? fineFactor : 1.0f);
         lastDragY = e.position.y;
         const auto moved = lane.yToPosition (lane.positionToY (from.position) + valueDrag);
@@ -202,6 +210,9 @@ struct Playlist::AutomationLaneView::BendLine : public PointsDrag
         gesture.beginStep (lane.playlist.context, "Bend Automation");
         return true;
     }
+
+    // Up and down alone: it bends a line where it is, which has no place in time to take along.
+    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override { return std::nullopt; }
 
     bool move (const juce::MouseEvent& e) override
     {
@@ -307,7 +318,7 @@ struct Playlist::AutomationLaneView::PaintShape : public ReplacePoints
     bool move (const juce::MouseEvent& e) override
     {
         auto& editor = lane.playlist;
-        const auto from = lane.limitBeat (editor.snap (lane.xToBeat (pressPosition.x), e.mods));
+        const auto from = lane.limitBeat (editor.snap (pressBeat, e.mods));
         const auto to = lane.limitBeat (editor.snap (lane.xToBeat (e.position.x), e.mods));
         const auto drawnRange = BeatRange::between (from, to);
         const auto cycle = BeatDuration::fromBeats (editor.getGridStepInBeats());
@@ -331,7 +342,7 @@ struct Playlist::AutomationLaneView::SelectPoints : public PointsDrag
 
     bool move (const juce::MouseEvent& e) override
     {
-        lane.rubberBand = juce::Rectangle<float> (pressPosition, e.position);
+        lane.rubberBand = juce::Rectangle<float> ({ lane.beatToX (pressBeat), pressPosition.y }, e.position);
         auto inside = e.mods.isCommandDown() ? selectedBefore : std::vector<int>();
 
         for (int i = 0; i < (int) lane.points.size(); ++i)
@@ -863,6 +874,8 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
     if (! playlist.context.hasProject())
         return;
 
+    beginDragAutoRepeat (TimelineEditor::autoRepeatInterval); // the time line goes on scrolling while the mouse rests past an edge
+
     // A collapsed lane only shows its line: its menu, or a double-click to expand it.
     if (collapsed)
     {
@@ -1061,11 +1074,35 @@ void Playlist::AutomationLaneView::mouseDrag (const juce::MouseEvent& e)
     if (gesture == nullptr || ! gesture->startIfFarEnough (e))
         return;
 
-    gesture->move (e);
+    // Then where what it moves is now, for the hint bar; the playlist's own tools say theirs.
+    const auto moveDrag = [this] (const juce::MouseEvent& at)
+    {
+        if (gesture == nullptr)
+            return;
 
-    // Where what it moves is now, for the hint bar; the playlist's own tools say theirs.
-    if (const auto readout = gesture->describe(); readout.isNotEmpty())
-        playlist.setDragReadout (readout);
+        gesture->move (at);
+
+        if (const auto readout = gesture->describe(); readout.isNotEmpty())
+            playlist.setDragReadout (readout);
+    };
+
+    // Past an edge of what shows of the lane, the time line scrolls along, and the drag goes on from what is under the pointer
+    // then (while the display's frames come, a frame scrolls, and moves the drag again), as the playlist's own drags do.
+    if (const auto directions = gesture->getAutoScrollDirections())
+        playlist.autoScroll (e, getShownTimeline (*this).toNearestInt(), *directions,
+                             [this, moveDrag] (const juce::MouseEvent* again)
+                             {
+                                 if (again != nullptr)
+                                 {
+                                     const juce::ScopeGuard readAgain { [this] { playlist.readSelectedPointsIfMoved(); } };
+                                     const SongSelection::ByPointer byPointerAgain (playlist.selection);
+                                     moveDrag (*again);
+                                 }
+
+                                 return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
+                             });
+
+    moveDrag (e);
 }
 
 void Playlist::AutomationLaneView::mouseUp (const juce::MouseEvent& e)

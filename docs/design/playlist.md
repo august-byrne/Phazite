@@ -72,8 +72,9 @@ On empty space:
 
 Right-click deleting and click placing are settings of a keymap (`rightClickDeletes`, `clickPlacesClips`).
 
-Dragging anything (clips, edges, ranges, tracks, sections, the playhead) near or past an edge of the view scrolls it
-along, faster the further out the pointer is.
+Dragging anything (clips, edges, ranges, tracks, sections, automation points, the playhead) near or past an edge of the view
+scrolls it along, faster the further out the pointer is, once a frame of the display, what is dragged staying under the
+pointer in each frame.
 
 **A move keeps an item's offset from the grid.** With Snap on, a clip moves by the grid's steps from where it was, so
 one that is off the grid stays as far off it, and a drag straight up or down changes no time. Alt moves freely, and

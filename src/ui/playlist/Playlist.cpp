@@ -460,11 +460,10 @@ void Playlist::showProject()
 void Playlist::tick()
 {
     showRecordings(); // what is being recorded, as it comes in
+}
 
-    if (ticksToSkip-- > 0)
-        return;
-
-    ticksToSkip = 2;
+void Playlist::lookAtRenders()
+{
     const auto rendering = getClipsBeingRendered (context);
     const auto failed = getClipsWhoseRenderFailed (context);
 

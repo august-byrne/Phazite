@@ -108,8 +108,8 @@ inline SendValue readSendValue (const juce::ValueTree& sendElement, TrackID from
 // PerformanceGateTests.cpp).
 std::uint64_t countSendsRead() noexcept;
 
-// How many looks in the sends' area of a song's values the sends' readers made since Phazite started (getSendsValue(),
-// holdsSend(), and model/mixer/internal/Mixer.h's readers, each of which counts itself: countSendLook()), on any thread: for
+// How many looks in the sends' area of a song's values the sends' readers made since Phazite started (getSendsValue() and
+// model/mixer/internal/Mixer.h's readers, each of which counts itself: countSendLook()), on any thread: for
 // the test that a tree callback reads none (tests/MidiLinkTests.cpp: what learns a MIDI link hears a chain go).
 std::uint64_t countSendLooks() noexcept;
 void countSendLook() noexcept;
@@ -214,10 +214,6 @@ inline SongSends readSendsValue (const juce::ValueTree& song)
 // The song's sends whole, cheap to copy: the area's value (SongValues.h: sends). For a pass over every send, not for one
 // track's (Mixer.h: getSendValues()).
 SongSends getSendsValue (const Song&);
-
-// Whether the song holds a send with this ID (an invalid one: no): what the selection asks of an automation point's owner
-// (Selection.h). A look in the area.
-bool holdsSend (const Song&, DeviceID);
 
 // A send with a property given a value as the send would read it from an element that held it, or taken away (a void value:
 // as if the element hadn't it): an ID and a return absent read as none, a level as 0, preFader as false; a level kept within

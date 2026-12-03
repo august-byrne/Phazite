@@ -9,6 +9,7 @@
 #include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/internal/Sections.h"
+#include "model/base/internal/Schema.h"
 #include "model/mixer/MixerModel.h"
 #include "ui/components/Controls.h"
 #include "ui/playlist/TrackHeader.h"
@@ -1458,4 +1459,225 @@ TEST_CASE ("In the piano roll, a tool's key pressed in the middle of a drag chan
     CHECK (screen.describeUndo() == "Undo Delete Notes");
     CHECK (screen.pianoRoll.getTool() == Tool::mute);
     undo.walkBackAndForth();
+}
+
+TEST_CASE ("Clips dragged together past the song's last beat go as far as the latest can start, as far apart as they were, as a "
+           "nudge, a duplicate and a paste take them")
+{
+    // The drag's group goes as far as its earliest and latest starts can, at either end (PlaylistModel.h: keepClipsMoveInSong(),
+    // which the model's group edits use too: tests/BeatRangeTests.cpp), rather than each clip on its own as far as it can:
+    // dragged past the end, they piled up at the last beat.
+    constexpr double lastBeat = phazite::schema::maxBeats;
+    PlaylistScreen screen;
+    const std::vector clips { screen.addMidiClip (0, lastBeat - 30.0, 4.0), screen.addMidiClip (0, lastBeat - 20.0, 4.0),
+                              screen.addMidiClip (0, lastBeat - 10.0, 4.0) };
+    screen.playlist.zoomTo ({ beatAt (lastBeat - 40.0), beatAt (lastBeat + 40.0) });
+    phazite::test::dispatchPendingMessages();
+    screen.getSong().getHistory().clear();
+    auto& selection = screen.selection();
+    selection.selectOnly (clips[0]);
+    selection.add (clips[1]);
+    selection.add (clips[2]);
+    Mouse mouse (*screen.lanes);
+    UndoCheck undo (screen.getSong());
+    const auto startOf = [&screen] (phazite::ClipID clip) { return screen.get (clip).range.getStart().inBeats(); };
+
+    undo.check ("forty beats on, past the end",
+                [&]
+                {
+                    mouse.press (screen.lower (lastBeat - 18.0, 0));
+                    mouse.dragTo (screen.lower (lastBeat - 10.0, 0));
+                    mouse.dragTo (screen.lower (lastBeat + 22.0, 0));
+                    mouse.release();
+                    mouse.pause();
+                });
+    phazite::test::deliverChanges();
+
+    CHECK (screen.describeUndo() == "Undo Move Clips");
+    CHECK (startOf (clips[0]) == doctest::Approx (lastBeat - 20.0).epsilon (1.0e-12));
+    CHECK (startOf (clips[1]) == doctest::Approx (lastBeat - 10.0).epsilon (1.0e-12));
+    CHECK (startOf (clips[2]) == doctest::Approx (lastBeat).epsilon (1.0e-12));
+    undo.walkBackAndForth();
+}
+
+TEST_CASE ("An automation point dragged to the playlist's right edge and held there scrolls the view, the point at the beat under "
+           "the pointer; Escape puts the point back and leaves the view where it went")
+{
+    // As the playlist's own drags scroll it (TimelineEditor::autoScroll()): at each of the mouse's reports without the display's
+    // frames, at each frame with them.
+    for (const auto atFrames : { false, true })
+    {
+        CAPTURE (atFrames);
+        PlaylistScreen screen;
+        const auto volume = phazite::getVolume (screen.context, screen.tracks[0]);
+        phazite::showAutomationLane (volume);
+        phazite::addAutomationPoint (screen.context, volume.getRef(), { beatAt (4.0), 0.5f });
+        screen.playlist.zoomTo ({ beatAt (0.0), beatAt (16.0) });
+        screen.getSong().getHistory().clear();
+        phazite::test::dispatchPendingMessages();
+        auto* lane = phazite::test::findComponentWithTitle (screen.playlist, "Automation of Volume");
+        REQUIRE (lane != nullptr);
+        screen.playlist.setScrollingAtFrames (atFrames);
+
+        const auto points = [&] { return phazite::getAutomationPoints (screen.context, volume.getRef()); };
+        const auto area = phazite::ui::getShownTimeline (*lane).toNearestInt();
+        const juce::Point<int> from (lane->getLocalPoint (screen.lanes, juce::Point<int> (screen.xOf (4.0), 0)).x, lane->getHeight() / 2);
+        const juce::Point<int> edge (area.getRight() - 4, from.y);
+        auto seconds = 100.0;
+        const auto beatUnderPointer = [&]
+        { return screen.playlist.getView().xToBeat (screen.lanes->getLocalPoint (lane, edge).x).inBeats(); };
+
+        // Dragged there, and held: the mouse reports again and again, a pixel up and down, as a hand resting there does.
+        Mouse mouse (*lane);
+        const auto before = screen.playlist.getView().start;
+        mouse.press (from);
+        mouse.dragTo (from.translated (10, 0));
+        mouse.dragTo (edge);
+
+        for (int report = 0; report < 30; ++report)
+        {
+            mouse.dragTo (edge.translated (0, report % 2));
+            seconds += 1.0 / 60.0;
+
+            if (atFrames)
+                screen.playlist.showFrame (seconds);
+        }
+
+        CHECK (screen.playlist.getView().start > before);
+        REQUIRE (points().size() == 1);
+        CHECK (std::abs (points()[0].beat.inBeats() - beatUnderPointer()) <= 0.5); // on the grid's beat nearest the pointer
+        CHECK (points()[0].beat.inBeats() > 16.0);
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        CHECK (screen.describeUndo() == "Undo Move Automation Points");
+
+        // Again, from where the view is now, and Escape: the point where it was, the view where the drag took it.
+        const auto placed = points()[0].beat.inBeats();
+        const auto undoBefore = screen.describeUndo();
+        screen.playlist.setViewStart (beatAt (placed - 4.0));
+        phazite::test::deliverChanges();
+        const auto viewBefore = screen.playlist.getView().start;
+        const juce::Point<int> point (lane->getLocalPoint (screen.lanes, juce::Point<int> (screen.xOf (placed), 0)).x, from.y);
+        mouse.press (point);
+        mouse.dragTo (point.translated (10, 0));
+        mouse.dragTo (edge);
+
+        for (int report = 0; report < 30; ++report)
+        {
+            mouse.dragTo (edge.translated (0, report % 2));
+            seconds += 1.0 / 60.0;
+
+            if (atFrames)
+                screen.playlist.showFrame (seconds);
+        }
+
+        const auto scrolledTo = screen.playlist.getView().start;
+        CHECK (scrolledTo > viewBefore);
+        screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        CHECK (points()[0].beat.inBeats() == doctest::Approx (placed));
+        CHECK (screen.playlist.getView().start == scrolledTo);
+        CHECK (screen.describeUndo() == undoBefore);
+    }
+}
+
+TEST_CASE ("An automation point's drag held at the playlist's edge stops scrolling once the drag stops itself or a modal component "
+           "holds the window; zoomed in the middle of the drag, the point stays under the pointer")
+{
+    PlaylistScreen screen;
+    const auto volume = phazite::getVolume (screen.context, screen.tracks[0]);
+    phazite::showAutomationLane (volume);
+    phazite::addAutomationPoint (screen.context, volume.getRef(), { beatAt (4.0), 0.5f });
+    screen.playlist.zoomTo ({ beatAt (0.0), beatAt (16.0) });
+    screen.getSong().getHistory().clear();
+    phazite::test::dispatchPendingMessages();
+    auto* lane = phazite::test::findComponentWithTitle (screen.playlist, "Automation of Volume");
+    REQUIRE (lane != nullptr);
+
+    const auto points = [&] { return phazite::getAutomationPoints (screen.context, volume.getRef()); };
+    const auto area = phazite::ui::getShownTimeline (*lane).toNearestInt();
+    const juce::Point<int> from (lane->getLocalPoint (screen.lanes, juce::Point<int> (screen.xOf (4.0), 0)).x, lane->getHeight() / 2);
+    const juce::Point<int> edge (area.getRight() - 4, from.y);
+    Mouse mouse (*lane);
+    auto seconds = 100.0;
+    const auto frames = [&] (int count)
+    {
+        for (int frame = 0; frame < count; ++frame)
+        {
+            seconds += 1.0 / 60.0;
+            screen.playlist.showFrame (seconds);
+        }
+    };
+
+    // Held at the edge while the display's frames come: the frames scroll the view.
+    const auto holdAtEdge = [&]
+    {
+        screen.playlist.setScrollingAtFrames (true);
+        mouse.press (from);
+        mouse.dragTo (from.translated (10, 0));
+        mouse.dragTo (edge);
+        const auto before = screen.playlist.getView().start;
+        frames (3);
+        REQUIRE (screen.playlist.getView().start > before);
+    };
+
+    SUBCASE ("The drag stops itself: a point added to its curve meanwhile, the points it held are others now")
+    {
+        holdAtEdge();
+        phazite::addAutomationPoint (screen.context, volume.getRef(), { beatAt (1.0), 0.2f });
+        phazite::test::deliverChanges();
+        frames (1); // its move finds the curve changed, and stops
+        const auto stopped = screen.playlist.getView().start;
+        frames (10);
+        CHECK (screen.playlist.getView().start == stopped);
+        mouse.release();
+    }
+
+    SUBCASE ("A modal component over the window: no frame scrolls or moves the point until it goes")
+    {
+        holdAtEdge();
+        juce::Component dialog;
+        phazite::test::TestWindow other (dialog, 200, 100);
+        dialog.enterModalState (false);
+        REQUIRE (screen.lanes->isCurrentlyBlockedByAnotherModalComponent());
+        const auto view = screen.playlist.getView().start;
+        const auto described = [&points]
+        {
+            juce::String text;
+
+            for (const auto& point : points())
+                text << point.beat.inBeats() << " " << point.position << "; ";
+
+            return text;
+        };
+
+        const auto held = described();
+        frames (10);
+        CHECK (screen.playlist.getView().start == view);
+        CHECK (described() == held);
+        dialog.exitModalState (0);
+        phazite::test::dispatchPendingMessages();
+        mouse.release();
+    }
+
+    SUBCASE ("Zoomed in by its key in the middle of the drag: the point goes on under the pointer")
+    {
+        const auto beatUnder = [&] (juce::Point<int> p)
+        { return screen.playlist.getView().xToBeat (screen.lanes->getLocalPoint (lane, p).x).inBeats(); };
+
+        mouse.press (from);
+        mouse.dragTo (from.translated (screen.widthOf (2.0), 0));
+        REQUIRE (std::abs (points()[0].beat.inBeats() - 6.0) <= 0.5);
+        const auto pixelsPerBeat = screen.playlist.getView().pixelsPerBeat;
+        screen.window.pressKey (getKey ("="));
+        REQUIRE (screen.playlist.getView().pixelsPerBeat > pixelsPerBeat);
+        const auto to = from.translated (screen.widthOf (2.0) + 20, 0);
+        mouse.dragTo (to);
+        CHECK (std::abs (points()[0].beat.inBeats() - beatUnder (to)) <= 0.5);
+        mouse.release();
+        mouse.pause();
+    }
 }

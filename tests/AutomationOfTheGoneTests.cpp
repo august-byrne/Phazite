@@ -23,7 +23,9 @@
 #include "model/automation/AutomationModel.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/CurveValues.h"
+#include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/Selection.h"
 #include "model/commands/internal/Undo.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/ContainerModel.h"
@@ -540,4 +542,61 @@ TEST_CASE ("Automation of the gone: what names nothing taken away again finds no
     CHECK (phazite::getCurvesValue (song).isSameAs (after));
     CHECK (song.getHistory().getUndoName() == "Bring Back"); // no step of its own: it changed nothing
     phazite::test::checkSong (song);
+}
+
+TEST_CASE ("Automation of the gone: the points of every kind of owner's curve are found selected and counted while their owner is "
+           "there, and none once it is gone")
+{
+    // One notion of a curve's owner for one curve too (Automation.cpp: getSelectedPoints(); Selection::getNumObjectsSelected()):
+    // a device's, a chain's, a fader's, a VCA's, a send's, a modulator's and a macro's, asked of the song for its one ID.
+    Automated a ({ .ofLfo = true, .ofMacro = true });
+    auto& selection = phazite::getSelection (a.s.context);
+
+    const auto checkSelected = [&a, &selection] (bool there)
+    {
+        for (const auto& parameter : a.getAll())
+        {
+            INFO (phazite::getCurveKeyText (parameter).toStdString());
+            const auto lead = a.getLead();
+            const auto isThere = there || std::find (lead.begin(), lead.end(), parameter) == lead.end();
+
+            // The song asked for the one ID answers as the set of its items does.
+            const auto owner = parameter.device.getRaw();
+            CHECK (phazite::holdsNameableID (a.getSong(), owner) == isThere);
+            CHECK (phazite::getItemIDs (a.getSong()).contains (owner) == isThere);
+
+            phazite::selectPoints (selection, parameter, { 0, 1 });
+
+            if (isThere)
+            {
+                const auto selected = phazite::getSelectedPoints (selection);
+                REQUIRE (selected.has_value());
+                CHECK (selected->indices == std::vector { 0, 1 });
+                CHECK (selection.getNumObjectsSelected() == 2);
+            }
+            else
+            {
+                CHECK_FALSE (phazite::getSelectedPoints (selection).has_value());
+                CHECK (selection.getNumObjectsSelected() == 0);
+            }
+        }
+    };
+
+    checkSelected (true);
+
+    // The lead track deleted, and with it its devices, its container's chain and macro, its LFO, its send and its fader: their
+    // points are found no more; the other tracks' are as they were.
+    {
+        const phazite::UndoStep step (a.getSong(), "Delete Track");
+        phazite::deleteTracks (a.getSong(), { a.lead }, nullptr);
+    }
+
+    checkSelected (false);
+
+    // And of IDs it never held, nor none.
+    for (const std::uint64_t never : { std::uint64_t(), phazite::schema::maxID - 1 })
+    {
+        CHECK_FALSE (phazite::holdsNameableID (a.getSong(), never));
+        CHECK_FALSE (phazite::getItemIDs (a.getSong()).contains (never));
+    }
 }

@@ -2,11 +2,10 @@
 #include "internal/Selection.h"
 #include "internal/CurveValues.h"
 #include "internal/DevicesValue.h"
+#include "internal/IDsHeld.h"
 #include "internal/SectionsValue.h"
-#include "internal/SendsValue.h"
 #include "internal/SongValues.h"
 #include "model/arrangement/internal/Tracks.h"
-#include "model/mixer/internal/Mixer.h"
 
 #include <algorithm>
 #include <functional>
@@ -16,16 +15,6 @@ namespace phazite
 {
 namespace
 {
-    // Whether the song holds what a curve's points belong to: a device, a container's chain (DevicesValue.h: holdsDevice()),
-    // or a channel's fader or VCA, by the tracks (model/mixer/internal/Mixer.h: findChannelOfFader()), or a channel by its ID
-    // (model/arrangement/internal/Tracks.h: hasTrack()). A send's is the sends' (holdsSend()), whose area the song holds them
-    // in.
-    bool holdsCurveOwner (const Song& song, std::uint64_t id)
-    {
-        return holdsDevice (song, DeviceID::fromRaw (id), true) || findChannelOfFader (song, DeviceID::fromRaw (id)).isValid()
-               || hasTrack (song, TrackID::fromRaw (id));
-    }
-
     std::uint64_t pointComparisons = 0, noteComparisons = 0; // message thread
 
     // How many of these notes are still in their clips, of those shown: each by its ID in its own clip.
@@ -218,14 +207,15 @@ int Selection::getNumObjectsSelected() const
     if (auto* song = getSong(); song != nullptr && ! notes.empty())
         count += countNotesThere (*song, noteClips, notes);
 
-    // Points still in the parameter's curve, of a device the song holds, as getSelectedPoints() (automation/internal/
-    // Automation.h) finds them: the curve's points walked once, each key looked for among those selected.
+    // Points still in the parameter's curve, of an owner the song holds (IDsHeld.h: holdsNameableID(): a device, a chain, a
+    // fader, a VCA, a send, a modulator or a macro), as getSelectedPoints() (automation/internal/Automation.h) finds them: the
+    // curve's points walked once, each key looked for among those selected.
     if (auto* song = getSong(); song != nullptr && ! pointKeys.empty())
     {
         const auto* values = song->getValues();
         const auto* curve = values->findCurve (pointsParameter);
 
-        if (curve != nullptr && (holdsCurveOwner (*song, pointsParameter.device.getRaw()) || holdsSend (*song, pointsParameter.device)))
+        if (curve != nullptr && holdsNameableID (*song, pointsParameter.device.getRaw()))
             for (const auto& point : curve->points)
                 if (isPointSelected (point.key))
                     ++count;

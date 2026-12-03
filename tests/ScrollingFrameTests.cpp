@@ -26,6 +26,7 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <vector>
 
 namespace
 {
@@ -624,4 +625,99 @@ TEST_CASE ("Scrolling the rows, each frame shows every row once, whole, its head
 
         before = frame;
     }
+}
+
+TEST_CASE ("A clip dragged and held past the playlist's right edge scrolls the view once a frame, the clip under the pointer in "
+           "each frame, whether the mouse reports many times a frame or once in several")
+{
+    // While the display's frames come, a drag past an edge scrolls the view at each frame, as far as the frame's time takes it
+    // at the edge's speed, and places what it drags again from the view the frame shows (TimelineEditor::autoScroll()): the
+    // mouse's reports between frames move nothing of the view, and the clip shows under the pointer in every frame, as far on
+    // after so many frames however often the mouse reported meanwhile.
+    std::vector<double> viewsAfter;
+
+    for (const auto reportsPerFrame : { 16, 0 }) // 0: one report every third frame
+    {
+        CAPTURE (reportsPerFrame);
+        PlayingSong song;
+        PlaylistOn on (song);
+        auto& playlist = on.playlist;
+        auto& lanes = *on.lanes;
+        const auto clip = phazite::insertMidiClip (*song.song, song.tracks[1], { beats (2.0), beats (4.0) }, nullptr);
+        REQUIRE (clip.isValid());
+        auto grid = playlist.getGrid();
+        grid.snap = false; // the clip goes exactly as far as the pointer
+        playlist.setGrid (grid);
+        playlist.zoomTo ({ beats (0.0), beats (32.0) });
+        phazite::test::dispatchPendingMessages();
+        playlist.setScrollingAtFrames (true);
+
+        const auto findShown = [&playlist, &lanes, clip]
+        {
+            for (auto* component : phazite::test::findAll<phazite::ui::ClipComponent> (playlist))
+                if (component->getClip() == clip)
+                    return lanes.getLocalArea (component, component->getLocalBounds());
+
+            return juce::Rectangle<int>();
+        };
+
+        const auto shownAtPress = findShown();
+        REQUIRE_FALSE (shownAtPress.isEmpty());
+        const auto press = shownAtPress.getPosition().translated (10, shownAtPress.getHeight() * 3 / 4);
+        const auto pressBeat = playlist.getView().xToBeat (press.x).inBeats();
+        const auto startOf = [&song, clip] { return phazite::getClipRange (*song.song, clip).getStart().inBeats(); };
+        const auto startAtPress = startOf();
+        phazite::test::Mouse mouse (lanes);
+        mouse.press (press);
+
+        // Near the right edge, inside it, where the drag scrolls the view on.
+        const juce::Point<int> held (lanes.getWidth() - 8, press.y);
+        mouse.setEventInterval (reportsPerFrame > 0 ? 1 : 50);
+        mouse.dragTo (held);
+        const auto first = playlist.getView().start;
+        auto seconds = 100.0;
+        auto lastPlace = first.inBeats() * playlist.getView().pixelsPerBeat;
+        auto pointer = held;
+
+        for (int frame = 0; frame < 30; ++frame)
+        {
+            CAPTURE (frame);
+
+            // The mouse's reports before the frame, a pixel up or down: none moves the view.
+            const auto start = playlist.getView().start;
+            const auto reports = reportsPerFrame > 0 ? reportsPerFrame : (frame % 3 == 0 ? 1 : 0);
+
+            for (int report = 0; report < reports; ++report)
+            {
+                pointer = held.translated (0, pointer.y == held.y ? 1 : 0);
+                mouse.dragTo (pointer);
+            }
+
+            CHECK (playlist.getView().start == start);
+
+            seconds += 1.0 / 60.0;
+            playlist.showFrame (seconds);
+
+            // On by no more than the fastest drag scroll's share of a frame, and never back.
+            const auto place = playlist.getView().start.inBeats() * playlist.getView().pixelsPerBeat;
+            CHECK (place >= lastPlace);
+            CHECK (place - lastPlace <= 3000.0 / 60.0 + 1.0);
+            lastPlace = place;
+
+            // The clip where the pointer has it in the view the frame shows, in the song and on the screen.
+            const auto expected = startAtPress + playlist.getView().xToBeat (pointer.x).inBeats() - pressBeat;
+            CHECK (startOf() == doctest::Approx (expected).epsilon (1.0e-9));
+            const auto shown = findShown();
+            REQUIRE_FALSE (shown.isEmpty());
+            CHECK (std::abs (shown.getX() - (pointer.x - 10)) <= 1);
+        }
+
+        CHECK (playlist.getView().start > first); // it scrolled
+        viewsAfter.push_back (playlist.getView().start.inBeats() * playlist.getView().pixelsPerBeat);
+        mouse.release();
+    }
+
+    // As far after as many frames, however often the mouse reported.
+    REQUIRE (viewsAfter.size() == 2);
+    CHECK (std::abs (viewsAfter[0] - viewsAfter[1]) <= 2.0);
 }

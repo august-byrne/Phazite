@@ -8,6 +8,7 @@
 #include "internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongText.h"
 #include "model/base/internal/TrackSwitchesValue.h"
 #include "model/base/internal/TracksOutside.h"
 #include "model/base/internal/TracksValue.h"
@@ -506,6 +507,12 @@ void moveClip (ProjectContext& context, ClipID id, BeatPosition start, TrackID t
 {
     if (auto* song = findSong (context); song != nullptr && holdsClips (*song, trackID))
         moveClip (*song, id, start, trackID);
+}
+
+BeatDuration keepClipsMoveInSong (BeatDuration distance, BeatPosition earliestStart, BeatPosition latestStart)
+{
+    // Within a clip's start's range (Schema.h: clipStart; SongText.h: keepDistanceDescribed()).
+    return keepDistanceDescribed (distance, earliestStart, latestStart, schema::clipStart);
 }
 
 void trimClipStart (ProjectContext& context, ClipID id, BeatPosition start)

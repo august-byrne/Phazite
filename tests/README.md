@@ -169,7 +169,7 @@ files committed in `golden/`:
 | `resources/presets/` | The presets that come with Phazite, each as Save Preset writes it (the golden case in `FactoryPresetTests.cpp`). |
 
 `ScrollingFrameTests.cpp` checks what the playlist and the piano roll show from frame to frame while they follow the
-playhead, by painting frames as the window does, by each renderer Phazite's windows paint with (Direct2D, and the
+playhead (and while a drag held at the playlist's edge scrolls it, what it drags under the pointer in every frame), by painting frames as the window does, by each renderer Phazite's windows paint with (Direct2D, and the
 software renderer that Linux's use): nothing beside the time line changes, everything on it moves as far as the song
 played, and what stays in view stays put. The parts a time line editor holds are tested on their own, without a window,
 in `TimelineEditorPartsTests.cpp` (the view's arithmetic, the zoom history, the tools' rules, the grid, following the
