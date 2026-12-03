@@ -85,10 +85,10 @@ instruments hold their notes. The figure is the share of one core's time.
 | EQ, linear phase, eight bands on | 0.90 | 2026-12-01 |
 | Filter | 0.13 | 2026-12-01 |
 | Compressor | 0.45 | 2026-12-01 |
-| Multiband: sound in / silence in | 1.44 / 1.30 | 2026-12-01 |
+| Multiband: sound in / every band saturating / silence in | 0.99 / 2.41 / 0.78 | 2026-12-03 |
 | Limiter | 0.33 | 2026-12-01 |
 | Saturator / its Band from 1 to 8 kHz, Tube with Colour | 1.14 / 1.97 | 2026-12-01 |
-| Age, a record: stopped / playing, everything on / silence in, stopped; a tape, playing, everything on | 1.34 / 1.46 / 0.011; 1.79 | 2026-12-01 |
+| Age, a record: stopped / playing, everything on / silence in, stopped; a tape, playing, everything on | 1.36 / 1.47 / 0.011; 1.77 | 2026-12-03 |
 | Delay | 0.23 | 2026-12-01 |
 | Reverb: room / plate / room with silence in | 0.90 / 0.41 / 0.89 | 2026-12-01 |
 | Reverb: hall | 1.41 | 2026-12-01 |

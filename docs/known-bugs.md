@@ -28,8 +28,8 @@ onto another's beat does. 249 and 250 were found by the review of Phazite's own 
 waits for the owner's choice of what the user is told, 250 for the owner's choice of the rule. 251 was seen once, in CI's full run before
 the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was. 259 was
 seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
-find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 261 was seen once in CI's `linux-clang` run on
-the sweep's first batch. 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
+find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 265 by the review of the fix of the bug that was 261
+(a close that took a plug-in's older answer for its own). 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -453,14 +453,19 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   `_CRTDBG_CHECK_ALWAYS_DF` in `tests/TestMain.cpp` for one run), beside a build. CI's `windows-asan` job, started by hand on
   `fb9818b7`, ran the whole suite and reported nothing (2026-12-03).
 
-- **261. `SandboxedPluginTests` on Linux: a close didn't wait for a slow plug-in's settings, once** (2026-12-03, CI's
-  `linux-clang` on `fb9818b7`, in "The computer's session ending asks the save question at once, a close that waits
-  for a plug-in's settings too": after `closeThen()` and ten turns of the message loop, `session.isClosing()` was
-  false and the save question had been asked once, where the close should still have been waiting behind the
-  stand-in's shut gate). The next run of the same test on the commit after it passed, and nothing of that commit
-  touches it. Not found why. The test counts turns of the message loop (`turnMessageLoop (10)`) where it should wait
-  for a condition, as the backlog's row on such waits says of this file: with that changed it would say which of the
-  two it is, a gate that let the state through or a close that gave up the wait.
+- **265. A plug-in removed, ungrouped or moved right after a change in its own window can keep the state from before
+  the change** (2026-12-03, found by the review of the fix for a close and a save that took an older answer).
+  `PluginInstances::store()`, which `Song::storeDeviceStates()` runs before a device leaves or is copied, writes what
+  the plug-in gave last and takes a later answer when it comes; but with an ask still out from before the change it
+  asks nothing new, and the answer that then lands is that older one. The commands that wait for the plug-ins'
+  states first (a save, a close, Duplicate, Delete, a version, a preset saved or loaded, Group, an export) are not
+  met by it; those that don't wait are: Remove Device, Ungroup, a device moved between chains, a plain folder made,
+  a plug-in's window closed. Seen by reading, not reproduced: a knob turned in the plug-in's window, Remove at once,
+  Undo: the plug-in comes back as it was before the turn, and nothing asks again, as its instance went with it. To
+  fix: `store()` counts an answer as the state only if it was asked at the plug-in's present count of changes
+  (`hasGivenStateSince()`, the rule `askAgainIfOlder()` holds for the waits), and asks again otherwise; for a
+  removal, which can't wait, the instance is kept until that answer is in, or the command waits as Delete does. A
+  change a plug-in never reports while its window is open is missed either way (it moves no count).
 
 ## The build
 

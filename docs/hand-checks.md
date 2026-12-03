@@ -455,6 +455,8 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | BS25 | Put one WAV on an audio clip, a Sampler and a Drum Sampler pad; change it in an audio editor and save it over itself; click back into Phazite and play | All three play the new sound, the clip's waveform is drawn anew, and the project doesn't show as unsaved | |
 | BS26 | With a MIDI keyboard plugged in: Settings, click its switch under MIDI off, and unplug it at once | No crash; its row goes; plugged in again, it comes back switched off | |
 | BS27 | Switch between the dark, the light and the high-contrast theme and look at the piano roll's keys, the clips' fades, the menus' shadows and the icons | All as before the sweep: nothing drawn in a colour of the wrong theme | |
+| BS28 | Put a Multiband on a drum loop and an Age on a pad (a record, then a tape); play, turn every band's Threshold, Attack and Release while it plays, solo a band, switch Listen on; in Age turn Wow, Bass Mono and the band on and off | Both sound and show as before the sweep: no click as a setting moves, the meters and Age's turn and pitch readings follow | |
+| BS29 | Freeze a track, export the song, save while a plug-in loads: watch the progress window; then rename one of your presets in the browser and delete another | The progress window shows and its Cancel works as before; the renamed preset's row shows its new name at once, the deleted one's row goes at once | |
 
 ## Performance on other machines
 

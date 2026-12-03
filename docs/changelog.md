@@ -109,6 +109,27 @@ Before it every row was checked against the code: finished rows went, and the re
   arm, the settings' MIDI inputs (through a stand-in for the machine's MIDI devices) and the progress window's Cancel
   and Go On have tests with the mouse; the first of them found a crash, fixed: the Settings card open while a MIDI
   device whose switch was just clicked is unplugged.
+- **A save never takes a plug-in's older answer for its newest state** (2026-12-03): a save, a close, Auto Save or a
+  command that waits for the plug-ins' states no longer goes on with a plug-in's state from before its last change
+  when the answer to an earlier ask lands as it asks; the plug-in is asked again, by one rule shared by the wait's
+  first look and its timer. Found by making the plug-ins' tests wait for what they check, where 55 places counted
+  turns of the message loop: each "this has not happened" is now checked after an event that bounds it, which three
+  breaks made on purpose showed they can fail. (It was known bug 261; what it left is 265.)
+- **A preset renamed or deleted shows so at once on every system** (2026-12-03): the browser listed the preset's
+  folder again from the disk while the library's index took the change on its own thread, and where the index was
+  first, nothing told the rows; they are listed again once the index has the change. CI's Linux met it every time.
+- **Age's and the Multiband's processing as named steps, and the Multiband a third faster** (2026-12-03):
+  `Age::process()` and `Multiband::process()` went from nearly 500 lines each to about 50, a sequence of steps named
+  by what they do to the sound, playing the same to the bit (78 hashed cases and the golden renders). The Multiband's
+  compressor worked out its attack's and its release's coefficients for every band at every sample; it does so once
+  a block now: 1.44 to 0.99 % of a core with sound in, 1.30 to 0.78 with silence in. Age resets filters that are off
+  once, not at every sample, and measures as before.
+- **The progress window's names say what they hold** (2026-12-03): its host is `ProgressHost` with `runProgress()` and
+  `progressFinished()`, its panel `ui::ProgressPanel`, and `ProgressItem` with its host has a header of its own
+  (`src/model/base/Progress.h`), out of the mixer's.
+- **The file readers' fuzz test fits its time again** (2026-12-03): a seed of three megabytes, changed and zipped
+  whole for a round, had made one case four minutes of the file's six and a half (past ten under AddressSanitizer on
+  CI); the case takes ten seconds with the seed read once, not fed to the rounds.
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 
