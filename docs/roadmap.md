@@ -200,8 +200,11 @@ Not in 1.0, in no fixed order. More, with reasons, is in the [backlog](backlog.m
 - **Out of 1.0 by the plan:** video, notation, a clip launcher, scripting, CLAP, ARA, macOS with Audio Units,
   translations, Ableton Link and control surfaces.
 - **From the comparison with another DAW (2026-11-17):** a catalogue of free plug-ins and sound packs installed from
-  inside Phazite, each pinned by its size and SHA-256, as Phazite Sounds are; vocal pitch correction; tools that write
-  notes in the piano roll (Euclidean rhythms and the like).
+  inside Phazite, each pinned by its size and SHA-256, as Phazite Sounds are, never an installer that runs; vocal
+  pitch correction, at the standard stage 6 sets for a device; tools that write notes in the piano roll (Euclidean
+  rhythms, a seeded melody in the clip's scale, stacked chords).
+- **Devices the audit of 2026-11-17 left for later:** a convolution reverb, a tuner, and an effect of time (half
+  speed, stutter, tape stop).
 
 ## Decisions still needed from the owner
 

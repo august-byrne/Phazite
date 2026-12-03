@@ -28,6 +28,7 @@ helper with it, and Phazite, the song and the other plug-ins go on.
 | A plug-in's window as large as the plug-in at any Interface Size | Built | |
 | A choice of how plug-ins share helpers | Declined | One helper for each plug-in file measured cheap enough |
 | Containing a hostile plug-in | Declined | The sandbox is for crashes and hangs |
+| The files a plug-in loads by itself kept with the project | Declined | Nothing outside the plug-in knows them |
 | Audio Units on macOS | Planned | After v1, item 11 |
 | CLAP | Planned | After v1, item 1 |
 | LV2 on Linux | Planned | No roadmap step |
@@ -322,6 +323,8 @@ thread's layout, so that a key it took always means to Phazite what Phazite aske
 - LV2 on Linux: Planned.
 - A choice of how plug-ins share helpers (all together, by vendor, one each): Declined.
 - A sandbox that limits what a plug-in may do on the computer: Declined.
+- The files a plug-in loads by itself (its own samples and presets) kept with the project: Declined, as nothing
+  outside the plug-in knows them.
 
 ## In the code
 
