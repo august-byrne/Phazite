@@ -111,28 +111,40 @@ void AudioIO::openMidiInputsOn()
                             [&id] (const juce::MidiDeviceInfo& device) { return device.identifier == id; });
     };
 
-    // Those switched off or unplugged close (each stops before it goes), and what is held live on the track live MIDI plays
-    // lets go, its pedal too, as their ends will never come: what every input and the computer keyboard hold there, the
-    // engine not knowing which input played what (Engine::endLive()).
-    const auto closed = std::erase_if (openMidiInputs, [&] (const std::unique_ptr<juce::MidiInput>& input)
-                                       { return midiInputsOff.contains (input->getIdentifier()) || ! isThere (input->getIdentifier()); });
+    // Those switched off or unplugged close (each stops before it goes), and what each held live on the track live MIDI plays
+    // lets go, its pedal too, as their ends will never come; what other inputs and the computer keyboard hold there plays on
+    // (Engine::endLive()).
+    std::vector<int> closed;
+    std::erase_if (openMidiInputs,
+                   [&] (const std::unique_ptr<OpenInput>& each)
+                   {
+                       const auto id = each->input->getIdentifier();
 
-    if (auto* engine = liveEngine.load(); closed > 0 && engine != nullptr)
-        engine->endLive (liveTrack.load());
+                       if (! midiInputsOff.contains (id) && isThere (id))
+                           return false;
+
+                       closed.push_back (each->source);
+                       return true;
+                   });
+
+    if (auto* engine = liveEngine.load(); engine != nullptr)
+        for (const auto source : closed)
+            engine->endLive (liveTrack.load(), source);
 
     for (const auto& device : available)
     {
-        const auto isOpen =
-            std::any_of (openMidiInputs.begin(), openMidiInputs.end(),
-                         [&device] (const std::unique_ptr<juce::MidiInput>& input) { return input->getIdentifier() == device.identifier; });
+        const auto isOpen = std::any_of (openMidiInputs.begin(), openMidiInputs.end(), [&device] (const std::unique_ptr<OpenInput>& each)
+                                         { return each->input->getIdentifier() == device.identifier; });
 
         if (isOpen || midiInputsOff.contains (device.identifier))
             continue;
 
-        if (auto input = juce::MidiInput::openDevice (device.identifier, this))
+        auto opened = std::make_unique<OpenInput> (*this, nextMidiInputSource++);
+
+        if ((opened->input = juce::MidiInput::openDevice (device.identifier, opened.get())) != nullptr)
         {
-            input->start();
-            openMidiInputs.push_back (std::move (input));
+            opened->input->start();
+            openMidiInputs.push_back (std::move (opened));
         }
         else
         {
@@ -186,22 +198,22 @@ void AudioIO::stopLiveMidi (const engine::Engine& engine)
 void AudioIO::playLive (const juce::MidiMessage& message) noexcept
 {
     if (message.isNoteOn() || message.isNoteOff())
-        playLiveEvent (message);
+        playLiveEvent (message, computerKeyboardSource);
 }
 
-void AudioIO::takeMidi (const juce::MidiMessage& message) noexcept
+void AudioIO::takeMidi (const juce::MidiMessage& message, int source) noexcept
 {
     if (! midiTap.take (message))
-        playLiveEvent (message);
+        playLiveEvent (message, source);
 }
 
-void AudioIO::playLiveEvent (const juce::MidiMessage& message) noexcept
+void AudioIO::playLiveEvent (const juce::MidiMessage& message, int source) noexcept
 {
     playingLive.fetch_add (1);
 
     if (auto* engine = liveEngine.load())
         if (const auto event = engine::toNoteEvent (message, 0); event.has_value())
-            engine->playLive (liveTrack.load(), *event);
+            engine->playLive (liveTrack.load(), *event, true, source);
 
     playingLive.fetch_sub (1);
 }

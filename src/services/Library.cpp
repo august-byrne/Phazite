@@ -4,6 +4,7 @@
 #include "model/base/Json.h"
 #include "model/base/WholeFile.h"
 #include "model/engine/AppInfo.h"
+#include "model/engine/AudioFiles.h"
 #include "model/engine/EngineContext.h"
 
 #include <juce_cryptography/juce_cryptography.h>
@@ -792,7 +793,7 @@ namespace
     {
         SoundFacts facts { size, modified };
 
-        if (const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file)); reader != nullptr)
+        if (const auto reader = makeAudioReader (formats, file); reader != nullptr)
         {
             const auto info = readAudioFileInfo (*reader, {}); // its loop data alone, not its name's tempo
             facts.loopData = info.loopData;

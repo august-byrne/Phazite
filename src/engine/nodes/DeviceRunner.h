@@ -180,7 +180,7 @@ private:
     void keepValues() noexcept;
     void startModulation (Modulation&) noexcept;
     void setStretchValues (const Block&, bool automationMoves, int controlPoint, int stretch, int done, int length, int numSamples,
-                           const std::vector<int>* only = nullptr); // those alone, or every parameter
+                           std::optional<std::span<const int>> only = std::nullopt); // those alone, or every parameter
 
     // For a processor that takes its blocks whole (devices::DeviceTraits::takesWholeBlocks, which a plug-in can have
     // thousands of parameters for): the parameters automation or modulation moves in this block and in the last, by their
@@ -193,12 +193,12 @@ private:
         int ramp = 0; // from its start to its control point: as long, or longer where the block's end cuts it
     };
 
-    std::vector<int> movedNow, movedBefore, stretchParameters;
+    FixedList<int> movedNow, movedBefore, stretchParameters; // as many as its parameters
     std::vector<std::uint64_t> movedIn;
     std::uint64_t blocksStarted = 0;
     std::vector<float> sentValues;
     FixedList<devices::ParameterChange> changes; // maximumChanges
-    std::vector<StretchMix> stretchMixes;
+    FixedList<StretchMix> stretchMixes;          // as many as the stretches of the longest block
     void startWholeBlock (const Block&, bool isMixMoved) noexcept;
     int gatherChanges (const Block&, bool automationMoves, bool isMixMoved, int sinceControlPoint, int stretch, int from, int length,
                        int numSamples); // the next stretch's index

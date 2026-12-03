@@ -127,12 +127,12 @@ SandboxedProcessor::SandboxedProcessor (std::shared_ptr<SandboxedInstance> sandb
         parameters.push_back ({ .id = devices::mixParameterID, .name = "Mix", .defaultValue = 1.0f });
 
     info.parameters = parameters;
-    waiting.reserve (maximumWaiting);
-    waitingBefore.reserve (maximumWaiting);
-    handedEvents.reserve (maximumWaiting);
+    waiting.allocate (maximumWaiting);
+    waitingBefore.allocate (maximumWaiting);
+    handedEvents.allocate (maximumWaiting);
     // As many changes as a channel takes (PluginHost::open() makes each for so many): not read from the channel, which a
     // render's thread may be making anew meanwhile.
-    handedChanges.reserve ((size_t) engine::DeviceRunner::maximumChanges);
+    handedChanges.allocate ((size_t) engine::DeviceRunner::maximumChanges);
 
     // One that loaded while the engine played silence in its place (LoadingPlugin) fades in as it first plays.
     startsSilent = instance.takeJoinLate();
@@ -310,7 +310,7 @@ void SandboxedProcessor::keepHanded() noexcept
     // their order, as a skipped block's are kept; then, if there was no room to keep them all, all notes off, which ends
     // the notes among those kept whose ends weren't.
     ++unplayed;
-    waitingBefore.swap (waiting);
+    std::swap (waitingBefore, waiting);
     waiting.clear();
     keep (handedEvents);
 
@@ -341,28 +341,29 @@ void SandboxedProcessor::keep (std::span<const devices::NoteEvent> events) noexc
         if (event.type == Type::noteOff)
         {
             // A note that began among them: neither its start nor its end is played.
-            const auto last = std::find_if (waiting.rbegin(), waiting.rend(),
+            const auto last = std::find_if (std::make_reverse_iterator (waiting.end()), std::make_reverse_iterator (waiting.begin()),
                                             [&event] (const devices::NoteEvent& other)
                                             {
                                                 return (isNoteOn (other) || other.type == Type::noteOff) && other.number == event.number
                                                        && other.channel == event.channel;
                                             });
 
-            if (last != waiting.rend() && isNoteOn (*last))
+            if (last != std::make_reverse_iterator (waiting.begin()) && isNoteOn (*last))
             {
-                waiting.erase (std::next (last).base());
+                const auto* const found = std::next (last).base();
+                waiting.erase (found, found + 1);
                 continue;
             }
         }
         else if (event.type == Type::allNotesOff)
         {
             // Every note among them ends with it.
-            std::erase_if (waiting, [] (const devices::NoteEvent& other)
-                           { return isNoteOn (other) || other.type == Type::noteOff || other.type == Type::allNotesOff; });
+            waiting.eraseIf ([] (const devices::NoteEvent& other)
+                             { return isNoteOn (other) || other.type == Type::noteOff || other.type == Type::allNotesOff; });
         }
 
         // No room for more: every note ends, rather than one that sounds on for the end it lost.
-        if (waiting.size() >= maximumWaiting)
+        if (waiting.full())
         {
             waiting.clear();
             event = { Type::allNotesOff, 0, 0, 0.0f };
@@ -611,8 +612,8 @@ bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexc
 
     handedChanges.clear();
 
-    for (int i = 0; i < block.numChanges && handedChanges.size() < handedChanges.capacity(); ++i)
-        handedChanges.push_back (channel.getChanges()[i]);
+    for (int i = 0; i < block.numChanges; ++i)
+        handedChanges.push_back (channel.getChanges()[i]); // as many as there is room for
 
     // Where the song is, as a plug-in's playhead has it: in quarter notes (its ppqPosition) and in samples, the time
     // signature there, and the bar it is in: where it starts and which it is.
@@ -636,11 +637,11 @@ bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexc
         handedReset = std::exchange (resetWanted, false);
         handedEvents.clear();
 
-        for (size_t i = 0; i < sentWaiting + sentNow && handedEvents.size() < handedEvents.capacity(); ++i)
-            handedEvents.push_back (i < sentWaiting ? waiting[i] : context.events[i - sentWaiting]);
+        for (size_t i = 0; i < sentWaiting + sentNow; ++i)
+            handedEvents.push_back (i < sentWaiting ? waiting[i] : context.events[i - sentWaiting]); // as many as there is room for
 
         handedAllEvents = handedEvents.size() == sentWaiting + sentNow;
-        waiting.erase (waiting.begin(), waiting.begin() + (std::ptrdiff_t) sentWaiting);
+        waiting.erase (waiting.begin(), waiting.begin() + sentWaiting);
         keep (context.events.subspan (sentNow));
         return true;
     }

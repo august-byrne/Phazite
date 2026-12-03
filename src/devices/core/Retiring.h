@@ -12,11 +12,11 @@
 // The order: the pointer is changed before the count is read, and the count moves on the audio thread after its last read
 // of what it took, as a release, read by the owner as an acquire (or stronger), so that those reads come before the free.
 // Where the pointer's change, the count's moves and both threads' reads of them are all sequentially consistent (as in
-// engine::Handover), a block that begins after the count moved on takes what is new, and the margin is exact: 1, the block
-// under way being finished by the next count (or, for a count of steps begun, moved before a step takes what is new, the
-// step under way being over once the next begins). Where they are release and acquire (as in engine::AudioFile), nothing
-// in the language orders the owner's store before a later block's load, so no margin is a guarantee; 2 is a practical one,
-// the store reaching the other core long before a block ends.
+// engine::Handover and engine::AudioFile), a block that begins after the count moved on takes what is new, and the margin
+// is exact: 1, the block under way being finished by the next count (or, for a count of steps begun, moved before a step
+// takes what is new, the step under way being over once the next begins). Were they release and acquire alone, nothing in
+// the language would order the owner's store before its read of the count, nor before a later block's load, and no margin
+// would be a guarantee.
 #pragma once
 
 #include <cstddef>

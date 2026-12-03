@@ -2,6 +2,7 @@
 #include "SoundView.h"
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
+#include "model/engine/AudioFiles.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -83,8 +84,7 @@ void SoundView::show (const std::optional<LibraryItem>& item)
     details = {};
     thumbnail.setSource (file.existsAsFile() ? new juce::FileInputSource (file) : nullptr);
 
-    if (const std::unique_ptr<juce::AudioFormatReader> reader (file.existsAsFile() ? formats.createReaderFor (file) : nullptr);
-        reader != nullptr && reader->sampleRate > 0.0)
+    if (const auto reader = file.existsAsFile() ? makeAudioReader (formats, file) : nullptr; reader != nullptr && reader->sampleRate > 0.0)
     {
         const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
         juce::StringArray parts;

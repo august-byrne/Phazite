@@ -623,7 +623,7 @@ namespace
                 juce::File::isAbsolutePath (path) ? makeFileOfFullPath (path) : song.getFile().getParentDirectory().getChildFile (path);
             juce::AudioFormatManager formats;
             formats.registerBasicFormats();
-            const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+            const auto reader = makeAudioReader (formats, file);
 
             if (reader == nullptr)
             {
@@ -1025,7 +1025,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
     {
         const auto bounce = bouncesFolder.getChildFile (juce::String ((juce::int64) track.getRaw()) + ".wav");
         juce::WavAudioFormat wav;
-        const std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (new juce::FileInputStream (bounce), true));
+        const auto reader = makeAudioReader (wav, std::make_unique<juce::FileInputStream> (bounce));
 
         if (reader == nullptr)
             return juce::Result::fail ("Phazite couldn't read the bounce of a track.");

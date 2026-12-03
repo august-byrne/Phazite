@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The engine's lock-free parts raced on real threads: the queue that live notes come through from any thread
 // (EventQueue.h), the handover of what the audio thread plays (Handover.h) and what frees what it replaces once no block
-// can hold it (devices/core/Retiring.h), the playhead's stamps (PlayheadClock.h),
+// can hold it (devices/core/Retiring.h), an audio file's chunks let go of (AudioFile.h), the playhead's stamps (PlayheadClock.h),
 // the transport the message thread asks for (Engine.h), a device's sample tap made as a display listens (SampleTap.h) and a
 // dynamics device's trail (LevelTrail.h), and the sounds the synth, the sampler and the drum sampler let go of once the
 // audio thread can't be reading them; a song's state (model/base/internal/SongState.h) written on another thread while the
@@ -20,6 +20,7 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
+#include "engine/audio/AudioFile.h"
 #include "engine/core/Engine.h"
 #include "engine/core/EventQueue.h"
 #include "engine/core/Handover.h"
@@ -518,6 +519,98 @@ TEST_CASE ("What is retired raced: the audio thread's blocks never hold what was
 
     CHECK (notFreed == 0);
     CHECK (twice == 0);
+}
+
+namespace
+{
+// A long file whose every sample tells its place in the file (no two chunks hold the same value at the same place in them),
+// so that a sample read from a chunk freed, its memory made again for another place, shows.
+class PlacesReader final : public engine::SampleReader
+{
+public:
+    int getNumChannels() const override { return 1; }
+    double getSampleRate() const override { return 1000.0; }
+    std::int64_t getLength() const override { return 40 * (std::int64_t) engine::AudioFile::chunkSamples; }
+
+    static float at (std::int64_t sample) noexcept { return (float) (sample % 32749 + 1) / 65536.0f; }
+
+    bool read (juce::AudioBuffer<float>& buffer, std::int64_t start, int numSamples) override
+    {
+        for (int i = 0; i < numSamples; ++i)
+            buffer.setSample (0, i, at (start + i));
+
+        return true;
+    }
+};
+} // namespace
+
+TEST_CASE ("An audio file's chunks let go of raced: the audio thread's blocks never read a chunk once it is freed")
+{
+    // The reading thread reads ahead of where the file plays and lets go of what is far from it (AudioFile::readNext());
+    // the audio thread plays a place in it a block at a time, every tenth block somewhere else (where a chunk may be let go
+    // of just then), and every fiftieth moves on, waiting until where it moves to is read; it counts each block as it ends,
+    // as the engine does. A block reads what it took over and over before it counts itself: a chunk freed under it, its
+    // memory made again for another place, shows another place's samples (and AddressSanitizer sees the read).
+    static constexpr int blocks = 20000;
+    static constexpr int blockLength = 64;
+    constexpr auto chunkSamples = engine::AudioFile::chunkSamples;
+    std::atomic<std::uint64_t> played { 0 };
+    engine::AudioFile file (std::make_unique<PlacesReader>(), &played);
+    const auto numChunks = (std::uint32_t) (file.getLength() / chunkSamples);
+    std::atomic<bool> done { false };
+    int lettingsGo = 0; // the reading thread's, read once it has ended
+
+    std::thread reading (
+        [&]
+        {
+            while (! done.load())
+            {
+                const auto held = file.countChunksHeld();
+
+                if (! file.readNext())
+                {
+                    lettingsGo += file.countChunksHeld() < held ? 1 : 0;
+                    std::this_thread::yield();
+                }
+            }
+        });
+
+    std::uint32_t seed = 12345;
+    const auto next = [&seed]
+    {
+        seed = seed * 1664525u + 1013904223u;
+        return seed >> 8;
+    };
+
+    int wrong = 0;
+    std::uint32_t at = 0;
+
+    for (int block = 0; block < blocks; ++block)
+    {
+        if (block % 50 == 0)
+        {
+            at = next() % numChunks;
+
+            for (auto count = 1; file.getSamples (0, (std::int64_t) at * chunkSamples, count) == nullptr; count = 1)
+                std::this_thread::yield();
+        }
+
+        const auto chunk = block % 10 == 9 ? next() % numChunks : at;
+        const auto start = (std::int64_t) chunk * chunkSamples + (std::int64_t) (next() % (std::uint32_t) (chunkSamples - blockLength));
+        auto count = blockLength;
+
+        if (const auto* samples = file.getSamples (0, start, count))
+            for (int pass = 0; pass < 20; ++pass)
+                for (int i = 0; i < count; ++i)
+                    wrong += juce::exactlyEqual (samples[i], PlacesReader::at (start + i)) ? 0 : 1;
+
+        played.fetch_add (1);
+    }
+
+    done = true;
+    reading.join();
+    CHECK (wrong == 0);
+    CHECK (lettingsGo > 0);
 }
 
 namespace

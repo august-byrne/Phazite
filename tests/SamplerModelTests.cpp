@@ -20,6 +20,7 @@
 #include "model/devices/internal/Parameters.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/devices/internal/Wavetables.h"
+#include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -410,7 +411,7 @@ TEST_CASE ("A sound file that says its rate is beyond any sound's is none for th
 {
     // A WAV's header takes any number for its rate, and the sampler steps through a sound by it: one of 4 GHz with a short
     // loop made every sample of every voice go round its loop over a thousand times. The file as JUCE writes it at 48 kHz,
-    // then the rate in its "fmt " chunk written over (the chunk's name, its size, the format and the channels before it).
+    // then the rate in its header written over.
     phazite::test::TemporaryFolder temp;
     const auto file = temp.folder.getChildFile ("Fast.wav");
     juce::AudioBuffer<float> audio (1, 4096);
@@ -430,19 +431,7 @@ TEST_CASE ("A sound file that says its rate is beyond any sound's is none for th
     REQUIRE (phazite::readSampleSound (file) != nullptr);
     REQUIRE (phazite::readSampleSettings (file).has_value());
 
-    const auto writeRate = [&file] (std::uint32_t rate)
-    {
-        juce::MemoryBlock bytes;
-        REQUIRE (file.loadFileAsData (bytes));
-        auto* data = static_cast<char*> (bytes.getData());
-        const auto end = data + bytes.getSize();
-        const char name[] = { 'f', 'm', 't', ' ' };
-        auto* chunk = std::search (data, end, std::begin (name), std::end (name));
-        REQUIRE (chunk + 16 <= end);
-        const auto littleEndian = juce::ByteOrder::swapIfBigEndian (rate);
-        std::memcpy (chunk + 12, &littleEndian, sizeof (littleEndian));
-        REQUIRE (file.replaceWithData (bytes.getData(), bytes.getSize()));
-    };
+    const auto writeRate = [&file] (std::uint32_t rate) { phazite::test::writeWavRate (file, rate); };
 
     // The highest rate a sound has is one still. (Let go of before the file is written again: what is read is kept by the
     // file's path, size and time while anything holds it.)

@@ -56,10 +56,16 @@ public:
     void remove (PlaybackSession&);
     PlaybackSession* getPlayingSession() const noexcept;
 
-    // Gives the engine no plan, and lets go of what it played once the audio thread can't be playing it (a render that
-    // plays the project's plug-ins has them alone then: PlaybackSession::lendToRender(), which waits as long as a block
-    // takes); whether the audio thread let go of it.
-    bool dropPlan (bool waitAsLongAsItTakes = false) { return letGoOfPlans (waitAsLongAsItTakes); }
+    // Gives the engine no plan, and lets go of what it played once the audio thread can't be playing it, waiting for a
+    // block it is still in so many milliseconds at most: past them, what it played is left to the handover, which frees it
+    // once the block has finished. Whether the audio thread let go of it (a render that plays the project's plug-ins has
+    // them alone then: PlaybackSession::lendToRender(), which waits as long as a render waits).
+    bool dropPlan (int waitMilliseconds = 500) { return letGoOfPlans (waitMilliseconds); }
+
+    // How long a render waits for a block the audio thread is still in before it doesn't start (a driver that stalls, a
+    // debugger, a block too heavy for the machine): five seconds; a test's own, shorter. Message thread.
+    int getRenderWait() const noexcept { return renderWaitMilliseconds; }
+    void setRenderWait (int milliseconds) noexcept { renderWaitMilliseconds = milliseconds; }
 
     // Whether letting go of the plans waits, past half a second, for a block the audio thread is still in (for the tests).
     bool isWaitingForAudioThread() const noexcept { return waitingForAudioThread.load(); }
@@ -108,7 +114,8 @@ private:
     std::vector<PlaybackSession*> sessions;
     std::atomic<bool> running { false }; // a device calls the engine from its own thread
     std::atomic<bool> waitingForAudioThread { false };
-    bool letGoOfPlans (bool waitAsLongAsItTakes = false);
+    int renderWaitMilliseconds = 5000;
+    bool letGoOfPlans (int waitMilliseconds = 500);
     void forgetPlayed();
 
     std::atomic<int> numInputs { 0 }, inputLatency { 0 }, outputLatency { 0 }, deviceStarts { 0 };

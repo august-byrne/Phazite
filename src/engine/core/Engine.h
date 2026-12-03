@@ -123,18 +123,20 @@ public:
     // block started, so that live notes keep their timing (at a block's delay). Dropped if 1024 wait already. What is
     // recordable comes out again as it was played (takePlayed()); the piano roll's guide notes aren't. While the engine has
     // no plan to play (a render has the song's plug-ins), what comes is dropped as it comes, but for what lets go (a note's
-    // end, a controller), which plays as a plan comes again.
-    void playLive (std::int64_t track, devices::NoteEvent event, bool recordable = true) noexcept
+    // end, a controller), which plays as a plan comes again. Its source is a number the caller gives each thing that plays
+    // live (an input), by which what each holds is followed (endLive()).
+    void playLive (std::int64_t track, devices::NoteEvent event, bool recordable = true, int source = 0) noexcept
     {
-        liveInput.play (track, event, recordable);
+        liveInput.play (track, event, recordable, source);
     }
 
     // Every note held live on a track lets go, each as a note's end on its own channel that a take and Capture record, and
     // the sustain pedal of each channel where it is held down live (any thread): for when live MIDI goes to another track,
-    // or a MIDI input goes, after which the notes held on the track would get no end. The song's own notes and pedal there
-    // play on. Live events don't say which input played them, so a MIDI input that goes ends what every input and the
-    // computer keyboard hold live on the track.
+    // after which the notes held on the track would get no end. The song's own notes and pedal there play on. Or only what
+    // one source holds there, for when a MIDI input goes: a note another source still holds sounds on until that one lets
+    // go (its end recorded now), and a pedal another holds down stays down.
     void endLive (std::int64_t track) noexcept { liveInput.endHeld (track); }
+    void endLive (std::int64_t track, int source) noexcept { liveInput.endHeld (track, source); }
 
     // A note played live, as the engine played it: into a track, at the engine's clock as it came in (getClock()), and
     // where the song was then, or -1 while it was stopped or counting in.

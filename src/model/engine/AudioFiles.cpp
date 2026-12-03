@@ -495,6 +495,35 @@ juce::AudioFormatManager& getAudioFormats()
     return formats.manager;
 }
 
+namespace
+{
+    std::unique_ptr<juce::AudioFormatReader> keepIfSound (juce::AudioFormatReader* made)
+    {
+        std::unique_ptr<juce::AudioFormatReader> reader (made);
+
+        if (reader == nullptr || ! std::isfinite (reader->sampleRate) || reader->sampleRate <= 0.0 || reader->sampleRate > highestSampleRate
+            || reader->numChannels == 0 || reader->lengthInSamples < 0)
+            return {};
+
+        return reader;
+    }
+} // namespace
+
+std::unique_ptr<juce::AudioFormatReader> makeAudioReader (const juce::File& file)
+{
+    return makeAudioReader (getAudioFormats(), file);
+}
+
+std::unique_ptr<juce::AudioFormatReader> makeAudioReader (juce::AudioFormatManager& formats, const juce::File& file)
+{
+    return keepIfSound (formats.createReaderFor (file));
+}
+
+std::unique_ptr<juce::AudioFormatReader> makeAudioReader (juce::AudioFormat& format, std::unique_ptr<juce::InputStream> stream)
+{
+    return keepIfSound (format.createReaderFor (stream.release(), true));
+}
+
 int clearWhatIsNotSound (juce::AudioBuffer<float>& audio) noexcept
 {
     auto cleared = 0;
@@ -527,7 +556,7 @@ AudioFileInfo getAudioFileInfo (const juce::File& file)
     {
         entry = { size, modified, {} };
 
-        if (const std::unique_ptr<juce::AudioFormatReader> reader (getAudioFormats().createReaderFor (file)); reader != nullptr)
+        if (const auto reader = makeAudioReader (file); reader != nullptr)
             entry.info = readAudioFileInfo (*reader, file.getFileNameWithoutExtension());
     }
 

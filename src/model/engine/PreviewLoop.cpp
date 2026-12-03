@@ -44,7 +44,7 @@ namespace
 
 StretchedLoop::StretchedLoop (const juce::File& file, double timeRatio, double rate)
     : juce::Thread ("Phazite preview stretch"),
-      reader (getAudioFormats().createReaderFor (file)),
+      reader (makeAudioReader (file)),
       sampleRate (rate)
 {
     if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0 || reader->numChannels == 0 || rate <= 0.0

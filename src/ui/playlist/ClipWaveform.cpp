@@ -124,8 +124,8 @@ struct ClipWaveforms::Levels
         if (juce::MessageManager::existsAndIsCurrentThread())
             ++counts->opensOnMessageThread;
 
-        if (auto* reader = getAudioFormats().createReaderFor (file))
-            return std::make_unique<CountedReader> (reader, counts);
+        if (auto reader = makeAudioReader (file))
+            return std::make_unique<CountedReader> (reader.release(), counts);
 
         return {};
     }

@@ -148,6 +148,45 @@ TEST_CASE ("A fixed list holds as many as its room, drops what is added once it 
     CHECK (std::vector<int> (list.begin(), list.end()) == std::vector<int> { 7 });
 }
 
+TEST_CASE ("A fixed list takes out a run or what a test picks, the rest moving up in their order, and says when it is full")
+{
+    engine::FixedList<int> list;
+    list.allocate (6);
+
+    for (int i = 1; i <= 6; ++i)
+        list.push_back (i);
+
+    CHECK (list.full());
+    const auto* room = list.begin();
+
+    list.erase (list.begin() + 1, list.begin() + 3); // 2 and 3
+    CHECK (std::vector<int> (list.begin(), list.end()) == std::vector<int> { 1, 4, 5, 6 });
+    CHECK_FALSE (list.full());
+
+    list.erase (list.begin(), list.begin());         // nothing, with items after the place
+    list.erase (list.begin() + 2, list.begin() + 2); // the same in the middle
+    CHECK (std::vector<int> (list.begin(), list.end()) == std::vector<int> { 1, 4, 5, 6 });
+    list.erase (list.end() - 1, list.end()); // the last
+    CHECK (std::vector<int> (list.begin(), list.end()) == std::vector<int> { 1, 4, 5 });
+
+    list.eraseIf ([] (int item) { return item % 2 == 1; });
+    CHECK (std::vector<int> (list.begin(), list.end()) == std::vector<int> { 4 });
+
+    list[0] = 9;
+    CHECK (list.push_back (10));
+    CHECK (std::vector<int> (list.begin(), list.end()) == std::vector<int> { 9, 10 });
+    CHECK (list.begin() == room); // in the same room throughout
+
+    // Two swap what they hold, room and all, without making any.
+    engine::FixedList<int> other;
+    other.allocate (1);
+    std::swap (list, other);
+    CHECK (other.size() == 2u);
+    CHECK (other.begin() == room);
+    CHECK (list.capacity() == 1u);
+    CHECK (list.empty());
+}
+
 TEST_CASE ("A device plays through its runner without any engine around it")
 {
     engine::DeviceRunner runner (dev::Synth::info, std::make_unique<dev::Synth>());

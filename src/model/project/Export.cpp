@@ -6,6 +6,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/WholeFile.h"
 #include "model/commands/internal/Undo.h"
+#include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/OfflineRender.h"
 #include "model/playback/internal/PlaybackHost.h"
@@ -63,7 +64,7 @@ namespace
 
         juce::AudioFormatManager formats;
         formats.registerBasicFormats();
-        const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (written));
+        const auto reader = makeAudioReader (formats, written);
 
         if (reader == nullptr || reader->sampleRate <= 0.0)
         {
@@ -186,7 +187,7 @@ namespace
 
         const auto failed = juce::Result::fail ("Phazite couldn't write " + file.getFileName() + ".");
         juce::WavAudioFormat wav;
-        const std::unique_ptr<juce::AudioFormatReader> reader (wav.createReaderFor (new juce::FileInputStream (floats), true));
+        const auto reader = makeAudioReader (wav, std::make_unique<juce::FileInputStream> (floats));
         auto writer = makeWriter (file, settings.sampleRate, &settings);
 
         if (reader == nullptr || writer == nullptr)

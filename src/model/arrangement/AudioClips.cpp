@@ -1138,7 +1138,7 @@ PeakRead readPeak (const juce::File& file, FilePart part, const std::function<bo
                    const std::function<void (float)>& progress)
 {
     PeakRead read;
-    const std::unique_ptr<juce::AudioFormatReader> reader (getAudioFormats().createReaderFor (file));
+    const auto reader = makeAudioReader (file);
 
     if (reader == nullptr || reader->numChannels == 0 || reader->numChannels > 64 || ! (reader->sampleRate > 0.0))
         return read;

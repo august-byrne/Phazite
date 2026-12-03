@@ -35,7 +35,7 @@ public:
     virtual bool read (juce::AudioBuffer<float>&, std::int64_t start, int numSamples) = 0;
 
     // Whether a place read again gives the same samples, to the last bit, wherever the reads before it were (a format
-    // without loss that seeks to the sample: WAV, AIFF, FLAC; not one whose decoder starts again from a frame before, as
+    // that seeks to the sample: WAV, AIFF, FLAC, Ogg Vorbis; not one whose decoder starts again from a frame before, as
     // MP3's): what a render may let go of and read again (AudioFile::letGoOfUnread()). Not unless a reader says so.
     virtual bool readsAgainTheSame() const { return false; }
 };

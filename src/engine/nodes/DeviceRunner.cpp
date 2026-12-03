@@ -66,7 +66,7 @@ DeviceRunner::DeviceRunner (const devices::DeviceInfo& deviceInfo, std::unique_p
     if (info.traits.takesWholeBlocks)
     {
         for (auto* list : { &movedNow, &movedBefore, &stretchParameters })
-            list->reserve (info.parameters.size());
+            list->allocate (info.parameters.size());
 
         movedIn.assign (info.parameters.size(), 0);
         sentValues.assign (info.parameters.size(), 0.0f);
@@ -83,7 +83,7 @@ void DeviceRunner::prepare (double rate, int maximumBlockSize)
     sampleRate = rate;
     const auto stretch = std::max (maximumBlockSize, 512);
     stereo.setSize (2, stretch);
-    stretchMixes.reserve ((size_t) (stretch / smoothingStep + 2));
+    stretchMixes.allocate ((size_t) (stretch / smoothingStep + 2));
     latencySamples = processor->getLatencySamples();
     scope.setSampleRate (rate);
     sleepAfterSamples = std::max ((int) (sleepAfterSeconds * rate), 2 * latencySamples);
@@ -353,7 +353,7 @@ DeviceRunner::Begun DeviceRunner::begin (juce::AudioBuffer<float>& buffer, int s
             const auto stretch = numSamples > toControlPoint ? 1 + (numSamples - toControlPoint - 1) / smoothingStep : 0;
             const auto done = stretch > 0 ? toControlPoint + (stretch - 1) * smoothingStep : 0;
             setStretchValues (in, begun.automationMoves, done == 0 ? -sinceControlPoint : done, stretch, done, numSamples - done,
-                              numSamples, &plan->modulated); // those alone: the others are at their values already
+                              numSamples, plan->modulated); // those alone: the others are at their values already
         }
 
         if (! begun.settled)
@@ -712,11 +712,11 @@ void DeviceRunner::startModulation (Modulation& plan) noexcept
 }
 
 void DeviceRunner::setStretchValues (const Block& in, bool automationMoves, int controlPoint, int stretch, int done, int length,
-                                     int numSamples, const std::vector<int>* only)
+                                     int numSamples, std::optional<std::span<const int>> only)
 {
     const auto forEach = [this, only] (auto&& apply)
     {
-        if (only != nullptr)
+        if (only.has_value())
             for (const auto parameter : *only)
                 apply ((size_t) parameter);
         else
@@ -796,7 +796,10 @@ void DeviceRunner::startWholeBlock (const Block& in, bool isMixMoved) noexcept
         for (const auto& route : in.modulation->routes)
             add (route.parameter);
 
-    stretchParameters.assign (movedNow.begin(), movedNow.end());
+    stretchParameters.clear();
+
+    for (const auto parameter : movedNow)
+        stretchParameters.push_back (parameter);
 
     if (isMixMoved)
         stretchParameters.push_back (mixIndex);
@@ -827,7 +830,7 @@ int DeviceRunner::gatherChanges (const Block& in, bool automationMoves, bool isM
     {
         const auto stretchLength = std::min (from + length - done, done == 0 ? toControlPoint : smoothingStep);
         setStretchValues (in, automationMoves, done == 0 ? -sinceControlPoint : done, stretch, done, stretchLength, numSamples,
-                          &stretchParameters);
+                          stretchParameters);
 
         for (const auto parameter : movedNow)
         {

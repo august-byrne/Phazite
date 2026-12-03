@@ -1530,6 +1530,15 @@ TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a le
     write (aiff, "Sound.aif", {});
     write (flac, "Sound.flac", {});
 
+    // And WAV files whose headers say a rate no sound has: 10 MHz, and none.
+    for (const auto rate : { 10000000u, 0u })
+    {
+        const auto file = folder.getChildFile ("Rate " + juce::String (rate) + ".wav");
+        REQUIRE (folder.getChildFile ("Loop.wav").copyFileTo (file));
+        phazite::test::writeWavRate (file, rate);
+        seeds.push_back (readBytes (file));
+    }
+
     fuzz::run ("audio file headers", seeds, fuzz::Shape::bytes, 400,
                [&] (const juce::MemoryBlock& input) -> std::string
                {
@@ -1538,10 +1547,20 @@ TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a le
                    const auto file = folder.getChildFile (starts ("FORM") ? "Fuzzed.aif" : starts ("fLaC") ? "Fuzzed.flac" : "Fuzzed.wav");
                    file.replaceWithData (input.getData(), input.getSize());
                    const auto info = phazite::getAudioFileInfo (file);
+                   auto reader = phazite::makeAudioReader (file);
+                   const auto readerRate = reader != nullptr ? reader->sampleRate : 44100.0;
+                   const auto readerIsSound = reader == nullptr
+                                              || (std::isfinite (readerRate) && readerRate > 0.0 && readerRate <= phazite::highestSampleRate
+                                                  && reader->numChannels > 0 && reader->lengthInSamples >= 0);
+                   reader = nullptr; // the file closed before it goes
                    file.deleteFile();
 
-                   if (info.lengthInSamples < 0 || ! std::isfinite (info.sampleRate) || info.sampleRate < 0.0 || info.numChannels < 0
-                       || ! std::isfinite (info.loopBeats) || info.loopBeats < 0.0 || ! std::isfinite (info.getSeconds()))
+                   if (! readerIsSound)
+                       return "a reader of what isn't sound: " + std::to_string (readerRate) + " Hz";
+
+                   if (info.lengthInSamples < 0 || ! std::isfinite (info.sampleRate) || info.sampleRate < 0.0
+                       || info.sampleRate > phazite::highestSampleRate || info.numChannels < 0 || ! std::isfinite (info.loopBeats)
+                       || info.loopBeats < 0.0 || ! std::isfinite (info.getSeconds()))
                        return "a length, a rate or loop data that can't be: " + std::to_string (info.lengthInSamples) + " samples at "
                               + std::to_string (info.sampleRate) + ", " + std::to_string (info.loopBeats) + " beats";
 

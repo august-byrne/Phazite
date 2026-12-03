@@ -89,7 +89,7 @@ bool renderClipAudio (const juce::File& source, const stretch::Settings& setting
     if (render.existsAsFile())
         return true;
 
-    std::unique_ptr<juce::AudioFormatReader> reader (getAudioFormats().createReaderFor (source));
+    auto reader = makeAudioReader (source);
 
     if (reader == nullptr || reader->numChannels == 0 || reader->lengthInSamples <= 0)
         return false;

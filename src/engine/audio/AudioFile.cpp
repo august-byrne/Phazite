@@ -54,7 +54,8 @@ const float* AudioFile::getSamples (int channel, std::int64_t start, int& numSam
     const auto offset = (int) (start - (std::int64_t) index * chunkSamples);
     playedIn[(size_t) index].store ((blocks != nullptr ? blocks->load (std::memory_order_relaxed) : 0) + 1, std::memory_order_relaxed);
 
-    const auto* chunk = chunks[(size_t) index].load (std::memory_order_acquire);
+    // Sequentially consistent, as the reading thread's letting go of a chunk is (readNext()).
+    const auto* chunk = chunks[(size_t) index].load (std::memory_order_seq_cst);
     const auto inChunk = (int) std::min<std::int64_t> (chunkSamples - offset, length - start);
     numSamples = std::min (numSamples, inChunk);
 
@@ -146,7 +147,7 @@ bool AudioFile::readNext()
 
     // What was let go of goes, once the engine has finished a block since.
     if (blocks != nullptr)
-        letGo.freePassed (blocks->load (std::memory_order_acquire));
+        letGo.freePassed (blocks->load (std::memory_order_seq_cst));
 
     // What was asked for first (want()).
     if (readWantedChunk())
@@ -191,7 +192,11 @@ bool AudioFile::readNext()
                 return readChunk (i);
 
     // What it played long ago, or is far ahead of, everywhere it plays, it lets go of; freed only once the audio thread can't
-    // be reading it.
+    // be reading it. The pointer's store and the count's load are sequentially consistent, as the audio thread's load of the
+    // pointer (getSamples()) and the engine's count of its blocks are, so that they don't pass each other: either the audio
+    // thread sees the pointer cleared, or this sees the count of the block it read the chunk in. A block that begins after
+    // the count read here has moved on can't take the chunk, and the margin of 2 is one more than that needs
+    // (devices/core/Retiring.h).
     const auto isNear = [this, ahead] (int i)
     {
         return std::any_of (playingAt.begin(), playingAt.end(),
@@ -202,8 +207,8 @@ bool AudioFile::readNext()
     {
         if (read[(size_t) i] != nullptr && ! isNear (i) && ! isKept (i))
         {
-            chunks[(size_t) i].store (nullptr, std::memory_order_release);
-            letGo.retire (std::move (read[(size_t) i]), blocks->load (std::memory_order_acquire), 2); // Retiring.h: the margin
+            chunks[(size_t) i].store (nullptr, std::memory_order_seq_cst);
+            letGo.retire (std::move (read[(size_t) i]), blocks->load (std::memory_order_seq_cst), 2);
         }
     }
 

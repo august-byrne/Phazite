@@ -23,6 +23,8 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
+#include "model/project/Export.h"
+#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 
 #include <algorithm>
@@ -304,6 +306,124 @@ TEST_CASE ("Live MIDI leaving a track ends the notes and the pedal held live the
     CHECK (instrument->received.back().type == Type::controller);
     CHECK (instrument->received.back().value < 0.5f);
     CHECK (instrument->held == 1);
+}
+
+TEST_CASE ("A source of live notes that closes ends what it held alone: another's play on to their own ends, and its pedal goes up")
+{
+    // Two MIDI inputs (sources 3 and 4) play the live track; one is unplugged. Every note held live on the track ended,
+    // the other input's too, which its player still held down.
+    using Type = dev::NoteEvent::Type;
+    constexpr int first = 3, second = 4, sustainPedal = 64;
+    engine::Engine player;
+    player.prepare (rate, blockSize);
+    auto holder = std::make_unique<Holder>();
+    auto* instrument = holder.get();
+    auto plan = makePlan();
+    addTrack (*plan, makeNode (Holder::info, std::move (holder)));
+    player.setPlan (std::move (plan));
+    player.play();
+
+    std::vector<engine::Engine::PlayedEvent> played (64);
+    const auto takePlayed = [&player, &played]
+    { return std::vector<engine::Engine::PlayedEvent> (played.begin(), played.begin() + player.takePlayed (played)); };
+
+    player.playLive (1, { Type::noteOn, 0, 60, 1.0f }, true, first);
+    player.playLive (1, { Type::controller, 0, sustainPedal, 1.0f }, true, first);
+    player.playLive (1, { Type::noteOn, 0, 64, 1.0f }, true, second);
+    player.playLive (1, { Type::noteOn, 0, 67, 1.0f }, true, second);
+    playBlocks (player, 2 * blockSize);
+    REQUIRE (instrument->held == 3);
+    takePlayed();
+
+    player.endLive (1, first);
+    playBlocks (player, 2 * blockSize);
+    CHECK (instrument->held == 2); // the second's notes sound on
+    CHECK (instrument->countReceived (Type::allNotesOff) == 0);
+    REQUIRE (instrument->countReceived (Type::controller) == 2);
+    CHECK (instrument->received.back().type == Type::controller); // the first's pedal up, after its note's end
+    CHECK (instrument->received.back().value < 0.5f);
+
+    const auto recorded = takePlayed();
+    REQUIRE (recorded.size() == 1u);
+    CHECK (recorded[0].event.type == Type::noteOff);
+    CHECK (recorded[0].event.number == 60);
+
+    // The second's notes end at their own ends, each once.
+    player.playLive (1, { Type::noteOff, 0, 64, 0.0f }, true, second);
+    playBlocks (player, 2 * blockSize);
+    CHECK (instrument->held == 1);
+    player.playLive (1, { Type::noteOff, 0, 67, 0.0f }, true, second);
+    playBlocks (player, 2 * blockSize);
+    CHECK (instrument->held == 0);
+    CHECK (instrument->countReceived (Type::noteOff) == 3);
+
+    // The first closed with nothing held: nothing more ends.
+    player.endLive (1, first);
+    playBlocks (player, 2 * blockSize);
+    CHECK (instrument->countReceived (Type::noteOff) == 3);
+    CHECK (instrument->countReceived (Type::controller) == 2);
+}
+
+TEST_CASE ("A note two sources of live notes hold sounds on as one closes, until the other lets go; a pedal both hold stays down")
+{
+    // The same key on two inputs at once: the instrument has two starts of the note. As the first closes, its end is
+    // recorded where it closed, but the instrument has it only once the second lets go, so that the note sounds on for the
+    // second and never past it.
+    using Type = dev::NoteEvent::Type;
+    constexpr int first = 3, second = 4, sustainPedal = 64;
+    engine::Engine player;
+    player.prepare (rate, blockSize);
+    auto holder = std::make_unique<Holder>();
+    auto* instrument = holder.get();
+    auto plan = makePlan();
+    addTrack (*plan, makeNode (Holder::info, std::move (holder)));
+    player.setPlan (std::move (plan));
+    player.play();
+
+    std::vector<engine::Engine::PlayedEvent> played (64);
+    const auto takePlayed = [&player, &played]
+    { return std::vector<engine::Engine::PlayedEvent> (played.begin(), played.begin() + player.takePlayed (played)); };
+
+    player.playLive (1, { Type::noteOn, 0, 60, 1.0f }, true, first);
+    player.playLive (1, { Type::noteOn, 0, 60, 1.0f }, true, second);
+    player.playLive (1, { Type::controller, 0, sustainPedal, 1.0f }, true, first);
+    player.playLive (1, { Type::controller, 0, sustainPedal, 1.0f }, true, second);
+    playBlocks (player, 2 * blockSize);
+    REQUIRE (instrument->held == 2);
+    takePlayed();
+
+    player.endLive (1, first);
+    playBlocks (player, 2 * blockSize);
+    CHECK (instrument->held == 2); // nothing ends under the second
+    CHECK (instrument->countReceived (Type::noteOff) == 0);
+    CHECK (instrument->countReceived (Type::controller) == 2); // the second's pedal holds: no pedal up
+
+    auto recorded = takePlayed();
+    REQUIRE (recorded.size() == 1u); // the first's note ends in the take where it closed
+    CHECK (recorded[0].event.type == Type::noteOff);
+    CHECK (recorded[0].event.number == 60);
+
+    // The second lets go: both ends come, the second's recorded.
+    player.playLive (1, { Type::noteOff, 0, 60, 0.0f }, true, second);
+    playBlocks (player, 2 * blockSize);
+    CHECK (instrument->held == 0);
+    CHECK (instrument->countReceived (Type::noteOff) == 2);
+    recorded = takePlayed();
+    REQUIRE (recorded.size() == 1u);
+    CHECK (recorded[0].event.number == 60);
+
+    // And a source that closes while another still holds a note it owes for ends that one too: nothing is left hanging.
+    player.playLive (1, { Type::noteOn, 0, 62, 1.0f }, true, first);
+    player.playLive (1, { Type::noteOn, 0, 62, 1.0f }, true, second);
+    playBlocks (player, 2 * blockSize);
+    player.endLive (1, first);
+    playBlocks (player, 2 * blockSize);
+    CHECK (instrument->held == 2);
+    player.endLive (1, second);
+    playBlocks (player, 2 * blockSize);
+    CHECK (instrument->held == 0);
+    CHECK (instrument->received.back().type == Type::controller); // the second's pedal up, the last
+    CHECK (instrument->received.back().value < 0.5f);
 }
 
 TEST_CASE ("One output channel plays both sides of the mix, each at half")
@@ -726,6 +846,22 @@ struct Staller final : dev::Processor
         return dev::neverRests;
     }
 };
+
+// While it lives, a render waits so long for a block the audio thread is still in (PlaybackHost::setRenderWait()): a lend
+// meant to succeed waits as long as a test's wait for a condition does (hangTimeout), which only a hang reaches.
+struct RenderWait
+{
+    RenderWait (phazite::PlaybackHost& h, int milliseconds)
+        : owner (h)
+    {
+        owner.setRenderWait (milliseconds);
+    }
+
+    ~RenderWait() { owner.setRenderWait (before); }
+
+    phazite::PlaybackHost& owner;
+    const int before = owner.getRenderWait();
+};
 } // namespace
 
 TEST_CASE ("The plans a session lets go of while a block stalls are freed only once the block has finished")
@@ -867,9 +1003,9 @@ TEST_CASE ("With its device stopped, a plan given frees the one it replaces at o
 TEST_CASE ("A render takes the project's plug-ins only once a block that stalls in them has finished")
 {
     // lendToRender() let go of the plans after half a second, whatever the audio thread did, and the render then played
-    // the plug-ins the stalled block was still in: two threads in one plug-in. Now it waits on, however long the block
-    // takes (the window waits with it). A track's effect stalls a block of the tests' audio device on a thread of its own;
-    // it is let go once the session waits past the half second.
+    // the plug-ins the stalled block was still in: two threads in one plug-in. Now it waits on, as long as a render waits
+    // (the window waits with it). A track's effect stalls a block of the tests' audio device on a thread of its own; it is
+    // let go once the session waits past the half second.
     [[maybe_unused]] static const bool registered = []
     {
         phazite::registerDeviceType (Staller::info, []() -> std::unique_ptr<dev::Processor> { return std::make_unique<Staller>(); });
@@ -915,12 +1051,95 @@ TEST_CASE ("A render takes the project's plug-ins only once a block that stalls 
             Staller::stalls = false;
         });
 
-    session->lendToRender (true);
+    {
+        const RenderWait wait (host, phazite::test::hangTimeout);
+        CHECK (session->lendToRender (true));
+    }
+
     CHECK_MESSAGE (! Staller::inBlock.load(), "the render took the plug-ins while a block was still playing them");
     done = true;
     letGo.join();
     audioThread.join();
     session->lendToRender (false);
+}
+
+TEST_CASE ("A render started while a block stalls doesn't start once a render's wait is over, saying that playback is busy")
+{
+    // An export started while the audio device's callback hung in a block (a driver, a debugger, a block too heavy) waited
+    // for it without end, the window with it. Now it waits as long as a render waits (5 s; here, a test's own, shorter),
+    // then doesn't start, saying so, as a render that can't start says why; the session isn't left lent, and plays the
+    // song again once the block has finished. A track's effect stalls a block of the tests' audio device on a thread of
+    // its own until the export has answered.
+    [[maybe_unused]] static const bool registered = []
+    {
+        phazite::registerDeviceType (Staller::info, []() -> std::unique_ptr<dev::Processor> { return std::make_unique<Staller>(); });
+        return true;
+    }();
+
+    phazite::test::TestSong song;
+    phazite::test::HostedDevice device;
+    auto& songItself = song.getProject().getSong();
+    phazite::test::addOwnDevice (songItself, song.firstTrack, Staller::typeID);
+    song.addAudioClip (song.firstTrack, phazite::test::writeSound (song.getSoundsFolder().getChildFile ("Tone.wav"), 1.0), 0.0);
+    phazite::test::dispatchPendingMessages();
+    auto* session = phazite::findSession (songItself);
+    REQUIRE (session != nullptr);
+    auto& host = phazite::getPlaybackHost (phazite::test::getEngineContext());
+    auto* audio = phazite::test::TestAudioDevice::findIn (phazite::test::getEngineContext().getAudioDeviceManager());
+    REQUIRE (audio != nullptr);
+
+    Staller::stalled = false;
+    Staller::stalls = true;
+    std::atomic<bool> done { false };
+    std::thread audioThread (
+        [audio, &done]
+        {
+            juce::AudioBuffer<float> buffer (2, phazite::test::HostedDevice::blockSize);
+
+            do
+            {
+                buffer.clear();
+                audio->process (buffer);
+            } while (! done.load());
+        });
+
+    while (! Staller::stalled.load())
+        std::this_thread::yield();
+
+    // The refusal alone under a short wait (the render's start waits it out on the message thread, as the export begins).
+    std::optional<phazite::ExportReport> report;
+    std::unique_ptr<phazite::SongExport> running;
+
+    {
+        const RenderWait shortWait (host, 600);
+        running = phazite::startExport (songItself, song.getSoundsFolder().getChildFile ("Song.wav"), {},
+                                        [&report] (const phazite::ExportReport& r) { report = r; });
+    }
+
+    const auto answered = phazite::test::dispatchMessagesUntil ([&report] { return report.has_value(); });
+    Staller::stalls = false; // the device plays on
+
+    if (! answered)
+    {
+        done = true;
+        audioThread.join();
+        FAIL ("the export never answered");
+    }
+
+    CHECK (report->result.failed());
+    CHECK (report->result.getErrorMessage() == "Playback is busy. Try again in a moment.");
+    CHECK_FALSE (report->file.existsAsFile());
+    CHECK_FALSE (session->isLentToRender());
+    running = nullptr;
+    CHECK_FALSE (session->isLentToRender());
+
+    // The block finished, the session plays the song again, and lends it to a render as it did.
+    const RenderWait longWait (host, phazite::test::hangTimeout);
+    const auto lent = session->lendToRender (true);
+    session->lendToRender (false);
+    done = true;
+    audioThread.join();
+    CHECK (lent);
 }
 
 namespace
@@ -1334,8 +1553,8 @@ TEST_CASE ("Live input alone: each event in the part as far as it came after the
     // A part at the engine's clock 0, the song playing from sample 1,000; a note 2 ms after it started, taken in the next.
     live.take (plan, 512, { 0, 1000, true });
     clock.advance (2.0);
-    live.play (7, { Type::noteOn, 0, 60, 0.8f, 2 }, true);
-    live.play (7, { Type::noteOn, 0, 64, 0.8f, 0 }, false); // a guide note: played, not recorded
+    live.play (7, { Type::noteOn, 0, 60, 0.8f, 2 }, true, 0);
+    live.play (7, { Type::noteOn, 0, 64, 0.8f, 0 }, false, 0); // a guide note: played, not recorded
     clock.advance (8.0);
     live.take (plan, 512, { 512, 1512, true });
 
@@ -1371,10 +1590,10 @@ TEST_CASE ("Live input alone: while there is no plan, what starts is dropped as 
     const engine::Plan plan;
     using Type = phazite::devices::NoteEvent::Type;
 
-    live.play (3, { Type::noteOn, 0, 60, 0.8f, 0 }, true);
-    live.play (3, { Type::noteOff, 0, 60, 0.0f, 0 }, true);
-    live.play (3, { Type::controller, 0, 1, 0.2f, 0 }, true);
-    live.play (3, { Type::controller, 0, 1, 0.7f, 0 }, true);
+    live.play (3, { Type::noteOn, 0, 60, 0.8f, 0 }, true, 0);
+    live.play (3, { Type::noteOff, 0, 60, 0.0f, 0 }, true, 0);
+    live.play (3, { Type::controller, 0, 1, 0.2f, 0 }, true, 0);
+    live.play (3, { Type::controller, 0, 1, 0.7f, 0 }, true, 0);
     live.dropWithoutPlan();
     CHECK (live.getEvents().empty());
 
@@ -1389,4 +1608,75 @@ TEST_CASE ("Live input alone: while there is no plan, what starts is dropped as 
     // Unrecorded: what started them wasn't.
     std::array<engine::LiveInput::PlayedEvent, 8> played {};
     CHECK (live.takePlayed (played) == 0);
+}
+
+TEST_CASE ("Live input alone: while there is no plan, a controller waits at its latest value whoever sent it, a note's end and the "
+           "pedal by their source")
+{
+    // Two sources (3 and 4) move the mod wheel, end a note and lift the pedal while a render holds the plug-ins.
+    engine::LiveInput live;
+    live.prepare (48000.0);
+    const engine::Plan plan;
+    using Type = phazite::devices::NoteEvent::Type;
+    constexpr int sustainPedal = 64;
+
+    live.play (3, { Type::controller, 0, 1, 0.2f, 0 }, true, 3);
+    live.play (3, { Type::controller, 0, 1, 0.9f, 0 }, true, 4);
+    live.play (3, { Type::controller, 0, 1, 0.5f, 0 }, true, 3);
+    live.play (3, { Type::noteOff, 0, 60, 0.0f, 0 }, true, 3);
+    live.play (3, { Type::noteOff, 0, 60, 0.0f, 0 }, true, 4);
+    live.play (3, { Type::controller, 0, sustainPedal, 0.0f, 0 }, true, 3);
+    live.play (3, { Type::controller, 0, sustainPedal, 0.0f, 0 }, true, 4);
+    live.dropWithoutPlan();
+    live.take (plan, 512, { 0, 0, false });
+
+    const auto events = live.getEvents();
+    const auto count = [&events] (Type type, int number)
+    {
+        return std::count_if (events.begin(), events.end(), [type, number] (const engine::LiveInput::Event& each)
+                              { return each.event.type == type && each.event.number == number; });
+    };
+
+    REQUIRE (count (Type::controller, 1) == 1);
+    CHECK (std::find_if (events.begin(), events.end(), [] (const auto& each) { return each.event.number == 1; })->event.value
+           == doctest::Approx (0.5f)); // the latest, not the last source's own
+    CHECK (count (Type::noteOff, 60) == 2);
+    CHECK (count (Type::controller, sustainPedal) == 2);
+}
+
+TEST_CASE ("Live input alone: a source's ends that a full part has no room for stay held, and a later end reaches them")
+{
+    // Source 3 holds 256 notes; in the next part source 4 starts 200 others, leaving room for 56 of source 3's ends as it
+    // closes. The rest are still held, and the next end of source 3 ends them.
+    engine::LiveInput live;
+    live.prepare (48000.0);
+    const engine::Plan plan;
+    using Type = phazite::devices::NoteEvent::Type;
+    const auto countEnds = [&live]
+    {
+        const auto events = live.getEvents();
+        return std::count_if (events.begin(), events.end(), [] (const auto& each) { return each.event.type == Type::noteOff; });
+    };
+
+    for (int key = 0; key < 256; ++key)
+        live.play (3, { Type::noteOn, 0, key % 128, 0.8f, key / 128 }, true, 3);
+
+    live.take (plan, 512, { 0, 0, false });
+    REQUIRE (live.getEvents().size() == 256u);
+
+    for (int key = 0; key < 200; ++key)
+        live.play (3, { Type::noteOn, 0, key % 128, 0.8f, 2 + key / 128 }, true, 4);
+
+    live.endHeld (3, 3);
+    live.take (plan, 512, { 0, 0, false });
+    CHECK (live.getEvents().size() == 256u);
+    CHECK (countEnds() == 56);
+
+    live.endHeld (3, 3);
+    live.take (plan, 512, { 0, 0, false });
+    CHECK (countEnds() == 200);
+
+    live.endHeld (3, 3); // nothing more held
+    live.take (plan, 512, { 0, 0, false });
+    CHECK (countEnds() == 0);
 }

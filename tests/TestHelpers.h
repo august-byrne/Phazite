@@ -13,6 +13,11 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_events/juce_events.h>
 
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <iterator>
+
 // doctest (external/doctest), whose warnings are off as a system header.
 #include <doctest/doctest.h>
 
@@ -214,6 +219,22 @@ inline juce::File writeSound (const juce::File& file, double seconds, double fre
         writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
 
     return file;
+}
+
+// Writes another rate over the one a WAV file's header says, as a file made to can say any (the rate in its "fmt " chunk,
+// after the chunk's name, its size, the format and the channels), and nothing else of it.
+inline void writeWavRate (const juce::File& file, std::uint32_t rate)
+{
+    juce::MemoryBlock bytes;
+    REQUIRE (file.loadFileAsData (bytes));
+    auto* data = static_cast<char*> (bytes.getData());
+    const auto end = data + bytes.getSize();
+    const char name[] = { 'f', 'm', 't', ' ' };
+    auto* chunk = std::search (data, end, std::begin (name), std::end (name));
+    REQUIRE (chunk + 16 <= end);
+    const auto littleEndian = juce::ByteOrder::swapIfBigEndian (rate);
+    std::memcpy (chunk + 12, &littleEndian, sizeof (littleEndian));
+    REQUIRE (file.replaceWithData (bytes.getData(), bytes.getSize()));
 }
 
 // Writes a loop of clicks into a folder, one on each beat at a tempo, each a burst of noise of its own, named for its tempo

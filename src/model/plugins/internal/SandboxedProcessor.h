@@ -24,6 +24,7 @@
 #include "SandboxedInstance.h"
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/Processor.h"
+#include "engine/core/FixedList.h"
 #include "sandbox/core/BlockChannel.h"
 
 #include <atomic>
@@ -107,13 +108,13 @@ private:
 
     // The audio thread's: the events of blocks that couldn't be handed over, for the start of the next that is, their room
     // made as this is. A note that began and ended among them isn't played.
-    std::vector<devices::NoteEvent> waiting, waitingBefore;
+    engine::FixedList<devices::NoteEvent> waiting, waitingBefore;
 
     // The audio thread's: what went with the block handed over last (its events, as many as there is room for, and whether
     // there was room for them all; its parameters' changes; whether it reset the plug-in), kept until it is answered: a
     // block the helper answers without playing it (its plug-in being set on its message thread) hands them on with the next.
-    std::vector<devices::NoteEvent> handedEvents;
-    std::vector<sandbox::ParameterChange> handedChanges;
+    engine::FixedList<devices::NoteEvent> handedEvents;
+    engine::FixedList<sandbox::ParameterChange> handedChanges;
     bool handedAllEvents = true, handedReset = false;
 
     // The audio thread's: the channel of the block handed over last, while its answer is still to come after its deadline

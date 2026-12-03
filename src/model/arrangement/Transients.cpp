@@ -77,7 +77,7 @@ std::optional<std::vector<double>> Transients::analyse (const juce::File& file, 
                                                         const std::function<void (float)>& progress, juce::int64* framesKept)
 {
     std::vector<double> hits;
-    const std::unique_ptr<juce::AudioFormatReader> reader (getAudioFormats().createReaderFor (file));
+    const auto reader = makeAudioReader (file);
 
     if (framesKept != nullptr)
         *framesKept = 0;

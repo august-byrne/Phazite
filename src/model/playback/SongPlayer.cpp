@@ -214,13 +214,14 @@ namespace
             return reader->read (&buffer, 0, numSamples, start, true, true);
         }
 
-        // JUCE's WAV, AIFF and FLAC readers give a place read again exactly as before (without loss, sought to the sample);
-        // its MP3 reader starts decoding again from a frame before the place, and Windows Media's seeks by time: not those,
-        // nor Ogg Vorbis, whose decoder isn't shown to give the same after a seek.
+        // JUCE's WAV, AIFF and FLAC readers give a place read again exactly as before (without loss, sought to the sample),
+        // and so does its Ogg Vorbis reader, whose decoder seeks to the sample and gives the same to the bit however the
+        // place is reached (tests/ExportTests.cpp); its MP3 reader starts decoding again from a frame before the place, and
+        // Windows Media's seeks by time: not those.
         bool readsAgainTheSame() const override
         {
             const auto& name = reader->getFormatName();
-            return name == "WAV file" || name == "AIFF file" || name == "FLAC file";
+            return name == "WAV file" || name == "AIFF file" || name == "FLAC file" || name == "Ogg-Vorbis file";
         }
 
     private:
@@ -2683,11 +2684,11 @@ std::shared_ptr<engine::AudioFile> SongPlayer::getAudioFile (const juce::File& f
     if (kept == nullptr)
     {
         // A file that can't be read (gone, or a render not made yet) plays nothing until a plan finds it; nor one that says
-        // it has no rate, or no length, as one from another program might (where it plays would be no number).
-        auto formatReader = std::unique_ptr<juce::AudioFormatReader> (getAudioFormats().createReaderFor (file));
+        // it has no rate, or one beyond any sound's, or no length, as one from another program might (makeAudioReader():
+        // where it plays would be no number, or its resampler's ratio thousands).
+        auto formatReader = makeAudioReader (file);
 
-        if (formatReader == nullptr || ! std::isfinite (formatReader->sampleRate) || formatReader->sampleRate <= 0.0
-            || formatReader->lengthInSamples < 0)
+        if (formatReader == nullptr)
         {
             files.erase (path);
             return nullptr;

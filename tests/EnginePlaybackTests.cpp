@@ -31,6 +31,7 @@
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/engine/AudioFiles.h"
 #include "model/engine/internal/LiveInput.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/FreezeModel.h"
@@ -2647,6 +2648,58 @@ TEST_CASE ("An audio clip of a float file plays silence where the file holds wha
         CAPTURE (from);
         CHECK (levelOf (audio, 0, from, from + 0.05) > toneLevel - 1.0f);
     }
+}
+
+TEST_CASE ("A sound file's reader is made for a rate a sound can have alone, by a file's path or from a stream")
+{
+    // A WAV's header takes any number for its rate: a second at 48 kHz, its rate written over.
+    phazite::test::TemporaryFolder temp;
+    const auto file = phazite::test::writeSound (temp.folder.getChildFile ("Rate.wav"), 0.1);
+    REQUIRE (phazite::makeAudioReader (file) != nullptr);
+
+    const auto readsAt = [&file] (std::uint32_t rate)
+    {
+        phazite::test::writeWavRate (file, rate);
+        juce::AudioFormatManager own;
+        own.registerBasicFormats();
+        juce::WavAudioFormat wav;
+        const auto byPath = phazite::makeAudioReader (file), byOwnFormats = phazite::makeAudioReader (own, file);
+        const auto byStream = phazite::makeAudioReader (wav, std::make_unique<juce::FileInputStream> (file));
+        CHECK ((byPath != nullptr) == (byOwnFormats != nullptr));
+        CHECK ((byPath != nullptr) == (byStream != nullptr));
+        return byPath != nullptr && juce::exactlyEqual (byPath->sampleRate, (double) rate);
+    };
+
+    CHECK (readsAt ((std::uint32_t) phazite::highestSampleRate)); // the highest a sound has is one still
+    CHECK_FALSE (readsAt ((std::uint32_t) phazite::highestSampleRate + 1));
+    CHECK_FALSE (readsAt (10000000)); // 10 MHz
+    CHECK_FALSE (readsAt (0));
+    CHECK (readsAt (44100));
+    CHECK (phazite::makeAudioReader (temp.folder.getChildFile ("None.wav")) == nullptr);
+}
+
+TEST_CASE ("An audio clip of a file that says a rate beyond any sound's shows as one that can't be read, and plays nothing")
+{
+    // A clip of a tone, its file then written again by another program to say 1.536 MHz, 32 times the engine's rate: its
+    // resampler would have stepped through it 32 samples at a time (and a file can say thousands of times as much).
+    TestSong song;
+    song.setTempo (120.0);
+    const auto file = phazite::test::writeSound (song.getSoundsFolder().getChildFile ("Fast.wav"), 2.0, 440.0, 0.5f);
+    const auto clip = song.addAudioClip (song.firstTrack, file, 0.0);
+    REQUIRE (phazite::getAudioClip (song.context, clip).has_value());
+    REQUIRE (phazite::getAudioClip (song.context, clip)->state == phazite::AudioState::ready);
+    REQUIRE (levelOf (renderOwn (song, 0.5), 0, 0.1, 0.4) > -20.0f);
+
+    // The copy in the project, which the clip plays.
+    const auto played = phazite::getClipFile (*phazite::findSong (song.context), clip);
+    REQUIRE (played.existsAsFile());
+    phazite::test::writeWavRate (played, 1536000);
+    played.setLastModificationTime (juce::Time::getCurrentTime() + juce::RelativeTime::seconds (10.0)); // written again
+
+    const auto shown = phazite::getAudioClip (song.context, clip);
+    REQUIRE (shown.has_value());
+    CHECK (shown->state == phazite::AudioState::missing);
+    CHECK (levelOf (renderOwn (song, 0.5), 0, 0.0, 0.5) < -90.0f);
 }
 
 TEST_CASE ("A device with latency that joins a playing song fades the mix out and in rather than step the other tracks' delays")

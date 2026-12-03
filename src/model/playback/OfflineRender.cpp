@@ -61,7 +61,10 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
     JUCE_ASSERT_MESSAGE_THREAD
 
     // The project's engine plays none of its plug-ins while this has them. One still loading, as the project opened, would
-    // play nothing: nothing is rendered without it.
+    // play nothing: nothing is rendered without it. Nor is anything while a block of the song stalls past a render's wait
+    // (PlaybackSession::lendToRender()), which still plays the plug-ins: the session isn't lent, and nothing is compiled.
+    auto lent = true;
+
     if (setup.session != nullptr)
     {
         // The plug-ins the song holds now, among them one it got a moment ago (a version brought back), which loads in the
@@ -72,11 +75,14 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
             whyNot = loading.joinIntoString (", ") + (loading.size() == 1 ? " is" : " are")
                      + " still loading. Render again once the project's plug-ins have loaded.";
 
-        setup.session->lendToRender (true);
+        lent = setup.session->lendToRender (true);
 
         // A render plays each plug-in whole from its first block: one that came in a moment ago, in the background, which
         // live playback fades in, joins it late no more (else the render's own processor of it faded its first 5 ms in).
-        setup.session->getPlugins().forgetJoinsLate();
+        if (lent)
+            setup.session->getPlugins().forgetJoinsLate();
+        else
+            whyNot = "Playback is busy. Try again in a moment.";
     }
 
     // Each job compiled as its turn comes (known bug 125: an export of stems compiled them all here, and held them all): the
@@ -84,7 +90,7 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
     for (const auto& job : toRender)
         jobs.push_back ({ job });
 
-    if (! jobs.empty())
+    if (! jobs.empty() && lent)
         takeTurn (0, false);
 
     startThread (setup.background ? juce::Thread::Priority::low : juce::Thread::Priority::normal);

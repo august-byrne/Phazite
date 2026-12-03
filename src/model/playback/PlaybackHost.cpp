@@ -114,36 +114,33 @@ void PlaybackHost::remove (PlaybackSession& session)
         next->update();
 }
 
-bool PlaybackHost::letGoOfPlans (bool waitAsLongAsItTakes)
+bool PlaybackHost::letGoOfPlans (int waitMilliseconds)
 {
     // While a device plays the engine, the audio thread may be in a block of a plan it was handed: once it has finished
-    // two blocks since it was handed none, it plays none of them, and they go at once. A block that takes longer than half
-    // a second (a debugger, a suspended machine, a driver that stalls) may still be in one: they are left to the handover,
-    // which frees them once it has finished (Handover.h), never while it plays them (known bug 83 until 2026-11-14); or,
-    // for a render that takes the plug-ins it plays, waited for as long as it takes, which never plays them beside it.
+    // two blocks since it was handed none, it plays none of them, and they go at once. A block that takes longer than the
+    // wait (a debugger, a suspended machine, a driver that stalls) may still be in one: they are left to the handover,
+    // which frees them once it has finished (Handover.h), never while it plays them (known bug 83 until 2026-11-14). A
+    // render that takes the plug-ins it plays waits longer (getRenderWait()), and doesn't start if the block is still
+    // under way then: it never plays them beside it.
     engine.setPlan (nullptr);
 
     if (running)
     {
         const auto from = engine.getBlocksPlayed().load();
         const auto hasLetGo = [this, from] { return ! running || engine.getBlocksPlayed().load() >= from + 2; };
-        const auto until = juce::Time::getMillisecondCounter() + 500;
+        const auto start = juce::Time::getMillisecondCounter();
+        const auto waited = [start] { return (int) (juce::Time::getMillisecondCounter() - start); };
 
-        while (! hasLetGo() && juce::Time::getMillisecondCounter() < until)
+        while (! hasLetGo() && waited() < waitMilliseconds)
+        {
+            waitingForAudioThread = waited() >= 500;
             juce::Thread::sleep (1);
+        }
+
+        waitingForAudioThread = false;
 
         if (! hasLetGo())
-        {
-            if (! waitAsLongAsItTakes)
-                return false;
-
-            waitingForAudioThread = true;
-
-            while (! hasLetGo())
-                juce::Thread::sleep (1);
-
-            waitingForAudioThread = false;
-        }
+            return false;
     }
 
     engine.dropPlans();

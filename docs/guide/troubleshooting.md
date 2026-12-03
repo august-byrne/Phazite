@@ -26,6 +26,8 @@ Each plug-in plays in a process of its own. One that crashes or hangs says so in
 
 An export, a freeze or a bounce waits for a slow plug-in for as long as it takes. If the progress bar says **Waiting for** a plug-in, that plug-in hasn't answered for a while: wait, or click **Cancel** to stop the render.
 
+If the audio device itself stops answering (a driver that hangs), an export, a freeze or a bounce waits for it for five seconds, then says "Playback is busy. Try again in a moment." and doesn't start. Try again once the sound plays again.
+
 ## Part of a recording was lost
 
 Phazite writes what you record as it comes in, with 8 seconds to spare. If the drive stalls for longer, the sound in between is lost: the take has silence there, so that everything after it stays in time, and Phazite says which track, where and how long. Record that part again with Punch In, and keep projects on a fast internal drive.

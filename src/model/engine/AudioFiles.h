@@ -8,6 +8,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 
 namespace phazite
@@ -121,6 +122,20 @@ bool areNamesAlike (const juce::String&, const juce::String&);
 // The formats Phazite reads audio files in: JUCE's (WAV, AIFF, FLAC, Ogg Vorbis, MP3 and what the system adds), from any
 // thread.
 juce::AudioFormatManager& getAudioFormats();
+
+// The highest rate a sound file may say it has: a WAV's header takes any number for it (4 GHz, in a file made to), and
+// what plays a sound steps through it by its rate (a sampler's voices; a clip's resampler, which a file at thousands of
+// times the engine's rate would ask for a ratio as large).
+inline constexpr double highestSampleRate = 768000.0;
+
+// A reader of a sound file, by Phazite's formats (getAudioFormats()) or by the formats a caller keeps of its own; or of a
+// stream in one format. None for one that no format reads, or that isn't sound Phazite plays: a rate that isn't a number,
+// not above 0 or above highestSampleRate, no channels, or a negative length. Every reader of a sound file Phazite makes is
+// made here, so that nothing reads a sound at a rate beyond the bound (tools/check-architecture.sh can't count this: a new
+// reader is made through these). From any thread, as the formats allow.
+std::unique_ptr<juce::AudioFormatReader> makeAudioReader (const juce::File&);
+std::unique_ptr<juce::AudioFormatReader> makeAudioReader (juce::AudioFormatManager&, const juce::File&);
+std::unique_ptr<juce::AudioFormatReader> makeAudioReader (juce::AudioFormat&, std::unique_ptr<juce::InputStream>);
 
 // Silence in place of every sample read from a file that isn't sound (devices::soundOf(): not a number, an infinity, or beyond
 // any level sound has), as a float file can hold: a sampler reading one between its samples spreads it to its neighbours, its

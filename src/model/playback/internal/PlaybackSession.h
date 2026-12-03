@@ -171,9 +171,11 @@ public:
 
     // While a render plays the project's plug-ins (an export, model/project/Export.h), the engine plays nothing of the
     // project, so that the render has them alone; once it is done, what plays them is made anew, prepared again for the
-    // device, and the engine plays the project again. Lent, it waits for a block the audio thread is still in, however long
-    // it takes (a debugger, a driver that stalls): a render never plays the plug-ins beside it. Message thread.
-    void lendToRender (bool);
+    // device, and the engine plays the project again. Lent, it waits for a block the audio thread is still in (a debugger,
+    // a driver that stalls), as long as a render waits (PlaybackHost::getRenderWait()): a render never plays the plug-ins
+    // beside it. Whether it was lent: not if the block was still under way then, and the session plays the song again as
+    // it did, nothing of it lent. Message thread, which waits meanwhile.
+    bool lendToRender (bool);
     bool isLentToRender() const noexcept { return lentToRender; }
 
 private:
@@ -335,6 +337,7 @@ PlaybackSession* findPlayingSession (const Song&);
 // The song rendered by Phazite's engine, offline, from its start: so many samples at a rate, in blocks of a size, in
 // stereo, through the master's devices and its plug-ins, which the song's session lends it (lendToRender()), as an export
 // renders it (OfflineRender.h) and the golden renders' harness compares it; on so many threads, the same to the last bit
-// however many. Message thread.
+// however many; none (no samples) where the session can't lend them, a block of the song's still under way past a render's
+// wait. Message thread.
 juce::AudioBuffer<float> renderWithOwnEngine (Song&, int numSamples, double sampleRate, int blockSize, int numThreads = 1);
 } // namespace phazite

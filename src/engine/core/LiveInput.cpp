@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace phazite::engine
 {
@@ -12,14 +13,14 @@ LiveInput::LiveInput()
 {
 }
 
-void LiveInput::play (std::int64_t track, devices::NoteEvent event, bool recordable) noexcept
+void LiveInput::play (std::int64_t track, devices::NoteEvent event, bool recordable, int source) noexcept
 {
-    queue.push ({ track, event, devices::Clock::getMilliseconds(), recordable });
+    queue.push ({ track, event, devices::Clock::getMilliseconds(), recordable, false, source });
 }
 
-void LiveInput::endHeld (std::int64_t track) noexcept
+void LiveInput::endHeld (std::int64_t track, int source) noexcept
 {
-    queue.push ({ track, {}, devices::Clock::getMilliseconds(), true, true });
+    queue.push ({ track, {}, devices::Clock::getMilliseconds(), true, true, source });
 }
 
 int LiveInput::takePlayed (std::span<PlayedEvent> into) noexcept
@@ -32,9 +33,11 @@ int LiveInput::takePlayed (std::span<PlayedEvent> into) noexcept
 
 void LiveInput::dropWithoutPlan() noexcept
 {
-    // What lets go, each once (a note's end by its track, channel and pitch, a controller by its channel and number, what
-    // endHeld() ends by its track), kept; the rest dropped.
+    // What lets go, each once (a note's end by its track, source, channel and pitch; the sustain pedal by its source and
+    // channel, as each source holds its own; any other controller, the bend and pressure by their channel and number, the
+    // latest value whoever sent it; what endHeld() ends by its track and source), kept; the rest dropped.
     using Type = devices::NoteEvent::Type;
+    constexpr int sustainPedal = 64;
 
     for (Event live; queue.pop (live);)
     {
@@ -43,10 +46,13 @@ void LiveInput::dropWithoutPlan() noexcept
         if (! live.endsLive && (event.type == Type::noteOn || event.type == Type::portamentoOn || event.type == Type::slide))
             continue;
 
-        const auto same = [&live] (const Event& waiting)
+        const auto bySource =
+            live.endsLive || event.type == Type::noteOff || (event.type == Type::controller && event.number == sustainPedal);
+        const auto same = [&live, bySource] (const Event& waiting)
         {
-            return waiting.track == live.track && waiting.endsLive == live.endsLive && waiting.event.type == live.event.type
-                   && waiting.event.number == live.event.number && waiting.event.channel == live.event.channel;
+            return waiting.track == live.track && (! bySource || waiting.source == live.source) && waiting.endsLive == live.endsLive
+                   && waiting.event.type == live.event.type && waiting.event.number == live.event.number
+                   && waiting.event.channel == live.event.channel;
         };
 
         if (const auto end = std::find_if (endsWaiting.begin(), endsWaiting.begin() + numEndsWaiting, same);
@@ -67,11 +73,11 @@ void LiveInput::follow (const Event& live) noexcept
     const auto starts = event.type == Type::noteOn || event.type == Type::portamentoOn
                         || (event.type == Type::controller && event.number == sustainPedal && event.value >= 0.5f);
 
-    // Its track's hold; one that holds nothing any more is taken for a track that starts holding.
+    // Its source's hold on its track; one that holds nothing any more is taken for a source that starts holding.
     Hold* hold = nullptr;
 
     for (int i = 0; i < numHolds && hold == nullptr; ++i)
-        if (holds[(size_t) i].track == live.track)
+        if (holds[(size_t) i].track == live.track && holds[(size_t) i].source == live.source)
             hold = &holds[(size_t) i];
 
     if (hold == nullptr && starts)
@@ -86,6 +92,7 @@ void LiveInput::follow (const Event& live) noexcept
         if (hold != nullptr)
         {
             hold->track = live.track;
+            hold->source = live.source;
             hold->notes.fill (0);
             hold->numNotes = 0;
             hold->pedalsDown = 0;
@@ -119,41 +126,179 @@ void LiveInput::follow (const Event& live) noexcept
     }
 }
 
+bool LiveInput::isHeld (std::int64_t track, int key) const noexcept
+{
+    for (int i = 0; i < numHolds; ++i)
+        if (holds[(size_t) i].track == track && holds[(size_t) i].notes[(size_t) key] > 0)
+            return true;
+
+    return false;
+}
+
 void LiveInput::add (Event live, std::int64_t loopStart, std::int64_t loopEnd) noexcept
 {
-    // endHeld(): each note its track holds live ends, on its channel, as often as it was started, and each channel's pedal it
-    // holds down; as live events of their own, so that a take and Capture record the notes' ends where they came.
+    using Type = devices::NoteEvent::Type;
+
     if (live.endsLive)
     {
-        using Type = devices::NoteEvent::Type;
-        constexpr int sustainPedal = 64;
-        const auto held =
-            std::find_if (holds.begin(), holds.begin() + numHolds, [&live] (const Hold& hold) { return hold.track == live.track; });
-
-        if (held == holds.begin() + numHolds)
-            return;
-
-        const auto hold = *held; // a copy: the ends below change it
-
-        for (int key = 0; key < (int) hold.notes.size(); ++key)
-            for (int times = 0; times < hold.notes[(size_t) key]; ++times)
-                add ({ live.track, { Type::noteOff, live.event.sample, key % 128, 0.0f, key / 128 }, live.milliseconds, live.recordable },
-                     loopStart, loopEnd);
-
-        for (int channel = 0; channel < 16; ++channel)
-            if ((hold.pedalsDown & (1u << channel)) != 0)
-                add ({ live.track, { Type::controller, live.event.sample, sustainPedal, 0.0f, channel }, live.milliseconds, false },
-                     loopStart, loopEnd);
-
+        endHolds (live, loopStart, loopEnd);
         return;
     }
 
-    if (numEvents >= (int) events.size())
+    if (! put (live))
         return;
 
     follow (live);
-    events[(size_t) numEvents++] = live;
+    record (live, loopStart, loopEnd);
 
+    // An end that leaves no source holding a note another source let go of: that one's ends with it.
+    if (numOwed > 0 && (live.event.type == Type::noteOff || live.event.type == Type::allNotesOff))
+        payOwed (live);
+}
+
+void LiveInput::endHolds (const Event& end, std::int64_t loopStart, std::int64_t loopEnd) noexcept
+{
+    // endHeld(): each note the source holds live on the track ends (every source's, for everySource), on its channel, as
+    // often as it was started, and each channel's pedal it holds down; as live events of their own, so that a take and
+    // Capture record the notes' ends where they came. A note another source still holds there sounds on for it: its ends
+    // are recorded now, and the instrument has them once no source holds it (Owed); a pedal another source holds down stays
+    // down. Each is let go of as its end goes into the part: what the part has no room for is still held, so that a later
+    // end reaches it.
+    using Type = devices::NoteEvent::Type;
+    constexpr int sustainPedal = 64;
+    const auto ends = [&end] (const Hold& hold)
+    { return hold.track == end.track && (end.source == everySource || hold.source == end.source); };
+
+    for (int i = 0; i < numHolds; ++i)
+    {
+        auto& hold = holds[(size_t) i];
+
+        if (! ends (hold))
+            continue;
+
+        for (int key = 0; key < (int) hold.notes.size() && hold.numNotes > 0; ++key)
+        {
+            auto& times = hold.notes[(size_t) key];
+
+            if (times == 0)
+                continue;
+
+            const Event noteEnd {
+                end.track,  { Type::noteOff, end.event.sample, key % 128, 0.0f, key / 128 }, end.milliseconds, end.recordable, false,
+                hold.source
+            };
+            const auto heldElsewhere = [&]
+            {
+                for (int other = 0; other < numHolds; ++other)
+                    if (other != i && holds[(size_t) other].track == end.track && holds[(size_t) other].notes[(size_t) key] > 0)
+                        return true;
+
+                return false;
+            };
+
+            if (end.source != everySource && heldElsewhere() && owe (end.track, key, times))
+            {
+                for (int n = 0; n < times; ++n)
+                    record (noteEnd, loopStart, loopEnd);
+
+                hold.numNotes -= times;
+                times = 0;
+                continue;
+            }
+
+            for (; times > 0 && put (noteEnd); --times, --hold.numNotes)
+                record (noteEnd, loopStart, loopEnd);
+        }
+    }
+
+    payOwed (end);
+
+    // Each channel's pedal: up, unless a source this doesn't end holds it down there.
+    for (int channel = 0; channel < 16; ++channel)
+    {
+        const auto bit = (std::uint16_t) (1u << channel);
+        auto down = false, downElsewhere = false;
+
+        for (int i = 0; i < numHolds; ++i)
+            if (holds[(size_t) i].track == end.track && (holds[(size_t) i].pedalsDown & bit) != 0)
+                (ends (holds[(size_t) i]) ? down : downElsewhere) = true;
+
+        if (! down
+            || (! downElsewhere
+                && ! put ({ end.track,
+                            { Type::controller, end.event.sample, sustainPedal, 0.0f, channel },
+                            end.milliseconds,
+                            false,
+                            false,
+                            end.source })))
+            continue;
+
+        for (int i = 0; i < numHolds; ++i)
+            if (ends (holds[(size_t) i]))
+                holds[(size_t) i].pedalsDown = (std::uint16_t) (holds[(size_t) i].pedalsDown & ~bit);
+    }
+}
+
+bool LiveInput::owe (std::int64_t track, int key, int times) noexcept
+{
+    for (int i = 0; i < numOwed; ++i)
+    {
+        if (owed[(size_t) i].track == track && owed[(size_t) i].key == key)
+        {
+            owed[(size_t) i].times += times;
+            return true;
+        }
+    }
+
+    if (numOwed == (int) owed.size())
+        return false;
+
+    owed[(size_t) numOwed++] = { track, key, times };
+    return true;
+}
+
+void LiveInput::payOwed (const Event& end) noexcept
+{
+    // Unrecorded: each was recorded as its source let go of it.
+    using Type = devices::NoteEvent::Type;
+
+    for (int i = 0; i < numOwed;)
+    {
+        auto& due = owed[(size_t) i];
+
+        if (due.track != end.track || isHeld (due.track, due.key))
+        {
+            ++i;
+            continue;
+        }
+
+        while (due.times > 0
+               && put ({ due.track,
+                         { Type::noteOff, end.event.sample, due.key % 128, 0.0f, due.key / 128 },
+                         end.milliseconds,
+                         false,
+                         false,
+                         end.source }))
+            --due.times;
+
+        if (due.times > 0) // the part is full: with the next end
+            return;
+
+        owed[(size_t) i] = owed[(size_t) --numOwed];
+    }
+}
+
+bool LiveInput::put (const Event& live) noexcept
+{
+    if (numEvents >= (int) events.size())
+        return false;
+
+    events[(size_t) numEvents++] = live;
+    return true;
+}
+
+void LiveInput::record (const Event& live, std::int64_t loopStart, std::int64_t loopEnd) noexcept
+{
     if (! live.recordable)
         return;
 

@@ -46,7 +46,9 @@ strip. It is one switch shown in both places. Folders and returns have none.
   one track: the selected track with an instrument, or the first track with one. That track's arm switch is lit
   without a click. A click on another instrument track's switch sends live MIDI there, armed. A click on the lit one
   stops that track recording MIDI; it still plays, and records again when it is clicked or when live MIDI moves to
-  another track.
+  another track. A MIDI keyboard unplugged or switched off ends the notes it held there, and lets its sustain pedal go
+  (each note's end recorded where it went); what the other keyboards and the computer keyboard hold plays on: a note
+  that another holds too sounds until that one lets go of it, and a pedal another keyboard still holds down stays down.
 - **A track without an instrument records an audio input.** A click arms or disarms that track alone. On a track
   with no input yet, the click opens the input list instead, and choosing an input arms the track. A right-click
   offers the inputs, when the input is heard, and **Arm Only This Track**. **Arm Track** (`track.arm`) arms the

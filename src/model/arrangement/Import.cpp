@@ -516,7 +516,7 @@ std::optional<ImportedFile> readForImport (const juce::File& file, const juce::F
     read.brought = copy->brought;
 
     // What it holds, from its own reader: getAudioFileInfo() keeps what it read for the message thread alone.
-    if (const std::unique_ptr<juce::AudioFormatReader> reader (getAudioFormats().createReaderFor (read.copy)); reader != nullptr)
+    if (const auto reader = makeAudioReader (read.copy); reader != nullptr)
         read.info = readAudioFileInfo (*reader, read.copy.getFileNameWithoutExtension());
 
     return read;

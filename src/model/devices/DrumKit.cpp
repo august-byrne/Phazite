@@ -51,7 +51,7 @@ namespace
             if (auto sound = found->second.lock())
                 return sound;
 
-        const std::unique_ptr<juce::AudioFormatReader> reader (getAudioFormats().createReaderFor (file));
+        const auto reader = makeAudioReader (file);
 
         if (reader == nullptr || reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0)
             return {};

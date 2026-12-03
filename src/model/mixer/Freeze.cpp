@@ -22,6 +22,7 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
+#include "model/engine/AudioFiles.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/playback/internal/OfflineRender.h"
@@ -326,7 +327,7 @@ namespace
     {
         juce::AudioFormatManager formats;
         formats.registerBasicFormats();
-        const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+        const auto reader = makeAudioReader (formats, file);
         return reader != nullptr && reader->sampleRate > 0.0 ? (double) reader->lengthInSamples / reader->sampleRate : 0.0;
     }
 } // namespace

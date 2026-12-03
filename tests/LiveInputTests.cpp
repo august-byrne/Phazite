@@ -394,6 +394,45 @@ TEST_CASE ("Low latency leaves what renders play as the song has it")
     CHECK (largest < 1.0e-6f);
 }
 
+TEST_CASE ("A MIDI input's notes and the computer keyboard's are held apart: what the input held alone ends as it closes")
+{
+    // A MIDI input plays a note (as its thread hands it over, with its source) while the computer keyboard holds another;
+    // the input goes, as AudioIO ends what it held when it closes it (Engine::endLive() with its source).
+    OpenSong open (1);
+    auto& song = *open.song;
+    addInstrument (song, open.tracks[0]); // Phazite's synth, which plays each note held
+    REQUIRE (phazite::setLiveMidiTrack (song, open.tracks[0]));
+    auto& audio = phazite::getAudioIO (phazite::test::getEngineContext());
+    auto& host = getPlaybackHost();
+    const auto track = (std::int64_t) open.tracks[0].getRaw();
+    constexpr int input = phazite::AudioIO::firstMidiInputSource;
+
+    phazite::test::EnginePlayback playback;
+    playback.play (0.01); // what earlier tests left in the engine's queue (the ends of their live notes)
+
+    audio.takeMidi (juce::MidiMessage::noteOn (1, 60, 0.8f), input);
+    playLive (juce::MidiMessage::noteOn (1, 64, 0.8f));
+    playback.play (0.05);
+    host.getEngine().endLive (track, input);
+    const auto held = playback.play (1.0);
+    CHECK (held.getMagnitude (0, held.getNumSamples() * 3 / 4, held.getNumSamples() / 4) > 0.01f); // the keyboard's sounds on
+
+    // The newest recorded: the input's note, the keyboard's, and the input's note's end alone.
+    using Type = phazite::devices::NoteEvent::Type;
+    const auto& played = host.getPlayedEvents();
+    REQUIRE (played.size() >= 3u);
+    const auto newest = [&played] (size_t back) { return played[played.size() - 1 - back].event; };
+    CHECK ((newest (2).type == Type::noteOn && newest (2).number == 60));
+    CHECK ((newest (1).type == Type::noteOn && newest (1).number == 64));
+    CHECK ((newest (0).type == Type::noteOff && newest (0).number == 60));
+
+    // The keyboard's note ends at its own end.
+    playLive (juce::MidiMessage::noteOff (1, 64));
+    playback.play (0.05);
+    host.getPlayedEvents(); // taken from the engine
+    CHECK ((newest (0).type == Type::noteOff && newest (0).number == 64));
+}
+
 TEST_CASE ("A note held as live MIDI moves to another track ends on the track it played")
 {
     // Hold a key, select another instrument's track, let go: the note's end went to the new track, and the note played on

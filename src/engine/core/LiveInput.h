@@ -26,10 +26,12 @@ public:
     // Message thread, while no block plays: the engine's rate, which places what is taken in a part.
     void prepare (double sampleRate) noexcept { rate = sampleRate; }
 
-    // Any thread: a note or controller into a track's instrument, from the next part on (Engine::playLive()); or everything
-    // held live on a track let go of (Engine::endLive()). Dropped if 1024 wait already.
-    void play (std::int64_t track, devices::NoteEvent, bool recordable) noexcept;
-    void endHeld (std::int64_t track) noexcept;
+    // Any thread: a note or controller into a track's instrument from a source (a number its caller gives each: an input),
+    // from the next part on (Engine::playLive()); or what a source holds live on a track let go of, or what every source
+    // does (Engine::endLive()). Dropped if 1024 wait already.
+    void play (std::int64_t track, devices::NoteEvent, bool recordable, int source) noexcept;
+    void endHeld (std::int64_t track, int source = everySource) noexcept;
+    static constexpr int everySource = -1;
 
     // A note played live, as the engine played it: into a track, at the engine's clock as it came in, and where the song
     // was then, or -1 while it was stopped or counting in.
@@ -52,7 +54,8 @@ public:
         devices::NoteEvent event {};
         double milliseconds = 0.0;
         bool recordable = true;
-        bool endsLive = false; // endHeld(): what is held live on the track lets go
+        bool endsLive = false; // endHeld(): what the source holds live on the track lets go (every source's, for everySource)
+        int source = 0;
     };
 
     // Where a part starts: at the engine's clock, and where the song is then, if it plays (not stopped, nor counting in).
@@ -109,13 +112,14 @@ private:
     std::array<Event, 256> endsWaiting {};
     int numEndsWaiting = 0;
 
-    // What each track holds live (the notes played live into it, each by its channel and pitch, channel x 128 + pitch, as
-    // often as it was started, and the channels whose pedal is down, a bit for each), as the audio thread takes them, for
-    // endHeld(), which ends those alone, each on its own channel: never the song's own notes or pedal. As many tracks at once
-    // as fit; one played live past them isn't followed.
+    // What each source holds live on each track (the notes it played live into it, each by its channel and pitch, channel x
+    // 128 + pitch, as often as it was started, and the channels whose pedal it holds down, a bit for each), as the audio
+    // thread takes them, for endHeld(), which ends those alone, each on its own channel: never the song's own notes or pedal.
+    // As many tracks and sources at once as fit; one played live past them isn't followed.
     struct Hold
     {
         std::int64_t track = 0;
+        int source = 0;
         std::array<std::uint8_t, 16 * 128> notes {};
         int numNotes = 0;
         std::uint16_t pedalsDown = 0;
@@ -124,7 +128,26 @@ private:
     std::array<Hold, 16> holds {};
     int numHolds = 0;
     void follow (const Event&) noexcept;
+    bool isHeld (std::int64_t track, int key) const noexcept; // by any source
+
+    // The ends a source let go of while another source still held the same note on the track (its channel and pitch), as
+    // often as it had started it: the instrument has them once no source holds the note any more, so that the note sounds
+    // on for the other source and never past it. As many as fit; one past them ends at once.
+    struct Owed
+    {
+        std::int64_t track = 0;
+        int key = 0, times = 0;
+    };
+
+    std::array<Owed, 128> owed {};
+    int numOwed = 0;
+    bool owe (std::int64_t track, int key, int times) noexcept; // whether there was room
+    void payOwed (const Event& end) noexcept;                   // those on its track that no source holds now
+
     void add (Event, std::int64_t loopStart, std::int64_t loopEnd) noexcept; // into the part, and recorded
+    void endHolds (const Event& end, std::int64_t loopStart, std::int64_t loopEnd) noexcept;
+    bool put (const Event&) noexcept; // into the part, unless it is full
+    void record (const Event&, std::int64_t loopStart, std::int64_t loopEnd) noexcept;
 
     // The notes played live as they came out (takePlayed()), in a lock-free queue the audio thread alone fills; and the
     // last part played, from whose start the live notes taken in a part came in.

@@ -26,8 +26,10 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <functional>
 #include <optional>
+#include <vector>
 
 using phazite::ExportReport;
 using phazite::ExportSettings;
@@ -622,18 +624,147 @@ TEST_CASE ("An export cancelled while it makes a clip's render stops between the
     CHECK_FALSE (file.exists());
 }
 
+namespace
+{
+// A sound file in Ogg Vorbis, of what another holds.
+juce::File writeOggOf (const juce::File& sound, const juce::File& file)
+{
+    const auto reader = phazite::makeAudioReader (sound);
+    REQUIRE (reader != nullptr);
+    juce::AudioBuffer<float> audio ((int) reader->numChannels, (int) reader->lengthInSamples);
+    REQUIRE (reader->read (&audio, 0, audio.getNumSamples(), 0, true, true));
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
+    auto writer = juce::OggVorbisAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions {}
+                                                                            .withSampleRate (reader->sampleRate)
+                                                                            .withNumChannels (audio.getNumChannels())
+                                                                            .withBitsPerSample (16));
+    REQUIRE (writer != nullptr);
+    REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
+    return file;
+}
+} // namespace
+
+TEST_CASE ("JUCE's Ogg Vorbis reader gives a place read again the samples it gave before, to the last bit, however it was reached")
+{
+    // What a render lets go of it reads again later (engine::SampleReader::readsAgainTheSame()), which must give what it
+    // gave before. 20 s of noise and tones in Ogg Vorbis, across many of its pages, read through the engine's reader of a
+    // file: forwards in the chunks the engine reads, which every other read is compared with; forwards in other blocks;
+    // each chunk again in a scrambled order, and places and lengths at random (the parts a render's resampling reads);
+    // then forwards again.
+    phazite::test::TemporaryFolder temp;
+    constexpr double fileRate = 44100.0;
+    constexpr int written = 20 * 44100;
+    const auto source = temp.folder.getChildFile ("Noise and tones.wav");
+
+    {
+        juce::AudioBuffer<float> sound (2, written);
+        juce::Random random (11);
+
+        for (int i = 0; i < written; ++i)
+            for (int channel = 0; channel < 2; ++channel)
+                sound.setSample (
+                    channel, i,
+                    0.2f * (random.nextFloat() * 2.0f - 1.0f)
+                        + (float) ((i / 11025) % 2) * 0.3f
+                              * (float) std::sin (juce::MathConstants<double>::twoPi * (channel == 0 ? 220.0 : 331.0) * i / fileRate));
+
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (source);
+        auto writer = juce::WavAudioFormat().createWriterFor (
+            stream, juce::AudioFormatWriterOptions {}.withSampleRate (fileRate).withNumChannels (2).withBitsPerSample (24));
+        REQUIRE (writer != nullptr);
+        REQUIRE (writer->writeFromAudioSampleBuffer (sound, 0, written));
+    }
+
+    auto formatReader = phazite::makeAudioReader (writeOggOf (source, temp.folder.getChildFile ("Noise and tones.ogg")));
+    REQUIRE (formatReader != nullptr);
+    REQUIRE (formatReader->getFormatName() == "Ogg-Vorbis file");
+    const auto reader = phazite::makeSampleReader (std::move (formatReader));
+    const auto length = reader->getLength();
+    REQUIRE (length >= written);
+
+    const auto readAt = [&reader] (std::int64_t start, std::int64_t numSamples)
+    {
+        juce::AudioBuffer<float> piece (2, (int) numSamples);
+        REQUIRE (reader->read (piece, start, (int) numSamples));
+        return piece;
+    };
+
+    constexpr std::int64_t chunk = phazite::engine::AudioFile::chunkSamples;
+    juce::AudioBuffer<float> first (2, (int) length);
+
+    for (std::int64_t at = 0; at < length; at += chunk)
+    {
+        const auto piece = readAt (at, std::min (chunk, length - at));
+
+        for (int channel = 0; channel < 2; ++channel)
+            first.copyFrom (channel, (int) at, piece, channel, 0, piece.getNumSamples());
+    }
+
+    int different = 0;
+    const auto readAgain = [&] (std::int64_t start, std::int64_t numSamples)
+    {
+        const auto piece = readAt (start, numSamples);
+
+        for (int channel = 0; channel < 2; ++channel)
+            different += std::memcmp (piece.getReadPointer (channel), first.getReadPointer (channel, (int) start),
+                                      (size_t) numSamples * sizeof (float))
+                                 == 0
+                             ? 0
+                             : 1;
+    };
+
+    for (const std::int64_t block : { 512, 1000, 8192 })
+        for (std::int64_t at = 0; at < length; at += block)
+            readAgain (at, std::min (block, length - at));
+
+    std::vector<std::int64_t> chunks;
+
+    for (std::int64_t at = 0; at < length; at += chunk)
+        chunks.push_back (at);
+
+    juce::Random random (7);
+
+    for (size_t i = chunks.size(); i > 1; --i)
+        std::swap (chunks[i - 1], chunks[(size_t) random.nextInt ((int) i)]);
+
+    for (const auto at : chunks)
+        readAgain (at, std::min (chunk, length - at));
+
+    for (int i = 0; i < 300; ++i)
+    {
+        const auto start = (std::int64_t) random.nextInt ((int) length);
+        readAgain (start, std::min<std::int64_t> (1 + random.nextInt ((int) chunk), length - start));
+    }
+
+    for (std::int64_t at = 0; at < length; at += chunk)
+        readAgain (at, std::min (chunk, length - at));
+
+    CHECK (different == 0);
+    CHECK (reader->readsAgainTheSame()); // so a render lets go of it as of the others
+}
+
 TEST_CASE ("An export plays a long audio clip as it did while its render kept every part of its file it had read")
 {
     // The audit of 2026-11-20: a render's files let go of what they read before its last part (AudioFile::letGoOfUnread()).
     // A clip of 20 s of a file at another rate than the song's (a resampler, made ready ahead of its start), and a second
     // playing the same file further in, at once (4.5 s on, a whole number of the sine's cycles, so that the two don't cancel
     // out): the export, in floats, is the same to the last bit as the song rendered in
-    // one go by an engine of its own, whose files keep all they read.
+    // one go by an engine of its own, whose files keep all they read. A WAV file, and one in Ogg Vorbis.
     phazite::test::TemporaryFolder temp;
     const auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);
     // Longer than a short file (engine::AudioFile::shortSeconds), which a render keeps whole; at 44.1 kHz.
-    const auto sound = phazite::test::writeSound (temp.folder.getChildFile ("Long.wav"), 40.0, 330.0);
+    auto sound = phazite::test::writeSound (temp.folder.getChildFile ("Long.wav"), 40.0, 330.0);
+
+    SUBCASE ("A WAV file")
+    {
+    }
+    SUBCASE ("An Ogg Vorbis file")
+    {
+        sound = writeOggOf (sound, temp.folder.getChildFile ("Long.ogg"));
+    }
+
+    CAPTURE (sound.getFileName());
     REQUIRE (phazite::test::addAudioClip (*song, tracks[0], "First", sound, 0.5, 20.0).isValid());
     REQUIRE (phazite::test::addAudioClip (*song, tracks[1], "Second", sound, 3.0, 20.0, 7.0).isValid());
 

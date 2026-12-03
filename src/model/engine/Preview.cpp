@@ -273,7 +273,7 @@ bool Previewer::play (const juce::File& newFile, const ProjectContext& context, 
     else
     {
         // An audio file, read afresh each time: a loop written again at the same path plays at its new length.
-        auto reader = std::unique_ptr<juce::AudioFormatReader> (getAudioFormats().createReaderFor (newFile));
+        auto reader = makeAudioReader (newFile);
 
         if (reader == nullptr || reader->lengthInSamples <= 0 || reader->sampleRate <= 0.0)
             return false;

@@ -18,8 +18,7 @@
 namespace phazite
 {
 class AudioIO final : public juce::ChangeBroadcaster, // the devices came, went or changed, or an option changed
-                      private juce::ChangeListener,
-                      private juce::MidiInputCallback
+                      private juce::ChangeListener
 {
 public:
     AudioIO();
@@ -70,20 +69,46 @@ public:
     void setLiveMidi (engine::Engine*, std::int64_t track);
     void stopLiveMidi (const engine::Engine&); // if it goes to that engine
 
+    // What plays live, each a source of its own, by which the engine follows what each holds (engine::Engine::playLive()),
+    // so that a MIDI input that closes ends what it held alone: the computer keyboard, the on-screen keys (the piano roll's
+    // and an audition's guide notes, model/playback/internal/PlaybackSession.h), and each MIDI input as it opens, numbered
+    // on from the first.
+    static constexpr int computerKeyboardSource = 1, onScreenKeysSource = 2, firstMidiInputSource = 3;
+
     // Plays a note-on or note-off into it as a MIDI keyboard would (the computer keyboard's, from the message thread).
     // Lock-free; other messages, and notes while it goes nowhere, do nothing. What the MIDI inputs play goes there too, from
     // their threads, with their pitch bends and controllers.
     void playLive (const juce::MidiMessage&) noexcept;
 
-    // What a MIDI input plays (any thread: each input calls it from its own, and tests from theirs): what MIDI learn takes
-    // (getMidiTap()), its controllers linked and, while a parameter learns, any it can link, goes to it alone; the rest is
-    // played live, as playLive() plays it, with its bend, pressure and controllers.
-    void takeMidi (const juce::MidiMessage&) noexcept;
+    // What a MIDI input plays (any thread: each input calls it from its own, with its source, and tests from theirs, with
+    // none): what MIDI learn takes (getMidiTap()), its controllers linked and, while a parameter learns, any it can link,
+    // goes to it alone; the rest is played live, as playLive() plays it, with its bend, pressure and controllers.
+    void takeMidi (const juce::MidiMessage&, int source = 0) noexcept;
     MidiTap& getMidiTap() noexcept { return midiTap; }
 
 private:
     juce::AudioDeviceManager devices;
-    std::vector<std::unique_ptr<juce::MidiInput>> openMidiInputs; // those on, open
+
+    // Those on, open, each with what it plays through, which knows its source (and goes after it: it stops first).
+    struct OpenInput final : juce::MidiInputCallback
+    {
+        OpenInput (AudioIO& io, int number)
+            : audio (io),
+              source (number)
+        {
+        }
+
+        ~OpenInput() override { input = nullptr; }
+
+        void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& message) override { audio.takeMidi (message, source); }
+
+        AudioIO& audio;
+        const int source;
+        std::unique_ptr<juce::MidiInput> input;
+    };
+
+    std::vector<std::unique_ptr<OpenInput>> openMidiInputs;
+    int nextMidiInputSource = firstMidiInputSource;
     juce::StringArray midiInputsOff;
     bool midiOpened = false; // once open() has opened them: tests open none
     juce::MidiDeviceListConnection midiDevicesChanged;
@@ -97,8 +122,7 @@ private:
 
     void openMidiInputsOn(); // closes those switched off or gone, and opens those on
     void changeListenerCallback (juce::ChangeBroadcaster*) override { sendChangeMessage(); }
-    void playLiveEvent (const juce::MidiMessage&) noexcept; // any message the engine plays
-    void handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& message) override { takeMidi (message); }
+    void playLiveEvent (const juce::MidiMessage&, int source) noexcept; // any message the engine plays
 
     JUCE_DECLARE_NON_COPYABLE (AudioIO)
 };

@@ -462,7 +462,7 @@ void Engine::process (const float* const* inputs, int numInputs, float* const* o
 
     lastBlockStart = startTicks;
     lastBlockLength.store (numSamples, std::memory_order_relaxed);
-    blocksPlayed.fetch_add (1, std::memory_order_release);
+    blocksPlayed.fetch_add (1, std::memory_order_seq_cst); // sequentially consistent, as audio/AudioFile.cpp lets go of chunks by it
     clock += numSamples;
     publishedClock.store (clock, std::memory_order_release);
 }

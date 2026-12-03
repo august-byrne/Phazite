@@ -110,7 +110,7 @@ namespace
     // A sound file read as a wavetable, each time it is asked.
     std::shared_ptr<const devices::Wavetable> readTableFile (const juce::File& file)
     {
-        const std::unique_ptr<juce::AudioFormatReader> reader (getAudioFormats().createReaderFor (file));
+        const auto reader = makeAudioReader (file);
 
         if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0)
             return {};

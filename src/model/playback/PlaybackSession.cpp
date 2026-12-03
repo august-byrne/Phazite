@@ -654,7 +654,8 @@ void PlaybackSession::playGuideNotes (std::int64_t track, const std::vector<int>
     {
         // Not recordable: Capture and a take leave them out.
         host.getEngine().playLive (
-            track, { devices::NoteEvent::Type::noteOn, 0, pitch, (float) juce::jlimit (1, 127, velocity) / 127.0f, engineChannel }, false);
+            track, { devices::NoteEvent::Type::noteOn, 0, pitch, (float) juce::jlimit (1, 127, velocity) / 127.0f, engineChannel }, false,
+            AudioIO::onScreenKeysSource);
         guideNotes.push_back ({ track, pitch, engineChannel });
     }
 }
@@ -663,7 +664,8 @@ void PlaybackSession::stopGuideNotes (std::int64_t track)
 {
     for (const auto& note : guideNotes)
         if (note.track == track)
-            host.getEngine().playLive (track, { devices::NoteEvent::Type::noteOff, 0, note.pitch, 0.0f, note.channel }, false);
+            host.getEngine().playLive (track, { devices::NoteEvent::Type::noteOff, 0, note.pitch, 0.0f, note.channel }, false,
+                                       AudioIO::onScreenKeysSource);
 
     std::erase_if (guideNotes, [track] (const GuideNote& note) { return note.track == track; });
 }
@@ -704,22 +706,29 @@ void PlaybackSession::update()
     followLiveMidi();
 }
 
-void PlaybackSession::lendToRender (bool lent)
+bool PlaybackSession::lendToRender (bool lent)
 {
-    if (std::exchange (lentToRender, lent) == lent)
-        return;
+    if (lentToRender == lent)
+        return true;
 
     if (lent)
     {
-        // Never beside a block still in its plug-ins: one that stalls is waited for as long as it takes.
-        if (isPlayingProject())
-            host.dropPlan (true);
+        // Never beside a block still in its plug-ins: one that stalls is waited for as long as a render waits, and past
+        // that the session plays the song again, the plans it let go of left to the handover until the block has finished.
+        if (isPlayingProject() && ! host.dropPlan (host.getRenderWait()))
+        {
+            update();
+            return false;
+        }
 
-        return;
+        lentToRender = true;
+        return true;
     }
 
+    lentToRender = false;
     player.makePluginsAnew();
     update();
+    return true;
 }
 
 //==============================================================================
@@ -743,11 +752,12 @@ PlaybackSession* findPlayingSession (const Song& song)
 
 juce::AudioBuffer<float> renderWithOwnEngine (Song& song, int numSamples, double sampleRate, int blockSize, int numThreads)
 {
-    // With the song's plug-ins, which its engine plays none of meanwhile.
+    // With the song's plug-ins, which its engine plays none of meanwhile; nothing while a block it plays stalls past a
+    // render's wait.
     auto* session = findSession (song);
 
-    if (session != nullptr)
-        session->lendToRender (true);
+    if (session != nullptr && ! session->lendToRender (true))
+        return {};
 
     juce::AudioBuffer<float> audio;
 

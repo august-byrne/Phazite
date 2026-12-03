@@ -9,7 +9,8 @@
 // clips', which the engine plays as silence until they are: ClipRenders.h): those not there yet are found on the message
 // thread as its turn comes, made on this thread, under its cancel and with a share of its progress, and told on the
 // message thread, where the job is compiled then. With the project's plug-ins, which it has alone while it lives
-// (PlaybackSession::lendToRender()); deleting it, on the
+// (PlaybackSession::lendToRender(): none, and nothing rendered, saying that playback is busy, while a block of the song
+// stalls past a render's wait); deleting it, on the
 // message thread, cancels what is left, waits for its thread and gives them back. A plug-in that had crashed before a job
 // starts, or whose helper goes as it plays (a crash, or ended for a hang: SandboxedProcessor.h), fails the job, which says
 // so, naming it: nothing is written without it (one switched off isn't heard, and fails nothing). One that keeps a block
@@ -20,7 +21,7 @@
 // (SandboxedInstance::playLive()). Cancelling doesn't wait for a plug-in either. Between two parts of a job, the sound files
 // its plan plays let go of what they read before the part just played and not in it, so that a render holds what it plays
 // now, not all it has played: those longer than a short file whose format reads a place again the same, to the last bit
-// (WAV, AIFF, FLAC); others are kept whole (engine/audio/AudioFile.h: letGoOfUnread()).
+// (WAV, AIFF, FLAC, Ogg Vorbis); others are kept whole (engine/audio/AudioFile.h: letGoOfUnread()).
 #pragma once
 
 #include "SongPlayer.h"
@@ -111,7 +112,7 @@ private:
     std::vector<Compiled> jobs; // made whole as this is, each compiled in its turn
     std::atomic<float> progress { 0.0f };
     double playedFrom = 0.0; // this thread's: the share of the job under way its clips' renders took, which its playing follows
-    juce::String whyNot;     // a plug-in of the session's still loading as it began, which fails it at its start
+    juce::String whyNot;     // a plug-in of the session's still loading as it began, or playback busy, which fails it at its start
 
     // What plays the plug-ins the jobs played, kept until this goes, which tells them that they play live again; what a
     // turn asked of the message thread finds (nothing once this has gone); and what wakes this thread once it is taken.
