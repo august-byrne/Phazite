@@ -367,6 +367,8 @@ public:
         juce::TabBarButton::mouseUp (e);
     }
 
+    using juce::Button::clicked; // the overload without the keys held, which this leaves as it is
+
     // A click on the tab that shows already changes no tab, and is still the user's choice of it: the tab that the
     // selection brings back doesn't take its place.
     void clicked (const juce::ModifierKeys& mods) override
