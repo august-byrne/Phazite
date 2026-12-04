@@ -27,11 +27,12 @@ struct Onset
 
 // The sound's fundamental as a note number with its fraction (69 is A at 440 Hz), from A0 to C8, where it holds steady
 // past its attack (an 808 after its pitch has dropped), its channels mixed; none for a sound without a clear pitch, such as
-// a snare or noise. Takes a few milliseconds.
+// a snare or noise, or at a rate under 50 Hz. Takes a few milliseconds.
 std::optional<double> detectPitch (const juce::AudioBuffer<float>&, double sampleRate);
 
 // Where its hits begin, in time order, at least 40 ms apart, each placed just before its rise and on a zero crossing; none once
-// shouldStop says so, which it asks every few hundred frames (a long recording's, whose Cancel waits for it).
+// shouldStop says so, which it asks every few hundred frames (a long recording's, whose Cancel waits for it). At a rate under
+// 150 Hz, too low for its frames, the first sound alone.
 std::vector<Onset> detectOnsets (const juce::AudioBuffer<float>&, double sampleRate, const std::function<bool()>& shouldStop = nullptr);
 
 // The zero crossing nearest a sample (the sample of the two around it that is nearer zero), within reach samples either

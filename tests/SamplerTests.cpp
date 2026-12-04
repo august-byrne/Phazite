@@ -367,6 +367,36 @@ TEST_CASE ("The sampler finds where a sound's hits begin, the stronger slicing f
     CHECK (std::abs (sine->audio.getSample (0, crossing)) < 0.01f);
 }
 
+TEST_CASE ("A sound at a rate too low for the hits' frames has its first sound as its one hit, and no pitch that isn't a note")
+{
+    // A WAV's header takes any number for its rate. Under 150 Hz the hits' frame of 20 ms holds no hop to step by, and the
+    // frames were counted by dividing by it: by zero, which ended the program (the nightly's fuzzer, 2026-12-04).
+    juce::Random random (5);
+    constexpr int length = 4000, silence = 100;
+    const auto noise = makeSound (length, [&random] (int i) { return i < silence ? 0.0f : random.nextFloat() - 0.5f; });
+
+    for (const auto rate : { 1.0, 49.0, 50.0, 99.0, 100.0, 149.0, 150.0, 199.0, 400.0 })
+    {
+        CAPTURE (rate);
+        const auto onsets = devices::detectOnsets (noise->audio, rate);
+        REQUIRE_FALSE (onsets.empty());
+        CHECK (onsets.front().sample == silence);
+
+        if (rate < 150.0)
+            CHECK (onsets.size() == 1);
+
+        for (size_t i = 0; i < onsets.size(); ++i)
+        {
+            CAPTURE (i);
+            CHECK (onsets[i].sample >= (i > 0 ? onsets[i - 1].sample : 0));
+            CHECK (onsets[i].sample < length);
+        }
+
+        const auto pitch = devices::detectPitch (noise->audio, rate);
+        CHECK ((! pitch.has_value() || (*pitch >= 0.0 && *pitch <= 127.0)));
+    }
+}
+
 TEST_CASE ("A note at the root plays the sound as it is, an octave up twice as fast, against its own rate")
 {
     const auto sine = makeSine (220.0, 1.0);

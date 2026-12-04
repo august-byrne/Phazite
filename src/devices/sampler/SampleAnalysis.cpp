@@ -188,7 +188,12 @@ std::optional<double> detectPitch (const juce::AudioBuffer<float>& audio, double
     const auto longestPeriod = (int) std::ceil (sampleRate / lowestPitchHz);
     const auto shortestPeriod = std::max (2, (int) std::floor (sampleRate / highestPitchHz));
     const auto window = juce::nextPowerOfTwo ((int) (sampleRate * 0.04)); // about 43 ms at 48 kHz
-    const auto span = window + longestPeriod + 2;                         // what a frame reads
+
+    // At a rate under 50 Hz, which no sound has but a file's header can say, a window holds no hop to step by: no pitch.
+    if (window < 2)
+        return {};
+
+    const auto span = window + longestPeriod + 2; // what a frame reads
     const juce::dsp::FFT fft (getOrder (span));
     const auto size = fft.getSize();
     const auto hop = window / 2;
@@ -331,6 +336,12 @@ std::vector<Onset> detectOnsets (const juce::AudioBuffer<float>& audio, double s
     // one apart, centred on their hops.
     const auto size = juce::nextPowerOfTwo ((int) (sampleRate * 0.02));
     const auto hop = size / 4;
+
+    // At a rate under 150 Hz, which no sound has but a file's header can say, a frame holds no hop to step by: its first
+    // sound alone.
+    if (hop < 1)
+        return onsets;
+
     const juce::dsp::FFT fft (getOrder (size));
     std::vector<float> hann ((size_t) size), data ((size_t) size * 2), previous ((size_t) size / 2 + 1, 0.0f);
 
