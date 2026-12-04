@@ -8,6 +8,8 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <utility>
+
 namespace phazite::ui
 {
 std::vector<NoteData> PianoRoll::getPreview() const

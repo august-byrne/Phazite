@@ -7,7 +7,7 @@
 // clip plays it: its gain, with Normalize beside it, which sets the gain from the clip's loudest peak, its pitch and fine
 // tuning, Reverse, and Follow Tempo with the tempo the audio was played at; what doesn't fit there is in the row's More
 // menu, a field as an item that opens one to type in (until 2026-12-04 they were a column down the left, a quarter of the
-// audio's width in the default window). Its file's name, rate and length are written at the audio's foot. On the audio, the
+// audio's width in the default window). The clip's name and its file's name, rate and length are written at the audio's foot. On the audio, the
 // clip's edges, brackets with a grip,
 // trim it, the round handles at its top corners fade it, and a drag on the clip's part moves it along the audio, the clip
 // staying where it is in the song (as the Slip tool does in the playlist); a double-click on a fade's handle takes the fade
@@ -105,7 +105,7 @@ private:
     void typeValueOf (NumberField&);
     void setReversed (bool);
     void setFollowsTempo (bool);
-    juce::Label fileLabel; // the clip's file: its name, rate, channels and length, at the audio's foot
+    juce::Label fileLabel; // the clip's name and its file's: name, rate, channels and length, at the audio's foot
     void placeFileLabel();
     std::unique_ptr<Waveform> waveform;
     // While Phazite renders the clip's audio, or finds its hits, a look about four times a second (every eighth tick of the

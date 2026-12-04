@@ -154,7 +154,10 @@ public:
     bool offers (View) const; // and with a tab now
     bool isEmpty() const noexcept { return heldViews.empty(); }
 
-    void showTab (View); // one it offers; one it holds without a tab now shows once its tab is back
+    // Shows a view's tab, if it offers it; one it holds without a tab now shows once its tab is back. A tab shown takes the
+    // keys, as one clicked does (JUCE gives them to a tab's content); with keepKeys, what has the keys keeps them: for a
+    // tab that a click elsewhere shows (ShellLayout::followClick()), as for the tabs that come and go with the selection.
+    void showTab (View, bool keepKeys = false);
     std::optional<View> getShownTab() const;
 
     // What each tab shows, with its key in the keymap in use (AppShell::refreshShortcutTexts()), and the clip editor's
@@ -213,9 +216,16 @@ private:
     class TabButton; // which drags its view to another area
 
     // A tab's content: the view, while the tab shows (so that clearing the tabs never hides a view another area shows).
+    // JUCE gives a tab's content the keys as it shows (TabbedComponent::changeCallback(): toFront (true)), which is right
+    // for a tab clicked or shown by its key, and wrong for one shown because the selection changed or something was clicked
+    // elsewhere: the arrow keys that selected a folder would go on in the Devices view, and a clip just clicked would lose
+    // Delete to the piano roll. While its area says so (keysStay), the content hands that grab to whatever has the keys,
+    // which changes nothing. JUCE workaround W69 (docs/juce-workarounds.md)
     struct Holder : public juce::Component
     {
         void resized() override;
+        std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override;
+        const bool* keysStay = nullptr; // its area's
     };
 
     const ViewPlace place;
@@ -225,6 +235,7 @@ private:
     std::vector<View> shownTabs;                            // those of heldViews that apply, in the tabs' order
     std::optional<View> chosen;                             // the view chosen last here, by its tab or by showTab()
     bool settingTabs = false;                               // while updateTabs() makes the tabs: a tab shown then isn't chosen
+    bool keysStay = false;                                  // while a tab shows that nobody asked for by its tab or its key (Holder)
     void updateTabs();
     std::array<Holder, 4> holders;
     const CommandBridge* shortcuts = nullptr;

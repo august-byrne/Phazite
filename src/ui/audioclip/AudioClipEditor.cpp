@@ -7,7 +7,9 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/timeline/TimelineGesture.h"
 
+#include <algorithm>
 #include <cmath>
+#include <functional>
 #include <utility>
 
 namespace phazite::ui
@@ -1151,13 +1153,14 @@ void AudioClipEditor::updateControls()
     tempoField.setEnabled (shown && info->followsTempo);
     normalizeButton.setEnabled (shown && info->state != AudioState::missing); // which it reads the peak of
 
-    // What it plays: its file's name, rate, channels and length.
+    // Which clip, and what it plays: its file's name, rate, channels and length. (Where it is in the song, the ruler says.)
     const auto hasFile = shown && info->state != AudioState::missing;
-    fileLabel.setText (hasFile ? info->fileName + ", " + formatSampleRate (info->sampleRate) + " " + describeChannels (info->channels)
-                                     + ", " + formatDuration (info->seconds)
-                               : juce::String(),
+    fileLabel.setText (! shown     ? juce::String()
+                       : ! hasFile ? info->clip.name
+                                   : info->clip.name + ": " + info->fileName + ", " + formatSampleRate (info->sampleRate) + " "
+                                         + describeChannels (info->channels) + ", " + formatDuration (info->seconds),
                        juce::dontSendNotification);
-    fileLabel.setVisible (hasFile);
+    fileLabel.setVisible (shown);
     placeFileLabel();
 
     if (! shown)

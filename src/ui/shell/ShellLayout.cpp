@@ -275,9 +275,10 @@ void ShellLayout::followClick (View toShow, View clickedIn)
     if (&area == &getAreaOf (clickedIn) || ! area.offers (toShow))
         return;
 
-    // In the lower panel's own window, or a panel that shows.
+    // In the lower panel's own window, or a panel that shows. The keys stay in the view clicked in: Delete after a click on
+    // a clip deletes the clip.
     if ((area.getArea() == Panel::editor && editorWindow != nullptr) || takesRoom (area.getArea()))
-        area.showTab (toShow);
+        area.showTab (toShow, true);
 }
 
 void ShellLayout::showView (View tab)

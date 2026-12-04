@@ -22,7 +22,10 @@ void RowMenuButton::setText (const juce::String& newText, const juce::String& qu
 
     text = newText;
     quieterWord = quieter;
-    setButtonText (spoken.isNotEmpty() ? spoken : text); // what screen readers say
+    // In words: what the More menu calls it where it doesn't fit the row (its button text), and what a screen reader says
+    // after its title (its description: JUCE reads a button's title where it has one, never its text).
+    setButtonText (spoken.isNotEmpty() ? spoken : text);
+    setDescription (getButtonText());
     repaint();
 }
 

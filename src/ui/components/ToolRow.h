@@ -27,8 +27,9 @@ class RowMenuButton : public juce::Button
 public:
     explicit RowMenuButton (const juce::String& title);
 
-    // What it says: its text, a quieter word after it (none for an empty one), and what a screen reader says of both (the text,
-    // if not given); and whether the text names something chosen, or is muted.
+    // What it says: its text, a quieter word after it (none for an empty one), and both in words (the text, if not given),
+    // which a screen reader says after its title and getButtonText() gives; and whether the text names something chosen, or
+    // is muted.
     void setText (const juce::String& text, const juce::String& quieter = {}, const juce::String& spoken = {});
     void setChosen (bool);
     int getIdealWidth() const;

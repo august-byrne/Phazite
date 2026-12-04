@@ -32,6 +32,8 @@
 #include "ui/versions/BranchPicker.h"
 #include "ui/versions/VersionsView.h"
 
+#include <functional>
+
 namespace phazite::ui
 {
 class AppShell : public juce::Component,

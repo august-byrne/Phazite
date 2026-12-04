@@ -49,7 +49,7 @@ In a narrow window, what doesn't fit is in the More menu (…) at the row's end.
 | Fine ("0 ct") | Up to 50 cents up or down |
 | Reverse (two arrowheads pointing back) | Plays the same part of the audio backwards. The waveform is drawn backwards too |
 
-The file's name, sample rate and length are written at the foot of the audio.
+The clip's name and its file's name, sample rate and length are written at the foot of the audio.
 
 **Reverse** and **Normalize** are commands too, for every selected audio clip, in a clip's right-click menu in the
 playlist.

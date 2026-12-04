@@ -401,6 +401,20 @@ TEST_CASE ("A view area's tabs look like tabs and its tools like tools: a hairli
     CHECK (upper.getToolsDivider().isEmpty());
 }
 
+namespace
+{
+// The view the keys are in: the focused component, or the view it is in, by its title.
+juce::String findFocusedView()
+{
+    for (auto* c = juce::Component::getCurrentlyFocusedComponent(); c != nullptr; c = c->getParentComponent())
+        for (const auto* title : { "Playlist", "Mixer", "Piano roll", "Audio clip editor", "Devices" })
+            if (c->getTitle() == juce::String (title))
+                return juce::String (title);
+
+    return {};
+}
+} // namespace
+
 TEST_CASE ("The clip editor's tab shows only while the selection could have clips, and comes back as the tab that showed before it went")
 {
     // The owner, 2026-12-04: the lower panel's tabs "could show up when you click on something that uses them, vs not show
@@ -423,22 +437,32 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     REQUIRE (lower.getTabNames() == both);
     REQUIRE (lower.getShownTab() == View::clipEditor);
 
-    // A return selected: it holds no clips, so its devices' tab alone, which shows. The clip editor's key does nothing.
+    // The keys in the playlist, as while the arrow keys go through its tracks.
+    REQUIRE (screen.registry.invoke ("view.playlist"));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (findFocusedView() == "Playlist");
+
+    // A return selected: it holds no clips, so its devices' tab alone, which shows. The clip editor's key does nothing. The
+    // keys stay in the playlist: JUCE gives a tab that shows the keys, which a tab nobody asked for hands back (JUCE
+    // workaround W69), or the next arrow key would go to the Devices view.
     selection.selectOnly (returnTrack);
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames() == juce::StringArray { "Devices" });
     CHECK (lower.getShownTab() == View::devices);
     CHECK_FALSE (screen.registry.invoke ("view.pianoRoll"));
     CHECK (lower.isShowing());
+    CHECK (findFocusedView() == "Playlist");
 
-    // A track again: the tab is back and shows, as it did before it went.
+    // A track again: the tab is back and shows, as it did before it went, and the keys are still the playlist's.
     selection.selectOnly (track);
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames() == both);
     CHECK (lower.getShownTab() == View::clipEditor);
+    CHECK (findFocusedView() == "Playlist");
 
-    // The devices chosen by their tab stay as the clip editor's tab goes and comes back.
+    // The devices chosen by their tab, which gives them the keys, stay as the clip editor's tab goes and comes back.
     lower.setCurrentTabIndex (1); // as a click on the tab
+    CHECK (findFocusedView() == "Devices");
     selection.selectOnly (returnTrack);
     phazite::test::dispatchPendingMessages();
     selection.selectOnly (track);
@@ -538,15 +562,39 @@ TEST_CASE ("A plain click on a track's header shows its devices and one on a cli
     lower.showTab (View::clipEditor);
     REQUIRE (lower.getShownTab() == View::clipEditor);
 
-    // The header: the track is selected, and its devices show.
+    // The header: the track is selected, and its devices show. The keys are the playlist's, where the click was.
     clickHeader();
     CHECK (selection.getTracks() == std::vector { track });
     CHECK (lower.getShownTab() == View::devices);
+    CHECK (findFocusedView() == "Playlist");
 
-    // The clip: selected, and its editor shows.
+    // The clip: selected, and its editor shows; the keys stay in the playlist, so that Delete deletes the clip.
     clickClip();
     CHECK (selection.getClips() == std::vector { clip });
     CHECK (lower.getShownTab() == View::clipEditor);
+    CHECK (findFocusedView() == "Playlist");
+
+    // A press on the clip that becomes a drag moves the clip and shows nothing else.
+    {
+        lower.showTab (View::devices);
+        auto* lanes = phazite::test::findComponentWithTitle (screen.shell, "Tracks");
+        REQUIRE (lanes != nullptr);
+        juce::Rectangle<int> bounds;
+
+        for (auto* each : phazite::test::findAll<phazite::ui::ClipComponent> (screen.shell))
+            if (each->getClip() == clip)
+                bounds = lanes->getLocalArea (each, each->getLocalBounds());
+
+        REQUIRE_FALSE (bounds.isEmpty());
+        phazite::test::Mouse mouse (*lanes);
+        mouse.pause();
+        mouse.press ({ bounds.getCentreX(), bounds.getBottom() - 4 });
+        mouse.dragTo ({ bounds.getCentreX() + 40, bounds.getBottom() - 4 });
+        mouse.release();
+        phazite::test::dispatchPendingMessages();
+        CHECK (lower.getShownTab() == View::devices);
+        lower.showTab (View::clipEditor);
+    }
 
     // Ctrl+click on the header adds the track to the selection, and shows nothing else.
     clickHeader (juce::ModifierKeys::commandModifier);

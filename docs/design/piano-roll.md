@@ -274,7 +274,7 @@ the four ends of that range.
 **How the clip plays its audio,** in the area's tab row after Snap and the grid, as fields to drag, scroll or type in,
 each named by its unit ("-3.0 dB", "+2 st", "+10 ct", "120 BPM") and its tooltip, each change one undo step. One
 that doesn't fit the row is an item of its More menu that says its value and opens a field to type another in. The
-file's name, rate and length are written at the audio's foot.
+clip's name and its file's name, rate and length are written at the audio's foot.
 
 - **Gain,** from -60 to +24 dB, with **Normalize** beside it, which sets the gain so that the loudest peak of the part
   of the file the clip plays is at -1 dB. Normalize is one undo step and writes no file. It reads the part as

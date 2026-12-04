@@ -198,7 +198,10 @@ no tab: it is edited in lanes under its tracks in the playlist
 - **A plain click shows what was clicked in detail,** as Ableton Live does: on a track's header, its devices; on a
   clip, its editor. Only where that view's panel shows already: a single click opens no panel (a double-click on a
   clip still does), and never puts the view clicked in out of sight (the devices moved beside the playlist's tab).
-  Ctrl- and Shift-clicks, which add to the selection, and the arrow keys' selections leave the tab that shows.
+  Ctrl- and Shift-clicks, which add to the selection, and the arrow keys' selections leave the tab that shows. A press
+  that becomes a drag shows nothing.
+- **A tab that shows by itself leaves the keys where they are:** after a click on a clip, Delete deletes the clip, and
+  the arrow keys go on through the tracks as the tabs come and go. A tab clicked, or shown by its key, takes the keys.
 
 ### Views move between the areas
 

@@ -57,6 +57,37 @@ namespace
         return row == Panel::song ? Panel::editor : Panel::song;
     }
 
+    // Hands a grab of the keys to whatever has them, which changes nothing (ViewArea::Holder). JUCE workaround W69
+    // (docs/juce-workarounds.md)
+    struct KeysStayTraverser : public juce::KeyboardFocusTraverser
+    {
+        juce::Component* getDefaultComponent (juce::Component*) override { return juce::Component::getCurrentlyFocusedComponent(); }
+    };
+
+    // While a tab shows that nobody asked for: the keys stay where they are. Where nothing had them, JUCE's grab goes on up
+    // the area's parents and finds something: that lets go of them again.
+    struct KeysKept
+    {
+        KeysKept (bool& flag, juce::Component& in, bool keep)
+            : setter (flag, keep || flag),
+              area (in),
+              hadKeys (juce::Component::getCurrentlyFocusedComponent() != nullptr),
+              keeping (keep || flag)
+        {
+        }
+
+        ~KeysKept()
+        {
+            if (auto* now = juce::Component::getCurrentlyFocusedComponent(); keeping && ! hadKeys && now != nullptr)
+                if (area.getTopLevelComponent()->isParentOf (now))
+                    now->giveAwayKeyboardFocus();
+        }
+
+        const juce::ScopedValueSetter<bool> setter;
+        juce::Component& area;
+        const bool hadKeys, keeping;
+    };
+
     // A view by the name the settings and drags give it.
     std::optional<View> findView (const juce::String& name)
     {
@@ -336,6 +367,16 @@ public:
         juce::TabBarButton::mouseUp (e);
     }
 
+    // A click on the tab that shows already changes no tab, and is still the user's choice of it: the tab that the
+    // selection brings back doesn't take its place.
+    void clicked (const juce::ModifierKeys& mods) override
+    {
+        if (const auto index = getIndex(); juce::isPositiveAndBelow (index, (int) viewArea.shownTabs.size()))
+            viewArea.chosen = viewArea.shownTabs[(size_t) index];
+
+        juce::TabBarButton::clicked (mods);
+    }
+
     // A tab as VS Code's editor tabs, which the tools beside them don't look like (LookAndFeel::drawViewTab()).
     void paintButton (juce::Graphics& g, bool isMouseOver, bool isMouseDown) override
     {
@@ -356,6 +397,14 @@ void ViewArea::Holder::resized()
         view->setBounds (getLocalBounds());
 }
 
+std::unique_ptr<juce::ComponentTraverser> ViewArea::Holder::createKeyboardFocusTraverser()
+{
+    if (keysStay != nullptr && *keysStay)
+        return std::make_unique<KeysStayTraverser>();
+
+    return juce::Component::createKeyboardFocusTraverser();
+}
+
 ViewArea::ViewArea (ViewPlace which, const Views& shown)
     : juce::TabbedComponent (juce::TabbedButtonBar::TabsAtTop),
       place (which),
@@ -366,7 +415,10 @@ ViewArea::ViewArea (ViewPlace which, const Views& shown)
     setOutline (0);
 
     for (auto& holder : holders)
+    {
         holder.setTitle ("View");
+        holder.keysStay = &keysStay;
+    }
 }
 
 ViewArea::~ViewArea() = default;
@@ -423,7 +475,9 @@ void ViewArea::updateTabs()
     if (! chosen.has_value())
         chosen = before;
 
+    // The tabs follow the selection here, or the views' places: no key or click asked for the tab that shows.
     const juce::ScopedValueSetter<bool> setting (settingTabs, true);
+    const KeysKept keys (keysStay, *this, true);
     clearTabs();
     shownTabs = std::move (applying);
 
@@ -456,10 +510,12 @@ bool ViewArea::offers (View view) const
     return std::find (shownTabs.begin(), shownTabs.end(), view) != shownTabs.end();
 }
 
-void ViewArea::showTab (View tab)
+void ViewArea::showTab (View tab, bool keepKeys)
 {
     if (holds (tab))
         chosen = tab; // which shows once its tab is back, where it has none now
+
+    const KeysKept keys (keysStay, *this, keepKeys);
 
     if (const auto at = std::find (shownTabs.begin(), shownTabs.end(), tab); at != shownTabs.end())
         setCurrentTabIndex ((int) std::distance (shownTabs.begin(), at));
