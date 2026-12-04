@@ -6,6 +6,7 @@
 #include <array>
 #include <cstring>
 #include <limits>
+#include <string_view>
 
 namespace phazite::test::fuzz
 {
@@ -45,6 +46,16 @@ namespace
         return juce::SystemStats::getEnvironmentVariable (name, {});
     }
 
+    // A text's bytes as it holds them, up to their end. A text made of a damaged file's bytes needn't be UTF-8, and the
+    // count JUCE works out from a text's characters (getNumBytesAsUTF8()) is then more than the text holds: three for each
+    // byte, or start of a character cut short, that is no character, as the one it reads there (U+FFFD) would take. A
+    // reader given that count reads past the text (the nightly's fuzzer under AddressSanitizer, 2026-12-04, in the
+    // function below).
+    std::string_view getBytes (const juce::String& text)
+    {
+        return std::string_view (text.toRawUTF8());
+    }
+
     // Whether a text holds a hexadecimal character reference ("&#x41;") that doesn't end in its ';' within eight digits.
     // JUCE's reader of XML steps over the character that ends such a reference wrongly without looking at it
     // (XmlDocument::readEntity()), and where that is the text's end it reads on past the text: the sanitizer stops the run
@@ -53,8 +64,8 @@ namespace
     // workaround T11 (docs/juce-workarounds.md).
     bool holdsUnendedHexReference (const juce::String& text)
     {
-        const auto* bytes = text.toRawUTF8();
-        const auto size = text.getNumBytesAsUTF8();
+        const auto bytes = getBytes (text);
+        const auto size = bytes.size();
 
         for (size_t i = 0; i + 2 < size; ++i)
         {
@@ -83,7 +94,8 @@ std::unique_ptr<juce::XmlElement> parseXmlWithJuce (const juce::String& text)
 
 juce::MemoryBlock toBlock (const juce::String& text)
 {
-    return juce::MemoryBlock (text.toRawUTF8(), text.getNumBytesAsUTF8());
+    const auto bytes = getBytes (text);
+    return juce::MemoryBlock (bytes.data(), bytes.size());
 }
 
 juce::String Mutator::makeExtremeNumber()

@@ -84,7 +84,7 @@ Totals runRounds (const juce::String& name, int ownRounds, const Round&);
 // The first problems of a list, as one line; none for none.
 std::string joinProblems (const std::vector<std::string>&);
 
-juce::MemoryBlock toBlock (const juce::String&);
+juce::MemoryBlock toBlock (const juce::String&); // the bytes the text holds, UTF-8 or not
 
 // A text read by JUCE's reader of XML, as the tests use it on texts the fuzzer made: none for a text that reader can't be
 // handed (Fuzzer.cpp: one that holds a hexadecimal character reference without its end, past which it reads).

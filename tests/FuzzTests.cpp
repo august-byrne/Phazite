@@ -56,6 +56,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
@@ -384,6 +385,21 @@ TEST_CASE ("Fuzz: Phazite's reader of XML reads within its bytes or refuses")
     check ("<PHAZITE/><PHAZITE/>", "a root followed by another");
 
     fuzz::run ("Phazite's reader of XML", seeds, fuzz::Shape::xml, 300, checkXmlRead);
+}
+
+TEST_CASE ("The fuzzer takes a text that isn't UTF-8 by the bytes it holds, not past them")
+{
+    // What the nightly's fuzzer found in itself under AddressSanitizer (2026-12-04): a text made of a damaged file's bytes
+    // holds them as they are, and JUCE counts three bytes for each of them, or start of a character cut short, that is no
+    // character (getNumBytesAsUTF8()), so the harness, which took that count, read past the text's end.
+    const std::string_view broken ("<a b=\"&#x41;\xff\xe2\x82\"/>"); // a byte that is none, and the first two of three
+    const juce::String text (juce::CharPointer_UTF8 (broken.data()), juce::CharPointer_UTF8 (broken.data() + broken.size()));
+    REQUIRE (text.getNumBytesAsUTF8() > broken.size()); // JUCE's count, which is why
+
+    const auto block = fuzz::toBlock (text);
+    REQUIRE (block.getSize() == broken.size());
+    CHECK (std::memcmp (block.getData(), broken.data(), broken.size()) == 0);
+    fuzz::parseXmlWithJuce (text); // read within its bytes, which a sanitizer sees
 }
 
 TEST_CASE ("A number in a project file whose text ends in half a character is read by the bytes it holds, not past them")

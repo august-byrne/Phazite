@@ -30,7 +30,7 @@ the song's values reached `main` (2026-11-29), and waits to be seen again, when 
 seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
 find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 265 by the review of the fix of the bug that was 261
 (a close that took a plug-in's older answer for its own). 266 was found by the nightly's fuzzer once it ran to its end
-(2026-12-03), and 267 was seen once in CI's `linux-clang` run on the sweep's last commit. 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
+(2026-12-03), and 267 was seen once in CI's `linux-clang` run on the sweep's last commit. 268 was found by the nightly's fuzzer in its own harness (2026-12-04), and its places in `src/` by reading. 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -187,6 +187,24 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   that refuses a text holding a reference without its end before JUCE sees it (as the tests' `parseXmlWithJuce()`
   does, `tests/Fuzzer.cpp`), with that text as a seed of each reader's fuzz case; and report it to JUCE. The rows of
   the backlog on what still holds JUCE's XML take these readers off it for good.
+
+- **268. A text that isn't UTF-8, written or compared by the count of bytes its characters need, can be read past its
+  end** (2026-12-04, found by the nightly's fuzzer in its own harness, under AddressSanitizer; the harness fixed). A
+  `juce::String` made of a file's bytes with their count (`String::fromUTF8 (bytes, size)`, `MemoryBlock::toString()`)
+  holds them as they are, and `getNumBytesAsUTF8()` counts what its characters would need: three for each byte, or
+  start of a character cut short, that is no character (JUCE 9 reads U+FFFD there), so often more than the text
+  holds, and `text.toRawUTF8()` with that count reads past the text. The places in `src/` that read by that count:
+  `Held::equalsText()` for a tree's text (`src/model/base/Held.cpp`; past the text only where the count comes out
+  the compared word's length), the tag and the attributes of the elements a DAWproject is written from
+  (`DawProject.cpp`: `WrittenView`, made of the song), a DAWproject's entries' paths as it is written (`writePath()`),
+  and the library's kept index as it is written (`src/services/Library.cpp`: `writeText`). Not found, whether a text
+  that isn't UTF-8 reaches any of them in the app: the loader's numbers go by the bytes held (since 2026-11-18,
+  `SongText.cpp`), an imported DAWproject's XML is refused unless it is UTF-8 (`isValidString()`), the names a folder's
+  walk gives are made UTF-8 by JUCE (a byte that is none becomes U+FFFD), and a preset's and the run marker's texts
+  are Phazite's own; what is left is a tree's or the song's text that came from a file as bytes, and the library's
+  roots, which come from the settings. A user would meet it, at worst, as a few bytes of other memory written into a
+  file, or a crash. To fix: one function for a text's bytes as it holds them (`std::string_view (text.toRawUTF8())`,
+  as the tests' `getBytes()` in `tests/Fuzzer.cpp`) in `src/model/base/`, used at each of those places.
 
 ## Versions
 
