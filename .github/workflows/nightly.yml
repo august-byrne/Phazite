@@ -119,7 +119,7 @@ jobs:
         env:
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/tools/lsan-suppressions.txt
           ASAN_OPTIONS: allow_user_segv_handler=0
-          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1:suppressions=${{ github.workspace }}/tools/ubsan-suppressions.txt
           TSAN_OPTIONS: suppressions=${{ github.workspace }}/tools/tsan-suppressions.txt:allow_user_segv_handler=0
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
@@ -195,7 +195,7 @@ jobs:
       # At 30 times the step takes between two and a half and three hours of the job's five (the tests' files at their own
       # rounds take about six minutes under AddressSanitizer, and the costliest case a quarter more a round at 600 rounds
       # than at 20).
-      # Under AddressSanitizer only: what they find is memory errors and crashes.
+      # Under the linux-asan build only: what they find is memory errors, undefined behaviour and crashes.
       # Its lines come as they are written (on a terminal of its own, script's: a pipe would keep them until the program
       # ends, and a run cancelled at the job's limit would say nothing), each case with its time, and a case at work for
       # ten minutes says where it is, so that a run that doesn't end within the limit shows which cases the rounds are
@@ -208,7 +208,7 @@ jobs:
           PHAZITE_TEST_STALL_SECONDS: "600"
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/tools/lsan-suppressions.txt
           ASAN_OPTIONS: allow_user_segv_handler=0
-          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1:suppressions=${{ github.workspace }}/tools/ubsan-suppressions.txt
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
           script -qefc 'build/linux-asan/phazite_tests_artefacts/Debug/phazite_tests --source-file="*FuzzTests*,*RandomSongTests*,*VersionsMergeTests*" --duration=true' /dev/null 2>&1 | tee "$RUNNER_TEMP/fuzz.log"

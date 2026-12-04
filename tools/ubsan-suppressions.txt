@@ -1,0 +1,17 @@
+# UndefinedBehaviorSanitizer suppressions for the linux-asan build. Each entry is undefined behaviour in code Phazite
+# can't change (external/ is read-only), with why it happens and why it harms nothing, and its entry in
+# docs/juce-workarounds.md. Never add Phazite's own code here: fix it.
+#
+# The linux-asan test preset and the nightly workflow pass this file to the tests (UBSAN_OPTIONS). A line is a kind
+# of report, then a function's name as the report's stack gives it (^ and $ are its start and end).
+
+# The FLAC decoder JUCE brings (libFLAC, juce_audio_formats/codecs/flac/libFLAC) restores a damaged file's samples
+# with sums that overflow a signed integer. libFLAC says of these five functions, where it turns the report off for
+# its own fuzzer (fixed.c, lpc_flac.c, stream_decoder.c), that with bogus predictors and residuals the overflows are
+# unavoidable and, the values being samples alone, no risk. The nightly's fuzzer of audio files meets them.
+# JUCE workaround T12 (docs/juce-workarounds.md).
+signed-integer-overflow:^FLAC__fixed_restore_signal$
+signed-integer-overflow:^FLAC__fixed_restore_signal_wide_33bit$
+signed-integer-overflow:^FLAC__lpc_restore_signal$
+signed-integer-overflow:^FLAC__lpc_restore_signal_wide_33bit$
+signed-integer-overflow:^undo_channel_coding$
