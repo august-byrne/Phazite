@@ -390,8 +390,13 @@ is, or the version selected in the history, into the project's `Renders` folder 
   removed.
 - A new project made from a file gets no plug-ins or sends from it. It takes notes, faders, mutes, audio clips (an
   audio file once, however many clips play it; Bitwig Studio's clips stretched by their warps follow the tempo at the
-  tempo the warps give them), the tempo, the time signature and the markers. What it couldn't bring in is told by
-  track when it opens: devices and plug-ins by name, sends, automation, groups, and audio it couldn't take.
+  tempo the warps give them), the tempo and the time signature with their changes, and the markers. A time-signature
+  change goes to the nearest start of a bar, as Phazite's own changes will stand (roadmap step S7.8), and at most 1,000
+  are taken, so that what steps through the bars (the grid, the ruler, the metronome) stays as cheap as for a song made
+  here. What it couldn't bring in is told by track when it opens: devices and plug-ins by name, sends, automation,
+  groups, and audio it couldn't take; and, for the song, a time signature Phazite can't hold (it takes 1 to 32 beats of
+  a half, quarter, eighth or sixteenth note) by name, changes moved more than rounding moves them, and changes past the
+  1,000.
 - A `.dawproject` file offers Phazite in its Open With menu, without taking the file type from another DAW.
 
 ## Decisions

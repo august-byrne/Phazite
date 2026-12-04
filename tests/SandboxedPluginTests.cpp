@@ -58,6 +58,7 @@
 #include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
+#include "model/versions/internal/VersionHistory.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 #include "ui/components/ParameterText.h"
@@ -5815,4 +5816,138 @@ TEST_CASE ("A meter a plug-in tells as a parameter as it plays changes nothing o
     CHECK (instance.countStateChanges() == stateChanges);
     CHECK_FALSE (song.getProject().hasUnsavedChanges());
     CHECK (getSong (song).getChangesOutsideHistory() == 0);
+}
+
+namespace
+{
+// What a song holds of the slow stand-in: the Level its state gives, its Level's value set by hand, and its program.
+struct HeldOfPlugin
+{
+    float level = 0.0f;
+    std::optional<float> levelSetByHand;
+    std::optional<int> program;
+};
+
+HeldOfPlugin readHeld (const phazite::Song& song, phazite::DeviceID device)
+{
+    return { getStoredLevel (song, device), phazite::findPluginValue (song, device, "60"), phazite::getPluginProgram (song, device) };
+}
+
+// The same of a version, as the versions read its song (VersionHistory.h: readCommitState()).
+HeldOfPlugin readHeldInVersion (TestSong& song, const juce::String& versionID, phazite::DeviceID device)
+{
+    REQUIRE (phazite::test::waitForVersionHistory (song.context));
+    auto* history = phazite::getVersionHistory (song.context);
+    REQUIRE (history != nullptr);
+    const auto* version = history->findVersion (versionID);
+    REQUIRE (version != nullptr);
+    auto state = phazite::readCommitState (*history->getStore(), version->song);
+    REQUIRE (state.has_value());
+    const auto made = phazite::makeSong (std::move (*state));
+    REQUIRE (made != nullptr);
+    return readHeld (*made, device);
+}
+} // namespace
+
+TEST_CASE ("A version holds a plug-in's settings as they were as it was saved, the plug-in off, missing, loading or crashed")
+{
+    // What a version holds of a plug-in that wasn't playing as it was saved: the song stores what each instance gave last
+    // (PluginInstances: store()), and keeps what it holds of one that has none; Save Version asks the plug-ins first
+    // (whenStatesIn()). The slow stand-in has no programs: the song holds none, and the version none.
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    phazite::test::TestProgressHost renders;
+    phazite::addVersionCommands (song.commands, song.context, song.save, renders);
+    const auto slow = addSlow (song, song.firstTrack);
+    waitUntilQuiet (getSandboxed (song, slow));
+
+    // Its Level at a half by its control (a value set by hand, which its state then holds too), stored as the project saves.
+    song.setParameter (slow, "60", 0.5f);
+    helperHasTaken (song, slow);
+    song.saveWithPluginStates();
+    REQUIRE (getStoredLevel (getSong (song), slow) == doctest::Approx (0.5f));
+
+    const auto keepVersion = [&song]
+    {
+        REQUIRE (phazite::test::waitForVersionHistory (song.context));
+        const auto before = phazite::getVersions (song.context).size();
+        song.run ("version.save");
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&song, before] { return phazite::getVersions (song.context).size() > before && ! phazite::isSavingVersion (song.context); },
+            longWait));
+        REQUIRE (phazite::test::waitForVersionHistory (song.context));
+        return phazite::getLastVersion (song.context)->id;
+    };
+
+    // Turned in its window to three quarters after the version was saved, and stored as the project saves: the song holds that.
+    const auto turnAfterwards = [&song, slow]
+    {
+        turnInItsWindow (getSandboxed (song, slow), 0.75f);
+        song.saveWithPluginStates();
+        REQUIRE (readHeld (getSong (song), slow).level == doctest::Approx (0.75f));
+    };
+
+    const auto checkHeld = [&song, slow] (const juce::String& version, float level)
+    {
+        const auto held = readHeldInVersion (song, version, slow);
+        CHECK (held.level == doctest::Approx (level));
+        REQUIRE (held.levelSetByHand.has_value());
+        CHECK (*held.levelSetByHand == doctest::Approx (level));
+        CHECK_FALSE (held.program.has_value());
+    };
+
+    SUBCASE ("Switched off: its instance stays, so the version holds a Level turned in its window while it was off")
+    {
+        phazite::setDeviceOn (song.context, slow, false);
+        turnInItsWindow (getSandboxed (song, slow), 0.25f);
+        const auto version = keepVersion();
+        turnAfterwards();
+        checkHeld (version, 0.25f);
+    }
+
+    SUBCASE ("Missing on this computer: the version holds what the song stored")
+    {
+        // Not installed here as the project opens again (scanning no longer finds it); installed again after the version.
+        const auto description = phazite::test::TestPlugins::getDescription (Kind::slow);
+        SandboxedPlugins::getHost().getKnownPlugins().removeType (description);
+        song.reopen();
+        REQUIRE (phazite::getPluginStatus (getSong (song), slow) == Status::missing);
+        const auto version = keepVersion();
+        SandboxedPlugins::getHost().getKnownPlugins().addType (description);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getPluginStatus (getSong (song), slow) == Status::playing; },
+                                                       longWait));
+        turnAfterwards();
+        checkHeld (version, 0.5f);
+    }
+
+    SUBCASE ("Still loading as the version is saved: the version holds what the song stored")
+    {
+        SlowGate gate;
+        song.reopen (false);
+        REQUIRE (phazite::getPluginStatus (getSong (song), slow) == Status::loading);
+        const auto version = keepVersion();
+        CHECK (phazite::getPluginStatus (getSong (song), slow) == Status::loading); // saved while it still loaded
+        gate.open();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getPluginsLoading (getSong (song)).isEmpty(); }, longWait));
+        turnAfterwards();
+        checkHeld (version, 0.5f);
+    }
+
+    SUBCASE ("Crashed, kept off until reloaded: the version holds the state it gave last before its helper went")
+    {
+        // Turned in its window, and asked for its state once quiet, which it gives; then its helper goes, as a crash ends it,
+        // before anything stored that state into the song.
+        auto& instance = getSandboxed (song, slow);
+        turnInItsWindow (instance, 0.25f);
+        waitUntilPluginsSettled (song);
+        REQUIRE (juce::MemoryInputStream (instance.getLastState(), false).readFloat() == doctest::Approx (0.25f));
+        REQUIRE (getStoredLevel (getSong (song), slow) == doctest::Approx (0.5f));
+        instance.getRemote().getHelper().kill();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.hasCrashed(); }));
+        REQUIRE (phazite::getPluginStatus (getSong (song), slow) == Status::crashed);
+        const auto version = keepVersion();
+        CHECK_FALSE (reloadAndWait (song, slow).has_value());
+        turnAfterwards();
+        checkHeld (version, 0.25f);
+    }
 }

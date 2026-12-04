@@ -683,6 +683,7 @@ TEST_CASE ("A DAWproject opens as a new song: its tracks with their notes, audio
     REQUIRE (phazite::getSections (imported).size() == 1);
     CHECK (phazite::getSections (imported).front().name == "Intro");
     CHECK (said.contains ("Bass: its sends"));
+    CHECK_FALSE (said.joinIntoString ("\n").containsIgnoreCase ("time signature")); // one, which it took
 }
 
 TEST_CASE ("A DAWproject's clips open as the file holds them: a MIDI clip that starts into its notes, an audio clip's part and fades")
@@ -1163,6 +1164,207 @@ TEST_CASE ("A DAWproject carries the tempo's changes both ways: steps held, ramp
     CHECK (changes[1].beat.inBeats() == doctest::Approx (4.0)); // two seconds at 120
     CHECK (changes[2].beat.inBeats() == doctest::Approx (7.0)); // two seconds ramping from 60 to 120, at 90 on average
     CHECK (changes[1].curve == doctest::Approx (phazite::tempoRamp));
+}
+
+namespace
+{
+// A time-signature point of a DAWproject, as the file's text has it.
+juce::String signaturePoint (double time, const char* numerator, const char* denominator)
+{
+    return "<TimeSignaturePoint time=\"" + juce::String (time, 7) + "\" numerator=\"" + numerator + "\" denominator=\"" + denominator
+           + "\"/>";
+}
+
+struct TakenSignatures
+{
+    std::vector<phazite::TimeSignatureChange> changes;
+    juce::StringArray said; // what the import said of the time signatures
+};
+
+// A DAWproject's project.xml with these time-signature points (their text, in beats or in seconds) in place of its own, taken
+// into a new song, which is checked whole (checkSong(): saved and opened again too): the time signatures it then holds, and
+// what the import said of them. The points go in as text: a hundred thousand of them added as elements one by one would take
+// as long as a list walked for each.
+TakenSignatures takeSignatures (const juce::XmlElement& project, const juce::String& points, bool inSeconds = false)
+{
+    auto edited = std::make_unique<juce::XmlElement> (project);
+    auto* arrangement = edited->getChildByName ("Arrangement");
+    REQUIRE (arrangement != nullptr);
+    arrangement->deleteAllChildElementsWithTagName ("TimeSignatureAutomation");
+    auto* automation = arrangement->createNewChildElement ("TimeSignatureAutomation");
+
+    if (inSeconds)
+        automation->setAttribute ("timeUnit", "seconds");
+
+    automation->createNewChildElement ("Placeholder");
+    const auto text = edited->toString();
+    REQUIRE (text.contains ("<Placeholder/>"));
+    phazite::DawProjectFile file;
+    file.project = readProjectXml (text.replace ("<Placeholder/>", points));
+    REQUIRE (file.project != nullptr);
+
+    TestSong into;
+    auto& song = *phazite::findSong (into.context);
+    TakenSignatures taken;
+
+    for (const auto& line : phazite::takeDawProject (song, file))
+        if (line.containsIgnoreCase ("time signature") || line.containsIgnoreCase ("time-signature"))
+            taken.said.add (line);
+
+    taken.changes = phazite::getTimeSignatureChanges (song);
+    checkSong (song);
+    return taken;
+}
+} // namespace
+
+TEST_CASE ("A DAWproject carries the time signature's changes both ways, and one Phazite can't hold is said to be left out")
+{
+    // 3/4 from the start (the song's), 7/8 from beat 12 (four bars on), 4/4 from beat 15.5 (one bar of 7/8 on).
+    Song song;
+    TemporaryFolder folder;
+    auto& written = *phazite::findSong (song.s.context);
+    phazite::setTimeSignatureChanges (written, { { at (0.0), { 3, 4 } }, { at (12.0), { 7, 8 } }, { at (15.5), { 4, 4 } } });
+    REQUIRE (phazite::getTimeSignatureChanges (written).size() == 3);
+
+    auto content = song.describe();
+    const auto* automation = find (*content.project, "TimeSignatureAutomation", "id", "timeSignatureAutomation");
+    REQUIRE (automation != nullptr);
+    CHECK (automation->getNumChildElements() == 1 + 3); // its target and its points
+
+    // Read back into a new song: the same time signatures, from the same beats, and nothing said of them.
+    const auto file = folder.folder.getChildFile ("Signatures.dawproject");
+    content.bounces.clear();
+    REQUIRE (phazite::writeDawProject (content, {}, file).wasOk());
+    TestSong into;
+    const auto said = phazite::takeDawProject (*phazite::findSong (into.context), phazite::readDawProject (file));
+    const auto read = phazite::getTimeSignatureChanges (*phazite::findSong (into.context));
+    const auto wrote = phazite::getTimeSignatureChanges (written);
+    REQUIRE (read.size() == wrote.size());
+
+    for (size_t i = 0; i < read.size(); ++i)
+    {
+        CAPTURE (i);
+        CHECK (read[i].beat == wrote[i].beat);
+        CHECK (read[i].signature == wrote[i].signature);
+    }
+
+    CHECK_FALSE (said.joinIntoString ("\n").containsIgnoreCase ("time signature"));
+    checkSong (*phazite::findSong (into.context));
+
+    // As another program may write them: in seconds (at the transport's 128 BPM, 1.40625 seconds are 3 beats, the start of
+    // 3/4's second bar), out of order, two at one time (the later in the file kept), and three Phazite can't hold (33 beats in
+    // a bar; a 32nd note's beat; a numerator that isn't a whole number), each said once, as the file writes it.
+    const auto told =
+        takeSignatures (*content.project,
+                        signaturePoint (4.21875, "2", "4") + signaturePoint (1.40625, "5", "4") + signaturePoint (2.8125, "33", "4")
+                            + signaturePoint (1.40625, "6", "8") + signaturePoint (0.9375, "5", "32") + signaturePoint (4.6875, "33", "4")
+                            + signaturePoint (2.0, "3.5", "4"),
+                        true);
+    REQUIRE (told.changes.size() == 3);
+    CHECK (told.changes[0].beat == at (0.0));
+    CHECK (told.changes[0].signature == phazite::TimeSignature { 3, 4 }); // the transport's
+    CHECK (told.changes[1].beat == at (3.0));
+    CHECK (told.changes[1].signature == phazite::TimeSignature { 6, 8 });
+    CHECK (told.changes[2].beat == at (9.0)); // two bars of 6/8 on
+    CHECK (told.changes[2].signature == phazite::TimeSignature { 2, 4 });
+    CHECK (told.said == juce::StringArray ("The song: the time signatures 33/4, 5/32 and 3.5/4, which Phazite can't hold"));
+}
+
+TEST_CASE ("A DAWproject's time-signature changes go to the nearest start of a bar, one to a bar, and at most 1,000 of them")
+{
+    // The song's bars, its grid and ruler, and the metronome on the audio thread step through the changes one by one: a file's
+    // changes, however close and however many, come in as a song made by hand has them, each on a bar's start (the song's
+    // 3/4 here, three beats a bar), so that no two share the beat a project file keys one by, and the song opens as it is
+    // saved (checkSong(): reopened).
+    Song song;
+    const auto content = song.describe();
+
+    SUBCASE ("Two closer than the six decimals a project file keys them by: one change, the later's signature")
+    {
+        const auto taken = takeSignatures (*content.project, signaturePoint (6.0, "4", "4") + signaturePoint (6.0000001, "5", "4"));
+        REQUIRE (taken.changes.size() == 2);
+        CHECK (taken.changes[1].beat == at (6.0));
+        CHECK (taken.changes[1].signature == phazite::TimeSignature { 5, 4 });
+        CHECK (taken.said.isEmpty());
+    }
+
+    SUBCASE ("A hair before a bar line and a hair after one: each on the line, nothing said")
+    {
+        // Before the start of 3/4's second bar (beat 3); after that of 7/8's first (beat 6.5).
+        const auto taken = takeSignatures (*content.project, signaturePoint (2.9999, "7", "8") + signaturePoint (6.5001, "4", "4"));
+        REQUIRE (taken.changes.size() == 3);
+        CHECK (taken.changes[1].beat == at (3.0));
+        CHECK (taken.changes[1].signature == phazite::TimeSignature { 7, 8 });
+        CHECK (taken.changes[2].beat == at (6.5));
+        CHECK (taken.changes[2].signature == phazite::TimeSignature { 4, 4 });
+        CHECK (taken.said.isEmpty());
+    }
+
+    SUBCASE ("One in the middle of a bar goes to the nearest bar's start, and is said")
+    {
+        // Beat 4 is a third of the way into the second bar (3 to 6): its start; beat 8.5, five sixths of the way into the
+        // second bar of 6/8 from there (6 to 9): the next one's.
+        const auto taken = takeSignatures (*content.project, signaturePoint (4.0, "6", "8") + signaturePoint (8.5, "2", "4"));
+        REQUIRE (taken.changes.size() == 3);
+        CHECK (taken.changes[1].beat == at (3.0));
+        CHECK (taken.changes[2].beat == at (9.0));
+        CHECK (taken.said == juce::StringArray ("The song: where 2 time-signature changes stood, each moved to the start of its bar"));
+    }
+
+    SUBCASE ("5,000 points a thousandth of a beat apart: a few changes, each on a bar's start")
+    {
+        // From beat 1 on, 7/8 and 4/4 in turn: those of a bar land on its start, the later's signature.
+        juce::MemoryOutputStream points;
+
+        for (auto i = 0; i < 5000; ++i)
+            points << signaturePoint (1.0 + i * 0.001, i % 2 == 0 ? "7" : "4", i % 2 == 0 ? "8" : "4");
+
+        const auto taken = takeSignatures (*content.project, points.toString());
+        MESSAGE ("5,000 points made " << taken.changes.size() << " changes");
+        CHECK (taken.changes.size() <= 4);
+        const auto bars = phazite::Bars (taken.changes);
+
+        for (size_t i = 1; i < taken.changes.size(); ++i)
+        {
+            CAPTURE (i);
+            CHECK_FALSE (taken.changes[i].beat - taken.changes[i - 1].beat < phazite::BeatDuration::fromBeats (0.25));
+            CHECK (bars.getBarStart (bars.getBarAt (taken.changes[i].beat)) == taken.changes[i].beat);
+        }
+
+        CHECK (taken.said.size() == 1); // those moved
+    }
+
+    SUBCASE ("Past 1,000 changes, and past the 100,000 points read: the rest left out, and said")
+    {
+        // 4/4 from the start, then 8/8 and 4/4 in turn at every bar (each four beats long), 100,010 points in all.
+        juce::MemoryOutputStream points;
+
+        for (auto i = 0; i < 100010; ++i)
+            points << signaturePoint (i * 4.0, i % 2 == 0 ? "4" : "8", i % 2 == 0 ? "4" : "8");
+
+        const auto taken = takeSignatures (*content.project, points.toString());
+        CHECK (taken.changes.size() == 1000);
+        CHECK (taken.changes.back().beat == at (999 * 4.0));
+        // Of the 100,000 read, the first (at the start) and 999 more taken; 99,000 past them, and 10 not read.
+        CHECK (taken.said == juce::StringArray ("The song: 99010 time-signature changes past the 1,000 a song takes from a file"));
+    }
+}
+
+TEST_CASE ("A DAWproject's time signature timed in seconds goes to the bar's start nearest where the tempo map puts its time")
+{
+    // 120 BPM to beat 8, then 60: 4 seconds are beat 8, and 7 seconds beat 11; in 4/4, beat 11 is three quarters into the
+    // third bar (8 to 12), so the change goes to beat 12.
+    Song song;
+    auto& written = *phazite::findSong (song.s.context);
+    phazite::setTimeSignature (written, { 4, 4 });
+    phazite::takeTempoChanges (written, { { phazite::BeatPosition(), 120.0, phazite::tempoJump }, { at (8.0), 60.0, phazite::tempoJump } },
+                               phazite::BeatPosition());
+    const auto content = song.describe();
+    const auto taken = takeSignatures (*content.project, signaturePoint (7.0, "3", "4"), true);
+    REQUIRE (taken.changes.size() == 2);
+    CHECK (taken.changes[1].beat == at (12.0));
+    CHECK (taken.changes[1].signature == phazite::TimeSignature { 3, 4 });
+    CHECK (taken.said == juce::StringArray ("The song: where 1 time-signature change stood, moved to the start of its bar"));
 }
 
 TEST_CASE ("Import DAWproject opens one from elsewhere as a new untitled project")

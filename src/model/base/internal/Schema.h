@@ -136,7 +136,8 @@ inline const Property<juce::String> notes { "notes", on (PHAZITE), Kind::song };
 // everything in the song is placed on. Everything in the song counts beats, quarter notes whatever the time signature, and a
 // tempo counts them a minute; a time signature sets only how long a bar is and which note its own beats count
 // (model/transport/TempoValues.h). The playlist's tempo lane adds tempos along the song, each held until the next or
-// ramping to it; for now a song has one time signature, from its start. song
+// ramping to it. The user sets one time signature, from the song's start; changes of it along the song come only from a
+// DAWproject imported, each on a bar's start (model/project/internal/DawProject.h). song
 
 // Child of PHAZITE, which every project has (Project adds it as the project opens): the song's tempos (TEMPO) and time signatures
 // (TIMESIGNATURE), read in any order, each kind sorted by beat, one of a kind for a beat as a song opens (an entry's key is its

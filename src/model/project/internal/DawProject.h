@@ -125,8 +125,10 @@ juce::int64 getUnpackLimit (const juce::File& archive);
 // zip into the song's Audio folder) and its channel's volume, pan, mute and solo. Of a track both have, its notes, its
 // volume, pan and mute are taken, each compared with what the song is written as (describeDawProject()) within what a
 // DAWproject's numbers keep, so that what didn't change stays as it was, to the bit; its devices, automation and audio clips
-// stay the song's. Into a new song, its tempo, time signature and markers (as sections) come too. So it opens as a new
-// project's song, or comes back into a copy of the version it was exported from, with what another DAW changed in it.
+// stay the song's. Into a new song, its tempo and time signature with their changes, and its markers (as sections), come too:
+// at most 1,000 time-signature changes, each moved to the nearest start of a bar, and a time signature the song can't hold
+// left out, each said. So it opens as a new project's song, or comes back into a copy of the version it was exported from,
+// with what another DAW changed in it.
 juce::StringArray takeDawProject (Song&, const DawProjectFile&);
 
 // The audio files a DAWproject's clips name unpacked into a folder (a project's Audio folder), for any thread, before the file

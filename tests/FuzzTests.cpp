@@ -31,6 +31,7 @@
 #include "model/project/internal/DawProject.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/PieceStore.h"
 #include "model/versions/internal/SongPieces.h"
@@ -982,8 +983,9 @@ TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refu
 {
     TemporaryFolder temporary;
     const auto archive = temporary.folder.getChildFile ("Seed.dawproject");
+    const auto closeArchive = temporary.folder.getChildFile ("Close.dawproject");
 
-    // A song with a MIDI clip and an audio clip, written as Phazite exports one.
+    // A song with a MIDI clip and an audio clip, and two changes of its time signature, written as Phazite exports one.
     {
         TestSong s;
         const auto lead = s.addTrack ("Lead");
@@ -993,12 +995,33 @@ TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refu
         const auto drums = s.addTrack ("Drums");
         s.addAudioClip (drums, writeSound (s.getSoundsFolder().getChildFile ("Loop.wav"), 0.25), 4.0);
         s.setVolume (drums, -3.0f);
+        phazite::setTimeSignatureChanges (*phazite::findSong (s.context),
+                                          { { at (0.0), { 4, 4 } }, { at (8.0), { 7, 8 } }, { at (11.5), { 3, 4 } } });
         auto content = phazite::describeDawProject (*phazite::findSong (s.context), "Seed", "A comment");
         content.bounces.clear();
         REQUIRE (phazite::writeDawProject (content, {}, archive).wasOk());
+
+        // And the same with 50 time-signature points a thousandth of a beat apart, 7/8 and 5/4 in turn, as no program writes
+        // them: what the import moves to the bars' starts and makes one.
+        auto closeContent = phazite::describeDawProject (*phazite::findSong (s.context), "Seed", "A comment");
+        closeContent.bounces.clear();
+        auto* points = closeContent.project->getChildByName ("Arrangement")->getChildByName ("TimeSignatureAutomation");
+        REQUIRE (points != nullptr);
+        points->deleteAllChildElementsWithTagName ("TimeSignaturePoint");
+
+        for (auto i = 0; i < 50; ++i)
+        {
+            auto* point = points->createNewChildElement ("TimeSignaturePoint");
+            point->setAttribute ("time", juce::String (2.0 + i * 0.001, 3));
+            point->setAttribute ("numerator", i % 2 == 0 ? 7 : 5);
+            point->setAttribute ("denominator", i % 2 == 0 ? 8 : 4);
+        }
+
+        REQUIRE (phazite::writeDawProject (closeContent, {}, closeArchive).wasOk());
     }
 
     const auto seedArchive = readBytes (archive);
+    const auto closeSeedArchive = readBytes (closeArchive);
     juce::String seedText;
     std::vector<std::pair<juce::String, juce::MemoryBlock>> otherEntries;
 
@@ -1064,7 +1087,7 @@ TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refu
 
     SUBCASE ("The archive's bytes")
     {
-        fuzz::run ("DAWproject archives", { seedArchive }, fuzz::Shape::bytes, 100,
+        fuzz::run ("DAWproject archives", { seedArchive, closeSeedArchive }, fuzz::Shape::bytes, 100,
                    [&] (const juce::MemoryBlock& input)
                    {
                        fed.replaceWithData (input.getData(), input.getSize());

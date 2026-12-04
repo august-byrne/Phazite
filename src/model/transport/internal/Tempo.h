@@ -124,8 +124,9 @@ void setTimeSignature (Song&, TimeSignature);
 
 // Gives the song these time signatures along it, each from its beat (in any order: they are put in order by beat), as a
 // change of its own, one undo step, "Change Time Signatures". The model offers one time signature, from the song's start, to
-// the user (setTimeSignature(), above); the song's tempo map and Phazite's engine take several, which tests of what plays give
-// a song through this. Nothing changes for none, for one that isn't valid (isValid()) or starts before the song, for a list
+// the user (setTimeSignature(), above); the song's tempo map and Phazite's engine take several, which a DAWproject imported
+// gives a song through this (model/project/internal/DawProject.h: takeDawProject(), at most 1,000, each on a bar's start), as
+// tests of what plays do. Nothing changes for none, for one that isn't valid (isValid()) or starts before the song, for a list
 // whose first doesn't start at the song's start, or for the time signatures the song holds already. Two given at one beat are
 // both kept, in the order given.
 void setTimeSignatureChanges (Song&, const std::vector<TimeSignatureChange>&);

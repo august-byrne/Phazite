@@ -48,6 +48,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <span>
 #include <string_view>
@@ -2205,24 +2206,21 @@ namespace
         void takeTransport()
         {
             const auto project = NodeView::root (*in.project);
+            const auto transport = childOfType (project, "Transport");
 
-            if (const auto transport = childOfType (project, "Transport"); transport.isValid())
-            {
-                if (const auto tempo = childOfType (transport, "Tempo"); tempo.isValid())
-                    setTempo (song, readNumber (tempo, "value", 120.0, minTempo, maxTempo));
-
-                if (const auto signature = childOfType (transport, "TimeSignature"); signature.isValid())
-                    setTimeSignature (song, { attributeWhole (signature, "numerator", 4), attributeWhole (signature, "denominator", 4) });
-            }
+            if (const auto tempo = childOfType (transport, "Tempo"); tempo.isValid())
+                setTempo (song, readNumber (tempo, "value", 120.0, minTempo, maxTempo));
 
             const auto arrangement = childOfType (project, "Arrangement");
+            const auto lanes = childOfType (arrangement, "Lanes");
 
             if (const auto automation = childOfType (arrangement, "TempoAutomation"); automation.isValid())
-            {
-                const auto lanes = childOfType (arrangement, "Lanes");
-                const auto unit = attributeText (automation, "timeUnit", attributeText (lanes, "timeUnit"));
-                takeTempoAutomation (automation, unit == "seconds");
-            }
+                takeTempoAutomation (automation, attributeText (automation, "timeUnit", attributeText (lanes, "timeUnit")) == "seconds");
+
+            // After the tempo's changes, which place a time signature given in seconds.
+            const auto signatures = childOfType (arrangement, "TimeSignatureAutomation");
+            takeTimeSignatures (childOfType (transport, "TimeSignature"), signatures,
+                                attributeText (signatures, "timeUnit", attributeText (lanes, "timeUnit")) == "seconds");
 
             const auto all = childrenOfType (childOfType (arrangement, "Markers"), "Marker");
 
@@ -2279,6 +2277,173 @@ namespace
 
             // Before the first, if it starts later, the transport's tempo holds.
             takeTempoChanges (song, changes, BeatPosition());
+        }
+
+        // At most so many time-signature changes taken from a file: far more than a song has (an hour of 4/4 at 120 BPM with
+        // a change every second bar has 900), and few enough that what steps through the changes one by one (below) stays as
+        // cheap as for a song made by hand. And at most so many of its points read, in the file's order, a hundred for each
+        // change it can take: another program writes a point for each change, and points beyond these could only land on
+        // the bars' starts of those before them or past the cap; the rest are counted, not read, and said.
+        static constexpr int maxTimeSignatureChanges = 1000, maxTimeSignaturePointsRead = 100 * maxTimeSignatureChanges;
+
+        // A whole number as a file writes one ("7", "-3"), at most six digits; none for any other text ("3.5", "7 beats", "").
+        static std::optional<int> readWholeNumber (const juce::String& text)
+        {
+            const auto trimmed = text.trim();
+            const auto negative = trimmed.startsWithChar ('-');
+            const auto digits = negative || trimmed.startsWithChar ('+') ? trimmed.substring (1) : trimmed;
+
+            if (digits.isEmpty() || digits.length() > 6 || ! digits.containsOnly ("0123456789"))
+                return std::nullopt;
+
+            return negative ? -digits.getIntValue() : digits.getIntValue();
+        }
+
+        // The time signatures: the transport's from the song's start (the song's own where it has none the song can hold),
+        // then each point's, in the order of their times (a time in seconds placed along the tempos taken before), moved to the
+        // nearest start of a bar of the bars the signatures before it lay out (TempoValues.h: Bars, from each change's start
+        // bars of its length): the start of the bar it falls in, or of the next from half way through the bar on, so that a
+        // point written a hair before a bar line, as another program's rounding writes one, lands on that line. Points that
+        // land on one bar's start are one change, the later's signature; a point that gives the signature already there is no
+        // change. So what this makes is at most maxTimeSignatureChanges changes, each on a bar's start, so that no two are closer
+        // than the shortest bar (one sixteenth: a quarter of a beat): what the song's bars (Bars, which find a beat's change
+        // change by change), the grid's lines and the ruler's bar numbers (a few of those finds for each bar in view) and the
+        // metronome on the audio thread (engine/transport/Metronome.cpp, which steps through the changes in each block) rely
+        // on; and no two share the beat a project file keys a time signature by (six decimals: Schema.cpp, getBeatKey(), of
+        // which the loader keeps the first), so that the song saved opens as it is. Said, each in one line of the song's: the
+        // signatures it can't hold (isValid(), or a number not written as a whole one, as the file writes it), the first few by
+        // name; how many changes were moved further than rounding moves one; and how many were past the cap or not read.
+        void takeTimeSignatures (const NodeView& transport, const NodeView& automation, bool inSeconds)
+        {
+            juce::StringArray cantHold;
+            auto moreCantHold = false;
+
+            // An element's signature, or none, said, for one the song can't hold.
+            const auto readSignature = [&cantHold, &moreCantHold] (const NodeView& element) -> std::optional<TimeSignature>
+            {
+                const auto numeratorText = attributeText (element, "numerator", "4");
+                const auto denominatorText = attributeText (element, "denominator", "4");
+                const auto numerator = readWholeNumber (numeratorText), denominator = readWholeNumber (denominatorText);
+
+                if (numerator.has_value() && denominator.has_value() && isValid ({ *numerator, *denominator }))
+                    return TimeSignature { *numerator, *denominator };
+
+                const auto bounded = [] (const juce::String& text) { return text.length() > 12 ? text.substring (0, 12) + "..." : text; };
+
+                if (const auto name = bounded (numeratorText) + "/" + bounded (denominatorText); cantHold.contains (name))
+                    return std::nullopt;
+                else if (cantHold.size() < 4)
+                    cantHold.add (name);
+                else
+                    moreCantHold = true;
+
+                return std::nullopt;
+            };
+
+            std::vector<TimeSignatureChange> kept { { BeatPosition(), getTimeSignature (song) } };
+
+            if (transport.isValid())
+                if (const auto first = readSignature (transport))
+                    kept.front().signature = *first;
+
+            // The points read, each at its beat, in the file's order; those past what is read, counted.
+            std::vector<TimeSignatureChange> points;
+            auto notRead = 0;
+
+            for (const auto element : automation)
+            {
+                if (element.getTypeName() != "TimeSignaturePoint")
+                    continue;
+
+                if ((int) points.size() >= maxTimeSignaturePointsRead)
+                {
+                    ++notRead;
+                    continue;
+                }
+
+                const auto time = readNumber (element, "time", 0.0, 0.0, inSeconds ? maxSeconds : maxSongBeats);
+
+                if (const auto signature = readSignature (element))
+                    points.push_back (
+                        { BeatPosition::fromBeats (std::min (maxSongBeats, inSeconds ? toBeats (song, time).inBeats() : time)),
+                          *signature });
+            }
+
+            std::stable_sort (points.begin(), points.end(),
+                              [] (const TimeSignatureChange& a, const TimeSignatureChange& b) { return a.beat < b.beat; });
+            auto moved = 0, pastCap = notRead;
+
+            for (const auto& point : points)
+            {
+                // Once one is past the cap, every later one is: the song's last change is the file's until there.
+                if (pastCap > notRead)
+                {
+                    ++pastCap;
+                    continue;
+                }
+
+                // The nearest bar's start from the last change's on, in its bars; a point before the last change's start (one
+                // moved on to a bar line past it) lands there too, as its bars before it put the nearest there.
+                const auto from = kept.back().beat.inBeats();
+                const auto bar = kept.back().signature.getBarLength().inBeats();
+                auto bars = point.beat.inBeats() <= from ? 0.0 : std::floor ((point.beat.inBeats() - from) / bar + 0.5);
+
+                if (bars >= 1.0 && from + bars * bar > maxSongBeats)
+                    bars -= 1.0; // within the song's beats
+
+                const auto at = from + bars * bar;
+                const auto movedFar = std::abs (at - point.beat.inBeats()) > 0.01; // further than rounding moves a point
+
+                if (bars < 0.5)
+                {
+                    // On the last change's start: one change, the later's signature, none where it gives the one before it.
+                    kept.back().signature = point.signature;
+
+                    if (kept.size() > 1 && kept[kept.size() - 2].signature == point.signature)
+                        kept.pop_back();
+                }
+                else if ((int) kept.size() >= maxTimeSignatureChanges)
+                {
+                    ++pastCap;
+                    continue;
+                }
+                else if (point.signature == kept.back().signature)
+                {
+                    continue; // no change
+                }
+                else
+                {
+                    kept.push_back ({ BeatPosition::fromBeats (at), point.signature });
+                }
+
+                if (movedFar)
+                    ++moved;
+            }
+
+            setTimeSignatureChanges (song, kept);
+
+            if (! cantHold.isEmpty())
+            {
+                if (moreCantHold)
+                    cantHold.add ("others");
+
+                const auto last = cantHold[cantHold.size() - 1];
+                cantHold.remove (cantHold.size() - 1);
+                notTaken.add ((cantHold.isEmpty() ? "The song: the time signature " + last
+                                                  : "The song: the time signatures " + cantHold.joinIntoString (", ") + " and " + last)
+                              + ", which Phazite can't hold");
+            }
+
+            if (moved > 0)
+                notTaken.add ("The song: where " + juce::String (moved)
+                              + (moved == 1 ? " time-signature change stood, moved to the start of its bar"
+                                            : " time-signature changes stood, each moved to the start of its bar"));
+
+            static_assert (maxTimeSignatureChanges == 1000, "the line below says the cap");
+
+            if (pastCap > 0)
+                notTaken.add ("The song: " + juce::String (pastCap) + (pastCap == 1 ? " time-signature change" : " time-signature changes")
+                              + " past the 1,000 a song takes from a file");
         }
     };
 } // namespace

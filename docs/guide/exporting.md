@@ -68,7 +68,9 @@ left out.
 
 **File > Import DAWproject...** opens a DAWproject file as a new project. A file exported from a version of the open
 project comes back as a branch from that version ([Versions](versions.md)). A notice then says what it
-couldn't bring in, track by track: plug-ins and devices by name, sends, automation and groups.
+couldn't bring in, track by track: plug-ins and devices by name, sends, automation and groups; and a time signature
+Phazite can't hold (it takes 1 to 32 beats of a half, quarter, eighth or sixteenth note). A new project takes the file's
+time-signature changes too, each at the start of its bar: they show in the bars and the grid, and can't be edited yet.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.
 
