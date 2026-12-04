@@ -19,6 +19,7 @@
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
+#include "engine/audio/AudioFile.h"
 #include "engine/transport/Click.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
@@ -2273,6 +2274,14 @@ TEST_CASE ("A jump into a long audio file where it isn't read yet is silent only
     REQUIRE_FALSE (file->isRead (landing));
     phazite::movePlayhead (song.context, phazite::BeatPosition::fromBeats (80.0));
     CHECK (phazite::test::dispatchMessagesUntil ([&file, landing] { return file->isRead (landing); }));
+
+    // And the chunk after, which the 0.2 s played below run into, about a tenth of a second on: the reading thread reads it
+    // ahead, as the jump said the file plays where it lands (AudioFile::want()), and playing in real time gives it that
+    // tenth of a second; playing faster than that, as here, gives it none, and a slow build played the stretch's end
+    // as silence (linux-asan, CI, 2026-12-04).
+    const auto after = landing + phazite::engine::AudioFile::chunkSamples;
+    REQUIRE (after < file->getLength());
+    CHECK (phazite::test::dispatchMessagesUntil ([&file, after] { return file->isRead (after); }));
 
     // Then it is silent for the jump's fades alone (3 ms out, and its clip's 40 samples in), and while the clip, a 44.1 kHz
     // file in a 48 kHz engine, makes its resampling ready where the jump lands (whole blocks, 20 ms at most: Engine.h,
