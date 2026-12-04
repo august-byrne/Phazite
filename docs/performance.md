@@ -333,11 +333,11 @@ What stands in the way, in the code as it is:
   is chosen as the program starts. JUCE doesn't choose at run time: `juce_dsp`'s `dsp::SIMDRegister<T>` wraps the
   instructions the build targets (AVX2's where `__AVX2__` is defined, SSE's otherwise on x64, NEON's on ARM), and loads
   only lanes that lie side by side (`fromRawArray()`), with no gather; a loop built twice could use it in each. Which way
-  is the owner's to decide before the rewrite. It bears most on the Synth: of its oscillator step's 58.9 %, 36.6 points
-  are the own time of `readCubic()` (19.3 %), `readAt()` (13.0 %) and `place()` (4.3 %), the reads at places each copy
-  computes and the arithmetic on what they read. With SSE2 those reads stay a load for each lane (eight for a copy's
-  read between two frames), and only the arithmetic around them packs, four to a register: the oscillator step would
-  gain under 2 times (an estimate, not measured), the table's s = 2 below at best.
+  would be chosen before the rewrite, which the owner declined for now (below). It bears most on the Synth: of its
+  oscillator step's 58.9 %, 36.6 points are the own time of `readCubic()` (19.3 %), `readAt()` (13.0 %) and `place()`
+  (4.3 %), the reads at places each copy computes and the arithmetic on what they read. With SSE2 those reads stay a
+  load for each lane (eight for a copy's read between two frames), and only the arithmetic around them packs, four to
+  a register: the oscillator step would gain under 2 times (an estimate, not measured), the table's s = 2 below at best.
 - **Branches each sample:** `playOscillatorsWithFm()` switches on each oscillator's warp for every copy and every sample,
   and tests whether each oscillator is on, mirror's amount and sync's jump; `playSamples()` tests the sub's and the
   noise's levels, the drive's blend, Driven against Clean and the glide; `runOperators()` switches on each operator's
@@ -397,6 +397,11 @@ instruction set above makes unlikely with SSE2. Its first step: the unison copie
 copies side by side), the warp chosen once a stretch rather than each sample, and `readCubic()`'s reads gathered, after
 the owner has chosen the instruction set; measured against this profile, and the golden renders of the Synth made again
 on purpose.
+
+The decision is taken: the owner declined the vector work for now (2026-12-04; [decisions.md](design/decisions.md),
+"Engineering"), as only this patch at 4x is past a core's time, and two cheaper gains come first, the FM synth's
+`floor` and the Synth's control step (the backlog's rows in stage 6). No instruction set is chosen; this section stays
+the measure to start from if a patch someone plays meets the limit.
 
 ### Benchmark: each device's reset, as Play and a jump reset every device in the block that starts or lands
 

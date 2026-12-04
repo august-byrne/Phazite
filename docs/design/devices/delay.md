@@ -155,9 +155,9 @@ Ten minutes, on a vocal, a snare, a held synth line and a click. Hand checks E9,
   Repitch ends on the time set exactly; Clean returns an echo up to full scale unchanged but for the Feedback and the
   cuts, and holds a Feedback of 110 % under +6 dBFS; the freeze repeats what was heard, whole samples (this page,
   `tests/DelayTests.cpp`).
-- Against a flagship delay plug-in: no reverse, no diffusion, no width, no bucket-brigade character, Tape's curve not
-  anti-aliased (backlog: "Delay: reverse, diffusion, a width, a bucket-brigade character, the Tape loop's curve
-  anti-aliased"); no filters or modulation sources inside the loop beyond its two cuts and one sine (no backlog row).
+- Against a flagship delay plug-in: no reverse, no diffusion, no width, no bucket-brigade character (after 1.0:
+  [roadmap](../../roadmap.md#after-10)), Tape's curve not anti-aliased (backlog: "The Delay's Tape loop"); no filters
+  or modulation sources inside the loop beyond its two cuts and one sine (no backlog row).
 - **Near it: reverse and diffusion, a third character, and an anti-aliased Tape loop** (by measurement; to be
   confirmed by ear).
 

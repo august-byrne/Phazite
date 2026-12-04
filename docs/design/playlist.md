@@ -322,6 +322,9 @@ commands act on the editor used last.
 - Overlapping clips all play, as in FL Studio and REAPER, rather than the later one cutting the earlier, so that a
   repeated sample's tail is not cut off. They stack inside one track rather than on rows of their own.
 - A clip cannot have another colour than its track's.
+- Duplicate on a track keeps its clips' links as they are: the copy of a clip in an alias group joins that group, and
+  the copy of a clip in none has notes of its own. Duplicating a track links nothing new; Duplicate as Alias is the way
+  to link (the owner, 2026-12-04, as built).
 - Tracks move by their whole header; there is no drag handle and no collapse arrow, and no volume or pan there.
 - Folders, buses and returns hold no clips; a return has no row until it has an automation lane.
 - Sections are a band in the time bar and a wash behind the tracks, not a row of their own.

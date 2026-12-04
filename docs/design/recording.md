@@ -30,12 +30,13 @@ Record having been pressed.
 | A drive that stalls leaves silence, and the take stays in time | Built | |
 | An input meter in the input list, and a clip mark at 0 dBFS | Planned | No roadmap step |
 | Hearing the input only inside the punch range | Planned | No roadmap step |
-| Several MIDI tracks armed at once | Planned | No roadmap step |
+| Several MIDI tracks armed at once | Planned | Roadmap step S7.6, with a MIDI input for each track |
 | Resampling: an audio track records what another track, a bus or the master plays | Planned | Roadmap step S5.17 |
 | A key that drops the take being recorded and records it again | Planned | Roadmap step S5.5 |
 | A track that plays another track's notes | Planned | Roadmap step S7.6, with a MIDI input for each track |
 | Take lanes and comping | Planned | After v1, item 4 |
 | Audio Capture | Planned | After v1; no roadmap step |
+| A setting for what monitoring's latency does to where a take lands | Declined | 2026-12-04: the Recording correction places a take |
 
 ## What records
 
@@ -301,11 +302,12 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
 
 - An input meter in the input list, and a mark on a clip that stays lit after its input reached 0 dBFS: Planned.
 - Hearing the input only inside the punch range: Planned.
-- Several MIDI tracks armed at once: Planned.
+- Several MIDI tracks armed at once: Planned, in roadmap step S7.6.
 - A metronome click grouped into dotted quarters for compound meters: Planned.
 - Take lanes and comping: Planned, after v1.
 - Audio Capture: Planned, after v1.
-- A setting that keeps the monitoring chain's latency in the recorded audio: Planned, if a monitored chain needs it.
+- A setting that keeps the monitoring chain's latency in the recorded audio: Declined (the owner, 2026-12-04). The
+  Recording correction is what places a take.
 
 ## In the code
 

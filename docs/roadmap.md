@@ -127,7 +127,7 @@ in [performance.md](performance.md); and the speed gates pass.
 | S5.1 | L | Stretched, pitched and reversed clips heard at once; then stretch modes and a formant switch | A warp marker dragged is heard on the next play, before any render finishes |
 | S5.5 | M | Recording keeps a note played just before the take starts; an input meter; pre-roll; a key that drops the take being recorded and records it again from where it began; takes that survive a full disk and a crash | A take cut off by ending Phazite is offered when the project reopens |
 | S5.6 | M | Arming never reopens the audio device; automation written where it is heard (held live notes end when the track changes: built in S1.1) | Arming a track during playback makes no gap in the sound |
-| S5.8 | M | MIDI import of every track of a file; MIDI export; range and loop export; project templates | A clip exported as a MIDI file and imported again holds the same notes |
+| S5.8 | M | MIDI import of every track of a file; MIDI export; range and loop export; project templates; warp markers written into and read from DAWproject files | A clip exported as a MIDI file and imported again holds the same notes |
 | S5.9 | M | Devices moved, copied, duplicated and deleted between tracks, by commands and by dragging | A device dragged to another strip keeps its automation and modulation |
 | S5.10 | M | The strip: trim, polarity, mono, pan law, track delay | Each is a parameter with a control, automation and a test |
 | S5.11 | S | Presets carry their own samples: built in S1.16 (a folder of sounds beside the preset); left: that folder swept of what the preset no longer names, and a preset and its sounds moved as one file | A drum kit preset loads on another PC |
@@ -160,12 +160,12 @@ the release build on a quiet machine, before `main` moves ([performance.md](perf
 
 | Step | Size | What | Done when |
 |---|---|---|---|
-| S7.1 | XL | Mono tracks, more than one output pair, a cue mix | A performer hears a mix of their own on a second output pair |
+| S7.1 | XL | Mono tracks, more than one output pair, a cue mix, and the click's output chosen among those pairs | A performer hears a mix of their own on a second output pair |
 | S7.2 | XL | Scale: a scheduler that does not spin, the benchmarks on a laptop (read-ahead before a jump is built). The 100-track benchmark is built, its numbers in [performance.md](performance.md) | 100 busy tracks play at 128 samples on four threads with room to spare |
 | S7.3 | L | Multi-out plug-ins and MIDI channels | A multi-out drum plug-in plays each output on a strip of its own |
 | S7.4 | L | Routing: buses send to returns, sidechains inside containers, macros automated, any track or bus as an output | Each has a model test and plays in a golden render |
 | S7.5 | L | Note effects, and MIDI from plug-ins | An arpeggiator before an instrument plays in time, live and rendered |
-| S7.6 | L | MIDI output, clock out, a MIDI input for each track, which can be another track's notes | A hardware synth plays a track's notes in time with the song, and a second instrument track plays the notes of the first |
+| S7.6 | L | MIDI output, clock out, a MIDI input for each track, which can be another track's notes, and several MIDI tracks armed at once | A hardware synth plays a track's notes in time with the song, and a second instrument track plays the notes of the first |
 | S7.7 | L | Take lanes and comping | A vocal is put together from three takes, each edit one undo step |
 | S7.8 | M | Time-signature changes along the song | A change added at a bar moves the bar lines, the metronome and the count-in |
 | S7.9 | L | Clips, notes and automation points reachable by a screen reader | Narrator reads the note under the keyboard's cursor |
@@ -205,6 +205,15 @@ Not in 1.0, in no fixed order. More, with reasons, is in the [backlog](backlog.m
   rhythms, a seeded melody in the clip's scale, stacked chords).
 - **Devices the audit of 2026-11-17 left for later:** a convolution reverb, a tuner, and an effect of time (half
   speed, stutter, tape stop).
+- **From the backlog (the owner, 2026-12-04):** the Delay's reverse, diffusion, width and a bucket-brigade character;
+  a linear-phase Multiband, its crossovers as kernels through the EQ's partitioned convolution; warp commands that need
+  tempo detection (Warp From Here, Set 1.1.1 Here, Warp as a loop of so many bars), with a sensitivity for the hits
+  found; what a DAWproject's import reports as left out but its time-signature changes (its automation, groups as
+  folders, clips with more than two warps; its plug-ins and sends are above); audio files of more than two channels
+  played whole.
+- **The versions, from the backlog (the owner, 2026-12-04):** another computer's newer versions noticed while the
+  project is open; the history backed up to another folder, then to the cloud; a version's changes marked on the song
+  in the playlist; exports tied to the versions they were made from.
 
 ## Decisions still needed from the owner
 

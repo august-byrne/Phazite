@@ -476,6 +476,10 @@ over Voice; Unison and Modulation.
   note's envelope or LFO is (the Cutoff's about the playing note's key tracking and velocity); a dot where the value is
   now only for the Cutoff, the oscillators' Positions and their Warp Amounts.
 - No effects of its own: Phazite's devices follow it.
+- Its voices and their unison copies play one after another, not packed into vector lanes: declined for now (the
+  owner, 2026-12-04; [decisions.md](../decisions.md), "Engineering"). Only its heaviest patch, at 4x, is past a core's
+  time ([performance.md](../../performance.md), "Where the instruments' time goes"), and the control step's cheaper gain
+  comes first (backlog: "The Synth's control step").
 
 ## Listening set
 

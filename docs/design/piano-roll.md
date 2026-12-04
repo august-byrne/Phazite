@@ -351,8 +351,9 @@ plays the earlier render at once.
 - A switch from clip time to song time, to edit a whole track: Planned.
 - Articulations in a lane under the notes: Planned, after version 1.
 - "Stamp the current chord": Declined.
-- In the audio clip editor: a choice of stretch algorithms (a mode for drum loops), formants, warping from a detected
-  tempo, a sensitivity for the hits, and gain changes inside a clip: Planned.
+- In the audio clip editor: a choice of stretch algorithms (a mode for drum loops), formants, and gain changes inside a
+  clip: Planned. Warp commands that detect the tempo (Warp From Here, Set 1.1.1 Here, Warp as a loop of so many bars),
+  with a sensitivity for the hits: Planned, after version 1.
 - A waveform zoom for the whole playlist: Planned.
 - Zoom and scroll in the audio clip editor: Declined.
 

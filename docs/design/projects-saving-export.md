@@ -28,6 +28,7 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | Export of a range or of sections | Planned | A range or the loop: roadmap step S5.8; sections have no step |
 | Freeze Track | Built | |
 | Bounce in Place | Built | |
+| Paste Bounced Audio; a selection of clips bounced to a new track | Declined | 2026-12-04: Consolidate, Bounce in Place and resampling (S5.17) cover it |
 | Clean Up Unused Audio | Built | |
 | DAWproject export | Built | Not yet tried by a person in another DAW |
 | DAWproject import | Partly built | A new project gets no plug-ins or sends from the file (after v1, item 8) |
@@ -422,8 +423,11 @@ is, or the version selected in the history, into the project's `Renders` folder 
   compatibility starts.
 - Export of a chosen range or of sections: Planned.
 - MP3 export: Planned, before 1.0 (roadmap step S5.16), with an encoder under a compatible licence.
-- A DAWproject's plug-ins and sends imported into a new project: Planned, after v1.
-- Warp markers in DAWproject files: Planned.
+- A DAWproject's plug-ins, sends, automation and groups as folders, and clips with more than two warps, imported into
+  a new project: Planned, after v1.
+- Warp markers in DAWproject files: Planned, in roadmap step S5.8.
+- More bouncing (Paste Bounced Audio, a selection of clips bounced to a new track): Declined (the owner, 2026-12-04).
+  Consolidate, Bounce in Place and resampling (roadmap step S5.17) cover it.
 - Archives of a project that include its media: Planned, after v1.
 - The window layout saved with the project: Planned; the settings keep it for the app.
 

@@ -30,10 +30,14 @@ history, a branch, a merge. A version can carry a bounce, so that it can be hear
 | Free Up Space: what left every branch, old automatic saves and bounces let go by hand, each listed with its size | Planned | S4.4. Nothing is deleted by itself (the owner, 2026-11-20): the sweep that would is built and stays off |
 | What the store still holds stays offered: lost versions past 30 days, one automatic save a month past 30 days | Planned | S4.4, with Free Up Space |
 | The song tied to the version it grew from; its changes worked out in the background | Built | S4.5 ([versions-cut.md](versions-cut.md)) |
-| The playlist marking what changed | Planned | No roadmap step |
+| The playlist marking what changed | Planned | After 1.0 ([roadmap](../roadmap.md#after-10)) |
 | Staging, a version checked out on its own (with no way back to Now), a merge of some lines | Removed | S4.2 ([versions-cut.md](versions-cut.md)); a version opens live again, with Now kept (A version open) |
 | Tags, stash, rebase, squash, cherry-pick, blame, bisect | Declined | Not needed by one person working alone |
-| Backup to another folder, a cloud copy, share links | Planned | No roadmap step |
+| A log of the versions' operations to undo, the undo history kept across a switch, one old version reverted alone | Declined | 2026-12-04: Recover Lost Versions, a switch back and a line's restore do it |
+| A version saved over newer versions only this computer holds, as a line of its own | Declined | 2026-12-04: Create Branch is the one way |
+| Two edits inside one plug-in's state merged | Declined | 2026-12-04: the state is opaque to Phazite, and a merge offers it whole |
+| Backup to another folder, a cloud copy, share links | Planned | Backup and the cloud copy after 1.0 ([roadmap](../roadmap.md#after-10)); share links have no step |
+| Another computer's newer versions noticed while the project is open; exports tied to their versions | Planned | After 1.0 ([roadmap](../roadmap.md#after-10)) |
 
 ## From the start
 
@@ -661,13 +665,19 @@ comes back as a branch from that version, showing only what the other DAW change
 
 ## Not built
 
-- The playlist marking the clips and tracks that changed since the last version: Planned.
+- The playlist marking the clips and tracks that changed since the last version: Planned, after 1.0.
 - A branch's colour chosen by hand: Planned.
-- One undo for every versions operation (a switch, a deleted branch): Planned.
-- Reverting one old version while keeping later ones: Planned; restoring a line from a version covers most of it.
-- Showing only named versions in a long history, and exports tied to versions: Planned.
-- Backup to a folder of the user's choosing, a cloud copy, share links with comments, and working together on
-  branches: Planned.
+- One undo for every versions operation (a switch, a deleted branch): Declined (the owner, 2026-12-04). Removed
+  versions come back for 30 days by Recover Lost Versions, and a switch is taken back by a switch.
+- The undo history kept across a branch switch: Declined (the owner, 2026-12-04). A switch opens another song's state,
+  and its undo history begins there.
+- Reverting one old version while keeping later ones: Declined (the owner, 2026-12-04); restoring a line from a version
+  covers it.
+- Exports tied to the versions they were made from: Planned, after 1.0.
+- Backup of the history to a folder of the user's choosing, then a cloud copy: Planned, after 1.0. Share links with
+  comments, and working together on branches: Planned.
+- Two edits inside one plug-in's state merged: Declined (the owner, 2026-12-04). The state is opaque to Phazite, and a
+  merge offers it whole, one side's or the other's.
 - Tags, stash, rebase, squash, cherry-pick, blame and bisect: Declined.
 - Letting go of what nothing names (known bug 196), built and tested but off in the product (`sweepLetsGo`,
   `StoreSweep.h`): the sweep leaving out each piece of this computer's own that nothing names and that it wrote more than
@@ -682,10 +692,10 @@ comes back as a branch from that version, showing only what the other DAW change
     one computer's sweep take what the other needs; binding the id to the machine must keep every existing install's
     id, its songs left on branches and its automatic saves.
 - A version saved over newer versions only this computer holds (a project file put back from a backup), as a line of its
-  own kept on a branch of its own: Not built; Save Version is greyed then, and Create Branch goes on from the song's
-  version.
-- Noticing another computer's newer versions while the project is open: Not built; they show as the project opens again,
-  and a version saved meanwhile goes its own way beside them, losing nothing.
+  own kept on a branch of its own: Declined (the owner, 2026-12-04). Save Version is greyed then, and Create Branch,
+  which goes on from the song's version, is the one way.
+- Noticing another computer's newer versions while the project is open: Planned, after 1.0; they show as the project
+  opens again, and a version saved meanwhile goes its own way beside them, losing nothing.
 
 ## In the code
 

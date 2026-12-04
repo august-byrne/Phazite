@@ -183,8 +183,8 @@ go further.
   fixed at 10 ms and 12 samples whatever the settings (this page). No measure of its gain's moves against the
   Compressor's is written down.
 - Against a flagship multiband dynamics plug-in: three fixed bands, none added, removed or placed freely; minimum-phase
-  crossovers (backlog: "A linear-phase Multiband"); the chain not oversampled past its saturations (no backlog row for
-  bands or oversampling).
+  crossovers (a linear-phase Multiband is after 1.0: [roadmap](../../roadmap.md#after-10)); the chain not oversampled
+  past its saturations (no backlog row for bands or oversampling).
 - Its curve is small in the dock and shows nothing under -60 dB; no gain reduction drawn on the spectrum (no backlog
   row).
 - **Near it: bands of free number and place, and linear-phase crossovers** (by measurement; to be confirmed by ear).
