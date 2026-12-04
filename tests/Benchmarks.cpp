@@ -4385,9 +4385,10 @@ TEST_CASE ("Benchmark: an index of 200,000 sounds made, searched as the user typ
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
     // Made as a walk makes it once it has listed the files (tags from their names and folders, search keys, each folder's
-    // rows), without the disk: names as sample packs name them, 1 in 1,000 with "Zebra" in it. Its kept index is read with
-    // the count it may hold raised to 200,000 for this test alone.
+    // rows), without the disk: names as sample packs name them, 1 in 1,000 with "Zebra" in it. As many as the library
+    // indexes, and its kept index reads.
     constexpr int sounds = 200000;
+    static_assert (sounds == phazite::Library::maxIndexed, "the benchmark measures the largest index the library makes");
     static const char* kinds[] = { "Kick", "Snare", "Hat", "Clap", "Bass", "Pad", "Lead", "Vox", "FX", "Perc", "Tom", "Ride" };
     static const char* folderNames[] = { "Drums/Kicks",  "Drums/Snares", "Drums/Hats", "Drums/Claps",      "Bass",       "Synths/Pads",
                                          "Synths/Leads", "Vocals",       "FX",         "Drums/Percussion", "Drums/Toms", "Drums/Cymbals" };
@@ -4462,8 +4463,8 @@ TEST_CASE ("Benchmark: an index of 200,000 sounds made, searched as the user typ
     phazite::Library::KeptIndex kept;
     const auto write = millisecondsOf ([&] { kept = phazite::Library::writeKeptIndex (*index); });
     std::shared_ptr<phazite::LibraryIndex> read;
-    const auto readTime = millisecondsOf (
-        [&] { read = phazite::Library::readKeptIndex (kept.bytes.getData(), kept.bytes.getSize(), roots, extensions, sounds); });
+    const auto readTime =
+        millisecondsOf ([&] { read = phazite::Library::readKeptIndex (kept.bytes.getData(), kept.bytes.getSize(), roots, extensions); });
     REQUIRE (read != nullptr);
     CHECK (read->files.size() == (size_t) sounds);
 

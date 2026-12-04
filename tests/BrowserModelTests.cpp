@@ -702,7 +702,7 @@ TEST_CASE ("Where the index doesn't hold the presets' folders whole, every devic
     REQUIRE (phazite::test::dispatchMessagesUntil ([&presets] { return ! presets.library.isReadingFolders(); }));
     presets.library.setListsFromIndex (true);
 
-    // Through an index that walked its roots without holding any whole (50,000 folders or more): not known; a presets'
+    // Through an index that walked its roots without holding any whole (200,000 folders or more): not known; a presets'
     // folder in no root it walked (the user's, before any preset was saved): none.
     phazite::LibraryIndex index;
     index.walkedRoots.add (presets.factory);

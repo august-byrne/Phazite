@@ -740,7 +740,6 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/chevrons-up-down.svg
         resources/icons/lucide/circle.svg
         resources/icons/lucide/clipboard-list.svg
-        resources/icons/lucide/circle-user-round.svg
         resources/icons/lucide/circle-x.svg
         resources/icons/lucide/clock-arrow-down.svg
         resources/icons/lucide/clock.svg

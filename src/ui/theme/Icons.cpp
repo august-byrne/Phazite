@@ -120,8 +120,6 @@ namespace
                 return "rotate-cw.svg";
             case Icon::versions:
                 return "git-branch.svg";
-            case Icon::account:
-                return "circle-user-round.svg";
             case Icon::settings:
                 return "settings.svg";
             case Icon::check:

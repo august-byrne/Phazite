@@ -869,7 +869,10 @@ namespace
     // of it, and its checksum, 64-bit FNV-1a.
     constexpr char keptTag[] = { 'P', 'h', 'a', 'z', 'I', 'n', 'd', 'x' };
     constexpr size_t maxKeptText = 32 * 1024;
-    constexpr juce::int64 maxKeptBytes = (juce::int64) Library::maxIndexed * 4 * 1024;
+    // A kibibyte for each sound the index may hold (195 MiB): a sound takes about 80 bytes there with the names sample packs
+    // give (15.5 MB for 200,000), and about 600 with a name as long as a file's can be. The file is read whole before its
+    // checksum is, so this is what a damaged one can cost; a larger one is no index, and the start walks the folders.
+    constexpr juce::int64 maxKeptBytes = (juce::int64) Library::maxIndexed * 1024;
     constexpr int maxKeptTags = 64; // a file's: it has a dozen at most
 
     std::uint64_t hashKept (const void* data, size_t numBytes)
@@ -2358,7 +2361,7 @@ Library::KeptIndex Library::writeKeptIndex (const LibraryIndex& index)
 }
 
 std::shared_ptr<LibraryIndex> Library::readKeptIndex (const void* data, size_t numBytes, const juce::Array<juce::File>& roots,
-                                                      const juce::StringArray& audioExtensions, int limit)
+                                                      const juce::StringArray& audioExtensions)
 {
     // Its checksum first: bytes damaged anywhere are none.
     if (numBytes < sizeof (keptTag) + 8
@@ -2366,7 +2369,7 @@ std::shared_ptr<LibraryIndex> Library::readKeptIndex (const void* data, size_t n
         return nullptr;
 
     KeptReader in (data, numBytes - 8);
-    const auto most = (size_t) juce::jmax (0, limit) * 2;
+    constexpr auto most = (size_t) maxIndexed * 2;
 
     // For the roots the library has now, in their order.
     if (! in.skip (keptTag, sizeof (keptTag)) || in.readCount (4, 1024) != (size_t) roots.size())

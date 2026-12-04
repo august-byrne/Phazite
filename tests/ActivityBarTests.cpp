@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <map>
+#include <vector>
 
 namespace
 {
@@ -530,18 +531,21 @@ TEST_CASE ("The activity bar's icons are switches screen readers name, with tool
     CHECK (bar.getButton (LeftView::browser).getToggleState());
 }
 
-TEST_CASE ("The account and the settings sit at the foot of the activity bar, the settings' menu holding the settings' commands")
+TEST_CASE ("The settings sit alone at the foot of the activity bar, their menu holding the settings' commands")
 {
     Screen screen;
     auto& bar = screen.getBar();
-    auto& account = bar.getAccountButton();
     auto& settings = bar.getSettingsButton();
     CHECK (settings.getBottom() == bar.getHeight() - phazite::ui::Shell::activityItemGap / 2);
-    CHECK (account.getBottom() + phazite::ui::Shell::activityItemGap == settings.getY());
-    CHECK (account.getTitle() == "Account");
     CHECK (settings.getTitle() == "Settings");
-    CHECK (account.getTooltip().isNotEmpty());
     CHECK (settings.getTooltip().isNotEmpty());
+
+    // The bar holds the three views' icons and the settings', in that order for screen readers and for the keys, and nothing
+    // else: no account's icon until an account does something.
+    const std::vector<juce::Component*> icons { &bar.getButton (LeftView::browser), &bar.getButton (LeftView::project),
+                                                &bar.getButton (LeftView::versions), &settings };
+    CHECK (juce::FocusTraverser().getAllComponents (&bar) == icons);
+    CHECK (juce::KeyboardFocusTraverser().getAllComponents (&bar) == icons);
 
     // As VS Code's Manage menu: the command search, the settings' windows (the app's, which this screen hasn't), the looks.
     const auto menu = bar.makeSettingsMenu();

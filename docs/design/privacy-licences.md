@@ -10,7 +10,7 @@ Phazite is installed and updated, because that is the one place it goes online b
 
 | Feature | State | Note |
 | --- | --- | --- |
-| No account | Built | The activity bar's Account icon says there is none yet |
+| No account | Built | The activity bar has no Account icon until an account does something ([window.md](window.md)) |
 | No telemetry | Built | Phazite sends nothing about its use |
 | No personal data in project files | Built | |
 | Online only when the user asks | Built | Phazite Sounds, and the update check |

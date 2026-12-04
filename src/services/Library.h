@@ -492,13 +492,13 @@ public:
     static KeptIndex writeKeptIndex (const LibraryIndex&);
 
     // The index a kept one holds (LibraryIndex::kept), or none: what it holds is trusted in nothing. Every count is held to
-    // the bytes left (and to twice limit), every text to 32 KiB of UTF-8, every root to those given, each path to one below
+    // the bytes left (and to twice maxIndexed), every text to 32 KiB of UTF-8, every root to those given, each path to one below
     // its root and each name to one within its folder (no step out of either), every place of a folder or a text to those
     // there, a key to the twelve roots and three modes; a file Phazite wouldn't index (not a sound, a MIDI file or a preset
     // with its header, or of a kind its name doesn't have) and bytes past the checksum make it none, as does a checksum that
     // differs. Any thread; no disk.
     static std::shared_ptr<LibraryIndex> readKeptIndex (const void* data, size_t numBytes, const juce::Array<juce::File>& roots,
-                                                        const juce::StringArray& audioExtensions, int limit = maxIndexed);
+                                                        const juce::StringArray& audioExtensions);
 
     // Where the walks and the kept index's reads spent their time since the last reset, in milliseconds, every library's
     // together (the benchmarks): listing the folders; making the items (their tags, search keys and paths, with the presets'
@@ -553,7 +553,7 @@ public:
     juce::File getFactorySounds() const { return factorySounds; } // the library that comes with Phazite
 
     static constexpr int maxRecent = 50;
-    static constexpr int maxIndexed = 50000; // sounds; a larger library is searched as far as this
+    static constexpr int maxIndexed = 200000; // sounds; a larger library is searched as far as this
 
 private:
     struct Indexer;

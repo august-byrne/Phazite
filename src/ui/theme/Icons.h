@@ -59,11 +59,10 @@ enum class Icon
     // The lower panel's corner (ui/shell/PanelLayout.h), with detach and close
     maximizePanel,
     restorePanels,
-    // The activity bar (ui/shell/ActivityBar.h): the left panel's views, then the account and the settings at its foot
+    // The activity bar (ui/shell/ActivityBar.h): the left panel's views, then the settings at its foot
     library,  // the browser
     project,  // what the project holds: a clipboard's list
     versions, // the project's versions: a branch
-    account,
     settings,
     reload, // a crashed plug-in loaded again (ui/project/ProjectView.h): an arrow going round
     // The Versions view (ui/versions/VersionsView.h)

@@ -78,7 +78,7 @@ selected sound and the preview's controls. The places at the top of the tree, in
   folder shows under that folder's device.
 - A device's row shows a chevron only while it has presets, as the index counts them (no disk on the message thread):
   a device without any opens to nothing. While the index is first made the rows show none, and gain them once it is in.
-  Where the index doesn't hold a presets' folder that is there whole (a library larger than it holds: 50,000 sounds,
+  Where the index doesn't hold a presets' folder that is there whole (a library larger than it holds: 200,000 sounds,
   or as many folders), every device's row may open, reads its presets from the disk as it opens, and one without
   presets says so. A device without a folder name has none.
 - An open device's row whose count changes (a preset saved from a plug-in's window, or one that came from outside) is
@@ -121,7 +121,7 @@ what they hold.
 - Showing the browser by its icon gives the keys to the browser itself, not to the search field, so that Space still
   plays the song while the browser is looked through.
 - A background thread indexes the sounds, first by their names, then again with what their loop data say. It indexes
-  up to 50,000 sounds; a larger library is searched as far as that, and the results say so. It follows a folder that
+  up to 200,000 sounds; a larger library is searched as far as that, and the results say so. It follows a folder that
   links elsewhere, but not one that leads back into a folder it is already in (a link, however it is written, or a mount):
   every folder is known by its volume and what the file system knows it by there, links followed, or by the path its links
   lead to; where the volume can't be told, the same identifier is enough.
@@ -169,7 +169,7 @@ same, on a thread of their own. Where the folder differs (a file added, removed 
 into it by another program), its rows are brought up to date in place (what is selected, what is open and where the
 list is scrolled stay; nothing is remade where nothing differs), and the index is patched for that folder by its own
 rules, so that search and the filters find what is there. While the index is first made, or in a library larger than
-it holds (50,000 sounds), a folder is read on a thread of its own alone: its row says "Reading this folder..." until its
+it holds (200,000 sounds), a folder is read on a thread of its own alone: its row says "Reading this folder..." until its
 rows are in. Down, Up or Enter pressed on that folder meanwhile act on its rows once they are in, if they come within a
 moment and nothing else was done first (a click, another key, text typed); else the key is dropped, never run later on
 what is selected then. Nothing else waits for it: the search, the filters, other folders and their keys go on.

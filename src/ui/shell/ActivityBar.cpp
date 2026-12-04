@@ -144,7 +144,7 @@ private:
 };
 
 //==============================================================================
-// An icon at the bar's foot, which opens its menu.
+// The icon at the bar's foot, which opens its menu.
 class ActivityBar::FootItem : public juce::Button
 {
 public:
@@ -188,18 +188,16 @@ ActivityBar::ActivityBar (CommandBridge& bridge, ProjectContext& projectContext)
       browserItem (std::make_unique<Item> (bridge, LeftView::browser, Icon::library)),
       projectItem (std::make_unique<Item> (bridge, LeftView::project, Icon::project)),
       versionsItem (std::make_unique<Item> (bridge, LeftView::versions, Icon::versions)),
-      accountItem (std::make_unique<FootItem> ("Account", Icon::account)),
       settingsItem (std::make_unique<FootItem> ("Settings", Icon::settings))
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle ("Activity bar");
 
-    accountItem->onClick = [this] { showAccountMenu(); };
     settingsItem->onClick = [this]
     { makeSettingsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (settingsItem.get())); };
 
-    for (auto* item : std::initializer_list<juce::Component*> { browserItem.get(), projectItem.get(), versionsItem.get(), accountItem.get(),
-                                                                settingsItem.get() })
+    for (auto* item :
+         std::initializer_list<juce::Component*> { browserItem.get(), projectItem.get(), versionsItem.get(), settingsItem.get() })
         addAndMakeVisible (item);
 
     refreshTooltips();
@@ -237,7 +235,6 @@ void ActivityBar::refreshTooltips()
     browserItem->refreshTooltip();
     projectItem->refreshTooltip();
     versionsItem->refreshTooltip();
-    accountItem->setTooltip ("Account: none yet. Your projects and their history stay on this computer");
     settingsItem->setTooltip (withShortcut (commands, "Settings: audio, MIDI, keys, themes and the other settings", "options.settings"));
 }
 
@@ -254,11 +251,6 @@ int ActivityBar::getVersionsBadge() const
 juce::Button& ActivityBar::getButton (LeftView view)
 {
     return getItem (view);
-}
-
-juce::Button& ActivityBar::getAccountButton()
-{
-    return *accountItem;
 }
 
 juce::Button& ActivityBar::getSettingsButton()
@@ -308,16 +300,6 @@ juce::PopupMenu ActivityBar::makeSettingsMenu()
     return menu;
 }
 
-void ActivityBar::showAccountMenu()
-{
-    // Accounts are to come (docs/design/versions.md: Later, the cloud on top): what there is to say of them now.
-    juce::PopupMenu menu;
-    menu.addSectionHeader ("Account");
-    menu.addItem ("Accounts aren't built yet", false, false, nullptr);
-    menu.addItem ("Your projects and their history stay on this computer", false, false, nullptr);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (accountItem.get()));
-}
-
 void ActivityBar::updateBadge()
 {
     versionsItem->setBadge (countChanges (context)); // each line once
@@ -335,7 +317,7 @@ void ActivityBar::paint (juce::Graphics& g)
 
 void ActivityBar::resized()
 {
-    // The views' icons from the top, the account's and the settings' up from the foot, so far apart as VS Code's.
+    // The views' icons from the top, the settings' at the foot, so far apart as VS Code's.
     auto area = getLocalBounds().withTrimmedRight (1).reduced (0, Shell::activityItemGap / 2);
 
     for (auto* item : { browserItem.get(), projectItem.get(), versionsItem.get() })
@@ -345,7 +327,5 @@ void ActivityBar::resized()
     }
 
     settingsItem->setBounds (area.removeFromBottom (Shell::activityItemHeight));
-    area.removeFromBottom (Shell::activityItemGap);
-    accountItem->setBounds (area.removeFromBottom (Shell::activityItemHeight));
 }
 } // namespace phazite::ui

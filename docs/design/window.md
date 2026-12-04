@@ -425,6 +425,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - Design tokens in a file in the Design Tokens Community Group's format, generated into C++, and a gallery app that
   shows every control in every theme: Planned, roadmap phase A4.
 - A declarative layout tool for dialogs: Declined unless dialogs become a bottleneck.
+- An account's icon at the activity bar's foot, above the gear: Planned, with the first thing an account does (the
+  online platform, after version 1); until then the gear is alone there.
 
 ## In the code
 
