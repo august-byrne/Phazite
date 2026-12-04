@@ -218,6 +218,15 @@ namespace
         const auto cutOf = [&clipboard, isRange] (const Clipboard::CopiedClip& copied)
         { return isRange ? copied.beats.getIntersectionWith (clipboard.range) : copied.beats; };
 
+        // A range's clip lands only where what lay of it in the range is long enough for a clip (Clips.h:
+        // isLongEnoughForClip()): a clip that only reached a little into the range leaves nothing to paste, and takes no
+        // track.
+        const auto lands = [song, &cutOf, isRange] (const Clipboard::CopiedClip& copied)
+        {
+            const auto cut = cutOf (copied);
+            return ! isRange || isLongEnoughForClip (*song, copied.clip, cut.getStart(), cut.getEnd());
+        };
+
         // At the playhead, or as far as the latest clip can start there (PlaylistModel.h: keepClipsMoveInSong()): near the song's
         // last beat, earlier, the clips as far apart as they were.
         auto distance = getPlayheadBeat (*song) - clipboard.range.getStart();
@@ -240,7 +249,8 @@ namespace
         auto needed = 0;
 
         for (const auto& copied : clipboard.clips)
-            needed = std::max (needed, first + copied.trackOffset + 1);
+            if (lands (copied))
+                needed = std::max (needed, first + copied.trackOffset + 1);
 
         while (first >= 0 && needed > (int) tracks.size())
         {
@@ -259,6 +269,12 @@ namespace
 
         for (const auto& copied : clipboard.clips)
         {
+            if (! lands (copied))
+            {
+                destinations.push_back ({});
+                continue;
+            }
+
             const auto audio = copied.clip.isAudio();
             const auto canTake = [&] (TrackID track)
             {
@@ -302,19 +318,11 @@ namespace
 
             auto clip = pasteClip (*song, copied, track);
 
+            if (isRange && clip.isValid())
+                clip = keepPartOfClip (*song, clip, clipboard.range); // what lay outside the range goes
+
             if (! clip.isValid())
                 continue;
-
-            if (isRange)
-            {
-                if (const auto rest = splitClips (*song, { clip }, clipboard.range.getStart()); ! rest.empty())
-                {
-                    deleteClips (*song, { clip }, false); // what lay before the range
-                    clip = rest.front();
-                }
-
-                deleteClips (*song, splitClips (*song, { clip }, clipboard.range.getEnd()), false);
-            }
 
             moveClip (*song, clip, landingOf (copied).getStart(), track);
             pasted.push_back (clip);

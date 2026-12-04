@@ -253,8 +253,24 @@ void slipClip (Song&, ClipID, double startOffsetSeconds, double distanceSeconds)
 double getClipStartOffset (const Song&, ClipID);
 
 //==============================================================================
-// Splits each clip that the beat falls inside into two there. Returns the new right-hand parts.
+// Whether what lies of a clip between two beats is long enough for a clip: longer than a millisecond, and of a MIDI clip at
+// least the shortest a clip is (ClipsValue.h: shortestClipBeats; an audio clip has no shortest length). What is shorter is
+// none the song's file holds (a MIDI clip that short opens the shortest a clip is), so no edit leaves it: Split leaves a
+// clip whole where a half would be that short, a time range deleted takes what it would leave that short, and an edit that
+// splits clips at a beat to move what lies on one side of it takes a clip left whole across the beat with the side the
+// rest of it is on (Arrangement.cpp: getStartAmong(), liesIn()). Not long enough where the second beat isn't after the
+// first.
+bool isLongEnoughForClip (const Song&, const ClipValue&, BeatPosition from, BeatPosition to);
+
+// Splits each clip that the beat falls inside into two there, where both halves are long enough for a clip
+// (isLongEnoughForClip()). Returns the new right-hand parts.
 std::vector<ClipID> splitClips (Song&, const std::vector<ClipID>&, BeatPosition);
+
+// Cuts a clip to a time range, as a copy of a clip is cut to the range it was copied in: what lies of it outside the range
+// goes, cut off as Split cuts, or trimmed off where it is too short to be a clip. Returns the clip left (another ID than
+// the one given where it was cut at the range's start), or none, the clip gone, where what lies of it in the range is too
+// short for a clip. In the caller's undo step.
+ClipID keepPartOfClip (Song&, ClipID, BeatRange);
 
 // Splits the clips on these tracks at both edges of a time range.
 void splitClipsAtEdges (Song&, const std::vector<TrackID>&, BeatRange);
@@ -283,8 +299,9 @@ void nudgeClips (Song&, const std::vector<ClipID>&, BeatDuration);
 // automation in it, and what comes after moves back by its length.
 void deleteClips (Song&, const std::vector<ClipID>&, bool closeGap);
 
-// Deletes what lies in a time range on some tracks: clips inside it go, clips across its edges are trimmed or split,
-// and the tracks' automation in it goes. With closeGap, what comes after on those tracks moves back to fill the gap.
+// Deletes what lies in a time range on some tracks: clips inside it go, clips across its edges are trimmed or split
+// (what would be left of one, too short for a clip, goes too: isLongEnoughForClip()), and the tracks' automation in it
+// goes. With closeGap, what comes after on those tracks moves back to fill the gap.
 // (Removing time from the whole song, sections too, is Arrangement.h's removeTime().)
 void deleteTimeRange (Song&, BeatRange, const std::vector<TrackID>&, bool closeGap);
 

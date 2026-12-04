@@ -8,6 +8,9 @@
 #include "model/chords/internal/Chords.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <algorithm>
+#include <initializer_list>
+
 namespace phazite
 {
 namespace
@@ -18,6 +21,33 @@ namespace
     void splitContentAt (Song& song, BeatPosition beat)
     {
         splitClips (song, getAllClips (song), beat);
+    }
+
+    // Where a clip starts for an edit that has split the clips at its edges (splitContentAt()) to move what lies after one:
+    // its start, or the edge it starts just before, where Split left it whole, as what lies of it before the edge is too
+    // short for a clip (Clips.h: isLongEnoughForClip()). It goes with what is after the edge, where the rest of it is.
+    BeatPosition getStartAmong (const Song& song, const ClipValue& clip, std::initializer_list<BeatPosition> edges)
+    {
+        const auto range = getLiveClipRange (song, clip);
+        auto start = clip.start;
+
+        // The last such edge, where it lies across several: the rest of it is after that one.
+        for (const auto edge : edges)
+            if (range.getStart() < edge && edge < range.getEnd() && ! isLongEnoughForClip (song, clip, range.getStart(), edge))
+                start = std::max (start, edge);
+
+        return start;
+    }
+
+    // Whether a clip lies in a range whose edges the clips were split at: wholly, or but for what Split left of it past an
+    // edge, too short for a clip.
+    bool liesIn (const Song& song, const ClipValue& clip, BeatRange clipRange, BeatRange range)
+    {
+        if (clipRange.getStart() >= range.getStart() - tinyBeats && clipRange.getEnd() <= range.getEnd() + tinyBeats)
+            return true;
+
+        return clipRange.overlaps (range) && ! isLongEnoughForClip (song, clip, clipRange.getStart(), range.getStart())
+               && ! isLongEnoughForClip (song, clip, range.getEnd(), clipRange.getEnd());
     }
 
     // Moves a clip of the song later on its track (earlier if negative), playing what it did.
@@ -34,12 +64,12 @@ void insertTime (Song& song, BeatPosition at, BeatDuration length)
     if (length <= BeatDuration())
         return;
 
-    // Split what crosses the time, then move every clip from it on: clips move before the tempo changes after them, since
-    // they follow the beat.
+    // Split what crosses the time, then move every clip from it on (one left whole that starts just before it too:
+    // getStartAmong()): clips move before the tempo changes after them, since they follow the beat.
     splitContentAt (song, at);
 
     for (const auto clip : getAllClips (song))
-        if (const auto value = getClipValue (song, clip); value.has_value() && value->start >= at - tinyBeats)
+        if (const auto value = getClipValue (song, clip); value.has_value() && getStartAmong (song, *value, { at }) >= at - tinyBeats)
             moveLater (song, clip, length);
 
     insertAutomationTime (song, at, length);
@@ -98,7 +128,8 @@ void moveTime (Song& song, BeatRange range, BeatPosition destination)
     const auto isInRange = [=] (BeatPosition beat) { return beat >= start - tinyBeats && beat < end - tinyBeats; };
     const auto newPosition = [=] (BeatPosition beat) { return beat + (isInRange (beat) ? rangeShift : otherShift); };
 
-    // Each clip then lies wholly in the range, between it and the destination, or outside both.
+    // Each clip then lies wholly in the range, between it and the destination, or outside both; but for one left whole
+    // across an edge, too little of it on one side for a clip, which goes by where the rest of it is (getStartAmong()).
     for (const auto beat : { start, end, destination })
         splitContentAt (song, beat);
 
@@ -113,8 +144,8 @@ void moveTime (Song& song, BeatRange range, BeatPosition destination)
     std::vector<ClipMove> moves;
 
     for (const auto& clip : getClipValues (song))
-        if (isInChanged (clip.start))
-            moves.push_back ({ clip.id, clip.track, newPosition (clip.start) });
+        if (const auto from = getStartAmong (song, clip, { start, end, destination }); isInChanged (from))
+            moves.push_back ({ clip.id, clip.track, clip.start + (newPosition (from) - from) });
 
     // Automation keeps its shape where the edges are; the points in the stretch are put back where their beats go.
     addAutomationEdges (song, { start, end, destination });
@@ -156,8 +187,7 @@ void copyTime (Song& song, BeatRange range, BeatPosition destination, bool asAli
     std::vector<Source> sources;
 
     for (const auto& clip : getClipValues (song))
-        if (const auto clipRange = getLiveClipRange (song, clip);
-            clipRange.getStart() >= start - tinyBeats && clipRange.getEnd() <= end + tinyBeats)
+        if (const auto clipRange = getLiveClipRange (song, clip); liesIn (song, clip, clipRange, range))
             sources.push_back ({ clip.id, clip.track, clipRange.getStart() - start });
 
     addAutomationEdges (song, { start, end, destination });

@@ -105,11 +105,11 @@ once it moves them; a drag that ends where it began is a click and makes no undo
 
 | Command | Key | Does |
 | --- | --- | --- |
-| Split | Ctrl+E | Splits the clips in the selected time range at its edges, or the selected clips at the playhead |
+| Split | Ctrl+E | Splits the clips in the selected time range at its edges, or the selected clips at the playhead; a clip only where both halves are long enough for a clip (a MIDI clip's 1/64 of a beat or more, an audio clip's more than a millisecond) |
 | Duplicate | Ctrl+D | Copies the selection right after it; selected tracks are copied below themselves |
 | Duplicate as Alias | | Copies the selected clips or sections as aliases |
 | Make Unique | | Turns the selected aliases into separate clips |
-| Delete | Delete | Deletes the selection |
+| Delete | Delete | Deletes the selection; what a time range would leave of a clip that is too short for one goes with it |
 | Delete and Close Gap | | Deletes the time range or clips and moves what comes after back |
 | Insert Time | Ctrl+I | Inserts empty time as long as the selected range, on every track |
 | Remove Time | Ctrl+Shift+Delete | Removes the selected range from every track |

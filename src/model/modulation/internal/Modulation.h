@@ -138,11 +138,11 @@ void renameMacro (Song&, ModulatorID, const juce::String& name);
 // forgetWhatNamesTheGone(): a MIDI link of a macro's value or of a modulator's parameter), in the caller's undo step.
 void removeModulator (Song&, ModulatorID);
 
-// A modulator's parameter's value set by hand (one of its kind's parameters: devices::getModulatorParameters()), none kept at
-// its default; and a macro's value, 0 to 1. Nothing for one the song hasn't, or of the other kind, nor for the value it holds.
-// As the parameters' code sets them (model/devices/internal/Parameters.h: setValueSetByHand(), which brings the value within
-// its range first), at a control's drag's rate: a look in the area and one value set, nothing read from an element
-// (tests/PerformanceGateTests.cpp).
+// A modulator's parameter's value set by hand (one of its kind's parameters: devices::getModulatorParameters()), held as the
+// song holds it (model/base/internal/SavedValues.h: keepHeldValue(): within its range, on its steps, none kept at its
+// default); and a macro's value, kept within 0 to 1. Nothing for one the song hasn't, or of the other kind, nor for the
+// value it holds. As the parameters' code sets them (model/devices/internal/Parameters.h: setValueSetByHand()), at a
+// control's drag's rate: a look in the area and one value set, nothing read from an element (tests/PerformanceGateTests.cpp).
 void setModulatorValueSetByHand (Song&, ModulatorID, const devices::ParameterInfo&, float value);
 void setMacroValue (Song&, ModulatorID, float value);
 

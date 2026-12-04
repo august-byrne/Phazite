@@ -7,6 +7,7 @@
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "UndoCheck.h"
+#include "devices/modulation/Modulators.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
@@ -22,6 +23,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <optional>
 
 namespace
 {
@@ -364,6 +366,60 @@ TEST_CASE ("A modulator's parameters have names of their own, and a step sequenc
     CHECK (phazite::getSteps (context, steps)[1] == doctest::Approx (0.5f));
     phazite::undo (*song.song);
     CHECK (phazite::getSteps (context, steps)[1] == doctest::Approx (values[1]));
+}
+
+TEST_CASE ("A modulator's value set by hand is held as the song's file holds it: on its parameter's steps, within its range, and none "
+           "at its default")
+{
+    // Modulation's own setter, given a value off its parameter's steps, held the value as given, which a save wrote and an
+    // open read on a step: the song opened wasn't the song saved (known bug 263 until 2026-12-04, which the model's fuzzer
+    // found). The envelope follower's gain goes from -20 to 20 dB in thousandths, 0 by default.
+    Song song;
+    const auto follower = phazite::addModulator (song.context, song.a, ModulatorType::envelopeFollower);
+    const auto kind = phazite::getModulatorValue (*song.song, follower).value().kind.value();
+    const auto index = phazite::devices::findModulatorParameter (kind, "gainDb");
+    REQUIRE (index >= 0);
+    const auto& gain = phazite::devices::getModulatorParameters (kind)[(size_t) index];
+    REQUIRE (gain.step.has_value());
+
+    const auto set = [&] (float value)
+    {
+        const phazite::UndoStep step (*song.song, "Change Gain");
+        phazite::setModulatorValueSetByHand (*song.song, follower, gain, value);
+    };
+
+    const auto held = [&]() -> std::optional<float>
+    {
+        const auto value = phazite::getModulatorValue (*song.song, follower).value();
+        const auto* found = value.values.find ((std::uint32_t) index);
+        return found != nullptr ? std::optional<float> (*found) : std::nullopt;
+    };
+
+    set (12.07005f);
+    REQUIRE (held().has_value());
+    CHECK (juce::exactlyEqual (*held(), phazite::devices::constrain (gain, 12.07005f)));
+    CHECK_FALSE (juce::exactlyEqual (*held(), 12.07005f));
+    phazite::test::checkSong (*song.song);
+
+    set (99.0f); // past its range: its end
+    REQUIRE (held().has_value());
+    CHECK (juce::exactlyEqual (*held(), gain.maximum));
+    phazite::test::checkSong (*song.song);
+
+    set (0.0002f); // nearer its default than a step: none, as the song keeps a value at its default
+    CHECK_FALSE (held().has_value());
+    phazite::test::checkSong (*song.song);
+
+    // A macro's value the same: within 0 to 1.
+    const auto macro = phazite::addModulator (song.context, song.a, ModulatorType::macro);
+
+    {
+        const phazite::UndoStep step (*song.song, "Change Macro");
+        phazite::setMacroValue (*song.song, macro, 1.5f);
+    }
+
+    CHECK (juce::exactlyEqual (phazite::getModulatorValue (*song.song, macro).value().value, 1.0f));
+    phazite::test::checkSong (*song.song);
 }
 
 TEST_CASE ("An LFO moves the synth's cutoff as the song plays")

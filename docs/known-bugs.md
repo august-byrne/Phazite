@@ -30,7 +30,7 @@ the song's values reached `main` (2026-11-29), and waits to be seen again, when 
 seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
 find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 265 by the review of the fix of the bug that was 261
 (a close that took a plug-in's older answer for its own). 266 was found by the nightly's fuzzer once it ran to its end
-(2026-12-03), and 267 was seen once in CI's `linux-clang` run on the sweep's last commit. 268 was found by the nightly's fuzzer in its own harness (2026-12-04), and its places in `src/` by reading. 262 and 263 were found by the model's fuzz once it took more rounds (2026-12-03).
+(2026-12-03), and 267 was seen once in CI's `linux-clang` run on the sweep's last commit. 268 was found by the nightly's fuzzer in its own harness (2026-12-04), and its places in `src/` by reading.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -151,25 +151,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   open, Save on the second saves that one, though the question named the first. Read from the code, not reproduced. To
   fix: a close that finds another close of the same project under way joins it (one question, both callbacks), in
   `ProjectSession::closeThen()`, which the session's state (`src/app/SessionState.h`) now lets it ask.
-
-- **262. A song's whole copy doesn't read back as the same song: other clips' values.** Found by the model's fuzz
-  given more rounds (2026-12-03): `PHAZITE_FUZZ_ROUND=24` of "The model's fuzzer: random edits..." (seed 20261145), at
-  operation 168, and `PHAZITE_FUZZ_ROUND=8` of the far-out case (seed 20261132), at operation 95; in both the undo
-  walk afterwards doesn't come back to the same song either. What it means: `checkSongState()` (`tests/SongCheck.cpp`)
-  writes the song's state with the writers a save uses (`writeSongTree()`) and reads it with the readers a project
-  uses as it opens (`readSongElements()`), without the loader's pass: the song in memory holds a clip's value that a
-  save and an open don't give back. A user would meet it as a project, a version or a branch switch that comes back
-  different in a clip. Not found which edit or which value. To find it: run the round alone and compare the two
-  states' clips at that operation. The nightly's fuzzer runs the first case's rounds 0 to 89 and the far-out case's 0
-  to 29 (each case's own count, 30 times over), so it fails on both rounds until this is fixed.
-
-- **263. A song's whole copy doesn't read back as the same song: other modulation.** Found the same way (2026-12-03),
-  in "The model's fuzzer one area at a time": `PHAZITE_FUZZ_ROUND=17` (seed 20261218), at operation 39, and
-  `PHAZITE_FUZZ_ROUND=43` (seed 20261244), at operations 154 to 174, where `makeSongAsCopied()` also raises JUCE's
-  assertion in `src/model/versions/ApplySong.cpp` (`tracks.writes + valueWrites + ownWrites == 0`): the function Back
-  to Now runs after a version was opened in place, which then writes something outside the history in a release
-  build. As 262, the song holds a value (here a modulation's) that its own writers and readers don't give back. Not
-  found which edit. The nightly's fuzzer runs that case's rounds 0 to 29, so it fails on round 17 until this is fixed.
 
 - **266. JUCE's reader of XML reads past the end of a text that ends inside a hexadecimal character reference**
   (2026-12-03, found by the nightly's fuzzer in its own harness, under AddressSanitizer: a heap-buffer-overflow in

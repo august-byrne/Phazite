@@ -412,17 +412,17 @@ namespace
         return copies;
     }
 
-    // Splits a clip of the song into two at a beat, if it is far enough inside it: both halves play what they did, and stay
-    // in its alias group if it is in one; an audio clip has no fade where it is cut. The clip's value becomes its left half's;
+    // Splits a clip of the song into two at a beat, if it is far enough inside it for both halves to be clips
+    // (isLongEnoughForClip()): both halves play what they did, and stay in its alias group if it is in one; an audio clip
+    // has no fade where it is cut. The clip's value becomes its left half's;
     // returns the right half's. A beat past a clip's start's range splits it at the song's last beat (SongText.h:
     // keepDescribed()), so that the right half's offset is worked out from where it will start and plays what it did.
     std::optional<ClipValue> splitAt (Song& song, ClipValue& clip, BeatPosition target)
     {
         const auto beat = keepDescribed (target, schema::clipStart);
         const auto range = getLiveClipRange (song, clip);
-        const auto time = toSeconds (song, beat);
 
-        if (time <= toSeconds (song, range.getStart()) + splitMargin || time >= toSeconds (song, range.getEnd()) - splitMargin)
+        if (! isLongEnoughForClip (song, clip, range.getStart(), beat) || ! isLongEnoughForClip (song, clip, beat, range.getEnd()))
             return std::nullopt;
 
         auto right = clip;
@@ -470,26 +470,34 @@ namespace
         return right;
     }
 
-    // What lies in a range of a clip goes: the whole clip, or its start or end, or its middle, splitting it in two.
+    // What lies in a range of a clip goes: the whole clip, or its start or end, or its middle, splitting it in two. What
+    // would be left of it before the range or after it, too short for a clip (isLongEnoughForClip()), goes with it.
     void deleteRegionOf (Song& song, ClipValue clip, BeatRange region)
     {
         const auto range = getLiveClipRange (song, clip);
 
-        if (region.getStart() <= range.getStart() && range.getEnd() <= region.getEnd())
-        {
-            eraseClip (song, clip.id);
-        }
-        else if (range.getStart() < region.getStart() && range.getEnd() > region.getEnd())
+        if (region.isEmpty() || ! range.overlaps (region))
+            return;
+
+        const auto staysBefore = isLongEnoughForClip (song, clip, range.getStart(), region.getStart());
+        const auto staysAfter = isLongEnoughForClip (song, clip, region.getEnd(), range.getEnd());
+
+        if (staysBefore && staysAfter)
         {
             if (const auto right = splitAt (song, clip, region.getStart()))
                 trimStartTo (song, *right, region.getEnd());
         }
-        else if (range.overlaps (region))
+        else if (staysAfter)
         {
-            if (region.getEnd() < range.getEnd())
-                trimStartTo (song, clip, region.getEnd());
-            else if (range.getStart() < region.getStart())
-                trimEndTo (song, clip, region.getStart());
+            trimStartTo (song, clip, region.getEnd());
+        }
+        else if (staysBefore)
+        {
+            trimEndTo (song, clip, region.getStart());
+        }
+        else
+        {
+            eraseClip (song, clip.id);
         }
     }
 
@@ -520,26 +528,65 @@ namespace
 
     // A copy of the part of a clip that lies in a range, where that part is. The copy is cut at the range's edges as
     // Split cuts clips (an audio clip loses its fades where it is cut); the clip itself stays whole.
+    // None where what lies of the clip in the range is too short for a clip (isLongEnoughForClip()).
     ClipID copyPartOfClip (Song& song, ClipID clip, BeatRange range)
     {
-        ClipsRead read (song);
-        auto part = copyOf (song, read, clip, false);
+        const auto value = getClipValue (song, clip);
 
-        if (! part.has_value())
+        if (! value.has_value())
             return {};
 
-        if (auto rest = splitAt (song, *part, range.getStart()))
-        {
-            eraseClip (song, part->id); // what lies before the range
-            part = rest;
-        }
+        if (const auto inside = getLiveClipRange (song, *value).getIntersectionWith (range);
+            ! isLongEnoughForClip (song, *value, inside.getStart(), inside.getEnd()))
+            return {};
 
-        if (const auto after = splitAt (song, *part, range.getEnd()))
-            eraseClip (song, after->id);
-
-        return part->id;
+        ClipsRead read (song);
+        const auto part = copyOf (song, read, clip, false);
+        return part.has_value() ? keepPartOfClip (song, part->id, range) : ClipID();
     }
 } // namespace
+
+bool isLongEnoughForClip (const Song& song, const ClipValue& clip, BeatPosition from, BeatPosition to)
+{
+    if (toSeconds (song, to) - toSeconds (song, from) <= splitMargin)
+        return false;
+
+    return clip.isAudio() || to - from >= minimumClipLength;
+}
+
+ClipID keepPartOfClip (Song& song, ClipID id, BeatRange range)
+{
+    auto clip = getClipValue (song, id);
+
+    if (! clip.has_value())
+        return {};
+
+    if (const auto inside = getLiveClipRange (song, *clip).getIntersectionWith (range);
+        ! isLongEnoughForClip (song, *clip, inside.getStart(), inside.getEnd()))
+    {
+        eraseClip (song, id);
+        return {};
+    }
+
+    // Cut at the range's start, what lies before it gone; what is too short there to be cut off (splitAt()) is trimmed off.
+    if (auto rest = splitAt (song, *clip, range.getStart()))
+    {
+        eraseClip (song, clip->id);
+        clip = rest;
+    }
+    else if (getLiveClipRange (song, *clip).getStart() < range.getStart())
+    {
+        clip = trimStartTo (song, *clip, range.getStart());
+    }
+
+    // And at its end the same.
+    if (const auto after = splitAt (song, *clip, range.getEnd()))
+        eraseClip (song, after->id);
+    else if (getLiveClipRange (song, *clip).getEnd() > range.getEnd())
+        clip = trimEndTo (song, *clip, range.getEnd());
+
+    return clip->id;
+}
 
 //==============================================================================
 // The storage.

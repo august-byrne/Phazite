@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
@@ -26,6 +27,7 @@
 #include <algorithm>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -392,6 +394,23 @@ juce::String describeClips (const phazite::Song& song, phazite::TrackID track)
 
     return parts.joinIntoString (" ");
 }
+
+// A track's clips as their starts and ends in beats, exactly, from the earliest.
+using Ranges = std::vector<std::pair<double, double>>;
+
+Ranges exactRangesOf (const phazite::Song& song, phazite::TrackID track)
+{
+    Ranges ranges;
+
+    for (const auto clip : phazite::getClips (song, track))
+    {
+        const auto range = phazite::getClipRange (song, clip);
+        ranges.emplace_back (range.getStart().inBeats(), range.getEnd().inBeats());
+    }
+
+    std::sort (ranges.begin(), ranges.end());
+    return ranges;
+}
 } // namespace
 
 TEST_CASE ("Split, mute and nudge act on the selected clips")
@@ -692,6 +711,154 @@ TEST_CASE ("Splitting at a range's edges")
     // A clip that ends inside the range is cut once.
     phazite::splitClipsAtEdges (e.song, { e.tracks[1] }, { beats (5.0), beats (9.0) });
     CHECK (describeClips (e.song, e.tracks[1]) == juce::String ("1.00-5.00 5.00-7.00"));
+}
+
+TEST_CASE ("A MIDI clip is split only where both halves are as long as a clip is, and a range deleted takes what it would leave "
+           "shorter")
+{
+    // Half the shortest a clip is (ClipsValue.h: shortestClipBeats), 1/128 of a beat: 4 ms at 120 BPM, further in than the
+    // millisecond Split keeps from a clip's edges. A half that short was a clip the song held and its file didn't: saved and
+    // opened, it was 1/64 of a beat long (known bug 262 until 2026-12-04, which the model's fuzzer found).
+    const auto shortest = phazite::shortestClipBeats, sliver = shortest / 2.0;
+    const auto rangesOf = [] (const phazite::Song& song, phazite::TrackID track) { return exactRangesOf (song, track); };
+
+    SUBCASE ("split nearer its start or its end than the shortest a clip is: it stays whole")
+    {
+        ClipEdit e;
+        const auto clip = e.addClip (0, 4.0, 8.0);
+        CHECK (phazite::splitClips (e.song, { clip }, beats (4.0 + sliver)).empty());
+        CHECK (phazite::splitClips (e.song, { clip }, beats (12.0 - sliver)).empty());
+        CHECK (rangesOf (e.song, e.tracks[0]) == Ranges { { 4.0, 12.0 } });
+        phazite::test::checkSong (e.song);
+
+        // The shortest a clip is from its end: split, the right half that long.
+        CHECK (phazite::splitClips (e.song, { clip }, beats (12.0 - shortest)).size() == 1);
+        CHECK (rangesOf (e.song, e.tracks[0]) == Ranges { { 4.0, 12.0 - shortest }, { 12.0 - shortest, 12.0 } });
+        phazite::test::checkSong (e.song);
+    }
+
+    SUBCASE ("a range from just inside its start leaves nothing before it")
+    {
+        ClipEdit e;
+        e.addClip (0, 4.0, 8.0);
+        phazite::deleteTimeRange (e.song, { beats (4.0 + sliver), beats (6.0) }, { e.tracks[0] }, false);
+        CHECK (rangesOf (e.song, e.tracks[0]) == Ranges { { 6.0, 12.0 } });
+        phazite::test::checkSong (e.song);
+    }
+
+    SUBCASE ("a range to just inside its end leaves nothing after it")
+    {
+        ClipEdit e;
+        e.addClip (0, 4.0, 8.0);
+        phazite::deleteTimeRange (e.song, { beats (6.0), beats (12.0 - sliver) }, { e.tracks[0] }, false);
+        CHECK (rangesOf (e.song, e.tracks[0]) == Ranges { { 4.0, 6.0 } });
+        phazite::test::checkSong (e.song);
+    }
+
+    SUBCASE ("a range that leaves less than a clip of it, on both sides or on the one it has, takes it whole")
+    {
+        ClipEdit e;
+        e.addClip (0, 4.0, 8.0);
+        e.addClip (0, 20.0, 8.0);
+        e.addClip (0, 40.0, 8.0);
+        phazite::deleteTimeRange (e.song, { beats (4.0 + sliver), beats (12.0 - sliver) }, { e.tracks[0] }, false);
+        phazite::deleteTimeRange (e.song, { beats (18.0), beats (28.0 - sliver) }, { e.tracks[0] }, false);
+        phazite::deleteTimeRange (e.song, { beats (40.0 + sliver), beats (50.0) }, { e.tracks[0] }, false);
+        CHECK (rangesOf (e.song, e.tracks[0]).empty());
+        phazite::test::checkSong (e.song);
+    }
+
+    SUBCASE ("an audio clip, which has no shortest length, keeps what is longer than the millisecond, and loses what isn't")
+    {
+        // At 120 BPM a beat is half a second: 1/128 of a beat is 4 ms, and 1/1000 of a beat half a millisecond.
+        ClipEdit e;
+        SilentFile file;
+        const auto clip = phazite::test::addAudioClip (e.song, e.tracks[0], "Silence", file.temp.getFile(), 0.0, 1.0);
+        REQUIRE (clip.isValid());
+        const auto other = phazite::test::addAudioClip (e.song, e.tracks[1], "Silence", file.temp.getFile(), 0.0, 1.0);
+        REQUIRE (other.isValid());
+        CHECK (phazite::splitClips (e.song, { clip }, beats (0.001)).empty());
+        CHECK (phazite::splitClips (e.song, { other }, beats (sliver)).size() == 1);
+
+        // A range from half a millisecond inside it: what was before the range goes with it (and the range did go: the
+        // clip was left whole).
+        phazite::deleteTimeRange (e.song, { beats (0.001), beats (1.0) }, { e.tracks[0] }, false);
+        const auto ranges = rangesOf (e.song, e.tracks[0]);
+        REQUIRE (ranges.size() == 1);
+        CHECK (ranges[0].first == doctest::Approx (1.0));
+        CHECK (ranges[0].second == doctest::Approx (2.0));
+        phazite::test::checkSong (e.song);
+    }
+}
+
+TEST_CASE ("A clip left whole across the edge of a time edit, too little of it on one side for a clip, goes with the side the rest "
+           "of it is on")
+{
+    // A clip that starts 1/128 of a beat before a bar line, or ends as far after one, as a recorded clip does: no edit
+    // cuts that little off it (Split leaves it whole), and none leaves it behind or takes it for all of it either.
+    const auto sliver = phazite::shortestClipBeats / 2.0;
+
+    SUBCASE ("Insert Time moves one that starts just before the time, and leaves one that ends just after it")
+    {
+        ClipEdit e;
+        e.addClip (0, 4.0 - sliver, 4.0 + sliver);
+        e.addClip (1, 0.0, 4.0 + sliver);
+
+        {
+            const phazite::UndoStep step (e.song, "Insert Time");
+            phazite::insertTime (e.song, beats (4.0), lasting (2.0));
+        }
+
+        CHECK (exactRangesOf (e.song, e.tracks[0]) == Ranges { { 6.0 - sliver, 10.0 } });
+        CHECK (exactRangesOf (e.song, e.tracks[1]) == Ranges { { 0.0, 4.0 + sliver } });
+        phazite::test::checkSong (e.song);
+    }
+
+    SUBCASE ("Move Time moves one that starts just before the range with the range")
+    {
+        ClipEdit e;
+        e.addClip (0, 4.0 - sliver, 4.0 + sliver); // the range's
+        e.addClip (0, 8.0, 4.0);                   // between the range and where it goes
+
+        {
+            const phazite::UndoStep step (e.song, "Move Time");
+            phazite::moveTime (e.song, { beats (4.0), beats (8.0) }, beats (12.0));
+        }
+
+        CHECK (exactRangesOf (e.song, e.tracks[0]) == Ranges { { 4.0, 8.0 }, { 8.0 - sliver, 12.0 } });
+        phazite::test::checkSong (e.song);
+    }
+
+    SUBCASE ("Copy Time copies one that ends just after the range")
+    {
+        ClipEdit e;
+        e.addClip (0, 4.0, 4.0 + sliver);
+
+        {
+            const phazite::UndoStep step (e.song, "Copy Time");
+            phazite::copyTime (e.song, { beats (4.0), beats (8.0) }, beats (16.0), false);
+        }
+
+        CHECK (exactRangesOf (e.song, e.tracks[0]) == Ranges { { 4.0, 8.0 + sliver }, { 16.0, 20.0 + sliver } });
+        phazite::test::checkSong (e.song);
+    }
+
+    SUBCASE ("a range duplicated copies what lies in it, cut to it, and nothing of a clip that only reaches a little into it")
+    {
+        ClipEdit e;
+        e.addClip (0, 0.0, 4.0 + sliver);          // reaches a little into the range: no copy
+        e.addClip (0, 5.0, 2.0);                   // in the range
+        e.addClip (1, 4.0 - sliver, 2.0 + sliver); // from just before the range: its copy starts where the range's does
+
+        {
+            const phazite::UndoStep step (e.song, "Duplicate Range");
+            phazite::duplicateTimeRange (e.song, { beats (4.0), beats (8.0) }, { e.tracks[0], e.tracks[1] });
+        }
+
+        CHECK (exactRangesOf (e.song, e.tracks[0]) == Ranges { { 0.0, 4.0 + sliver }, { 5.0, 7.0 }, { 9.0, 11.0 } });
+        CHECK (exactRangesOf (e.song, e.tracks[1]) == Ranges { { 4.0 - sliver, 6.0 }, { 8.0, 10.0 } });
+        phazite::test::checkSong (e.song);
+    }
 }
 
 TEST_CASE ("Aliases, audio clips and fade shapes")

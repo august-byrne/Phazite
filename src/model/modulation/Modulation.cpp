@@ -7,6 +7,7 @@
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/SavedValues.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongText.h"
 #include "model/base/internal/SongValues.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Containers.h"
@@ -624,19 +625,28 @@ void setModulatorValueSetByHand (Song& song, ModulatorID id, const devices::Para
     if (index < 0)
         return;
 
-    // None at its default, as the song holds a modulator's values (ModulationValue.h).
+    // As the song holds a modulator's values (ModulationValue.h), by the rule its file's readers read them by and the
+    // devices' setter writes a device's by (SavedValues.h: keepHeldValue()), with its kind's own parameter, as they read it:
+    // within its range, on its steps, none at its default; so that what a save writes of it and an open reads is the value
+    // held, whoever calls.
+    const auto kept = keepHeldValue (devices::getModulatorParameters (*value->kind)[(size_t) index], set);
     const auto* held = value->values.find ((std::uint32_t) index);
-    const auto atDefault = isDefaultValue (info, set);
 
-    if (atDefault ? held == nullptr : (held != nullptr && juce::exactlyEqual (*held, set)))
+    if (kept.has_value() ? (held != nullptr && juce::exactlyEqual (*held, *kept)) : held == nullptr)
         return;
 
-    value->values = atDefault ? value->values.erase ((std::uint32_t) index) : value->values.set ((std::uint32_t) index, set);
+    value->values = kept.has_value() ? value->values.set ((std::uint32_t) index, *kept) : value->values.erase ((std::uint32_t) index);
     setModulator (song, *value);
 }
 
-void setMacroValue (Song& song, ModulatorID id, float set)
+void setMacroValue (Song& song, ModulatorID id, float given)
 {
+    if (! std::isfinite (given))
+        return;
+
+    // Within what a macro's value is, 0 to 1, as its file's readers read it (SongText.h: keepDescribed()).
+    const auto set = (float) keepDescribed ((double) given, schema::macroValue);
+
     if (auto value = getModulatorValue (song, id); value.has_value() && value->isMacro() && ! juce::exactlyEqual (value->value, set))
     {
         value->value = set;

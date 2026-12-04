@@ -224,6 +224,30 @@ TEST_CASE ("A copied time range pastes its clips cut to its edges, and becomes t
     CHECK (song.volumeAt (17.0) == doctest::Approx (song.volumeAt (2.0)));
 }
 
+TEST_CASE ("A copied time range pastes nothing of a clip that only reached a little into it")
+{
+    // The song's clip ends at beat 4; the range starts 1/128 of a beat before that, less than a clip can be long
+    // (ClipsValue.h: shortestClipBeats), and holds another clip from beat 5 to 7. Split leaves the first clip's copy whole
+    // at the range's start: it was pasted whole.
+    Song song;
+    const auto sliver = phazite::shortestClipBeats / 2.0;
+    const auto inRange = phazite::insertMidiClip (song.getSong(), song.tracks[0], { at (5.0), at (7.0) }, nullptr);
+    REQUIRE (inRange.isValid());
+    song.getSong().getHistory().clear();
+
+    auto& range = getRangeSelection (song.context);
+    range.set ({ at (4.0 - sliver), at (8.0) }, { song.tracks[0] });
+    REQUIRE (song.registry.invoke ("edit.copy"));
+
+    song.playheadAt (16.0);
+    REQUIRE (song.registry.invoke ("edit.paste"));
+    const auto clips = song.clipsOf (0);
+    REQUIRE (clips.size() == 3);
+    CHECK (song.rangeOf (clips[2]).getStart().inBeats() == doctest::Approx (17.0 + sliver));
+    CHECK (song.rangeOf (clips[2]).getEnd().inBeats() == doctest::Approx (19.0 + sliver));
+    phazite::test::checkSong (song.getSong());
+}
+
 TEST_CASE ("Copied notes paste at the playhead in the clip the piano roll shows there, else as far into its first clip")
 {
     Song song;
