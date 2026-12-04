@@ -363,20 +363,15 @@ public:
 
     void mouseUp (const juce::MouseEvent& e) override
     {
+        // A click on the tab that shows already changes no tab, and is still the user's choice of it: the tab that the
+        // selection brings back doesn't take its place. (Taken here, not in clicked(): JUCE's tab button keeps Button's
+        // other clicked() to itself, so GCC lets no class derived from it override either.)
+        if (! dragging && ! e.mods.isPopupMenu() && e.mouseWasClicked() && contains (e.getPosition()))
+            if (const auto index = getIndex(); juce::isPositiveAndBelow (index, (int) viewArea.shownTabs.size()))
+                viewArea.chosen = viewArea.shownTabs[(size_t) index];
+
         dragging = false;
         juce::TabBarButton::mouseUp (e);
-    }
-
-    using juce::Button::clicked; // the overload without the keys held, which this leaves as it is
-
-    // A click on the tab that shows already changes no tab, and is still the user's choice of it: the tab that the
-    // selection brings back doesn't take its place.
-    void clicked (const juce::ModifierKeys& mods) override
-    {
-        if (const auto index = getIndex(); juce::isPositiveAndBelow (index, (int) viewArea.shownTabs.size()))
-            viewArea.chosen = viewArea.shownTabs[(size_t) index];
-
-        juce::TabBarButton::clicked (mods);
     }
 
     // A tab as VS Code's editor tabs, which the tools beside them don't look like (LookAndFeel::drawViewTab()).

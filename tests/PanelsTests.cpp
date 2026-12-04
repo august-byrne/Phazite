@@ -470,6 +470,21 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     CHECK (lower.getTabNames() == both);
     CHECK (lower.getShownTab() == View::devices);
 
+    // And chosen by a click on their tab while it shows already, as the only one: the click changes no tab, and is still
+    // the choice, so the clip editor's tab doesn't take the devices' place as it comes back.
+    lower.showTab (View::clipEditor);
+    selection.selectOnly (returnTrack);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (lower.getTabNames() == juce::StringArray { "Devices" });
+    auto* devicesTab = lower.getTabbedButtonBar().getTabButton (0);
+    REQUIRE (devicesTab != nullptr);
+    phazite::test::Mouse tabMouse (*devicesTab);
+    tabMouse.click (devicesTab->getLocalBounds().getCentre());
+    selection.selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames() == both);
+    CHECK (lower.getShownTab() == View::devices);
+
     // A device of the master selected, as a click on its name in the mixer selects it: the master holds no clips either.
     for (const auto& type : phazite::getDeviceTypes (context))
         if (type.description.fileOrIdentifier == juce::String ("phaziteLimiter"))
