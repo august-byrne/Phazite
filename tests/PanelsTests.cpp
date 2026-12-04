@@ -269,7 +269,33 @@ TEST_CASE ("Each editor's tools are in its area's tab row: all that fit at the d
         CHECK (tools->getY() == 0);
         CHECK (tools->getHeight() == area->getTabBarDepth());
         CHECK (tools->getX() >= area->getTabbedButtonBar().getRight());
-        CHECK (tools->getIdealWidth() <= tools->getWidth());
+
+        // The playlist's row whole. The piano roll's has its settings after its tools since 2026-12-04 (the key, the chord
+        // stamp, ghost notes): at this size its More menu takes the two tools with another way to them, needed least
+        // (Select: Ctrl+drag; Zoom: the wheel), and nothing else.
+        if (area == &upper)
+        {
+            CHECK (tools->getIdealWidth() <= tools->getWidth());
+        }
+        else
+        {
+            for (const auto* title : { "Snap to grid", "Grid", "Smart Tool", "Paint tool", "Slice tool", "Mute tool", "Delete tool",
+                                       "Follow playback", "Key", "Chord stamp", "Ghost notes" })
+            {
+                CAPTURE (title);
+                auto* control = phazite::test::findComponentWithTitle (*tools, title);
+                REQUIRE (control != nullptr);
+                CHECK (tools->isInRow (*control));
+            }
+
+            for (const auto* title : { "Select tool", "Zoom tool" })
+            {
+                CAPTURE (title);
+                auto* control = phazite::test::findComponentWithTitle (*tools, title);
+                REQUIRE (control != nullptr);
+                CHECK_FALSE (tools->isInRow (*control));
+            }
+        }
 
         // The tabs as wide as they are at their best, none squeezed by the tools (JUCE workaround W29).
         auto& bar = area->getTabbedButtonBar();

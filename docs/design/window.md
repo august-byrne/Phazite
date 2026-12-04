@@ -205,12 +205,16 @@ There are four views, each with a tab: the playlist, the mixer, the clip editor 
   views back.
 - A tab drags only within the main window. The lower panel in a window of its own moves its views from their menus.
 
-### Tools in the tab row
+### Tools and settings in the tab row
 
-The playlist, the piano roll and the audio clip editor have no toolbar of their own. Their tools, Snap, the grid (a
-button that names the grid's size, such as "1/4 auto", and opens its menu) and Follow Playback sit in the tab row of
-the area that shows the editor, right of its tabs, after a gap with a thin line in its middle that sets the tools apart
-from the tabs. Where the row is too narrow, the least needed go into a More menu (…) at its end.
+The playlist, the piano roll and the audio clip editor have no toolbar and no column of settings of their own. Their
+tools, Snap, the grid (a button that names the grid's size, such as "1/4 auto", and opens its menu) and Follow Playback
+sit in the tab row of the area that shows the editor, right of its tabs, after a gap with a thin line in its middle
+that sets the tools apart from the tabs. An editor's own settings come after them: the piano roll's key, chord stamp
+and ghost notes, and the audio clip editor's gain, pitch, Reverse and tempo ([piano-roll.md](piano-roll.md)). Where
+the row is too narrow, the least needed go into a More menu (…) at its end, each as an item that does what its control
+does. At the first window size with every panel showing, the playlist's row shows whole, and the piano roll's leaves
+the More menu the Select and Zoom tools, which Ctrl+drag and the wheel do too.
 
 The tabs are drawn as VS Code's editor tabs, so that they don't look like the tools: the tab that shows is on its
 view's own background, joined to the view under it, with a line in the accent colour along its top; the others are
@@ -414,6 +418,9 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - Views move between the two rows by their tabs, so that nobody is held to the default places.
 - Editors' tools sit in their area's tab row, not in the transport bar: the transport bar is the song's, and the tools
   act on one editor of two that can show at once.
+- An editor's settings sit in that row too, not in a column down its left (the owner, 2026-12-04): the column took a
+  quarter of the notes' width, or the audio's, in the first window size, and the row had room once the devices had
+  one tab.
 - Automation has no tab: it is edited where it plays, under its track.
 - The inspector shows properties, not a copy of a mixer channel.
 - What follows the tempo is a setting shown where the tempo changes, not a dialog at each change; a tempo lane shows

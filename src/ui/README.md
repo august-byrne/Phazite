@@ -39,7 +39,7 @@ The base controls and what the left panel's views share.
 | `ScrollBarFade.*` | Shows an overlay scroll bar while the pointer is over what it scrolls, and fades it out after (at once, without fading, where the system shows less motion). |
 | `DisplayTicker.*` | The one timer that brings the displays up to date (meters, device editors, and every view's look at values that tell it nothing: the mixer's strips, the inspector, the Devices view, the automation lanes, the bars), each at the rate it asks for and only while it shows, with what tells them whether to repaint (`ui::DrawnNumbers`), what starts a display afresh when it shows again (`Display::shownAgain()`), and a look at a rate of its own beside what a component is (`ui::TickedLook`). |
 | `KeptComponents.h` | The components of what a view shows of a long list, kept by key: only those in view have one (the playlist's track headers, clips and lanes, the mixer's strips; and a channel's devices in its lists, all of them, `ui/mixer/DeviceLists.h`). A pass asks for those wanted, in order; one kept is the same object, a missing one is made while the pass's budget (`MakingBudget`, a part of a frame) lasts and the rest are owed to a later pass. Those no longer wanted go, before the pass asks or after it, but those in use stay (with the keyboard focus or the mouse pressed on them). |
-| `ToolRow.*` | A row of a view's controls laid out from the left, which puts the least needed into its More menu where it is too narrow; each editor's tools show in its area's tab row this way. |
+| `ToolRow.*` | A row of a view's controls laid out from the left, which puts the least needed into its More menu where it is too narrow; each editor's tools and settings show in its area's tab row this way. `RowMenuButton`, a row's button that names what is chosen and opens its menu (the grid's, the piano roll's key and chord stamp). |
 | `ViewTitle.*` | The title along a side panel view's top, with its actions (as VS Code's side bar): the left panel's views', and the inspector's, which names what it shows. |
 | `SectionHeader.*` | A section's header that folds it: a group's row or a pane's, with its count's badge. |
 | `ListRowHover.h` | Which row of a list is under the pointer. |
@@ -154,7 +154,7 @@ The piano roll, which reaches the notes by their IDs through the model's `src/mo
 | `PianoRoll.*` | The piano roll. |
 | `PianoRollParts.h` | Its parts, declared. |
 | `PianoRollRows.cpp` | The rows. |
-| `PianoRollCommands.cpp` | The transforms, the toolbar's menus and the commands. |
+| `PianoRollCommands.cpp` | The transforms, the menus of its settings in the tab row (the key, the chord stamp, the next note) and the commands. |
 | `PianoRollNotes.cpp` | The note grid. |
 | `PianoRollNoteTools.cpp` | The note grid's tools: what a press does, and the drag it makes. |
 | `PianoRollDrags.*` | The note grid's drags, a class for each kind: notes moved, resized, painted, deleted or muted, the Select and Zoom tools' rectangles, and the view panned. |
@@ -166,7 +166,7 @@ The piano roll, which reaches the notes by their IDs through the model's `src/mo
 
 | File | What it holds |
 |---|---|
-| `AudioClipEditor.*` | One audio clip in the song's bars, by its ID through the model's `src/model/arrangement/AudioClipModel.h`: its edges and fades as handles on its audio, its warp markers and the hits in its audio along its top, and its gain, pitch, reverse and tempo down the left. |
+| `AudioClipEditor.*` | One audio clip in the song's bars, by its ID through the model's `src/model/arrangement/AudioClipModel.h`: its edges and fades as handles on its audio, its warp markers and the hits in its audio along its top, and its gain, pitch, reverse and tempo in its tool row. |
 
 ## mixer/
 

@@ -124,90 +124,6 @@ namespace
 } // namespace
 
 //==============================================================================
-GridButton::GridButton()
-    : juce::Button ("Grid"),
-      arrow (createIcon (Icon::expanded))
-{
-    setTitle ("Grid");
-}
-
-void GridButton::setGrid (const juce::String& newSize, bool isAdaptive)
-{
-    if (size == newSize && adaptive == isAdaptive)
-        return;
-
-    size = newSize;
-    adaptive = isAdaptive;
-    setButtonText (adaptive ? size + ", adapting to the zoom" : size); // what screen readers say
-    repaint();
-}
-
-int GridButton::getIdealWidth() const
-{
-    // As paintButton() lays it out: each text with a pixel to spare, as a text drawn in less room than it measures loses its
-    // last letters ("2 bars aut").
-    const auto main = juce::Font (juce::FontOptions (TextSize::body)), small = juce::Font (juce::FontOptions (TextSize::small));
-    auto width = 2.0f * (float) Space::s + juce::GlyphArrangement::getStringWidth (main, size) + 1.0f + (float) GridButtonTint::arrowGap
-                 + GridButtonTint::arrowSize;
-
-    if (adaptive)
-        width += (float) Space::xs + juce::GlyphArrangement::getStringWidth (small, adaptiveGridWord) + 1.0f;
-
-    return (int) std::ceil (width);
-}
-
-void GridButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
-{
-    // A quiet button, as the row's others: the hover wash under the pointer, the focus outline with the keyboard.
-    const auto& p = getPalette (*this);
-    const auto bounds = getLocalBounds().toFloat();
-
-    if (isEnabled() && (isHighlighted || isDown))
-    {
-        g.setColour (isDown ? p.selected : p.hover);
-        g.fillRoundedRectangle (bounds, cornerRadius);
-    }
-
-    if (hasKeyboardFocus (false))
-    {
-        g.setColour (p.focus);
-        g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.0f);
-    }
-
-    // The size, "auto" after it while the grid adapts, and the arrow of a menu at the right.
-    const auto alpha = isEnabled() ? 1.0f : 0.5f;
-    const auto main = juce::Font (juce::FontOptions (TextSize::body)), small = juce::Font (juce::FontOptions (TextSize::small));
-    auto area = bounds.reduced ((float) Space::s, 0.0f);
-    const auto arrowArea =
-        area.removeFromRight (GridButtonTint::arrowSize).withSizeKeepingCentre (GridButtonTint::arrowSize, GridButtonTint::arrowSize);
-    area.removeFromRight ((float) GridButtonTint::arrowGap);
-
-    g.setColour (p.text.withMultipliedAlpha (alpha));
-    g.setFont (main);
-    const auto sizeWidth = juce::GlyphArrangement::getStringWidth (main, size);
-    g.drawText (size, area.removeFromLeft (sizeWidth + 1.0f), juce::Justification::centredLeft, false);
-
-    if (adaptive)
-    {
-        area.removeFromLeft ((float) Space::xs);
-        g.setColour (p.textMuted.withMultipliedAlpha (alpha));
-        g.setFont (small);
-        g.drawText (adaptiveGridWord, area, juce::Justification::centredLeft, false);
-    }
-
-    if (arrow != nullptr)
-    {
-        if (const auto colour = p.textMuted.withMultipliedAlpha (alpha); arrowColour != colour)
-        {
-            arrow->replaceColour (arrowColour, colour);
-            arrowColour = colour;
-        }
-
-        drawIconWithin (g, *arrow, arrowArea);
-    }
-}
-
-//==============================================================================
 // The ruler's drags (TimelineGesture.h). Below the loop's lane, the playhead, from the press: snapping to the grid (Alt places
 // it freely), the song silent while it is held, paused where it was if it played, and playing on from where the playhead is
 // let go. While a take records, the press alone takes the playhead there: each move ends the take where it is and starts
@@ -1482,7 +1398,9 @@ void TimelineEditor::updateGridControls()
 {
     snapButton.setToggleState (getGrid().snap, juce::dontSendNotification);
     const auto before = gridButton.getIdealWidth();
-    gridButton.setGrid (timelineContext.hasProject() ? describeGridStep (getGridStep()) : juce::String ("Grid"), getGrid().adaptive);
+    const auto size = timelineContext.hasProject() ? describeGridStep (getGridStep()) : juce::String ("Grid");
+    const auto adaptive = getGrid().adaptive;
+    gridButton.setText (size, adaptive ? adaptiveGridWord : "", adaptive ? size + ", adapting to the zoom" : size);
 
     // The row lays out again when the button's text needs another width ("Beat" to "1/4 beat").
     if (gridButton.getIdealWidth() != before)

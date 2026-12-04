@@ -67,21 +67,20 @@ struct EditorScreen
     // Where a beat is across the waveform.
     int xOf (double beat) { return juce::roundToInt (editor.getView().beatToX (BeatPosition::fromBeats (beat))); }
 
+    // One of its settings, in its tool row, which its area's tab row shows in the app: here in a window of its own.
     juce::Component& find (const juce::String& title)
     {
-        auto* found = phazite::test::findComponentWithTitle (editor, title);
+        auto* found = phazite::test::findComponentWithTitle (editor.getToolRow(), title);
         REQUIRE (found != nullptr);
         return *found;
     }
 
-    // The toolbar's text, which says which clip shows, where it is, and what it plays.
-    juce::String getClipText()
+    // What it says of the clip's file, at the audio's foot; nothing while it says nothing.
+    juce::String getFileText()
     {
-        for (auto* label : phazite::test::findAll<juce::Label> (editor))
-            if (label->getText().contains ("of the song"))
-                return label->getText();
-
-        return {};
+        auto* label = dynamic_cast<juce::Label*> (phazite::test::findComponentWithTitle (editor, "Audio file"));
+        REQUIRE (label != nullptr);
+        return label->isVisible() ? label->getText() : juce::String();
     }
 
     phazite::test::TemporaryFolder temp;
@@ -93,6 +92,7 @@ struct EditorScreen
     phazite::ui::CommandBridge commands { registry };
     phazite::ui::AudioClipEditor editor { commands, context };
     phazite::test::TestWindow window { editor, 1000, 400 };
+    phazite::test::TestWindow toolsWindow { editor.getToolRow(), 700, 32 }; // wide enough for every setting
 };
 } // namespace
 
@@ -152,9 +152,8 @@ TEST_CASE ("The audio clip editor shows the selected audio clip, in the song's b
     CHECK (screen.xOf (4.0) > 0);
     CHECK (screen.xOf (12.0) < screen.waveform().getWidth());
 
-    // Its controls show how it plays, and its text where it is and what it plays.
-    CHECK (screen.getClipText().contains ("at bar 2 of the song"));
-    CHECK (screen.getClipText().contains ("Vocal.wav"));
+    // Its controls show how it plays, and its text what it plays.
+    CHECK (screen.getFileText().contains ("Vocal.wav"));
     CHECK (screen.find ("Gain").isEnabled());
     CHECK_FALSE (screen.find ("Clip tempo").isEnabled()); // until it follows the tempo
 
@@ -466,7 +465,7 @@ TEST_CASE ("In the audio clip editor, Normalize beside the gain sets it from the
     screen.editor.showClip (screen.vocal);
     phazite::test::dispatchPendingMessages();
 
-    // On the gain's row, at its right.
+    // In the row, at the gain's right.
     auto& gain = screen.find ("Gain");
     auto* normalize = dynamic_cast<juce::Button*> (&screen.find ("Normalize"));
     REQUIRE (normalize != nullptr);
@@ -494,6 +493,52 @@ TEST_CASE ("In the audio clip editor, Normalize beside the gain sets it from the
     screen.editor.showClip ({});
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (normalize->isEnabled());
+}
+
+TEST_CASE ("The audio clip editor's settings are in its tool row; one that doesn't fit is in the More menu, a field to type in")
+{
+    // The owner, 2026-12-04: the settings down the editor's left took a quarter of the audio's width. In the row, the audio is
+    // as wide as the editor.
+    EditorScreen screen;
+    screen.editor.showClip (screen.vocal);
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.waveform().getWidth() == screen.editor.getWidth());
+    auto& row = screen.editor.getToolRow();
+
+    // Each in the row, left to right, where the row is wide enough for them all: no More button.
+    auto lastRight = 0;
+
+    for (const auto* title : { "Gain", "Normalize", "Pitch", "Fine tuning", "Reverse", "Follow tempo", "Clip tempo" })
+    {
+        CAPTURE (title);
+        auto& control = screen.find (title);
+        CHECK (row.isInRow (control));
+        CHECK (control.getX() >= lastRight);
+        lastRight = control.getRight();
+    }
+
+    CHECK_FALSE (row.getMoreButton().isVisible());
+
+    // Narrower, the fine tuning leaves first, for the More menu: its item says its value, and opens a field over the More
+    // button, where a value typed is set as one typed in the field itself, one undo step.
+    auto width = row.getWidth();
+
+    while (row.isInRow (screen.find ("Fine tuning")) && width > 0)
+        screen.toolsWindow.setSize (--width, 32);
+
+    REQUIRE (width > 0);
+    CHECK (row.isInRow (screen.find ("Gain")));
+    CHECK (row.getMoreButton().isVisible());
+    const auto item =
+        juce::String ("Fine tuning: ") + dynamic_cast<juce::Slider&> (screen.find ("Fine tuning")).getTextFromValue (0.0) + "...";
+    REQUIRE (phazite::test::runMenuItem (row.getMoreMenu(), { item }));
+    auto* typing = phazite::test::findAll<juce::TextEditor> (screen.toolsWindow).getFirst();
+    REQUIRE (typing != nullptr);
+    typing->setText ("25", false);
+    typing->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    CHECK (screen.get().pitch == doctest::Approx (0.25f));
+    CHECK (screen.describeUndo() == juce::String ("Undo Change Clip Pitch"));
+    phazite::test::dispatchPendingMessages(); // the field goes
 }
 
 TEST_CASE ("The clip editor's tab shows the piano roll or the audio clip editor, as the selection asks, named for it")

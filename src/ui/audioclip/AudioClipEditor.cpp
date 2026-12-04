@@ -14,8 +14,12 @@ namespace phazite::ui
 {
 namespace
 {
-    constexpr int panelWidth = 196;     // the clip's settings, down the left
-    constexpr int labelWidth = 52;      // their names
+    // The fields in the tab row, each as wide as its longest value reads ("-60.0 dB", "+48 st", "+50 ct", "240.00 BPM"), and
+    // how much each of the row's settings is needed where the row is too narrow for them all (ToolRow.h): the gain and the
+    // pitch most, which every clip uses, then what a clip that follows the tempo needs, the fine tuning least.
+    constexpr int gainWidth = 64, pitchWidth = 52, fineWidth = 52, tempoWidth = 84;
+    constexpr int gainPriority = 70, pitchPriority = 68, normalizePriority = 60, followPriority = 58, reversePriority = 55,
+                  tempoPriority = 50, finePriority = 40;
     constexpr double viewMargin = 0.02; // how much of the audio's length shows on either side of it, for its edges' grips
 
     // How the fields show their values.
@@ -860,9 +864,9 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     fineField.setTooltip ("Tunes the clip's pitch in cents, hundredths of a semitone");
     tempoField.setTooltip ("The tempo the clip's audio was played at. It plays at the song's tempo, so setting this right puts it "
                            "in time");
-    reverseButton.setTooltip ("Plays the clip's audio backwards");
-    followButton.setTooltip ("Stretches the clip to follow the song's tempo, keeping its pitch. Set the tempo its audio was played at "
-                             "below");
+    reverseButton.setTooltip ("Reverse: plays the clip's audio backwards");
+    followButton.setTooltip ("Follow tempo: stretches the clip to follow the song's tempo, keeping its pitch. Set the tempo its audio "
+                             "was played at in the field beside this");
 
     // Each drag of a field is one undo step; a typed value, a notch of the wheel and a key press are one each.
     setUpField (gainField, "Change Clip Gain", [this] { setClipGain (context, clip, (float) gainField.getValue()); });
@@ -875,37 +879,56 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
         refresh();
     };
 
-    reverseButton.setTitle ("Reverse");
     reverseButton.setClickingTogglesState (true);
-    reverseButton.onClick = [this]
-    {
-        setClipReversed (context, clip, reverseButton.getToggleState());
-        refresh();
-    };
-    followButton.setTitle ("Follow tempo");
+    reverseButton.onClick = [this] { setReversed (reverseButton.getToggleState()); };
     followButton.setClickingTogglesState (true);
-    followButton.onClick = [this]
-    {
-        setClipFollowsTempo (context, clip, followButton.getToggleState());
-        refresh();
-    };
+    followButton.onClick = [this] { setFollowsTempo (followButton.getToggleState()); };
 
-    for (auto [label, text] : { std::pair { &gainLabel, "Gain" }, std::pair { &pitchLabel, "Pitch" }, std::pair { &fineLabel, "Fine" },
-                                std::pair { &tempoLabel, "Tempo" } })
+    // In the tab row, after Snap and the grid: the gain with Normalize, the pitch and its fine tuning, Reverse, and Follow
+    // Tempo with the clip's tempo. A click leaves the keys where they were, as one on the row's other buttons.
+    for (auto* button : { &normalizeButton, &reverseButton, &followButton })
     {
-        label->setText (text, juce::dontSendNotification);
-        label->setFont (juce::FontOptions (TextSize::small));
-        addAndMakeVisible (label);
+        button->setQuiet (true);
+        button->setMouseClickGrabsKeyboardFocus (false);
     }
 
-    // Which clip, where in the song, and its file: at the foot of the settings, its lines as many as there is room for.
-    clipLabel.setJustificationType (juce::Justification::topLeft);
-    clipLabel.setFont (juce::FontOptions (TextSize::small));
-    setThemeColour (clipLabel, juce::Label::textColourId, &Palette::textMuted);
+    const auto addButtonToRow = [this] (IconButton& button, int priority, int gapBefore, std::function<void (juce::PopupMenu&)> addToMenu)
+    {
+        toolRow.add ({ .control = &button,
+                       .getWidth = [] { return ToolRowTint::button; },
+                       .addToMenu = std::move (addToMenu),
+                       .priority = priority,
+                       .gapBefore = gapBefore });
+    };
 
-    for (auto* c : std::initializer_list<juce::Component*> { &gainField, &normalizeButton, &pitchField, &fineField, &tempoField,
-                                                             &reverseButton, &followButton, &clipLabel, waveform.get() })
-        addAndMakeVisible (c);
+    addFieldToRow (gainField, gainWidth, gainPriority, ToolRowTint::groupGap);
+    addButtonToRow (normalizeButton, normalizePriority, ToolRowTint::gap, [this] (juce::PopupMenu& menu)
+                    { menu.addItem ("Normalize", normalizeButton.isEnabled(), false, [this] { normalizeButton.onClick(); }); });
+    addFieldToRow (pitchField, pitchWidth, pitchPriority, ToolRowTint::groupGap);
+    addFieldToRow (fineField, fineWidth, finePriority, ToolRowTint::gap);
+    addButtonToRow (reverseButton, reversePriority, ToolRowTint::groupGap,
+                    [this] (juce::PopupMenu& menu)
+                    {
+                        menu.addItem ("Reverse", reverseButton.isEnabled(), reverseButton.getToggleState(),
+                                      [this] { setReversed (! reverseButton.getToggleState()); });
+                    });
+    addButtonToRow (followButton, followPriority, ToolRowTint::gap,
+                    [this] (juce::PopupMenu& menu)
+                    {
+                        menu.addItem ("Follow Tempo", followButton.isEnabled(), followButton.getToggleState(),
+                                      [this] { setFollowsTempo (! followButton.getToggleState()); });
+                    });
+    addFieldToRow (tempoField, tempoWidth, tempoPriority, ToolRowTint::gap);
+    addAndMakeVisible (waveform.get());
+
+    // Its file, written at the audio's foot, over it: clicks go through it to the audio.
+    fileLabel.setFont (juce::FontOptions (TextSize::small));
+    fileLabel.setMinimumHorizontalScale (1.0f); // a long name ends in "..."
+    fileLabel.setInterceptsMouseClicks (false, false);
+    fileLabel.setTitle ("Audio file");
+    setThemeColour (fileLabel, juce::Label::textColourId, &Palette::textMuted);
+    setThemeColour (fileLabel, juce::Label::backgroundColourId, &Palette::background);
+    addChildComponent (fileLabel);
 
     context.getSongSelection().addChangeListener (this);
     context.addListener (this);
@@ -917,6 +940,65 @@ AudioClipEditor::~AudioClipEditor()
     fieldDrag = nullptr; // ends a drag in progress, keeping its change
     context.removeListener (this);
     context.getSongSelection().removeChangeListener (this);
+}
+
+void AudioClipEditor::setReversed (bool reversed)
+{
+    setClipReversed (context, clip, reversed);
+    refresh();
+}
+
+void AudioClipEditor::setFollowsTempo (bool follows)
+{
+    setClipFollowsTempo (context, clip, follows);
+    refresh();
+}
+
+void AudioClipEditor::addFieldToRow (NumberField& field, int width, int priority, int gapBefore)
+{
+    // Out of the row, it is an item of the More menu that says its value, and opens a field to type another in.
+    toolRow.add ({ .control = &field,
+                   .getWidth = [width] { return width; },
+                   .addToMenu =
+                       [this, &field] (juce::PopupMenu& menu)
+                   {
+                       menu.addItem (field.getTitle() + ": " + field.getTextFromValue (field.getValue()) + "...", field.isEnabled(), false,
+                                     [this, &field] { typeValueOf (field); });
+                   },
+                   .priority = priority,
+                   .gapBefore = gapBefore });
+}
+
+void AudioClipEditor::typeValueOf (NumberField& field)
+{
+    // Over the row's More button, whose menu asked for it: what is typed is set as a value typed in the field itself is, one
+    // undo step.
+    auto& anchor = toolRow.getMoreButton();
+    auto* parent = TypedField::findParent (anchor);
+
+    if (parent == nullptr)
+        return;
+
+    typedField = std::make_unique<TypedField> (anchor);
+    typedField->getTarget = [&anchor] (const juce::Component& in) { return in.getLocalArea (&anchor, anchor.getLocalBounds()); };
+    typedField->getTexts = [&field]
+    {
+        return juce::StringArray { field.getTextFromValue (field.getMinimum()), field.getTextFromValue (field.getMaximum()),
+                                   field.getTextFromValue (field.getValue()) };
+    };
+    typedField->onApply = [&field] (const juce::String& text)
+    { field.setValue (juce::jlimit (field.getMinimum(), field.getMaximum(), field.getValueFromText (text)), juce::sendNotificationSync); };
+    typedField->onFinished = [safeThis = juce::Component::SafePointer<AudioClipEditor> (this)]
+    {
+        juce::MessageManager::callAsync (
+            [safeThis]
+            {
+                if (safeThis != nullptr && safeThis->typedField != nullptr && safeThis->typedField->isFinished())
+                    safeThis->typedField = nullptr;
+            });
+    };
+    parent->addAndMakeVisible (*typedField);
+    typedField->show (field.getTextFromValue (field.getValue()));
 }
 
 void AudioClipEditor::setUpField (NumberField& field, const juce::String& undoName, std::function<void()> change)
@@ -1067,14 +1149,19 @@ void AudioClipEditor::updateControls()
         c->setEnabled (shown);
 
     tempoField.setEnabled (shown && info->followsTempo);
-    tempoLabel.setEnabled (tempoField.isEnabled());
     normalizeButton.setEnabled (shown && info->state != AudioState::missing); // which it reads the peak of
 
+    // What it plays: its file's name, rate, channels and length.
+    const auto hasFile = shown && info->state != AudioState::missing;
+    fileLabel.setText (hasFile ? info->fileName + ", " + formatSampleRate (info->sampleRate) + " " + describeChannels (info->channels)
+                                     + ", " + formatDuration (info->seconds)
+                               : juce::String(),
+                       juce::dontSendNotification);
+    fileLabel.setVisible (hasFile);
+    placeFileLabel();
+
     if (! shown)
-    {
-        clipLabel.setText ({}, juce::dontSendNotification);
         return;
-    }
 
     // Not while a field is dragged or typed in: what it shows is what is being set.
     if (fieldDrag == nullptr && ! isTypingInField())
@@ -1090,18 +1177,6 @@ void AudioClipEditor::updateControls()
 
     reverseButton.setToggleState (info->reversed, juce::dontSendNotification);
     followButton.setToggleState (info->followsTempo, juce::dontSendNotification);
-
-    // Which clip, where in the song, and its file.
-    const auto row = getTrackRow (context, info->clip.track);
-    auto text = info->clip.name + (row.has_value() ? " on " + row->name : juce::String()) + ", at bar "
-                + juce::String (getBarAt (context, info->clip.range.getStart()) + 1) + " of the song";
-
-    if (info->state != AudioState::missing)
-        text << "\n"
-             << info->fileName << ", " << formatSampleRate (info->sampleRate) << " " << describeChannels (info->channels) << ", "
-             << formatDuration (info->seconds);
-
-    clipLabel.setText (text, juce::dontSendNotification);
 }
 
 void AudioClipEditor::fitView()
@@ -1181,46 +1256,26 @@ void AudioClipEditor::timelineChanged()
 void AudioClipEditor::paint (juce::Graphics& g)
 {
     paintEditorBackground (g);
+}
 
-    // The settings' panel, down the left.
-    const auto& p = getPalette (*this);
-    g.setColour (p.border);
-    g.fillRect (panelWidth - 1, 0, 1, getHeight());
+void AudioClipEditor::placeFileLabel()
+{
+    // At the audio's foot, at its left, as wide as its text, within the audio.
+    const auto area = waveform->getBounds().reduced (Space::s);
+    const auto width = juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (fileLabel.getFont(), fileLabel.getText())))
+                       + fileLabel.getBorderSize().getLeftAndRight() + 1;
+    const auto height = juce::roundToInt (std::ceil (fileLabel.getFont().getHeight())) + Space::xs;
+    fileLabel.setBounds (area.getX(), area.getBottom() - height, std::min (width, area.getWidth()), height);
+    fileLabel.toFront (false);
 }
 
 void AudioClipEditor::resized()
 {
-    // Its tools are in its area's tab row (TimelineEditor::getToolRow()).
+    // Its settings are in its area's tab row (TimelineEditor::getToolRow()): the audio takes its whole width.
     auto area = getLocalBounds();
-    auto panel = area.removeFromLeft (panelWidth).reduced (Space::s);
-
-    const auto nextRow = [&panel]
-    {
-        const auto row = panel.removeFromTop (controlHeight);
-        panel.removeFromTop (Space::xs);
-        return row;
-    };
-
-    const auto layOutField = [] (juce::Label& label, juce::Component& field, juce::Rectangle<int> row)
-    {
-        label.setBounds (row.removeFromLeft (labelWidth));
-        field.setBounds (row);
-    };
-
-    // Normalize at the gain's right, which it sets.
-    auto gainRow = nextRow();
-    normalizeButton.setBounds (gainRow.removeFromRight (controlHeight));
-    gainRow.removeFromRight (Space::xs);
-    layOutField (gainLabel, gainField, gainRow);
-    layOutField (pitchLabel, pitchField, nextRow());
-    layOutField (fineLabel, fineField, nextRow());
-    reverseButton.setBounds (nextRow());
-    followButton.setBounds (nextRow());
-    layOutField (tempoLabel, tempoField, nextRow());
-    clipLabel.setBounds (panel.withTrimmedTop (Space::xs));
-
     placeTimelinePart (ruler, area.removeFromTop (rulerHeight));
     waveform->setBounds (area);
+    placeFileLabel();
 
     if (info.has_value())
         fitView();

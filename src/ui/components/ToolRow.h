@@ -12,10 +12,36 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <memory>
 #include <vector>
 
 namespace phazite::ui
 {
+// A row's button that names what is chosen and opens its menu, with an arrow that says a click opens one: the grid's size as
+// an editor uses it now, "1/4 beat" or "2 bars", with "auto" after it, quieter, while the grid adapts to the zoom; the piano
+// roll's key ("C minor", "snap" after it) and chord stamp. Quiet, as the row's icon buttons; its text muted while nothing
+// is chosen there ("Key", "Chord"). As wide as what it says (getIdealWidth()): the grid's was 180 pixels wide in a toolbar
+// of its own until 2026-11-13.
+class RowMenuButton : public juce::Button
+{
+public:
+    explicit RowMenuButton (const juce::String& title);
+
+    // What it says: its text, a quieter word after it (none for an empty one), and what a screen reader says of both (the text,
+    // if not given); and whether the text names something chosen, or is muted.
+    void setText (const juce::String& text, const juce::String& quieter = {}, const juce::String& spoken = {});
+    void setChosen (bool);
+    int getIdealWidth() const;
+
+    void paintButton (juce::Graphics&, bool isHighlighted, bool isDown) override;
+
+private:
+    juce::String text, quieterWord;
+    bool chosen = true;
+    std::unique_ptr<juce::Drawable> arrow;
+    juce::Colour arrowColour { madeIconColour };
+};
+
 class ToolRow : public juce::Component
 {
 public:
@@ -43,6 +69,7 @@ public:
     // Whether a control shows in the row now, rather than in the More menu (for tests).
     bool isInRow (const juce::Component&) const;
     juce::Button& getMoreButton() noexcept { return moreButton; }
+    juce::PopupMenu getMoreMenu() const; // what the More button shows now: what doesn't fit, then the owner's own
 
     // How wide the row is with every control it wants in it, and the More button if it always shows.
     int getIdealWidth() const;

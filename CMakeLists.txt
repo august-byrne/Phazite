@@ -753,6 +753,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/folder-plus.svg
         resources/icons/lucide/folder.svg
         resources/icons/lucide/funnel.svg
+        resources/icons/lucide/ghost.svg
         resources/icons/lucide/git-branch.svg
         resources/icons/lucide/headphones.svg
         resources/icons/lucide/info.svg
@@ -778,6 +779,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/plus.svg
         resources/icons/lucide/redo-2.svg
         resources/icons/lucide/repeat.svg
+        resources/icons/lucide/rewind.svg
         resources/icons/lucide/rotate-cw.svg
         resources/icons/lucide/scissors.svg
         resources/icons/lucide/search.svg

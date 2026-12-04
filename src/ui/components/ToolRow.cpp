@@ -3,10 +3,104 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 
 namespace phazite::ui
 {
+RowMenuButton::RowMenuButton (const juce::String& title)
+    : juce::Button (title),
+      arrow (createIcon (Icon::expanded))
+{
+    setTitle (title);
+}
+
+void RowMenuButton::setText (const juce::String& newText, const juce::String& quieter, const juce::String& spoken)
+{
+    if (text == newText && quieterWord == quieter)
+        return;
+
+    text = newText;
+    quieterWord = quieter;
+    setButtonText (spoken.isNotEmpty() ? spoken : text); // what screen readers say
+    repaint();
+}
+
+void RowMenuButton::setChosen (bool isChosen)
+{
+    if (chosen != isChosen)
+    {
+        chosen = isChosen;
+        repaint();
+    }
+}
+
+int RowMenuButton::getIdealWidth() const
+{
+    // As paintButton() lays it out: each text with a pixel to spare, as a text drawn in less room than it measures loses its
+    // last letters ("2 bars aut").
+    const auto main = juce::Font (juce::FontOptions (TextSize::body)), small = juce::Font (juce::FontOptions (TextSize::small));
+    auto width = 2.0f * (float) Space::s + juce::GlyphArrangement::getStringWidth (main, text) + 1.0f + (float) RowMenuButtonTint::arrowGap
+                 + RowMenuButtonTint::arrowSize;
+
+    if (quieterWord.isNotEmpty())
+        width += (float) Space::xs + juce::GlyphArrangement::getStringWidth (small, quieterWord) + 1.0f;
+
+    return (int) std::ceil (width);
+}
+
+void RowMenuButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
+{
+    // A quiet button, as the row's others: the hover wash under the pointer, the focus outline with the keyboard.
+    const auto& p = getPalette (*this);
+    const auto bounds = getLocalBounds().toFloat();
+
+    if (isEnabled() && (isHighlighted || isDown))
+    {
+        g.setColour (isDown ? p.selected : p.hover);
+        g.fillRoundedRectangle (bounds, cornerRadius);
+    }
+
+    if (hasKeyboardFocus (false))
+    {
+        g.setColour (p.focus);
+        g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.0f);
+    }
+
+    // Its text, the quieter word after it, and the arrow of a menu at the right.
+    const auto alpha = isEnabled() ? 1.0f : 0.5f;
+    const auto main = juce::Font (juce::FontOptions (TextSize::body)), small = juce::Font (juce::FontOptions (TextSize::small));
+    auto area = bounds.reduced ((float) Space::s, 0.0f);
+    const auto arrowArea = area.removeFromRight (RowMenuButtonTint::arrowSize)
+                               .withSizeKeepingCentre (RowMenuButtonTint::arrowSize, RowMenuButtonTint::arrowSize);
+    area.removeFromRight ((float) RowMenuButtonTint::arrowGap);
+
+    g.setColour ((chosen ? p.text : p.textMuted).withMultipliedAlpha (alpha));
+    g.setFont (main);
+    const auto textWidth = juce::GlyphArrangement::getStringWidth (main, text);
+    g.drawText (text, area.removeFromLeft (textWidth + 1.0f), juce::Justification::centredLeft, false);
+
+    if (quieterWord.isNotEmpty())
+    {
+        area.removeFromLeft ((float) Space::xs);
+        g.setColour (p.textMuted.withMultipliedAlpha (alpha));
+        g.setFont (small);
+        g.drawText (quieterWord, area, juce::Justification::centredLeft, false);
+    }
+
+    if (arrow != nullptr)
+    {
+        if (const auto colour = p.textMuted.withMultipliedAlpha (alpha); arrowColour != colour)
+        {
+            arrow->replaceColour (arrowColour, colour);
+            arrowColour = colour;
+        }
+
+        drawIconWithin (g, *arrow, arrowArea);
+    }
+}
+
+//==============================================================================
 ToolRow::ToolRow()
 {
     // Clicks between the controls go to what is behind the row: its area's tab bar.
@@ -157,7 +251,7 @@ void ToolRow::resized()
     moreButton.setVisible (needsMore() && moreX + ToolRowTint::button <= getWidth());
 }
 
-void ToolRow::showMoreMenu()
+juce::PopupMenu ToolRow::getMoreMenu() const
 {
     // What doesn't fit, each as the menu offers it, then what the owner always offers here.
     juce::PopupMenu menu;
@@ -174,6 +268,11 @@ void ToolRow::showMoreMenu()
         moreItems (menu);
     }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton));
+    return menu;
+}
+
+void ToolRow::showMoreMenu()
+{
+    getMoreMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&moreButton));
 }
 } // namespace phazite::ui

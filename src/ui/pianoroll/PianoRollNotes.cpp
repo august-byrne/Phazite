@@ -17,10 +17,10 @@ namespace
     // How much paler a note's colour gets as its velocity falls, toward the background: the quietest notes this much.
     constexpr float quietPaleness = 0.45f;
 
-    const juce::String
-        emptyHint ("Click to add a note with the length and velocity shown at the left, and drag to move it; Ctrl+drag selects notes "
-                   "in a rectangle. Right-click deletes notes, or on empty grid clears the selection; Shift+right-click opens the "
-                   "menu. Ctrl+wheel zooms, Alt+wheel makes the rows taller, and a middle drag moves the view.");
+    const juce::String emptyHint (
+        "Click to add a note with the length and velocity of the note touched last, and drag to move it; Ctrl+drag selects notes "
+        "in a rectangle. Right-click deletes notes, or on empty grid clears the selection; Shift+right-click opens the "
+        "menu. Ctrl+wheel zooms, Alt+wheel makes the rows taller, and a middle drag moves the view.");
     const juce::String
         bodyHint ("Drag to move the note, and the selected notes with it; Ctrl+drag copies them, Alt places them off the grid, and "
                   "Escape puts them back. Ctrl+click or Shift+click adds it to the selection or takes it out; right-click deletes it.");

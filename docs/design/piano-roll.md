@@ -45,12 +45,17 @@ warp markers. The tab is named for what it shows and follows the selection ([win
   playhead is in, and the first note drawn starts a clip there.
 - **Time counts from the clip:** bar 1 is where the clip's content starts, and a clip opens there. The grid and
   snapping count from it too. With several clips it counts from the first.
-- **The settings down the left,** a row each in a column between the keys and the notes, which scrolls where the piano
-  roll is short: which clips show and where they are in the song, the track's instrument, its key, what a click adds
-  (the next note's length and velocity), the chord stamp, and ghost notes.
-- **The tools, Snap, the grid and Follow Playback** are in the area's tab row, with the notes' menu (the transforms and
-  the piano roll's switches) as the More button (…) at its end. Shift+right-click opens the same menu, and on a note
-  selects it first.
+- **The tools, Snap, the grid and Follow Playback** are in the area's tab row ([window.md](window.md)), and after them
+  the piano roll's settings: the track's **key** and the **chord stamp**, each a button that names what is chosen
+  ("C minor" with "snap" after it while notes snap to it, "Maj7"; "Key" and "Chord", muted, while nothing is) and opens
+  its menu, and the **Ghost notes** switch. While the track shown has no instrument, a **Choose instrument** button in
+  the warning colour is the first of them, as its notes make no sound; with one, the Devices tab beside the piano
+  roll's shows it.
+- **The More button (…)** at the row's end holds **Next Note** (what a click adds: its length and velocity, and a
+  submenu that chooses others), then the notes' menu (the transforms and the piano roll's switches), after whatever of
+  the row doesn't fit. Shift+right-click on the notes opens the notes' menu too, and on a note selects it first.
+- **The corner over the keys** says which clips show and the bar of the song where their bar 1 is ("Riff", "Bar 17"),
+  whole in its tooltip. While nothing shows, the empty rows say what to select.
 - **The playhead** shows when the clip plays. While an alias of a clip shown plays elsewhere in the song, the playhead
   shows, fainter, which of the notes are playing. The view does not turn pages while the song plays unless Follow
   Playback is turned on.
@@ -65,7 +70,7 @@ warp markers. The tab is named for what it shows and follows the selection ([win
 
 | Gesture | Does |
 | --- | --- |
-| Click on empty grid | Adds a note with the length and velocity the Next note button shows |
+| Click on empty grid | Adds a note with the length and velocity the More menu's Next Note says |
 | Right-click a note | Deletes it |
 | Right-click empty grid | Clears the selection |
 | Drag a note's body | Moves it; Ctrl copies |
@@ -83,8 +88,8 @@ warp markers. The tab is named for what it shows and follows the selection ([win
 Rules:
 
 - **The next note** takes the length and velocity of the note pressed last with a tool that places or edits notes
-  (deleting or muting one does not choose it). Its button shows them, and its menu chooses others, or a step of the
-  grid.
+  (deleting or muting one does not choose it). The More menu's Next Note says them, and its submenu chooses others,
+  or a step of the grid.
 - **Edges:** both edges of a note have a 6-pixel zone inside it. A note too short for that is moved from inside and
   resized from 4 pixels outside its edges.
 - **Escape,** when no drag is going on, closes a transform, then deselects the notes, then picks the Smart Tool.
@@ -185,13 +190,13 @@ The notes' menu makes the selected notes slide notes (Slide Note) or portamento 
 
 ## Key, chords and ghost notes
 
-- **A key is a track's,** chosen among the piano roll's settings and off until chosen. Without one the rows are a
+- **A key is a track's,** chosen with the Key button in the tab row and off until chosen. Without one the rows are a
   piano's, black keys darker. With one, the rows outside it are shaded and Snap to Key places new notes, and notes
   dragged up or down, only on it. A new track gets the key chosen last in the song. **Use This Key on Every Track**
   gives every track the key of the track shown.
 - Transposing in steps of the key needs a key; without one it is in semitones.
 - **Chord tones:** the rows of the chord on the chord lane at each place are tinted ([chords.md](chords.md)).
-- **Chord stamps:** pick a chord type among the settings and a click places the chord.
+- **Chord stamps:** pick a chord type with the Chord button in the tab row and a click places the chord.
 - **Ghost notes:** the notes of other tracks' clips show faintly behind the clip being edited. One switch (Ghost
   Notes) shows or hides them all.
 
@@ -266,14 +271,18 @@ While the selection is an audio clip, or a track that holds audio, the tab shows
 S-curve bent to 1 is slow at both ends, to -1 quick at both. The four fade shapes of the menus and the inspector set
 the four ends of that range.
 
-**How the clip plays its audio,** down the left, as fields to drag, scroll or type in, each change one undo step:
+**How the clip plays its audio,** in the area's tab row after Snap and the grid, as fields to drag, scroll or type in,
+each named by its unit ("-3.0 dB", "+2 st", "+10 ct", "120 BPM") and its tooltip, each change one undo step. One
+that doesn't fit the row is an item of its More menu that says its value and opens a field to type another in. The
+file's name, rate and length are written at the audio's foot.
 
 - **Gain,** from -60 to +24 dB, with **Normalize** beside it, which sets the gain so that the loudest peak of the part
   of the file the clip plays is at -1 dB. Normalize is one undo step and writes no file. It reads the part as
   recorded, before pitch, stretch and fades. A silent clip keeps its gain. Nothing normalizes by itself.
 - **Pitch,** up to 48 semitones up or down, and **Fine,** 50 cents either way. The clip keeps its length.
-- **Reverse:** the same part of the audio plays, backwards, where the clip is.
-- **Follow Tempo,** with the clip's **Tempo:** following, the clip stretches with the song's tempo, keeping its pitch,
+- **Reverse,** a switch with two arrowheads pointing back: the same part of the audio plays, backwards, where the
+  clip is.
+- **Follow Tempo,** a switch with the metronome a following clip shows in the playlist, with the clip's **Tempo:** following, the clip stretches with the song's tempo, keeping its pitch,
   from the tempo its file gives, or else the song's where the clip starts, so nothing changes until either tempo does.
   Setting the tempo the audio was played at puts it in time: the clip keeps its start and the audio in it, and gets
   shorter or longer.
@@ -328,6 +337,9 @@ plays the earlier render at once.
   file's width; the owner, 2026-12-05).
 - Normalize sets the clip's gain to -1 dB and writes no file, with no level to choose.
 - One stretch algorithm, rendered in the background before it plays, rather than several played live.
+- The piano roll's and the audio clip editor's settings are in the tab row, not in a column down their left, so that
+  the notes and the audio take the editor's whole width (the owner, 2026-12-04). What a click adds is in the More
+  menu: it follows the note touched last, and is seldom set by hand.
 - One lane under the notes, which shows one thing at a time (the velocities or one controller on one channel), as FL
   Studio's event lane and Ableton Live's envelope do; no stack of lanes. Its chooser marks values the clips hold that it
   doesn't show, so that nothing plays unseen.

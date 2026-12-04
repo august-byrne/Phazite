@@ -15,11 +15,12 @@ showing.
   selected, it shows the track's clip at the playhead or the nearest one. On a track without clips, the first note you
   draw starts a clip.
 - **Time counts from the clip:** bar 1 is where the clip starts, and the grid counts from there.
-- **The settings down the left,** between the keys and the notes, from the top: which clip shows and where it is in
-  the song, the track's instrument (or **Choose instrument**), its key, the next note's length and velocity, the chord
-  stamp, and the **Ghost notes** switch.
-- **The tools,** **Snap**, the grid and **Follow Playback** are in the tab row, with the notes' menu as the More button
-  (…) at its end. **Shift**+right-click opens the same menu.
+- **The tools,** **Snap**, the grid and **Follow Playback** are in the tab row, and after them the piano roll's
+  settings: the track's **Key**, the **Chord** stamp and the **Ghost notes** switch. On a track without an instrument,
+  **Choose instrument** shows there first, as its notes make no sound.
+- **The More button (…)** at the row's end has **Next Note** and the notes' menu, and whatever of the row doesn't fit
+  the window. **Shift**+right-click on the notes opens the notes' menu too.
+- **The corner over the keys** says which clip shows and the bar of the song where it starts.
 
 Clips grow with their notes: a note drawn or moved past its clip's end makes the clip end at the end of that bar, but
 never past the start of the next clip on the track.
@@ -43,8 +44,9 @@ never past the start of the next clip on the track.
 
 A click and a right-click work this way in every keymap.
 
-**The next note.** A new note takes the length and velocity of the note you touched last. The setting down the left
-shows them ("1/4 beat, velocity 100"); click it to choose another length (or a step of the grid) and velocity.
+**The next note.** A new note takes the length and velocity of the note you touched last. **Next Note** in the More
+menu (…) says them ("1/4 beat, velocity 100"); its submenu chooses another length (or a step of the grid) and
+velocity.
 
 With Snap on, a note moves by whole steps of the grid from where it was, so a note that is off the grid stays as far
 off it; **Quantize** puts it on the grid.
@@ -127,8 +129,8 @@ Phazite's own instruments play both. Plug-ins get portamento notes as plain note
 
 ## Keys and scales
 
-A key belongs to a track. Click the key's setting down the left (it reads **Key: Off** until you choose one) and pick
-a root and a scale.
+A key belongs to a track. Click **Key** in the tab row (it reads **Key** until you choose one, then the key's name)
+and pick a root and a scale.
 
 - With a key, the rows outside it are shaded.
 - **Snap to Key** places new notes, and notes you drag up or down, only on the key's notes.
@@ -140,7 +142,7 @@ draw by.
 
 ## Chord stamps
 
-Click the chord setting down the left (**Chord: Off** until you choose one) and pick a chord: Major, Minor, 7, Maj7,
+Click **Chord** in the tab row (it reads **Chord** until you choose one, then the chord's name) and pick a chord: Major, Minor, 7, Maj7,
 m7, Sus2, Sus4, Dim, Aug, 6, m6, 9, Maj9, Power, m7b5, Dim7 or m9. From then on a click places that chord, built up from
 the note clicked. Choose **Off** for single notes again.
 

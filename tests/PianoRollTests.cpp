@@ -513,18 +513,26 @@ TEST_CASE ("The piano roll paints the chord lane's chords in the key set last wh
 
 TEST_CASE ("On a track without an instrument, the piano roll asks for one, since its notes make no sound")
 {
+    // In its tool row, first of its settings, only while the track has none: with one, the Devices tab beside it shows it.
     PianoRollScreen screen;
+    auto& row = screen.pianoRoll.getToolRow();
+    row.setSize (900, 32);
     const auto clip = screen.addClip (0, 0.0, 4.0);
     screen.select (clip);
 
-    auto* button = dynamic_cast<juce::Button*> (phazite::test::findComponentWithTitle (screen.pianoRoll, "Instrument"));
+    auto* button = dynamic_cast<juce::Button*> (phazite::test::findComponentWithTitle (row, "Choose instrument"));
     REQUIRE (button != nullptr);
+    CHECK (row.isInRow (*button));
     CHECK (button->getButtonText() == juce::String ("Choose instrument"));
+    auto* key = phazite::test::findComponentWithTitle (row, "Key");
+    REQUIRE (key != nullptr);
+    CHECK (button->getRight() <= key->getX());
 
     const auto synth = phazite::test::setOwnInstrument (screen.song, screen.tracks[0], phazite::devices::Synth::typeID);
     REQUIRE (synth.isValid());
     phazite::test::dispatchPendingMessages();
-    CHECK (button->getButtonText() == phazite::getDeviceName (screen.song, synth));
+    CHECK_FALSE (row.isInRow (*button));
+    CHECK (row.isInRow (*key));
 }
 
 TEST_CASE ("A note drawn past its clip's end shows in the clip it made longer in the frame of the click, before the piano roll hears of it")
@@ -760,13 +768,13 @@ TEST_CASE ("Ctrl+drag copies the selected notes and the one pressed, once howeve
     CHECK (screen.getNotes().size() == 3);
 }
 
-TEST_CASE ("The settings show what a click adds: the note pressed last's length and velocity, which deleting doesn't change")
+TEST_CASE ("The More menu says what a click adds: the note pressed last's length and velocity, which deleting doesn't change")
 {
     NotesScreen screen;
     auto& mouse = screen.mouse;
-    auto* button = dynamic_cast<juce::Button*> (phazite::test::findComponentWithTitle (screen.pianoRoll, "Next note"));
-    REQUIRE (button != nullptr);
-    CHECK (button->getButtonText() == juce::String ("1/4 beat, velocity 100"));
+    auto& roll = screen.pianoRoll;
+    CHECK (roll.getNextNoteText() == juce::String ("1/4 beat, velocity 100"));
+    CHECK (phazite::test::findMenuItem (roll.getToolRow().getMoreMenu(), { "Next Note: 1/4 beat, velocity 100" }) != nullptr);
 
     // A note made longer and quieter, then pressed: the next click adds one like it.
     mouse.click (screen.at (1.1));
@@ -776,7 +784,7 @@ TEST_CASE ("The settings show what a click adds: the note pressed last's length 
     mouse.click (screen.middleOf (note));
     CHECK (screen.pianoRoll.getNextNoteLength().inBeats() == doctest::Approx (2.0));
     CHECK (screen.pianoRoll.getNextNoteVelocity() == 40);
-    CHECK (button->getButtonText() == juce::String ("2 beats, velocity 40"));
+    CHECK (roll.getNextNoteText() == juce::String ("2 beats, velocity 40"));
 
     // Another note, deleted with the right button: what a click adds stays.
     const auto other =
@@ -791,32 +799,59 @@ TEST_CASE ("The settings show what a click adds: the note pressed last's length 
     mouse.click (screen.at (7.5), juce::ModifierKeys::rightButtonModifier);
     CHECK (screen.getSelected().empty());
     CHECK (screen.getNotes().size() == 1);
+
+    // Its submenu chooses others: a velocity, and the length kept.
+    REQUIRE (phazite::test::runMenuItem (roll.getNextNoteMenu(), { "127" }));
+    CHECK (roll.getNextNoteVelocity() == 127);
+    CHECK (roll.getNextNoteLength().inBeats() == doctest::Approx (2.0));
+    CHECK (phazite::test::findMenuItem (roll.getToolRow().getMoreMenu(), { "Next Note: 2 beats, velocity 127" }) != nullptr);
 }
 
-TEST_CASE ("The piano roll's settings show down its left, and its velocity lane folds to a thin row and sizes by its edge")
+TEST_CASE ("The piano roll's settings are in its tool row, and its velocity lane folds to a thin row and sizes by its edge")
 {
-    // The owner's UX audit, 2026-11-12: the toolbar along the top was too narrow for its settings at the default window size,
-    // and took a row the notes need; the velocity lane folds, as every row does, by its chevron.
+    // The owner, 2026-12-04: the settings down its left took more room than in the tab row, a quarter of the notes' width in
+    // the default window. (Before the UX audit of 2026-11-12 they had a toolbar of their own, a row the notes need.) The
+    // velocity lane folds, as every row does, by its chevron.
     using phazite::ui::PianoRoll;
     PianoRollScreen screen;
     auto& roll = screen.pianoRoll;
+    auto& row = roll.getToolRow();
+    row.setSize (900, 32);
 
-    // Down the left, from the top, each whole and left of the keys: the instrument, the key, what a click adds, the chord stamp
-    // and ghost notes.
-    auto lastBottom = 0;
+    // After the tools, left to right: the key, the chord stamp and ghost notes. The notes start right of the keys, which
+    // start at the piano roll's left edge.
+    auto lastRight = phazite::test::findComponentWithTitle (row, "Smart Tool") != nullptr
+                         ? phazite::test::findComponentWithTitle (row, "Smart Tool")->getRight()
+                         : 0;
 
-    for (const auto* title : { "Instrument", "Key", "Next note", "Chord stamp", "Ghost notes" })
+    for (const auto* title : { "Key", "Chord stamp", "Ghost notes" })
     {
         CAPTURE (title);
-        auto* button = phazite::test::findComponentWithTitle (roll, title);
+        auto* button = phazite::test::findComponentWithTitle (row, title);
         REQUIRE (button != nullptr);
-        CHECK (button->isShowing());
-        const auto bounds = roll.getLocalArea (button, button->getLocalBounds());
-        CHECK (bounds.getY() >= lastBottom);
-        CHECK (bounds.getRight() < screen.notesArea().getX());
-        CHECK (bounds.getBottom() <= roll.getHeight());
-        lastBottom = bounds.getBottom();
+        CHECK (row.isInRow (*button));
+        CHECK (button->getX() >= lastRight);
+        lastRight = button->getRight();
     }
+
+    CHECK (screen.notesArea().getX() < 100);
+
+    // Where the row is too narrow for them, they are in its More menu, each a submenu of what its button opens.
+    row.setSize (120, 32);
+    CHECK_FALSE (row.isInRow (*phazite::test::findComponentWithTitle (row, "Key")));
+    CHECK (phazite::test::findMenuItem (row.getMoreMenu(), { "Key: Off" }) != nullptr);
+    CHECK (phazite::test::findMenuItem (row.getMoreMenu(), { "Chord stamp: Off" }) != nullptr);
+    row.setSize (900, 32);
+
+    // In the corner over the keys, which clip shows and the bar of the song its bar 1 is, whole in its tooltip.
+    const auto clip = screen.addClip (0, 8.0, 4.0);
+    screen.select (clip);
+    auto* corner = dynamic_cast<juce::Label*> (&roll.getClipCorner());
+    REQUIRE (corner != nullptr);
+    CHECK (corner->getText().endsWith ("Bar 3"));
+    CHECK (corner->getTooltip().contains ("at bar 3 of the song"));
+    CHECK (roll.getLocalArea (corner, corner->getLocalBounds()).getRight() <= screen.notesArea().getX());
+    CHECK (roll.getLocalArea (corner, corner->getLocalBounds()).getBottom() <= screen.notesArea().getY());
 
     // Folded by its chevron, the lane is a thin row and the notes take its room; the settings hear of it. Shown again, as it was.
     std::vector<std::pair<int, bool>> heard;

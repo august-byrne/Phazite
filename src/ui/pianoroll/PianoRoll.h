@@ -50,10 +50,12 @@ public:
     // The gap Legato... was given last, which the Legato command leaves too (NotesModel.h: addNoteCommands()).
     double getLegatoGapBeats() const noexcept { return transform.legatoGapBeats; }
 
-    // What a click adds, as its settings show it: the length and velocity of the note touched last, as in FL Studio, or
-    // those chosen in its button's menu.
+    // What a click adds, as the More menu's Next Note says it: the length and velocity of the note touched last, as in FL
+    // Studio, or those chosen in its submenu (getNextNoteMenu(), for tests too).
     BeatDuration getNextNoteLength() const noexcept { return lastLength; }
     int getNextNoteVelocity() const noexcept { return lastVelocity; }
+    juce::String getNextNoteText() const { return describeNextNote(); }
+    juce::PopupMenu getNextNoteMenu() { return makeNextNoteMenu(); }
 
     // The velocity lane under the notes: its height, which the line between them drags, and whether it is folded to a thin
     // row by its chevron (rows fold, never close), as the settings keep them (AppShell); and its height as it shows now.
@@ -105,6 +107,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void lookAndFeelChanged() override; // another theme: its scroll bar's colours, and its instrument button's, in it
+    juce::Component& getClipCorner() noexcept { return clipLabel; } // which clips show and where, over the keys (for tests)
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
@@ -180,16 +183,20 @@ private:
 
     std::map<ClipID, ClipView> clipViews;
 
-    // Down the left (layOutSettings()), in a view that scrolls where the piano roll is too short for them, as the audio clip
-    // editor in the same tab shows its clip's settings down its left: which clips show and where, the track's instrument and
-    // key, what a click adds, the chord stamp and ghost notes. The notes' menu, with the transforms, is the More menu of the
-    // area's tab row (TimelineEditor::getToolRow()). Until 2026-11-13 they were in a toolbar along the top, which the default
-    // window was too narrow for.
-    juce::Label clipLabel; // which clips are shown, and where they are in the song
-    juce::TextButton instrumentButton, keyButton, nextNoteButton, chordButton, ghostButton { "Ghost notes" };
-    juce::Component settingsContent;
-    juce::Viewport settingsView;
-    void layOutSettings();
+    // Its settings are in its area's tab row, after the tools (TimelineEditor::getToolRow()): the track's key and the chord
+    // stamp, each a button that names what is chosen and opens its menu, and ghost notes' switch; and, only while the track
+    // shown has no instrument to play its notes, a button that chooses one. What a click adds (the next note's length and
+    // velocity) is first in the row's More menu, over the notes' menu with the transforms. Until 2026-12-04 they were a
+    // column down the left, a quarter of the notes' width in the default window (the owner: "taking up more space than they
+    // would if we just added them to the top bar"); before 2026-11-13, a toolbar of their own along the top.
+    juce::TextButton instrumentButton { "Choose instrument" };
+    RowMenuButton keyButton { "Key" }, chordButton { "Chord stamp" };
+    IconButton ghostButton { "Ghost notes", Icon::ghost };
+
+    // In the corner over the keys, which clips show and the bar of the song where their bar 1 is (the ruler counts from the
+    // clip), whole in its tooltip; and, while it shows no track, what to select, over the empty rows.
+    juce::Label clipLabel, selectHint;
+    bool asksForInstrument = false; // the row shows the button that chooses one (lacksInstrument(), as laid out last)
 
     // The velocity lane's height, while it isn't folded, and its chevron, at its top left; and where its row is, as laid out last.
     int velocityHeight = defaultVelocityHeight;
@@ -302,10 +309,10 @@ private:
     void closeTransform (bool keepSettings = false); // without keepSettings, as they were when it opened
     juce::String describeTransform() const;
 
-    // The length and velocity new notes get, which its button in the settings shows and its menu chooses.
+    // The length and velocity new notes get, which the More menu's Next Note says and its submenu chooses.
     void setNextNote (BeatDuration, int velocity);
     juce::String describeNextNote() const; // "1/4 beat, velocity 100"
-    void showNextNoteMenu();
+    juce::PopupMenu makeNextNoteMenu();
 
     // Rows: in the note grid's coordinates, row 0 at the top. A pitch as its row names it: "C4" (middle C), or a drum's name.
     int getNumRows() const;
@@ -328,10 +335,10 @@ private:
     void audition (ClipID, const std::vector<int>& pitches, int velocity, int channel = 1);
     void stopAudition();
 
-    void updateSettings();    // what the settings down the left say: the clips, the instrument, the key, the next note, the chord
-    void instrumentClicked(); // opens or replaces the track's instrument, or chooses one
-    void showChordMenu();
-    void showKeyMenu();
+    void updateSettings();        // what the row's settings and the corner say: the instrument asked for, the key, the chord, the clips
+    bool lacksInstrument() const; // the track shown could hold an instrument and has none: its notes make no sound
+    juce::PopupMenu makeChordMenu();
+    juce::PopupMenu makeKeyMenu(); // empty while no track shows
     void setDrumMode (bool);
 
     // TimelineEditor

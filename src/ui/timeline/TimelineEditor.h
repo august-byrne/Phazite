@@ -36,27 +36,6 @@ class TimelineGesture;
 class TimelineEditor;
 
 //==============================================================================
-// The grid's button in an editor's row (TimelineEditor::getToolRow()): the grid's size as the editor uses it now, "1/4 beat" or
-// "2 bars", with "auto" after it, quieter, while the grid adapts to the zoom, and an arrow that says a click opens the grid's
-// menu. As wide as what it says (getIdealWidth()): it was 180 pixels wide in a toolbar of its own until 2026-11-13.
-class GridButton : public juce::Button
-{
-public:
-    GridButton();
-
-    void setGrid (const juce::String& size, bool adaptive);
-    int getIdealWidth() const;
-
-    void paintButton (juce::Graphics&, bool isHighlighted, bool isDown) override;
-
-private:
-    juce::String size;
-    bool adaptive = false;
-    std::unique_ptr<juce::Drawable> arrow;
-    juce::Colour arrowColour { madeIconColour };
-};
-
-//==============================================================================
 // The ruler over a time line: the bar numbers, each by a tick from its foot, and shorter ticks for the other bars and the
 // beats where they are far enough apart to read, nothing finer (the owner, 2026-11-06: "less busy"; the grid under the
 // ruler shows the rest). Its lane along the top holds the loop, as Logic Pro's cycle strip does, washed under the pointer:
@@ -407,7 +386,7 @@ protected:
     // A derived editor adds its own after them.
     juce::OwnedArray<IconButton> toolButtons;
     IconButton snapButton { "Snap to grid", Icon::magnet };
-    GridButton gridButton;
+    RowMenuButton gridButton { "Grid" }; // the grid's size as the editor uses it now, "auto" after it while it adapts to the zoom
     IconButton followPlaybackButton { "Follow playback", Icon::follow };
     ToolRow toolRow;
     TimelineRuler ruler { *this };

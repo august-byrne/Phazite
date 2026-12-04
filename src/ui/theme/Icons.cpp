@@ -108,6 +108,10 @@ namespace
                 return "link.svg";
             case Icon::normalize:
                 return "arrow-up-to-line.svg";
+            case Icon::reverse:
+                return "rewind.svg";
+            case Icon::ghost:
+                return "ghost.svg";
             case Icon::maximizePanel:
                 return "maximize-2.svg";
             case Icon::restorePanels:

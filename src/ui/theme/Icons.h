@@ -56,6 +56,8 @@ enum class Icon
     lowLatency, // the Low Latency switch: a lightning bolt
     alias,      // a clip that is an alias of others in the playlist: a link
     normalize,  // an audio clip's gain set so that its loudest peak plays at the level Normalize sets: an arrow up to a line
+    reverse,    // an audio clip played backwards: two arrowheads pointing back
+    ghost,      // the piano roll's ghost notes: the other tracks' notes, faint behind the clip's
     // The lower panel's corner (ui/shell/PanelLayout.h), with detach and close
     maximizePanel,
     restorePanels,

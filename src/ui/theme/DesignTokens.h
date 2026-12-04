@@ -339,13 +339,13 @@ namespace ToolRowTint
     inline constexpr int divider = 1, dividerInset = Space::s;
 } // namespace ToolRowTint
 
-// The grid's button in an editor's row (ui/timeline/TimelineEditor.h: GridButton): its menu's arrow, in a frame so big
-// (ui::drawIconWithin()), so far from its text.
-namespace GridButtonTint
+// A row's button that names what is chosen and opens its menu (ui/components/ToolRow.h: RowMenuButton, the grid's, the
+// piano roll's key and chord stamp): its menu's arrow, in a frame so big (ui::drawIconWithin()), so far from its text.
+namespace RowMenuButtonTint
 {
     inline constexpr float arrowSize = 12.0f;
     inline constexpr int arrowGap = 4;
-} // namespace GridButtonTint
+} // namespace RowMenuButtonTint
 
 // A shortcut's keys as VS Code's command search shows them (drawKeyCaps()): each in a little box with these corners, so tall,
 // its text so big and so far from its ends, the boxes so far apart; filled in the muted text colour this opaque, outlined in

@@ -116,9 +116,9 @@ TEST_CASE ("A tool row leaves out what isn't wanted, as a tool an editor can't u
     CHECK_FALSE (screen.row.getMoreButton().isVisible()); // not left out for room: nothing for the More menu
 }
 
-TEST_CASE ("The grid's button is as wide as what it says: its size, \"auto\" while the grid adapts, and its arrow")
+TEST_CASE ("A row's menu button is as wide as what it says: the grid's size, \"auto\" while the grid adapts, and its arrow")
 {
-    // Its texts laid out as it paints them (GridButton::paintButton()): each must keep all of its letters, as a text drawn in
+    // Its texts laid out as it paints them (RowMenuButton::paintButton()): each must keep all of its letters, as a text drawn in
     // less room than it measures loses its last ones (the README's picture showed "2 bars aut", 2026-11-13).
     namespace ui = phazite::ui;
     const auto bodyFont = juce::Font (juce::FontOptions (ui::TextSize::body));
@@ -136,10 +136,10 @@ TEST_CASE ("The grid's button is as wide as what it says: its size, \"auto\" whi
 
         for (const auto adaptive : { false, true })
         {
-            ui::GridButton button;
-            button.setGrid (size, adaptive);
-            const auto room = (float) button.getIdealWidth() - 2.0f * (float) ui::Space::s - ui::GridButtonTint::arrowSize
-                              - (float) ui::GridButtonTint::arrowGap;
+            ui::RowMenuButton button { "Grid" };
+            button.setText (size, adaptive ? "auto" : "");
+            const auto room = (float) button.getIdealWidth() - 2.0f * (float) ui::Space::s - ui::RowMenuButtonTint::arrowSize
+                              - (float) ui::RowMenuButtonTint::arrowGap;
             const auto sizeWidth = juce::GlyphArrangement::getStringWidth (bodyFont, size) + 1.0f;
             CHECK (lettersShown (bodyFont, size, sizeWidth) == lettersShown (bodyFont, size, 1.0e6f));
 

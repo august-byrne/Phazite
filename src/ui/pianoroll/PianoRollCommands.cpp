@@ -124,7 +124,6 @@ void PianoRoll::setNextNote (BeatDuration length, int velocity)
 {
     lastLength = std::max (getMinimumNoteLength(), length);
     lastVelocity = juce::jlimit (1, 127, velocity);
-    nextNoteButton.setButtonText (describeNextNote());
 }
 
 juce::String PianoRoll::describeNextNote() const
@@ -134,7 +133,7 @@ juce::String PianoRoll::describeNextNote() const
     return describeNoteLength (length) + ", velocity " + juce::String (lastVelocity);
 }
 
-void PianoRoll::showNextNoteMenu()
+juce::PopupMenu PianoRoll::makeNextNoteMenu()
 {
     // The length and velocity a click gives a new note: those of the note touched last, until others are chosen here.
     const auto step = BeatDuration::fromBeats (getGridStepInBeats());
@@ -154,7 +153,7 @@ void PianoRoll::showNextNoteMenu()
     for (const auto velocity : { 127, 100, 80, 64, 40 })
         menu.addItem (juce::String (velocity), true, lastVelocity == velocity, [this, velocity] { setNextNote (lastLength, velocity); });
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&nextNoteButton));
+    return menu;
 }
 
 //==============================================================================
@@ -164,79 +163,74 @@ void PianoRoll::lookAndFeelChanged()
     updateSettings(); // its instrument button's tint, while it asks for one
 }
 
+bool PianoRoll::lacksInstrument() const
+{
+    const auto track = getTrack();
+    return track.isValid() && canHoldInstrument (context, track) && ! getInstrument (context, track).has_value();
+}
+
 void PianoRoll::updateSettings()
 {
     const auto track = getTrack();
     const auto trackRow = getTrackRow (context, track);
     const auto key = getKey();
+    const auto widthsBefore = keyButton.getIdealWidth() + chordButton.getIdealWidth();
 
-    juce::String chordName ("Off");
+    // The key and the chord stamp: what is chosen, or their names, muted, while nothing is.
+    juce::String chordName;
 
     for (const auto& shape : getChordShapes())
         if (chordStamp == shape.type)
             chordName = shape.name;
 
-    chordButton.setButtonText ("Chord: " + chordName);
-    keyButton.setButtonText ("Key: " + (key.has_value() ? describeKey (*key) + (snapToKey ? " (snap)" : "") : juce::String ("Off")));
+    keyButton.setText (key.has_value() ? describeKey (*key) : juce::String ("Key"), key.has_value() && snapToKey ? "snap" : "",
+                       "Key: " + (key.has_value() ? describeKey (*key) + (snapToKey ? ", notes snap to it" : "") : juce::String ("Off")));
+    keyButton.setChosen (key.has_value());
+    chordButton.setText (chordName.isNotEmpty() ? chordName : juce::String ("Chord"), {},
+                         "Chord stamp: " + (chordName.isNotEmpty() ? chordName : juce::String ("Off")));
+    chordButton.setChosen (chordName.isNotEmpty());
     ghostButton.setToggleState (showGhostNotes, juce::dontSendNotification);
 
-    nextNoteButton.setButtonText (describeNextNote());
-
-    for (auto* c : std::initializer_list<juce::Component*> { &nextNoteButton, &chordButton, &keyButton, &ghostButton })
+    for (auto* c : std::initializer_list<juce::Component*> { &chordButton, &keyButton, &ghostButton })
         c->setEnabled (track.isValid());
 
-    // The instrument that plays the notes, or a request for one: without it they make no sound.
+    // A request for an instrument, in the warning colour, while the track has none: without it its notes make no sound.
     const auto& p = getPalette (*this);
-    const auto instrument = getInstrument (context, track);
-    const auto silent = track.isValid() && ! instrument.has_value();
-    instrumentButton.setButtonText (instrument.has_value() ? instrument->name : juce::String ("Choose instrument"));
-    instrumentButton.setEnabled (canHoldInstrument (context, track));
-    instrumentButton.setColour (juce::TextButton::buttonColourId, silent ? p.surfaceRaised.interpolatedWith (p.warning, attentionTint)
-                                                                         : juce::Colours::transparentBlack); // clear, as other buttons
-    instrumentButton.setTooltip (silent
-                                     ? "This track has no instrument, so its notes make no sound. Click to choose one: a synth or a sampler"
-                                     : "The instrument that plays this track's notes. Click to open or replace it");
+    instrumentButton.setColour (juce::TextButton::buttonColourId, p.surfaceRaised.interpolatedWith (p.warning, attentionTint));
+    const auto asks = lacksInstrument();
 
-    // Which clips are shown, and where in the song: the ruler counts from the clip.
+    // The row lays out again when a button's text needs another width, or the request comes or goes.
+    if (asks != std::exchange (asksForInstrument, asks) || keyButton.getIdealWidth() + chordButton.getIdealWidth() != widthsBefore)
+        toolRow.update();
+
+    // Which clips are shown, and where in the song: the ruler counts from the clip. In the corner over the keys, a name and
+    // the bar; whole in its tooltip.
     const auto songBar = [this] (BeatPosition beat) { return juce::String (getBarAt (context, beat) + 1); };
-
-    juce::String text ("Select a MIDI clip or a track in the playlist to edit notes");
+    juce::String corner, about;
 
     if (const auto shown = getShownClips(); shown.size() == 1)
-        text = shown.front().name + (trackRow.has_value() ? " on " + trackRow->name : juce::String()) + ", at bar "
-               + songBar (shown.front().range.getStart()) + " of the song";
-    else if (shown.size() > 1)
-        text = juce::String ((int) shown.size()) + " clips, from bar " + songBar (getTimeOrigin()) + " of the song";
-    else if (trackRow.has_value())
-        text = trackRow->name + ": draw a note to start a clip at bar " + songBar (getTimeOrigin()) + " of the song";
-
-    clipLabel.setText (text, juce::dontSendNotification);
-}
-
-void PianoRoll::instrumentClicked()
-{
-    const auto trackID = getTrack();
-
-    if (! trackID.isValid())
-        return;
-
-    const auto instrument = getInstrument (context, trackID);
-
-    if (! instrument.has_value())
     {
-        showInstrumentMenu (context, trackID, instrumentButton);
-        return;
+        const auto bar = songBar (shown.front().range.getStart());
+        corner = shown.front().name + "\nBar " + bar;
+        about = shown.front().name + (trackRow.has_value() ? " on " + trackRow->name : juce::String()) + ", at bar " + bar + " of the song";
+    }
+    else if (shown.size() > 1)
+    {
+        corner = juce::String ((int) shown.size()) + " clips\nBar " + songBar (getTimeOrigin());
+        about = juce::String ((int) shown.size()) + " clips, from bar " + songBar (getTimeOrigin()) + " of the song";
+    }
+    else if (trackRow.has_value())
+    {
+        corner = trackRow->name + "\nBar " + songBar (getTimeOrigin());
+        about = trackRow->name + ": draw a note to start a clip at bar " + songBar (getTimeOrigin()) + " of the song";
     }
 
-    juce::PopupMenu menu;
-    menu.addItem ("Show " + instrument->name,
-                  [&c = context, &bridge = getCommands(), shown = *instrument] { showDevice (c, bridge, shown); });
-    menu.addSubMenu ("Replace Instrument", makeInstrumentMenu (context, trackID, instrumentButton));
-
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&instrumentButton));
+    clipLabel.setText (corner, juce::dontSendNotification);
+    clipLabel.setTooltip (about.isEmpty() ? about : about + ". The ruler counts from there");
+    selectHint.setVisible (! track.isValid());
 }
 
-void PianoRoll::showChordMenu()
+juce::PopupMenu PianoRoll::makeChordMenu()
 {
     juce::PopupMenu menu;
     menu.addItem ("Off: one note per click", true, ! chordStamp.has_value(),
@@ -258,15 +252,15 @@ void PianoRoll::showChordMenu()
                       });
     }
 
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&chordButton));
+    return menu;
 }
 
-void PianoRoll::showKeyMenu()
+juce::PopupMenu PianoRoll::makeKeyMenu()
 {
     const auto track = getTrackRow (context, getTrack());
 
     if (! track.has_value())
-        return;
+        return {};
 
     // Off, or a root and a scale. Rows outside the key are shaded, and notes can snap to it.
     const auto key = getKey();
@@ -291,7 +285,7 @@ void PianoRoll::showKeyMenu()
 
     menu.addSeparator();
     addCommandItems (menu, getCommands(), { "pianoRoll.snapToKey", "pianoRoll.keyForAllTracks" });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&keyButton));
+    return menu;
 }
 
 void PianoRoll::setDrumMode (bool on)
@@ -462,8 +456,6 @@ void PianoRoll::addCommands (CommandRegistry& registry)
 void PianoRoll::refreshShortcutTexts()
 {
     TimelineEditor::refreshShortcutTexts();
-    nextNoteButton.setTooltip ("What a click adds: the length and velocity of the note you touched last. Click to choose others, or "
-                               "a step of the grid");
     chordButton.setTooltip ("Chord stamp: a click places a whole chord of this kind instead of one note");
     keyButton.setTooltip ("The track's key, if you choose one: rows outside it are shaded, and notes can snap to it");
     ghostButton.setTooltip (withShortcut (getCommands(), "Ghost notes: other tracks' notes, shown faintly", "pianoRoll.ghostNotes"));

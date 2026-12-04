@@ -39,22 +39,25 @@ tools to choose: everything is a handle on the audio, and **Alt** places freely,
 
 ## Gain, pitch and reverse
 
-Down the editor's left, as fields to drag, scroll or type in:
+In the tab row, after Snap and the grid, as fields to drag, scroll or type in, each named by its unit and its tooltip.
+In a narrow window, what doesn't fit is in the More menu (…) at the row's end.
 
 | Control | Does |
 |---|---|
-| Gain | From -60 to +24 dB. The button beside it, **Normalize**, sets the gain so that the loudest peak of the part the clip plays is at -1 dB. It changes no file |
-| Pitch | Up to 48 semitones up or down. The clip keeps its length |
-| Fine | Up to 50 cents up or down |
-| Reverse | Plays the same part of the audio backwards. The waveform is drawn backwards too |
+| Gain ("0.0 dB") | From -60 to +24 dB. The button beside it, **Normalize**, sets the gain so that the loudest peak of the part the clip plays is at -1 dB. It changes no file |
+| Pitch ("0 st") | Up to 48 semitones up or down. The clip keeps its length |
+| Fine ("0 ct") | Up to 50 cents up or down |
+| Reverse (two arrowheads pointing back) | Plays the same part of the audio backwards. The waveform is drawn backwards too |
+
+The file's name, sample rate and length are written at the foot of the audio.
 
 **Reverse** and **Normalize** are commands too, for every selected audio clip, in a clip's right-click menu in the
 playlist.
 
 ## Following the tempo
 
-With **Follow tempo** on, the clip stretches with the song's tempo and keeps its pitch. **Tempo**, beside it, is the
-tempo the audio was played at: it comes from the file when the file says, or else is the song's tempo where the clip
+With **Follow tempo** on (the metronome switch in the tab row), the clip stretches with the song's tempo and keeps its
+pitch. The tempo field beside it ("120 BPM") is the tempo the audio was played at: it comes from the file when the file says, or else is the song's tempo where the clip
 starts, so nothing changes until either tempo does. Set it to the audio's real tempo to put the audio in time with the
 song.
 

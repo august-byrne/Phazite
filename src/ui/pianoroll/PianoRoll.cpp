@@ -2,6 +2,9 @@
 #include "DrumRows.h"
 #include "PianoRollParts.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/mixer/MixerModel.h"
+#include "ui/devices/DeviceMenus.h"
+#include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
@@ -11,7 +14,12 @@ namespace phazite::ui
 namespace
 {
     constexpr int keysWidth = 72;
-    constexpr int settingsWidth = 176; // the settings down the left: "1/16 beat, velocity 127" fits
+    constexpr int selectHintWidth = 360; // what to select, over the empty rows: no wider than a line reads
+
+    // How much the row's settings are needed where it is too narrow for them all (ToolRow.h): the button that asks for an
+    // instrument most, as without one the notes make no sound; the key, the chord stamp and ghost notes after the tools with no
+    // other way to them, and before Select and Zoom, which Ctrl+drag and the wheel do too.
+    constexpr int instrumentPriority = 95, keyPriority = 48, chordPriority = 46, ghostPriority = 44;
     constexpr int transformBarHeight = 40;
     constexpr int minRowHeight = 6, maxRowHeight = 32;
     constexpr int minimumNotesHeight = 48; // what dragging the velocity lane taller leaves the notes
@@ -80,42 +88,81 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
     // Playback turns following on, as the playlist has it.
     setFollowingPlayback (false);
 
-    // The notes' menu is the More menu at the end of the tab row's tools, after what of them doesn't fit.
-    toolRow.setMoreItems ([this] (juce::PopupMenu& menu) { grid->addMenuItems (menu); },
-                          "More: the notes' menu, with the transforms (quantize, legato, chop, transpose, strum, humanize, "
-                          "arpeggiate), slide and portamento notes, cut, copy and more. Shift+right-click on the notes shows it too");
+    // The More menu at the end of the tab row's tools, after what of them doesn't fit: what a click adds, then the notes' menu.
+    toolRow.setMoreItems (
+        [this] (juce::PopupMenu& menu)
+        {
+            menu.addSubMenu ("Next Note: " + describeNextNote(), makeNextNoteMenu(), getTrack().isValid());
+            menu.addSeparator();
+            grid->addMenuItems (menu);
+        },
+        "More: what a click adds (the next note's length and velocity), and the notes' menu, with the transforms (quantize, legato, "
+        "chop, transpose, strum, humanize, arpeggiate), slide and portamento notes, cut, copy and more. Shift+right-click on the "
+        "notes shows the notes' menu too");
 
-    instrumentButton.setTitle ("Instrument");
-    instrumentButton.onClick = [this] { instrumentClicked(); };
-    nextNoteButton.setTitle ("Next note");
-    nextNoteButton.onClick = [this] { showNextNoteMenu(); };
-    chordButton.setTitle ("Chord stamp");
-    chordButton.onClick = [this] { showChordMenu(); };
-    keyButton.setTitle ("Key");
-    keyButton.onClick = [this] { showKeyMenu(); };
+    // The row's settings, after the tools. First, only while the track shown has no instrument, a button that chooses one, in
+    // the warning colour: its notes make no sound. (With one, the Devices tab beside this one shows it.)
+    instrumentButton.setTitle ("Choose instrument");
+    instrumentButton.setTooltip ("This track has no instrument, so its notes make no sound. Click to choose one: a synth or a sampler");
+    instrumentButton.onClick = [this]
+    {
+        if (const auto track = getTrack(); track.isValid())
+            showInstrumentMenu (context, track, instrumentButton);
+    };
 
-    // It runs its command, so the palette, the keys and the button agree. (Drum mode has no button: it comes
-    // with drum tracks, and the grid's menu has it.)
-    ghostButton.setTitle ("Ghost notes");
+    keyButton.onClick = [this]
+    {
+        if (auto menu = makeKeyMenu(); menu.getNumItems() > 0)
+            menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&keyButton));
+    };
+    chordButton.onClick = [this] { makeChordMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&chordButton)); };
+
+    // Ghost notes' switch runs its command, so the palette, the keys and the button agree. (Drum mode has no button: it comes
+    // with drum tracks, and the notes' menu has it.)
     ghostButton.setClickingTogglesState (true);
+    ghostButton.setQuiet (true);
     ghostButton.onClick = [this] { getCommands().invoke ("pianoRoll.ghostNotes"); };
 
-    // Which clips, and where in the song: at the settings' top, its lines as many as there is room for.
-    clipLabel.setJustificationType (juce::Justification::topLeft);
+    for (auto* button : std::initializer_list<juce::Button*> { &instrumentButton, &keyButton, &chordButton, &ghostButton })
+        button->setMouseClickGrabsKeyboardFocus (false); // Space still plays after a click, as after one on the tools
+
+    toolRow.add ({ .control = &instrumentButton,
+                   .getWidth = [this] { return instrumentButton.getBestWidthForHeight (ToolRowTint::button); },
+                   .addToMenu = [this] (juce::PopupMenu& menu)
+                   { menu.addSubMenu ("Choose Instrument", makeInstrumentMenu (context, getTrack(), toolRow.getMoreButton())); },
+                   .priority = instrumentPriority,
+                   .gapBefore = ToolRowTint::groupGap,
+                   .isWanted = [this] { return lacksInstrument(); } });
+    toolRow.add (
+        { .control = &keyButton,
+          .getWidth = [this] { return keyButton.getIdealWidth(); },
+          .addToMenu = [this] (juce::PopupMenu& menu) { menu.addSubMenu (keyButton.getButtonText(), makeKeyMenu(), getTrack().isValid()); },
+          .priority = keyPriority,
+          .gapBefore = ToolRowTint::groupGap });
+    toolRow.add ({ .control = &chordButton,
+                   .getWidth = [this] { return chordButton.getIdealWidth(); },
+                   .addToMenu = [this] (juce::PopupMenu& menu)
+                   { menu.addSubMenu (chordButton.getButtonText(), makeChordMenu(), getTrack().isValid()); },
+                   .priority = chordPriority,
+                   .gapBefore = ToolRowTint::gap });
+    toolRow.add ({ .control = &ghostButton,
+                   .getWidth = [] { return ToolRowTint::button; },
+                   .addToMenu = [this] (juce::PopupMenu& menu) { addCommandItems (menu, getCommands(), { "pianoRoll.ghostNotes" }); },
+                   .priority = ghostPriority,
+                   .gapBefore = ToolRowTint::gap });
+
+    // Which clips, and where in the song, in the corner over the keys; and what to select, over the rows while none shows.
+    clipLabel.setJustificationType (juce::Justification::centredLeft);
     clipLabel.setFont (juce::FontOptions (TextSize::small));
+    clipLabel.setMinimumHorizontalScale (1.0f); // a long name ends in "...", whole in its tooltip
+    clipLabel.setTitle ("Clips shown");
     setThemeColour (clipLabel, juce::Label::textColourId, &Palette::textMuted);
-
-    for (auto* c :
-         std::initializer_list<juce::Component*> { &clipLabel, &instrumentButton, &keyButton, &nextNoteButton, &chordButton, &ghostButton })
-        settingsContent.addAndMakeVisible (c);
-
-    settingsContent.setTitle ("Piano roll settings");
-    settingsView.setViewedComponent (&settingsContent, false);
-    settingsView.setScrollBarsShown (true, false);
-    settingsView.setScrollBarThickness (ScrollTint::overlayWidth);
-    settingsView.setTitle ("Piano roll settings");
-    makeSeeThrough (settingsView.getVerticalScrollBar());
-    addAndMakeVisible (settingsView);
+    selectHint.setText ("Select a MIDI clip or a track in the playlist to edit its notes here.", juce::dontSendNotification);
+    selectHint.setFont (juce::FontOptions (TextSize::body));
+    selectHint.setJustificationType (juce::Justification::centredTop);
+    selectHint.setInterceptsMouseClicks (false, false);
+    setThemeColour (selectHint, juce::Label::textColourId, &Palette::textMuted);
+    addAndMakeVisible (clipLabel);
     addAndMakeVisible (keys.get());
 
     // The lane under the notes folds by its chevron to a thin row, and sizes by its edge; its chooser, beside the chevron,
@@ -142,6 +189,7 @@ PianoRoll::PianoRoll (CommandBridge& bridge, ProjectContext& projectContext)
     makeSeeThrough (verticalScrollBar);
 
     addChildComponent (*transformBar);
+    addChildComponent (selectHint); // over the rows, while no track shows
     selection.addChangeListener (this);
     context.addListener (this);
     projectChanged();
@@ -766,7 +814,6 @@ void PianoRoll::toolChanged()
 void PianoRoll::gridChanged()
 {
     grid->repaint();
-    nextNoteButton.setButtonText (describeNextNote()); // in drum mode, a hit is a step of the grid long
 
     if (transformOpen)
         transformBar->show (transform); // its text names the grid
@@ -790,10 +837,6 @@ void PianoRoll::paint (juce::Graphics& g)
     paintEditorBackground (g);
     const auto& p = getPalette (*this);
 
-    // The settings down the left, with a line at their right, as the audio clip editor's.
-    g.setColour (p.border);
-    g.fillRect (settingsWidth - 1, 0, 1, getHeight());
-
     // The lane's corner under the keys, where its chevron and its chooser are; folded, the lane is that row alone, all of it.
     g.setColour (p.surfaceRaised);
     g.fillRect (velocityFolded ? velocityRow : velocityRow.withWidth (keysWidth));
@@ -803,10 +846,8 @@ void PianoRoll::paint (juce::Graphics& g)
 
 void PianoRoll::resized()
 {
-    // Down the left, the settings. Its tools are in its area's tab row (TimelineEditor::getToolRow()).
+    // Its tools and settings are in its area's tab row (TimelineEditor::getToolRow()).
     auto area = getLocalBounds();
-    settingsView.setBounds (area.removeFromLeft (settingsWidth));
-    layOutSettings();
 
     if (transformOpen)
         transformBar->setBounds (area.removeFromBottom (transformBarHeight));
@@ -819,10 +860,15 @@ void PianoRoll::resized()
 
     if (velocityRow != oldVelocityRow)
         repaint (velocityRow.getUnion (oldVelocityRow).withTrimmedTop (-1));
+    clipLabel.setBounds (area.withSize (keysWidth, overviewHeight + rulerHeight).reduced (Space::xs / 2, 0)); // the corner over the keys
     getOverview().setBounds (area.removeFromTop (overviewHeight).withTrimmedLeft (keysWidth));
     auto rulerArea = area.removeFromTop (rulerHeight);
     keys->setBounds (area.removeFromLeft (keysWidth));
     placeTimelinePart (*grid, area);
+    selectHint.setBounds (area.withSizeKeepingCentre (std::min (area.getWidth(), selectHintWidth), area.getHeight())
+                              .withTrimmedTop (Space::l)
+                              .withHeight (2 * (juce::roundToInt (TextSize::body) + Space::xs)));
+    selectHint.toFront (false);
     placeTimelinePart (ruler, rulerArea.withTrimmedLeft (keysWidth));
     velocityLane->setVisible (! velocityFolded && ! laneShown.has_value());
     controlLane->setVisible (! velocityFolded && laneShown.has_value());
@@ -848,28 +894,6 @@ void PianoRoll::resized()
 
     setScrollY (getScrolls().getRowsTarget().value_or (scrollY)); // where they are, or were going, and the view likewise
     setViewStart (getScrollTarget());
-}
-
-void PianoRoll::layOutSettings()
-{
-    // From the top: which clips, in up to three lines, then a row for each setting, as the audio clip editor's rows; a scroll
-    // bar where the piano roll is too short for them all.
-    constexpr int labelLines = 3;
-    const auto lineHeight = juce::roundToInt (juce::Font (juce::FontOptions (TextSize::small)).getHeight());
-    const auto buttons = { &instrumentButton, &keyButton, &nextNoteButton, &chordButton, &ghostButton };
-    const auto height = 2 * Space::s + labelLines * lineHeight + (int) buttons.size() * (Space::xs + controlHeight);
-    const auto scrolls = height > settingsView.getHeight();
-    settingsContent.setSize (settingsView.getWidth() - (scrolls ? settingsView.getScrollBarThickness() : 0),
-                             std::max (height, settingsView.getHeight()));
-
-    auto area = settingsContent.getLocalBounds().reduced (Space::s);
-    clipLabel.setBounds (area.removeFromTop (labelLines * lineHeight));
-
-    for (auto* button : buttons)
-    {
-        area.removeFromTop (Space::xs);
-        button->setBounds (area.removeFromTop (controlHeight));
-    }
 }
 
 void PianoRoll::setVelocityLane (int height, bool folded)
