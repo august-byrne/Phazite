@@ -22,9 +22,9 @@ namespace
     constexpr int kindIconRoom = 180;   // a header narrower than this gives its folder's or return's icon's room to its name
     constexpr float inputAlpha = 0.75f; // what an armed track records is in the header's ink, a little muted
 
-    juce::Colour getHeaderTint (const juce::Component& component, juce::Colour colour, bool selected)
+    juce::Colour getHeaderTint (const juce::Component& component, juce::Colour colour, float tint)
     {
-        return getPalette (component).surface.interpolatedWith (colour, selected ? TrackTint::selectedHeader : TrackTint::header);
+        return getPalette (component).surface.interpolatedWith (colour, tint);
     }
 } // namespace
 
@@ -42,7 +42,7 @@ void paintTrackStrips (juce::Graphics& g, const juce::Component& component, cons
 
     for (const auto colour : row.folderColours)
     {
-        g.setColour (getHeaderTint (component, colour, false));
+        g.setColour (getHeaderTint (component, colour, TrackTint::header));
         g.fillRect (x, 0, TrackStrip::indent, height);
         g.setColour (colour);
         g.fillRect (x, 0, TrackStrip::width, height);
@@ -166,7 +166,7 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
 
 TrackHeader::~TrackHeader() = default;
 
-void TrackHeader::update (const TrackRow& shown, bool isSelected)
+void TrackHeader::update (const TrackRow& shown, bool isSelected, bool showsInLowerPanel)
 {
     const auto before = row;
     row = shown;
@@ -190,9 +190,11 @@ void TrackHeader::update (const TrackRow& shown, bool isSelected)
         resized();
     }
 
-    if (row.colour != before.colour || selected != isSelected || row.depth != before.depth || row.folderColours != before.folderColours)
+    if (row.colour != before.colour || selected != isSelected || shownBelow != showsInLowerPanel || row.depth != before.depth
+        || row.folderColours != before.folderColours)
     {
         selected = isSelected;
+        shownBelow = showsInLowerPanel;
         updateColours();
         resized();
         repaint();
@@ -224,8 +226,12 @@ juce::String TrackHeader::getAccessibleName() const
 
 juce::Colour TrackHeader::getBackground() const
 {
-    // In the track's color, which runs on through its row in the playlist; more of it while selected.
-    return getHeaderTint (*this, row.colour, selected);
+    // In the track's color, which runs on through its row in the playlist; more of it while selected, and between the two
+    // while the lower panel shows its devices without its being selected.
+    return getHeaderTint (*this, row.colour,
+                          selected     ? TrackTint::selectedHeader
+                          : shownBelow ? TrackTint::shownHeader
+                                       : TrackTint::header);
 }
 
 void TrackHeader::updateColours()

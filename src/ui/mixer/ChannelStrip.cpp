@@ -111,6 +111,15 @@ void ChannelStrip::setSelected (bool isSelected)
     }
 }
 
+void ChannelStrip::setShownBelow (bool isShown)
+{
+    if (shownBelow != isShown)
+    {
+        shownBelow = isShown;
+        repaint();
+    }
+}
+
 void ChannelStrip::setRelated (bool isRelated)
 {
     if (related != isRelated)
@@ -351,7 +360,8 @@ void ChannelStrip::paint (juce::Graphics& g)
 {
     const auto& p = getPalette (*this);
     auto area = getLocalBounds().reduced (2, 0);
-    g.setColour (selected ? p.surfaceRaised.interpolatedWith (p.accent, 0.15f) : p.surfaceRaised);
+    const auto wash = selected ? TrackTint::selectedStrip : shownBelow ? TrackTint::shownStrip : 0.0f;
+    g.setColour (p.surfaceRaised.interpolatedWith (p.accent, wash));
     g.fillRoundedRectangle (area.toFloat(), cornerRadius);
 
     // The track's color along the top, as in the playlist.

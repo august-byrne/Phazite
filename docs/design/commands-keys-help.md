@@ -256,7 +256,7 @@ Ctrl+X, Ctrl+C and Ctrl+V in every keymap, in the Edit menu, and in the clips', 
 - **Every command has help text:** a name, a category and a sentence that says what it does, which the menus' hints,
   the command search and the shortcuts editor show. A test checks every command the window registers.
 - **Every control explains itself,** with a tooltip or a description. A test walks every visible control of the
-  window, the mixer, the piano roll and the Instrument and Effects pages. A device's knob, choice or switch says what
+  window, the mixer, the piano roll and the Devices view. A device's knob, choice or switch says what
   it ranges over and where it starts, and how to work it: drag it, click it and type a value, double-click it for
   where it started, or right-click it to automate or modulate it.
 - **The guide** in the hint bar suggests a newcomer's next step ([getting-started.md](getting-started.md)).

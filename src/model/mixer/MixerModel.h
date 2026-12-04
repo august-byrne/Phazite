@@ -65,6 +65,12 @@ bool feeds (const ProjectContext&, TrackID from, TrackID to);
 // The channel the inspector shows: the selected track, or with none the track live MIDI plays, or else the first.
 TrackID getInspectedChannel (const ProjectContext&);
 
+// The channel the lower panel's views show (the Devices view its devices), which the playlist's headers and the mixer's
+// strips light while it isn't selected itself, so that the tracks always tell whose devices the panel shows: the channel of
+// the device selected (the master's is an empty ID), else the inspected channel (getInspectedChannel(): the master's ID in a
+// song without tracks). Nothing without a project.
+std::optional<TrackID> getShownChannel (const ProjectContext&);
+
 //==============================================================================
 // A volume's value as its fader moves it, a position from 0 to 1, and the level in decibels that it stands for.
 float faderPositionToDecibels (float position);

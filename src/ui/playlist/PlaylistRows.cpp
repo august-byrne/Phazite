@@ -231,9 +231,15 @@ void Playlist::layOutHeaders (const ItemsInView& inView)
         headerColumn.setDescription (described);
 }
 
+bool Playlist::isShownBelow (const TrackRow& track) const
+{
+    // The master's channel is an empty ID (MixerModel.h); a track's is its own.
+    return shownChannel.has_value() && *shownChannel == (track.kind == TrackType::master ? TrackID() : track.id);
+}
+
 void Playlist::showOnHeader (TrackHeader& header, const Row& row) const
 {
-    header.update (row.track, selection.isSelected (row.track.id));
+    header.update (row.track, selection.isSelected (row.track.id), isShownBelow (row.track));
 
     // While the selected tracks are dragged by their headers, theirs are faint (fadeMovingHeaders()).
     if (headersFaded)
@@ -319,8 +325,10 @@ void Playlist::trackHeightChanged()
 
 void Playlist::updateHeaders()
 {
+    shownChannel = getShownChannel (context);
+
     for (auto [track, header] : headers)
-        header.update (rows[(size_t) rowOf.at (track)].track, selection.isSelected (track));
+        showOnHeader (header, rows[(size_t) rowOf.at (track)]);
 }
 
 int Playlist::getRowTop (const Row& row) const

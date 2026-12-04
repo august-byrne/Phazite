@@ -29,8 +29,8 @@ class PianoRoll;
 class TimelineEditor;
 
 //==============================================================================
-// What moves between the areas: the playlist, the mixer, the selected clip's editor, and the selected track's devices, whose
-// Instrument and Effects tabs are two pages of one view (DevicesView.h), so that they move together.
+// What moves between the areas, each with a tab where it is: the playlist, the mixer, the selected clip's editor, and the
+// selected track's devices.
 enum class View
 {
     playlist,
@@ -38,18 +38,6 @@ enum class View
     clipEditor,
     devices
 };
-
-// The areas' tabs: a view's, or one of the devices' two.
-enum class ViewTab
-{
-    playlist,
-    mixer,
-    clipEditor,
-    instrument,
-    effects
-};
-
-View getView (ViewTab);
 
 // An area: its row, the upper one (the panel PanelLayout calls Panel::song) or the lower one (Panel::editor), and its column
 // in the row, the left (0) or the right (1).
@@ -155,11 +143,11 @@ public:
 
     // Shows these views' tabs, in this order; the tab that showed still shows if it is here.
     void setViews (const std::vector<View>&);
-    bool holds (ViewTab) const;
+    bool holds (View) const;
     bool isEmpty() const noexcept { return shownTabs.empty(); }
 
-    void showTab (ViewTab); // one it holds
-    std::optional<ViewTab> getShownTab() const;
+    void showTab (View); // one it holds
+    std::optional<View> getShownTab() const;
 
     // What each tab shows, with its key in the keymap in use (AppShell::refreshShortcutTexts()), and the clip editor's
     // name as it changes, with its controls.
@@ -224,8 +212,8 @@ private:
 
     const ViewPlace place;
     const Views views;
-    std::vector<ViewTab> shownTabs; // in the tabs' order
-    std::array<Holder, 5> holders;
+    std::vector<View> shownTabs; // in the tabs' order
+    std::array<Holder, 4> holders;
     const CommandBridge* shortcuts = nullptr;
     bool canGoBeside = false, canMakeRow = false;
     int cornerButtons = 0;
@@ -233,8 +221,8 @@ private:
     std::optional<int> dropIndex;
     juce::Component::SafePointer<juce::Component> shownTools; // the shown view's controls, which another area may take with it
 
-    TimelineEditor* getEditor (ViewTab) const; // the editor a tab shows, if it shows one
-    int getTabsLength() const;                 // how wide the tabs are at their best, as the tab bar lays them out
+    TimelineEditor* getEditor (View) const; // the editor a tab shows, if it shows one
+    int getTabsLength() const;              // how wide the tabs are at their best, as the tab bar lays them out
 
     // A tab's name, and what its tooltip says it shows.
     struct TabText
@@ -242,8 +230,8 @@ private:
         juce::String name, about;
     };
 
-    TabText describeTab (ViewTab) const;
-    juce::Component& getViewComponent (ViewTab) const;
+    TabText describeTab (View) const;
+    juce::Component& getViewComponent (View) const;
     Drop getDropAt (juce::Point<int>) const;
     int getDropIndexAt (juce::Point<int>) const;
     float getDropLineX (int index) const;
@@ -265,8 +253,8 @@ public:
 
     void setViews (const ViewPlaces::Row&);
     bool isEmpty() const noexcept;
-    bool holds (ViewTab) const;
-    ViewArea& getAreaOf (ViewTab); // the one that holds it, or the left one
+    bool holds (View) const;
+    ViewArea& getAreaOf (View); // the one that holds it, or the left one
 
     // The left area's part of the row's width while it has two, which the line's drag changes; the settings keep it.
     double share = 0.5;

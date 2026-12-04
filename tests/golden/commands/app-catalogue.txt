@@ -150,8 +150,7 @@ view.toggleInspector | ctrl + alt + I
 view.maximizeInspector
 view.maximizePanel | shift + F11
 view.pianoRoll | F7
-view.instrument | F6
-view.effects | shift + F6
+view.devices | F6
 device.show
 view.playlist | F5
 view.mixer | F9

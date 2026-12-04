@@ -61,7 +61,7 @@ Needs Windows Narrator (Ctrl+Win+Enter). Put the mouse aside.
 | # | Check | Proves | Checked on |
 |---|---|---|---|
 | A1 | Start Phazite with Narrator on. Tab through the title bar, the transport bar and the status bar | Every control is read with a name and a role; none is "button" alone | |
-| A2 | Press F5, F9, F7, F6 and Shift+F6 | Each view takes the keyboard, and Narrator says its name | |
+| A2 | Press F5, F9, F7 and F6 | Each view takes the keyboard, and Narrator says its name (the Devices view's with whose devices it shows) | |
 | A3 | Ctrl+K, type "new project", Enter; fill in the window that opens and confirm it | A project can be made by ear | |
 | A4 | With the keyboard alone: add an instrument track, record four bars from the computer keyboard, play them back | The first lesson's task can be done without the mouse | |
 | A5 | In the mixer, Tab to a fader, change it with the arrow keys, type a value | Narrator reads the fader's name and its value in decibels as it changes | |

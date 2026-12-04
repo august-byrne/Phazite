@@ -132,7 +132,7 @@ const std::vector<Lessons::Lesson>& Lessons::getAll()
             { .text = "Turn one of the effect's knobs, then {run:automation.automateLastTouched} and draw how it changes in the lane "
                       "that opens under the track.",
               .doneBy = { "automation.automateLastTouched" },
-              .target = "view.effects" },
+              .target = "view.devices" },
             { .text = "{run:transport.playStop} to hear it.", .doneBy = { "transport.playStop", "transport.playPause" } } },
           "Any knob can change over the song this way." },
 

@@ -99,8 +99,7 @@ ctrl+- | as it is | view.interfaceSmaller
 alt+- | as it is | track.shorter
 F2 | as it is | edit.rename
 F5 | as it is | view.playlist
-F6 | as it is | view.instrument
-shift+F6 | as it is | view.effects
+F6 | as it is | view.devices
 F7 | as it is | view.pianoRoll
 F8 | as it is | device.add
 F9 | as it is | view.mixer
@@ -208,8 +207,7 @@ ctrl+- | as it is | view.interfaceSmaller
 alt+- | as it is | track.shorter
 F2 | as it is | edit.rename
 F5 | as it is | view.playlist
-F6 | as it is | view.instrument
-shift+F6 | as it is | view.effects
+F6 | as it is | view.devices
 F7 | as it is | view.pianoRoll
 F8 | as it is | device.add
 F9 | as it is | view.mixer

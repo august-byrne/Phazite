@@ -728,12 +728,17 @@ inline constexpr juce::uint32 unknownTrackColour = 0xff808080;
 
 // How strongly a track's color tints its header: how far the header's surface is mixed with it. The track's clips
 // are in its color; its row in the playlist isn't (the owner's choice, 2026-10-16): a selected track's row is only a
-// shade lighter, the alpha of the text color over the background.
+// shade lighter, the alpha of the text color over the background. A track that isn't selected while the lower panel shows
+// its devices (model/mixer/MixerModel.h: getShownChannel()) is lit between the two, so that the tracks always tell whose
+// they are; its mixer strip is washed in the accent so much, a selected one's so much.
 namespace TrackTint
 {
     inline constexpr float selectedRow = 0.06f;
     inline constexpr float header = 0.3f;
+    inline constexpr float shownHeader = 0.4f;
     inline constexpr float selectedHeader = 0.5f;
+    inline constexpr float shownStrip = 0.07f;
+    inline constexpr float selectedStrip = 0.15f;
 } // namespace TrackTint
 
 // A track's header's left edge in the playlist (ui/playlist/TrackHeader.h), and its automation lanes': the strip in its

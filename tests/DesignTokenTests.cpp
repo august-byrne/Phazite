@@ -103,7 +103,7 @@ TEST_CASE ("Track names and handles stay readable on their headers, in every the
 
         for (const auto& trackColour : phazite::getTrackColours())
         {
-            for (auto tint : { TrackTint::header, TrackTint::selectedHeader })
+            for (auto tint : { TrackTint::header, TrackTint::shownHeader, TrackTint::selectedHeader })
             {
                 CAPTURE ((int) theme);
                 CAPTURE (trackColour.name);

@@ -23,6 +23,8 @@ public:
     MasterStrip (CommandBridge&, ProjectContext&); // the commands, for the effects' menus
     ~MasterStrip() override;
 
+    void setShownBelow (bool); // the lower panel shows its devices (MixerModel.h: getShownChannel()): washed, as a channel's strip is
+
     void paint (juce::Graphics&) override;
     void resized() override;
 
@@ -34,7 +36,7 @@ public:
 
 private:
     ProjectContext& context;
-    bool dropping = false;
+    bool dropping = false, shownBelow = false;
 
     void setDropping (bool);
     StripHeading effectsHeading { "Effects" };

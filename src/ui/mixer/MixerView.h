@@ -19,6 +19,7 @@
 #include "ui/components/KeptComponents.h"
 #include "ui/theme/Icons.h"
 
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -65,6 +66,7 @@ private:
     KeptComponents<TrackID, ChannelStrip> strips;                  // of the channels in view (layOutStrips()), by their tracks
     int firstReturn = 0;                                           // the index of the first return's channel
     std::unordered_set<TrackID> selectedChannels, relatedChannels; // as updateSelection() found them, for strips made later
+    std::optional<TrackID> shownChannel;                           // whose devices the lower panel shows, likewise
     MasterStrip master;
     IconButton addReturnButton { "Add Return Track", Icon::plus }; // in a slim column after the returns, left of the master
 

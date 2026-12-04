@@ -14,7 +14,7 @@ panel of views is on the left, and the properties of what is selected are on the
 | Transport bar | Under the title bar | Play, Record, Loop, the metronome, the tempo, where the playhead is |
 | Activity bar and left panel | Left | The Browser, Project and Versions views |
 | Upper panel | Centre | The **Playlist** and the **Mixer** |
-| Lower panel | Under the upper panel | The clip editor (the **Piano roll** or the **Audio clip** editor), **Instrument** and **Effects** |
+| Lower panel | Under the upper panel | The clip editor (the **Piano roll** or the **Audio clip** editor) and **Devices** |
 | Inspector | Right | The properties of what is selected |
 | Status bar | Bottom | Whether the project is saved, hints, the audio output, Low Latency, the CPU |
 
@@ -101,8 +101,8 @@ Screen, the interface's size and Alt+F4 still work.
 ## The upper and lower panels
 
 The centre has two rows of tabs. By default the upper panel shows the song as the **Playlist** or the **Mixer**, and
-the lower panel shows what is selected: the clip editor, and the selected track's devices on two tabs, **Instrument**
-and **Effects**.
+the lower panel shows what is selected: the clip editor, and the selected track's instrument and effects in the
+**Devices** tab. Neither names the track it shows: the track is lit in the playlist and the mixer.
 
 The clip editor follows the selection. Its tab is called **Piano roll** while it shows MIDI clips and **Audio clip**
 while it shows an audio clip; a double-click on a clip in the playlist shows it there. Automation has no tab: you edit
@@ -113,7 +113,7 @@ it in lanes under its track in the playlist ([Automation](automation.md)).
 | **F5** | The playlist |
 | **F9** | The mixer, or the playlist again |
 | **F7** | The clip editor |
-| **F6**, **Shift+F6** | The Instrument tab, the Effects tab |
+| **F6** | The Devices tab |
 
 In the lower panel, **F6**, **F7** and **F9** hide the panel when it already shows what they show.
 

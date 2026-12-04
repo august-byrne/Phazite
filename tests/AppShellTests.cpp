@@ -188,11 +188,10 @@ TEST_CASE ("The window's content works without a screen: a project opens, the pa
         screen.window.setSize (size.x, size.y);
 
         for (const auto* id :
-             { "view.toggleLeftPanel",   "view.toggleLeftPanel", "view.toggleInspector", "view.toggleInspector", "view.pianoRoll",
-               "view.instrument",        "view.effects",         "view.mixer",           "view.playlist",        "view.toggleEditor",
-               "view.toggleEditor",      "view.toggleSong",      "view.toggleSong",      "view.maximizeEditor",  "view.maximizeLeftPanel",
-               "view.maximizeLeftPanel", "view.maximizePanel",   "view.maximizePanel",   "view.layoutBeat",      "view.layoutMix",
-               "view.layoutFull" })
+             { "view.toggleLeftPanel", "view.toggleLeftPanel", "view.toggleInspector", "view.toggleInspector",   "view.pianoRoll",
+               "view.devices",         "view.mixer",           "view.playlist",        "view.toggleEditor",      "view.toggleEditor",
+               "view.toggleSong",      "view.toggleSong",      "view.maximizeEditor",  "view.maximizeLeftPanel", "view.maximizeLeftPanel",
+               "view.maximizePanel",   "view.maximizePanel",   "view.layoutBeat",      "view.layoutMix",         "view.layoutFull" })
         {
             INFO ("after " << id);
             CHECK (screen.registry.invoke (id));
@@ -211,17 +210,17 @@ TEST_CASE ("The window's content works without a screen: a project opens, the pa
     auto* dock = dynamic_cast<juce::TabbedComponent*> (
         phazite::test::findComponentWithTitle (screen.shell.getPanel (phazite::ui::Panel::editor), "Lower panel"));
     REQUIRE (dock != nullptr);
-    CHECK (dock->getTabNames() == juce::StringArray { "Piano roll", "Instrument", "Effects" });
+    CHECK (dock->getTabNames() == juce::StringArray { "Piano roll", "Devices" });
 
     // F9's command shows the mixer in the centre, F5's the playlist again; the Mix layout shows the mixer over the
-    // selected track's effects.
+    // selected track's devices.
     REQUIRE (screen.registry.invoke ("view.mixer"));
     CHECK (song->getCurrentTabName() == juce::String ("Mixer"));
     REQUIRE (screen.registry.invoke ("view.playlist"));
     CHECK (song->getCurrentTabName() == juce::String ("Playlist"));
     REQUIRE (screen.registry.invoke ("view.layoutMix"));
     CHECK (song->getCurrentTabName() == juce::String ("Mixer"));
-    CHECK (dock->getCurrentTabName() == juce::String ("Effects"));
+    CHECK (dock->getCurrentTabName() == juce::String ("Devices"));
     REQUIRE (screen.registry.invoke ("view.layoutFull"));
     CHECK (song->getCurrentTabName() == juce::String ("Playlist"));
 
@@ -907,7 +906,7 @@ TEST_CASE ("A view its key shows gets the keyboard, and a screen reader its name
     REQUIRE (screen.registry.invoke ("view.playlist"));
     phazite::test::dispatchPendingMessages();
     CHECK (focusedView() == "Playlist");
-    REQUIRE (screen.registry.invoke ("view.effects"));
+    REQUIRE (screen.registry.invoke ("view.devices"));
     phazite::test::dispatchPendingMessages();
     CHECK (focusedView() == "Devices");
 
@@ -1035,11 +1034,11 @@ TEST_CASE ("Switching the theme puts what the window shows already in the new th
     phazite::test::addMidiNote (song, clip, 60, phazite::test::at (0.0), phazite::test::lasting (1.0));
     context.getSongSelection().selectOnly (track);
     phazite::test::dispatchPendingMessages();
-    REQUIRE (screen.registry.invoke ("view.instrument"));
+    REQUIRE (screen.registry.invoke ("view.devices"));
 
     if (phazite::test::findAll<phazite::ui::DevicesView> (screen.shell).getFirst() == nullptr
         || ! phazite::test::findAll<phazite::ui::DevicesView> (screen.shell).getFirst()->isShowing())
-        REQUIRE (screen.registry.invoke ("view.instrument"));
+        REQUIRE (screen.registry.invoke ("view.devices"));
 
     phazite::test::dispatchPendingMessages();
     const auto name = phazite::getTrackRow (context, track)->name;
@@ -1202,7 +1201,7 @@ TEST_CASE ("What the window's views look at, each at its own rate on the display
     phazite::test::dispatchPendingMessages();
 
     screen.showView<phazite::ui::MixerView> ("view.mixer");
-    screen.showView<phazite::ui::DevicesView> ("view.effects");
+    screen.showView<phazite::ui::DevicesView> ("view.devices");
     auto& inspector = screen.showView<phazite::ui::Inspector> ("view.toggleInspector");
     REQUIRE (inspector.getShown() == juce::String ("Track"));
 

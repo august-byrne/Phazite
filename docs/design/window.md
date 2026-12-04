@@ -19,7 +19,7 @@ arranged, and the look they share.
 |   |          |  v Synths                                   |                   |
 |   |          |      Lead    [riff ] [riff ] [riff ]        |                   |
 |   |          +--------------------------------------------+                   |
-|   |          | [Piano roll] [Instrument] [Effects]         |                   |
+|   |          | [Piano roll] [Devices]   tools, key, chord  |                   |
 +---+----------+--------------------------------------------+-------------------+
 | Saved | Bass | hint: what the mouse and the keys do here | 48 kHz · 10 ms | CPU |
 +--------------------------------------------------------------------------------+
@@ -174,7 +174,11 @@ The centre has two rows of tabbed areas, the **Upper Panel** and the **Lower Pan
   ([mixer.md](mixer.md));
 - the lower panel shows the selection in detail: the **selected clip's editor**, whose tab is named for what it shows,
   the piano roll for MIDI clips and the audio clip editor for audio clips ([piano-roll.md](piano-roll.md)); and
-  **Instrument** and **Effects**, two pages of the Devices view for the selected track ([devices.md](devices.md)).
+  **Devices**, the selected track's instrument and effects ([devices.md](devices.md)).
+
+The lower panel's views don't name the track they show: it is lit where the tracks are. A selected track's header and
+mixer strip are lit as selected; while a device or a clip is selected instead, or nothing is, the track whose devices
+show is lit less, in the playlist and the mixer alike (the master's strip for the master's).
 
 The clip editor follows the selection: MIDI clips selected show in the piano roll, audio clips in the audio clip
 editor, a selected track in the editor for what it holds, and a double-click on a clip shows it there. Automation has
@@ -183,8 +187,7 @@ no tab: it is edited in lanes under its tracks in the playlist
 
 ### Views move between the areas
 
-There are four views: the playlist, the mixer, the clip editor and the devices (whose Instrument and Effects tabs move
-together).
+There are four views, each with a tab: the playlist, the mixer, the clip editor and the devices.
 
 | Gesture | Does |
 | --- | --- |
@@ -337,7 +340,7 @@ The panels are the left panel, the upper panel, the lower panel and the inspecto
 | F5 | Shows the playlist |
 | F9 | Shows the mixer |
 | F7 | Shows the clip editor |
-| F6, Shift+F6 | Shows the Instrument page, the Effects page |
+| F6 | Shows the devices |
 | F8 | Opens the plug-in picker |
 | Ctrl+K | Command search |
 | Ctrl+F | Searches the browser |
@@ -404,6 +407,9 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 
 - The whole song in the centre and the selection below: the lower part of the window is for the selection in every DAW
   compared, and a view of the selected track's devices in line is what users of the newer ones praise.
+- One Devices tab for a track's whole chain, not a tab each for its instrument and its effects, and no name of the
+  track in it (the owner, 2026-12-04): the column lists the instrument, then the effects, and the track is lit where
+  the tracks are, also while one of its devices is selected in its place.
 - The mixer is a view of the upper panel by default, beside the playlist: both show every track.
 - Views move between the two rows by their tabs, so that nobody is held to the default places.
 - Editors' tools sit in their area's tab row, not in the transport bar: the transport bar is the song's, and the tools

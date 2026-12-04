@@ -112,7 +112,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
     playlist.onOpenClip = [this] (ClipID clip)
     {
         clipEditor.openClip (clip);
-        layout.revealView (ViewTab::clipEditor);
+        layout.revealView (View::clipEditor);
         auto& editor = clipEditor.getEditor();
         editor.grabKeyboardFocus();
         setActiveEditor (&editor);

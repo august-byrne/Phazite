@@ -210,7 +210,7 @@ TEST_CASE ("The website's picture of the window" * doctest::test_suite ("site-pi
         if (stage.shows<phazite::ui::Inspector>())
             stage.run ("view.toggleInspector");
 
-        stage.screen.showView<phazite::ui::DevicesView> ("view.instrument");
+        stage.screen.showView<phazite::ui::DevicesView> ("view.devices");
 
         // The browser's instruments open, and Sounds, which offers Phazite Sounds' download, closed.
         auto* browser = findAll<phazite::ui::Browser> (stage.screen.shell).getFirst();

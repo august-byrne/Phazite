@@ -711,7 +711,7 @@ TEST_CASE ("On every layout stand-in, every command a keymap gives a key has a k
     };
 
     static const std::vector<Unreachable> known {
-        { "Ableton Live", "Spanish", "view.instrument",
+        { "Ableton Live", "Spanish", "view.devices",
           "Ctrl+Alt+4: AltGr and 4 is a dead key (~), which gives no key press, and Shift with it is another key (Ctrl+Alt+Shift+4)" },
     };
 

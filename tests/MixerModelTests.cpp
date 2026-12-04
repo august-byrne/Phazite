@@ -727,6 +727,7 @@ TEST_CASE ("Mixer functions give nothing, and do nothing, for what is gone or wi
     CHECK_FALSE (phazite::getLoudness (context).has_value());
     CHECK (phazite::getEffects (context, {}).empty());
     CHECK_FALSE (phazite::getInspectedChannel (context).isValid());
+    CHECK_FALSE (phazite::getShownChannel (context).has_value());
 }
 
 TEST_CASE ("A volume fader's positions stand for levels in decibels")

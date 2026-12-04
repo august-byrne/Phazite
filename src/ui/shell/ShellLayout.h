@@ -113,7 +113,7 @@ public:
 
     // A view shown in its area, even if it shows already (where a command's result shows); the left panel's views shown, never
     // hidden; the browser shown whatever showed there, without the keys.
-    void revealView (ViewTab);
+    void revealView (View);
     void revealLeftView (LeftView);
     void revealBrowser();
 
@@ -121,8 +121,7 @@ public:
 
     // The commands that change the layout, in three groups, which AppShell registers where they go among its own: the left
     // panel's views (view.browser, view.project, view.versions); the panels' and the views' (Show or Hide and Maximize each panel,
-    // the panel in use, the clip editor, the devices' two pages, the selected device, the playlist, the mixer and the three
-    // layouts); and where the views and panels are (Reset View Places, and each panel in a window of its own).
+    // the panel in use, the clip editor, the devices, the selected device, the playlist, the mixer and the three layouts); and where the views and panels are (Reset View Places, and each panel in a window of its own).
     void addLeftViewCommands (CommandRegistry&);
     void addPanelCommands (CommandRegistry&, ProjectContext&);
     void addPlaceCommands (CommandRegistry&);
@@ -144,12 +143,10 @@ private:
     std::unique_ptr<PanelWindow> leftWindow, inspectorWindow, editorWindow; // null while docked
 
     // A view shown in its area: in the lower panel, or the panel hidden if it shows it already, as FL Studio's F7; and given the
-    // keys where it shows, a time line's view also becoming the editor in use. The tab of the Devices view's page that shows
-    // (its track's instrument, or the effects).
-    void showView (ViewTab);
-    void focusView (ViewTab);
-    void revealDevicesPage();
-    ViewArea& getAreaOf (ViewTab); // the area that holds it
+    // keys where it shows, a time line's view also becoming the editor in use.
+    void showView (View);
+    void focusView (View);
+    ViewArea& getAreaOf (View); // the area that holds it
 
     // The left panel's view shown, or the panel hidden if it shows it: an activity bar icon's click.
     void showLeftView (LeftView);
@@ -170,7 +167,6 @@ private:
     void placeViews();                                 // in the areas, as viewPlaces says
     void moveView (View, ViewPlace, int index);        // into that area (ViewPlaces::move()), where it shows
     void placeViewBeside (View, Panel row, bool left); // in an area of its own beside a row's (ViewPlaces::placeBeside())
-    void revealMoved (View);                           // where it went
     void resetViewPlaces();                            // every view back where it starts
 
     void startDividerDrag (Panel);

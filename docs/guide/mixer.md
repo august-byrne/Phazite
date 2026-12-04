@@ -7,7 +7,7 @@ sidebar:
 
 The mixer shows every channel of the song side by side: a strip for each track, folder and return, and the master on
 the right. Press **F9** to show it in place of the playlist, and again to go back. The selected track's instrument and
-effects show in the lower panel's **Instrument** and **Effects** tabs, the Devices view (**F6** and **Shift+F6**).
+effects show in the lower panel's **Devices** tab (**F6**).
 
 ## A strip, top to bottom
 
@@ -121,17 +121,18 @@ in LUFS, and the true peak. **Reset** starts the integrated loudness and the tru
 
 ## The Devices view
 
-The lower panel's **Instrument** (**F6**) and **Effects** (**Shift+F6**) tabs are two pages of one view of the selected
-track's devices.
+The lower panel's **Devices** tab (**F6**) shows the selected track's devices. It doesn't name the track: the track is
+lit in the playlist and the mixer, also while you have one of its devices or clips selected instead.
 
-- **A column down the left** holds the channel's devices. On the **Instrument** page: the instrument's name, its
-  **Presets** button and its window's button, or **+ Instrument** (**Choose instrument** while the track's notes make
-  no sound). On the **Effects** page: the effects one under another, in the order the sound goes through them, each
-  with its switch, its name and its **Mix**, then **+ Effect**.
+- **A column down the left** holds the track's whole chain. First its instrument, or **+ Instrument** (**Choose
+  instrument** while the track's notes make no sound); a folder, a return and the master have none. Then the effects
+  one under another, in the order the sound goes through them, each with its switch, its name and its **Mix**, then
+  **+ Effect**.
 - **Beside the column** the device you clicked takes the rest of the panel: one of Phazite's own devices shows its
-  editor; a plug-in shows knobs for its main parameters, and its own interface opens in its window.
-- **Modulators and macros** are chips under the devices, with **+ Modulator** to add one
-  ([Automation](automation.md#modulators-and-macros)).
+  editor; a plug-in shows knobs for its main parameters, and its own interface opens in its window. Its **Presets**
+  button and its window's button are under its line in the column.
+- **Modulators and macros** are chips under the devices, under a line with their name, with **+ Modulator** to add one
+  ([Automation](automation.md#modulators-and-macros)). The column scrolls when it holds more than fits.
 
 **Adding devices.** **+ Instrument** and **+ Effect** list Phazite's devices, then the plug-ins found by scanning.
 **Add Instrument or Effect** (**F8**) finds one by name ([The browser](browser.md#the-plug-in-picker)), and devices and

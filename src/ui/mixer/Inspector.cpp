@@ -598,7 +598,7 @@ namespace
                             "double-click to center it");
 
             instrumentButton.onClick = [this] { instrumentClicked(); };
-            effectsButton.setTooltip ("Shows the track's effects in the Effects tab, under the playlist, the first one selected");
+            effectsButton.setTooltip ("Shows the track's effects in the Devices tab, under the playlist, the first one selected");
             effectsButton.onClick = [this]
             {
                 if (const auto effects = getEffects (context, track); ! effects.empty())
@@ -699,7 +699,7 @@ namespace
             instrumentButton.setButtonText (instrument.has_value()     ? instrument->name
                                             : channel->needsInstrument ? juce::String ("Choose instrument")
                                                                        : juce::String ("+ Instrument"));
-            instrumentButton.setTooltip (instrument.has_value() ? "Shows the instrument in the Instrument tab"
+            instrumentButton.setTooltip (instrument.has_value() ? "Shows the instrument in the Devices tab"
                                                                 : "Adds an instrument, which plays the track's notes");
 
             const auto effects = getEffects (context, track);

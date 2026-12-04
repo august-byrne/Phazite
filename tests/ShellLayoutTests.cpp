@@ -191,8 +191,8 @@ TEST_CASE ("A layout the settings kept opens as it was, and is kept again as the
     REQUIRE (upper.isVisible());
     const auto areas = phazite::test::findAll<phazite::ui::ViewArea> (upper);
     REQUIRE (areas.size() == 2);
-    CHECK (areas[0]->holds (phazite::ui::ViewTab::playlist));
-    CHECK (areas[1]->holds (phazite::ui::ViewTab::mixer));
+    CHECK (areas[0]->holds (phazite::ui::View::playlist));
+    CHECK (areas[1]->holds (phazite::ui::View::mixer));
     CHECK (areas[0]->getWidth() > areas[1]->getWidth());
 
     // Kept again as it was read, word for word.

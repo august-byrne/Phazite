@@ -140,6 +140,8 @@ private:
     // time only where the selection or the song changed since they were read (readSelectedPointsIfMoved()): each read finds
     // the keys in the curve; the range after the tools' own changes of it.
     std::vector<TrackID> selectedTracks;
+    std::optional<TrackID> shownChannel; // whose devices the lower panel shows (getShownChannel()), as the headers were shown last
+    bool isShownBelow (const TrackRow&) const;
     SongSelection::AutomationPoints selectedPoints;
     std::optional<BeatRange> shownRange;
     std::vector<TrackID> shownRangeTracks;

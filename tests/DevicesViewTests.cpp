@@ -5,6 +5,7 @@
 // mixer, the master's devices, and the track's modulators as chips whose editors pop out; and every built-in device whole
 // in the dock at the default window size, without scrolling.
 #include "AppScreen.h"
+#include "EditorScreens.h"
 #include "EnginePlayback.h"
 #include "TestClips.h"
 #include "TestPlugin.h"
@@ -40,6 +41,7 @@
 #include "ui/mixer/MixerView.h"
 #include "ui/mixer/ModulatorSlots.h"
 #include "ui/mixer/StripParts.h"
+#include "ui/playlist/TrackHeader.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
@@ -250,7 +252,7 @@ int countMade (const std::vector<juce::Component::SafePointer<juce::Component>>&
 }
 } // namespace
 
-TEST_CASE ("The Effects tab stacks the selected track's effects in the column, as FL Studio's mixer slots; the one clicked shows beside it")
+TEST_CASE ("The Devices tab stacks the selected track's effects in the column, as FL Studio's mixer slots; the one clicked shows beside it")
 {
     Screen screen;
     auto& view = screen.view;
@@ -321,21 +323,18 @@ TEST_CASE ("The Effects tab stacks the selected track's effects in the column, a
     REQUIRE (view.getShownBody() != nullptr);
     CHECK_FALSE (showingKnobs (*view.getShownBody()).isEmpty()); // its mix is in its slot
 
-    // Each page keeps its own while the other shows: the same slots come back, the same one showing.
-    using Page = phazite::ui::DevicesView::Page;
-    view.showPage (Page::instrument);
-    view.showPage (Page::effects);
-    CHECK (view.findPanel (effects[0]) == eq);
-    CHECK (view.isOpen (effects[2]));
-
-    // An effect just added shows, even while the Instrument page shows.
-    view.showPage (Page::instrument);
+    // An effect just added shows, the lines of the others kept.
     phazite::addEffect (screen.context, screen.track (0), screen.find ("phaziteDelay"));
     phazite::test::dispatchPendingMessages();
-    view.showPage (Page::effects);
     const auto delay = phazite::getEffects (screen.context, screen.track (0)).back().id;
     CHECK (view.isOpen (delay));
     CHECK_FALSE (view.isOpen (effects[2]));
+    CHECK (view.findPanel (effects[0]) == eq);
+
+    // Removed, another device shows in its place, the first that isn't a plug-in: the dock isn't left empty.
+    phazite::removeDevice (screen.context, delay);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view.isOpen (effects[0]));
 }
 
 TEST_CASE ("Effects Ctrl- or Shift-clicked are selected together and drawn so, in the column and in a mixer strip, to be grouped")
@@ -636,38 +635,58 @@ TEST_CASE ("While devices' windows show, one of Phazite's own shows a word besid
     CHECK (windowButton->getToggleState());
 }
 
-TEST_CASE ("The Instrument page shows the track's instrument in the column, its editor beside it as wide as the rest, or why it has none")
+TEST_CASE (
+    "The column starts with the track's instrument, or a button that chooses one; clicked, its editor shows beside it as an effect's does")
 {
-    using Page = phazite::ui::DevicesView::Page;
     Screen screen;
     auto& view = screen.view;
-    view.showPage (Page::instrument);
     const auto effects = screen.effects (0);
 
-    // Track A has none yet: a button that adds one, and none of its effects.
-    const auto buttons = phazite::test::findAll<juce::TextButton> (view);
-    CHECK (std::any_of (buttons.begin(), buttons.end(),
-                        [] (juce::TextButton* button) { return button->isShowing() && button->getButtonText() == "+ Instrument"; }));
-    CHECK (view.findPanel (effects[0]) == nullptr);
+    // Which of the buttons that choose an instrument shows, if any.
+    const auto findInstrumentButton = [&view]() -> juce::TextButton*
+    {
+        for (auto* button : phazite::test::findAll<juce::TextButton> (view))
+            if (button->isShowing() && (button->getButtonText() == "+ Instrument" || button->getButtonText() == "Choose instrument"))
+                return button;
 
-    // With the synth: its name, Presets and window's button in the column (the owner, 2026-11-06: not a header as wide as
-    // the dock), its editor alone beside it, as wide as the rest of the view; and its page as the one it is on.
+        return nullptr;
+    };
+
+    // Track A has none yet: a button that adds one, over its effects.
+    auto* addInstrument = findInstrumentButton();
+    REQUIRE (addInstrument != nullptr);
+    REQUIRE (view.findPanel (effects[0]) != nullptr);
+    CHECK (addInstrument->getScreenY() < view.findPanel (effects[0])->getScreenY());
+
+    // With the synth: its line first in the column, over the effects, in the button's place. The device that showed still
+    // shows (the compressor): the synth's Presets and window's button are under its line only once it shows.
     phazite::chooseInstrument (screen.context, screen.track (0), screen.find ("phaziteSynth"));
     phazite::test::dispatchPendingMessages();
     const auto instrument = phazite::getInstrument (screen.context, screen.track (0));
     REQUIRE (instrument.has_value());
     auto* panel = view.findPanel (instrument->id);
     REQUIRE (panel != nullptr);
+    CHECK (findInstrumentButton() == nullptr);
     CHECK (panel->getWidth() < 170);
-    CHECK (findNameButton (*panel, "Synth") != nullptr);
+    CHECK (panel->getScreenY() < view.findPanel (effects[0])->getScreenY());
+    CHECK (view.isOpen (effects[1]));
     auto* presets = phazite::test::findComponentWithTitle (*panel, "Presets");
     REQUIRE (presets != nullptr);
+    CHECK_FALSE (presets->isShowing());
+
+    // A click on its name shows its editor alone beside the column, as wide as the rest of the view, and selects it.
+    auto* name = findNameButton (*panel, "Synth");
+    REQUIRE (name != nullptr);
+    phazite::test::Mouse nameMouse (*name);
+    nameMouse.click (name->getLocalBounds().getCentre());
+    CHECK (view.isOpen (instrument->id));
+    CHECK_FALSE (view.isOpen (effects[1]));
+    CHECK (screen.context.getSongSelection().getDevices() == std::vector { instrument->id });
     CHECK (presets->isShowing());
     CHECK (phazite::test::findComponentWithTitle (*panel, "Open in a window") != nullptr);
     REQUIRE (dynamic_cast<phazite::ui::SynthEditor*> (view.getShownBody()) != nullptr);
     CHECK (view.getShownBody()->getWidth() > 1000);
-    CHECK (view.getPageOf (instrument->id) == Page::instrument);
-    CHECK (view.getPageOf (effects[0]) == Page::effects);
+    CHECK (view.findPanel (effects[0]) != nullptr); // the effects stay under it
     phazite::test::checkChildrenApart (*panel);
 
     // No switch of its own, and it stays on: the track's switch mutes it (the owner, 2026-11-01).
@@ -675,20 +694,18 @@ TEST_CASE ("The Instrument page shows the track's instrument in the column, its 
     phazite::setDeviceOn (screen.context, instrument->id, false);
     CHECK (phazite::getInstrument (screen.context, screen.track (0))->isOn);
 
-    // The effects are on the other page, without it; shown from elsewhere, a device brings its own page.
-    view.showPage (Page::effects);
-    CHECK (view.findPanel (instrument->id) == nullptr);
-    CHECK (view.findPanel (effects[0]) != nullptr);
-    view.showDevice (instrument->id);
-    CHECK (view.getPage() == Page::instrument);
+    // A track on which no device was chosen yet shows its instrument, which its notes play: track B, given one.
+    phazite::chooseInstrument (screen.context, screen.track (1), screen.find ("phaziteSynth"));
+    screen.context.getSongSelection().selectOnly (screen.track (1));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (view.getChannel() == std::optional (screen.track (1)));
+    CHECK (view.isOpen (phazite::getInstrument (screen.context, screen.track (1))->id));
 
-    // The master has none, and says why.
+    // The master holds no instrument: its column is its effects, with no button for one.
     phazite::addEffect (screen.context, {}, screen.find ("phaziteLimiter"));
     view.showDevice (phazite::getEffects (screen.context, {}).back().id);
-    view.showPage (Page::instrument);
-    const auto labels = phazite::test::findAll<juce::Label> (view);
-    CHECK (std::any_of (labels.begin(), labels.end(), [] (juce::Label* label)
-                        { return label->isShowing() && label->getText().startsWith ("The master has no instrument"); }));
+    REQUIRE (view.getChannel() == std::optional (TrackID()));
+    CHECK (findInstrumentButton() == nullptr);
 }
 
 TEST_CASE ("The Devices view follows the selection, and a click on a device's name in the mixer shows it there")
@@ -721,8 +738,7 @@ TEST_CASE ("The Devices view follows the selection, and a click on a device's na
     view.showDevice (limiter);
     CHECK (view.getChannel() == std::optional (TrackID()));
     CHECK (view.findPanel (limiter) != nullptr);
-    const auto labels = phazite::test::findAll<juce::Label> (view);
-    CHECK (std::any_of (labels.begin(), labels.end(), [] (juce::Label* label) { return label->getText() == juce::String ("Master"); }));
+    CHECK (view.getDescription() == juce::String ("The master's devices"));
 
     // Without a project, nothing.
     setSong (screen.context, nullptr);
@@ -1204,8 +1220,8 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
         CHECK (shown == 1);
     };
 
-    // Each of Phazite's own instruments alone on the Instrument tab, and each of its effects alone in the chain, showing
-    // beside the column, on the Effects tab: every one getOwnDevices() lists, so that a new one is checked too.
+    // Each of Phazite's own instruments, and each of its effects alone in the chain, showing beside the column: every one
+    // getOwnDevices() lists, so that a new one is checked too.
     std::vector<std::string> instruments, effectTypes;
 
     for (const auto* info : phazite::getOwnDevices())
@@ -1214,15 +1230,13 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     REQUIRE_FALSE (instruments.empty());
     REQUIRE_FALSE (effectTypes.empty());
     phazite::chooseInstrument (context, track, findType (instruments.front().c_str()));
-    REQUIRE (screen.registry.invoke ("view.instrument"));
+    REQUIRE (screen.registry.invoke ("view.devices"));
 
     for (const auto& type : instruments)
     {
         phazite::chooseInstrument (context, track, findType (type.c_str()));
         checkWhole (type.c_str());
     }
-
-    REQUIRE (screen.registry.invoke ("view.effects"));
 
     for (const auto& type : effectTypes)
     {
@@ -1422,7 +1436,7 @@ TEST_CASE ("An effect dragged by its name onto another chain of its container mo
 }
 
 TEST_CASE (
-    "The instruments' menu offers a container first, which takes the track's instrument into its first chain; the Instrument page shows its chains")
+    "The instruments' menu offers a container first, which takes the track's instrument into its first chain; its line shows its chains")
 {
     Screen screen;
     auto& view = screen.view;
@@ -1430,7 +1444,6 @@ TEST_CASE (
     const auto track = screen.track (0);
     phazite::chooseInstrument (context, track, screen.find ("phaziteSynth"));
     const auto synth = phazite::getInstrument (context, track)->id;
-    view.showPage (phazite::ui::DevicesView::Page::instrument);
     phazite::test::dispatchPendingMessages();
 
     // First in the menu, apart from the instruments.
@@ -1441,8 +1454,8 @@ TEST_CASE (
     REQUIRE (first.next());
     CHECK (first.getItem().isSeparator);
 
-    // Chosen, the synth goes into its first chain, and the container is the track's instrument, on the Instrument page: in
-    // the column alone, its chains beside it.
+    // Chosen, the synth goes into its first chain, and the container is the track's instrument: one line in the column, where
+    // the synth's was, its chains beside it.
     REQUIRE (phazite::test::runMenuItem (menu, { "Container" }));
     CHECK (phazite::describeUndo (screen.song.get()) == juce::String ("Undo Add Instrument Container"));
     const auto container = phazite::getInstrument (context, track)->id;
@@ -1478,9 +1491,8 @@ TEST_CASE (
     CHECK (phazite::test::findComponentWithTitle (*card, "Velocities") != nullptr);
     phazite::test::checkChildrenApart (*card);
 
-    // The first synth clicked: its editor beside the container's macros, on the Instrument page.
+    // The first synth clicked: its editor beside the container's macros.
     clickDeviceInChains (view, synth, "Synth");
-    CHECK (view.getPage() == phazite::ui::DevicesView::Page::instrument);
     CHECK (view.isOpen (synth));
     CHECK (view.isOpen (container));
     auto* editor = dynamic_cast<phazite::ui::SynthEditor*> (view.getShownBody());
@@ -1533,7 +1545,7 @@ TEST_CASE ("The Devices view makes nothing while its panel is hidden, and shows 
     auto& selection = context.getSongSelection();
     selection.selectOnly (first);
     phazite::test::dispatchPendingMessages();
-    auto& view = screen.showView<phazite::ui::DevicesView> ("view.instrument");
+    auto& view = screen.showView<phazite::ui::DevicesView> ("view.devices");
     REQUIRE (view.getChannel() == std::optional (first));
     REQUIRE (countEditors<phazite::ui::SynthEditor> (view) == 1);
 
@@ -1728,10 +1740,11 @@ TEST_CASE ("A device's line in a container's chain stays the same as devices mov
     CHECK (switchesOnlyItsOwn (context, *eqLine, eq, [&context, container] { return phazite::getContainerDevices (context, container); }));
 }
 
-TEST_CASE ("The Devices view's column says what kind of channel it shows, whole, at its width")
+TEST_CASE ("The Devices view names no channel itself: a screen reader hears whose devices it shows, for every kind of channel")
 {
-    // Under the channel's name, as the strips and the inspector word it (ui/mixer/StripParts.h: describeKind()), measured in
-    // the label's font against the room the label has for its text, which is the same however wide the dock is.
+    // The owner, 2026-12-04: the channel's name and kind atop the column said what the tracks show (the header and the strip
+    // of the channel shown are lit: the next test). The view says whose devices these are in its description alone, and
+    // offers an instrument only where the channel can hold one.
     Screen screen;
     auto& context = screen.context;
     auto& song = *screen.song;
@@ -1748,19 +1761,96 @@ TEST_CASE ("The Devices view's column says what kind of channel it shows, whole,
         context.getSongSelection().selectOnly (channel);
         phazite::test::dispatchPendingMessages();
         REQUIRE (screen.view.getChannel() == std::optional (channel));
-        const auto kind = phazite::ui::strip::describeKind (phazite::getChannel (context, channel)->kind);
-        CAPTURE (kind);
-        juce::Label* label = nullptr;
+        const auto name = phazite::getChannel (context, channel)->name;
+        CAPTURE (name);
+        CHECK (screen.view.getDescription() == "The devices of " + name);
 
-        for (auto* each : phazite::test::findAll<juce::Label> (screen.view))
-            if (each->getText() == kind)
-                label = each;
+        for (auto* label : phazite::test::findAll<juce::Label> (screen.view))
+            CHECK_FALSE ((label->isShowing() && label->getText() == name));
 
-        REQUIRE (label != nullptr);
-        const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds()).getWidth();
-        const auto width = juce::GlyphArrangement::getStringWidth (label->getFont(), kind);
-        CAPTURE (room);
-        CAPTURE (width);
-        CHECK (width <= (float) room);
+        auto offersInstrument = false;
+
+        for (auto* button : phazite::test::findAll<juce::TextButton> (screen.view))
+            offersInstrument = offersInstrument || (button->isShowing() && button->getButtonText() == "+ Instrument");
+
+        CHECK (offersInstrument == phazite::canHoldInstrument (context, channel));
     }
+}
+
+TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist and the mixer while it isn't selected itself")
+{
+    // The owner, 2026-12-04: the Devices view needn't name its channel, as the track is lit where the tracks are. But a click
+    // on a device's name selects the device and deselects its track, whose header then went unlit though its devices still
+    // showed: now it stays lit, less than a selected one (MixerModel.h: getShownChannel()).
+    phazite::test::PlaylistScreen screen;
+    auto& context = screen.context;
+    auto& selection = context.getSongSelection();
+    const auto first = screen.tracks[0], second = screen.tracks[1];
+
+    for (const auto& type : phazite::getDeviceTypes (context))
+        if (type.description.fileOrIdentifier == juce::String ("phaziteReverb"))
+            phazite::addEffect (context, first, type);
+
+    const auto effects = phazite::getEffects (context, first);
+    REQUIRE (effects.size() == 1);
+    phazite::ui::MixerView mixer { screen.commands, context };
+    phazite::test::TestWindow mixerWindow { mixer, 900, 700 };
+    selection.selectOnly (first);
+    phazite::test::dispatchPendingMessages();
+
+    const auto header = [&screen] (TrackID track) -> phazite::ui::TrackHeader&
+    {
+        for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (each->getTrack() == track)
+                return *each;
+
+        FAIL ("no header");
+        return *phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist).getFirst();
+    };
+
+    const auto strip = [&mixer] (TrackID track) -> phazite::ui::ChannelStrip&
+    {
+        for (auto* each : phazite::test::findAll<phazite::ui::ChannelStrip> (mixer))
+            if (each->getTrack() == track)
+                return *each;
+
+        FAIL ("no strip");
+        return *phazite::test::findAll<phazite::ui::ChannelStrip> (mixer).getFirst();
+    };
+
+    // Selected, the track is lit as a selected one is, not as the one shown.
+    CHECK (phazite::getShownChannel (context) == std::optional (first));
+    CHECK_FALSE (header (first).isLitAsShown());
+    CHECK_FALSE (strip (first).isLitAsShown());
+
+    // Its effect selected, as a click on its name in the Devices view does: the track isn't selected any more, and stays lit.
+    selection.selectOnly (effects[0].id);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (selection.getTracks().empty());
+    CHECK (phazite::getShownChannel (context) == std::optional (first));
+    CHECK (header (first).isLitAsShown());
+    CHECK (strip (first).isLitAsShown());
+    CHECK_FALSE (header (second).isLitAsShown());
+    CHECK_FALSE (strip (second).isLitAsShown());
+
+    // A clip of another track selected: that track's devices show, and it is the one lit.
+    const auto clip = screen.addMidiClip (1, 0.0, 4.0);
+    selection.selectOnly (clip);
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::getShownChannel (context) == std::optional (second));
+    CHECK (header (second).isLitAsShown());
+    CHECK (strip (second).isLitAsShown());
+    CHECK_FALSE (header (first).isLitAsShown());
+    CHECK_FALSE (strip (first).isLitAsShown());
+
+    // That track selected: lit as selected again.
+    selection.selectOnly (second);
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (header (second).isLitAsShown());
+    CHECK_FALSE (strip (second).isLitAsShown());
+
+    // Without a project, no channel shows.
+    setSong (context, nullptr);
+    CHECK_FALSE (phazite::getShownChannel (context).has_value());
+    setSong (context, screen.song.get());
 }

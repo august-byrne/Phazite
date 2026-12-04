@@ -9,7 +9,7 @@ ctrl+3 | as it is | grid.triplets
 ctrl+alt+3 | as it is | view.pianoRoll
 4 '4' | as it is | tool.slice
 ctrl+4 | as it is | grid.snap
-ctrl+alt+4 | as it is | view.instrument
+ctrl+alt+4 | as it is | view.devices
 5 '5' | as it is | tool.slip
 ctrl+5 | as it is | grid.adaptive
 6 '6' | as it is | tool.mute
@@ -120,7 +120,7 @@ ctrl+3 | as it is | grid.triplets
 ctrl+alt+3 | as it is | view.pianoRoll
 4 '4' | as it is | tool.slice
 ctrl+4 | as it is | grid.snap
-ctrl+alt+4 | as it is | view.instrument
+ctrl+alt+4 | as it is | view.devices
 5 '5' | as it is | tool.slip
 ctrl+5 | as it is | grid.adaptive
 6 '6' | as it is | tool.mute
@@ -231,7 +231,7 @@ ctrl+3 | as it is | grid.triplets
 ctrl+alt+3 | as it is | view.pianoRoll
 4 '4' | as it is | tool.slice
 ctrl+4 | as it is | grid.snap
-ctrl+alt+4 | as it is | view.instrument
+ctrl+alt+4 | as it is | view.devices
 5 '5' | as it is | tool.slip
 ctrl+5 | as it is | grid.adaptive
 6 '6' | as it is | tool.mute

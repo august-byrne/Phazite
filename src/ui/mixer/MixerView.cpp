@@ -120,6 +120,7 @@ void MixerView::updateSelection()
     const auto selected = selection.getTracks();
     selectedChannels.clear();
     relatedChannels.clear();
+    shownChannel = getShownChannel (context);
 
     // What links two channels: the sound of one reaching the other (a send, a bus), or a sidechain of one listening to the
     // other, either way round, so that a kick shows the bass that ducks under it. Every channel's, for the strips made as they
@@ -146,11 +147,14 @@ void MixerView::updateSelection()
 
     for (auto [track, strip] : strips)
         showSelectionOn (strip);
+
+    master.setShownBelow (shownChannel.has_value() && ! shownChannel->isValid()); // the master's channel is an empty ID
 }
 
 void MixerView::showSelectionOn (ChannelStrip& strip) const
 {
     strip.setSelected (selectedChannels.contains (strip.getTrack()));
+    strip.setShownBelow (shownChannel.has_value() && shownChannel->isValid() && *shownChannel == strip.getTrack());
     strip.setRelated (relatedChannels.contains (strip.getTrack()));
 }
 

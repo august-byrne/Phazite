@@ -62,14 +62,13 @@ struct DevicesView::Body
 
 namespace
 {
-    constexpr int columnWidth = 168;            // the channel's name, its devices and its modulators
+    constexpr int columnWidth = 168;            // the channel's devices and its modulators
     constexpr int slotHeight = 24, slotGap = 2; // a device's line in the column
     constexpr int extrasHeight = 26;            // under it while it shows: its Presets and its window's button
     constexpr int mixSize = 20;                 // an effect's mix, a small knob at its line's end
     constexpr int presetsWidth = 60, windowButtonWidth = 24;
     constexpr int keyKnobColumns = 4, maxKeyKnobs = 8;                        // a plug-in's key knobs
     constexpr int labelHeight = 18;                                           // a knob's name under it
-    constexpr int nameHeight = 20, kindHeight = 16;                           // the channel's name and kind, atop the column
     constexpr int areaMargin = Space::xs;                                     // around what shows beside the column, as the dock is short
     constexpr int macroWidth = 64, macroKnobSize = 32, macroLabelHeight = 16; // a container's macros, in four rows of two
     constexpr int macroHeight = macroKnobSize + macroLabelHeight, macroGap = 2;
@@ -470,7 +469,8 @@ struct DevicesView::DeviceList : public juce::Component,
 // for its menu, drag to move it) and its mix; while it shows, lit (a container's while it or a device of it shows), with its
 // Presets and its window's button under them. What its sidechain listens to is chosen inside it, in its editor or a plug-in's
 // window (ui/devices/SidechainMenus.h; the owner, 2026-11-10: a button here "takes up space and looks cluttered"). An
-// instrument's has no switch (its track's mutes it) and shows its extras always, as it is alone.
+// instrument's has no switch (its track's mutes it): the instrument's icon is where an effect's switch is, so that the names
+// stand in one column and the first line reads as what plays the notes.
 struct DevicesView::Slot : public juce::Component
 {
     Slot (DevicesView& v, const DeviceSlot& device, DevicePlace p, TrackID channelTrack)
@@ -574,7 +574,7 @@ struct DevicesView::Slot : public juce::Component
 
     // Lit while it shows beside the column: a container while it or a device of it shows (DevicesView::isOpen()).
     bool isShownBeside() const { return view.isOpen (shown.id); }
-    bool hasExtras() const { return (place == DevicePlace::instrument || isShownBeside()) && ! shown.isContainer; } // a container has none
+    bool hasExtras() const { return isShownBeside() && ! shown.isContainer; } // a container has none
 
     int getPreferredHeight() const { return slotHeight + (hasExtras() ? extrasHeight : 0); }
 
@@ -610,6 +610,9 @@ struct DevicesView::Slot : public juce::Component
             g.setColour (p.accent);
             g.drawRoundedRectangle (line.reduced (0.5f), cornerRadius, 1.0f);
         }
+
+        if (! kindIconArea.isEmpty())
+            kindIcon.draw (g, kindIconArea.toFloat(), isShownBeside() ? p.textBright : p.textMuted);
     }
 
     void paintOverChildren (juce::Graphics& g) override
@@ -627,6 +630,8 @@ struct DevicesView::Slot : public juce::Component
 
         if (power.isVisible())
             power.setBounds (line.removeFromLeft (line.getHeight()));
+        else
+            kindIconArea = line.removeFromLeft (line.getHeight()).reduced (Space::xs / 2);
 
         if (! mixKnob.isEmpty())
         {
@@ -662,7 +667,9 @@ struct DevicesView::Slot : public juce::Component
     const DevicePlace place;
     const TrackID track;
     DeviceSlot shown;
-    PowerSwitch power; // an effect's
+    PowerSwitch power;                        // an effect's
+    TintedIcon kindIcon { Icon::instrument }; // an instrument's, in the switch's place
+    juce::Rectangle<int> kindIconArea;
     FlatName nameButton;
     std::unique_ptr<EffectNameDrag> nameDrag; // an effect's, moved by its name
     juce::OwnedArray<Knob> mixKnob;
@@ -704,7 +711,7 @@ void DevicesView::DeviceList::refresh()
         [] (Slot& slot, const DeviceSlot& device) { slot.show (device); });
 
     if (added.has_value())
-        view.rememberShown (*added, Page::effects);
+        view.rememberShown (*added);
 
     refreshed = true;
     addButton.setEnabled (view.context.hasProject());
@@ -790,8 +797,10 @@ void DevicesView::DeviceList::paintOverChildren (juce::Graphics& g)
 }
 
 //==============================================================================
-// The column's devices and modulators, which scroll up and down together when they don't fit: under a heading that folds
-// them, the instrument (or a button that chooses one) or the effects; then the modulators and macros.
+// The column's devices and modulators, which scroll up and down together when they don't fit: the channel's chain from the
+// top, a track's instrument (or a button that chooses one), then its effects with the button that adds one; then, under a
+// line with their name, the modulators and macros (the owner, 2026-12-04: a line, not headings that fold; the column
+// scrolls).
 struct DevicesView::Column : public juce::Component
 {
     explicit Column (DevicesView& v)
@@ -800,28 +809,19 @@ struct DevicesView::Column : public juce::Component
     {
         setTitle ("Devices and modulators");
 
-        for (auto* header : { &devicesHeader, &modulatorsHeader })
-        {
-            header->setToggleState (true, juce::dontSendNotification);
-            header->onClick = [this] { view.resized(); };
-            addAndMakeVisible (header);
-        }
-
-        modulatorsHeader.setTooltip ("Folds the modulators and macros, or shows them again");
-
         instrumentButton.onClick = [this]
         {
             if (view.channel.has_value())
                 showInstrumentMenu (view.context, *view.channel, instrumentButton);
         };
         addChildComponent (instrumentButton);
+        addAndMakeVisible (modulatorsHeading);
         addAndMakeVisible (modulators);
     }
 
-    // For the channel and the page, as they are now.
+    // For the channel, as it is now.
     void refresh()
     {
-        const auto onInstrumentPage = view.page == Page::instrument;
         const auto channelTrack = view.channel.value_or (TrackID());
 
         // The instrument: its slot, made again for another one.
@@ -844,12 +844,6 @@ struct DevicesView::Column : public juce::Component
             effects->refresh();
 
         view.showInstrumentButton();
-
-        devicesHeader.set (onInstrumentPage ? "Instrument" : "Effects", {},
-                           onInstrumentPage || effects == nullptr ? 0 : effects->slots.size());
-        devicesHeader.setTitle (onInstrumentPage ? "Instrument" : "Effects");
-        devicesHeader.setTooltip (onInstrumentPage ? "Folds the instrument, or shows it again" : "Folds the effects, or shows them again");
-        modulatorsHeader.set ("Modulators", {}, (int) getModulators (view.context, getModulatorTrack()).size());
         resized();
     }
 
@@ -859,84 +853,80 @@ struct DevicesView::Column : public juce::Component
         return ! view.channel.has_value() ? TrackID() : view.channel->isValid() ? *view.channel : getMasterTrack (view.context);
     }
 
-    juce::Component* getDevices() const
+    // The instrument's line, or the button that chooses one, with the gap under it; nothing on a channel that holds none.
+    int getInstrumentHeight() const
     {
-        if (view.page == Page::instrument)
-            return instrument != nullptr          ? static_cast<juce::Component*> (instrument.get())
-                   : instrumentButton.isVisible() ? const_cast<juce::TextButton*> (&instrumentButton)
-                                                  : nullptr;
-
-        return effects.get();
-    }
-
-    int getDevicesHeight() const
-    {
-        if (view.page == Page::instrument)
-            return instrument != nullptr ? instrument->getPreferredHeight() : instrumentButton.isVisible() ? controlHeight : 0;
-
-        return effects != nullptr ? effects->getPreferredHeight() : 0;
+        return instrument != nullptr          ? instrument->getPreferredHeight() + slotGap
+               : instrumentButton.isVisible() ? controlHeight + slotGap
+                                              : 0;
     }
 
     int getPreferredHeight() const
     {
-        auto height = devicesHeader.getPreferredHeight();
-
-        if (devicesHeader.getToggleState())
-            height += getDevicesHeight();
-
-        height += Space::s + modulatorsHeader.getPreferredHeight();
-
-        if (modulatorsHeader.getToggleState())
-            height += modulators.getPreferredHeight();
-
-        return height;
+        return getInstrumentHeight() + (effects != nullptr ? effects->getPreferredHeight() : 0) + Space::s + headingHeight
+               + modulators.getPreferredHeight();
     }
 
     void updateValues()
     {
-        if (instrument != nullptr && view.page == Page::instrument)
+        if (instrument != nullptr)
             instrument->updateValues();
 
-        if (effects != nullptr && view.page == Page::effects)
+        if (effects != nullptr)
             effects->updateValues();
 
         modulators.updateValues();
     }
 
+    void paint (juce::Graphics& g) override
+    {
+        // The line that sets the modulators apart from the devices, over their name.
+        g.setColour (getPalette (*this).border);
+        g.fillRect (0, dividerY, getWidth(), 1);
+    }
+
     void resized() override
     {
         auto area = getLocalBounds();
-        devicesHeader.setBounds (area.removeFromTop (devicesHeader.getPreferredHeight()));
-        auto* devices = getDevices();
 
-        for (auto* each : std::initializer_list<juce::Component*> { instrument.get(), effects.get() })
-            if (each != nullptr && each != devices)
-                each->setVisible (false);
-
-        if (devices != nullptr)
+        if (instrument != nullptr)
         {
-            devices->setVisible (devicesHeader.getToggleState());
-
-            if (devices->isVisible())
-            {
-                devices->setBounds (area.removeFromTop (getDevicesHeight()));
-                devices->resized();
-            }
+            instrument->setBounds (area.removeFromTop (instrument->getPreferredHeight()));
+            instrument->resized(); // as tall as before, perhaps, but showing its extras or not now
+            area.removeFromTop (slotGap);
+        }
+        else if (instrumentButton.isVisible())
+        {
+            instrumentButton.setBounds (area.removeFromTop (controlHeight).reduced (0, 2));
+            area.removeFromTop (slotGap);
         }
 
-        area.removeFromTop (Space::s);
-        modulatorsHeader.setBounds (area.removeFromTop (modulatorsHeader.getPreferredHeight()));
-        modulators.setVisible (modulatorsHeader.getToggleState());
-        modulators.setBounds (area.removeFromTop (modulators.isVisible() ? modulators.getPreferredHeight() : 0));
+        if (effects != nullptr)
+        {
+            effects->setBounds (area.removeFromTop (effects->getPreferredHeight()));
+            effects->resized();
+        }
+
+        area.removeFromTop (Space::s / 2);
+
+        if (const auto y = area.getY(); y != dividerY)
+        {
+            dividerY = y;
+            repaint();
+        }
+
+        area.removeFromTop (Space::s / 2);
+        modulatorsHeading.setBounds (area.removeFromTop (headingHeight).withTrimmedLeft (Space::xs));
+        modulators.setBounds (area.removeFromTop (modulators.getPreferredHeight()));
     }
 
     DevicesView& view;
-    SectionHeader devicesHeader { "Effects", SectionHeader::Style::group };
-    SectionHeader modulatorsHeader { "Modulators", SectionHeader::Style::group };
-    std::unique_ptr<Slot> instrument;    // the channel's, on the Instrument page
-    std::unique_ptr<DeviceList> effects; // its effects, on the Effects page
-    juce::TextButton instrumentButton;
+    std::unique_ptr<Slot> instrument;    // a track's
+    std::unique_ptr<DeviceList> effects; // the channel's effects, under it
+    juce::TextButton instrumentButton;   // in the instrument's place, on a track without one
+    StripHeading modulatorsHeading { "Modulators" };
     ModulatorSlots modulators;
+    int dividerY = 0; // where the line over the modulators is, as laid out last
 };
 
 //==============================================================================
@@ -1282,11 +1272,7 @@ DevicesView::DevicesView (CommandBridge& bridge, ProjectContext& projectContext)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle ("Devices");
-    setWantsKeyboardFocus (true); // F6 and Shift+F6 give it the keys (and a screen reader its name), and Tab its controls
-    nameLabel.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
-    nameLabel.setMinimumHorizontalScale (1.0f); // a long name ends in "...", whole in its tooltip
-    kindLabel.setFont (juce::FontOptions (TextSize::small));
-    kindLabel.setMinimumHorizontalScale (1.0f);
+    setWantsKeyboardFocus (true); // F6 gives it the keys (and a screen reader its name), and Tab its controls
 
     column = std::make_unique<Column> (*this);
     columnView.setTitle ("Devices and modulators in the column"); // what screen readers say as the keys go to them, to scroll them
@@ -1295,7 +1281,7 @@ DevicesView::DevicesView (CommandBridge& bridge, ProjectContext& projectContext)
     bodyView.setTitle ("Controls");
     bodyView.setScrollBarsShown (true, false);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &kindLabel, &columnView, &bodyView })
+    for (auto* c : std::initializer_list<juce::Component*> { &columnView, &bodyView })
         addAndMakeVisible (c);
 
     hint.setFont (juce::FontOptions (TextSize::body));
@@ -1321,9 +1307,7 @@ DevicesView::~DevicesView()
 
 void DevicesView::lookAndFeelChanged()
 {
-    const auto& p = getPalette (*this);
-    kindLabel.setColour (juce::Label::textColourId, p.textMuted);
-    hint.setColour (juce::Label::textColourId, p.textMuted);
+    hint.setColour (juce::Label::textColourId, getPalette (*this).textMuted);
 
     if (column != nullptr)
         showInstrumentButton(); // its tint, while the track asks for an instrument
@@ -1331,10 +1315,9 @@ void DevicesView::lookAndFeelChanged()
 
 juce::Component* DevicesView::findPanel (DeviceID id) const
 {
-    // On the Instrument page, the instrument; on the Effects page, an effect. A container's devices are in its chains, beside
-    // the column where it shows.
-    if (page == Page::instrument)
-        return column->instrument != nullptr && column->instrument->shown.id == id ? column->instrument.get() : nullptr;
+    // The instrument's line, or an effect's. A container's devices are in its chains, beside the column where it shows.
+    if (column->instrument != nullptr && column->instrument->shown.id == id)
+        return column->instrument.get();
 
     return column->effects != nullptr ? column->effects->slots.find (id) : nullptr;
 }
@@ -1362,57 +1345,33 @@ juce::Component* DevicesView::getShownBody() const
     return body != nullptr ? &body->getDeviceShown() : nullptr;
 }
 
-DevicesView::Page DevicesView::getPageOf (DeviceID id) const
-{
-    // A track's instrument, and the devices of its instrument container.
-    if (const auto deviceChannel = getDeviceChannel (context, id); deviceChannel.has_value() && deviceChannel->isValid())
-        if (const auto instrument = getInstrument (context, *deviceChannel);
-            instrument.has_value() && (instrument->id == id || getContainerOf (context, id) == instrument->id))
-            return Page::instrument;
-
-    return Page::effects;
-}
-
 DeviceID DevicesView::getShownDevice() const
 {
     if (! channel.has_value())
         return {};
 
-    // The instrument; or a device of its instrument container, remembered, while it is still there.
-    if (page == Page::instrument)
+    // The device remembered for the channel (one in the column, or in a container there), while it is still there; none,
+    // where the one that showed was closed.
+    if (const auto found = shownDevices.find (*channel); found != shownDevices.end())
     {
-        if (column->instrument == nullptr)
+        if (! found->second.isValid())
             return {};
 
-        if (const auto found = shownInstrumentParts.find (*channel);
-            found != shownInstrumentParts.end() && found->second.isValid() && findDeviceSlot (found->second).has_value())
+        if (findDeviceSlot (found->second).has_value())
             return found->second;
-
-        return column->instrument->shown.id;
     }
 
-    // The effect remembered, or a device of a container among them, while it is still there; else the first that isn't a
-    // plug-in (a plug-in shows when chosen).
-    if (column->effects == nullptr)
-        return {};
+    // Until one was chosen, or once the one chosen is gone: a track's instrument, which its notes play; else the first
+    // effect that isn't a plug-in (a plug-in shows when chosen, as that opens its window).
+    if (column->instrument != nullptr)
+        return column->instrument->shown.id;
 
-    if (const auto found = shownEffects.find (*channel); found != shownEffects.end())
-        return found->second.isValid() && findDeviceSlot (found->second).has_value() ? found->second : DeviceID();
-
-    for (auto* slot : column->effects->slots)
-        if (! slot->shown.opensWindow)
-            return slot->shown.id;
+    if (column->effects != nullptr)
+        for (auto* slot : column->effects->slots)
+            if (! slot->shown.opensWindow)
+                return slot->shown.id;
 
     return {};
-}
-
-void DevicesView::showPage (Page newPage)
-{
-    if (newPage == page)
-        return;
-
-    page = newPage;
-    refresh();
 }
 
 bool DevicesView::isOpen (DeviceID id) const
@@ -1425,10 +1384,10 @@ bool DevicesView::isOpen (DeviceID id) const
     return shown == id || (shown.isValid() && getContainerOf (context, shown) == id);
 }
 
-void DevicesView::rememberShown (DeviceID id, Page onPage)
+void DevicesView::rememberShown (DeviceID id)
 {
     if (channel.has_value())
-        (onPage == Page::instrument ? shownInstrumentParts : shownEffects)[*channel] = id;
+        shownDevices[*channel] = id;
 }
 
 void DevicesView::setOpen (DeviceID id, bool open)
@@ -1444,9 +1403,9 @@ void DevicesView::setOpen (DeviceID id, bool open)
     }
 
     if (open)
-        rememberShown (id, page);
+        rememberShown (id);
     else if (isOpen (id))
-        rememberShown ({}, page);
+        rememberShown ({});
 
     refresh();
 }
@@ -1456,9 +1415,7 @@ void DevicesView::showDevice (DeviceID id)
     if (const auto deviceChannel = getDeviceChannel (context, id))
         setChannel (deviceChannel);
 
-    // On its page, beside the column; and its slot in view in the column, or its container's (as it shows, while it can't be
-    // seen).
-    showPage (getPageOf (id));
+    // Beside the column; and its slot in view in the column, or its container's (as it shows, while it can't be seen).
     setOpen (id, true);
 
     if (stale)
@@ -1505,8 +1462,7 @@ void DevicesView::select (const DeviceSlot& device, const juce::ModifierKeys& mo
 
     selection.selectOnly (device.id);
 
-    // It shows beside the column (an instrument, or a device of an instrument container, on the Instrument page); a plug-in's
-    // window, or one of Phazite's own devices' that shows it now, comes to the front.
+    // It shows beside the column; a plug-in's window, or one of Phazite's own devices' that shows it now, comes to the front.
     setOpen (device.id, true);
 
     if (device.opensWindow || device.windowOpen)
@@ -1543,12 +1499,12 @@ void DevicesView::showMenu (Slot& slot)
 
 void DevicesView::showInstrumentButton()
 {
-    // On the Instrument page, a track without one has a button that chooses one, which asks for one while its notes make no
-    // sound.
+    // A track without an instrument has a button that chooses one, where its line would be, which asks for one while its
+    // notes make no sound.
     auto& button = column->instrumentButton;
     const auto trackChannel = channel.has_value() && channel->isValid() ? phazite::getChannel (context, *channel) : std::nullopt;
-    const auto needsButton = page == Page::instrument && trackChannel.has_value() && canHoldInstrument (context, *channel)
-                             && ! getInstrument (context, *channel).has_value();
+    const auto needsButton =
+        trackChannel.has_value() && canHoldInstrument (context, *channel) && ! getInstrument (context, *channel).has_value();
     const auto needs = trackChannel.has_value() && trackChannel->needsInstrument;
     const auto& p = getPalette (*this);
     button.setVisible (needsButton);
@@ -1562,23 +1518,8 @@ void DevicesView::showInstrumentButton()
 
 void DevicesView::followSelection()
 {
-    if (! context.hasProject())
-    {
-        setChannel ({});
-        return;
-    }
-
-    // The channel of the device selected, else the selected track's (or live MIDI's: getInspectedChannel()).
-    if (const auto devices = context.getSongSelection().getDevices(); ! devices.empty())
-    {
-        if (const auto deviceChannel = getDeviceChannel (context, devices.front()))
-        {
-            setChannel (deviceChannel);
-            return;
-        }
-    }
-
-    setChannel (getInspectedChannel (context));
+    // The channel of the device selected, else the selected track's (or live MIDI's); none without a project.
+    setChannel (getShownChannel (context));
 }
 
 void DevicesView::setChannel (std::optional<TrackID> newChannel)
@@ -1593,7 +1534,7 @@ void DevicesView::setChannel (std::optional<TrackID> newChannel)
     // The master's modulators are its track's: their few chips made at once, which closes the editor of one of the channel
     // before that shows over the window.
     column->modulators.setTrack (column->getModulatorTrack());
-    showChannelName();
+    describeChannel();
     columnToTop = true;
     slotToReveal = {};
     refresh();
@@ -1722,21 +1663,16 @@ void DevicesView::showBody()
 
     bodyView.setViewedComponent (body != nullptr ? &body->getComponent() : nullptr, false);
 
-    // Nothing to show: why, or what to do.
-    const auto trackChannel = channel.has_value() && channel->isValid() ? phazite::getChannel (context, *channel) : std::nullopt;
-    const auto why =
-        body != nullptr || ! channel.has_value() ? juce::String()
-        : page == Page::effects
-            ? juce::String ("Effects change the track's sound, as a reverb or a compressor does: add one with + Effect, at the left. A "
-                            "click on one shows it here.")
-        : ! channel->isValid() ? juce::String ("The master has no instrument: every track's sound comes to it. Its effects are in the "
-                                               "Effects tab.")
-        : canHoldInstrument (context, *channel)
-            ? juce::String ("An instrument plays the track's notes: a synth or a sampler, built in or a plug-in. Choose one at the left.")
-        : trackChannel.has_value() && trackChannel->kind == ChannelKind::returnTrack
-            ? juce::String ("A return has no instrument: its sound comes from the tracks that send to it. Its effects are in the "
-                            "Effects tab.")
-            : juce::String ("A folder has no instrument: its sound comes from its tracks. Its effects are in the Effects tab.");
+    // Nothing to show: what to do. A track without an instrument is told of that first: nothing plays its notes.
+    const auto lacksInstrument =
+        channel.has_value() && channel->isValid() && column->instrument == nullptr && canHoldInstrument (context, *channel);
+    const auto why = body != nullptr || ! channel.has_value() ? juce::String()
+                     : lacksInstrument
+                         ? juce::String ("An instrument plays the track's notes: a synth or a sampler, built in or a plug-in. Choose one "
+                                         "at the left. Effects change its sound, as a reverb or a compressor does: add one with + "
+                                         "Effect. A click on a device's name shows it here.")
+                         : juce::String ("Effects change the sound, as a reverb or a compressor does: add one with + Effect, at the "
+                                         "left. A click on a device's name shows it here.");
     hint.setText (why, juce::dontSendNotification);
     hint.setVisible (why.isNotEmpty());
     layOutBody();
@@ -1769,29 +1705,14 @@ void DevicesView::layOutBody()
     }
 }
 
-void DevicesView::showChannelName()
+void DevicesView::describeChannel()
 {
-    if (! channel.has_value())
-    {
-        nameLabel.setText ({}, juce::dontSendNotification);
-        kindLabel.setText ("No project open", juce::dontSendNotification);
-        return;
-    }
-
-    if (! channel->isValid())
-    {
-        nameLabel.setText ("Master", juce::dontSendNotification);
-        nameLabel.setTooltip ("Master");
-        kindLabel.setText ("Where every track's sound goes", juce::dontSendNotification);
-        return;
-    }
-
-    const auto shown = phazite::getChannel (context, *channel);
-    nameLabel.setText (shown.has_value() ? shown->name : juce::String(), juce::dontSendNotification);
-    nameLabel.setTooltip (nameLabel.getText()); // whole, where it ends in "..."
-
-    kindLabel.setText (shown.has_value() ? describeKind (shown->kind) : juce::String(), juce::dontSendNotification);
-    repaint();
+    // The view shows no name of the channel (the tracks light it): a screen reader hears whose devices these are here.
+    const auto shown = channel.has_value() && channel->isValid() ? phazite::getChannel (context, *channel) : std::nullopt;
+    setDescription (! channel.has_value()  ? juce::String()
+                    : ! channel->isValid() ? juce::String ("The master's devices")
+                    : shown.has_value()    ? "The devices of " + shown->name
+                                           : juce::String());
 }
 
 bool DevicesView::windowsChanged() const
@@ -1843,13 +1764,10 @@ void DevicesView::dragOperationEnded (const juce::DragAndDropTarget::SourceDetai
 
 void DevicesView::resized()
 {
-    // The column: the channel's name and kind, then its devices and modulators, scrolled only when they are more than it holds.
+    // The column: the channel's devices and modulators, scrolled only when they are more than it holds.
     auto area = getLocalBounds();
     auto side = area.removeFromLeft (columnWidth).reduced (Space::s);
     side.removeFromLeft (colourBarHeight);
-    nameLabel.setBounds (side.removeFromTop (nameHeight));
-    kindLabel.setBounds (side.removeFromTop (kindHeight));
-    side.removeFromTop (Space::xs);
     columnView.setBounds (side);
     const auto scrolls = column->getPreferredHeight() > side.getHeight();
     column->setSize (side.getWidth() - (scrolls ? columnView.getScrollBarThickness() : 0), column->getPreferredHeight());
@@ -1864,8 +1782,7 @@ void DevicesView::resized()
 
 void DevicesView::projectChanged()
 {
-    shownEffects.clear(); // another project's devices can have the same IDs
-    shownInstrumentParts.clear();
+    shownDevices.clear(); // another project's devices can have the same IDs
     channel.reset();
     bodyView.setViewedComponent (nullptr, false);
     body = nullptr;
@@ -1888,7 +1805,8 @@ void DevicesView::songChanged (const SongChanges& changes)
             return;
         }
 
-        showChannelName();
+        describeChannel();
+        repaint(); // its colour, down the column's edge
     }
 
     if (changes.devices || changes.clips || changes.modulation)

@@ -239,6 +239,19 @@ TrackID getInspectedChannel (const ProjectContext& context)
     return tracks.empty() ? TrackID() : tracks.front();
 }
 
+std::optional<TrackID> getShownChannel (const ProjectContext& context)
+{
+    if (findSong (context) == nullptr)
+        return {};
+
+    // A selected device's channel first: the master's and a bus's too, which no selected track names.
+    if (const auto devices = getSelection (context).getDevices(); ! devices.empty())
+        if (const auto channel = getDeviceChannel (context, devices.front()))
+            return channel;
+
+    return getInspectedChannel (context);
+}
+
 //==============================================================================
 float faderPositionToDecibels (float position)
 {

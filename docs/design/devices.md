@@ -18,7 +18,7 @@ file that any project can take in.
 | Effects moved by dragging | Built | Within a channel or a container; not from one channel to another |
 | A switch and a Mix for every effect, plug-ins included | Built | The Limiter, the Multiband and Stereo have no Mix |
 | A/B comparison of a device's settings | Planned | |
-| The Devices view, with its Instrument and Effects pages | Built | |
+| The Devices view: a track's instrument and effects in one column | Built | |
 | One of Phazite's devices in a window of its own | Built | Containers show in the Devices view only |
 | Every built-in editor whole in the default dock, without scrolling | Built | A test checks each device |
 | A picture in every editor, with handles to drag | Built | |
@@ -112,29 +112,33 @@ Motion's three modes share an LFO that follows the song's place, so that a sweep
 
 ## The Devices view
 
-The lower panel's **Instrument** (F6) and **Effects** (Shift+F6) tabs are two pages of one view of one channel's
-devices ([window.md](window.md)). The channel is the selected track's, or, with none selected, the track live MIDI
-plays; a click on a device's name in the mixer shows that device's channel, the master's too.
+The lower panel's **Devices** tab (F6) shows one channel's devices ([window.md](window.md)). The channel is the
+selected track's, or the selected device's or clip's; with nothing selected, the track live MIDI plays. A click on a
+device's name in the mixer shows that device's channel, the master's too. The view does not name the channel: its
+header in the playlist and its strip in the mixer are lit, and the column's edge is in its colour.
 
 ### The column
 
-Down the left side of both pages, a narrow column holds the channel's name, its devices, and its modulators and
-macros.
+Down the left, a narrow column holds the channel's whole chain, then its modulators and macros, and scrolls when it
+holds more than fits.
 
-- On the **Instrument** page: the instrument's name, its **Presets** button and its window's button. A track without
-  an instrument has a button that chooses one, in the warning colour while its notes make no sound. A folder, a
-  return and the master say why they have none.
-- On the **Effects** page: the effects one under another, in the order the sound goes through them. Each is one line:
-  its switch, its name and its Mix. A click on a name shows that effect beside the column and lights its line, with
-  its Presets and its window's button under it. **+ Effect** comes after them, and the column scrolls when it holds
-  more than fits.
+- **The instrument** first, on a track: one line, its icon and its name. A track without one has a button there that
+  chooses one, in the warning colour while its notes make no sound. A folder, a return and the master hold none, and
+  their column starts with their effects.
+- **The effects** under it, one under another, in the order the sound goes through them. Each is one line: its
+  switch, its name and its Mix. **+ Effect** comes after them.
+- A click on a name shows that device beside the column and lights its line, with its Presets and its window's
+  button under it.
 - A container is one line, as an effect is.
-- Modulators and macros are chips under the devices: a grip to drag onto a knob, a name, and a meter of the
-  modulator's output or a macro's knob. A click on a chip pops its editor out over the window, beside it, so that the
-  knobs it moves stay in view ([automation-and-modulation.md](automation-and-modulation.md)).
+- **Modulators,** under a line with their name: the modulators and macros as chips, each a grip to drag onto a knob,
+  a name, and a meter of the modulator's output or a macro's knob. A click on a chip pops its editor out over the
+  window, beside it, so that the knobs it moves stay in view
+  ([automation-and-modulation.md](automation-and-modulation.md)).
 
-Which effect shows is remembered for each channel while Phazite runs, and each page keeps its own while the other
-shows. An effect just added shows, and so does a device shown from the mixer.
+Which device shows is remembered for each channel while Phazite runs. Until one is chosen there, a track shows its
+instrument, and a channel without one its first effect that isn't a plug-in. An effect just added shows, and so does
+a device shown from the mixer; when the device that showed is removed, the instrument or the first effect shows
+again.
 
 ### Beside the column
 
@@ -258,7 +262,7 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   or a closed window) starts its displays afresh: its taps and meters drained, its histories empty, its spectra at rest
   (`DisplayTicker::Display::shownAgain()`).
 - **Mix and the switch are not in the editor:** they are the device's line's in the column, so that a window of its
-  own shows the editor and the line keeps them.
+  own shows the editor and the line keeps them. An instrument has neither.
 - **What a sidechain listens to is chosen in the editor** (below).
 - **Displays cost nothing while hidden.** One timer refreshes every editor that shows, 30 times a second, with the
   level meters (`src/ui/components/DisplayTicker.h`), and a picture repaints only when what it draws moved. What goes
@@ -513,6 +517,9 @@ a crash, and their windows with the keys that work over them, are in [plugin-hos
   floats by default.
 - Effects stack in a column and one shows at a time in the rest of the panel, so that adding effects never leaves the
   open one less room.
+- The instrument is the first line of that column, not a tab of its own, and the column has no headings that fold
+  (the owner, 2026-12-04): a tab each for the instrument and the effects, the channel's name and kind atop the column
+  and a heading over each list said what the tracks and the lines show already.
 - Modulators' editors pop out over the window rather than open in line, so that they do not squeeze the devices and
   the knobs they move stay in view.
 - Every built-in editor fits the default panel, with one level of tabs or pages at most.

@@ -86,10 +86,10 @@ TEST_CASE ("The README's picture of the window" * doctest::test_suite ("readme-p
     if (isShown<phazite::ui::Inspector> (screen.shell))
         REQUIRE (screen.registry.invoke ("view.toggleInspector"));
 
-    REQUIRE (screen.registry.invoke ("view.instrument"));
+    REQUIRE (screen.registry.invoke ("view.devices"));
 
     if (! isShown<phazite::ui::DevicesView> (screen.shell)) // the command hides the view where it showed already
-        REQUIRE (screen.registry.invoke ("view.instrument"));
+        REQUIRE (screen.registry.invoke ("view.devices"));
 
     REQUIRE (isShown<phazite::ui::DevicesView> (screen.shell));
 

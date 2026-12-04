@@ -128,21 +128,18 @@ struct AppScreen
         return added;
     }
 
-    // The Devices view, on the page of a device, showing it.
+    // The Devices view, showing a device.
     ui::DevicesView& showInDevicesView (DeviceID device)
     {
-        // The view is made as it first shows.
         auto* view = findAll<ui::DevicesView> (shell).getFirst();
 
         if (view == nullptr || ! view->isShowing())
-            view = &showView<ui::DevicesView> ("view.effects");
+            view = &showView<ui::DevicesView> ("view.devices");
 
-        const auto onInstrumentPage = view->getPageOf (device) == ui::DevicesView::Page::instrument;
-        auto& shown = showView<ui::DevicesView> (onInstrumentPage ? "view.instrument" : "view.effects");
-        shown.showDevice (device);
+        view->showDevice (device);
         dispatchPendingMessages();
-        CHECK (shown.getShownBody() != nullptr);
-        return shown;
+        CHECK (view->getShownBody() != nullptr);
+        return *view;
     }
 };
 } // namespace phazite::test

@@ -64,8 +64,7 @@ ctrl+cursor down | as it is | automation.lowerPointsMore, note.octaveDown, track
 alt+cursor down | as it is | track.moveDown
 F2 | as it is | edit.rename
 F5 | as it is | view.playlist
-F6 | as it is | view.instrument
-shift+F6 | as it is | view.effects
+F6 | as it is | view.devices
 F7 | as it is | view.pianoRoll
 F8 | as it is | device.add
 alt+F8 | as it is | view.toggleLeftPanel
@@ -137,8 +136,7 @@ ctrl+cursor down | as it is | automation.lowerPointsMore, note.octaveDown, track
 alt+cursor down | as it is | track.moveDown
 F2 | as it is | edit.rename
 F5 | as it is | view.playlist
-F6 | as it is | view.instrument
-shift+F6 | as it is | view.effects
+F6 | as it is | view.devices
 F7 | as it is | view.pianoRoll
 F8 | as it is | device.add
 alt+F8 | as it is | view.toggleLeftPanel

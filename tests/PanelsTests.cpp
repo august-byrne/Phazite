@@ -15,7 +15,6 @@ using phazite::ui::View;
 using phazite::ui::ViewArea;
 using phazite::ui::ViewPlaces;
 using phazite::ui::ViewRow;
-using phazite::ui::ViewTab;
 
 TEST_CASE ("View places: each view in one area, moved before another or after them, and kept as text")
 {
@@ -79,28 +78,27 @@ TEST_CASE ("A view's tab dragged to the other area goes there and shows, the set
     lower->itemDropped (mixerDrag);
     CHECK_FALSE (lower->getDropIndex().has_value());
     CHECK (upper->getTabNames() == juce::StringArray { "Playlist" });
-    CHECK (lower->getTabNames() == juce::StringArray { "Piano roll", "Instrument", "Effects", "Mixer" });
-    CHECK (lower->getShownTab() == ViewTab::mixer);
+    CHECK (lower->getTabNames() == juce::StringArray { "Piano roll", "Devices", "Mixer" });
+    CHECK (lower->getShownTab() == View::mixer);
     CHECK (screen.services.settings.get (phazite::Settings::viewPlaces) == juce::String ("playlist;clipEditor,devices,mixer"));
 
     // In the lower panel, F9 shows it, or hides the panel while it shows it, as F7 does the piano roll.
-    lower->showTab (ViewTab::clipEditor);
+    lower->showTab (View::clipEditor);
     REQUIRE (screen.registry.invoke ("view.mixer"));
-    CHECK (lower->getShownTab() == ViewTab::mixer);
+    CHECK (lower->getShownTab() == View::mixer);
     REQUIRE (screen.registry.invoke ("view.mixer"));
     CHECK_FALSE (lower->isShowing());
     REQUIRE (screen.registry.invoke ("view.mixer"));
     CHECK (lower->isShowing());
-    CHECK (lower->getShownTab() == ViewTab::mixer);
+    CHECK (lower->getShownTab() == View::mixer);
 
-    // The devices up, dropped on the upper area's first tab: Instrument and Effects go together, before the playlist, and F6
-    // shows the instrument there.
+    // The devices up, dropped on the upper area's first tab: before the playlist, and F6 shows them there.
     const juce::DragAndDropTarget::SourceDetails devicesDrag (phazite::ui::makeViewDrag (View::devices), nullptr, { 1, 1 });
     upper->itemDropped (devicesDrag);
-    CHECK (upper->getTabNames() == juce::StringArray { "Instrument", "Effects", "Playlist" });
+    CHECK (upper->getTabNames() == juce::StringArray { "Devices", "Playlist" });
     CHECK (lower->getTabNames() == juce::StringArray { "Piano roll", "Mixer" });
-    REQUIRE (screen.registry.invoke ("view.instrument"));
-    CHECK (upper->getShownTab() == ViewTab::instrument);
+    REQUIRE (screen.registry.invoke ("view.devices"));
+    CHECK (upper->getShownTab() == View::devices);
 }
 
 TEST_CASE ("An area left without views hides, and Reset View Places puts every view back where it starts")
@@ -130,7 +128,7 @@ TEST_CASE ("An area left without views hides, and Reset View Places puts every v
 
     REQUIRE (screen.registry.invoke ("view.resetViewPlaces"));
     CHECK (upper->getTabNames() == juce::StringArray { "Playlist", "Mixer" });
-    CHECK (lower->getTabNames() == juce::StringArray { "Piano roll", "Instrument", "Effects" });
+    CHECK (lower->getTabNames() == juce::StringArray { "Piano roll", "Devices" });
     CHECK (upper->isShowing());
     CHECK (lower->isShowing());
     CHECK_FALSE (reset->isEnabled());
@@ -245,11 +243,11 @@ TEST_CASE ("Showing a row left without views brings its views back to it, as its
     REQUIRE (lowerRow->isEmpty());
     REQUIRE (screen.registry.invoke (phazite::ui::getPanelCommandID ("toggle", Panel::editor)));
     CHECK (lowerRow->isShowing());
-    CHECK (lowerRow->getArea (0).getTabNames() == juce::StringArray { "Piano roll", "Instrument", "Effects" });
+    CHECK (lowerRow->getArea (0).getTabNames() == juce::StringArray { "Piano roll", "Devices" });
     CHECK (upperRow->getArea (0).getTabNames() == juce::StringArray { "Playlist", "Mixer" });
 }
 
-TEST_CASE ("Each editor's tools are in its area's tab row: all of them at the default window size, the editor in use's tab marked, "
+TEST_CASE ("Each editor's tools are in its area's tab row: all that fit at the default window size, the editor in use's tab marked, "
            "and they go with their view")
 {
     // The owner's UX audit, 2026-11-12: not in the transport bar, where they would serve two editors at once and had no room,
@@ -259,8 +257,8 @@ TEST_CASE ("Each editor's tools are in its area's tab row: all of them at the de
     phazite::test::dispatchPendingMessages();
     auto& upper = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::song)).getArea (0);
     auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
-    REQUIRE (upper.getShownTab() == ViewTab::playlist);
-    REQUIRE (lower.getShownTab() == ViewTab::clipEditor);
+    REQUIRE (upper.getShownTab() == View::playlist);
+    REQUIRE (lower.getShownTab() == View::clipEditor);
 
     // The window at its first size, every panel showing: each row whole, right of its tabs and clear of the corner's buttons.
     for (auto* area : { &upper, &lower })
@@ -303,15 +301,15 @@ TEST_CASE ("Each editor's tools are in its area's tab row: all of them at the de
     CHECK (inUse (lower));
 
     // A tab that shows no editor (the mixer) has no tools beside it, and its area shows the playlist's again with it.
-    upper.showTab (ViewTab::mixer);
+    upper.showTab (View::mixer);
     CHECK (upper.getShownTools() == nullptr);
-    upper.showTab (ViewTab::playlist);
+    upper.showTab (View::playlist);
     REQUIRE (upper.getShownTools() != nullptr);
 
     // The piano roll moved up beside the playlist takes its tools with it.
     auto* pianoTools = lower.getShownTools();
     upper.itemDropped ({ phazite::ui::makeViewDrag (View::clipEditor), nullptr, { 1, 1 } });
-    upper.showTab (ViewTab::clipEditor);
+    upper.showTab (View::clipEditor);
     CHECK (upper.getShownTools() == pianoTools);
     CHECK (pianoTools->getParentComponent() == &upper);
     CHECK (lower.getShownTools() == nullptr);
@@ -329,7 +327,7 @@ TEST_CASE ("A view area's tabs look like tabs and its tools like tools: a hairli
     screen.session.openAtStartup();
     phazite::test::dispatchPendingMessages();
     auto& upper = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::song)).getArea (0);
-    REQUIRE (upper.getShownTab() == ViewTab::playlist);
+    REQUIRE (upper.getShownTab() == View::playlist);
     const auto& p = phazite::ui::getPalette (upper);
 
     // With tools: the line, in the border colour, as tall as the row less an inset at each end, right of the last tab; the first
@@ -364,7 +362,7 @@ TEST_CASE ("A view area's tabs look like tabs and its tools like tools: a hairli
     CHECK (tabImage (*other).getPixelAt (other->getActiveArea().getX() + 2, other->getActiveArea().getBottom() - 6).getAlpha() == 0);
 
     // Without tools (the mixer), no line.
-    upper.showTab (ViewTab::mixer);
+    upper.showTab (View::mixer);
     CHECK (upper.getShownTools() == nullptr);
     CHECK (upper.getToolsDivider().isEmpty());
 }

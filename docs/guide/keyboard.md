@@ -245,8 +245,7 @@ with **Ctrl+K** or give them one in Keyboard Shortcuts.
 | Show or Hide the Inspector | **Ctrl+Alt+I** | – | **Ctrl+Alt+I** |
 | Maximize the Panel in Use | **Shift+F11** | – | **Shift+F11** |
 | Piano Roll | **F7** | **F7** | **Ctrl+Alt+3** |
-| Instrument | **F6** | **F6** | **Ctrl+Alt+4** |
-| Effects | **Shift+F6** | **Shift+F6** | – |
+| Devices | **F6** | **F6** | **Ctrl+Alt+4** |
 | Playlist | **F5** | **F5** | – |
 | Mixer | **F9** | **F9** | **Ctrl+Alt+M** |
 | Zoom In | **=**, **+**, **Numpad +** | **Page up** | **=**, **+**, **Numpad +** |

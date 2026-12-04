@@ -229,8 +229,8 @@ void ShellLayout::arrange (PanelLayout::Arrangement arrangement)
     panels.arrange (arrangement);
 
     // The layout's views, wherever they are: its main one last, so that it shows where both are in one area.
-    const auto tabs = arrangement == PanelLayout::Arrangement::mix ? std::array { ViewTab::effects, ViewTab::mixer }
-                                                                   : std::array { ViewTab::clipEditor, ViewTab::playlist };
+    const auto tabs = arrangement == PanelLayout::Arrangement::mix ? std::array { View::devices, View::mixer }
+                                                                   : std::array { View::clipEditor, View::playlist };
 
     for (const auto tab : tabs)
         getAreaOf (tab).showTab (tab);
@@ -238,7 +238,7 @@ void ShellLayout::arrange (PanelLayout::Arrangement arrangement)
     update();
 }
 
-ViewArea& ShellLayout::getAreaOf (ViewTab tab)
+ViewArea& ShellLayout::getAreaOf (View tab)
 {
     return parts.upperRow.holds (tab) ? parts.upperRow.getAreaOf (tab) : parts.lowerRow.getAreaOf (tab);
 }
@@ -257,7 +257,7 @@ bool ShellLayout::takesRoom (Panel panel) const
     return panels.takesRoom (panel);
 }
 
-void ShellLayout::showView (ViewTab tab)
+void ShellLayout::showView (View tab)
 {
     auto& area = getAreaOf (tab);
     const auto lower = area.getArea() == Panel::editor;
@@ -287,11 +287,11 @@ void ShellLayout::showView (ViewTab tab)
 
 void ShellLayout::showPlaylist()
 {
-    revealView (ViewTab::playlist);
-    focusView (ViewTab::playlist);
+    revealView (View::playlist);
+    focusView (View::playlist);
 }
 
-void ShellLayout::focusView (ViewTab tab)
+void ShellLayout::focusView (View tab)
 {
     // The keys go where the command took the eyes, and a screen reader says the view's name; Tab goes on into its controls.
     // A time line's view is also the editor the time line's commands act on.
@@ -300,17 +300,16 @@ void ShellLayout::focusView (ViewTab tab)
 
     switch (tab)
     {
-        case ViewTab::playlist:
+        case View::playlist:
             view = editor = &parts.playlist;
             break;
-        case ViewTab::mixer:
+        case View::mixer:
             view = &parts.mixer;
             break;
-        case ViewTab::clipEditor:
+        case View::clipEditor:
             view = editor = &parts.clipEditor.getEditor();
             break;
-        case ViewTab::instrument:
-        case ViewTab::effects:
+        case View::devices:
             view = &parts.devices;
             break;
     }
@@ -324,7 +323,7 @@ void ShellLayout::focusView (ViewTab tab)
         parts.onEditorFocused (editor);
 }
 
-void ShellLayout::revealView (ViewTab tab)
+void ShellLayout::revealView (View tab)
 {
     auto& area = getAreaOf (tab);
     area.showTab (tab);
@@ -337,11 +336,6 @@ void ShellLayout::revealView (ViewTab tab)
 
     panels.show (area.getArea());
     update();
-}
-
-void ShellLayout::revealDevicesPage()
-{
-    revealView (parts.devices.getPage() == DevicesView::Page::instrument ? ViewTab::instrument : ViewTab::effects);
 }
 
 void ShellLayout::placeViews()
@@ -363,7 +357,7 @@ void ShellLayout::moveView (View view, ViewPlace place, int index)
     viewPlaces.move (view, place, index);
     savePlaces();
     placeViews();
-    revealMoved (view);
+    revealView (view); // it shows where it went
 }
 
 void ShellLayout::placeViewBeside (View view, Panel row, bool left)
@@ -371,28 +365,7 @@ void ShellLayout::placeViewBeside (View view, Panel row, bool left)
     viewPlaces.placeBeside (view, row, left);
     savePlaces();
     placeViews();
-    revealMoved (view);
-}
-
-void ShellLayout::revealMoved (View view)
-{
-    // It shows where it went: the devices on the page they showed.
-    switch (view)
-    {
-        case View::playlist:
-            revealView (ViewTab::playlist);
-            break;
-        case View::mixer:
-            revealView (ViewTab::mixer);
-            break;
-        case View::clipEditor:
-            revealView (ViewTab::clipEditor);
-            break;
-        case View::devices:
-        default:
-            revealDevicesPage();
-            break;
-    }
+    revealView (view); // it shows where it went
 }
 
 void ShellLayout::resetViewPlaces()
@@ -408,8 +381,7 @@ void ShellLayout::showSelectedDevice (ProjectContext& context)
     if (const auto selected = context.getSongSelection().getDevices(); ! selected.empty())
         parts.devices.showDevice (selected.front());
 
-    // The tab of the page the device is on: its track's instrument, or the effects.
-    revealDevicesPage();
+    revealView (View::devices);
 }
 
 void ShellLayout::showLeftView (LeftView view)
@@ -589,14 +561,14 @@ void ShellLayout::toggleMixer()
 {
     // F9, as in FL Studio: the mixer, or the playlist again while the mixer shows in the area that holds both; in the lower
     // panel, as F7 there, the mixer or the panel hidden.
-    auto& area = getAreaOf (ViewTab::mixer);
+    auto& area = getAreaOf (View::mixer);
 
-    if (area.holds (ViewTab::playlist) && takesRoom (area.getArea()) && area.getShownTab() == ViewTab::mixer)
-        revealView (ViewTab::playlist);
+    if (area.holds (View::playlist) && takesRoom (area.getArea()) && area.getShownTab() == View::mixer)
+        revealView (View::playlist);
     else if (area.getArea() == Panel::editor)
-        showView (ViewTab::mixer);
+        showView (View::mixer);
     else
-        revealView (ViewTab::mixer);
+        revealView (View::mixer);
 
     if (const auto shown = area.getShownTab())
         focusView (*shown);
@@ -894,19 +866,18 @@ void ShellLayout::addPanelCommands (CommandRegistry& registry, ProjectContext& c
           .description = "Shows the selected clip's editor, or hides it if it is showing: the piano roll for MIDI clips, and "
                          "the audio clip editor for audio clips.",
           .synonyms = { "notes", "midi", "audio clip", "audio editor", "sample editor", "clip editor" },
-          .perform = [this] { showView (ViewTab::clipEditor); },
+          .perform = [this] { showView (View::clipEditor); },
           .currentName = [this] { return parts.clipEditor.showsAudioClip() ? juce::String ("Audio Clip Editor") : juce::String(); } });
 
-    addViewCommand (registry, "view.instrument", "Instrument", "Shows the selected track's instrument, or hides it if it is showing.",
-                    { "synth", "sampler", "device view", "channel rack" }, [this] { showView (ViewTab::instrument); });
-
-    addViewCommand (registry, "view.effects", "Effects", "Shows the selected track's effects, or hides them if they are showing.",
-                    { "devices", "device view", "chain", "plug-ins", "fx" }, [this] { showView (ViewTab::effects); });
+    addViewCommand (registry, "view.devices", "Devices",
+                    "Shows the selected track's devices, its instrument and its effects, or hides them if they are showing.",
+                    { "instrument", "effects", "synth", "sampler", "device view", "channel rack", "chain", "plug-ins", "fx" },
+                    [this] { showView (View::devices); });
 
     registry.add ({ .id = "device.show",
                     .name = "Show Device",
                     .category = "Device",
-                    .description = "Shows the selected device: an instrument in the Instrument tab, an effect in the Effects tab.",
+                    .description = "Shows the selected device in the Devices tab.",
                     .synonyms = { "edit", "open", "effect", "instrument", "plug-in" },
                     .perform = [this, &context] { showSelectedDevice (context); },
                     .isEnabled = [&context] { return ! context.getSongSelection().getDevices().empty(); } });

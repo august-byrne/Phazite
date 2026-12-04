@@ -45,6 +45,8 @@ public:
     TrackID getTrack() const noexcept { return track; }
 
     void setSelected (bool);
+    void setShownBelow (bool); // the lower panel shows its devices (MixerModel.h: getShownChannel()): washed, less than a selected one
+    bool isLitAsShown() const noexcept { return shownBelow && ! selected; }
     void setRelated (bool); // its sound reaches the selected channel, or the selected channel's reaches it
     bool isRelated() const noexcept { return related; }
 
@@ -90,7 +92,7 @@ private:
     ProjectContext& context;
     TrackID track;
     Shown shown;
-    bool selected = false, related = false, dropping = false;
+    bool selected = false, shownBelow = false, related = false, dropping = false;
     bool refreshDue = false, needDue = false; // the song changed: shown at the next tick (refresh(), refreshNeed())
     int refreshes = 0;
 

@@ -82,7 +82,7 @@
     "view.menus": [ "F10" ],
     "view.mixer": [ "command + alt + M" ],
     "view.pianoRoll": [ "command + alt + 3" ],
-    "view.instrument": [ "command + alt + 4" ],
+    "view.devices": [ "command + alt + 4" ],
     "view.toggleLeftPanel": [ "command + alt + B" ],
     "view.toggleEditor": [ "command + alt + L" ],
     "view.toggleInspector": [ "command + alt + I" ],

@@ -94,7 +94,7 @@ void MasterStrip::tick()
 void MasterStrip::paint (juce::Graphics& g)
 {
     const auto& p = getPalette (*this);
-    g.fillAll (p.surface);
+    g.fillAll (p.surface.interpolatedWith (p.accent, shownBelow ? TrackTint::shownStrip : 0.0f));
     g.setColour (p.border);
     g.fillRect (0, 0, 1, getHeight()); // between the tracks' strips and this
     g.setColour (p.text);
@@ -123,6 +123,15 @@ bool MasterStrip::isInterestedInDragSource (const SourceDetails& details)
 
     const auto device = getDraggedDevice (details.description);
     return device.has_value() && ! device->isInstrument;
+}
+
+void MasterStrip::setShownBelow (bool isShown)
+{
+    if (shownBelow != isShown)
+    {
+        shownBelow = isShown;
+        repaint();
+    }
 }
 
 void MasterStrip::setDropping (bool isDropping)

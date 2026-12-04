@@ -31,21 +31,19 @@ namespace
     }
 
     // The command that shows a tab, which lessons also name its button by (Lessons::Step::target).
-    const char* getCommandID (ViewTab tab)
+    const char* getCommandID (View tab)
     {
         switch (tab)
         {
-            case ViewTab::playlist:
+            case View::playlist:
                 return "view.playlist";
-            case ViewTab::mixer:
+            case View::mixer:
                 return "view.mixer";
-            case ViewTab::clipEditor:
+            case View::clipEditor:
                 return "view.pianoRoll";
-            case ViewTab::instrument:
-                return "view.instrument";
-            case ViewTab::effects:
+            case View::devices:
             default:
-                return "view.effects";
+                return "view.devices";
         }
     }
 
@@ -69,23 +67,6 @@ namespace
         return {};
     }
 } // namespace
-
-View getView (ViewTab tab)
-{
-    switch (tab)
-    {
-        case ViewTab::playlist:
-            return View::playlist;
-        case ViewTab::mixer:
-            return View::mixer;
-        case ViewTab::clipEditor:
-            return View::clipEditor;
-        case ViewTab::instrument:
-        case ViewTab::effects:
-        default:
-            return View::devices;
-    }
-}
 
 //==============================================================================
 ViewPlaces::Row& ViewPlaces::getRow (Panel row)
@@ -344,7 +325,7 @@ public:
         if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this))
         {
             dragging = true;
-            container->startDragging (makeViewDrag (getView (viewArea.shownTabs[(size_t) index])), this,
+            container->startDragging (makeViewDrag (viewArea.shownTabs[(size_t) index]), this,
                                       juce::ScaledImage (createComponentSnapshot (getLocalBounds())));
         }
     }
@@ -390,9 +371,9 @@ ViewArea::ViewArea (ViewPlace which, const Views& shown)
 
 ViewArea::~ViewArea() = default;
 
-juce::Component& ViewArea::getViewComponent (ViewTab tab) const
+juce::Component& ViewArea::getViewComponent (View tab) const
 {
-    switch (getView (tab))
+    switch (tab)
     {
         case View::playlist:
             return views.playlist;
@@ -408,34 +389,12 @@ juce::Component& ViewArea::getViewComponent (ViewTab tab) const
 
 void ViewArea::setViews (const std::vector<View>& shown)
 {
-    std::vector<ViewTab> newTabs;
-
-    for (const auto view : shown)
-    {
-        switch (view)
-        {
-            case View::playlist:
-                newTabs.push_back (ViewTab::playlist);
-                break;
-            case View::mixer:
-                newTabs.push_back (ViewTab::mixer);
-                break;
-            case View::clipEditor:
-                newTabs.push_back (ViewTab::clipEditor);
-                break;
-            case View::devices:
-            default:
-                newTabs.insert (newTabs.end(), { ViewTab::instrument, ViewTab::effects });
-                break;
-        }
-    }
-
-    if (newTabs == shownTabs)
+    if (shown == shownTabs)
         return;
 
     const auto before = getShownTab();
     clearTabs();
-    shownTabs = std::move (newTabs);
+    shownTabs = shown;
 
     for (const auto tab : shownTabs)
         addTab (describeTab (tab).name, juce::Colours::transparentBlack, &holders[(size_t) tab], false); // each view paints its own
@@ -450,18 +409,18 @@ void ViewArea::setViews (const std::vector<View>& shown)
     resized();
 }
 
-bool ViewArea::holds (ViewTab tab) const
+bool ViewArea::holds (View tab) const
 {
     return std::find (shownTabs.begin(), shownTabs.end(), tab) != shownTabs.end();
 }
 
-void ViewArea::showTab (ViewTab tab)
+void ViewArea::showTab (View tab)
 {
     if (const auto at = std::find (shownTabs.begin(), shownTabs.end(), tab); at != shownTabs.end())
         setCurrentTabIndex ((int) std::distance (shownTabs.begin(), at));
 }
 
-std::optional<ViewTab> ViewArea::getShownTab() const
+std::optional<View> ViewArea::getShownTab() const
 {
     if (const auto index = getCurrentTabIndex(); juce::isPositiveAndBelow (index, (int) shownTabs.size()))
         return shownTabs[(size_t) index];
@@ -474,29 +433,24 @@ void ViewArea::currentTabChanged (int index, const juce::String&)
     if (! juce::isPositiveAndBelow (index, (int) shownTabs.size()))
         return;
 
-    // The tab's view moves into its holder here (from wherever it was), and the device tabs pick the Devices view's page.
+    // The tab's view moves into its holder here (from wherever it was).
     const auto tab = shownTabs[(size_t) index];
     auto& holder = holders[(size_t) tab];
     holder.addAndMakeVisible (getViewComponent (tab));
     holder.resized();
-
-    if (tab == ViewTab::instrument || tab == ViewTab::effects)
-        views.devices.showPage (tab == ViewTab::instrument ? DevicesView::Page::instrument : DevicesView::Page::effects);
-
     refreshTools();
 }
 
-TimelineEditor* ViewArea::getEditor (ViewTab tab) const
+TimelineEditor* ViewArea::getEditor (View tab) const
 {
     switch (tab)
     {
-        case ViewTab::playlist:
+        case View::playlist:
             return dynamic_cast<TimelineEditor*> (&views.playlist);
-        case ViewTab::clipEditor:
+        case View::clipEditor:
             return &views.clipEditor.getEditor();
-        case ViewTab::mixer:
-        case ViewTab::instrument:
-        case ViewTab::effects:
+        case View::mixer:
+        case View::devices:
         default:
             return nullptr;
     }
@@ -559,23 +513,22 @@ void ViewArea::refreshTooltips (const CommandBridge& commands)
     refreshTabs();
 }
 
-ViewArea::TabText ViewArea::describeTab (ViewTab tab) const
+ViewArea::TabText ViewArea::describeTab (View tab) const
 {
     switch (tab)
     {
-        case ViewTab::playlist:
+        case View::playlist:
             return { "Playlist", "Playlist: the song's tracks and their clips, over time" };
-        case ViewTab::mixer:
+        case View::mixer:
             return { "Mixer", "Mixer: a strip for each track, with its devices, sends, pan and fader" };
-        case ViewTab::clipEditor:
+        case View::clipEditor:
             return views.clipEditor.showsAudioClip()
                        ? TabText { "Audio clip", "Audio clip: the selected audio clip's edges, fades, gain, pitch and tempo" }
                        : TabText { "Piano roll", "Piano roll: the notes of the selected clips" };
-        case ViewTab::instrument:
-            return { "Instrument", "Instrument: the selected track's instrument, with its modulators and macros" };
-        case ViewTab::effects:
+        case View::devices:
         default:
-            return { "Effects", "Effects: the selected track's effects, as cards, one open at a time" };
+            return { "Devices", "Devices: the selected track's instrument and effects, one shown at a time, with its modulators and "
+                                "macros" };
     }
 }
 
@@ -595,7 +548,7 @@ void ViewArea::refreshTabs()
             const auto text = about + ". Drag the tab onto another panel to move it there, or onto a panel's side to put it beside";
 
             // The audio clip editor has no key of its own.
-            const auto keyed = shortcuts != nullptr && ! (tab == ViewTab::clipEditor && views.clipEditor.showsAudioClip());
+            const auto keyed = shortcuts != nullptr && ! (tab == View::clipEditor && views.clipEditor.showsAudioClip());
             button->setTooltip (keyed ? withShortcut (*shortcuts, text, getCommandID (tab)) : text);
         }
     }
@@ -613,7 +566,7 @@ void ViewArea::popupMenuClickOnTab (int index, const juce::String&)
     if (! juce::isPositiveAndBelow (index, (int) shownTabs.size()))
         return;
 
-    const auto view = getView (shownTabs[(size_t) index]);
+    const auto view = shownTabs[(size_t) index];
     const auto other = getOtherRow (place.row);
     const juce::Component::SafePointer<ViewArea> safeThis (this);
     juce::PopupMenu menu;
@@ -690,25 +643,9 @@ int ViewArea::getDropIndexAt (juce::Point<int> position) const
     if (! bar.getBounds().contains (position))
         return -1;
 
-    int index = 0;
-
-    for (size_t i = 0; i < shownTabs.size(); ++i)
-    {
-        // Each view's tabs together: the devices' two are one view.
-        auto last = i;
-
-        while (last + 1 < shownTabs.size() && getView (shownTabs[last + 1]) == getView (shownTabs[i]))
-            ++last;
-
-        const auto* first = bar.getTabButton ((int) i);
-        const auto* end = bar.getTabButton ((int) last);
-
-        if (first != nullptr && end != nullptr && position.x - bar.getX() < (first->getX() + end->getRight()) / 2)
-            return index;
-
-        ++index;
-        i = last;
-    }
+    for (int i = 0; i < (int) shownTabs.size(); ++i)
+        if (const auto* tab = bar.getTabButton (i); tab != nullptr && position.x - bar.getX() < tab->getBounds().getCentreX())
+            return i;
 
     return -1;
 }
@@ -716,17 +653,10 @@ int ViewArea::getDropIndexAt (juce::Point<int> position) const
 float ViewArea::getDropLineX (int index) const
 {
     auto& bar = getTabbedButtonBar();
-    int viewIndex = 0;
 
-    for (size_t i = 0; i < shownTabs.size(); ++i)
-    {
-        if (i > 0 && getView (shownTabs[i]) == getView (shownTabs[i - 1]))
-            continue;
-
-        if (viewIndex++ == index)
-            if (const auto* button = bar.getTabButton ((int) i))
-                return (float) (bar.getX() + button->getX());
-    }
+    if (juce::isPositiveAndBelow (index, (int) shownTabs.size()))
+        if (const auto* button = bar.getTabButton (index))
+            return (float) (bar.getX() + button->getX());
 
     // After the views: past the last tab.
     if (const auto* last = shownTabs.empty() ? nullptr : bar.getTabButton ((int) shownTabs.size() - 1))
@@ -903,12 +833,12 @@ bool ViewRow::isEmpty() const noexcept
     return areas[0]->isEmpty() && areas[1]->isEmpty();
 }
 
-bool ViewRow::holds (ViewTab tab) const
+bool ViewRow::holds (View tab) const
 {
     return areas[0]->holds (tab) || areas[1]->holds (tab);
 }
 
-ViewArea& ViewRow::getAreaOf (ViewTab tab)
+ViewArea& ViewRow::getAreaOf (View tab)
 {
     return areas[1]->holds (tab) ? *areas[1] : *areas[0];
 }

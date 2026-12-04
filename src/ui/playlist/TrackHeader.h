@@ -55,9 +55,11 @@ public:
     TrackID getTrack() const noexcept { return row.id; }
 
     // Shows the track as it is now (getPlaylistRows() in model/arrangement/PlaylistModel.h): its name, color, mute and
-    // solo, whether it is collapsed and the folders it is in (it is indented as far, beside their rails), and whether it is
-    // selected.
-    void update (const TrackRow&, bool isSelected);
+    // solo, whether it is collapsed and the folders it is in (it is indented as far, beside their rails), whether it is
+    // selected, and whether the lower panel shows its devices (model/mixer/MixerModel.h: getShownChannel()), which lights one
+    // that isn't selected, less than a selected one.
+    void update (const TrackRow&, bool isSelected, bool showsInLowerPanel = false);
+    bool isLitAsShown() const noexcept { return shownBelow && ! selected; }
 
     void startRenaming(); // shows the name in a text field
 
@@ -103,6 +105,7 @@ private:
     juce::Colour kindIconColour { madeIconColour };             // the color the drawing is in now
     juce::Rectangle<int> kindIconArea;
     bool selected = false;
+    bool shownBelow = false; // the lower panel shows its devices (lit, less than a selected one)
 
     bool isFolder() const noexcept { return row.kind == TrackType::folder; }
     bool isMaster() const noexcept { return row.kind == TrackType::master; }
