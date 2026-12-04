@@ -457,6 +457,8 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | BS27 | Switch between the dark, the light and the high-contrast theme and look at the piano roll's keys, the clips' fades, the menus' shadows and the icons | All as before the sweep: nothing drawn in a colour of the wrong theme | |
 | BS28 | Put a Multiband on a drum loop and an Age on a pad (a record, then a tape); play, turn every band's Threshold, Attack and Release while it plays, solo a band, switch Listen on; in Age turn Wow, Bass Mono and the band on and off | Both sound and show as before the sweep: no click as a setting moves, the meters and Age's turn and pitch readings follow | |
 | BS29 | Freeze a track, export the song, save while a plug-in loads: watch the progress window; then rename one of your presets in the browser and delete another | The progress window shows and its Cancel works as before; the renamed preset's row shows its new name at once, the deleted one's row goes at once | |
+| BS30 | Look at the activity bar's foot; then add a folder of more than 50,000 and fewer than 200,000 sounds to the browser and search for a name that only its last sounds have | The gear is alone at the foot (no round user icon above it); the sound is found, and no "Search covers the first" line shows | |
+| BS31 | In another DAW that writes DAWproject files, give a song a time-signature change (7/8 from bar 5), export it, and import it with File > Import DAWproject | The new project's bars and grid follow the change from bar 5 on; a signature Phazite can't hold (5/32) is named in the notice of what was left out | |
 
 ## Performance on other machines
 

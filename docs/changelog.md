@@ -130,6 +130,13 @@ Before it every row was checked against the code: finished rows went, and the re
 - **The file readers' fuzz test fits its time again** (2026-12-03): a seed of three megabytes, changed and zipped
   whole for a round, had made one case four minutes of the file's six and a half (past ten under AddressSanitizer on
   CI); the case takes ten seconds with the seed read once, not fed to the rounds.
+- **The owner's answers to the backlog's decisions** (2026-12-04), each row staged, moved after 1.0 or declined
+  ([roadmap](roadmap.md), [decisions](design/decisions.md)), and the four small ones built: the Account button, which
+  only said that accounts aren't built, is out of the activity bar until an account does something; the browser's
+  library takes 200,000 sounds, where its search stopped at 50,000; a DAWproject's time-signature changes are taken
+  into the song, each on a bar's start and at most 1,000, where they were dropped without a word, and a signature
+  Phazite can't hold is named; and a test shows that a version holds what a plug-in was set to as it was saved, the
+  plug-in switched off, missing, still loading or crashed.
 
 ## Stage 5. Wide: what a beat maker meets in the first week (from 2026-11-20)
 
