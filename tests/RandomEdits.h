@@ -40,6 +40,10 @@ public:
     void edit();
     void edit (int count);
 
+    // The kind edit() drew last (-1 before the first, and where the song had no track), for a failure to name: its number
+    // among edit()'s kinds, the notes' and the clips' after those (from 45), then one area's and the far-out ones.
+    int lastKind = -1;
+
     juce::Random random;
 
     // Whether tracks are frozen and unfrozen too (from a copy of the sound, into the song's cache folder): off for the tests

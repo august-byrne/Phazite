@@ -169,14 +169,18 @@ struct Run
     {
         auto& now = getSong();
         const auto which = random.nextInt (100);
+        drawn.clear();
+        INFO ("what the operation was (an edit by its kind in RandomEdits.cpp):" << drawn);
         const auto depthBefore = getDepth();
 
         if (which < 8)
         {
+            drawn = " an undo";
             phazite::undo (now);
         }
         else if (which < 14)
         {
+            drawn = " a redo";
             phazite::redo (now);
         }
         else if (which < 26)
@@ -189,12 +193,14 @@ struct Run
             for (int i = 0; i < count; ++i)
             {
                 edits->edit();
+                drawn += " " + std::to_string (edits->lastKind);
                 phazite::test::dispatchPendingMessages(); // the drag's steps come over several events
             }
 
             if (rolledBack)
             {
                 gesture.rollBack();
+                drawn += ", in a gesture rolled back";
                 const auto after = writeSong (now, SongPart::undoableWithoutSwitches);
                 CHECK_MESSAGE (after == before, "a gesture rolled back left the song changed: "
                                                     << describeSongDifferences (before, after).joinIntoString ("; ").toStdString());
@@ -203,6 +209,7 @@ struct Run
             else
             {
                 gesture.commit();
+                drawn += ", in a gesture";
                 CHECK (getDepth() - depthBefore <= 1);
             }
         }
@@ -211,6 +218,7 @@ struct Run
             {
                 const phazite::UndoStep step (now, "Random Edit");
                 edits->edit();
+                drawn = " " + std::to_string (edits->lastKind);
             }
 
             CHECK (getDepth() - depthBefore <= 1);
@@ -312,6 +320,7 @@ struct Run
     std::unique_ptr<UndoCheck> undoCheck;
     std::unique_ptr<phazite::SongPlayer> player;
     std::map<phazite::ClipID, juce::String> notes;
+    std::string drawn;       // what the operation in progress was, for a failure to say
     juce::ValueTree earlier; // the song whole as the last interval left it, which the next makes the song like
     int segment = 0;
 };

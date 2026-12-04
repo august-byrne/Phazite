@@ -537,6 +537,7 @@ void RandomEdits::edit (int count)
 
 void RandomEdits::edit()
 {
+    lastKind = -1;
     auto tracks = getTrackIDs (song);
 
     if (tracks.empty()) // its last folder ungrouped with nothing in it
@@ -551,6 +552,7 @@ void RandomEdits::edit()
     const auto oneAreaKinds = editsOneAreaAlone ? numOneAreaKinds : 0;
     const auto farOutKinds = farOut > 0.0 ? numFarOutKinds : 0;
     const auto kind = draw (45 + numNoteAndClipKinds + oneAreaKinds + farOutKinds);
+    lastKind = kind;
 
     // Where asked, after all the others, each kind's own after the other's: a seed's songs without them stay as they were.
     if (kind >= 45 + numNoteAndClipKinds + oneAreaKinds)

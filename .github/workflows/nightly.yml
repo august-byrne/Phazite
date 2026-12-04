@@ -192,9 +192,9 @@ jobs:
       # runs each case's own rounds that many times over (a case's own count is small where its round costs much, so each
       # case keeps its share of the default run's time: with one count of rounds for every case, 20,000, the first case
       # alone took four and a half of the job's five hours, 2026-12-04), and PHAZITE_RANDOM_SONGS sets the random songs.
-      # At 30 times the step takes between two and a half and three hours of the job's five (the tests' files at their own
-      # rounds take about six minutes under AddressSanitizer, and the costliest case a quarter more a round at 600 rounds
-      # than at 20).
+      # At 30 times and 1000 songs the step takes about an hour and a half of the job's five: 93 minutes on 2026-12-04,
+      # after a build of 17 minutes (the versions written elsewhere 36 minutes, the model's fuzzer's three cases 21, the
+      # random songs 8, and the file readers' other cases the rest).
       # Under the linux-asan build only: what they find is memory errors, undefined behaviour and crashes.
       # Its lines come as they are written (on a terminal of its own, script's: a pipe would keep them until the program
       # ends, and a run cancelled at the job's limit would say nothing), each case with its time, and a case at work for

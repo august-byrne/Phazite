@@ -24,6 +24,9 @@
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongPieces.h"
 
+#include <string>
+#include <vector>
+
 namespace
 {
 using namespace phazite::test;
@@ -85,6 +88,17 @@ void leaveOutWhatNamesNothing (phazite::Song& song)
                                      { phazite::DeviceID::fromRaw (phazite::readID (lane[phazite::schema::laneDevice])),
                                        lane[phazite::schema::laneParameter].toString() });
     }
+}
+
+// What differences name, for a failure to show: "Bass: volume, 2 clips added; Song: tempo".
+std::string describe (const std::vector<phazite::SongChange>& changes)
+{
+    juce::StringArray texts;
+
+    for (const auto& change : changes)
+        texts.add (change.name + ": " + change.what.joinIntoString (", "));
+
+    return texts.joinIntoString ("; ").toStdString();
 }
 
 phazite::Song::Ptr makeRandomSong (juce::int64 seed, const juce::File& sounds, int edits = editsPerSong)
@@ -179,15 +193,21 @@ TEST_CASE ("Random songs: a song made like another, which went on from it, has n
 
         phazite::makeSongLike (*a, phazite::test::copyWholeSong (*b));
         const auto changes = phazite::findChanges (phazite::test::copyWholeSong (*b), phazite::test::copyWholeSong (*a));
-        INFO ("A made like B: " << changes.size() << " differences left");
+
+        // Worked out here, not as the failure is told: B is made like another song further down.
+        const auto textsDiffer =
+            changes.empty() ? std::string()
+                            : findDifference (toText (phazite::test::copyWholeSong (*b)), toText (phazite::test::copyWholeSong (*a)));
+        INFO ("A made like B: " << changes.size() << " differences left: " << describe (changes));
+        INFO ("their texts differ first at " << textsDiffer);
         CHECK (changes.empty());
         checkIDs (*a);
         checkSong (*phazite::makeSong (phazite::test::copyWholeSong (*a)));
 
         phazite::makeSongLike (*b, before);
-        INFO ("B made like A as it was: " << phazite::findChanges (before, phazite::test::copyWholeSong (*b)).size()
-                                          << " differences left");
-        CHECK (phazite::findChanges (before, phazite::test::copyWholeSong (*b)).empty());
+        const auto changesBack = phazite::findChanges (before, phazite::test::copyWholeSong (*b));
+        INFO ("B made like A as it was: " << changesBack.size() << " differences left: " << describe (changesBack));
+        CHECK (changesBack.empty());
         checkIDs (*b);
     }
 }

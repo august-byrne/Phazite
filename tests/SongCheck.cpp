@@ -1682,9 +1682,40 @@ namespace
     {
         const auto state = getSongState (song);
         const auto written = writeSongTree (state);
+        const auto read = readSongTree (written);
 
-        for (const auto& difference : findStateDifferences (readSongTree (written), state))
+        for (const auto& difference : findStateDifferences (read, state))
             problems.push_back ("state: the song read back from its whole copy holds other " + difference);
+
+        // Which clip and which modulator or macro, for a failure to say: each as the song's value writes it and as the value
+        // read back does (alike where what differs is nothing an element holds).
+        const auto oneLine = [] (const juce::ValueTree& element)
+        { return element.toXmlString (juce::XmlElement::TextFormat().singleLine()).toStdString(); };
+
+        for (const auto& [id, clip] : state.clips.clips)
+            if (const auto* other = read.clips.clips.find (id); other == nullptr || ! (*other == clip))
+                problems.push_back ("state: clip " + std::to_string (id) + ", " + oneLine (writeClipElement (clip)) + ", is read back as "
+                                    + (other != nullptr ? oneLine (writeClipElement (*other)) : std::string ("none")));
+
+        if (read.clips.clips.size() != state.clips.clips.size())
+            problems.push_back ("state: " + std::to_string (state.clips.clips.size()) + " clips are read back as "
+                                + std::to_string (read.clips.clips.size()));
+
+        for (const auto& [id, modulator] : state.modulation.modulators)
+            if (const auto* other = read.modulation.modulators.find (id); other == nullptr || ! (*other == modulator))
+                problems.push_back ("state: modulator " + std::to_string (id) + ", " + oneLine (writeModulatorElement (modulator))
+                                    + ", is read back as "
+                                    + (other != nullptr ? oneLine (writeModulatorElement (*other)) : std::string ("none")));
+
+        if (read.modulation.modulators.size() != state.modulation.modulators.size())
+            problems.push_back ("state: " + std::to_string (state.modulation.modulators.size()) + " modulators and macros are read back as "
+                                + std::to_string (read.modulation.modulators.size()));
+
+        if (! (read.modulation.channels == state.modulation.channels))
+            problems.push_back ("state: the channels' lists of modulators are read back otherwise");
+
+        if (! (read.modulation.containers == state.modulation.containers))
+            problems.push_back ("state: the containers' lists of macros are read back otherwise");
     }
 
     // Whether two states hold the same switches (or the same view) of the tracks they hold and the master: the entries of a
