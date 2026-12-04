@@ -2,7 +2,8 @@
 // Every reader of what Phazite takes from files, and from its plug-ins' helpers, fed damaged inputs (Fuzzer.h): each must
 // refuse an input or read it into something consistent (SongCheck.h for a song), and never crash, hang or assert. The
 // seeds are real inputs: the golden projects and pack, the presets and keymaps that ship, and what Phazite writes itself.
-// PHAZITE_FUZZ_ROUNDS sets the rounds of each case (a nightly run: 20000), PHAZITE_FUZZ_ROUND runs one round alone.
+// PHAZITE_FUZZ_TIMES runs each case's own rounds that many times over (a nightly run: 30), and PHAZITE_FUZZ_ROUND one
+// round alone.
 #include "ControlMessages.h"
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
@@ -80,6 +81,9 @@ juce::File getRepository()
 // A project read as Project::open() reads it: refused with a reason, or a song that holds together.
 std::string openProject (const juce::File& file, const juce::MemoryBlock& input)
 {
+    // Without the backups the round before left: each save here keeps the file it replaces (Project.h), every one of the
+    // last two hours is kept, and a save lists them all, so that a round among thousands cost several times the first.
+    file.getSiblingFile ("Backups").deleteRecursively();
     file.replaceWithData (input.getData(), input.getSize());
     juce::String error;
     auto project = phazite::Project::open (file, false, error);

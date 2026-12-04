@@ -419,8 +419,9 @@ juce::MemoryBlock Mutator::mutate (const juce::MemoryBlock& input, Shape shape)
 
 int getRounds (int ownRounds)
 {
-    const auto text = getEnvironment ("PHAZITE_FUZZ_ROUNDS");
-    return text.isNotEmpty() ? juce::jmax (1, text.getIntValue()) : ownRounds;
+    // Once where nothing is set; no more times than a count of rounds can hold.
+    const auto times = juce::jlimit (1, 10000, getEnvironment ("PHAZITE_FUZZ_TIMES").getIntValue());
+    return juce::jmin (ownRounds, std::numeric_limits<int>::max() / times) * times;
 }
 
 std::string joinProblems (const std::vector<std::string>& problems)

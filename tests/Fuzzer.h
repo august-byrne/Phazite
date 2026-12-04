@@ -7,10 +7,13 @@
 // Each case has a seed of its own (from its name) and runs a fixed number of rounds, round r from the seed plus r, so that
 // a failure happens again exactly: it prints the case, the seed and the round, and writes what was fed to the reader into
 // the golden tests' actual folder (GoldenFiles.h: getActualFolder()). The environment variables:
-//   PHAZITE_FUZZ_ROUNDS   rounds for each case, in place of its own (a nightly run: 20000)
+//   PHAZITE_FUZZ_TIMES    how many times over each case runs its own rounds (a nightly run: 30; 10,000 at most)
 //   PHAZITE_FUZZ_ROUND    one round alone, to run again the one that failed
-// A case's rounds are its own count times nothing else, and its seeds small, so that the default run of the file stays at a
-// few minutes in Debug and under the sanitizers (ctest gives a file ten minutes): a round costs what its seed weighs.
+// A case's own count of rounds is small where a round costs much (a round costs what its seed weighs, and what its reader
+// does with it: a control message a few microseconds, a song into a project's versions more than a second), and its seeds
+// small, so that the default run of the file stays at a few minutes in Debug and under the sanitizers (ctest gives a file
+// ten minutes). So a longer run multiplies each case's own count, which keeps each case's share of the default run's time,
+// where one count of rounds for every case gave the costly ones days (the nightly's 20,000, 2026-12-04).
 #pragma once
 
 #include "TestHelpers.h"
@@ -56,7 +59,7 @@ public:
     juce::Random random;
 };
 
-// The rounds a case runs: its own, or PHAZITE_FUZZ_ROUNDS.
+// The rounds a case runs: its own, PHAZITE_FUZZ_TIMES times over.
 int getRounds (int ownRounds);
 
 // What a reader made of one input: empty if it held (refused the input, or read it into something consistent), else what

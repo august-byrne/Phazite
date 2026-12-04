@@ -160,8 +160,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   uses as it opens (`readSongElements()`), without the loader's pass: the song in memory holds a clip's value that a
   save and an open don't give back. A user would meet it as a project, a version or a branch switch that comes back
   different in a clip. Not found which edit or which value. To find it: run the round alone and compare the two
-  states' clips at that operation. The nightly's fuzzer runs the far-out case's rounds 0 to 9, so it fails on round 8
-  until this is fixed.
+  states' clips at that operation. The nightly's fuzzer runs the first case's rounds 0 to 89 and the far-out case's 0
+  to 29 (each case's own count, 30 times over), so it fails on both rounds until this is fixed.
 
 - **263. A song's whole copy doesn't read back as the same song: other modulation.** Found the same way (2026-12-03),
   in "The model's fuzzer one area at a time": `PHAZITE_FUZZ_ROUND=17` (seed 20261218), at operation 39, and
@@ -169,7 +169,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   assertion in `src/model/versions/ApplySong.cpp` (`tracks.writes + valueWrites + ownWrites == 0`): the function Back
   to Now runs after a version was opened in place, which then writes something outside the history in a release
   build. As 262, the song holds a value (here a modulation's) that its own writers and readers don't give back. Not
-  found which edit. Neither round is among the nightly's.
+  found which edit. The nightly's fuzzer runs that case's rounds 0 to 29, so it fails on round 17 until this is fixed.
 
 - **266. JUCE's reader of XML reads past the end of a text that ends inside a hexadecimal character reference**
   (2026-12-03, found by the nightly's fuzzer in its own harness, under AddressSanitizer: a heap-buffer-overflow in

@@ -11,9 +11,10 @@
 // the kept player's plan checked after each, and the project saved and opened again is the same song, whole and as an
 // undo step keeps it, and goes on from there.
 // Each case's songs are its rounds, round r from its first seed plus r, as the file readers' fuzzer has them (Fuzzer.h):
-// PHAZITE_FUZZ_ROUNDS gives each case a song for every songRounds rounds (a nightly run's 20000: ten songs each), and
-// PHAZITE_FUZZ_ROUND runs that round's song alone. Each failure says the song's seed, the setting that runs it alone and
-// the operation's number, which make it again.
+// PHAZITE_FUZZ_TIMES runs each case's own count of songs that many times over (a nightly run: 30), and PHAZITE_FUZZ_ROUND
+// runs that round's song alone. Each failure says the song's seed, the setting that runs it alone and the operation's
+// number, which make it again.
+#include "Fuzzer.h"
 #include "PlanCheck.h"
 #include "RandomEdits.h"
 #include "SongCheck.h"
@@ -47,12 +48,9 @@ using namespace phazite::test;
 constexpr int operationsPerSong = 200;
 constexpr int operationsBetweenChecks = 25; // between the views' check, the plan's, the walk, and a save and reopening
 
-// A song of hundreds of edits, each checked, costs as much as thousands of the readers' rounds of one damaged file (a song
-// 6 to 9 s in a Debug build): a song for every so many of them.
-constexpr int songRounds = 2000;
-
-// The rounds a case runs, [first, end): its own (from 0), its share of PHAZITE_FUZZ_ROUNDS where that is more, or the one
-// PHAZITE_FUZZ_ROUND names alone.
+// The rounds a case runs, [first, end): its own (from 0), PHAZITE_FUZZ_TIMES times over, or the one PHAZITE_FUZZ_ROUND
+// names alone. A song of hundreds of edits, each checked, costs as much as thousands of the readers' rounds of one damaged
+// file (a song 6 to 9 s in a Debug build), so a case's own count is a song or three.
 struct Rounds
 {
     int first = 0, end = 0;
@@ -63,8 +61,7 @@ Rounds getSongRounds (int own)
     if (const auto only = juce::SystemStats::getEnvironmentVariable ("PHAZITE_FUZZ_ROUND", {}); only.isNotEmpty())
         return { only.getIntValue(), only.getIntValue() + 1 };
 
-    const auto rounds = juce::SystemStats::getEnvironmentVariable ("PHAZITE_FUZZ_ROUNDS", {});
-    return { 0, rounds.isNotEmpty() ? juce::jmax (own, rounds.getIntValue() / songRounds) : own };
+    return { 0, fuzz::getRounds (own) };
 }
 
 // What the views were told since it was last taken: every group of changes, joined.

@@ -25,9 +25,9 @@ on:
       long_run_seed:
         description: "The seed of the long run's edits"
         default: "1"
-      fuzz_rounds:
-        description: "Rounds of the fuzzer"
-        default: "20000"
+      fuzz_times:
+        description: "How many times over each of the fuzzer's cases runs its own rounds"
+        default: "30"
       random_songs:
         description: "Random songs for the text, pieces and apply-song checks"
         default: "1000"
@@ -186,9 +186,15 @@ jobs:
       - name: Allow the sanitizers' memory layout
         run: sudo sysctl vm.mmap_rnd_bits=28
 
-      # The file readers' fuzzer (tests/FuzzTests.cpp), the model's (tests/ModelFuzzTests.cpp: a song of edits for every
-      # 2,000 of the rounds), the random songs (tests/RandomSongTests.cpp) and the random merges (tests/VersionsMergeTests.cpp),
-      # which every ctest run does with few rounds: here with many, set by PHAZITE_FUZZ_ROUNDS and PHAZITE_RANDOM_SONGS.
+      # The file readers' fuzzer (tests/FuzzTests.cpp), the model's (tests/ModelFuzzTests.cpp: its rounds are songs of
+      # edits) and the random songs (tests/RandomSongTests.cpp), which every ctest run does with few rounds, here with
+      # many, and the random merges (tests/VersionsMergeTests.cpp), with the rounds they always have. PHAZITE_FUZZ_TIMES
+      # runs each case's own rounds that many times over (a case's own count is small where its round costs much, so each
+      # case keeps its share of the default run's time: with one count of rounds for every case, 20,000, the first case
+      # alone took four and a half of the job's five hours, 2026-12-04), and PHAZITE_RANDOM_SONGS sets the random songs.
+      # At 30 times the step takes between two and a half and three hours of the job's five (the tests' files at their own
+      # rounds take about six minutes under AddressSanitizer, and the costliest case a quarter more a round at 600 rounds
+      # than at 20).
       # Under AddressSanitizer only: what they find is memory errors and crashes.
       # Its lines come as they are written (on a terminal of its own, script's: a pipe would keep them until the program
       # ends, and a run cancelled at the job's limit would say nothing), each case with its time, and a case at work for
@@ -197,7 +203,7 @@ jobs:
       - name: Fuzzer (many rounds)
         shell: bash
         env:
-          PHAZITE_FUZZ_ROUNDS: ${{ github.event.inputs.fuzz_rounds || '20000' }}
+          PHAZITE_FUZZ_TIMES: ${{ github.event.inputs.fuzz_times || '30' }}
           PHAZITE_RANDOM_SONGS: ${{ github.event.inputs.random_songs || '1000' }}
           PHAZITE_TEST_STALL_SECONDS: "600"
           LSAN_OPTIONS: suppressions=${{ github.workspace }}/tools/lsan-suppressions.txt
