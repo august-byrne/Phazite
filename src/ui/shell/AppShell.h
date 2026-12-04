@@ -210,7 +210,8 @@ private:
                            .clipEditor = clipEditor,
                            .devices = devices,
                            .onEditorFocused = [this] (TimelineEditor* editor) { setActiveEditor (editor); },
-                           .keepOverlaysInFront = [this] { keepOverlaysInFront(); } },
+                           .keepOverlaysInFront = [this] { keepOverlaysInFront(); },
+                           .viewApplies = [this] (View view) { return viewApplies (view); } },
                          commands,
                          settings,
                          shortcutKeys,
@@ -226,6 +227,18 @@ private:
     // that disconnected).
     void updateAudioAlert();
     void changeListenerCallback (juce::ChangeBroadcaster*) override { updateAudioAlert(); } // the audio devices changed
+
+    // The views' tabs follow what is selected: the clip editor's shows only while the selection could have clips (the model's
+    // clipEditorApplies()). The selection tells of each change.
+    bool viewApplies (View) const;
+
+    struct SelectionListener : public juce::ChangeListener
+    {
+        std::function<void()> onChange;
+        void changeListenerCallback (juce::ChangeBroadcaster*) override { onChange(); }
+    };
+
+    SelectionListener selectionListener;
 
     void keepOverlaysInFront(); // the cards over the panels, the lesson's ring and card over them, the notices over all
     void placeNotices();        // the lesson card in the bottom right corner, the notices of devices plugged in over it

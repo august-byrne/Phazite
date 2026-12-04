@@ -460,6 +460,23 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | BS30 | Look at the activity bar's foot; then add a folder of more than 50,000 and fewer than 200,000 sounds to the browser and search for a name that only its last sounds have | The gear is alone at the foot (no round user icon above it); the sound is found, and no "Search covers the first" line shows | |
 | BS31 | In another DAW that writes DAWproject files, give a song a time-signature change (7/8 from bar 5), export it, and import it with File > Import DAWproject | The new project's bars and grid follow the change from bar 5 on; a signature Phazite can't hold (5/32) is named in the notice of what was left out | |
 
+## What the lower panel's round changed (2026-12-04)
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| LP1 | Select a track with an instrument, three effects and a modulator, and press F6 | One Devices tab. Its column: the instrument first, with an instrument's icon where the effects have their switch, then the effects, + Effect, a line, "Modulators" and the chips. No track name or kind atop the column, and no headings that fold. With more effects than fit, the column scrolls | |
+| LP2 | Click an effect's name in that column; click a device's name in the mixer on another track; click one of the master's | Each time the track whose devices show stays lit in the playlist and the mixer, less than a selected track (the master's strip for the master), though the device is what is selected | |
+| LP3 | Open a MIDI clip at the first window size (1280 by 800, every panel showing) and look at the tab row; then maximize the window | The notes start right of the keys, with no column left of them. In the row after the tools: Key, Chord and the ghost. At the first size Select and Zoom are in More (…); maximized, every tool shows | |
+| LP4 | Click Key and pick C minor, then Snap to Key in the same menu; click Chord and pick Maj7; click the ghost | The buttons read "C minor" with "snap" after it, and "Maj7"; the ghost is lit while the other tracks' notes show; the rows outside the key are shaded, and a click places the chord | |
+| LP5 | Open More (…) at the row's end, Next Note, and choose a length and a velocity; click empty grid | Next Note says the length and velocity, and the note the click adds has them | |
+| LP6 | Draw notes on a track without an instrument; then choose a synth from the button | "Choose instrument" shows first of the row's settings, in the warning colour; with the synth, it goes | |
+| LP7 | Select an audio clip; drag the gain, click Normalize, Reverse and Follow tempo, set the tempo; then narrow the window and open More (…) | The audio is as wide as the editor, its file's name, rate and length at its foot. The fields read by their units (dB, st, ct, BPM), and each control does what it did down the left. Narrow, what left the row is in More: a field's item says its value and opens a field to type another in | |
+| LP8 | With the piano roll showing a track's notes, select a bus, then a return, then click one of the master's devices in the mixer, then the track again | The Piano roll tab goes each time (F7 does nothing meanwhile) and the devices show; back on the track, the tab is back and the notes show again | |
+| LP9 | Click a track's header, then one of its clips, then Ctrl-click another header, then press Up and Down; hide the lower panel and click a header | Devices, then the piano roll, then no change, then no change; the hidden panel stays hidden | |
+| LP10 | Move the Piano roll tab's neighbour away (drag Devices up beside Playlist), then select a bus | The lower panel stays where it is and says that a folder, a return and the master hold no clips; nothing in the window jumps. Reset View Places puts the tabs back | |
+| LP11 | With Narrator on, press F6 on a few tracks | It says "Devices" and whose devices they are | |
+| LP12 | Look at the ghost in the piano roll's row and the Reverse switch in the audio clip editor's, in the dark, the light and the high-contrast theme, at 100 % and 150 % | Both read as what they are, as sharp as the icons beside them | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

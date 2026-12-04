@@ -473,9 +473,16 @@ void Playlist::smartToolDown (const juce::MouseEvent& e)
         // wait to see whether they become drags: a selected clip's drag moves the whole selection, and a
         // Ctrl-drag copies rather than selecting.
         if (! selection.isSelected (clip) && ! (e.mods.isCommandDown() || e.mods.isShiftDown()))
+        {
             clipClicked (clip, {});
+
+            if (onClipPicked != nullptr)
+                onClipPicked();
+        }
         else
+        {
             gesture->clickOnMouseUp = true;
+        }
 
         return;
     }
@@ -577,6 +584,9 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
         else if (gesture->clip.isValid() && gesture->clickOnMouseUp)
         {
             clipClicked (gesture->clip, e.mods);
+
+            if (onClipPicked != nullptr && ! (e.mods.isCommandDown() || e.mods.isShiftDown()))
+                onClipPicked();
         }
         else if (getTool() == Tool::select && ! e.mods.isCommandDown())
         {

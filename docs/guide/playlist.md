@@ -54,7 +54,8 @@ To make clips:
   before the click.
 - Record ([Recording](recording.md)).
 
-A double-click on a clip shows it in its editor in the lower panel.
+A click on a clip shows it in its editor in the lower panel while that panel shows; a double-click opens the panel
+too. A click on a track's header shows the track's devices there.
 
 **How clips look.** A clip has its track's colour. Its name shows in a tag at its top left only where it says more
 than the track's name (a sample's own file name, say, or "Take 2/3"); otherwise the track's header names it. A link

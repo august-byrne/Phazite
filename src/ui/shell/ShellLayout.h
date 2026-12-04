@@ -82,6 +82,7 @@ public:
         DevicesView& devices;
         std::function<void (TimelineEditor*)> onEditorFocused;
         std::function<void()> keepOverlaysInFront;
+        std::function<bool (View)> viewApplies; // whether a view applies to what is selected: its tab shows only while it does
     };
 
     // The commands, the settings that keep the layout, and the keys a panel's own window takes as the main window does.
@@ -110,6 +111,15 @@ public:
 
     // The panel the keyboard focus moved into, which "Maximize the Panel in Use" maximizes.
     void focusMoved (juce::Component* focused);
+
+    // The tabs follow what is selected (Parts::viewApplies): AppShell calls it as the selection changes, and whatever shows a
+    // view asks first, as the selection's own message comes a turn later.
+    void updateTabsShown();
+
+    // A plain click in a view on what another view shows in detail (a track's header: its devices; a clip: its editor) shows
+    // that view's tab, as Ableton Live shows a track's devices or a clip's view by what is clicked: only where its panel
+    // shows already (a click opens no panel), and never in the area of the view clicked in, which would go out of sight.
+    void followClick (View toShow, View clickedIn);
 
     // A view shown in its area, even if it shows already (where a command's result shows); the left panel's views shown, never
     // hidden; the browser shown whatever showed there, without the keys.

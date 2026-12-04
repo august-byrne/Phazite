@@ -65,7 +65,8 @@ On empty space:
 | Click | Selects (Phazite's and Ableton Live's keymaps); places the clip used last (FL Studio's keymap, where Ctrl+drag selects a time range) |
 | Double-click on a track with an instrument | Makes an empty MIDI clip a bar long |
 | Double-click under the last track | Adds a track |
-| Double-click a clip | Shows it in its editor |
+| Click a clip | Selects it, and shows its editor in the lower panel where that panel shows ([window.md](window.md)) |
+| Double-click a clip | Shows it in its editor, opening the lower panel if it is hidden |
 | Middle drag | Moves the view, sideways and up and down; never edits |
 | Right-click | Opens the menu; in FL Studio's keymap it deletes clips, and Shift+right-click opens the menu |
 | Wheel | Scrolls; Shift+wheel sideways; Ctrl+wheel and a trackpad's pinch zoom around the pointer; Alt+wheel makes every track taller or shorter |
@@ -174,7 +175,7 @@ mixer and the inspector have them.
 | --- | --- |
 | The Track button over the headers; Add Track (Ctrl+T) | Adds a track below the selected one |
 | The row after the last track; double-click under the last track | Adds a track at the end; right-click the row for a folder |
-| Click a header | Selects the track; Ctrl and Shift add |
+| Click a header | Selects the track, and shows its devices in the lower panel where that panel shows ([window.md](window.md)); Ctrl and Shift add, and show nothing else |
 | Drag a header, from anywhere on it | Moves the selected tracks together |
 | Click the colour strip | Opens the colour menu |
 | Rename (F2 or Ctrl+R) | Renames the track |

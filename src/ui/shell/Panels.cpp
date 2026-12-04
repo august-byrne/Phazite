@@ -387,35 +387,80 @@ juce::Component& ViewArea::getViewComponent (View tab) const
     }
 }
 
-void ViewArea::setViews (const std::vector<View>& shown)
+void ViewArea::setViews (const std::vector<View>& held)
 {
-    if (shown == shownTabs)
+    if (held == heldViews)
         return;
 
+    heldViews = held;
+
+    if (chosen.has_value() && ! holds (*chosen))
+        chosen.reset();
+
+    updateTabs();
+}
+
+void ViewArea::setApplies (View view, bool doesApply)
+{
+    if (std::exchange (applies[(size_t) view], doesApply) != doesApply)
+        updateTabs();
+}
+
+void ViewArea::updateTabs()
+{
+    std::vector<View> applying;
+
+    for (const auto view : heldViews)
+        if (applies[(size_t) view])
+            applying.push_back (view);
+
+    if (applying == shownTabs)
+        return;
+
+    // The tab that shows counts as chosen where none was: it shows again when its tab is back.
     const auto before = getShownTab();
+
+    if (! chosen.has_value())
+        chosen = before;
+
+    const juce::ScopedValueSetter<bool> setting (settingTabs, true);
     clearTabs();
-    shownTabs = shown;
+    shownTabs = std::move (applying);
 
     for (const auto tab : shownTabs)
         addTab (describeTab (tab).name, juce::Colours::transparentBlack, &holders[(size_t) tab], false); // each view paints its own
 
     refreshTabs();
 
-    if (before.has_value() && holds (*before))
-        showTab (*before);
-    else if (! shownTabs.empty())
-        setCurrentTabIndex (0);
+    // The view chosen last here, if its tab is there (back, perhaps); else the one that showed; else the first.
+    const auto indexOf = [this] (std::optional<View> view)
+    {
+        const auto at = view.has_value() ? std::find (shownTabs.begin(), shownTabs.end(), *view) : shownTabs.end();
+        return at != shownTabs.end() ? (int) std::distance (shownTabs.begin(), at) : -1;
+    };
+
+    if (! shownTabs.empty())
+        setCurrentTabIndex (std::max (0, indexOf (chosen) >= 0 ? indexOf (chosen) : indexOf (before)));
 
     resized();
+    repaint(); // the word in the tabs' place, where none is left
 }
 
-bool ViewArea::holds (View tab) const
+bool ViewArea::holds (View view) const
 {
-    return std::find (shownTabs.begin(), shownTabs.end(), tab) != shownTabs.end();
+    return std::find (heldViews.begin(), heldViews.end(), view) != heldViews.end();
+}
+
+bool ViewArea::offers (View view) const
+{
+    return std::find (shownTabs.begin(), shownTabs.end(), view) != shownTabs.end();
 }
 
 void ViewArea::showTab (View tab)
 {
+    if (holds (tab))
+        chosen = tab; // which shows once its tab is back, where it has none now
+
     if (const auto at = std::find (shownTabs.begin(), shownTabs.end(), tab); at != shownTabs.end())
         setCurrentTabIndex ((int) std::distance (shownTabs.begin(), at));
 }
@@ -433,8 +478,12 @@ void ViewArea::currentTabChanged (int index, const juce::String&)
     if (! juce::isPositiveAndBelow (index, (int) shownTabs.size()))
         return;
 
-    // The tab's view moves into its holder here (from wherever it was).
+    // The tab's view moves into its holder here (from wherever it was). A tab clicked is the one chosen here.
     const auto tab = shownTabs[(size_t) index];
+
+    if (! settingTabs)
+        chosen = tab;
+
     auto& holder = holders[(size_t) tab];
     holder.addAndMakeVisible (getViewComponent (tab));
     holder.resized();
@@ -632,6 +681,18 @@ void ViewArea::paint (juce::Graphics& g)
         g.setColour (getPalette (*this).border);
         g.fillRect (divider);
     }
+
+    // None of its views applies to what is selected (the clip editor alone here, and a folder, a return or the master
+    // selected): a word in their place.
+    if (shownTabs.empty() && ! heldViews.empty())
+    {
+        const auto& p = getPalette (*this);
+        g.fillAll (p.surface);
+        g.setColour (p.textMuted);
+        g.setFont (juce::FontOptions (TextSize::body));
+        g.drawFittedText ("A folder, a return and the master hold no clips to edit here. Select a track or a clip.",
+                          getLocalBounds().reduced (Space::l), juce::Justification::centred, 3);
+    }
 }
 
 //==============================================================================
@@ -776,7 +837,13 @@ void ViewArea::itemDropped (const SourceDetails& details)
     else if (at == Drop::otherRow && onMove != nullptr)
         onMove (*view, { getOtherRow (place.row), 0 }, -1);
     else if (onMove != nullptr)
-        onMove (*view, place, index);
+    {
+        // Before the view whose tab it was dropped before, among the views held (one of them may have no tab now).
+        const auto before = juce::isPositiveAndBelow (index, (int) shownTabs.size())
+                                ? std::find (heldViews.begin(), heldViews.end(), shownTabs[(size_t) index])
+                                : heldViews.end();
+        onMove (*view, place, before != heldViews.end() ? (int) std::distance (heldViews.begin(), before) : -1);
+    }
 }
 
 //==============================================================================

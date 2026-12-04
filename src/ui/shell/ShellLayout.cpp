@@ -257,10 +257,38 @@ bool ShellLayout::takesRoom (Panel panel) const
     return panels.takesRoom (panel);
 }
 
+void ShellLayout::updateTabsShown()
+{
+    if (parts.viewApplies == nullptr)
+        return;
+
+    for (auto* area : getAreas())
+        for (const auto view : { View::playlist, View::mixer, View::clipEditor, View::devices })
+            area->setApplies (view, parts.viewApplies (view));
+}
+
+void ShellLayout::followClick (View toShow, View clickedIn)
+{
+    updateTabsShown();
+    auto& area = getAreaOf (toShow);
+
+    if (&area == &getAreaOf (clickedIn) || ! area.offers (toShow))
+        return;
+
+    // In the lower panel's own window, or a panel that shows.
+    if ((area.getArea() == Panel::editor && editorWindow != nullptr) || takesRoom (area.getArea()))
+        area.showTab (toShow);
+}
+
 void ShellLayout::showView (View tab)
 {
+    updateTabsShown();
     auto& area = getAreaOf (tab);
     const auto lower = area.getArea() == Panel::editor;
+
+    // A view that doesn't apply to what is selected has no tab to show (the clip editor's, with a folder selected).
+    if (! area.offers (tab))
+        return;
 
     // In its own window, the lower panel just shows that tab.
     if (lower && editorWindow != nullptr)
@@ -325,6 +353,7 @@ void ShellLayout::focusView (View tab)
 
 void ShellLayout::revealView (View tab)
 {
+    updateTabsShown();
     auto& area = getAreaOf (tab);
     area.showTab (tab);
 
@@ -864,9 +893,11 @@ void ShellLayout::addPanelCommands (CommandRegistry& registry, ProjectContext& c
           .name = "Piano Roll",
           .category = "View",
           .description = "Shows the selected clip's editor, or hides it if it is showing: the piano roll for MIDI clips, and "
-                         "the audio clip editor for audio clips.",
+                         "the audio clip editor for audio clips. Not while a folder, a return or the master is selected, which "
+                         "hold no clips.",
           .synonyms = { "notes", "midi", "audio clip", "audio editor", "sample editor", "clip editor" },
           .perform = [this] { showView (View::clipEditor); },
+          .isEnabled = [this] { return parts.viewApplies == nullptr || parts.viewApplies (View::clipEditor); },
           .currentName = [this] { return parts.clipEditor.showsAudioClip() ? juce::String ("Audio Clip Editor") : juce::String(); } });
 
     addViewCommand (registry, "view.devices", "Devices",

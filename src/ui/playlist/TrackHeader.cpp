@@ -438,6 +438,7 @@ void TrackHeader::mouseDown (const juce::MouseEvent& e)
     // this track alone when the mouse goes up.
     gesture = std::make_unique<TimelineGesture>();
     gesture->propose (std::make_unique<MoveTracks> (*this));
+    plainPress = ! (e.mods.isCommandDown() || e.mods.isShiftDown());
 
     if (selected && ! (e.mods.isCommandDown() || e.mods.isShiftDown()))
         gesture->clickOnMouseUp = true;
@@ -464,8 +465,14 @@ void TrackHeader::mouseUp (const juce::MouseEvent& e)
         if (ended->clickOnMouseUp)
             owner.trackClicked (row.id, {});
 
+        // A click, not a drag: what shows the track in detail may show it.
+        if (std::exchange (plainPress, false))
+            owner.headerPicked (row.id);
+
         return;
     }
+
+    plainPress = false;
 
     const auto resized = dynamic_cast<const ResizeTrack*> (ended->getDrag()) != nullptr;
     ended->finish (e);

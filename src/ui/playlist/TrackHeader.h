@@ -47,6 +47,7 @@ public:
         virtual void trackDragEnded (TrackHeader&, const juce::MouseEvent&) = 0;
         virtual void trackHeightChanged() = 0;          // while its edge is dragged
         virtual void headerFocusedByKeys (TrackID) = 0; // the Tab key gave one of its switches the focus: bring it into view
+        virtual void headerPicked (TrackID) = 0;        // a plain click on it, with neither Ctrl nor Shift, that became no drag
     };
 
     TrackHeader (Owner&, ProjectContext&, const TrackRow&);
@@ -119,6 +120,7 @@ private:
     // From the press until the mouse goes up. A click on a selected track selects it alone as the mouse goes up, unless it
     // starts a drag (TimelineGesture::clickOnMouseUp).
     std::unique_ptr<TimelineGesture> gesture;
+    bool plainPress = false; // the press that began it had neither Ctrl nor Shift: let go without a drag, it picks the track
 
     juce::Rectangle<int> getColourArea() const;    // the track's colour strip, as drawn
     juce::Rectangle<int> getColourHitArea() const; // what takes a click for its menu: the strip and some of the header beside it

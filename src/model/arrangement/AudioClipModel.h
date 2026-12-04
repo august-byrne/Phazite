@@ -64,6 +64,13 @@ std::optional<ClipID> getAudioClipNearest (const ProjectContext&, TrackID, BeatP
 // editor if the track holds audio, or else the piano roll. Nothing for any other selection: what shows stays.
 std::optional<ClipType> getClipTypeToEdit (const ProjectContext&);
 
+// Whether the clip editor applies to what is selected, which its tab shows by (ui/shell/Panels.h): not while the selection
+// names a channel that holds no clips, a folder, a return or the master, by a selected track (the first) or, with no track
+// selected, by a selected device's channel. With clips or notes selected, anything else, or nothing, it applies: the
+// editor keeps what it showed. (Every channel holds devices, a plain folder once it has an effect, so the Devices view
+// always applies.)
+bool clipEditorApplies (const ProjectContext&);
+
 // The audio clip the selection asks the audio clip editor to show: the first audio clip selected, or a selected track's
 // audio clip at a beat (the playhead's), or else the one nearest to it. Nothing while MIDI clips are selected.
 std::optional<ClipID> getAudioClipToEdit (const ProjectContext&, BeatPosition);

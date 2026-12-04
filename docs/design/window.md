@@ -185,6 +185,21 @@ editor, a selected track in the editor for what it holds, and a double-click on 
 no tab: it is edited in lanes under its tracks in the playlist
 ([automation-and-modulation.md](automation-and-modulation.md)).
 
+### Tabs and clicks follow what is selected
+
+- **A view has a tab only while it applies.** A folder, a return and the master hold no clips, so while one of them is
+  selected, or one of its devices is, the clip editor has no tab and its command (F7) does nothing; the Devices tab
+  shows. Every channel holds devices, so the Devices tab always shows. With clips, notes or nothing selected the clip
+  editor keeps its tab and what it showed.
+- **A tab that comes back shows again** if it was the one that showed, or the one chosen last, in its area: from a
+  track's notes to a bus and back, the notes show again.
+- **An area whose only view doesn't apply stays,** with a line that says why, in place of its tabs: the window is not
+  laid out again at each selection.
+- **A plain click shows what was clicked in detail,** as Ableton Live does: on a track's header, its devices; on a
+  clip, its editor. Only where that view's panel shows already: a single click opens no panel (a double-click on a
+  clip still does), and never puts the view clicked in out of sight (the devices moved beside the playlist's tab).
+  Ctrl- and Shift-clicks, which add to the selection, and the arrow keys' selections leave the tab that shows.
+
 ### Views move between the areas
 
 There are four views, each with a tab: the playlist, the mixer, the clip editor and the devices.
@@ -199,7 +214,8 @@ There are four views, each with a tab: the playlist, the mixer, the clip editor 
 | Drag the line between two areas side by side | Shares the row out; each area keeps at least 240 pixels |
 
 - Each row holds one area or two side by side, so the centre holds at most four areas, two by two.
-- An area left without views hides, and so does a row; the other row then fills the centre. The row's switch (Show the
+- An area left without views hides, and so does a row; the other row then fills the centre. (An area whose views have
+  no tab for what is selected is not without views: it stays.) The row's switch (Show the
   Lower Panel, say) brings its own views back to it.
 - The settings keep where each view is and where the line between two areas is. **View > Reset View Places** puts the
   views back.
@@ -343,7 +359,7 @@ The panels are the left panel, the upper panel, the lower panel and the inspecto
 | --- | --- |
 | F5 | Shows the playlist |
 | F9 | Shows the mixer |
-| F7 | Shows the clip editor |
+| F7 | Shows the clip editor, while what is selected could have clips |
 | F6 | Shows the devices |
 | F8 | Opens the plug-in picker |
 | Ctrl+K | Command search |
@@ -418,6 +434,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - Views move between the two rows by their tabs, so that nobody is held to the default places.
 - Editors' tools sit in their area's tab row, not in the transport bar: the transport bar is the song's, and the tools
   act on one editor of two that can show at once.
+- The lower panel's tabs and the tab a click shows follow what is selected (the owner, 2026-12-04): a tab for a view
+  with nothing to show, as a piano roll for a bus, said less than its absence, and Ableton Live's users know a click on
+  a track for its devices and one on a clip for its notes. A click never opens a panel, and keys never switch tabs, so
+  that neither surprises.
 - An editor's settings sit in that row too, not in a column down its left (the owner, 2026-12-04): the column took a
   quarter of the notes' width, or the audio's, in the first window size, and the row had room once the devices had
   one tab.

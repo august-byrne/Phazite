@@ -14,6 +14,8 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/SongGesture.h"
 #include "model/commands/internal/Undo.h"
+#include "model/mixer/MixerModel.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -300,6 +302,55 @@ TEST_CASE ("The selection says which editor the dock's first tab shows, and whic
     selection.add (song.a);
     CHECK (phazite::getClipTypeToEdit (context) == phazite::ClipType::midi);
     CHECK_FALSE (phazite::getAudioClipToEdit (context, beat (0.0)).has_value());
+}
+
+TEST_CASE ("The clip editor applies to what is selected, but a folder, a return or the master, which hold no clips")
+{
+    // The owner, 2026-12-04: the lower panel's tabs "could show up when you click on something that uses them". The clip
+    // editor's tab follows this.
+    Song song;
+    auto& context = song.context;
+    auto& selection = context.getSongSelection();
+    CHECK (phazite::clipEditorApplies (context)); // nothing selected: the editor keeps what it showed
+
+    selection.selectOnly (song.a);
+    CHECK (phazite::clipEditorApplies (context));
+    selection.selectOnly (song.midi);
+    CHECK (phazite::clipEditorApplies (context));
+
+    // A folder and a return hold no clips.
+    const auto folder = phazite::groupIntoFolder (*song.song, { song.a }, nullptr);
+    const auto returnTrack = phazite::addReturnTrack (*song.song, "Reverb", nullptr);
+    selection.selectOnly (folder);
+    CHECK_FALSE (phazite::clipEditorApplies (context));
+    selection.selectOnly (returnTrack);
+    CHECK_FALSE (phazite::clipEditorApplies (context));
+
+    // With no track selected, a selected device's channel says: the master's and a return's don't, a track's does.
+    const auto addReverb = [&context] (phazite::TrackID channel)
+    {
+        for (const auto& type : phazite::getDeviceTypes (context))
+            if (type.description.fileOrIdentifier == juce::String ("phaziteReverb"))
+                phazite::addEffect (context, channel, type);
+
+        const auto effects = phazite::getEffects (context, channel);
+        REQUIRE_FALSE (effects.empty());
+        return effects.back().id;
+    };
+
+    selection.selectOnly (addReverb ({}));
+    CHECK_FALSE (phazite::clipEditorApplies (context));
+    selection.selectOnly (addReverb (returnTrack));
+    CHECK_FALSE (phazite::clipEditorApplies (context));
+    selection.selectOnly (addReverb (song.b));
+    CHECK (phazite::clipEditorApplies (context));
+
+    // Nothing selected again, and no project: nothing to hide it for.
+    selection.clear();
+    CHECK (phazite::clipEditorApplies (context));
+    setSong (context, nullptr);
+    CHECK (phazite::clipEditorApplies (context));
+    setSong (context, song.song.get());
 }
 
 namespace

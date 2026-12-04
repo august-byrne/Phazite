@@ -8,6 +8,22 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The lower panel's tabs (2026-12-04)
+
+The owner's round on the lower panel: what its tabs said twice, and the room their columns took.
+
+- **One Devices tab, and the track it shows lit** (2026-12-04): a track's instrument and effects are one column in one
+  tab (F6), the instrument first, in place of an Instrument and an Effects tab that each named the channel atop a
+  column with folding headings. The track whose devices show is lit in the playlist and the mixer, also while one of
+  its devices is selected in its place.
+- **The editors' settings in the tab row** (2026-12-04): the piano roll's key, chord stamp and ghost notes, and the
+  audio clip editor's gain, pitch, Reverse and tempo, sit after the tools in the tab row, so that the notes and the
+  audio take the editor's whole width (a quarter more in the first window size). What doesn't fit a narrow window is in
+  the row's More menu; Next Note is there always.
+- **Tabs and clicks that follow the selection** (2026-12-04): the clip editor's tab shows only while what is selected
+  could have clips (not for a folder, a return or the master), and comes back showing if it showed before; a click on
+  a track's header shows its devices, and one on a clip its editor, where the lower panel shows already.
+
 ## The backlog's sweep (from 2026-12-02)
 
 The small rows of the [backlog](backlog.md) that belonged to no stage, built in pieces, each read by a reviewer.

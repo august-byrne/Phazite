@@ -9,6 +9,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
+#include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
@@ -355,6 +356,29 @@ std::optional<ClipType> getClipTypeToEdit (const ProjectContext& context)
             return hasClips (*findSong (context), tracks.front(), ClipValue::Kind::audio) ? ClipType::audio : ClipType::midi;
 
     return {};
+}
+
+bool clipEditorApplies (const ProjectContext& context)
+{
+    const auto& selection = context.getSongSelection();
+
+    const auto* song = findSong (context);
+
+    if (song == nullptr || ! selection.getClips().empty())
+        return true;
+
+    // Only tracks hold clips: not folders, returns or the master.
+    const auto holdsClips = [song] (TrackID id) { return getTrackKind (*song, id) == TrackValue::Kind::track; };
+
+    if (const auto tracks = selection.getTracks(); ! tracks.empty())
+        return holdsClips (tracks.front());
+
+    // A device's channel: the master's is an empty ID.
+    if (const auto devices = selection.getDevices(); ! devices.empty())
+        if (const auto channel = getDeviceChannel (context, devices.front()))
+            return channel->isValid() && holdsClips (*channel);
+
+    return true;
 }
 
 std::optional<ClipID> getAudioClipToEdit (const ProjectContext& context, BeatPosition beat)

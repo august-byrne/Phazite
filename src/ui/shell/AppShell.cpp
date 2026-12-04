@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AppShell.h"
 #include "CommandPalette.h"
+#include "model/arrangement/AudioClipModel.h"
 #include "model/base/Numbers.h"
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
@@ -118,6 +119,13 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
         setActiveEditor (&editor);
     };
 
+    // A plain click on a track's header shows its devices, and one on a clip its editor, where the lower panel shows
+    // already; and the tabs follow what the selection names.
+    playlist.onTrackPicked = [this] { layout.followClick (View::devices, View::playlist); };
+    playlist.onClipPicked = [this] { layout.followClick (View::clipEditor, View::playlist); };
+    selectionListener.onChange = [this] { layout.updateTabsShown(); };
+    projectContext.getSongSelection().addChangeListener (&selectionListener);
+
     clipEditor.onEditorChanged = [this]
     {
         for (auto* area : layout.getAreas())
@@ -208,6 +216,7 @@ AppShell::~AppShell()
         inputGate.setCardShowing (false); // the card goes with this
 
     engineContext.removeChangeListener (this);
+    projectContext.getSongSelection().removeChangeListener (&selectionListener);
     projectContext.removeListener (this);
     computerKeyboard.onNotePlayed = nullptr; // the keyboard is the main window's, and outlives this
     juce::Desktop::getInstance().removeFocusChangeListener (this);
@@ -241,8 +250,14 @@ void AppShell::setActiveEditor (TimelineEditor* editor)
         area->markEditorInUse();
 }
 
+bool AppShell::viewApplies (View view) const
+{
+    return view != View::clipEditor || clipEditorApplies (projectContext);
+}
+
 void AppShell::projectChanged()
 {
+    layout.updateTabsShown(); // another project's selection
     openingLabel.setVisible (! projectContext.hasProject());
     previewer.stop(); // which may be in time with the project that closes
 

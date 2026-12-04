@@ -43,6 +43,12 @@ public:
     // Called when a clip is double-clicked, to open it in the editor dock: the piano roll or the audio clip editor.
     std::function<void (ClipID)> onOpenClip;
 
+    // Called at a plain click, with neither Ctrl nor Shift, on a track's header, and at one on a clip: the app shows the
+    // header's track's devices, or the clip's editor, where the lower panel shows already (ShellLayout::followClick()), as
+    // Ableton Live shows a track's devices or a clip's view by what is clicked. The arrow keys' selections, and clicks that
+    // add to the selection, call neither.
+    std::function<void()> onTrackPicked, onClipPicked;
+
     // Adds an audio or MIDI file at the play start (where Space plays from), as the browser's Enter does: onto the
     // selected track if it suits the file, or a new track after it. Returns false if nothing could be added. Its import reads
     // in the background (model/arrangement/internal/AudioWork.h): onBrowserSoundPlaced hears of each file from the browser,
@@ -436,6 +442,7 @@ private:
     void trackDragEnded (TrackHeader&, const juce::MouseEvent&) override;
     void trackHeightChanged() override; // the row's height, as the model keeps it now
     void headerFocusedByKeys (TrackID) override;
+    void headerPicked (TrackID) override;
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection or the range changed
     void handleAsyncUpdate() override { rebuild(); }

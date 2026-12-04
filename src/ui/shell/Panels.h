@@ -6,7 +6,11 @@
 // other window horizontally"), as editors' tabs move between groups in VS Code: a tab dragged onto another area's tabs or
 // middle goes there, onto its left or right edge beside it, and onto its edge toward a row without views into that row; its
 // right-click menu moves it too, and the settings keep where each view is. An area left without views hides, and so does a
-// row. The views belong to the window; the areas only show them.
+// row. The views belong to the window; the areas only show them. A view has a tab only while it applies to what is selected
+// (the owner, 2026-12-04: "they could show up when you click on something that uses them"): the clip editor's goes while a
+// folder, a return or the master is selected, which hold no clips, and comes back with a track's, shown again if it was
+// the tab chosen last. An area whose views all don't apply stays, with a word, so that the window doesn't lay out again
+// at each selection.
 #pragma once
 
 #include "PanelLayout.h"
@@ -141,12 +145,16 @@ public:
     ViewPlace getPlace() const noexcept { return place; }
     Panel getArea() const noexcept { return place.row; } // its row
 
-    // Shows these views' tabs, in this order; the tab that showed still shows if it is here.
+    // Holds these views, in this order, each with a tab while it applies (setApplies(); all do at first). The tab that showed
+    // still shows if it is there; one that comes back shows again if it was the one chosen last here, by its tab or by
+    // showTab(); where the one that showed goes, the first tab shows.
     void setViews (const std::vector<View>&);
-    bool holds (View) const;
-    bool isEmpty() const noexcept { return shownTabs.empty(); }
+    void setApplies (View, bool);
+    bool holds (View) const;  // among its views, with a tab or not
+    bool offers (View) const; // and with a tab now
+    bool isEmpty() const noexcept { return heldViews.empty(); }
 
-    void showTab (View); // one it holds
+    void showTab (View); // one it offers; one it holds without a tab now shows once its tab is back
     std::optional<View> getShownTab() const;
 
     // What each tab shows, with its key in the keymap in use (AppShell::refreshShortcutTexts()), and the clip editor's
@@ -212,7 +220,12 @@ private:
 
     const ViewPlace place;
     const Views views;
-    std::vector<View> shownTabs; // in the tabs' order
+    std::vector<View> heldViews;                            // in their order
+    std::array<bool, 4> applies { true, true, true, true }; // each view's, by its number
+    std::vector<View> shownTabs;                            // those of heldViews that apply, in the tabs' order
+    std::optional<View> chosen;                             // the view chosen last here, by its tab or by showTab()
+    bool settingTabs = false;                               // while updateTabs() makes the tabs: a tab shown then isn't chosen
+    void updateTabs();
     std::array<Holder, 4> holders;
     const CommandBridge* shortcuts = nullptr;
     bool canGoBeside = false, canMakeRow = false;

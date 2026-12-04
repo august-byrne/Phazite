@@ -86,6 +86,12 @@ void Playlist::trackClicked (TrackID track, const juce::ModifierKeys& mods)
     selectionAnchor = track;
 }
 
+void Playlist::headerPicked (TrackID)
+{
+    if (onTrackPicked != nullptr)
+        onTrackPicked();
+}
+
 void Playlist::showTrackMenu (TrackID track)
 {
     auto& bridge = getCommands();

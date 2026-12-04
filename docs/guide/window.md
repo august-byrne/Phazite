@@ -105,7 +105,11 @@ the lower panel shows what is selected: the clip editor, and the selected track'
 **Devices** tab. Neither names the track it shows: the track is lit in the playlist and the mixer.
 
 The clip editor follows the selection. Its tab is called **Piano roll** while it shows MIDI clips and **Audio clip**
-while it shows an audio clip; a double-click on a clip in the playlist shows it there. Automation has no tab: you edit
+while it shows an audio clip; a double-click on a clip in the playlist shows it there. While a folder, a return or the
+master is selected, which hold no clips, the clip editor has no tab; it comes back with the next track or clip.
+
+A click on a track's header shows its devices in the lower panel, and a click on a clip shows its editor, while the
+lower panel shows. **Ctrl**- and **Shift**-clicks and the arrow keys select without changing the tab. Automation has no tab: you edit
 it in lanes under its track in the playlist ([Automation](automation.md)).
 
 | Key | Shows |

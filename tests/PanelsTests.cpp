@@ -3,8 +3,16 @@
 // tab down into the bottom panel, or the piano roll up"): where each view is, a tab dragged to the other area, the keys that
 // show a view wherever it is, an area left without views, and Reset View Places.
 #include "AppScreen.h"
+#include "TestClips.h"
+#include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/mixer/MixerModel.h"
+#include "model/mixer/internal/Mixer.h"
+#include "model/project/internal/ProjectContext.h"
 #include "services/Settings.h"
 #include "ui/components/ToolRow.h"
+#include "ui/playlist/ClipComponent.h"
+#include "ui/playlist/TrackHeader.h"
 #include "ui/shell/Panels.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -391,4 +399,183 @@ TEST_CASE ("A view area's tabs look like tabs and its tools like tools: a hairli
     upper.showTab (View::mixer);
     CHECK (upper.getShownTools() == nullptr);
     CHECK (upper.getToolsDivider().isEmpty());
+}
+
+TEST_CASE ("The clip editor's tab shows only while the selection could have clips, and comes back as the tab that showed before it went")
+{
+    // The owner, 2026-12-04: the lower panel's tabs "could show up when you click on something that uses them, vs not show
+    // up when you have something that doesn't have a piano roll for example available, like a bus".
+    phazite::test::AppScreen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& song = *phazite::findSong (context);
+    auto& selection = context.getSongSelection();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto track = phazite::getAllPlaylistTracks (context).back();
+    const auto returnTrack = phazite::addReturnTrack (song, "Reverb", nullptr);
+    auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
+    const juce::StringArray both { "Piano roll", "Devices" };
+
+    selection.selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+    lower.showTab (View::clipEditor);
+    REQUIRE (lower.getTabNames() == both);
+    REQUIRE (lower.getShownTab() == View::clipEditor);
+
+    // A return selected: it holds no clips, so its devices' tab alone, which shows. The clip editor's key does nothing.
+    selection.selectOnly (returnTrack);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames() == juce::StringArray { "Devices" });
+    CHECK (lower.getShownTab() == View::devices);
+    CHECK_FALSE (screen.registry.invoke ("view.pianoRoll"));
+    CHECK (lower.isShowing());
+
+    // A track again: the tab is back and shows, as it did before it went.
+    selection.selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames() == both);
+    CHECK (lower.getShownTab() == View::clipEditor);
+
+    // The devices chosen by their tab stay as the clip editor's tab goes and comes back.
+    lower.setCurrentTabIndex (1); // as a click on the tab
+    selection.selectOnly (returnTrack);
+    phazite::test::dispatchPendingMessages();
+    selection.selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames() == both);
+    CHECK (lower.getShownTab() == View::devices);
+
+    // A device of the master selected, as a click on its name in the mixer selects it: the master holds no clips either.
+    for (const auto& type : phazite::getDeviceTypes (context))
+        if (type.description.fileOrIdentifier == juce::String ("phaziteLimiter"))
+            phazite::addEffect (context, {}, type);
+
+    REQUIRE_FALSE (phazite::getEffects (context, {}).empty());
+    selection.selectOnly (phazite::getEffects (context, {}).back().id);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames() == juce::StringArray { "Devices" });
+
+    // Nothing selected: the editor keeps what it showed, so its tab is there.
+    selection.clear();
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames() == both);
+
+    // The clip editor alone in the lower area, the devices beside the playlist: with a return selected the area stays where
+    // it is, without tabs, so that the window isn't laid out again at each selection.
+    REQUIRE (lower.onMove != nullptr);
+    lower.onMove (View::devices, { Panel::song, 0 }, -1);
+    selection.selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (lower.getTabNames() == juce::StringArray { "Piano roll" });
+    const auto bounds = lower.getBounds();
+    selection.selectOnly (returnTrack);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames().isEmpty());
+    CHECK_FALSE (lower.isEmpty());
+    CHECK (lower.isShowing());
+    CHECK (lower.getBounds() == bounds);
+    selection.selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getTabNames() == juce::StringArray { "Piano roll" });
+    REQUIRE (screen.registry.invoke ("view.resetViewPlaces"));
+}
+
+TEST_CASE ("A plain click on a track's header shows its devices and one on a clip its editor, where the lower panel shows already")
+{
+    // The owner, 2026-12-04: "clicks on the header could open the instrument, whereas clicks to a pattern could open the
+    // piano roll", as Ableton Live shows a track's devices or a clip's view by what is clicked.
+    phazite::test::AppScreen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& song = *phazite::findSong (context);
+    auto& selection = context.getSongSelection();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    const auto track = phazite::getAllPlaylistTracks (context).back();
+    const auto clip = phazite::test::addMidiClip (song, track, { phazite::test::at (0.0), phazite::test::at (4.0) });
+    selection.clear();
+    phazite::test::dispatchPendingMessages();
+    auto& upper = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::song)).getArea (0);
+    auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
+
+    const auto findHeader = [&screen, track]() -> phazite::ui::TrackHeader*
+    {
+        for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.shell))
+            if (each->getTrack() == track && each->isShowing())
+                return each;
+
+        return nullptr;
+    };
+
+    const auto clickHeader = [&findHeader] (juce::ModifierKeys mods = {})
+    {
+        auto* header = findHeader();
+        REQUIRE (header != nullptr);
+        phazite::test::Mouse mouse (*header);
+        mouse.pause(); // a click of its own, not the second of a double-click
+        mouse.click (header->getLocalBounds().getCentre(), mods);
+        phazite::test::dispatchPendingMessages();
+    };
+
+    const auto clickClip = [&screen, clip]
+    {
+        auto* lanes = phazite::test::findComponentWithTitle (screen.shell, "Tracks");
+        REQUIRE (lanes != nullptr);
+        juce::Rectangle<int> bounds;
+
+        for (auto* each : phazite::test::findAll<phazite::ui::ClipComponent> (screen.shell))
+            if (each->getClip() == clip)
+                bounds = lanes->getLocalArea (each, each->getLocalBounds());
+
+        REQUIRE_FALSE (bounds.isEmpty());
+        phazite::test::Mouse mouse (*lanes);
+        mouse.pause();
+        mouse.click ({ bounds.getCentreX(), bounds.getBottom() - 4 }); // its lower half, where the Smart Tool takes the clip
+        phazite::test::dispatchPendingMessages();
+    };
+
+    lower.showTab (View::clipEditor);
+    REQUIRE (lower.getShownTab() == View::clipEditor);
+
+    // The header: the track is selected, and its devices show.
+    clickHeader();
+    CHECK (selection.getTracks() == std::vector { track });
+    CHECK (lower.getShownTab() == View::devices);
+
+    // The clip: selected, and its editor shows.
+    clickClip();
+    CHECK (selection.getClips() == std::vector { clip });
+    CHECK (lower.getShownTab() == View::clipEditor);
+
+    // Ctrl+click on the header adds the track to the selection, and shows nothing else.
+    clickHeader (juce::ModifierKeys::commandModifier);
+    CHECK (selection.isSelected (track));
+    CHECK (lower.getShownTab() == View::clipEditor);
+
+    // A track selected by a key or a command leaves the tab that shows.
+    selection.selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+    CHECK (lower.getShownTab() == View::clipEditor);
+
+    // The lower panel hidden: a click opens no panel, and shows nothing in it.
+    REQUIRE (screen.registry.invoke ("view.toggleEditor"));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE_FALSE (lower.isShowing());
+    clickHeader();
+    CHECK_FALSE (lower.isShowing());
+    REQUIRE (screen.registry.invoke ("view.toggleEditor"));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (lower.isShowing());
+    CHECK (lower.getShownTab() == View::clipEditor);
+
+    // The devices in the playlist's own area: a click on a header there doesn't put the playlist out of sight.
+    REQUIRE (upper.onMove != nullptr);
+    upper.onMove (View::devices, { Panel::song, 0 }, -1);
+    REQUIRE (screen.registry.invoke ("view.playlist"));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (upper.getShownTab() == View::playlist);
+    clickHeader();
+    CHECK (upper.getShownTab() == View::playlist);
+    REQUIRE (screen.registry.invoke ("view.resetViewPlaces"));
 }
