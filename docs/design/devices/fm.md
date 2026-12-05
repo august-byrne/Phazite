@@ -208,6 +208,10 @@ plays, a modulator's how bright it makes what it bends.
 - Pitch, operator levels and the cutoff are set once every 16 samples and not smoothed between, so fast modulation
   moves in steps.
 - Oversampling is fixed at twice the rate: there is no higher quality setting for very bright sounds.
+- Its voices play one after another, every operator of a voice until all its carriers have let go: four voices
+  packed into vector lanes, and operators skipped once their envelopes have ended, are declined (the owner,
+  2026-12-05; [decisions.md](../decisions.md), "Engineering"). Its heaviest patch takes 29 % of a core
+  ([performance.md](../../performance.md), "Where the instruments' time goes").
 - The filter is linear: it doesn't self-oscillate and has no drive.
 - An operator's settings can't be copied onto another, and there is no randomizer.
 - The editor shows three of the four groups of operator controls only behind their tabs.

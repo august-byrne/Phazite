@@ -12,7 +12,10 @@ replaced, with the full text of every finished step, is kept in the
 - **Numbers:** a step that had a number before keeps it (4.3, 4.4, 4.5, 4.10, A4), because its GitHub issue's title
   starts with that number, in its phase's milestone and on the
   [project board](https://github.com/users/august-byrne/projects/1). The steps that are new in this plan are numbered
-  `S<stage>.<n>` and have no GitHub issue yet. S4.3 is stage 4's third step; 4.3 is code signing.
+  `S<stage>.<n>` and have no GitHub issue: a stage's open steps get theirs when work on the stage begins, after the
+  stages before it are done (the owner, 2026-12-05), as a step's scope still moves until then. Stage 3's hand checks
+  are followed in issue #7 until then, and the steps built ahead of their stage had none. S4.3 is stage 4's third step;
+  4.3 is code signing.
 
 ## How a step is done
 

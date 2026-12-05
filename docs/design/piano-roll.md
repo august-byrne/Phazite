@@ -36,7 +36,7 @@ warp markers. The tab is named for what it shows and follows the selection ([win
 | Normalize | Built | |
 | Warp markers and Quantize Audio | Built | |
 | A choice of stretch algorithms, formants | Planned | No roadmap step |
-| Zoom and scroll in the audio clip editor | Declined | It shows the whole file |
+| Zoom and scroll in the audio clip editor | Planned | Stage 5 ([roadmap](../roadmap.md), S5.12); today it shows the whole file |
 
 ## What it shows
 
@@ -240,9 +240,9 @@ Capture (Ctrl+Shift+C) turns what was played in the last 30 seconds, recording o
 While the selection is an audio clip, or a track that holds audio, the tab shows the audio clip editor and is called
 "Audio clip". It edits one clip: the first audio clip selected.
 
-- **The whole file, as wide as the editor.** It never scrolls or zooms. The clip's part is in its track's colour and
-  the audio its edges trim off is shaded, so the clip can be trimmed back out to it. Gain shows in the waveform's
-  height. The waveform is drawn backwards while the clip plays backwards.
+- **The whole file, as wide as the editor.** It doesn't scroll or zoom yet (Planned, S5.12). The clip's part is in
+  its track's colour and the audio its edges trim off is shaded, so the clip can be trimmed back out to it. Gain shows
+  in the waveform's height. The waveform is drawn backwards while the clip plays backwards.
 - **The ruler counts the song's bars** where the audio plays, so trims and fades line up with the song's grid. Its
   grid is the lower panel's, which the piano roll shares.
 - **There are no tools to choose.** Alt places freely, as everywhere.
@@ -323,8 +323,9 @@ plays the earlier render at once.
 - A key belongs to a track and is off until chosen.
 - No "stamp the current chord": the chord lane's tones are tinted in the rows to draw by.
 - Transforms stay editable until applied, so that a preview is never made permanent by selecting something else.
-- The audio clip editor shows the whole file and never scrolls or zooms, so that the clip cannot be lost in it; it has
-  handles and no tools.
+- The audio clip editor opens on the whole file, so that the clip cannot be lost in it; it has handles and no tools.
+  Zooming into it is planned (S5.12: a hit in a four-minute file can't be placed to the millisecond at the whole
+  file's width; the owner, 2026-12-05).
 - Normalize sets the clip's gain to -1 dB and writes no file, with no level to choose.
 - One stretch algorithm, rendered in the background before it plays, rather than several played live.
 - One lane under the notes, which shows one thing at a time (the velocities or one controller on one channel), as FL
@@ -355,7 +356,8 @@ plays the earlier render at once.
   clip: Planned. Warp commands that detect the tempo (Warp From Here, Set 1.1.1 Here, Warp as a loop of so many bars),
   with a sensitivity for the hits: Planned, after version 1.
 - A waveform zoom for the whole playlist: Planned.
-- Zoom and scroll in the audio clip editor: Declined.
+- Zoom and scroll in the audio clip editor, with snapping to the clip's edges and its markers: Planned, stage 5
+  (S5.12).
 
 ## In the code
 

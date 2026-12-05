@@ -21,7 +21,7 @@ selected.
 
 ## The audio clip editor
 
-The editor shows the whole file, as wide as the editor: it never scrolls or zooms, so the clip can't get lost in it.
+The editor shows the whole file, as wide as the editor: it doesn't scroll or zoom, so the clip can't get lost in it.
 The part the clip plays is in its track's colour, and what its edges trim off is shaded, so you can drag them back out.
 The ruler counts the song's bars where the audio plays, so trims and fades line up with the song's grid. There are no
 tools to choose: everything is a handle on the audio, and **Alt** places freely, as everywhere.

@@ -365,7 +365,9 @@ one task of the engine's workers, [design/engine.md](design/engine.md)), so a de
 at all. On the quiet machine:
 - **The Synth, heavy, at 4x: past the limit.** 218 % of a core: no block of 128 or 512 samples fits even one such track.
   At 2x the same patch takes 110 %, at the limit, and at 1x 54 %, one to a core (each step of Quality doubles the cost).
-- **The FM synth, heavy: not near it.** 29 %: three such tracks fit a core's block, at 128 samples as at 512.
+- **The FM synth, heavy: not near it.** 29 %: three such tracks fit a core's block, at 128 samples as at 512. So its
+  voices stay unpacked and its ended operators unskipped: the owner declined both (2026-12-05;
+  [decisions.md](design/decisions.md), "Engineering").
 - **The Sampler, heavy: not near it.** 23 %: four fit a core's block.
 
 The heavy patch is far from an everyday one. The Synth's cost grows with the voices that sound: `render()` plays each
