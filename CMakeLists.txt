@@ -1779,10 +1779,11 @@ if(PHAZITE_BUILD_TESTS)
     target_include_directories(phazite_tests SYSTEM PRIVATE external/doctest) # its warnings off: it is third-party
     phazite_precompile_juce(phazite_tests ${PHAZITE_UI_MODULES} juce_cryptography)
 
-    # The performance gates' file makes more sections than an object file holds by default, in a build with symbols
-    # (windows-profile: C1128).
+    # A large test file makes more sections than an object file holds by default, in a build with symbols
+    # (windows-profile: C1128), which only a full run of CI builds: so every test file's object is of the format that
+    # holds them, not the two that met the limit so far (the performance gates', then the sandboxed plug-ins').
     if(MSVC)
-        set_source_files_properties(tests/PerformanceGateTests.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+        target_compile_options(phazite_tests PRIVATE /bigobj)
     endif()
 
     # On Linux the test program exports its symbols (-rdynamic): its own malloc and free, which the real-time audit counts
