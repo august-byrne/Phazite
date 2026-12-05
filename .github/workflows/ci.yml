@@ -16,10 +16,28 @@
 # a build compiles only what changed since. GitHub keeps 10 GB of caches for the repository and deletes the least
 # recently used beyond that, which made builds start from nothing: so a work branch saves the caches of its own presets
 # alone (about 1.9 GB, against main's 4.2), pull requests and tags save none (they start from main's), and a deleted
-# branch's caches go with it (caches.yml). Without
+# branch's caches go with it (caches.yml). A job that a newer push cancels in the middle of its build saves what it
+# had compiled, so that the next run doesn't compile it again (one cancelled before its build began saves nothing: it
+# would be the cache it restored, once more). Without
 # precompiled headers (PHAZITE_PRECOMPILED_HEADERS=OFF), which ccache documents no support for with MSVC and serves from
 # GCC only with its checks loosened, and so that every push shows each file compiles with what it includes itself. Actions
 # are pinned to full commit hashes, so a moved tag can't change what runs.
+#
+# Two of ccache's defaults made builds compile what hadn't changed (the second most likely), and are set otherwise (here
+# and in nightly.yml, which reads these caches, so both must say the same). It hashes the day's date into every compile
+# that reads a file whose text has __DATE__ in it, comment or not, and JUCE's juce_Time.h names that macro in a comment:
+# each day's first run compiled every file that includes JUCE again (779 of 970). Phazite uses none of the time macros,
+# so they are ignored (CCACHE_SLOPPINESS: time_macros; JUCE's one file that does use them, for a compile date Phazite
+# never asks for, keeps the date it was cached with). And it knows a compiler by its file's time and size: GitHub builds
+# its Windows image anew every week or so, and while two of them were in use (2026-12-03 and 04) a run on the other
+# image than the one that saved the cache found nothing in it (0 of 964), with the same MSVC on both. The likeliest
+# cause is the compiler's file time, so the compiler is known by its content instead (CCACHE_COMPILERCHECK: content);
+# if a change of image still finds nothing, the cause is elsewhere (the Windows SDK's version or paths, which every
+# compile's hash holds), and the Windows job's cache statistics print the compiler's file and the image to tell.
+#
+# What takes longest is on two runners: the sanitizers' tests (each half builds the preset from the same compiler
+# cache and runs every second test file, ctest -I), and clang-tidy (each half takes every second file, PART in
+# tools/clang-tidy.sh). Standard runners are free for a public repository, and a run is as long as its longest job.
 name: CI
 
 on:
@@ -115,6 +133,8 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache # every compile, JUCE's juceaide helper's in the configure step too
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DEPEND: "true" # a miss compiles at once, without a run of the preprocessor first
+      CCACHE_SLOPPINESS: time_macros # JUCE workaround B6 (docs/juce-workarounds.md)
+      CCACHE_COMPILERCHECK: content # the compiler by what it is, not by its file's time (the top of ci.yml)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -144,20 +164,32 @@ jobs:
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_LINK_WARNING_AS_ERROR=ON -DPHAZITE_PRECOMPILED_HEADERS=OFF
 
       - name: Build
+        id: build
         run: |
           echo "::add-matcher::.github/problem-matchers/msvc.json"
           cmake --build --preset ${{ matrix.preset }} -- -k 0
 
       # What this run's compiles didn't use goes (a hit renews an entry's time), so that the cache kept is one build's.
+      # Not from a build that was cancelled, which hadn't reached every file: what it compiled is kept with the rest.
       - name: Compiler cache statistics
-        if: ${{ !cancelled() }}
+        if: ${{ always() && env.CCACHE_DIR != '' }}
         run: |
-          ccache --evict-older-than "$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long] $env:PHAZITE_CCACHE_START)s"
+          if ("${{ job.status }}" -ne "cancelled") {
+              ccache --evict-older-than "$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long] $env:PHAZITE_CCACHE_START)s"
+          }
           ccache --show-stats
+          # What a run that found nothing in the cache is compared by (the top of this file).
+          try {
+              $found = Select-String -Path "build\${{ matrix.preset }}\CMakeFiles\*\CMakeCXXCompiler.cmake" -Pattern '^set\(CMAKE_CXX_COMPILER "(.*)"\)' | Select-Object -First 1
+              if ($found) {
+                  $compiler = Get-Item $found.Matches[0].Groups[1].Value
+                  "The compiler: $($compiler.FullName), $($compiler.Length) bytes, written $($compiler.LastWriteTimeUtc.ToString('u')); the image: $env:ImageVersion"
+              }
+          } catch { "The compiler's file could not be read: $_" }
 
       # Saved by pushes to branches, of a work branch's own presets only (see the top of this file).
-      - name: Save the compiler cache # before the tests, so that the next run has it whatever they find
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && (github.ref == 'refs/heads/main' || matrix.preset == 'windows-release') }}
+      - name: Save the compiler cache # before the tests, so that the next run has it whatever they find; cancelled or not
+        if: ${{ always() && contains(fromJSON('["success", "failure", "cancelled"]'), steps.build.outcome) && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && (github.ref == 'refs/heads/main' || matrix.preset == 'windows-release') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ccache
@@ -180,7 +212,7 @@ jobs:
           & tools\test-installer.ps1 -Installer $installer.FullName
 
   linux:
-    name: Linux (${{ matrix.preset }})
+    name: Linux (${{ matrix.preset }}${{ matrix.half && format(', tests {0}/2', matrix.half) || '' }})
     runs-on: ubuntu-24.04
     # The sanitizers' builds play the tests several times slower than the others; a hang ends here.
     timeout-minutes: 150
@@ -188,11 +220,14 @@ jobs:
       fail-fast: false
       matrix:
         # On a work branch linux-debug waits for main: linux-asan is a Debug build with GCC too (see the top of this file).
-        preset: ${{ fromJSON((github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || inputs.full) && '["linux-debug", "linux-release", "linux-asan", "linux-tsan"]' || '["linux-release", "linux-asan", "linux-tsan"]') }}
+        # A sanitizer's preset is two jobs, each with half of the test files (half: 1 or 2); the others are one job each.
+        include: ${{ fromJSON((github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || inputs.full) && '[{"preset":"linux-debug"},{"preset":"linux-release"},{"preset":"linux-asan","half":1},{"preset":"linux-asan","half":2},{"preset":"linux-tsan","half":1},{"preset":"linux-tsan","half":2}]' || '[{"preset":"linux-release"},{"preset":"linux-asan","half":1},{"preset":"linux-asan","half":2},{"preset":"linux-tsan","half":1},{"preset":"linux-tsan","half":2}]') }}
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache # every compile, JUCE's juceaide helper's in the configure step too
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DEPEND: "true" # a miss compiles at once, without a run of the preprocessor first
+      CCACHE_SLOPPINESS: time_macros # JUCE workaround B6 (docs/juce-workarounds.md)
+      CCACHE_COMPILERCHECK: content # the compiler by what it is, not by its file's time (the top of ci.yml)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -225,20 +260,25 @@ jobs:
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPHAZITE_PRECOMPILED_HEADERS=OFF
 
       - name: Build
+        id: build
         run: |
           echo "::add-matcher::.github/problem-matchers/gcc.json"
           cmake --build --preset ${{ matrix.preset }} -- -k 0
 
       # What this run's compiles didn't use goes (a hit renews an entry's time), so that the cache kept is one build's.
+      # Not from a build that was cancelled, which hadn't reached every file: what it compiled is kept with the rest.
       - name: Compiler cache statistics
-        if: ${{ !cancelled() }}
+        if: ${{ always() && env.CCACHE_DIR != '' }}
         run: |
-          ccache --evict-older-than "$(( $(date +%s) - PHAZITE_CCACHE_START ))s"
+          if [ "${{ job.status }}" != cancelled ]; then
+            ccache --evict-older-than "$(( $(date +%s) - PHAZITE_CCACHE_START ))s"
+          fi
           ccache --show-stats
 
       # Saved by pushes to branches, of a work branch's own presets only (see the top of this file).
-      - name: Save the compiler cache # before the tests, so that the next run has it whatever they find
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && (github.ref == 'refs/heads/main' || matrix.preset != 'linux-debug') }}
+      # Saved by one of a sanitizer's two jobs, which build the same.
+      - name: Save the compiler cache # before the tests, so that the next run has it whatever they find; cancelled or not
+        if: ${{ always() && contains(fromJSON('["success", "failure", "cancelled"]'), steps.build.outcome) && matrix.half != 2 && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') && (github.ref == 'refs/heads/main' || matrix.preset != 'linux-debug') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ccache
@@ -250,11 +290,12 @@ jobs:
         if: matrix.preset == 'linux-asan' || matrix.preset == 'linux-tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
 
+      # A sanitizer's half runs every second test file: the odd numbers of ctest's list or the even ones (-I start,,2).
       - name: Test
         shell: bash # with pipefail: the step fails when the tests do
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
-          ctest --preset ${{ matrix.preset }} 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          ctest --preset ${{ matrix.preset }} ${{ matrix.half && format('-I {0},,2', matrix.half) || '' }} 2>&1 | tee "$RUNNER_TEMP/tests.log"
 
       # Each sanitizer report whole, every frame of every stack, as one annotation: the API serves annotations without a
       # login, unlike the log, and the matchers' annotations of single frames stop at ten a step. Read from ctest's own log,
@@ -264,18 +305,25 @@ jobs:
         if: ${{ !cancelled() && (matrix.preset == 'linux-asan' || matrix.preset == 'linux-tsan') }}
         run: sh tools/ci-sanitizer-reports.sh "build/${{ matrix.preset }}/Testing/Temporary/LastTest.log"
 
-  # Clang, the compiler macOS will build with, and its static analysis: the linux-clang preset, then clang-tidy with the
-  # checks .clang-tidy lists over the files of Phazite's own that the push changed (tools/clang-tidy.sh --since; every
-  # finding fails the job), then the tests. Over every file it takes more than half an hour on a runner's four
-  # processors, with nothing kept from run to run, and set the length of every run: the nightly workflow does that.
+  # Clang, the compiler macOS will build with, and its static analysis, in three jobs. One builds the linux-clang preset
+  # and runs the tests. Two run clang-tidy with the checks .clang-tidy lists over the files of Phazite's own that the push
+  # changed (tools/clang-tidy.sh --since; every finding fails the job), each over every second file (PART), after
+  # building only the header the build generates (the phazite_data target). Over every file it takes more than half an
+  # hour on a runner's four processors, with nothing kept from run to run: the nightly workflow does that.
   clang:
-    name: Linux (linux-clang, clang-tidy)
+    name: Linux (linux-clang, ${{ matrix.tidy && format('clang-tidy {0}', matrix.tidy) || 'tests' }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 150 # the build without the compiler cache, clang-tidy over every file (a tag's), and the tests
+    timeout-minutes: 150 # the build without the compiler cache and the tests, or clang-tidy over every file (a tag's)
+    strategy:
+      fail-fast: false
+      matrix:
+        tidy: ["", "1/2", "2/2"] # none: the build and the tests; else that part of clang-tidy's files
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DEPEND: "true"
+      CCACHE_SLOPPINESS: time_macros # JUCE workaround B6 (docs/juce-workarounds.md)
+      CCACHE_COMPILERCHECK: content # the compiler by what it is, not by its file's time (the top of ci.yml)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -315,19 +363,27 @@ jobs:
         run: cmake --preset linux-clang
 
       - name: Build
+        id: build
+        if: matrix.tidy == ''
         run: |
           echo "::add-matcher::.github/problem-matchers/gcc.json"
           cmake --build --preset linux-clang -- -k 0
 
-      - name: Compiler cache statistics
-        if: ${{ !cancelled() }}
+      - name: Build the generated header
+        if: matrix.tidy != ''
+        run: cmake --build --preset linux-clang --target phazite_data
+
+      - name: Compiler cache statistics # as the GCC jobs': nothing goes from a cancelled build's cache
+        if: ${{ always() && matrix.tidy == '' && env.CCACHE_DIR != '' }}
         run: |
-          ccache --evict-older-than "$(( $(date +%s) - PHAZITE_CCACHE_START ))s"
+          if [ "${{ job.status }}" != cancelled ]; then
+            ccache --evict-older-than "$(( $(date +%s) - PHAZITE_CCACHE_START ))s"
+          fi
           ccache --show-stats
 
       # Saved by pushes to branches only: pull requests and tags start from main's (see the top of this file).
-      - name: Save the compiler cache
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') }}
+      - name: Save the compiler cache # the job that builds the whole preset; cancelled or not
+        if: ${{ always() && contains(fromJSON('["success", "failure", "cancelled"]'), steps.build.outcome) && github.event_name != 'pull_request' && startsWith(github.ref, 'refs/heads/') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ccache
@@ -337,9 +393,10 @@ jobs:
       # there is nothing to compare with: a tag, a run started by hand, or a history that left main's more than 300
       # commits ago (the checkout holds one commit, so both are fetched that far back).
       - name: clang-tidy (what changed)
-        if: ${{ !cancelled() }}
+        if: matrix.tidy != ''
         env:
           PHAZITE_MAIN_BEFORE: ${{ github.event.before }}
+          PART: ${{ matrix.tidy }}
         run: |
           echo "::add-matcher::.github/problem-matchers/gcc.json"
           since=
@@ -358,7 +415,7 @@ jobs:
           fi
 
       - name: Test
-        if: ${{ !cancelled() }}
+        if: matrix.tidy == ''
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
           ctest --preset linux-clang

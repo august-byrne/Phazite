@@ -10,10 +10,11 @@
 # regular expression) picks some files only; --since picks those that changed since the commit this one and that one both
 # come from (uncommitted changes too): each .cpp, and for a header the .cpp files of its name, where what it declares is
 # defined. What only includes a changed header isn't picked: the whole pass, which takes more than half an hour on four
-# processors, is the nightly workflow's, and CI's Clang job runs --since main (.github/workflows). CLANG_TIDY names the
-# clang-tidy to run (default: clang-tidy on the PATH);
-# JOBS how many at once (default: the processors). On Windows, an MSVC build's database works with the clang-tidy of VS
-# Code's C++ extension (CLANG_TIDY=~/.vscode/extensions/ms-vscode.cpptools-*/LLVM/bin/clang-tidy.exe).
+# processors, is the nightly workflow's, and CI's two clang-tidy jobs run --since main (.github/workflows). CLANG_TIDY
+# names the clang-tidy to run (default: clang-tidy on the PATH); JOBS how many at once (default: the processors);
+# PART=<i>/<n> takes every nth of the files picked, beginning with the ith, so that n runs with PART=1/n to n/n cover
+# them between them (CI's two jobs). On Windows, an MSVC build's database works with the clang-tidy of VS Code's C++
+# extension (CLANG_TIDY=~/.vscode/extensions/ms-vscode.cpptools-*/LLVM/bin/clang-tidy.exe).
 set -u
 
 build=${1:-}
@@ -36,6 +37,25 @@ fi
 
 tidy=${CLANG_TIDY:-clang-tidy}
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
+part=${PART:-}
+
+if [ -n "$part" ]; then
+    index=${part%%/*}
+    parts=${part##*/}
+
+    case "$index" in
+        '' | *[!0-9]*) index=0 ;;
+    esac
+
+    case "$parts" in
+        '' | *[!0-9]*) parts=0 ;;
+    esac
+
+    if [ "$part" != "$index/$parts" ] || [ "$index" -lt 1 ] || [ "$index" -gt "$parts" ]; then
+        echo "tools/clang-tidy.sh: PART is '$part'; it is <i>/<n>, with i from 1 to n" >&2
+        exit 2
+    fi
+fi
 
 if ! "$tidy" --version >/dev/null 2>&1; then
     echo "tools/clang-tidy.sh: $tidy doesn't run; set CLANG_TIDY" >&2
@@ -92,7 +112,20 @@ if [ "$count" -eq 0 ]; then
     exit 2
 fi
 
-echo "clang-tidy ($("$tidy" --version | sed -n 's/.*version \([0-9.]*\).*/\1/p' | head -n 1)) over $count files, $jobs at once"
+# One part of them: every nth, beginning with the ith.
+if [ -n "$part" ]; then
+    picked=$(mktemp)
+    awk -v index_="$index" -v parts="$parts" 'NR % parts == index_ % parts' "$list" > "$picked"
+    mv "$picked" "$list"
+    count=$(wc -l < "$list" | tr -d ' ')
+
+    if [ "$count" -eq 0 ]; then
+        echo "clang-tidy: part $part of the files picked holds none"
+        exit 0
+    fi
+fi
+
+echo "clang-tidy ($("$tidy" --version | sed -n 's/.*version \([0-9.]*\).*/\1/p' | head -n 1)) over $count files${part:+ (part $part)}, $jobs at once"
 
 # An MSVC build's database has no Clang options: the one CMakeLists.txt gives Clang for the drum sampler's constexpr names.
 set -- -p "$build" --quiet

@@ -145,6 +145,8 @@ How to keep it:
 
 **B5. linux-tsan in RelWithDebInfo, with -Wno-tsan.** ThreadSanitizer needs optimisation, and JUCE forces `-O0` in Debug (`JUCEHelperTargets.cmake`); GCC warns that TSan doesn't model `atomic_thread_fence()`, which JUCE (`juce_core/memory/juce_Atomic.h`) and Phazite's engine use. In `CMakePresets.json`, which can't hold a marker.
 
+**B6. CI's compiler cache ignores the time macros.** `juce_core/time/juce_Time.h` names `__DATE__` in a comment (on `getCompilationDate()`), and ccache hashes the day's date into every compile that reads a file whose text has that macro in it, comment or not: each day's first run compiled every file that includes JUCE again (779 of 970, in the runs of 2026-12-04 and 2026-12-05). Phazite's own code uses none of the time macros, so CI and the nightly workflow set `CCACHE_SLOPPINESS: time_macros`; `juce_core_CompilationTime.cpp`, which does use them, is then cached with the date it was first compiled on, a date Phazite never asks for (`.github/workflows/ci.yml`, `nightly.yml`; a local build has no compiler cache).
+
 Build choices that aren't workarounds: JUCE compiled once, in `phazite_core` (`phazite_use_core()`), because JUCE's modules are interface libraries that compile into every target linking them, as JUCE advises for code shared between targets; JUCE's options on `phazite_core`, among them `JUCE_USE_CURL=0`, which leaves Linux without HTTPS, so that Phazite Sounds' download and the update check refuse there until Phazite builds with curl (docs/design.md); `using` declarations where GCC's `-Woverloaded-virtual` meets JUCE's overloaded virtual functions; and parallel compiles limited by the memory JUCE's large units take (`cmake/PhaziteHelpers.cmake`).
 
 ## The tests' harness

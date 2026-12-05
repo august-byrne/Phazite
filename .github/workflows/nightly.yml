@@ -7,7 +7,7 @@
 #   and the model with 100 tracks against 10, from windows-profile (an optimised build with symbols), against bounds
 #   stored in the test;
 # - every test file under MSVC's AddressSanitizer (windows-asan);
-# - clang-tidy over every file of Phazite's own (CI's Clang job runs it over what a push changed).
+# - clang-tidy over every file of Phazite's own (CI's clang-tidy jobs run it over what a push changed).
 # Jobs are set up as CI's (.github/workflows/ci.yml): actions pinned to full commit hashes, read-only permissions, the
 # compiler cache, the problem matchers. They take the compiler cache CI keeps for each preset and save none, so that CI's
 # caches stay CI's (windows-asan, which no CI job builds, keeps its own); they configure as CI does (warnings as errors, no
@@ -69,6 +69,8 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DEPEND: "true"
+      CCACHE_SLOPPINESS: time_macros # JUCE workaround B6 (docs/juce-workarounds.md)
+      CCACHE_COMPILERCHECK: content # the compiler by what it is, not by its file's time (the top of ci.yml)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -143,6 +145,8 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DEPEND: "true"
+      CCACHE_SLOPPINESS: time_macros # JUCE workaround B6 (docs/juce-workarounds.md)
+      CCACHE_COMPILERCHECK: content # the compiler by what it is, not by its file's time (the top of ci.yml)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -229,6 +233,8 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DEPEND: "true"
+      CCACHE_SLOPPINESS: time_macros # JUCE workaround B6 (docs/juce-workarounds.md)
+      CCACHE_COMPILERCHECK: content # the compiler by what it is, not by its file's time (the top of ci.yml)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -291,6 +297,8 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DEPEND: "true"
+      CCACHE_SLOPPINESS: time_macros # JUCE workaround B6 (docs/juce-workarounds.md)
+      CCACHE_COMPILERCHECK: content # the compiler by what it is, not by its file's time (the top of ci.yml)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -348,7 +356,7 @@ jobs:
           echo "::add-matcher::.github/problem-matchers/tests.json"
           ctest --preset windows-asan
 
-  # clang-tidy, with the checks .clang-tidy lists, over every file of Phazite's own: what CI's Clang job leaves out, which
+  # clang-tidy, with the checks .clang-tidy lists, over every file of Phazite's own: what CI's jobs leave out, which
   # runs it over the files a push changed (ci.yml). A file that only includes a header that changed is checked here, a
   # night later. The linux-clang preset, built first for the headers the build makes, from the compiler cache CI keeps
   # for it.
@@ -361,6 +369,8 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DEPEND: "true"
+      CCACHE_SLOPPINESS: time_macros # JUCE workaround B6 (docs/juce-workarounds.md)
+      CCACHE_COMPILERCHECK: content # the compiler by what it is, not by its file's time (the top of ci.yml)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
