@@ -173,6 +173,10 @@ public:
     std::function<void (const juce::String& message)> onVersionsNamesFailed;
     bool hasVersionsNamesWritten() const;
 
+    // Whether the names' writer's thread is writing them into the file now: with isAutosaving(), what a test waits for before
+    // it copies the project's folder, as Save As waits before it copies.
+    bool isWritingVersionsNames() const;
+
     // Writes the autosave if anything changed since the last save or autosave.
     juce::Result autosave();
 

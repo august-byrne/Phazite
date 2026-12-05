@@ -1161,7 +1161,7 @@ DamagedProject makeDamagedProject (const juce::File& parentFolder, bool keepBack
 
     const auto folder = s.getProject().getFile().getParentDirectory();
     const auto copy = parentFolder.getChildFile (folder.getFileName());
-    REQUIRE (phazite::test::copyProjectFolder (s.context, folder, copy) == juce::String());
+    REQUIRE (phazite::test::copyProjectFolder (s.context, s.getProject(), folder, copy) == juce::String());
     made.file = copy.getChildFile (s.getProject().getFile().getFileName());
     const auto backups = copy.getChildFile ("Backups");
     REQUIRE (backups.deleteRecursively());

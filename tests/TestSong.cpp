@@ -123,12 +123,13 @@ namespace
     }
 } // namespace
 
-juce::String copyProjectFolder (ProjectContext& context, const juce::File& from, const juce::File& to)
+juce::String copyProjectFolder (ProjectContext& context, const Project& project, const juce::File& from, const juce::File& to)
 {
     if (const auto* history = getVersionHistory (context))
         history->waitForThread();
 
     waitForVersionsFinished();
+    REQUIRE (dispatchMessagesUntil ([&project] { return ! project.isAutosaving() && ! project.isWritingVersionsNames(); }));
     return copyFolderSayingWhatFailed (from, to);
 }
 

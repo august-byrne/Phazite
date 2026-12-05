@@ -4762,7 +4762,19 @@ TEST_CASE ("Performance gate: a save, a save in the background, an autosave, a c
             CHECK (phazite::countTreesMadeOnThisThread() == here);
     };
 
-    written ("a save", [&] { REQUIRE (project.save().wasOk()); }, true);
+    // A save first, which isn't counted: the names of the song's first commit may still be on their way into the file on the
+    // names' writer's thread, begun as the song started, and a save waits for that write, which would count as a second text
+    // of the save below (as it did on CI, twice). This one waits for it and takes the names along, and no version moves after.
+    REQUIRE (project.save().wasOk());
+
+    written (
+        "a save",
+        [&]
+        {
+            edit();
+            REQUIRE (project.save().wasOk());
+        },
+        true);
 
     written (
         "a save in the background",
@@ -5076,7 +5088,8 @@ TEST_CASE (
     phazite::test::waitForVersionsWrites();
     phazite::test::TemporaryFolder elsewhere;
     const auto folder = song.getFile().getParentDirectory();
-    REQUIRE (phazite::test::copyProjectFolder (s.context, folder, elsewhere.folder.getChildFile (folder.getFileName())) == juce::String());
+    REQUIRE (phazite::test::copyProjectFolder (s.context, s.getProject(), folder, elsewhere.folder.getChildFile (folder.getFileName()))
+             == juce::String());
     const auto damaged = elsewhere.folder.getChildFile (folder.getFileName()).getChildFile (song.getFile().getFileName());
     REQUIRE (damaged.replaceWithText ("<PHAZITE damaged"));
 

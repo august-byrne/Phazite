@@ -25,8 +25,7 @@ the review of the tempo map's listener (roadmap step S5.20, 2026-11-22), and is 
 side before can't be read; what is left of it waits for the other keyed elements' areas. 240 was found by the review of
 the tempo map's switch (the same step, 2026-11-22), and waits for the owner's decision of what a tempo change moved
 onto another's beat does. 249 and 250 were found by the review of Phazite's own reader of a song's text (2026-11-28): 249
-waits for the owner's choice of what the user is told, 250 for the owner's choice of the rule. 251 was seen once, in CI's full run before
-the song's values reached `main` (2026-11-29), and waits to be seen again, when its test says which file it was. 259 was
+waits for the owner's choice of what the user is told, 250 for the owner's choice of the rule. 259 was
 seen once, in the whole test run of the backlog's sweep on this PC (2026-12-03), and not again in the runs made to
 find it. 260 was found by reading (the backlog's sweep, 2026-12-03), and 265 by the review of the fix of the bug that was 261
 (a close that took a plug-in's older answer for its own). 266 was found by the nightly's fuzzer once it ran to its end
@@ -430,30 +429,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   run the test on Linux with the plug-in's status and error said at each step (`TestSong::describePlugin()` shows
   how), and which of the two helpers the failed load was sent to (`getHelper()`'s second try in
   `src/model/plugins/PluginHost.cpp`). Since 2026-12-01 one place alone reaps a helper's process, once, under a lock that every signal to it takes too (`src/sandbox/client/HelperProcess_linux.cpp`), so the first of the two explanations can't happen any more; the second stands, and the test is still not run on Linux.
-- **251. `AppTests` on Windows: the copy of an open project's folder failed, once** (2026-11-29, CI's `windows-debug`
-  on `f3a94005`, in "A project file that won't open offers its branch's last commit...", the subcase of a quit during
-  the read: `REQUIRE( folder.copyDirectoryTo (copy) )` in `makeDamagedProject()`, after a commit and the tests' waits
-  for the history). JUCE's copy fails whole if one file can't be copied: a file listed and gone before its turn (a
-  write's temporary file given its name meanwhile), or one held by another handle. Not found which. What was tried
-  here: 40 rounds of the same steps with the folder listed every 10 ms for 300 ms after the waits showed no file
-  written, made or gone on this PC. Read and ruled out: the names the history writes into the project's file after a
-  commit (not written while the song has unsaved changes, as the test's has), and a folder left by the subcase before
-  (each run has a folder of its own). Not ruled out: work on the history's thread that `isBusy()` doesn't count (a
-  round of the changes, housekeeping), and another program of CI's machine holding a new file. Since then the two
-  tests that copy an open project's folder (this one and `PerformanceGateTests`) wait as Save As does before it copies
-  (`VersionHistory::waitForThread()`), and a copy that fails says which file, whether it was still there, and whether
-  a second try copied it (`phazite::test::copyProjectFolder()`, `tests/TestSong.cpp`). To fix: at the next sighting,
-  read that line. A file gone names its writer by its folder; a file held and copied at the second try with nothing
-  of Phazite's writing it points outside Phazite, and the test then copies with a retry.
-- **258. `PerformanceGateTests`: a save's gate counted two texts written where it expects one, once, in CI's Windows
-  release build** (2026-12-01, `1143e569`, "a save, a save in the background, an autosave, a copy saved and the names
-  written as a project closes make no tree": `countSongTextsWritten().all - texts` was 2). Which of its steps it was
-  the log didn't say (the step's name was logged as an address; it is logged as text since). It passes here in 25
-  runs of 25 in a debug build, and passed in every earlier run on CI. The count is of every thread's writes, so a
-  second write from another thread during a step counts: probably a background save or an autosave still on its way
-  from the step before, or `finishBackgroundSave()` writing again where it found the song changed meanwhile. To fix,
-  once a failure names its step: let the step wait for the writer to rest before it counts, or count the writes of
-  the save's own path as the trees are counted.
 - **259. `FuzzTests` on Windows ended with a damaged heap, once** (2026-12-03, the whole `ctest` of `windows-debug`
   on this PC, with the first pieces of the backlog's sweep applied: exit code 0xc0000374 after 133 s, four test files
   running at once). The last case that had printed its time was "Fuzz: a device's preset loads into it within its

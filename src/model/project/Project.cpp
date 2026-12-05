@@ -1729,6 +1729,11 @@ bool Project::hasVersionsNamesWritten() const
     return ! namesPending && ! namesWriting;
 }
 
+bool Project::isWritingVersionsNames() const
+{
+    return namesWriter->isBusy();
+}
+
 void Project::clipNotesChanged (const std::vector<ClipID>& clips)
 {
     // A change in each clip: counted, and compared when asked.
