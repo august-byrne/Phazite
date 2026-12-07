@@ -13,6 +13,12 @@
 #include "model/transport/internal/Tempo.h"
 #include "services/Library.h"
 
+#include <algorithm>
+#include <atomic>
+#include <memory>
+#include <optional>
+#include <vector>
+
 using phazite::test::TemporaryFolder;
 using phazite::test::writeSound;
 
@@ -430,6 +436,89 @@ TEST_CASE ("A preset saved is put into the index by its path without a walk, and
     }
 
     library.setBeforeWalkListing (nullptr);
+}
+
+TEST_CASE ("A listing whose read began before a preset in its folder was told of is answered by a read of its own, whatever the "
+           "first read still does")
+{
+    TemporaryFolder temp;
+    const auto presets = temp.folder.getChildFile ("Presets"), factory = temp.folder.getChildFile ("Factory");
+    const auto folder = presets.getChildFile ("Synth");
+    writePreset (folder.getChildFile ("Acid.phazitepreset"), "Synth", true);
+
+    phazite::Settings settings;
+    phazite::Library library (phazite::test::getEngineContext(), settings, {}, presets, factory);
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+
+    // A sound the index hasn't: the read gives its rows, then reads its loop data and patches the index, still under way.
+    const auto pad = folder.getChildFile ("Pad.wav");
+    writeSound (pad, 0.2);
+
+    // The folder's read held as it starts, and again at the sound's header once it has given its rows.
+    struct Holds
+    {
+        std::atomic<bool> listing { false }, header { false }, listingGoes { false }, headerGoes { false };
+    };
+
+    const auto holds = std::make_shared<Holds>();
+    const auto waitFor = [] (const std::atomic<bool>& going)
+    {
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+
+        while (! going.load() && juce::Time::getMillisecondCounterHiRes() - start < phazite::test::hangTimeout)
+            juce::Thread::sleep (1);
+    };
+
+    library.setBeforeListing (
+        [holds, waitFor, path = folder.getFullPathName()] (const juce::File& listed)
+        {
+            if (listed.getFullPathName() == path)
+            {
+                holds->listing = true;
+                waitFor (holds->listingGoes);
+            }
+        });
+    library.setBeforeHeader (
+        [holds, waitFor, path = pad.getFullPathName()] (const juce::File& file)
+        {
+            if (file.getFullPathName() == path)
+            {
+                holds->header = true;
+                waitFor (holds->headerGoes);
+            }
+        });
+    const juce::ScopeGuard letGo { [&library, holds]
+                                   {
+                                       holds->listingGoes = true;
+                                       holds->headerGoes = true;
+                                       library.setBeforeListing (nullptr);
+                                       library.setBeforeHeader (nullptr);
+                                   } };
+
+    // Listed: the index's rows at once; its read started, and a preset in the folder told of meanwhile.
+    const auto given = std::make_shared<std::vector<std::optional<std::vector<phazite::LibraryItem>>>>();
+    const auto listing = library.startListing (folder, [given] (std::optional<std::vector<phazite::LibraryItem>> rows)
+                                               { given->push_back (std::move (rows)); });
+    REQUIRE (given->size() == 1);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([holds] { return holds->listing.load(); }));
+    library.notePresetSaved (folder.getChildFile ("Acid.phazitepreset"));
+
+    // The read goes on: the rows it gives, which may be from before the preset was told of, aren't; it is held in its patch.
+    holds->listingGoes = true;
+    REQUIRE (phazite::test::dispatchMessagesUntil ([holds] { return holds->header.load(); }));
+    phazite::test::dispatchPendingMessages();
+    CHECK (given->size() == 1);
+
+    // Let go: the listing is given the folder's rows by a read that began after. Twice in all, as the first read's patch changes
+    // no row here (a short sound without loop data gets no tag from its header): were it to change one, the first read would
+    // tell its waiters again too, and the count below would say nothing of the read that began after.
+    holds->headerGoes = true;
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&library] { return ! library.isReadingFolders() && ! library.isIndexing(); }));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (given->size() == 2);
+    REQUIRE (given->back().has_value());
+    CHECK (
+        std::any_of (given->back()->begin(), given->back()->end(), [&pad] (const phazite::LibraryItem& item) { return item.file == pad; }));
 }
 
 TEST_CASE ("The index is kept from one start to the next: search finds it before the start's walk ends, which brings it up to date")

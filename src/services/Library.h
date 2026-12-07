@@ -267,7 +267,11 @@ public:
     // their names, and a preset's header, which is read for its rows: a file that isn't a preset Phazite reads is left out);
     // where the index is patched, the new sounds' headers are read after the rows are given, and listed gets the rows again
     // if what they read changes them (a loop, its tempo, its key). Nothing comes once what this returns has gone (or was
-    // cancelled).
+    // cancelled). A read that began before a file in its folder was told of (notePresetSaved(): a preset saved, renamed or
+    // deleted) gives nothing: what it read may be from before the change, and its rows would show the folder as it was after
+    // the index has the change, which nothing would put right; the folder is read again for those waiting, each given what
+    // that read finds, whatever it is. One number in one order, under the listings' lock, tells which came first: the
+    // read's, taken as a listing thread starts it, and the file's, taken as it is told of.
     //
     // The reads in flight are kept by folder: a listing of a folder already being read (or waiting to be) joins that read.
     // And a root (Phazite Sounds, a user's folder, a presets folder) has one read in flight at a time, the others of it
@@ -763,6 +767,7 @@ private:
         std::weak_ptr<FolderListing::State> listing;
         std::optional<std::vector<LibraryItem>> shown; // what it compares the read with: the index's rows it gave
         bool againstIndex = false;                     // or the index as it is then (checkListing())
+        int timesReadAgain = 0; // its rows dropped, the folder read again for it (runRead()): a waiter of its own each time
     };
 
     struct Read
@@ -797,6 +802,9 @@ private:
         static constexpr size_t mostShown = 256;
         std::atomic<int> delivering { 0 }; // rows read, on their way to the message thread
         std::atomic<std::int64_t> sequence { 0 };
+        // By folder: when a file in it was last told of (notePresetSaved()). As many as the folders the user saves presets into
+        // in one run.
+        std::map<juce::String, std::int64_t> toldAt;
         juce::AudioFormatManager formats;
     };
 
@@ -817,9 +825,10 @@ private:
     // none (not there), in a presets' folder its walk didn't find there; else nothing known.
     std::optional<std::optional<std::vector<LibraryItem>>> knowFromIndex (const LibraryIndex&, const juce::File& folder) const;
     static juce::File findPresetFolder (const LibraryIndex&, const juce::File& root, const juce::String& path); // getPresetFolders()'
-    void queueRead (const std::shared_ptr<Read>&) const; // under listingsShared->lock
-    void startRead (const std::shared_ptr<Read>&) const; // the same: on a listing thread, or a spare one while all are stuck
-    void moveOnFromStuck() const;                        // the same: roots whose read is stuck give their turn to the next
+    void joinRead (const juce::File& folder, Waiter) const; // under listingsShared->lock, message thread: its read, or a new one
+    void queueRead (const std::shared_ptr<Read>&) const;    // under listingsShared->lock
+    void startRead (const std::shared_ptr<Read>&) const;    // the same: on a listing thread, or a spare one while all are stuck
+    void moveOnFromStuck() const;                           // the same: roots whose read is stuck give their turn to the next
 
     // While any read is out: whether one has been stuck long enough (its root's turn moved on, a spare thread offered, its
     // listings told they are late), looked at once a second on the message thread, so that a read waiting needs no other

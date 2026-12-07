@@ -28,7 +28,9 @@
 #include "ui/playlist/Playlist.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <atomic>
 #include <functional>
+#include <memory>
 #include <optional>
 
 namespace
@@ -2198,6 +2200,26 @@ struct PresetScreen
 
     juce::StringArray rows() const { return getRows (*browser); }
 
+    // What the browser shows and the library holds, for a wait that ended at its limit: the rows, the files the index and the
+    // disk have in a folder, and whether the library is indexing or reading folders.
+    juce::String describe (const juce::File& folder) const
+    {
+        juce::StringArray indexed, onDisk;
+
+        if (const auto listed = library.getWholeIndex()->listChildren (folder))
+            for (const auto& item : *listed)
+                indexed.add (item.file.getFileName());
+        else
+            indexed.add ("(not held whole)");
+
+        for (const auto& each : folder.findChildFiles (juce::File::findFilesAndDirectories, false))
+            onDisk.add (each.getFileName());
+
+        return "rows: " + rows().joinIntoString (" | ") + "\nthe index's files in " + folder.getFullPathName() + ": "
+               + indexed.joinIntoString (" | ") + "\non the disk: " + onDisk.joinIntoString (" | ") + "\nindexing: "
+               + (library.isIndexing() ? "yes" : "no") + ", reading folders: " + (library.isReadingFolders() ? "yes" : "no");
+    }
+
     phazite::test::TemporaryFolder temp;
     const juce::File factory = temp.folder.getChildFile ("Factory"), own = temp.folder.getChildFile ("Presets");
     phazite::SoundPack soundPack { temp.folder.getChildFile ("Packs") }; // not installed
@@ -2218,21 +2240,43 @@ struct ListingsHeldUntil
         : library (held)
     {
         library.setBeforeListing (
-            [&held, path = folder.getFullPathName(), ready] (const juce::File& listed)
+            [&held, path = folder.getFullPathName(), ready, shared = counts] (const juce::File& listed)
             {
                 if (listed.getFullPathName() != path)
                     return;
 
+                ++shared->held;
                 const auto start = juce::Time::getMillisecondCounterHiRes();
 
-                while (! ready (*held.getWholeIndex()) && juce::Time::getMillisecondCounterHiRes() - start < phazite::test::hangTimeout)
+                while (! ready (*held.getWholeIndex()))
+                {
+                    if (juce::Time::getMillisecondCounterHiRes() - start >= phazite::test::hangTimeout)
+                    {
+                        ++shared->atLimit;
+                        return;
+                    }
+
                     juce::Thread::sleep (1);
+                }
             });
     }
 
     ~ListingsHeldUntil() { library.setBeforeListing (nullptr); }
 
+    // For a wait that failed: how many listings of the folder were held, and how many of them let go at the limit, the index
+    // never as it waited.
+    juce::String describe() const
+    {
+        return "listings held: " + juce::String (counts->held.load()) + ", let go at the limit: " + juce::String (counts->atLimit.load());
+    }
+
+    struct Counts
+    {
+        std::atomic<int> held { 0 }, atLimit { 0 };
+    };
+
     const phazite::Library& library;
+    const std::shared_ptr<Counts> counts = std::make_shared<Counts>();
 
     JUCE_DECLARE_NON_COPYABLE (ListingsHeldUntil)
 };
@@ -2336,8 +2380,9 @@ TEST_CASE ("A preset of the user's is renamed over its row and deleted from its 
                   [old = mine->file.getFullPathName(), now = renamed.getFullPathName()] (const phazite::LibraryIndex& index)
                   { return ! index.find (old).has_value() && index.find (now).has_value(); });
     screen.window->pressKey (returnKey);
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&] { return shows ("Lead Synth") && ! shows ("My Synth") && ! library.isIndexing() && ! library.isReadingFolders(); }));
+    const auto renamedShown = phazite::test::dispatchMessagesUntil (
+        [&] { return shows ("Lead Synth") && ! shows ("My Synth") && ! library.isIndexing() && ! library.isReadingFolders(); });
+    REQUIRE_MESSAGE (renamedShown, (screen.describe (renamed.getParentDirectory()) + "\n" + held->describe()));
     CHECK (renamed.existsAsFile());
     CHECK_FALSE (mine->file.exists());
     CHECK (shows ("Acid Bass"));
@@ -2357,8 +2402,9 @@ TEST_CASE ("A preset of the user's is renamed over its row and deleted from its 
                   [gone = renamed.getFullPathName()] (const phazite::LibraryIndex& index) { return ! index.find (gone).has_value(); });
     browser.deletePreset (renamed);
     CHECK_FALSE (renamed.exists());
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&] { return ! shows ("Lead Synth") && ! library.isIndexing() && ! library.isReadingFolders(); }));
+    const auto deletedGone = phazite::test::dispatchMessagesUntil (
+        [&] { return ! shows ("Lead Synth") && ! library.isIndexing() && ! library.isReadingFolders(); });
+    REQUIRE_MESSAGE (deletedGone, (screen.describe (renamed.getParentDirectory()) + "\n" + held->describe()));
     CHECK (shows ("Acid Bass"));
     CHECK (library.getFavorites().empty());
     CHECK (library.getCollection ("Leads").empty());
@@ -2409,10 +2455,11 @@ TEST_CASE ("A preset of the user's renamed in its case alone shows one row, of i
         return false;
     };
 
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&] { return shownAsNew() && countRows ("my synth") == 1 && ! library.isIndexing() && ! library.isReadingFolders(); }));
+    const auto newShown = phazite::test::dispatchMessagesUntil (
+        [&] { return shownAsNew() && countRows ("my synth") == 1 && ! library.isIndexing() && ! library.isReadingFolders(); });
+    REQUIRE_MESSAGE (newShown, (screen.describe (renamed.getParentDirectory()) + "\n" + held.describe()));
     phazite::test::dispatchPendingMessages();
-    CHECK (countRows ("my synth") == 1);
+    CHECK_MESSAGE (countRows ("my synth") == 1, screen.describe (renamed.getParentDirectory()));
 
     // The folder holds the new name alone.
     juce::StringArray names;
@@ -2421,6 +2468,92 @@ TEST_CASE ("A preset of the user's renamed in its case alone shows one row, of i
         names.add (each.getFileName());
 
     CHECK (names == juce::StringArray { "my synth.phazitepreset" });
+}
+
+TEST_CASE ("A folder read from the disk before a preset in it was renamed doesn't bring back its old name once the index has the new")
+{
+    // Another preset of the user's, which the index has, changed since by another program: a read of its folder reads its header.
+    PresetScreen screen;
+    auto& library = screen.library;
+    const auto other = screen.own.getChildFile ("Synth/Other.phazitepreset");
+    writeDevicePreset (other, "phaziteSynth", "Synth", true);
+    screen.refresh();
+    screen.makeBrowser();
+    auto& browser = *screen.browser;
+    screen.click ("Instruments");
+    screen.clickChevron ("Synth");
+    const auto shows = [&screen] (const juce::String& name)
+    {
+        for (const auto& row : screen.rows())
+            if (row.upToFirstOccurrenceOf (",", false, false) == name)
+                return true;
+
+        return false;
+    };
+
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&library] { return ! library.isReadingFolders(); }));
+    REQUIRE (shows ("Other"));
+    REQUIRE (other.appendText ("\n"));
+
+    // The synth's row looked at again, as when Phazite comes to the front: its folder read from the disk, held at that header,
+    // the folder's files read already.
+    // Shared with the hook, which a listing thread may still be in, or have taken a copy of, once the test has ended.
+    struct Hold
+    {
+        std::atomic<bool> holding { false }, letGo { false };
+    };
+
+    const auto hold = std::make_shared<Hold>();
+    library.setBeforeHeader (
+        [hold, path = other.getFullPathName()] (const juce::File& file)
+        {
+            if (file.getFullPathName() != path)
+                return;
+
+            hold->holding = true;
+            const auto start = juce::Time::getMillisecondCounterHiRes();
+
+            while (! hold->letGo.load() && juce::Time::getMillisecondCounterHiRes() - start < phazite::test::hangTimeout)
+                juce::Thread::sleep (1);
+        });
+    const juce::ScopeGuard noLongerHeld { [&library, hold]
+                                          {
+                                              hold->letGo = true;
+                                              library.setBeforeHeader (nullptr);
+                                          } };
+    REQUIRE (browser.lookAgainAtOpenFolders (true) > 0);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([hold] { return hold->holding.load(); }));
+
+    // Renamed meanwhile: the index has the new name, and the synth's row shows it, listed anew from the index.
+    const auto mine = library.findItem (screen.own.getChildFile ("Synth/My Synth.phazitepreset").getFullPathName());
+    REQUIRE (mine.has_value());
+    REQUIRE (phazite::test::runMenuItem (browser.getItemMenu (*mine, false), { "Rename..." }));
+    auto* field = browser.getNameField();
+    REQUIRE (field != nullptr);
+    field->selectAll();
+    field->insertTextAtCaret ("Lead Synth");
+    phazite::test::dispatchPendingMessages();
+    screen.window->pressKey (returnKey);
+    const auto renamed = screen.own.getChildFile ("Synth/Lead Synth.phazitepreset");
+    const auto relisted = phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            const auto index = library.getWholeIndex();
+            return ! index->find (mine->file.getFullPathName()).has_value() && index->find (renamed.getFullPathName()).has_value()
+                   && ! library.isIndexing() && shows ("Lead Synth") && ! shows ("My Synth");
+        });
+    REQUIRE_MESSAGE (relisted, screen.describe (renamed.getParentDirectory()));
+
+    // The read let go: what it read before the rename isn't shown over what the index has since.
+    hold->letGo = true;
+    const auto settled =
+        phazite::test::dispatchMessagesUntil ([&library] { return ! library.isReadingFolders() && ! library.isIndexing(); });
+    REQUIRE_MESSAGE (settled, screen.describe (renamed.getParentDirectory()));
+    phazite::test::dispatchPendingMessages();
+    INFO (screen.describe (renamed.getParentDirectory()));
+    CHECK (shows ("Lead Synth"));
+    CHECK_FALSE (shows ("My Synth"));
+    CHECK (shows ("Other"));
 }
 
 TEST_CASE ("A device's row left open while it has no presets forgets the folders that were open within it")

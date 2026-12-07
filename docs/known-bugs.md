@@ -466,17 +466,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   removal, which can't wait, the instance is kept until that answer is in, or the command waits as Delete does. A
   change a plug-in never reports while its window is open is missed either way (it moves no count).
 
-- **269. `BrowserTests`, "A preset of the user's renamed in its case alone shows one row, of its new name": once on CI's
-  `linux-release` the row of the new name never showed** (2026-12-07, the work branch's `95f201dc`, a change of the
-  versions' comparison alone; `main`'s runs of the same test passed before and after). The wait at
-  `tests/BrowserTests.cpp` (the `dispatchMessagesUntil` after the Return key) reached its two minutes: one row "my
-  synth", with the library neither indexing nor reading folders, never came. On Linux the two spellings are two
-  files, so the rename is a move, and the test holds the folder's listing (`ListingsHeldUntil`) until the index is
-  patched; what isn't known is which of the three conditions stayed false (the test doesn't say). To find: make the
-  failed wait report the rows, the index's two entries and the library's two flags; then run the case many times
-  on Linux in the release build. Likely places: a listing that started before the hold was set and lands after the
-  patch with the old spelling, or the hold's own two-minute wait ending as the test's does.
-
 ## The build
 
 - **214. The compiler of CI's Windows jobs (MSVC 19.52) gets some sums of beats wrong in optimized builds**

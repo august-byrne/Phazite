@@ -3046,6 +3046,12 @@ std::unique_ptr<Library::FolderListing> Library::listFolderOf (const juce::File&
     state->listed = std::move (listed);
 
     const std::scoped_lock held (listingsShared->lock);
+    joinRead (folder, { state, std::move (shown), againstIndex });
+    return std::make_unique<FolderListing> (std::move (state));
+}
+
+void Library::joinRead (const juce::File& folder, Waiter waiter) const
+{
     auto& read = listingsShared->reads[folder.getFullPathName()];
 
     // A read of it in flight or waiting: this joins it (those that left it let go of first, so that a read stuck in the
@@ -3067,7 +3073,7 @@ std::unique_ptr<Library::FolderListing> Library::listFolderOf (const juce::File&
                        return other == nullptr || other->cancelled.load();
                    });
 
-    read->waiters.push_back ({ state, std::move (shown), againstIndex });
+    read->waiters.push_back (std::move (waiter));
 
     // A folder the browser shows: the walk reads its sounds' loop data first.
     auto& listedForBrowser = listingsShared->shown;
@@ -3085,8 +3091,6 @@ std::unique_ptr<Library::FolderListing> Library::listFolderOf (const juce::File&
 
     if (! stuckCheck.isTimerRunning())
         stuckCheck.startTimer (1000);
-
-    return std::make_unique<FolderListing> (std::move (state));
 }
 
 void Library::StuckCheck::timerCallback()
@@ -3503,8 +3507,14 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
     // Given at once to those waiting, each told only what differs from what it was given, or from the index then (looked at
     // again); a folder the index doesn't hold whole is told every read (its rows keep what is the same). Again later only if
     // the headers read for the patch change a row, to those told now; and to any that joined meanwhile, as they would be now.
-    const auto deliver = [&shared] (const std::vector<Waiter>& to, const std::optional<std::vector<LibraryItem>>& rows,
-                                    const std::optional<std::vector<LibraryItem>>& indexed, bool always)
+    // On the message thread, each is given them only if no file in the folder was told of (notePresetSaved()) since this read
+    // began, as the one count of the listings' lock orders them: else what it read may be from before that file changed, and
+    // would show over the index's rows, which have the change, with nothing to put them right; the folder is read again for
+    // it. Read again by this read, while it is still patching, it is one that joined since: told when this read ends, its
+    // rows dropped again, and by then read by another.
+    const auto deliver = [&shared, folder = read->folder,
+                          began = read->sequence] (const std::vector<Waiter>& to, const std::optional<std::vector<LibraryItem>>& rows,
+                                                   const std::optional<std::vector<LibraryItem>>& indexed, bool always)
     {
         const auto told = std::make_shared<std::optional<std::vector<LibraryItem>>> (rows);
 
@@ -3525,12 +3535,27 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
             ++shared->delivering;
 
             if (! juce::MessageManager::callAsync (
-                    [state, told, shared]
+                    [state, told, shared, folder, began, timesReadAgain = waiter.timesReadAgain]
                     {
-                        // A copy: what it calls may cancel the listing, which lets go of its own.
                         if (! state->cancelled.load())
-                            if (auto listed = state->listed)
-                                listed (*told);
+                        {
+                            auto dropped = false;
+
+                            {
+                                const std::scoped_lock held (shared->lock);
+                                const auto toldAt = shared->toldAt.find (folder.getFullPathName());
+                                dropped = toldAt != shared->toldAt.end() && toldAt->second > began;
+
+                                // Given whatever the read finds: what it was given before is no base to compare with now.
+                                if (dropped && shared->library != nullptr)
+                                    shared->library->joinRead (folder, { state, std::nullopt, false, timesReadAgain + 1 });
+                            }
+
+                            // A copy: what it calls may cancel the listing, which lets go of its own.
+                            if (! dropped)
+                                if (auto listed = state->listed)
+                                    listed (*told);
+                        }
 
                         --shared->delivering;
                     }))
@@ -3598,9 +3623,13 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
 
         for (auto& waiter : read->waiters)
         {
-            const auto wasTold =
-                std::any_of (first.begin(), first.end(), [&waiter] (const Waiter& each)
-                             { return ! each.listing.owner_before (waiter.listing) && ! waiter.listing.owner_before (each.listing); });
+            const auto wasTold = std::any_of (first.begin(), first.end(),
+                                              [&waiter] (const Waiter& each)
+                                              {
+                                                  return each.timesReadAgain == waiter.timesReadAgain
+                                                         && ! each.listing.owner_before (waiter.listing)
+                                                         && ! waiter.listing.owner_before (each.listing);
+                                              });
             (wasTold ? again : since).push_back (waiter);
         }
 
@@ -3728,8 +3757,16 @@ void Library::notePresetSaved (const juce::File& file)
                       [&file] (const juce::File& root) { return root != juce::File() && file.isAChildOf (root); }))
         return;
 
-    // Told after it was written: a listing of its folder after this has it.
-    FilePatch made { { file, findRootByPath (file), std::nullopt }, ++listingsShared->sequence };
+    // Told after it was written: a listing of its folder after this has it, and one that began before gives nothing (runRead()).
+    std::int64_t told = 0;
+
+    {
+        const std::scoped_lock held (listingsShared->lock);
+        told = ++listingsShared->sequence;
+        listingsShared->toldAt[file.getParentDirectory().getFullPathName()] = told;
+    }
+
+    FilePatch made { { file, findRootByPath (file), std::nullopt }, told };
     ++filesToPatch;
 
     fileNotes.add (
