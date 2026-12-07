@@ -202,6 +202,13 @@ void refreshTheme (juce::Component& window);
 void setTabInUse (juce::TabBarButton&, bool);
 bool isTabInUse (const juce::TabBarButton&);
 
+// Whether a control draws its outline in the focus colour: while it has the keyboard focus (juce::Component::hasKeyboardFocus(),
+// with trueIfChildIsFocused as there), or where it is marked to show that state without it (setShownFocused()). JUCE gives
+// the focus to one component at a time, and only in a window the system has given the keys to: the gallery (src/gallery/)
+// marks one control of each kind, beside the others' states, and nothing in Phazite's window is marked.
+bool isDrawnFocused (const juce::Component&, bool trueIfChildIsFocused = false);
+void setShownFocused (juce::Component&);
+
 // A row of a list as VS Code's lists draw theirs: under the pointer, the hover wash; selected, the selection's wash (or, where
 // the keyboard isn't in the list, the inactive selection's), rounded and inset from the list's sides (ListRow). The colour its
 // text is drawn in: the bright text's on a selection.

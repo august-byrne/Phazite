@@ -55,7 +55,7 @@ arranged, and the look they share.
 | Overlay scroll bars that fade | Built | |
 | Logo and startup sound | Built | |
 | The system's reduced-motion setting | Built | Windows' "Animation effects": Phazite's glides, fades and the lesson's ring show their end at once (JUCE's drag-and-drop picture still glides); not read on Linux yet |
-| Design tokens in a file a designer edits, and a gallery app | Planned | Roadmap phase A4 |
+| Design tokens in files a designer edits, and a gallery app | Built | Colours show in the gallery as a theme file is saved; sizes after a build |
 
 ## Title bar
 
@@ -384,10 +384,13 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   takes the same room on every platform. Tempo, time, levels and meter readouts use its fixed-width digits, so values
   do not jitter as they change. Three weights (regular, medium, semibold); body text is 13 pixels, labels 12. If the
   font files are missing, Phazite uses the system font.
-- **Colour:** every colour is a named token read from the theme, never a literal in a component. There are three
-  themes, dark, light and high-contrast, and **Theme: Follow System** takes the dark or the light one as the operating
-  system is set and changes with it. Tracks take their colours from an eight-colour palette that colour-blind users
-  can tell apart. A track's header and every clip on it are in its colour.
+- **Colour:** every colour is a named token read from the theme, never a literal in a component. The tokens are data,
+  in the Design Tokens Community Group's format (`resources/design/`), made into C++ as Phazite builds; a designer
+  changes them and sees each theme's colours at once in the gallery, `PhaziteGallery`
+  ([../designer-guide.md](../designer-guide.md)). There are three themes, dark, light and high-contrast, and **Theme:
+  Follow System** takes the dark or the light one as the operating system is set and changes with it. Tracks take
+  their colours from an eight-colour palette that colour-blind users can tell apart. A track's header and every clip
+  on it are in its colour.
 - **The dark and light themes' look** is taken from VS Code's 2026 Dark and Light themes and its Modern UI layout: each
   panel a card with rounded corners, the activity bar joined to the left panel, and its title bar, status bar, tabs,
   buttons, fields, lists, menus, command search and tooltips. VS Code's name, logo and icons are not used. What was
@@ -458,8 +461,6 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - Tap tempo and tempo detection from audio: Planned, after version 1.
 - Layouts saved by the user: Planned.
 - Reading the system's reduced-motion setting on Linux: Planned.
-- Design tokens in a file in the Design Tokens Community Group's format, generated into C++, and a gallery app that
-  shows every control in every theme: Planned, roadmap phase A4.
 - A declarative layout tool for dialogs: Declined unless dialogs become a bottleneck.
 - An account's icon at the activity bar's foot, above the gear: Planned, with the first thing an account does (the
   online platform, after version 1); until then the gear is alone there.
@@ -477,7 +478,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - `src/ui/project/ProjectView.h`, `src/ui/versions/VersionsView.h`, `src/ui/browser/Browser.h`: the left panel's views.
 - `src/ui/mixer/Inspector.h`.
 - `src/ui/components/ToolRow.h`, `PowerSwitch.h`, `ScrollBarFade.h`.
-- `src/ui/theme/DesignTokens.h`, `LookAndFeel.h`, `Popups.h`, `Icons.h`; `resources/logo/phazite.svg`;
+- `resources/design/*.tokens.json` (the tokens), `cmake/DesignTokens.cmake` (made into C++), `src/ui/theme/DesignTokens.h`,
+  `ThemeFile.h`, `LookAndFeel.h`, `Popups.h`, `Icons.h`; `src/gallery/` (the gallery); `resources/logo/phazite.svg`;
   `src/model/engine/StartupSound.h`.
 - `src/services/Settings.h`: the keys that keep the theme, the panels' layout and the views' places.
 - `src/ui/shell/SettingsPanel.h`: the Settings, every preference on one page as VS Code's Settings editor lays out its own

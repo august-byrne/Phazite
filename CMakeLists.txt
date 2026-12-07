@@ -945,6 +945,35 @@ set(PHAZITE_UI_MODULES
     juce_core juce_events juce_data_structures juce_audio_basics juce_dsp juce_graphics juce_audio_formats juce_gui_basics
     juce_gui_extra juce_audio_processors juce_audio_devices juce_audio_utils)
 
+# --- The design tokens: resources/design/*.tokens.json (the Design Tokens Community Group's format; docs/designer-guide.md),
+# made into the header src/ui/theme/DesignTokens.h includes, PhaziteDesignTokens.h in the build's folder, by
+# cmake/DesignTokens.cmake: before anything that includes it compiles, and again whenever a token file or the script changes.
+# A token file with a mistake fails the build there, naming the file, the token and the mistake. ---
+set(PHAZITE_DESIGN_TOKENS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources/design")
+set(_phazite_design_tokens_folder "${CMAKE_BINARY_DIR}/design-tokens")
+set(_phazite_design_tokens_header "${_phazite_design_tokens_folder}/PhaziteDesignTokens.h")
+
+add_custom_command(OUTPUT "${_phazite_design_tokens_header}"
+    COMMAND "${CMAKE_COMMAND}" "-DTOKENS_DIR=${PHAZITE_DESIGN_TOKENS_DIR}" "-DOUTPUT=${_phazite_design_tokens_header}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/DesignTokens.cmake"
+    DEPENDS
+        resources/design/base.tokens.json
+        resources/design/dark.tokens.json
+        resources/design/high-contrast.tokens.json
+        resources/design/light.tokens.json
+        cmake/DesignTokens.cmake
+    COMMENT "Making the design tokens' header from resources/design"
+    VERBATIM)
+
+add_custom_target(phazite_design_tokens DEPENDS "${_phazite_design_tokens_header}")
+
+# A target whose files include src/ui/theme/DesignTokens.h: the generated header's folder on its include path, and the header
+# made before any of its files compiles.
+function(phazite_use_design_tokens target)
+    target_include_directories(${target} PRIVATE "${_phazite_design_tokens_folder}")
+    add_dependencies(${target} phazite_design_tokens)
+endfunction()
+
 # --- phazite_ui: the window's components and the look ---
 # A static library like phazite_core, so that the tests can build the real playlist, piano roll and mixer
 # and drive them with the mouse.
@@ -1201,6 +1230,7 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/UpdatePanel.h
     src/ui/shell/Welcome.cpp
     src/ui/shell/Welcome.h
+    src/ui/theme/DesignTokens.cpp
     src/ui/theme/DesignTokens.h
     src/ui/theme/Icons.cpp
     src/ui/theme/Icons.h
@@ -1208,6 +1238,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/LookAndFeel.h
     src/ui/theme/Popups.cpp
     src/ui/theme/Popups.h
+    src/ui/theme/ThemeFile.cpp
+    src/ui/theme/ThemeFile.h
     src/ui/timeline/EditorView.cpp
     src/ui/timeline/EditorView.h
     src/ui/timeline/FrameLog.cpp
@@ -1243,6 +1275,7 @@ target_sources(phazite_ui PRIVATE
     src/ui/versions/VersionsView.h)
 
 phazite_use_core(phazite_ui)
+phazite_use_design_tokens(phazite_ui)
 phazite_precompile_juce(phazite_ui ${PHAZITE_UI_MODULES})
 
 # --- phazite_app: the app's parts (the main window, the open project, the song's commands), in a library the tests
@@ -1272,6 +1305,7 @@ target_sources(phazite_app PRIVATE
     src/app/SessionState.h)
 
 phazite_use_core(phazite_app)
+phazite_use_design_tokens(phazite_app)
 phazite_precompile_juce(phazite_app ${PHAZITE_UI_MODULES})
 target_link_libraries(phazite_app PRIVATE phazite_ui)
 
@@ -1298,8 +1332,40 @@ target_compile_definitions(Phazite PRIVATE
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Phazite,JUCE_VERSION>")
 
 phazite_use_core(Phazite)
+phazite_use_design_tokens(Phazite)
 target_link_libraries(Phazite PRIVATE phazite_app phazite_ui)
 phazite_add_sanitizer_runtime(Phazite)
+
+# --- PhaziteGallery: the design tokens, the base controls and the window's pieces on pages, in each theme and at each
+# scale, for a designer who edits resources/design (docs/designer-guide.md, src/gallery/README.md). It reads the theme files
+# as they are saved from the repository's resources/design, compiled in for this target alone, and Inter from the
+# repository's resources/fonts. A tool of the repository's: never installed, not in the installer. ---
+juce_add_gui_app(PhaziteGallery
+    PRODUCT_NAME "PhaziteGallery"
+    COMPANY_NAME "Phazite"
+    COMPANY_COPYRIGHT "${PHAZITE_COPYRIGHT}"
+    BUNDLE_ID "io.github.august-byrne.phazite.gallery"
+    ICON_BIG resources/logo/phazite.svg
+    NEEDS_CURL FALSE
+    NEEDS_WEB_BROWSER FALSE)
+
+target_sources(PhaziteGallery PRIVATE
+    src/gallery/Gallery.cpp
+    src/gallery/Gallery.h
+    src/gallery/GalleryMain.cpp
+    src/gallery/Pages.cpp
+    src/gallery/Pages.h
+    src/gallery/ThemeWatcher.cpp
+    src/gallery/ThemeWatcher.h)
+
+target_compile_definitions(PhaziteGallery PRIVATE
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:PhaziteGallery,JUCE_VERSION>"
+    PHAZITE_DESIGN_TOKENS_SOURCE="${PHAZITE_DESIGN_TOKENS_DIR}")
+
+phazite_use_core(PhaziteGallery)
+phazite_use_design_tokens(PhaziteGallery)
+target_link_libraries(PhaziteGallery PRIVATE phazite_ui)
+phazite_add_sanitizer_runtime(PhaziteGallery)
 
 # --- PhaziteHost: the helper program that hosts plug-ins for Phazite, each in a process of its own or with others, so
 # that one that crashes or hangs can't take the song with it. It links phazite_core, as phazite_soundkit does, for JUCE
@@ -1487,6 +1553,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/CurveValuesTests.cpp
         tests/DawProjectTests.cpp
         tests/DelayTests.cpp
+        tests/DesignTokenGeneratorTests.cpp
         tests/DesignTokenTests.cpp
         tests/DeviceConformanceTests.cpp
         tests/DeviceEditorTests.cpp
@@ -1533,6 +1600,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/Fuzzer.h
         tests/FreezeTests.cpp
         tests/GlideTests.cpp
+        tests/GoldenDesignTokenTests.cpp
         tests/GoldenEditorTests.cpp
         tests/GoldenFiles.cpp
         tests/GoldenFiles.h
@@ -1721,6 +1789,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestTracks.cpp
         tests/TestTracks.h
         tests/TextFieldReleaseTests.cpp
+        tests/ThemeFileTests.cpp
         tests/TimelineEditorPartsTests.cpp
         tests/TimelineGestureTests.cpp
         tests/TimelineModelTests.cpp
@@ -1779,6 +1848,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/host/ThreadCpu.h)
 
     phazite_use_core(phazite_tests)
+    phazite_use_design_tokens(phazite_tests)
     target_link_libraries(phazite_tests PRIVATE phazite_app phazite_ui)
     phazite_add_sanitizer_runtime(phazite_tests)
     target_include_directories(phazite_tests SYSTEM PRIVATE external/doctest) # its warnings off: it is third-party
@@ -1892,6 +1962,10 @@ if(PHAZITE_BUILD_TESTS)
     # list of notices.
     target_compile_definitions(phazite_tests PRIVATE PHAZITE_NOTICES_DIR="${CMAKE_BINARY_DIR}/notices")
 
+    # The CMake that builds Phazite, which the tests run the design tokens' generator with (cmake/DesignTokens.cmake) on
+    # token files of their own (tests/DesignTokenGeneratorTests.cpp).
+    target_compile_definitions(phazite_tests PRIVATE PHAZITE_CMAKE_COMMAND="${CMAKE_COMMAND}")
+
     # A CTest test for each test file, which runs phazite_tests with that file's tests only, so that CTest can run them
     # side by side (the test presets run 4 at once; -j <n> changes that). Each test program has a temporary folder of its
     # own (tests/TestMain.cpp). OtherTestFiles runs the tests in every other file, so that no test is left out.
@@ -1943,4 +2017,10 @@ if(PHAZITE_BUILD_TESTS)
     # no display (Linux without X11 or Wayland, as on CI) it exits with 77, which ctest reports as skipped.
     add_test(NAME PhaziteStarts COMMAND Phazite --smoke-test)
     set_tests_properties(PhaziteStarts PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
+
+    # The gallery, the same way (src/gallery/GalleryMain.cpp: --smoke-test): every page in every theme painted once off
+    # screen and the repository's theme files read without a mistake, failing on a JUCE assertion in a Debug build; 77 where
+    # there is no display.
+    add_test(NAME PhaziteGalleryStarts COMMAND PhaziteGallery --smoke-test)
+    set_tests_properties(PhaziteGalleryStarts PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 77)
 endif()

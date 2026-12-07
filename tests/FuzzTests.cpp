@@ -46,12 +46,14 @@
 #include "services/Library.h"
 #include "services/Settings.h"
 #include "ui/input/Keymap.h"
+#include "ui/theme/ThemeFile.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -1699,6 +1701,37 @@ TEST_CASE ("Fuzz: a keymap is read or refused")
                    // The keymaps are text: bytes that are no UTF-8 are no keymap, which only what reads text sees.
                    if (juce::CharPointer_UTF8::isValidString (static_cast<const char*> (input.getData()), (int) input.getSize()))
                        juce::ignoreUnused (phazite::ui::Keymap::fromJSON (input.toString()));
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a theme's token file is read into every colour, or refused with its mistake")
+{
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::highContrast })
+        seeds.push_back (
+            readBytes (getRepository().getChildFile ("resources/design").getChildFile (phazite::ui::getThemeFileName (theme))));
+
+    fuzz::run ("theme files", seeds, fuzz::Shape::json, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (input.getData()), (int) input.getSize()))
+                       return {};
+
+                   const auto reading = phazite::ui::readThemeFile (input.toString());
+
+                   if (reading.colours.has_value() == reading.mistake.has_value())
+                       return "a reading has its colours or its mistake, one of them";
+
+                   if (reading.mistake.has_value() && reading.mistake->message.isEmpty())
+                       return "a mistake says what it is";
+
+                   if (reading.colours.has_value()
+                       && (reading.colours->families.size() != std::size (phazite::ui::familyTokens)
+                           || reading.colours->changes.size() != std::size (phazite::ui::changeTokens)))
+                       return "a theme read has every family's and every change's colour";
 
                    return {};
                });

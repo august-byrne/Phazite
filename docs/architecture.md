@@ -18,11 +18,15 @@ flowchart TD
     engine["src/engine<br/>the playback engine"]
     sandbox["src/sandbox<br/>what Phazite shares with its helpers"]
     host["src/host<br/>the helper program, PhaziteHost"]
+    gallery["src/gallery<br/>the design tokens' gallery, PhaziteGallery"]
     devices["src/devices<br/>the devices' DSP"]
 
     app --> ui
     app --> services
     app --> model
+    gallery --> ui
+    gallery --> services
+    gallery --> model
     ui --> services
     ui --> model
     services --> model
@@ -35,8 +39,8 @@ flowchart TD
     host --> devices
 ```
 
-Every layer may include `src/devices/`; the diagram leaves out the arrows from `src/app/`, `src/ui/` and `src/services/`
-to it.
+Every layer may include `src/devices/`; the diagram leaves out the arrows from `src/app/`, `src/gallery/`, `src/ui/` and
+`src/services/` to it.
 
 | Layer | May include | Built into |
 |---|---|---|
@@ -47,6 +51,7 @@ to it.
 | `src/engine/` | `devices/` | `phazite_core` |
 | `src/sandbox/` | `devices/` | `phazite_core` |
 | `src/host/` | `sandbox/`, `devices/` | `phazite_host`, and the `PhaziteHost` program |
+| `src/gallery/` | `ui/` and what it may: `services/`, `model/` (not its `internal/` headers), `devices/` | the `PhaziteGallery` program, which is never installed |
 | `src/devices/` | nothing of the others | `phazite_core` |
 
 `phazite_core` compiles JUCE once for every program: only it links JUCE's module targets.
@@ -69,6 +74,10 @@ to it.
   plug-in's blocks go through, and the control channel's messages.
 - **`src/host/`** is the helper program, `PhaziteHost`, which hosts plug-ins in processes of their own, so that a
   plug-in that crashes can't take Phazite with it. Nothing includes it.
+- **`src/gallery/`** is the gallery, `PhaziteGallery`: a program for a designer that shows the design tokens, the base
+  controls and some of the window's pieces in each theme and at each scale, and reads the theme files as they are saved
+  (`docs/designer-guide.md`). It may include what `src/ui/` may, and `src/ui/` (not the app, nor the model's `internal/`
+  headers), and nothing includes it.
 - **`src/devices/`** is the DSP of Phazite's own instruments and effects, the modulators and the stretcher, written so
   that it could run on another engine.
 
@@ -112,8 +121,9 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   the song is Phazite's own types, so that how the model holds it can change without them.
 - **The UI decides nothing about the project.** It runs a command or calls a model function, and a control changes a
   parameter through a `ParameterHandle`. Then the rules of editing are in one place, and a redesigned UI keeps them.
-- **The model's insides stay in the model.** The UI includes no `internal/` header and passes Phazite's own types
-  (IDs, plain values, handles) across, so that the model can change its insides without breaking the UI.
+- **The model's insides stay in the model.** The UI (and the gallery) includes no `internal/` header and passes
+  Phazite's own types (IDs, plain values, handles) across, so that the model can change its insides without breaking the
+  UI.
 - **Every change to a project is one named undo step with one owner**: a command, or a model function that is a change
   of its own. Then Undo always takes back exactly what the user did, by a name the user recognizes.
 - **Each part of the song is changed by its own code alone** (the tracks' by `Tracks.h`, the clips' by `Clips.h`...),
@@ -126,7 +136,10 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   values, never a library's enum numbers, so that a library's update can't change what a saved project means.
 - **Settings go through `phazite::Settings`**, which lists every key once, with its default.
 - **Colours, sizes, corner radii and fonts come from the design tokens**, so that a theme, or a designer, can change
-  them in one place.
+  them in one place. The tokens are data (`resources/design/*.tokens.json`, in the Design Tokens Community Group's
+  format), which the build makes into C++ (`cmake/DesignTokens.cmake` writes `PhaziteDesignTokens.h` into the build
+  folder, which `src/ui/theme/DesignTokens.h` includes); the app reads no token file as it runs, and only the gallery
+  puts a theme file's colours in place of the built ones (`ui::replaceThemeColours()`).
 - **Values that change many times a second are polled**, never stored in the project or sent as change messages, and a
   display repaints only when what it draws moved, so that a quiet song costs nothing to show.
 - **Whatever listens to a song listens to its values** (`SongValues::Listener`): a function for each area, told once for
@@ -158,12 +171,12 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 
 `tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, window modules
 and classes below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the
-song's history named in the UI, include loops in the model and the services, `internal/` headers included in the UI,
-source files outside an area's folder, includes and CMake source paths that name no file exactly, Tracktion Engine,
-threads ended by force, immer's headers included outside the model, `juce::UndoManager` or `juce::UndoableAction` named
-in `src/` (the song's undo history is Phazite's own, `SongHistory`), and colours, font sizes and corner radii written
-as literals in the UI rather than taken from the design tokens. It compares each count with its budget in
-`tools/architecture-budget.txt`, where every budget is 0; every count must equal its budget. CI and the pre-commit
+song's history named in the UI, include loops in the model and the services, `internal/` headers included in the UI
+and the gallery, source files outside an area's folder, includes and CMake source paths that name no file exactly,
+Tracktion Engine, threads ended by force, immer's headers included outside the model, `juce::UndoManager` or
+`juce::UndoableAction` named in `src/` (the song's undo history is Phazite's own, `SongHistory`), and colours, font
+sizes and corner radii written as literals in the UI (`src/ui/`, `src/app/` and `src/gallery/`) rather than taken from
+the design tokens. It compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0; every count must equal its budget. CI and the pre-commit
 hook run it; run `sh tools/check-architecture.sh` after changing `src/`, `tests/` or `CMakeLists.txt`. A budget goes
 up only when a planned step moves code between layers on purpose, and the commit that raises it says why in an
 `Architecture-Budget-Raise:` line, which CI and the pre-push hook check.

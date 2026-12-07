@@ -426,7 +426,7 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
             g.fillRoundedRectangle (bounds, itemCornerRadius);
         }
 
-        if (hasKeyboardFocus (false))
+        if (isDrawnFocused (*this))
         {
             g.setColour (p.focus);
             g.drawRoundedRectangle (bounds.reduced (0.5f), itemCornerRadius, 1.0f);
@@ -443,7 +443,7 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
             g.fillRoundedRectangle (bounds, cornerRadius);
         }
 
-        if (hasKeyboardFocus (false))
+        if (isDrawnFocused (*this))
         {
             g.setColour (p.focus);
             g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.0f);

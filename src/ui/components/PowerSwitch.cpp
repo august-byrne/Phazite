@@ -24,7 +24,7 @@ void PowerSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDow
         g.fillRoundedRectangle (light.expanded (size * 0.5f), cornerRadius);
     }
 
-    if (hasKeyboardFocus (false))
+    if (isDrawnFocused (*this))
     {
         g.setColour (p.focus);
         g.drawRoundedRectangle (light.expanded (size * 0.5f).reduced (0.5f), cornerRadius, 1.0f);

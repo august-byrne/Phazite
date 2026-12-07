@@ -47,6 +47,8 @@ map of the layers is [architecture.md](architecture.md).
 - [juce-workarounds.md](juce-workarounds.md): every place Phazite's code works around JUCE, by its number, the code
   shaped by JUCE that is a correct pattern, and the open questions.
 - [vscode-look.md](vscode-look.md): where each of the themes' colours and sizes comes from in VS Code.
+- [designer-guide.md](designer-guide.md): for designers: the design tokens in `resources/design/`, how to change them,
+  see them in the gallery (`PhaziteGallery`) and send the change.
 
 ## Plans
 

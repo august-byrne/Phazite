@@ -221,7 +221,7 @@ and nothing is listed in both.
 | Secondary windows that don't block the main one: the plug-in scan, Chord Progressions and the rest (Settings is a card over the window, by the owner's decision) | `src/app/MainWindow.cpp` | M | 5 | ui-shell-browser 2, ui-core-mixer-app 6 |
 | Plug-in instances that opening a version removes kept alive until Back to Now, so that the way back is instant with heavy plug-ins | `src/model/plugins/` | M | — | owner's round 2026-11-19 |
 | The Devices view's Presets menu reads the presets' folders from the disk on the message thread as it opens: built from what the library knows, and made fresh in the background, as the plug-in window's menu is | `src/ui/browser/Browser.cpp` | S | — | the backlog's sweep, 2026-12-03 |
-| The text the user reads in a strings table, with one term and one spelling for each thing; with it the design tokens in a file a designer edits, and a gallery app (architecture phase A4) | `src/ui/theme/DesignTokens.h` | L | 8 | ui-shell-browser 11, docs 5 |
+| The text the user reads in a strings table, with one term and one spelling for each thing (architecture phase A4; the design tokens' files and the gallery are built) | `src/ui/` | L | 8 | ui-shell-browser 11, docs 5 |
 | A session with Narrator, and what it finds fixed | `docs/hand-checks.md` | M | 3 | plan |
 | Clips, notes, automation points and graphs' handles in a form a screen reader finds | `src/ui/playlist/ClipComponent.cpp` | L | 7 | tests-ui 5 |
 

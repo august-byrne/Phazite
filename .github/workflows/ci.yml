@@ -308,8 +308,9 @@ jobs:
   # Clang, the compiler macOS will build with, and its static analysis, in three jobs. One builds the linux-clang preset
   # and runs the tests. Two run clang-tidy with the checks .clang-tidy lists over the files of Phazite's own that the push
   # changed (tools/clang-tidy.sh --since; every finding fails the job), each over every second file (PART), after
-  # building only the header the build generates (the phazite_data target). Over every file it takes more than half an
-  # hour on a runner's four processors, with nothing kept from run to run: the nightly workflow does that.
+  # building only the headers the build generates (the phazite_data and phazite_design_tokens targets). Over every
+  # file it takes more than half an hour on a runner's four processors, with nothing kept from run to run: the nightly
+  # workflow does that.
   clang:
     name: Linux (linux-clang, ${{ matrix.tidy && format('clang-tidy {0}', matrix.tidy) || 'tests' }})
     runs-on: ubuntu-24.04
@@ -369,9 +370,9 @@ jobs:
           echo "::add-matcher::.github/problem-matchers/gcc.json"
           cmake --build --preset linux-clang -- -k 0
 
-      - name: Build the generated header
+      - name: Build the generated headers
         if: matrix.tidy != ''
-        run: cmake --build --preset linux-clang --target phazite_data
+        run: cmake --build --preset linux-clang --target phazite_data phazite_design_tokens
 
       - name: Compiler cache statistics # as the GCC jobs': nothing goes from a cancelled build's cache
         if: ${{ always() && matrix.tidy == '' && env.CCACHE_DIR != '' }}

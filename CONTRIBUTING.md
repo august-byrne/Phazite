@@ -54,8 +54,9 @@ Build Phazite first, as [docs/building.md](docs/building.md) describes: on Windo
 | `src/engine/` | Phazite's own playback engine, which plays what the model compiles from the song, live and in renders |
 | `src/sandbox/` | What Phazite shares with the helper processes that host plug-ins, so that one that crashes can't take Phazite with it: shared memory, the channel a plug-in's blocks go through, the control channel's messages |
 | `src/host/` | The helper program that hosts plug-ins for Phazite (`PhaziteHost`, next to the app) |
+| `src/gallery/` | The gallery (`PhaziteGallery`): the design tokens, the base controls and some of the window's pieces in each theme and at each scale, for designers; never installed |
 | `src/devices/` | The DSP of Phazite's own instruments and effects, using JUCE's core and DSP modules only, so that a device could run on another engine |
-| `resources/` | Keymaps, song outlines, chord progressions, presets, icons and the Inter font |
+| `resources/` | The design tokens, keymaps, song outlines, chord progressions, presets, icons and the Inter font |
 | `tests/` | The unit, golden and real-time tests, and the benchmarks (`phazite_tests`, with doctest) |
 | `docs/` | The design, the plans, the references and the user guide ([docs/README.md](docs/README.md) lists them) |
 | `tools/` | Machine setup, `format.sh`, `check-architecture.sh`, and `soundkit/`, which makes [Phazite Sounds](https://github.com/august-byrne/phazite-sounds) |
@@ -72,7 +73,7 @@ The code is layered so that the UI can change without touching the rules of edit
 - **No window code below the UI**, and **the model's insides stay in the model**: the UI calls model functions that take and return Phazite's own types (IDs and plain values), and includes none of the model's `internal/` headers.
 - **The UI decides nothing about the project:** it runs a command or calls a model function, and every change to a project is one named undo step.
 - **Every user action is a command**, with a stable id such as `edit.undo`, a name and a description; default shortcuts go in the keymaps in `resources/keymaps/`, not in code.
-- **Colors, sizes and fonts come from the design tokens** (`src/ui/theme/DesignTokens.h`), never literals.
+- **Colors, sizes and fonts come from the design tokens**, never literals: the tokens are data in `resources/design/`, which the build makes into C++ for `src/ui/theme/DesignTokens.h`, and [docs/designer-guide.md](docs/designer-guide.md) says how to change them and see them in the gallery (`PhaziteGallery`).
 - **Whatever listens to a song listens to its values** (`SongValues::Listener`), never to one of its elements.
 
 `sh tools/check-architecture.sh` counts what these rules forbid and compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 (`ui-design-literals` among them: the UI writes no colour, font size or corner radius as a literal, but takes each from the design tokens); CI and the pre-commit hook run it. Every count must equal its budget: when your change removes matches, run it with `--update` and commit the new budget with the change; when it adds matches, change the code instead.

@@ -28,11 +28,13 @@
 # The rules (the layers: src/app uses src/ui, src/ui uses src/services and src/model, src/services uses
 # src/model, src/model uses src/engine, Phazite's engine-neutral playback engine, and src/sandbox, what Phazite
 # shares with the helpers that host plug-ins, and both use src/devices, the devices' engine-neutral DSP, which
-# the layers above may use too; src/host, the helper program, uses src/sandbox, and nothing uses it):
+# the layers above may use too; src/host, the helper program, uses src/sandbox, and nothing uses it; src/gallery,
+# the design tokens' gallery, uses what src/ui may, and src/ui, and nothing uses it):
 #   upward-includes           includes from model or services into ui or app, from model into services, from
 #                             ui into app, from engine into model, services, ui, app or sandbox, from sandbox
 #                             into engine, model, services, ui or app, from host into engine, model, services,
-#                             ui or app, from any other layer into host, or from devices into any other
+#                             ui or app, from any other layer into host or gallery, from gallery into app, or
+#                             from devices into any other
 #   model-window-includes     JUCE window modules (juce_gui_basics, juce_gui_extra, juce_opengl, juce_video)
 #                             included in model, services, engine, sandbox or devices
 #   model-window-references   JUCE window classes (juce::Component, juce::KeyPress...) named in model,
@@ -42,8 +44,9 @@
 #                             dropRedoStepsPast) in model or services outside the undo code (src/model/commands/Undo.cpp and the history itself, SongHistory)
 #   model-include-loops       model and services files whose includes lead back to themselves
 #   ui-internal-includes      the model's internal/ headers (each area's own, for the model, the app and the
-#                             tests) included in ui
-#   ui-undo-steps             undo steps begun (UndoStep) or the song's history named (SongHistory), in ui and app
+#                             tests) included in ui or gallery
+#   ui-undo-steps             undo steps begun (UndoStep) or the song's history named (SongHistory), in ui, app and
+#                             gallery
 #   flat-files                C/C++ files directly in src/model, src/ui, src/engine, src/sandbox, src/host or
 #                             src/devices instead of an area's folder
 #   unresolved-includes       #include "..." lines in src/, tests/ and tools/ that name no file with its exact
@@ -61,9 +64,10 @@
 #                             can leave a lock it held held for ever (the system's loader lock, held by a thread
 #                             still starting, hung every thread started after it): stop a thread with
 #                             stopThread (-1), and run jobs with phazite::BackgroundJobs.
-#   ui-design-literals        colours, font sizes and corner radii written as literals in src/ui and src/app outside
-#                             src/ui/theme, where the design tokens are (src/ui/theme/DesignTokens.h): a juce::Colours
-#                             name (but transparentBlack and transparentWhite, which mean no colour), juce::Colour or
+#   ui-design-literals        colours, font sizes and corner radii written as literals in src/ui, src/app and
+#                             src/gallery outside src/ui/theme, where the design tokens are (resources/design,
+#                             made into C++ for src/ui/theme/DesignTokens.h): a juce::Colours name (but
+#                             transparentBlack and transparentWhite, which mean no colour), juce::Colour or
 #                             Colour::from... with a number first; a number as a font's size (FontOptions, Font,
 #                             getNumberFont, withPointHeight, FontOptions().withHeight, Graphics::setFont); a number as
 #                             the corner of fillRoundedRectangle, drawRoundedRectangle or addRoundedRectangle, in a
@@ -79,7 +83,7 @@
 #                             src/model/base/internal/Immer.h, the one file that includes immer's headers itself.
 #   juce-undo                 juce::UndoManager or juce::UndoableAction named anywhere in src/: the song's undo
 #                             history is Phazite's own (SongHistory, src/model/base/internal/SongHistory.h).
-# Comments and the text of string and character literals don't count. A C/C++ file in src/ outside the eight
+# Comments and the text of string and character literals don't count. A C/C++ file in src/ outside the nine
 # layers fails the check whatever the budgets.
 # Exit codes: 0 = every count equals its budget (and every raise checked says why); 1 = a count differs from
 # its budget, or a file is in no layer; 2 = it couldn't run; 3 = the counts match, but a budget went up
@@ -90,9 +94,9 @@
 cd "$(git rev-parse --show-toplevel)" || exit 2
 
 # Settings. Lists of paths are separated by spaces.
-# What begins an undo step or names the song's history (an extended regular expression), counted in src/ui and src/app:
-# the UI holds the history only as an opaque pointer, a command's undoTarget (its own beginStep, a timeline gesture's, asks
-# the model).
+# What begins an undo step or names the song's history (an extended regular expression), counted in src/ui, src/app and
+# src/gallery: the UI holds the history only as an opaque pointer, a command's undoTarget (its own beginStep, a timeline
+# gesture's, asks the model).
 undo_functions='UndoStep|SongHistory'
 # The undo code: the model files that may begin a step or move the song's history.
 undo_implementation='src/model/commands/Undo.cpp src/model/base/SongHistory.cpp src/model/base/internal/SongHistory.h'
@@ -208,7 +212,7 @@ function setup(    i, n, s, parts) {
     split("", baseFrom)
 
     # What each rule counts, and what to do instead.
-    what["upward-includes"] = "includes from model or services into ui or app, from model into services, from ui into app, from engine into model, services, ui, app or sandbox, from sandbox into engine, model, services, ui or app, from host into engine, model, services, ui or app, from any other layer into host, or from devices into any other"
+    what["upward-includes"] = "includes from model or services into ui or app, from model into services, from ui into app, from engine into model, services, ui, app or sandbox, from sandbox into engine, model, services, ui or app, from host into engine, model, services, ui or app, from any other layer into host or gallery, from gallery into app, or from devices into any other"
     instead["upward-includes"] = "dependencies point down (app -> ui -> services -> model -> engine and sandbox -> devices; host -> sandbox): move what both need down a layer, or have the upper layer pass it in."
     what["model-window-includes"] = "JUCE window modules or classes in src/model, src/services, src/engine, src/sandbox or src/devices (a header included on the way can bring them in without an include)"
     instead["model-window-includes"] = "move window and key code to src/ui or src/app; the model uses juce_core, juce_events, juce_data_structures, juce_audio_basics, and juce_graphics for colours, and the engine and devices use juce_core, juce_audio_basics and juce_dsp."
@@ -218,9 +222,9 @@ function setup(    i, n, s, parts) {
     instead["model-undo-steps"] = "a command" q "s undoTarget, or phazite::UndoStep in a model function that is a change of its own."
     what["model-include-loops"] = "model and services files whose includes lead back to themselves"
     instead["model-include-loops"] = "move what both need into a lower header, or split the file."
-    what["ui-internal-includes"] = "the model" q "s internal/ headers included in src/ui"
+    what["ui-internal-includes"] = "the model" q "s internal/ headers included in src/ui and src/gallery"
     instead["ui-internal-includes"] = "include the model header outside internal/ that offers what the UI needs, or add a model function that takes and returns Phazite" q "s own types."
-    what["ui-undo-steps"] = "undo steps begun (UndoStep) or the song" q "s history named (SongHistory) in src/ui and src/app"
+    what["ui-undo-steps"] = "undo steps begun (UndoStep) or the song" q "s history named (SongHistory) in src/ui, src/app and src/gallery"
     instead["ui-undo-steps"] = "a command with an undoTarget, or a model function that starts its own step."
     what["flat-files"] = "C/C++ files directly in src/model, src/ui, src/engine, src/sandbox, src/host or src/devices"
     instead["flat-files"] = "put it in its area" q "s folder."
@@ -232,7 +236,7 @@ function setup(    i, n, s, parts) {
     instead["tracktion"] = "Phazite has no Tracktion Engine; nothing may name or include it. Use Phazite" q "s own engine (src/engine), devices (src/devices) and model, by IDs, beats and plain values."
     what["thread-kills"] = "calls that can end a thread by force in src/, tests/ or tools/: stopThread with a time limit, killThread, and JUCE" q "s ThreadPool (which ends a thread that hasn" q "t stopped within half a second)"
     instead["thread-kills"] = "stop a thread with stopThread (-1), once whatever it waits on is woken or cancelled, and run jobs with phazite::BackgroundJobs (src/model/base/BackgroundJobs.h): on Windows a thread ended by force can leave a lock it held held for ever."
-    what["ui-design-literals"] = "colours, font sizes and corner radii written as literals in src/ui and src/app outside src/ui/theme: juce::Colours names (but transparent ones), juce::Colour from a number, a number as a font" q "s size or a rounded rectangle" q "s corner, and constants named for corners or text sizes set to a number"
+    what["ui-design-literals"] = "colours, font sizes and corner radii written as literals in src/ui, src/app and src/gallery outside src/ui/theme: juce::Colours names (but transparent ones), juce::Colour from a number, a number as a font" q "s size or a rounded rectangle" q "s corner, and constants named for corners or text sizes set to a number"
     instead["ui-design-literals"] = "take it from the design tokens (src/ui/theme/DesignTokens.h, read with ui::getPalette (component)), adding a token where none fits. This budget stays 0: never raise it."
     what["immer-outside-model"] = "includes of the immer library" q "s headers (immer/...) in src/ outside src/model"
     instead["immer-outside-model"] = "keep the song" q "s values inside the model (src/model/base/internal/ValueArea.h): add a model function that takes and returns Phazite" q "s own types (IDs, plain values, handles) for what the layer above needs."
@@ -368,6 +372,7 @@ function layerOf(path) {
     if (index(path, "src/services/") == 1) return "services"
     if (index(path, "src/ui/") == 1) return "ui"
     if (index(path, "src/app/") == 1) return "app"
+    if (index(path, "src/gallery/") == 1) return "gallery"
     if (index(path, "src/engine/") == 1) return "engine"
     if (index(path, "src/devices/") == 1) return "devices"
     if (index(path, "src/sandbox/") == 1) return "sandbox"
@@ -402,7 +407,7 @@ function treeLine(line,    path, lineno, text, s, n) {
         if ((curLayer == "model" || curLayer == "services") && (index(s, "Step") || index(s, "MoveByHand")) && !(path in isUndoCode))
             hitLine("model-undo-steps", path, lineno, text, count(s, reModelUndo))
     }
-    else if (curLayer == "ui" || curLayer == "app") {
+    else if (curLayer == "ui" || curLayer == "app" || curLayer == "gallery") {
         hitLine("ui-undo-steps", path, lineno, text, count(s, reUiUndo))
         if (index(path, "src/ui/theme/") != 1) hitLine("ui-design-literals", path, lineno, text, designLiterals(s))
     }
@@ -474,25 +479,29 @@ function takeInclude(path, lineno, text, s,    delim, rest, k, target, res) {
     if (target ~ reImmerInclude && index(path, "src/") == 1 && curLayer != "model") hitLine("immer-outside-model", path, lineno, text, 1)
     if (curLayer == "model" || curLayer == "services") {
         if (target ~ reWindowModule) hitLine("model-window-includes", path, lineno, text, 1)
-        if (index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/host/") == 1 || (curLayer == "model" && index(res, "src/services/") == 1))
+        if (index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1 || (curLayer == "model" && index(res, "src/services/") == 1))
             hitLine("upward-includes", path, lineno, text, 1)
         if (delim == DQ && (index(res, "src/model/") == 1 || index(res, "src/services/") == 1))
             addEdge(component(path), component(res))
     }
     else if (curLayer == "engine" || curLayer == "sandbox" || curLayer == "devices") {
         if (target ~ reWindowModule) hitLine("model-window-includes", path, lineno, text, 1)
-        if (index(res, "src/model/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/host/") == 1 || (curLayer != "engine" && index(res, "src/engine/") == 1) || (curLayer != "sandbox" && index(res, "src/sandbox/") == 1))
+        if (index(res, "src/model/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1 || (curLayer != "engine" && index(res, "src/engine/") == 1) || (curLayer != "sandbox" && index(res, "src/sandbox/") == 1))
             hitLine("upward-includes", path, lineno, text, 1)
     }
     else if (curLayer == "host") {
-        if (index(res, "src/model/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/engine/") == 1)
+        if (index(res, "src/model/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/engine/") == 1)
             hitLine("upward-includes", path, lineno, text, 1)
     }
     else if (curLayer == "ui") {
         if (res ~ reModelInternal) hitLine("ui-internal-includes", path, lineno, text, 1)
-        if (index(res, "src/app/") == 1 || index(res, "src/host/") == 1) hitLine("upward-includes", path, lineno, text, 1)
+        if (index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1) hitLine("upward-includes", path, lineno, text, 1)
     }
-    else if (curLayer == "app" && index(res, "src/host/") == 1) hitLine("upward-includes", path, lineno, text, 1)
+    else if (curLayer == "app" && (index(res, "src/host/") == 1 || index(res, "src/gallery/") == 1)) hitLine("upward-includes", path, lineno, text, 1)
+    else if (curLayer == "gallery") {
+        if (res ~ reModelInternal) hitLine("ui-internal-includes", path, lineno, text, 1)
+        if (index(res, "src/host/") == 1 || index(res, "src/app/") == 1) hitLine("upward-includes", path, lineno, text, 1)
+    }
     if (delim == DQ && !(res in isFile)) hitLine("unresolved-includes", path, lineno, text, 1)
 }
 
@@ -867,7 +876,7 @@ function underBlock(r, n) {
 
 function noLayerBlock(    i) {
     blank()
-    say("These C/C++ files are in no layer the architecture rules know (src/app, src/ui, src/services, src/model, src/engine, src/sandbox, src/host, src/devices):")
+    say("These C/C++ files are in no layer the architecture rules know (src/app, src/gallery, src/ui, src/services, src/model, src/engine, src/sandbox, src/host, src/devices):")
     for (i = 1; i <= nnolayer; i++) {
         say("    " noLayer[i])
         if (gha) say("::error file=" noLayer[i] ",title=Architecture layers::This file is in no layer the architecture rules know.")
@@ -978,15 +987,18 @@ AWK
 }
 
 # The built-in examples of the self-test: lines as git grep prints them. The self-test treats src/model/Undo.cpp
-# as the undo code. tracktion counts 32 in them: in every layer, in src/Fixture.cpp (in no layer), in tests/ and
-# in tools/, but none in comments, in strings (src/model/Flat.h) or in src/ui/Fixture.txt; ui-internal-includes
-# counts 2, both in src/ui (src/services, src/app and src/devices include the same header). ui-design-literals counts
-# 14: 12 in src/ui/Fixture.cpp (lines 14 to 20: two colours, one, three font sizes, two corners, one, two constants, one
-# corner) and 2 in src/app/Fixture.cpp, but none in src/ui/theme, in a transparent colour, a colour or size worked out
-# from variables or tokens, a line thickness, layout, a string, a comment, a call whose arguments go on to the next line,
-# or a variable that isn't const. immer-outside-model counts 3: in src/ui, src/engine and src/Fixture.cpp (in no layer), but
-# none in src/model, a comment, a string, tests/ or tools/. juce-undo counts 1: in src/model/a/Fixture.h, but none in a
-# comment, a string or tests/. ui-undo-steps counts 2 (src/ui/Fixture.cpp and src/app/Fixture.cpp), and none in
+# as the undo code. tracktion counts 32 in them: in src/model, src/services, src/ui, src/app, src/engine, src/host
+# and src/devices (none in src/sandbox or src/gallery), in src/Fixture.cpp (in no layer), in tests/ and in tools/,
+# but none in comments, in strings (src/model/Flat.h) or in src/ui/Fixture.txt; ui-internal-includes counts 3, two
+# in src/ui and one in src/gallery (src/services, src/app and src/devices include the same header). upward-includes
+# counts 14, three of them into or out of src/gallery (from src/services and src/ui into it, from it into src/app).
+# ui-design-literals counts 15: 12 in src/ui/Fixture.cpp (lines 14 to 20: two colours, one, three font sizes, two
+# corners, one, two constants, one corner), 2 in src/app/Fixture.cpp and 1 in src/gallery/Fixture.cpp, but none in
+# src/ui/theme, in a transparent colour, a colour or size worked out from variables or tokens, a line thickness, layout,
+# a string, a comment, a call whose arguments go on to the next line, or a variable that isn't const.
+# immer-outside-model counts 3: in src/ui, src/engine and src/Fixture.cpp (in no layer), but none in src/model, a
+# comment, a string, tests/ or tools/. juce-undo counts 1: in src/model/a/Fixture.h, but none in a comment, a string or
+# tests/. ui-undo-steps counts 3 (src/ui/Fixture.cpp, src/app/Fixture.cpp and src/gallery/Fixture.cpp), and none in
 # getSongHistory() or the UI's own beginStep; model-undo-steps counts 3, in src/model/a/Fixture.h, but none in the undo
 # code or in a longer name (renameSteps).
 fixture() {
@@ -1018,6 +1030,7 @@ src/services/Fixture.cpp:3:#include <tracktion_graph/tracktion_graph.h>
 src/services/Fixture.cpp:4:te::Engine* engine;
 src/services/Fixture.cpp:5:#include "model/a/internal/Side.h"
 src/services/Fixture.cpp:6:// #include <immer/set.hpp>
+src/services/Fixture.cpp:7:#include "gallery/Fixture.cpp"
 src/ui/Fixture.cpp:1:#include <tracktion_engine/tracktion_engine.h> // te::Edit
 src/ui/Fixture.cpp:2:#include "app/MainWindow.h"
 src/ui/Fixture.cpp:3:#include "model/a/Fixture.h"
@@ -1043,12 +1056,16 @@ src/ui/Fixture.cpp:22:#include <immer/flex_vector.hpp>
 src/ui/Fixture.cpp:23:auto* target = context.getSongHistory(); // a command's undoTarget, not counted
 src/ui/views/Fixture3.cpp:1:#include "../../model/a/internal/Side.h"
 src/ui/views/Fixture3.cpp:2:#include "../../app/MainWindow.h"
+src/ui/views/Fixture3.cpp:3:#include "../../gallery/Fixture.cpp"
 src/app/Fixture.cpp:1:const phazite::UndoStep step (song, "Rename"); te::Edit* e2;
 src/app/Fixture.cpp:2:#include "model/a/internal/Side.h"
 src/app/Fixture.cpp:3:g.setColour (juce::Colours::white.withAlpha (0.5f)); g.fillRoundedRectangle (area, 6.0f);
 src/app/Fixture.cpp:4:auto s = "#include <immer/set.hpp>";
 src/ui/theme/Look.cpp:1:g.setColour (juce::Colours::black); g.fillRoundedRectangle (area, 3.0f); g.setFont (juce::FontOptions (12.0f));
 src/app/MainWindow.h:1:// the main window
+src/gallery/Fixture.cpp:1:#include "app/MainWindow.h"
+src/gallery/Fixture.cpp:2:#include "model/a/internal/Side.h"
+src/gallery/Fixture.cpp:3:g.setColour (juce::Colours::red); const phazite::UndoStep step (song, "Paint"); g.setColour (p.text);
 src/devices/x/Dsp.h:1:#include <juce_dsp/juce_dsp.h>
 src/devices/x/Dsp.h:2:#include <tracktion_engine/tracktion_engine.h>
 src/devices/x/Dsp.h:3:#include "model/a/internal/Side.h"
@@ -1100,7 +1117,7 @@ target_sources(fixture PRIVATE
     src/model/a/Fixture.h src/model/a/internal/Side.h src/model/Flat.h src/model/Undo.cpp
     src/model/b/One.h src/model/b/Two.h src/model/b/Two.cpp
     src/services/Fixture.cpp "src/ui/Fixture.cpp" src/ui/Fixture2.cpp src/ui/views/Fixture3.cpp
-    src/app/Fixture.cpp src/app/MainWindow.h src/Fixture.cpp src/ui/theme/Look.cpp
+    src/app/Fixture.cpp src/app/MainWindow.h src/gallery/Fixture.cpp src/Fixture.cpp src/ui/theme/Look.cpp
     src/devices/x/Dsp.h src/devices/x/Dsp.cpp src/devices/Flat.h
     src/engine/x/Eng.h src/engine/x/Eng.cpp src/engine/Flat.cpp src/sandbox/x/Shm.h src/host/x/Host.cpp
     src/ui/fixture.cpp # src/ui/Commented.cpp
@@ -1111,19 +1128,19 @@ CMAKE
 
 fixture_expectations() {
     cat <<'EXPECT'
-@expect upward-includes 11
+@expect upward-includes 14
 @expect model-window-includes 3
 @expect model-window-references 5
 @expect model-undo-steps 3
 @expect model-include-loops 2
-@expect ui-internal-includes 2
-@expect ui-undo-steps 2
+@expect ui-internal-includes 3
+@expect ui-undo-steps 3
 @expect flat-files 6
 @expect unresolved-includes 5
 @expect cmake-sources 3
 @expect tracktion 32
 @expect thread-kills 5
-@expect ui-design-literals 14
+@expect ui-design-literals 15
 @expect immer-outside-model 3
 @expect juce-undo 1
 @expect no-layer 1

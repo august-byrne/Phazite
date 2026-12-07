@@ -16,6 +16,12 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   version's own message compare the song's state with its version's, the parts no edit touched passed over unread,
   no tree made of either song: the whole song's comparison takes 1.5 ms where it took 65 ms as trees, and 0.2 ms
   against the state its version was saved from.
+- **A4, the rest: the design tokens in files a designer edits, a gallery and a guide** (2026-12-07): every colour, size,
+  spacing, corner, text size, line weight and time of the window is in `resources/design/*.tokens.json` (the Design
+  Tokens Community Group's format, 2025.10), which the build makes into C++ and refuses with the file, the token and the
+  reason when something is wrong; the window looks the same. `PhaziteGallery` shows every token, the base controls in
+  their states and pieces of the window, in each theme and scale, with a theme file's saved colours at once; the
+  [designer's guide](designer-guide.md) says how to change them.
 
 ## The lower panel's tabs (2026-12-04)
 

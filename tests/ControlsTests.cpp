@@ -15,6 +15,7 @@
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/PeakBar.h"
+#include "ui/components/PowerSwitch.h"
 #include "ui/components/ScrollBarFade.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/components/ValueText.h"
@@ -1308,4 +1309,47 @@ TEST_CASE ("A knob shows a device's own modulation as a second, dashed ring besi
     mouse.dragTo ({ knob.getWidth() / 2, -40 });
     mouse.release();
     CHECK (knob.getValue() > 0.5);
+}
+
+TEST_CASE ("A control marked to show the keyboard focus draws its outline in the focus colour without it, as the gallery shows it")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    const auto countFocusPixels = [] (juce::Component& control)
+    {
+        const auto image = control.createComponentSnapshot (control.getLocalBounds());
+        const auto focus = phazite::ui::getPalette (control).focus;
+        auto count = 0;
+
+        for (int y = 0; y < image.getHeight(); ++y)
+            for (int x = 0; x < image.getWidth(); ++x)
+                count += image.getPixelAt (x, y) == focus ? 1 : 0;
+
+        return count;
+    };
+
+    juce::TextButton button ("Bounce");
+    juce::ComboBox list ("Shape");
+    phazite::ui::Knob knob ("Cutoff", 0.5);
+    phazite::ui::NumberField field ("Tempo", 20.0, 300.0, 1.0, 120.0);
+    phazite::ui::PowerSwitch powerSwitch ("LFO on");
+    phazite::ui::SearchField search;
+    const std::pair<juce::Component*, juce::Rectangle<int>> controls[] = { { &button, { 96, 24 } },      { &list, { 96, 24 } },
+                                                                           { &knob, { 40, 40 } },        { &field, { 96, 24 } },
+                                                                           { &powerSwitch, { 24, 24 } }, { &search, { 120, 24 } } };
+
+    for (const auto& [control, size] : controls)
+    {
+        CAPTURE (control->getName());
+        phazite::test::TestWindow window (*control, size.getWidth(), size.getHeight());
+        CHECK_FALSE (phazite::ui::isDrawnFocused (*control));
+        CHECK (countFocusPixels (*control) == 0);
+
+        phazite::ui::setShownFocused (*control);
+        CHECK (phazite::ui::isDrawnFocused (*control));
+        CHECK_FALSE (control->hasKeyboardFocus (true)); // shown, not given
+        CHECK (countFocusPixels (*control) > 0);
+    }
 }

@@ -219,7 +219,7 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
                                    centre.getPointOnCircumference (arcRadius * 0.85f, angle)),
                 lineWidth);
 
-    if (slider.hasKeyboardFocus (false))
+    if (isDrawnFocused (slider))
     {
         g.setColour (p.focus);
         g.drawEllipse (bounds.withSizeKeepingCentre (radius * 2.0f, radius * 2.0f).reduced (0.75f), 1.5f);
@@ -234,7 +234,7 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
     if (slider.isBar())
     {
         const auto box = juce::Rectangle<int> (x, y, width, height).toFloat();
-        const bool focused = slider.hasKeyboardFocus (true);
+        const bool focused = isDrawnFocused (slider, true);
         g.setColour (slider.findColour (juce::Slider::textBoxBackgroundColourId));
         g.fillRoundedRectangle (box, cornerRadius);
         g.setColour (focused                                              ? palette.focus
@@ -269,7 +269,7 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
                                       .withCentre ({ bounds.getCentreX(), sliderPos })
                                 : juce::Rectangle<float> (thumbLength, juce::jmin (bounds.getHeight(), thumbWidth))
                                       .withCentre ({ sliderPos, bounds.getCentreY() });
-    const bool focused = slider.hasKeyboardFocus (false);
+    const bool focused = isDrawnFocused (slider);
 
     g.setColour (p.surfaceRaised);
     g.fillRoundedRectangle (thumb, 2.0f);
@@ -313,7 +313,7 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
 {
     const auto& p = palette;
     const auto bounds = button.getLocalBounds().toFloat();
-    const bool focused = button.hasKeyboardFocus (false);
+    const bool focused = isDrawnFocused (button);
     const bool clear = backgroundColour.isTransparent(); // a button that isn't the main one, nor on, as VS Code's secondary ones
     const auto enabledAlpha = button.isEnabled() ? 1.0f : 0.5f;
 
@@ -391,10 +391,10 @@ void LookAndFeel::drawTickBox (juce::Graphics& g, juce::Component& component, fl
 
     g.setColour (component.isColourSpecified (tickBoxFillColourId) ? component.findColour (tickBoxFillColourId) : p.surfaceRaised);
     g.fillRoundedRectangle (box, ButtonTint::tickBoxCorner);
-    g.setColour ((component.hasKeyboardFocus (false) ? p.focus
-                  : edgeSet                          ? component.findColour (tickBoxEdgeColourId)
-                  : isHighlighted && isEnabled       ? p.text
-                                                     : p.textMuted)
+    g.setColour ((isDrawnFocused (component)   ? p.focus
+                  : edgeSet                    ? component.findColour (tickBoxEdgeColourId)
+                  : isHighlighted && isEnabled ? p.text
+                                               : p.textMuted)
                      .withMultipliedAlpha (alpha));
     g.drawRoundedRectangle (box.reduced (0.5f), ButtonTint::tickBoxCorner, 1.0f);
 
@@ -442,7 +442,7 @@ void LookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int he
 
 void LookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
 {
-    const bool focused = editor.hasKeyboardFocus (true) && ! editor.isReadOnly();
+    const bool focused = isDrawnFocused (editor, true) && ! editor.isReadOnly();
     const auto colour = editor.findColour (focused ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId);
 
     if (colour.isTransparent())
@@ -459,7 +459,7 @@ void LookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, 
 
     g.setColour (box.findColour (juce::ComboBox::backgroundColourId));
     g.fillRoundedRectangle (bounds, cornerRadius);
-    g.setColour (box.findColour (box.hasKeyboardFocus (true) ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId)
+    g.setColour (box.findColour (isDrawnFocused (box, true) ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId)
                      .withMultipliedAlpha (alpha));
     g.drawRoundedRectangle (bounds.reduced (0.5f), cornerRadius, 1.0f);
 
@@ -771,7 +771,7 @@ void paintTab (juce::Graphics& g, juce::Button& tab, juce::Rectangle<float> area
         g.fillRoundedRectangle (pill, cornerRadius);
     }
 
-    if (tab.hasKeyboardFocus (false))
+    if (isDrawnFocused (tab))
     {
         g.setColour (p.focus);
         g.drawRoundedRectangle (pill.reduced (0.5f), cornerRadius, 1.0f);
@@ -812,7 +812,7 @@ void LookAndFeel::drawViewTab (juce::TabBarButton& button, juce::Graphics& g, bo
         g.fillRect (area);
     }
 
-    if (button.hasKeyboardFocus (false))
+    if (isDrawnFocused (button))
     {
         g.setColour (p.focus);
         g.drawRoundedRectangle (area.reduced (0.5f), cornerRadius, 1.0f);
@@ -846,6 +846,26 @@ bool isTabInUse (const juce::TabBarButton& button)
 {
     static const juce::Identifier property ("phaziteTabInUse");
     return (bool) button.getProperties()[property];
+}
+
+namespace
+{
+    const juce::Identifier& getShownFocusedProperty()
+    {
+        static const juce::Identifier property ("phaziteShownFocused");
+        return property;
+    }
+} // namespace
+
+bool isDrawnFocused (const juce::Component& component, bool trueIfChildIsFocused)
+{
+    return component.hasKeyboardFocus (trueIfChildIsFocused) || (bool) component.getProperties()[getShownFocusedProperty()];
+}
+
+void setShownFocused (juce::Component& component)
+{
+    component.getProperties().set (getShownFocusedProperty(), true);
+    component.repaint();
 }
 
 juce::Font LookAndFeel::getTabButtonFont (juce::TabBarButton&, float)

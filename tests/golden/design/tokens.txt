@@ -1,0 +1,650 @@
+# Every design token's value (tests/GoldenDesignTokenTests.cpp), sorted: each token with its C++ type and value, then
+# each theme's palette, device families' and changes' colours (as juce::Colour takes them, AARRGGBB). A change here is a
+# change to how Phazite looks: regenerate with PHAZITE_UPDATE_GOLDEN=1 and read the difference.
+ArmTint::dot float 0.55
+ArmTint::outline float 1.5
+AudioClipTint::bendPerHalfHeight float 1
+AudioClipTint::bendRadius float 5
+AudioClipTint::bracketLength float 10
+AudioClipTint::clipWash float 0.16
+AudioClipTint::edgeWidth float 2
+AudioClipTint::grabDistance int 8
+AudioClipTint::gripHeight int 36
+AudioClipTint::gripWidth int 8
+AudioClipTint::handleRadius float 6
+AudioClipTint::handleRing float 1.5
+AudioClipTint::hitAlpha float 0.6
+AudioClipTint::hitTick float 5
+AudioClipTint::hoveredBendRadius float 6.5
+AudioClipTint::hoveredEdgeWidth float 3
+AudioClipTint::hoveredHandleRadius float 7.5
+AudioClipTint::minimumBendWidth float 24
+AudioClipTint::trimmedAudio float 0.35
+AudioClipTint::warpFlag float 8
+AudioClipTint::warpLine float 0.7
+AudioClipTint::warpStrip int 16
+ButtonTint::focusGap float 2
+ButtonTint::tickBoxCorner float 3
+ButtonTint::tickBoxSize float 18
+ChordTint::block float 0.16
+ChordTint::edge float 0.7
+ChordTint::grabDistance int 6
+ChordTint::hoveredBlock float 0.28
+ChordTint::keyChange float 0.9
+ChordTint::laneHeight int 18
+ChordTint::pianoRollRows float 0.1
+ClipLabelTint::corner float 3
+ClipLabelTint::height int 16
+ClipLabelTint::iconGap int 2
+ClipLabelTint::iconSize int 12
+ClipLabelTint::inset int 4
+ClipLabelTint::margin int 2
+ClipLabelTint::minimumClipHeight int 24
+ClipTint::body float 0.5
+ClipTint::corner float 3
+ClipTint::muted float 0.4
+ControlLaneTint::clipEdge float 0.6
+ControlLaneTint::clipWash float 0.06
+ControlLaneTint::dot float 5
+ControlLaneTint::dotSpacing int 8
+ControlLaneTint::eraseWash float 0.25
+ControlLaneTint::fill float 0.3
+ControlLaneTint::line float 1.5
+ControlLaneTint::mark float 6
+ControlLaneTint::programLine float 2
+FadeTint::colour uint32 ff000000
+FadeTint::curve float 0.6
+FadeTint::curveWidth float 1.5
+FadeTint::shade float 0.3
+FaderScaleTint::gap int 2
+FaderScaleTint::marks[0] float 6
+FaderScaleTint::marks[1] float 0
+FaderScaleTint::marks[2] float -6
+FaderScaleTint::marks[3] float -12
+FaderScaleTint::marks[4] float -18
+FaderScaleTint::marks[5] float -24
+FaderScaleTint::marks[6] float -36
+FaderScaleTint::textSize float 10
+FaderScaleTint::tick int 3
+FaderScaleTint::unityTick int 6
+FaderScaleTint::width int 24
+FilterChipTint::corner float 11
+FilterChipTint::gap int 3
+FilterChipTint::height int 22
+FilterChipTint::iconSize int 10
+FilterChipTint::setFill float 0.22
+FilterChipTint::textInset int 6
+FolderTint::clip float 0.8
+FolderTint::inset int 3
+FolderTint::mutedClip float 0.3
+FolderTint::tallestLane float 5
+FrozenTint::frost float 0.28
+FrozenTint::frozenDevice float 0.45
+FrozenTint::stripeSpacing float 8
+FrozenTint::stripeWidth float 1.5
+FrozenTint::stripes float 0.35
+GraphTint::curveWash float 0.15
+GraphTint::curveWidth float 2
+GraphTint::dotRadius float 8
+GraphTint::grabDistance float 12
+GraphTint::grid float 0.1
+GraphTint::handleOutline float 1.5
+GraphTint::handleRadius float 4.5
+GraphTint::heardWash float 0.55
+GraphTint::height int 280
+GraphTint::levelDotRadius float 5
+GraphTint::litGap float 1
+GraphTint::litWidth float 2
+GraphTint::markCorner float 2
+GraphTint::marker float 0.5
+GraphTint::meterWidth int 12
+GraphTint::minimumHeight int 120
+GraphTint::minimumWidth int 200
+GraphTint::padLit float 0.85
+GraphTint::partCurve float 0.25
+GraphTint::partOff float 0.5
+GraphTint::rangeCorner float 3
+GraphTint::spectrumFill float 0.14
+GraphTint::spectrumLine float 0.35
+GraphTint::stereoMinimumWidth int 160
+GraphTint::zeroLine float 0.25
+History::actionWidth int 22
+History::branchBadgeAlpha float 0.25
+History::buttonWidth int 72
+History::changeRowHeight int 22
+History::dotSize float 8
+History::laneWidth int 12
+History::letterSize float 11
+History::letterWidth int 16
+History::lineWidth float 2
+History::messageLines int 6
+History::noteHeight int 52
+History::playSize float 8
+History::playWidth int 20
+History::rowIcon int 20
+History::rowIconSize float 14
+History::rowText int 42
+History::saveMenuWidth int 28
+History::strikethroughThickness float 1
+History::versionRowHeight int 30
+KeyCap::corner float 3
+KeyCap::fill float 0.17
+KeyCap::gap float 3
+KeyCap::height float 18
+KeyCap::padding float 5
+KeyCap::textSize float 11
+LaneTint::background float 0.6
+LaneTint::grabDistance float 8
+LaneTint::handleRadius float 4
+LaneTint::header float 0.15
+LaneTint::idleLine float 0.5
+LaneTint::pointRadius float 4
+LaneTint::selectedPointRadius float 5.5
+LaneTint::selectedRing float 2
+LaneTint::wash float 0.12
+LessonTint::checksPerSecond int 4
+LessonTint::dot float 6
+LessonTint::pulseFramesPerSecond int 30
+LessonTint::pulseSeconds double 1.8
+LessonTint::pulseSpread float 10
+LessonTint::pulses int 3
+LessonTint::ringGap float 3
+LessonTint::ringWidth float 2.5
+ListRow::height int 22
+ListRow::inactiveGuide float 0.4
+ListRow::inset float 4
+LoopTint::bar float 0.9
+LoopTint::edgeGrab int 6
+LoopTint::laneHeight int 10
+LoopTint::wash float 0.14
+ModalTint::backdrop uint32 80000000
+ModalTint::buttonGap int 4
+ModalTint::buttonSize int 22
+ModalTint::headerHeight int 32
+ModalTint::headerLeft int 10
+ModalTint::headerRight int 8
+ModalTint::iconGap int 6
+ModalTint::iconSize float 16
+ModalTint::maximizedMargin int 16
+ModalTint::maximumHeight int 900
+ModalTint::maximumWidth int 1400
+ModalTint::shadow uint32 26000000
+ModalTint::shadowRadius int 20
+ModalTint::share float 0.8
+ModulationRing::dash float 2.5
+ModulationRing::dashGap float 2
+ModulationRing::dotSize float 3.5
+ModulationRing::dropWash float 0.2
+ModulationRing::dropWidth float 2.5
+ModulationRing::grabWidth float 3
+ModulationRing::offAlpha float 0.35
+ModulationRing::offset float 1
+ModulationRing::ownInset float 2
+ModulationRing::targetAlpha float 0.5
+ModulationRing::width float 1.5
+ModulatorDragTint::chipAlpha float 0.92
+ModulatorDragTint::chipHeight int 20
+ModulatorDragTint::chipOffsetX int 14
+ModulatorDragTint::chipOffsetY int 12
+ModulatorDragTint::gripWash float 0.25
+ModulatorDragTint::sourceOutline float 1.5
+NoteMarkTint::inset float 3
+NoteMarkTint::size float 8
+NoteMarkTint::stroke float 1.5
+NoteTint::corner float 2
+NoticeTint::buttonWidth int 80
+NoticeTint::gap int 8
+NoticeTint::iconSize float 16
+NoticeTint::mostShown int 3
+NoticeTint::shownSeconds double 15
+NoticeTint::width int 380
+OverviewTint::clip float 0.85
+OverviewTint::muted float 0.3
+OverviewTint::thumb float 0.2
+OverviewTint::thumbEdge float 0.55
+OverviewTint::thumbLit float 0.3
+PeakBarTint::brighter float 0.35
+PeakBarTint::clipHeight int 3
+PeakBarTint::clipSeconds float 2
+PeakBarTint::trough float 0.3
+PeakBarTint::width int 4
+PlayheadTint::body float 6
+PlayheadTint::corner float 2
+PlayheadTint::lineWidth float 2
+PlayheadTint::markerHeight int 12
+PlayheadTint::markerWidth int 12
+Popup::frostBlur float 12
+Popup::frostResolution float 0.25
+Popup::frostTint float 0.8
+Popup::itemHeight int 24
+Popup::itemInset int 4
+Popup::itemTextInset int 12
+Popup::menuMinimumWidth int 160
+Popup::pickerIconSize float 16
+Popup::pickerRowHeight int 30
+Popup::pickerRows int 10
+Popup::pickerWidth int 520
+Popup::selectionWash float 0.15
+Popup::separatorHeight int 9
+Popup::shadowAlpha float 0.36
+Popup::shadowColour uint32 ff000000
+Popup::shadowRadius int 12
+Popup::shortcutAlpha float 0.7
+Popup::tooltipMaximumWidth int 400
+Popup::tooltipOffset int 12
+Popup::tooltipPaddingX int 8
+Popup::tooltipPaddingY int 4
+RecordingTint::edge float 2
+RecordingTint::reach int 32
+RenderingTint::barHeight float 3
+RenderingTint::barTrack float 0.25
+RenderingTint::waveform float 0.3
+RowMenuButtonTint::arrowGap int 4
+RowMenuButtonTint::arrowSize float 12
+RulerTint::bar float 0.3
+RulerTint::barTick int 5
+RulerTint::beat float 0.2
+RulerTint::beatTick int 3
+RulerTint::numberGap int 4
+RulerTint::numberSpacing double 36
+RulerTint::numberTick float 0.4
+RulerTint::tickSpacing double 10
+ScrollTint::dragAlpha float 1.17
+ScrollTint::fadeChecksPerSecond int 4
+ScrollTint::fadeFramesPerSecond int 60
+ScrollTint::fadeHoldMs double 1500
+ScrollTint::fadeInMs double 100
+ScrollTint::fadeOutMs double 300
+ScrollTint::hoverAlpha float 1.08
+ScrollTint::overlayThumb float 0.85
+ScrollTint::overlayTrack float 0.08
+ScrollTint::overlayWidth int 10
+ScrollTint::width int 8
+SectionTint::corner float 3
+SectionTint::edge float 0.6
+SectionTint::selectedWash float 0.1
+SectionTint::wash float 0.04
+SettingsTint::bodyTop int 14
+SettingsTint::choiceWidth int 320
+SettingsTint::controlHeight int 26
+SettingsTint::countGap int 6
+SettingsTint::countRaise int 3
+SettingsTint::countTextSize float 11
+SettingsTint::descriptionAlpha float 0.9
+SettingsTint::disabledAlpha float 0.5
+SettingsTint::focusWash float 0.6
+SettingsTint::gearSize int 22
+SettingsTint::gearTop int 8
+SettingsTint::groupAlpha float 0.9
+SettingsTint::groupTitleLeft int 15
+SettingsTint::groupTitleLine int 22
+SettingsTint::groupTitlePadding int 10
+SettingsTint::groupTitleSize float 26
+SettingsTint::headerTop int 14
+SettingsTint::hoverWash float 0.3
+SettingsTint::lineGap int 10
+SettingsTint::lineHeight int 18
+SettingsTint::listMinimumWidth int 500
+SettingsTint::modifiedBottom int 18
+SettingsTint::modifiedLeft int 5
+SettingsTint::modifiedTop int 15
+SettingsTint::modifiedWidth int 2
+SettingsTint::narrowRowInset int 33
+SettingsTint::noResultsTop int 20
+SettingsTint::numberWidth int 200
+SettingsTint::padBottom int 18
+SettingsTint::padSide int 14
+SettingsTint::padTop int 12
+SettingsTint::rowInset int 24
+SettingsTint::searchButtonInset int 2
+SettingsTint::searchButtonSize int 22
+SettingsTint::searchHeight int 26
+SettingsTint::sideInset int 24
+SettingsTint::switchModifiedBottom int 23
+SettingsTint::switchPadBottom int 26
+SettingsTint::tickGap int 9
+SettingsTint::titleGap int 2
+SettingsTint::tocCountAlpha float 0.8
+SettingsTint::tocHoverAlpha float 0.7
+SettingsTint::tocMinimumWidth int 100
+SettingsTint::tocOtherAlpha float 0.9
+SettingsTint::tocRowHeight int 22
+SettingsTint::tocSeparator int 8
+SettingsTint::tocWidth int 200
+SettingsTint::valueGap int 9
+Shell::activityBadgeHeight float 16
+Shell::activityBadgeMost int 99
+Shell::activityBarWidth int 44
+Shell::activityBoxSize float 32
+Shell::activityIconSize int 24
+Shell::activityItemGap int 8
+Shell::activityItemHeight int 36
+Shell::busyCpuPercent int 80
+Shell::cardGap int 4
+Shell::closeButtonColour uint32 e6e81123
+Shell::closeButtonText uint32 ffffffff
+Shell::dividerGrab int 2
+Shell::dividerLit float 0.5
+Shell::dividerSize int 4
+Shell::dividerSnap double 0.5
+Shell::edgeInset int 8
+Shell::editorShare double 0.45
+Shell::inactiveAlpha float 0.6
+Shell::inspectorWidth int 260
+Shell::leftPanelWidth int 240
+Shell::logoSize int 16
+Shell::logoSlotWidth int 35
+Shell::maximumEditorShare double 0.85
+Shell::maximumInspectorWidth int 420
+Shell::maximumLeftPanelWidth int 480
+Shell::minimumAreaWidth int 240
+Shell::minimumCentreHeight int 120
+Shell::minimumCentreWidth int 300
+Shell::minimumEditorShare double 0.1
+Shell::minimumInspectorWidth int 180
+Shell::minimumLeftPanelWidth int 160
+Shell::mixEditorShare double 0.4
+Shell::panelButtonSize int 26
+Shell::panelCornerButtons int 3
+Shell::panelSwitchBottomShare float 0.4
+Shell::panelSwitchCorner float 2
+Shell::panelSwitchHeight float 12
+Shell::panelSwitchSideShare float 0.35
+Shell::panelSwitchWidth float 16
+Shell::projectNameWidth int 200
+Shell::resizeBand int 5
+Shell::searchHeight int 22
+Shell::searchIconSize int 14
+Shell::searchMaximumWidth int 520
+Shell::searchMinimumWidth int 240
+Shell::statusBarHeight int 28
+Shell::statusHintsMinimumWidth int 240
+Shell::statusIconSize int 14
+Shell::statusItemHeight int 22
+Shell::statusProgressHeight int 6
+Shell::statusProgressWidth int 80
+Shell::tempoStretchSeconds int 4
+Shell::tempoStretchWidth int 320
+Shell::titleBarHeight int 35
+Shell::transportArrowWidth int 18
+Shell::transportBarHeight int 36
+Shell::transportButtonWidth int 36
+Shell::transportCompareWidth int 44
+Shell::transportGap int 4
+Shell::transportGroupGap int 12
+Shell::transportKeyboardWidth int 76
+Shell::transportMeterHeight int 12
+Shell::transportMeterWidth int 64
+Shell::transportPositionWidth int 84
+Shell::transportTempoWidth int 96
+Shell::transportTimeSignatureWidth int 52
+Shell::transportTimeWidth int 72
+Shell::transportVolumeWidth int 120
+Shell::windowButtonWidth int 46
+Shell::windowGlyphSize float 10
+Shell::windowIconSize int 128
+ShortcutsTint::captureInset int 16
+ShortcutsTint::captureWidth int 440
+ShortcutsTint::commandShare float 0.55
+ShortcutsTint::helpLines int 3
+ShortcutsTint::keymapBoxWidth int 220
+ShortcutsTint::keymapLabelWidth int 80
+ShortcutsTint::pencil int 16
+ShortcutsTint::recordWidth int 32
+ShortcutsTint::scrim float 0.7
+ShortcutsTint::sourceWidth int 96
+SideBar::actionGap int 4
+SideBar::actionSize int 22
+SideBar::badgeHeight float 16
+SideBar::buttonRowHeight int 36
+SideBar::chevronSize int 16
+SideBar::controlHeight int 26
+SideBar::detailGap int 10
+SideBar::fieldLeft int 12
+SideBar::fieldRight int 8
+SideBar::gap int 6
+SideBar::indent int 8
+SideBar::inputRowHeight int 34
+SideBar::paneChevron int 10
+SideBar::paneHeaderHeight int 28
+SideBar::paneLineInset int 8
+SideBar::paneText int 28
+SideBar::rowActionWidth int 22
+SideBar::rowChevron int 12
+SideBar::titleHeight int 32
+SideBar::titleInset int 12
+SideBar::titlePadding int 4
+Space::l int 16
+Space::m int 12
+Space::s int 8
+Space::xl int 24
+Space::xs int 4
+SwapTint::buttonHeight int 22
+SwapTint::buttonWidth int 72
+SwapTint::fill float 0.16
+SwapTint::height int 56
+SwapTint::inset int 8
+SwitchTint::edge float 1
+SwitchTint::light float 0.5
+SwitchTint::partOff float 0.45
+SwitchTint::ring float 1.5
+SwitchTint::ringGap float 2
+SwitchTint::silenced float 0.3
+SwitchTint::size int 20
+SwitchTint::trackHitSize int 24
+TabTint::activeLine float 1
+TabTint::inUseInset float 8
+TabTint::inUseLine float 2
+TabTint::pageMoreIcon float 14
+TabTint::pagePillHeight float 20
+TabTint::pageTextInset int 8
+TabTint::pillHeight float 24
+TabTint::pillInset float 2
+TabTint::textInset int 10
+TempoTint::laneHeight int 48
+TempoTint::minimumRoom double 5
+TempoTint::room double 0.15
+TempoTint::wash float 0.12
+TextSize::badge float 10
+TextSize::body float 13
+TextSize::heading float 20
+TextSize::small float 12
+TextSize::title float 16
+ToolRowTint::button int 24
+ToolRowTint::divider int 1
+ToolRowTint::dividerInset int 8
+ToolRowTint::fromTabs int 12
+ToolRowTint::gap int 2
+ToolRowTint::groupGap int 10
+TrackDropTint::dot float 7
+TrackDropTint::line float 2
+TrackDropTint::moving float 0.45
+TrackDropTint::outline float 2
+TrackDropTint::wash float 0.12
+TrackStrip::hitWidth int 16
+TrackStrip::hoverWash float 0.35
+TrackStrip::indent int 12
+TrackStrip::width int 8
+TrackTint::header float 0.3
+TrackTint::selectedHeader float 0.5
+TrackTint::selectedRow float 0.06
+TrackTint::selectedStrip float 0.15
+TrackTint::shownHeader float 0.4
+TrackTint::shownStrip float 0.07
+VelocityTint::ball float 6
+VelocityTint::stem float 2
+ViewDropTint::line float 2
+ViewDropTint::wash float 0.12
+WavetableTint::dropWash float 0.2
+WavetableTint::frames float 0.22
+WavetableTint::framesDrawn int 24
+WavetableTint::height int 120
+WavetableTint::lineWidth float 1
+WavetableTint::minimumHeight int 44
+WavetableTint::playedWidth float 2
+WavetableTint::rise float 0.35
+WavetableTint::shift float 0.2
+attentionTint float 0.2
+cardCornerRadius float 8
+compactKnobSize int 40
+controlHeight int 28
+cornerRadius float 4
+emptyHintWidth int 400
+fineDragFactor float 0.2
+iconLineWeight float 1.4545455
+itemCornerRadius float 6
+knobSize int 64
+linkedPlayheadAlpha float 0.5
+madeIconColour uint32 ff000000
+maskColour uint32 ffffffff
+partColours[0] uint32 ffe5534b
+partColours[1] uint32 fff0883e
+partColours[2] uint32 ffd4a72c
+partColours[3] uint32 ff57ab5a
+partColours[4] uint32 ff39c5cf
+partColours[5] uint32 ff539bf5
+partColours[6] uint32 ff986ee2
+partColours[7] uint32 ffe275ad
+selectionWash float 0.3
+theme dark change.added ff73c991
+theme dark change.changed ffe5ba7d
+theme dark change.removed fff48771
+theme dark family.drive ffff5f73
+theme dark family.dynamics ffff9a5c
+theme dark family.instrument none
+theme dark family.motion ff5fd38d
+theme dark family.space ff6fa8ff
+theme dark family.stereo ff26d4a8
+theme dark family.tone ff3ecbe0
+theme dark family.voice ffff7fd0
+theme dark palette.accent ff297aa0
+theme dark palette.background ff121314
+theme dark palette.boost ff6fdc8c
+theme dark palette.border ff2a2b2c
+theme dark palette.checkbox ff242526
+theme dark palette.checkboxBorder ff707070
+theme dark palette.checkboxTick ff8c8c8c
+theme dark palette.controlBorder ff333536
+theme dark palette.danger fff48771
+theme dark palette.focus ff3994bc
+theme dark palette.frozen ffa8dcff
+theme dark palette.heading ffffffff
+theme dark palette.hover 14ffffff
+theme dark palette.indentGuide ff585858
+theme dark palette.loop ff3fbf8f
+theme dark palette.modified 66bb8009
+theme dark palette.modulation ffb48cff
+theme dark palette.panelBorder ff2a2b2c
+theme dark palette.playing ff4fd47c
+theme dark palette.scrollThumb 85a8a9aa
+theme dark palette.selected 22ffffff
+theme dark palette.selectedInactive ff2c2d2e
+theme dark palette.settingsDropdown ff313131
+theme dark palette.settingsDropdownBorder ff3c3c3c
+theme dark palette.settingsField ff191a1b
+theme dark palette.settingsFieldBorder ff333536
+theme dark palette.soloed fff7c948
+theme dark palette.surface ff191a1b
+theme dark palette.surfaceRaised ff202122
+theme dark palette.text ffbfbfbf
+theme dark palette.textBright ffededed
+theme dark palette.textMuted ff8c8c8c
+theme dark palette.textOnAccent ffffffff
+theme dark palette.toolbarActive 33ffffff
+theme dark palette.toolbarHover 505a5d5e
+theme dark palette.warning ffe5ba7d
+theme highContrast change.added ffa1e3ad
+theme highContrast change.changed ffe2c08d
+theme highContrast change.removed ffff6b6b
+theme highContrast family.drive ffff6b80
+theme highContrast family.dynamics ffffa05a
+theme highContrast family.instrument none
+theme highContrast family.motion ff4dff9a
+theme highContrast family.space ff7fb2ff
+theme highContrast family.stereo ff2bffc8
+theme highContrast family.tone ff2fe6ff
+theme highContrast family.voice ffff7fb8
+theme highContrast palette.accent ffffd400
+theme highContrast palette.background ff000000
+theme highContrast palette.boost ff3dff7a
+theme highContrast palette.border ffffffff
+theme highContrast palette.checkbox ff1a1a1a
+theme highContrast palette.checkboxBorder ffffffff
+theme highContrast palette.checkboxTick ffffffff
+theme highContrast palette.controlBorder ffffffff
+theme highContrast palette.danger ffff6b6b
+theme highContrast palette.focus ffffd400
+theme highContrast palette.frozen ff00e5ff
+theme highContrast palette.heading ffffffff
+theme highContrast palette.hover 33ffffff
+theme highContrast palette.indentGuide ffe6e6e6
+theme highContrast palette.loop ff00ff9c
+theme highContrast palette.modified ffffd400
+theme highContrast palette.modulation ffff5cff
+theme highContrast palette.panelBorder ffffffff
+theme highContrast palette.playing ff3dff7a
+theme highContrast palette.scrollThumb 99ffffff
+theme highContrast palette.selected 4dffffff
+theme highContrast palette.selectedInactive ff333333
+theme highContrast palette.settingsDropdown ff000000
+theme highContrast palette.settingsDropdownBorder ffffffff
+theme highContrast palette.settingsField ff000000
+theme highContrast palette.settingsFieldBorder ffffffff
+theme highContrast palette.soloed ffffe14d
+theme highContrast palette.surface ff000000
+theme highContrast palette.surfaceRaised ff1a1a1a
+theme highContrast palette.text ffffffff
+theme highContrast palette.textBright ffffffff
+theme highContrast palette.textMuted ffe6e6e6
+theme highContrast palette.textOnAccent ff000000
+theme highContrast palette.toolbarActive 4dffffff
+theme highContrast palette.toolbarHover 33ffffff
+theme highContrast palette.warning ffffb000
+theme light change.added ff587c0c
+theme light change.changed ff667309
+theme light change.removed ffad0707
+theme light family.drive ffc42540
+theme light family.dynamics ffb4501c
+theme light family.instrument none
+theme light family.motion ff3b7d12
+theme light family.space ff2f5fd0
+theme light family.stereo ff0b7d64
+theme light family.tone ff00708a
+theme light family.voice ffb3317d
+theme light palette.accent ff0069cc
+theme light palette.background ffffffff
+theme light palette.boost ff1e7d3c
+theme light palette.border ffe4e5e6
+theme light palette.checkbox ffeaeaea
+theme light palette.checkboxBorder ff868686
+theme light palette.checkboxTick ff606060
+theme light palette.controlBorder ffd8d8d8
+theme light palette.danger ffad0707
+theme light palette.focus ff0069cc
+theme light palette.frozen ff2b8fd6
+theme light palette.heading ff1f1f1f
+theme light palette.hover 14000000
+theme light palette.indentGuide ffa9a9a9
+theme light palette.loop ff1a7f5a
+theme light palette.modified 66bb8009
+theme light palette.modulation ff7b3fd4
+theme light palette.panelBorder fff0f1f2
+theme light palette.playing ff1f8a43
+theme light palette.scrollThumb c0646464
+theme light palette.selected 25000000
+theme light palette.selectedInactive ffe7e7e8
+theme light palette.settingsDropdown ffffffff
+theme light palette.settingsDropdownBorder ffcecece
+theme light palette.settingsField ffffffff
+theme light palette.settingsFieldBorder ffcecece
+theme light palette.soloed ffb07d00
+theme light palette.surface fffafafd
+theme light palette.surfaceRaised fff0f0f3
+theme light palette.text ff202020
+theme light palette.textBright ff202020
+theme light palette.textMuted ff606060
+theme light palette.textOnAccent ffffffff
+theme light palette.toolbarActive ffd6d6d8
+theme light palette.toolbarHover 1f000000
+theme light palette.warning ff895503
+unknownTrackColour uint32 ff808080

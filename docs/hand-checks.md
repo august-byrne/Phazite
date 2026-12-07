@@ -484,6 +484,13 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 |---|---|---|---|
 | R7-1 | In Source Control on an example song: save a version, edit a note, undo; then Restore This Version of the first version; then close and open the project | The Changes list shows the edit, then goes empty; after the restore no changes are left; none after opening | |
 | R7-2 | On a project of about 100 tracks with a version saved, edit a clip, turn a plug-in's knob in its own window, rename a track | The badge and the Changes list follow each within a moment, with no stall in the window | |
+| DT1 | Build `PhaziteGallery` (`cmake --build --preset windows-debug --target PhaziteGallery`) and start `build\windows-debug\PhaziteGallery_artefacts\Debug\PhaziteGallery.exe`; click through every page in Dark, Light and High contrast, at 100 % and 200 % | Every page shows, nothing is cut off or overlaps, and the text is sharp at 200 % | |
+| DT2 | With the gallery open, change `palette.accent` in `resources/design/dark.tokens.json` and save | The new accent shows in the gallery within a second, without a build | |
+| DT3 | Break that file (delete a comma, then put a `hex` that doesn't match its components) and save each time | A red bar at the foot names the file, the line and what is wrong; the colours stay as they were; putting it right takes the bar away | |
+| DT4 | File > Open Tokens Folder..., choose a copy of `resources/design` with one colour changed; then File > Open the Repository's Tokens | The copy's colour shows, then the repository's again | |
+| DT5 | On the Controls page, turn the live knob and faders, type into the number field, press Tab through the controls; on Pieces of the window, open the menu and the modal card and close it with Escape | The controls work as in the app; focus rings show one at a time, and the column "Focused by the keyboard" shows each kind with its ring; the card opens over the gallery and closes | |
+| DT6 | Change `ListRow.height` in `base.tokens.json` from 22 to 24, build Phazite (`cmake --build --preset windows-debug`) and start it; then put it back and build again | Lists in the app have taller rows. The build first makes the tokens' header (under two seconds), then compiles every part of the window again, because every UI file reads the sizes: about a minute and a half for Phazite and under a minute for the gallery on an 8-core PC | |
+| DT7 | Start Phazite without changing any token, in each theme; Tab through a few controls | The window looks exactly as before in every theme, the focus rings too | |
 
 ## Performance on other machines
 

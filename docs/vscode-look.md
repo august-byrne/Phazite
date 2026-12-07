@@ -23,38 +23,38 @@ Read from VS Code's repository on 2026-11-05 (the files as they are on its `main
 
 ## Colours
 
-Each palette entry (`ui::Palette`) is the VS Code colour named beside it, in 2026 Dark / 2026 Light. The high contrast theme is Phazite's own (black, white edges, a yellow accent), as before.
+Each palette entry (`ui::Palette`) is the VS Code colour named beside it, in 2026 Dark / 2026 Light. The values are in the theme files, `resources/design/dark.tokens.json` and `light.tokens.json`, where each colour names the VS Code colours it is taken from (`$extensions`, `phazite`, `vscode`, with a `vscodeNote` where Phazite's differs), and the gallery (`PhaziteGallery`, [designer-guide.md](designer-guide.md)) shows them; this table says which VS Code colour each is and why. The high contrast theme is Phazite's own (black, white edges, a yellow accent), as before.
 
-| Phazite | VS Code | Dark | Light |
-|---|---|---|---|
-| `background`: the song's views (playlist, piano roll, mixer, audio clip editor) | `editor.background` | `#121314` | `#FFFFFF` |
-| `surface`: the window's frame (title, transport and status bars, the gaps between cards) and the side panels | `sideBar.background`, `titleBar.activeBackground`, `statusBar.background` | `#191A1B` | `#FAFAFD` |
-| `surfaceRaised`: menus, call-outs, tooltips, rulers | `menu.background`, `editorWidget.background` | `#202122` | `#F0F0F3` (VS Code's `editorStickyScrollHover`; its menus are `#FAFAFD`, as the panels) |
-| `border`: the cards' edges, lines between parts | `surface.border`, `widget.border`, `menu.border` | `#2A2B2C` | `#E4E5E6` |
-| `controlBorder`: fields, lists to pick from, clear buttons | `input.border`, `dropdown.border`, `button.secondaryBorder` | `#333536` | `#D8D8D8` |
-| `text` | `foreground` | `#BFBFBF` | `#202020` |
-| `textMuted` | `descriptionForeground`, `statusBar.foreground` | `#8C8C8C` | `#606060` |
-| `textBright`: on a selection | `list.activeSelectionForeground` | `#EDEDED` | `#202020` |
-| `accent`: the main button, what is on, the command search's row | `button.background`, `quickInputList.focusBackground` | `#297AA0` | `#0069CC` |
-| `textOnAccent` | `button.foreground` | `#FFFFFF` | `#FFFFFF` |
-| `focus`: the keyboard focus, a menu's highlighted item | `focusBorder` (70 % opaque in VS Code), `menu.selectionBorder` | `#3994BC` | `#0069CC` |
-| `hover`: under the pointer | `list.hoverBackground` | `#FFFFFF14` | `#00000014` |
-| `selected` | `list.activeSelectionBackground` | `#FFFFFF22` | `#00000025` |
-| `selectedInactive`: the tab that shows, the activity bar's view | `list.inactiveSelectionBackground` (`modernTab.activeBackground`) | `#2C2D2E` | `#DADADA99`, made opaque: `#E7E7E8` |
-| `scrollThumb` | `scrollbarSlider.background` (`hoverBackground`, `activeBackground` brighter) | `#A8A9AA85` (`90`, `9C`) | `#646464C0` (`D0`, `E0`) |
-| `indentGuide`: a tree's levels, the selection's folder's; the others at 40 % | `tree.indentGuidesStroke` (neither theme sets it: its default), `tree.inactiveIndentGuidesStroke` | `#585858` | `#A9A9A9` |
-| `warning` | `list.warningForeground` | `#E5BA7D` | `#895503` (VS Code's `problemsWarningIcon`, which reads as amber) |
-| `danger` | `errorForeground` | `#F48771` | `#AD0707` |
-| The changes' letters and names (`getChangeColour()`) | `gitDecoration.added/modified/deletedResourceForeground` | `#73C991`, `#E5BA7D`, `#F48771` | `#587C0C`, `#667309`, `#AD0707` |
-| A menu's highlighted item | `menu.selectionBackground` | `#3994BC26` | `#0069CC1A` |
-| A shortcut's keys | `keybindingLabel.*` | muted text at 17 %, the control border | the same |
-| `heading`: a setting's name, a settings group's title, the contents' entry in view | `settings.headerForeground` (from `dark_modern.json` / `light_modern.json`, which the 2026 themes include) | `#FFFFFF` | `#1F1F1F` |
-| `modified`: the line beside a setting changed from its default | `settings.modifiedItemIndicator` (the Modern themes'): amber at 40 % | `#BB800966` | `#BB800966` |
-| `panelBorder`: the settings' card's header line, the settings' header line and their sash | `titleBar.border`, `panel.border` (`settings.headerBorder`, `settings.sashBorder`) | `#2A2B2C` | `#F0F1F2` |
-| `toolbarHover`, `toolbarActive`: an action bar's button (the card's header, the settings' search) under the pointer and pressed | `toolbar.hoverBackground` (2026 Dark doesn't set it: its default), `toolbar.activeBackground` | `#5A5D5E50`, `#FFFFFF33` | `#0000001F`, `#D6D6D8` |
-| `settingsField`, `settingsFieldBorder`: the settings' search and number fields | `settings.textInputBackground` / `numberInputBackground` (`input.background`), `settings.textInputBorder` / `numberInputBorder` | `#191A1B`, `#333536` | `#FFFFFF`, `#CECECE` (the Modern theme's) |
-| `settingsDropdown`, `settingsDropdownBorder`: the settings' lists to pick from | `settings.dropdownBackground`, `settings.dropdownBorder` (the Modern themes') | `#313131`, `#3C3C3C` | `#FFFFFF`, `#CECECE` |
-| `checkbox`, `checkboxBorder`, `checkboxTick`: the settings' tick boxes | `settings.checkboxBackground`, `checkboxBorder`, `checkboxForeground` (`checkbox.*`) | `#242526`, `#707070`, `#8C8C8C` | `#EAEAEA`, `#868686`, `#606060` |
+| Phazite | VS Code |
+|---|---|
+| `background`: the song's views (playlist, piano roll, mixer, audio clip editor) | `editor.background` |
+| `surface`: the window's frame (title, transport and status bars, the gaps between cards) and the side panels | `sideBar.background`, `titleBar.activeBackground`, `statusBar.background` |
+| `surfaceRaised`: menus, call-outs, tooltips, rulers | `menu.background`, `editorWidget.background`; Light: VS Code's `editorStickyScrollHover`; its menus are as the panels |
+| `border`: the cards' edges, lines between parts | `surface.border`, `widget.border`, `menu.border` |
+| `controlBorder`: fields, lists to pick from, clear buttons | `input.border`, `dropdown.border`, `button.secondaryBorder` |
+| `text` | `foreground` |
+| `textMuted` | `descriptionForeground`, `statusBar.foreground` |
+| `textBright`: on a selection | `list.activeSelectionForeground` |
+| `accent`: the main button, what is on, the command search's row | `button.background`, `quickInputList.focusBackground` |
+| `textOnAccent` | `button.foreground` |
+| `focus`: the keyboard focus, a menu's highlighted item | `focusBorder` (70 % opaque in VS Code), `menu.selectionBorder` |
+| `hover`: under the pointer | `list.hoverBackground` |
+| `selected` | `list.activeSelectionBackground` |
+| `selectedInactive`: the tab that shows, the activity bar's view | `list.inactiveSelectionBackground` (`modernTab.activeBackground`); Light: VS Code's, made opaque |
+| `scrollThumb` | `scrollbarSlider.background` (`hoverBackground`, `activeBackground` the same, more opaque: alpha `90` and `9C` over `85` in Dark, `D0` and `E0` over `C0` in Light, which `ScrollTint::hoverAlpha` and `dragAlpha`, 1.08 and 1.17, give) |
+| `indentGuide`: a tree's levels, the selection's folder's; the others at 40 % | `tree.indentGuidesStroke` (neither theme sets it: its default), `tree.inactiveIndentGuidesStroke` |
+| `warning` | `list.warningForeground`; Light: VS Code's `problemsWarningIcon`, which reads as amber |
+| `danger` | `errorForeground` |
+| The changes' letters and names (`getChangeColour()`) | `gitDecoration.added/modified/deletedResourceForeground` |
+| A menu's highlighted item | `menu.selectionBackground` (in Phazite: `#3994BC26` in the dark theme, `#0069CC1A` in the light) |
+| A shortcut's keys | `keybindingLabel.*` (in Phazite: filled in the muted text at 17 % and edged in the control border, in both themes) |
+| `heading`: a setting's name, a settings group's title, the contents' entry in view | `settings.headerForeground` (from `dark_modern.json` / `light_modern.json`, which the 2026 themes include) |
+| `modified`: the line beside a setting changed from its default | `settings.modifiedItemIndicator` (the Modern themes'): amber at 40 % |
+| `panelBorder`: the settings' card's header line, the settings' header line and their sash | `titleBar.border`, `panel.border` (`settings.headerBorder`, `settings.sashBorder`) |
+| `toolbarHover`, `toolbarActive`: an action bar's button (the card's header, the settings' search) under the pointer and pressed | `toolbar.hoverBackground` (2026 Dark doesn't set it: its default), `toolbar.activeBackground` |
+| `settingsField`, `settingsFieldBorder`: the settings' search and number fields | `settings.textInputBackground` / `numberInputBackground` (`input.background`), `settings.textInputBorder` / `numberInputBorder`; Light: the Modern theme's |
+| `settingsDropdown`, `settingsDropdownBorder`: the settings' lists to pick from | `settings.dropdownBackground`, `settings.dropdownBorder` (the Modern themes') |
+| `checkbox`, `checkboxBorder`, `checkboxTick`: the settings' tick boxes | `settings.checkboxBackground`, `checkboxBorder`, `checkboxForeground` (`checkbox.*`) |
 
 Each 2026 theme `include`s `dark_modern.json` or `light_modern.json`, which VS Code loads first and the 2026 file's own keys then overwrite: a colour the 2026 file doesn't set comes from the Modern theme where that sets it, and only then from the registry's default (`colorThemeData.ts`). The settings' heading and modified line were read as the registry's defaults until 2026-11-19, which was wrong.
 
