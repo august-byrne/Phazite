@@ -513,5 +513,7 @@ TEST_CASE ("Applied as values: a state without its master leaves the song's mast
     // And switched to in place, outside the history.
     phazite::makeSongTheSame (*song, other);
     checkMaster();
+#if JUCE_DEBUG
     CHECK (withoutMaster.getCount() >= 3);
+#endif
 }

@@ -78,6 +78,10 @@ public:
     // couldn't be read any more, taken so (for the tests' measures; on the thread that plays it).
     int countUnplayedBlocks() const noexcept { return unplayed; }
 
+    // Whether the block handed over last is still to be answered, its deadline passed: it is counted among the unplayed ones
+    // only as its answer is taken, at the next block (for the tests; on the thread that plays it).
+    bool isLateAnswerOut() const noexcept { return lateAnswerOn != nullptr; }
+
 private:
     std::shared_ptr<SandboxedInstance> kept;
     SandboxedInstance& instance;

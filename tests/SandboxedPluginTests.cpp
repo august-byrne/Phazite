@@ -5599,7 +5599,11 @@ TEST_CASE ("A note whose end there was no room to keep with a block the helper d
 
     events.push_back ({ Type::noteOff, 2, 60, 0.0f });
     CHECK (synth.play (events, false) == 0.0f);
-    CHECK (synth.processor->countUnplayedBlocks() == 1);
+
+    // Counted now; or, where the helper's answer came after the block's deadline (a machine with fewer cores than threads at
+    // work), still out, and counted as it is taken at the next block.
+    const auto counted = synth.processor->countUnplayedBlocks();
+    CHECK ((counted == 1 || (counted == 0 && synth.processor->isLateAnswerOut())));
 
     // Once the state is set, nothing of the note sounds.
     gate.open();
