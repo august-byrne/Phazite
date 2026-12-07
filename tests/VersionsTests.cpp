@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A project's versions (docs/design/versions.md): saving them, reading them back as the project opens, and the changes since the
 // last one, by track, in Phazite's own words.
+#include "ChangesAlike.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestPlugin.h"
@@ -575,6 +576,7 @@ TEST_CASE ("A project's versions are read again as it opens, with the song each 
     REQUIRE (read.isValid());
     CHECK (phazite::holdTheSame (read, firstSong));
     CHECK (phazite::findChanges (read, firstSong).empty());
+    phazite::test::checkChangesAlike (read, firstSong);
 }
 
 TEST_CASE ("Commit saves the project first, then commits")
@@ -680,6 +682,7 @@ TEST_CASE ("The differences between two songs match items by their IDs, wherever
     phazite::moveTracksAfter (*before, { tracks[1] }, {});
     REQUIRE (phazite::getTrackIDs (*before) == std::vector { tracks[1], tracks[0] });
     const auto moved = findChanges (then, phazite::test::copyWholeSong (*before));
+    phazite::test::checkChangesAlike (then, phazite::test::copyWholeSong (*before));
     REQUIRE (moved.size() == 1);
     CHECK (moved[0].where == phazite::SongChange::Where::song);
     CHECK (moved[0].what == juce::StringArray ("track order"));
@@ -742,10 +745,12 @@ TEST_CASE ("Saving a version records the whole song as it is, and Discard Change
     CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
     const auto saved = history->readSong (phazite::getLastVersion (s.context)->id);
     const auto recorded = phazite::findChanges (history->readSong (start), saved);
+    phazite::test::checkChangesAlike (history->readSong (start), saved);
     REQUIRE (recorded.size() == 2);
     CHECK (recorded[0].name == "Bass");
     CHECK (recorded[1].name == "Drums");
     CHECK (phazite::findChanges (saved, phazite::test::copyWholeSong (*phazite::findSong (s.context))).empty());
+    phazite::test::checkChangesAlike (saved, phazite::test::copyWholeSong (*phazite::findSong (s.context)));
 
     // Discard All Changes: the song as the last version has it again, one undo step.
     s.setVolume (bass, 0.0f);

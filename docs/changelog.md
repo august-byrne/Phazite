@@ -8,6 +8,15 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The round of 2026-12-07
+
+The owner's round of roadmap steps and of what the model still held of JUCE's trees.
+
+- **The versions' differences worked out of the songs' values** (2026-12-07): the changes list, the badge and a
+  version's own message compare the song's state with its version's, the parts no edit touched passed over unread,
+  no tree made of either song: the whole song's comparison takes 1.5 ms where it took 65 ms as trees, and 0.2 ms
+  against the state its version was saved from.
+
 ## The lower panel's tabs (2026-12-04)
 
 The owner's round on the lower panel: what its tabs said twice, and the room their columns took.

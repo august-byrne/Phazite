@@ -164,7 +164,8 @@ bool holdsItsLists (const SongTracks&);
 //==============================================================================
 // The tracks in the song's order (each folder before the tracks in it, top to bottom, not the master) and each one's place
 // there: its index, and its number among those that aren't folders, from 1, as a track without a name of its own is called
-// ("Track 3"), 0 for a folder. Made from a value's lists. Message thread.
+// ("Track 3"), 0 for a folder. Made from a value's lists, on any thread (the versions' differences make one of a version's
+// song on the history's thread).
 struct TrackOrder
 {
     struct Place
@@ -239,6 +240,7 @@ template <ElementSink Sink>
 void writeTrackProperties (Sink&, const TrackValue&);
 extern template void writeTrackProperties (TextSink&, const TrackValue&);
 extern template void writeTrackProperties (TreeSink&, const TrackValue&);
+extern template void writeTrackProperties (PropertySink&, const TrackValue&);
 
 // Every track of a song's tree (PHAZITE), read as readTrackValue() reads one: each TRACK in the track list and, in a folder,
 // the TRACKs in it (a folder's before them), each list in its element's order; of two with one ID (which the loader leaves

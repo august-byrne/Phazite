@@ -262,6 +262,7 @@ template <ElementSink Sink>
 void writeClipEvents (Sink&, const ClipNotes&);
 extern template void writeClipEvents (TextSink&, const ClipNotes&);
 extern template void writeClipEvents (TreeSink&, const ClipNotes&);
+extern template void writeClipEvents (ElementListSink&, const ClipNotes&);
 
 // A note's values with one of its properties (by its name in the song: schema::notePitch, noteMute...) given a value as the
 // song would read it from the element, or taken away (a void value: as if the element hadn't it): a merge's clash on a note's

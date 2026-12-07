@@ -478,6 +478,13 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | LP11 | With Narrator on, press F6 on a few tracks | It says "Devices" and whose devices they are | |
 | LP12 | Look at the ghost in the piano roll's row and the Reverse switch in the audio clip editor's, in the dark, the light and the high-contrast theme, at 100 % and 150 % | Both read as what they are, as sharp as the icons beside them | |
 
+## What the round of 2026-12-07 built
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| R7-1 | In Source Control on an example song: save a version, edit a note, undo; then Restore This Version of the first version; then close and open the project | The Changes list shows the edit, then goes empty; after the restore no changes are left; none after opening | |
+| R7-2 | On a project of about 100 tracks with a version saved, edit a clip, turn a plug-in's knob in its own window, rename a track | The badge and the Changes list follow each within a moment, with no stall in the window | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

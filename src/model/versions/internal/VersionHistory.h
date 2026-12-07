@@ -730,8 +730,10 @@ private:
     juce::int64 bouncesSize = 0;
 
     // The song of the version the song grew from, which the changes are from, never changed (the history's thread reads it
-    // too), and its plug-ins' parameters' values.
+    // too), and its plug-ins' parameters' values; and the same song as a state, where it was one as it was given (a version
+    // saved of the song, read as a state), which the changes compare with the song (none: its tree is read into one there).
     juce::ValueTree baseline;
+    std::shared_ptr<const SongState> baselineState;
     PluginParameterValues baselineParameters;
 
     // The song's counts of the changes its plug-ins said they made (Song::getChangesOutsideHistory()), by device, as they
@@ -841,8 +843,8 @@ private:
     // This branch's own commit of a merge, on the branch's line (VersionHistory.h: getMerging()): none while there is none.
     const VersionRecord* findOwnCommit (const MergeState&) const;
     mutable std::map<juce::String, juce::String> mergesLeft; // findMergeLeftOn()'s, by the song's piece
-    void saved (int generation, bool ok, const VersionRecord&, const BranchRecord&, const juce::ValueTree& song, PluginParameterValues,
-                ReportCounts committed, juce::int64 changesAtCopy);
+    void saved (int generation, bool ok, const VersionRecord&, const BranchRecord&, const juce::ValueTree& song,
+                std::shared_ptr<const SongState> songState, PluginParameterValues, ReportCounts committed, juce::int64 changesAtCopy);
     void followFolder(); // the song's project moved (its first save asked where): its versions are beside it there
     BranchRecord makeBranchRecord (const juce::String& head) const; // "idea-2", the next number free, in the next colour
 
@@ -927,15 +929,20 @@ private:
     {
         juce::String version;
         juce::ValueTree song;
+        std::shared_ptr<const SongState> state;
         PluginParameterValues parameters;
     };
 
     KeptBaseline previousBaseline;
-    void moveBase (const juce::String& version, juce::ValueTree song, PluginParameterValues, ReportCounts, bool songIsIt = false);
+    void moveBase (const juce::String& version, juce::ValueTree song, PluginParameterValues, ReportCounts, bool songIsIt = false,
+                   std::shared_ptr<const SongState> songState = {});
 
     // The song as it is now, its plug-ins' settings stored, to be kept on the branch it leaves.
     void keepLeft (Switch&);
-    void setBaseline (juce::ValueTree song, PluginParameterValues, ReportCounts, bool songIsIt = false);
+
+    // The baseline (its song, as a state too where it is one: the same song), its plug-ins' values and the reports' counts.
+    void setBaseline (juce::ValueTree song, PluginParameterValues, ReportCounts, bool songIsIt = false,
+                      std::shared_ptr<const SongState> songState = {});
 
     // A track's line or the master's, by its ID (markLine(), the master's by its): the master's by one key whatever its ID,
     // which a version may give anew (ChangesWorker::masterKey; known bug 244).
@@ -1115,8 +1122,9 @@ juce::ValueTree readCommitSong (const VersionStore&, const juce::String& songPie
 
 // The same as the song is made of it (a bounce's, an export's, an import's, a project's whose file can't be read): its pieces
 // joined as a Document, without MERGING and the names of where a song stands, loaded once (SongLoader.h: loadSong()), its
-// sound files against the project's folder. None where it can't be read whole. Any thread.
-std::optional<SongState> readCommitState (const VersionStore&, const juce::String& songPiece);
+// sound files against the project's folder. None where it can't be read whole. With its plug-ins' parameters' values, if
+// asked (as readCommitSong() gives them). Any thread.
+std::optional<SongState> readCommitState (const VersionStore&, const juce::String& songPiece, PluginParameterValues* parameters = nullptr);
 
 // The versions a project's files name as the ones their songs grew from (Schema.h: versionsBase): its project file's, its
 // autosave's and each of its backups', each once, as a project put back from any of them grows from its version. Only the

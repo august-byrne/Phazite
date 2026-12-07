@@ -899,6 +899,30 @@ The same loader on a song of 100,000 notes (`Benchmark: a song of 100,000 notes 
 524 to 676 ms after that day's fix, on a busy one (where the build before it took 373 to 478 and 713 to 882 ms; "saving
 and opening a big project" above).
 
+### Benchmark: the versions' changes on a song of 100 tracks, worked out of the songs' values
+
+The 100-track benchmark song of 64 beats, a version saved, then 20 edits (a note added to a clip each), `windows-profile`
+(`Benchmark: the versions' changes on a song of 100 tracks`), 2026-12-07. The build before the change and the build
+after it run in turns, three times each, each run started only once no build and no other test program ran on the PC
+(the CPU's load as each started: 17% for the first, 1 to 5% after); the median of each run's median, the runs' range in
+brackets. Before, the history and the changes' worker compared the song with its version as trees of the file's form;
+now they compare the two songs' states (`SongDiff.h`), the version's read into a state on the history's thread once, and
+the parts the song shares with the state its version was saved from skipped by their identity.
+
+| 100 tracks, the versions' changes | Before | After |
+|---|---|---|
+| The message thread's work for an edit (the song's state taken and handed over) | 0.00 ms | 0.00 ms |
+| Until the changes are in, worked out on the history's thread | 187.0 ms (185.8 to 187.6) | 187.0 ms (186.8 to 187.1) |
+| The whole song compared as trees, its tree written | 67.7 ms (63.4 to 71.7) | 65.3 ms (63.9 to 65.9) |
+| The whole song compared as values, two states that share nothing (a version read as a state) | | 1.51 ms (1.47 to 1.53) |
+| The song's state compared with the state its version was saved from, after the 20 edits | | 0.21 ms (0.20 to 0.21) |
+
+Until the changes are in is the history's tick (a round of the changes no sooner than 3/4 of its 250 ms after the one
+before it), not the comparison. The comparison itself fell from the trees' 65 ms to 1.5 ms where the two states share
+nothing and to 0.2 ms where they share what the edits didn't touch. The performance gates count what is compared, in
+every ctest run (`tests/PerformanceGateTests.cpp`): the whole song against its version 3,910 elements before, 1,752
+entries after; a note added 270, 66; a plug-in's own change 76, 0.
+
 ### Benchmark: rendering audio clips stretched and pitched
 
 | A clip of stereo sound | Rendered in | Times as fast as it plays | From |

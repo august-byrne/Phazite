@@ -626,8 +626,11 @@ inline bool isDeviceViewProperty (const juce::Identifier& p)
 // starts, the punch and the input chosen last; the song's next ID (nextID), which the item it numbers comes with; and where
 // the song stands in the project's versions (versionsBranch, versionsBase), which the versions keep as they move. As a
 // property (isUncountedProperty()), or as an element with everything in it (isUncountedElement()). A project's unsaved
-// changes (model/project/internal/Project.h) and the versions' differences (model/versions/) leave out the same.
+// changes (model/project/internal/Project.h) and the versions' differences (model/versions/) leave out the same. A property
+// by the type of the element it is on, too, for what compares an element's properties without a tree (ElementSink.h:
+// PropertySink).
 bool isUncountedProperty (const juce::ValueTree&, const juce::Identifier& property);
+bool isUncountedProperty (const juce::Identifier& type, const juce::Identifier& property);
 bool isUncountedElement (const juce::ValueTree& parent, const juce::ValueTree& element);
 
 // Whether a property of an element, or the element itself with everything in it, counts: not uncounted, nor in an

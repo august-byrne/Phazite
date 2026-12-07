@@ -168,6 +168,93 @@ private:
 };
 
 //==============================================================================
+// One element's own properties as a list, each name with its value as a TreeSink sets it (a float as the double it is, a
+// whole number an int or an int64), in the order they were set (a name set again keeps its place), and nothing of the
+// elements begun in it: what compares an element's properties as its file would hold them without a tree made (the
+// versions' differences: model/versions/SongDiff.cpp). Its writer writes into the element begun last, as into any sink.
+class PropertySink
+{
+public:
+    using Properties = std::vector<std::pair<juce::Identifier, juce::var>>;
+
+    void begin (const schema::Element&) { ++depth; }
+    void begin (const juce::Identifier&) { ++depth; }
+    void begin (std::string_view) { ++depth; }
+
+    void set (const schema::Name& name, bool value) { add (name.getName(), value); }
+    template <WholeNumber Int>
+    void set (const schema::Name& name, Int value)
+    {
+        add (name.getName(), toWholeVar (value));
+    }
+    void set (const schema::Name& name, const char* value) { add (name.getName(), juce::String (value)); }
+    void set (const schema::Name& name, float value) { add (name.getName(), (double) value); }
+    void set (const schema::Name& name, double value) { add (name.getName(), value); }
+    void set (const schema::Name& name, const juce::String& value) { add (name.getName(), value); }
+    void set (const schema::Name& name, const juce::var& value) { add (name.getName(), value); }
+    void set (const juce::Identifier& name, const juce::var& value) { add (name, value); }
+    void set (std::string_view name, const juce::var& value);
+    void set (std::string_view name, const Held& value) { set (name, value.toVar()); }
+
+    void end() { --depth; }
+
+    const Properties& get() const noexcept { return properties; }
+
+private:
+    Properties properties;
+    int depth = 0;
+
+    void add (const juce::Identifier& name, juce::var value);
+};
+
+//==============================================================================
+// Every element written, in the order they were begun, each with its type, its depth (1 for one begun in none) and its own
+// properties as a PropertySink lists them; the properties set before any element was begun in a first entry of no type at
+// depth 0. What compares a part of a state, an item or an entry, as its file would hold it, element by element, without a
+// tree made (the versions' differences: model/versions/SongDiff.cpp).
+class ElementListSink
+{
+public:
+    struct Element
+    {
+        juce::Identifier type {};
+        int depth = 0;
+        PropertySink::Properties properties {};
+    };
+
+    ElementListSink();
+
+    void begin (const schema::Element& type) { begin (type.getName()); }
+    void begin (const juce::Identifier& type);
+    void begin (std::string_view type);
+
+    void set (const schema::Name& name, bool value) { add (name.getName(), value); }
+    template <WholeNumber Int>
+    void set (const schema::Name& name, Int value)
+    {
+        add (name.getName(), toWholeVar (value));
+    }
+    void set (const schema::Name& name, const char* value) { add (name.getName(), juce::String (value)); }
+    void set (const schema::Name& name, float value) { add (name.getName(), (double) value); }
+    void set (const schema::Name& name, double value) { add (name.getName(), value); }
+    void set (const schema::Name& name, const juce::String& value) { add (name.getName(), value); }
+    void set (const schema::Name& name, const juce::var& value) { add (name.getName(), value); }
+    void set (const juce::Identifier& name, const juce::var& value) { add (name, value); }
+    void set (std::string_view name, const juce::var& value);
+    void set (std::string_view name, const Held& value) { set (name, value.toVar()); }
+
+    void end() { open.pop_back(); }
+
+    const std::vector<Element>& get() const noexcept { return elements; }
+
+private:
+    std::vector<Element> elements;
+    std::vector<size_t> open; // the elements begun and not ended, the first entry's place first
+
+    void add (const juce::Identifier& name, juce::var value);
+};
+
+//==============================================================================
 // A Document: each element added where it goes, each value as a Document holds it (a text kept by it, a switch, a whole
 // number, a number).
 class DocumentSink

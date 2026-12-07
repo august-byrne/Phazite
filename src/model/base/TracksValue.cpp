@@ -878,6 +878,7 @@ juce::ValueTree writeTrackElement (const TrackValue& value)
 
 template void writeTrackProperties (TextSink&, const TrackValue&);
 template void writeTrackProperties (TreeSink&, const TrackValue&);
+template void writeTrackProperties (PropertySink&, const TrackValue&);
 
 template <ElementView View>
 SongTracks readTracksValue (const View& song)

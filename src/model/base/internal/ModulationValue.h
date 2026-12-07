@@ -233,6 +233,7 @@ template <ElementSink Sink>
 void writeModulator (Sink&, const ModulatorValue&);
 extern template void writeModulator (TextSink&, const ModulatorValue&);
 extern template void writeModulator (TreeSink&, const ModulatorValue&);
+extern template void writeModulator (ElementListSink&, const ModulatorValue&);
 
 // A modulator or a macro of a song's elements (PHAZITE) by its ID, read as readModulatorValue() reads one (the first of the ID
 // that reads as one, in the walk readHeldModulation() makes), the others not read into values: what the loader's checks find

@@ -88,6 +88,13 @@ lane and track order).
 - View state and how the song plays never show. They are left out by the same lists as for unsaved changes.
 - A plug-in's settings count as changed only when the plug-in reported a change or one of its knobs moved. A
   plug-in's change is named by the parameters whose values differ.
+- **Worked out of the songs' values** (`SongDiff.h`): the song's state and the version's are compared area by area, and
+  what the two share (the parts of the song no edit touched since the version was saved of it) is the same without a look
+  inside; the rest is compared by what its file would hold, by the same rule as a project's unsaved changes: two numbers
+  that differ only past the digits a file keeps (the song against a version of it read back) are the same. No tree is
+  made of either song. A merge, its preview and a version applied still compare trees of the file's form, by the same
+  rule, and say the same of the same two songs (`tests/ChangesAlike.h`, over the changes', the merge's, the random songs'
+  and the model fuzzer's pairs, and every example song against its own text read back).
 - A click on a line selects that thing in the song.
 - **Discard Changes** (`version.putBack`) makes a line what the version the song grew from has again; **Discard All
   Changes** (`version.discardAll`) every line. From that version, not the branch's newest: what the user discards is
@@ -545,16 +552,17 @@ The history is the `Versions` folder beside the project file. Its format is writ
   again (or another history of the same folder) reads the folder only after it, and quitting waits for it behind a
   window that says what is being finished. What the history reads is let go.
 - **The changes, worked out there too** (S4.5; `ChangesWorker.h`): the song's notifications mark what changed (a track,
-  the master, an automation curve, the song's own, the tracks' order and names); a round copies only those parts on the
-  message thread (a track's own parts, without the tracks in a folder; a light outline of the song's own and its tracks'
-  names and order) and the knobs of the plug-ins in them, and the history's thread compares them with the version's song,
-  which it keeps between rounds with what each part compared to, and hands back the whole list, once a turn of the message
-  loop. A track that didn't change is never copied or compared again; the message thread compares nothing. One round at a
-  time: what changes meanwhile goes into the next, and a list of another version's (the song switched, a version saved,
-  Undo Last Version) is dropped. After Save Version the changes are none, known without a round where the song didn't change
-  while it was saved; a switch to a branch's last version, the same. Where everything must be compared again (the project
-  opened, a switch to a song left on a branch, a plug-in joining), the whole song is copied once. Compare with the Song's
-  list is worked out alike, against the version compared. The automatic save taken as the project opens waits for the first
+  the master, an automation curve, the song's own, the tracks' order and names); a round takes the song's state on the
+  message thread (a cheap copy of its values) with those marks and the knobs of the plug-ins in them, and the history's
+  thread compares only those parts of it, as values, with the version's song, kept as a state (the one the version was
+  saved from, or read into one there) between rounds with what each part compared to, and hands back the whole list, once
+  a turn of the message loop. A track that didn't change is never compared again; the message thread compares nothing, and
+  no tree is written of either song. One round at a time: what changes meanwhile goes into the next, and a list of another
+  version's (the song switched, a version saved, Undo Last Version) is dropped. After Save Version the changes are none,
+  known without a round where the song didn't change while it was saved; a switch to a branch's last version, the same.
+  Where everything must be compared again (the project opened, a switch to a song left on a branch, a plug-in joining), the
+  whole song is compared once, what it shares with the version passed over unread. Compare with the Song's list is worked
+  out alike, against the version compared. The automatic save taken as the project opens waits for the first
   list, and every snapshot checks on the history's thread that the song differs from its version.
 - **Commands that read whole songs read them there too** (known bug 126): a switch to another branch, Create Branch from a
   version, Import DAWproject back as a branch, Merge's list, Restore This Version and Restore from This Version, Compare
@@ -705,8 +713,8 @@ comes back as a branch from that version, showing only what the other DAW change
   History.
 - `src/model/versions/internal/VersionStore.h`, `PieceStore.h`, `SongPieces.h`: the folder, the packs and the pieces;
   `StoreSweep.h`: the sweep (its letting go off) and each computer's copy (off with it).
-- `src/model/versions/internal/SongDiff.h`: what differs between two songs; `ChangesWorker.h`: the changes of the open
-  song worked out on the history's thread from what changed.
+- `src/model/versions/internal/SongDiff.h`: what differs between two songs, of their states or of their trees;
+  `ChangesWorker.h`: the changes of the open song worked out on the history's thread from what changed.
 - `src/model/versions/internal/ApplySong.h`: the song made like another with the fewest edits (`makeSongLike()`,
   `makeTrackLike()`, `makeSongTheSame()`).
 - `src/model/versions/internal/SongMerge.h`: the three-way merge of every line (`mergeSongs()`).

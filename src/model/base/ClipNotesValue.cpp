@@ -317,6 +317,7 @@ void writeClipNotes (const ClipNotes& value, juce::ValueTree& clip)
 
 template void writeClipEvents (TextSink&, const ClipNotes&);
 template void writeClipEvents (TreeSink&, const ClipNotes&);
+template void writeClipEvents (ElementListSink&, const ClipNotes&);
 
 bool setNoteProperty (NoteValues& note, const juce::Identifier& property, const juce::var& value)
 {

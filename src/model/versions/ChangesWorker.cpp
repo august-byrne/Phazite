@@ -1,24 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/ChangesWorker.h"
-#include "model/arrangement/internal/Tracks.h"
-#include "model/automation/internal/Automation.h"
-#include "model/base/internal/ClipsValue.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
-#include "model/base/internal/ModulationArea.h"
-#include "model/base/internal/Schema.h"
-#include "model/base/internal/SendsArea.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongState.h"
-#include "model/base/internal/TracksArea.h"
-#include "model/base/internal/WholeState.h"
-
-#include <juce_events/juce_events.h>
+#include "model/base/internal/TracksValue.h"
 
 #include <algorithm>
 #include <atomic>
-#include <functional>
 #include <set>
 #include <utility>
 #include <vector>
@@ -27,19 +17,10 @@ namespace phazite
 {
 namespace
 {
-    std::atomic<juce::int64> tracksCompared { 0 }, tracksCopied { 0 }, copiedOnMessageThread { 0 };
-
-    // Copies made of parts of the song (a track, the master, the song whole) counted, and where.
-    void countCopied (juce::int64 copies)
-    {
-        tracksCopied += copies;
-
-        if (juce::MessageManager::existsAndIsCurrentThread())
-            copiedOnMessageThread += copies;
-    }
+    std::atomic<juce::int64> tracksCompared { 0 };
 
     // The plug-ins' devices in a list of the song's devices (a channel's, a container's chains, a chain's devices), those in its
-    // containers' chains too, by their IDs, read from the devices' value (no tree made).
+    // containers' chains too, by their IDs, read from the devices' value.
     void findPluginDevices (const SongDevices& devices, const immer::flex_vector<DeviceID>* list, std::set<std::uint64_t>& found)
     {
         if (list == nullptr)
@@ -61,182 +42,72 @@ namespace
         }
     }
 
-    // A track's own parts, or the master's, found by its ID in a state (the master's by its ID then), none for one the state
-    // hasn't: without the tracks in it (a folder's), which are parts of their own. Its element as whole state writes it
-    // (WholeState.h: writeTrackTree()): its own properties, switches and view; its clips, each whole with its notes; its
-    // devices and containers, each whole; its LANES; its modulators and macros; its sends. Any thread: made on the history's
-    // thread (work()).
-    // A comparison finds a clip by its key, in no order among the rest (Schema.h: CLIP is in no order group), and a modulator
-    // and a send by its ID, in the order of its kind.
-    juce::ValueTree copyTrack (const SongState& state, TrackID id)
+    // Whether a state holds a track by its ID, or the master by its key (where it has one).
+    bool holdsChannel (const SongState& state, std::uint64_t id)
     {
-        return writeTrackTree (state, id);
+        return id == ChangesWorker::masterKey ? state.tracks.master.id.isValid() : state.tracks.tracks.find (id) != nullptr;
     }
 
-    // The song's own parts (its properties, tempo map, sections, chord lane and MIDI links: all that the song's own line
-    // compares, SongDiff.h: findSongChange()) and its tracks' order and names: each track with its ID, kind and name in its
-    // folder, and the master's ID. What the song's own line and the lines' names and order are worked out from, without
-    // copying any track's parts. Each of the song's own parts whole, from a state (SongState.h: writeSongPart()), where the
-    // state holds it. The tracks' three fields read from the state's tracks in the song's order (each folder before the
-    // tracks in it, top to bottom), never a track copied. Each stub holds them as the writer writes them (TracksValue.h:
-    // writeTrackElement()): the ID a number, the kind its word, the name where it has one. Any thread: made on the history's
-    // thread (work()).
-    juce::ValueTree makeSkeleton (const SongState& state)
+    // What automation names in a track or the master of a state (SongDiff.h: getAutomatableIDs()).
+    std::set<std::uint64_t> getAutomatableIn (const SongState& state, std::uint64_t id)
     {
-        juce::ValueTree own (schema::PHAZITE);
-
-        // Its own properties and its count of IDs, as whole state writes them, without the elements of its own (its LASTKEY,
-        // PIANOROLL and MERGING), which the line compares nothing of.
-        writeSongOwnPropertiesInto (own, state.songOwn, state.songStanding, state.songOutside);
-        own.setProperty (schema::nextID, (juce::int64) state.nextID, nullptr);
-
-        for (const auto* type : { &schema::TEMPOMAP, &schema::SECTIONS, &schema::CHORDLANE, &schema::MIDILINKS })
-            if (auto part = writeSongPart (state, *type); part.isValid())
-                own.appendChild (part, nullptr);
-
-        // The kinds' words as values, made once: a text made for each track would allocate.
-        static const juce::var trackWord (schema::trackIsTrack), folderWord (schema::trackIsFolder), returnWord (schema::trackIsReturn);
-        juce::ValueTree list (schema::TRACKS);
-        const auto& tracks = state.tracks;
-
-        // Each list's stubs, a folder's stub holding those of the tracks in it, in each list's order.
-        const std::function<void (juce::ValueTree&, TrackID)> addList = [&tracks, &addList] (juce::ValueTree& parent, TrackID folder)
-        {
-            const auto* ids = tracks.findList (folder);
-
-            if (ids == nullptr)
-                return;
-
-            for (const auto id : *ids)
-            {
-                const auto* value = tracks.tracks.find (id.getRaw());
-
-                if (value == nullptr)
-                    continue;
-
-                juce::ValueTree stub (schema::TRACK);
-                stub.setProperty (schema::trackID, (juce::int64) id.getRaw(), nullptr);
-                stub.setProperty (schema::trackKind, value->isFolder() ? folderWord : value->isReturn() ? returnWord : trackWord, nullptr);
-
-                if (value->name.has_value() && value->name->isNotEmpty())
-                    stub.setProperty (schema::trackName, *value->name, nullptr);
-
-                addList (stub, id);
-                parent.appendChild (stub, nullptr);
-            }
-        };
-
-        addList (list, {});
-        own.appendChild (list, nullptr);
-
-        if (const auto master = tracks.master.id; master.isValid())
-            own.appendChild (juce::ValueTree (schema::MASTER, { { schema::trackID, (juce::int64) master.getRaw() } }), nullptr);
-
-        return own;
-    }
-
-    // An automation curve by its key, whole, as a state holds it, written as whole state writes it (CurveValues.h:
-    // writeCurveElement()): none for one the state hasn't. Any thread.
-    juce::ValueTree copyCurve (const SongState& state, const juce::String& key)
-    {
-        const auto parameter = readCurveKeyText (key);
-        const auto* curve = parameter.has_value() ? state.curves.find (*parameter) : nullptr;
-
-        if (curve == nullptr)
-            return {};
-
-        juce::ValueTree automation (schema::AUTOMATION);
-        writeCurveElement (*parameter, *curve, automation);
-        auto element = automation.getChild (0);
-        automation.removeChild (element, nullptr);
-        return element;
-    }
-
-    // Each track's name as the song shows it ("Bass", "Track 3", "Folder"), in one walk.
-    std::map<std::uint64_t, juce::String> nameTracks (const juce::ValueTree& song)
-    {
-        std::map<std::uint64_t, juce::String> names;
-        auto number = 1;
-
-        for (const auto& track : getTrackElements (song))
-        {
-            const auto isFolder = track[schema::trackKind].toString() == schema::trackIsFolder;
-            const auto name = track[schema::trackName].toString();
-            names[readID (track[schema::trackID])] = name.isNotEmpty() ? name
-                                                     : isFolder        ? juce::String ("Folder")
-                                                                       : "Track " + juce::String (number);
-
-            if (! isFolder)
-                ++number;
-        }
-
-        return names;
+        return id == ChangesWorker::masterKey ? getMasterAutomatableIDs (state) : getAutomatableIDs (state, TrackID::fromRaw (id));
     }
 } // namespace
 
 struct ChangesWorker::State
 {
-    juce::ValueTree reference; // the version's song, never changed
+    std::shared_ptr<const SongState> reference; // the version's song, never changed
+    juce::ValueTree referenceTree;              // as it was given, where it was a tree: read into reference as it is indexed
     PluginParameterValues referenceParameters;
     bool knownTheSame = false; // the song was the reference as it was given
     bool indexed = false;
     std::atomic<bool> dropped { false }; // another reference (or none) since: what a round would find is dropped, so it stops
 
-    // The reference's parts by their IDs and keys, and what automation names in each of its tracks.
-    std::map<std::uint64_t, juce::ValueTree> referenceTracks; // the master's too
-    std::map<juce::String, juce::ValueTree> referenceCurves;
+    // What automation names in each of the reference's tracks (and its master, by its key), and its tracks' order.
     std::map<std::uint64_t, std::set<std::uint64_t>> automatableBefore;
+    TrackOrder referenceOrder;
 
     // What the rounds found: the lines of the tracks and the master that changed (named as they are assembled), the curves
-    // that differ (by key, each its device), the song's own line; and the song as the last round knew it: its skeleton
-    // (makeSkeleton(), or the whole song) and what automation names in each of its tracks.
+    // that differ (by key, each its device), the song's own line; and what automation names in each of the song's tracks as
+    // the last round knew them.
     std::map<std::uint64_t, SongChange> lines;
     std::map<juce::String, std::uint64_t> differingCurves;
     SongChange songLine;
-    juce::ValueTree skeleton;
     std::map<std::uint64_t, std::set<std::uint64_t>> automatableNow;
-    std::uint64_t masterNow = 0; // the master's ID as the last round knew it, which its line is named by
 
     void index()
     {
         if (std::exchange (indexed, true))
             return;
 
-        for (const auto& track : getTrackElements (reference))
-        {
-            const auto id = readID (track[schema::trackID]);
-            referenceTracks[id] = track;
-            automatableBefore[id] = getAutomatableIDs (track);
-        }
+        if (reference == nullptr)
+            reference = std::make_shared<const SongState> (referenceTree.isValid() ? readSongTree (referenceTree) : SongState {});
+
+        referenceTree = {};
+
+        for (const auto& entry : reference->tracks.tracks)
+            automatableBefore[entry.first] = getAutomatableIDs (*reference, TrackID::fromRaw (entry.first));
 
         // The master's by its key, whatever its ID.
-        if (const auto master = reference.getChildWithName (schema::MASTER); master.isValid())
-        {
-            referenceTracks[ChangesWorker::masterKey] = master;
-            automatableBefore[ChangesWorker::masterKey] = getAutomatableIDs (master);
-        }
+        if (reference->tracks.master.id.isValid())
+            automatableBefore[ChangesWorker::masterKey] = getMasterAutomatableIDs (*reference);
 
-        for (const auto& curve : reference.getChildWithName (schema::AUTOMATION))
-            referenceCurves[schema::getElementKey (curve)] = curve;
-
+        referenceOrder = makeTrackOrder (reference->tracks);
         songLine.name = "Song";
 
         // The song as it was given: what it is now, until a round says otherwise.
         if (knownTheSame)
-        {
-            skeleton = reference;
             automatableNow = automatableBefore;
-        }
     }
 };
 
-void ChangesWorker::setReference (const juce::ValueTree& song, PluginParameterValues parameters, bool withReported, bool knownTheSame)
+void ChangesWorker::begin (std::shared_ptr<State> next, PluginParameterValues parameters, bool withReported, bool knownTheSame)
 {
     if (state != nullptr)
         state->dropped = true;
 
-    state = std::make_shared<State>();
-    state->reference = song;
+    state = std::move (next);
     state->referenceParameters = std::move (parameters);
     state->knownTheSame = knownTheSame;
     ++epoch;
@@ -250,6 +121,21 @@ void ChangesWorker::setReference (const juce::ValueTree& song, PluginParameterVa
     all = ! knownTheSame;
     hasResult = knownTheSame;
     changes.clear();
+}
+
+void ChangesWorker::setReference (std::shared_ptr<const SongState> song, PluginParameterValues parameters, bool withReported,
+                                  bool knownTheSame)
+{
+    auto next = std::make_shared<State>();
+    next->reference = song != nullptr ? std::move (song) : std::make_shared<const SongState>();
+    begin (std::move (next), std::move (parameters), withReported, knownTheSame);
+}
+
+void ChangesWorker::setReference (const juce::ValueTree& song, PluginParameterValues parameters, bool withReported, bool knownTheSame)
+{
+    auto next = std::make_shared<State>();
+    next->referenceTree = song;
+    begin (std::move (next), std::move (parameters), withReported, knownTheSame);
 }
 
 void ChangesWorker::clear()
@@ -308,10 +194,9 @@ std::shared_ptr<ChangesWorker::Request> ChangesWorker::take (const Song& song, c
     request->epoch = epoch;
     request->number = ++number;
     request->withReported = reportedToo;
-    request->master = getMasterID (song).getRaw();
 
     // The song as it is now, a state (SongState.h: getSongState(), a cheap copy of each area's value), which the history's
-    // thread writes the trees of what changed from (work()): nothing copied here.
+    // thread compares what changed of (work()): nothing copied here.
     request->songNow = getSongState (song);
     const auto& now = request->songNow;
     std::set<std::uint64_t> devices;
@@ -327,9 +212,9 @@ std::shared_ptr<ChangesWorker::Request> ChangesWorker::take (const Song& song, c
     }
     else
     {
-        // The song's own parts and its tracks' order and names (makeSkeleton()), where they changed; each track that changed,
-        // its own parts alone, the master's by its key, with the plug-ins in it; each curve that changed, by its key.
-        request->skeleton = order || songOwn;
+        // The song's own line where its own parts or its tracks' order and names changed; each track that changed, the
+        // master's by its key, with the plug-ins in it; each curve that changed, by its key.
+        request->songLine = order || songOwn;
         request->tracks = tracks;
         request->curves = curves;
 
@@ -367,7 +252,6 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
         return { request.epoch, request.number, {} };
 
     s.index();
-    s.masterNow = request.master;
 
     // The reference's knobs of plug-ins that loaded after it was read, as they opened (the state it opened from is the one
     // the reference holds), so that a knob turned after shows as a change.
@@ -376,18 +260,21 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
             s.referenceParameters[device] = knobs;
 
     const PluginValues values { &s.referenceParameters, &request.parameters, request.withReported ? &request.reported : nullptr };
+    const auto& reference = *s.reference;
+    const auto& taken = request.songNow;
 
-    const auto compareTrack = [&s, &values] (std::uint64_t id, const juce::ValueTree& now)
+    // A track's line, or the master's by its key: what changed of it (SongDiff.h: findTrackChange(), findMasterChange()),
+    // named as the lines are assembled.
+    const auto compareTrack = [&s, &values, &reference, &taken] (std::uint64_t id)
     {
-        const auto found = s.referenceTracks.find (id);
-        const auto before = found != s.referenceTracks.end() ? found->second : juce::ValueTree();
+        const auto inBefore = holdsChannel (reference, id), inNow = holdsChannel (taken, id);
 
-        if (now.isValid())
-            s.automatableNow[id] = getAutomatableIDs (now);
+        if (inNow)
+            s.automatableNow[id] = getAutomatableIn (taken, id);
         else
             s.automatableNow.erase (id);
 
-        if (! before.isValid() && ! now.isValid())
+        if (! inBefore && ! inNow)
         {
             s.lines.erase (id);
             return;
@@ -398,90 +285,63 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
 
         ++tracksCompared;
 
-        // Named as the lines are assembled, from the song's tracks as they are now.
-        if (auto change = findTrackChange (before, now, s.reference, {}, values);
+        if (auto change = id == masterKey ? findMasterChange (reference, taken, values)
+                                          : findTrackChange (reference, taken, TrackID::fromRaw (id), values);
             change.kind != SongChange::Kind::changed || ! change.what.isEmpty())
             s.lines[id] = std::move (change);
         else
             s.lines.erase (id);
     };
 
-    const auto compareCurve = [&s] (const juce::String& key, const juce::ValueTree& now)
+    // A curve by its parameter: whether the two songs hold the same of it (none in both, or points alike as their files hold
+    // them: SongDiff.h).
+    const auto compareCurve = [&s, &reference, &taken] (const juce::String& key, const ParameterRef& parameter)
     {
-        const auto found = s.referenceCurves.find (key);
-        const auto before = found != s.referenceCurves.end() ? found->second : juce::ValueTree();
-
-        if ((before.isValid() || now.isValid()) && (! before.isValid() || ! now.isValid() || ! holdTheSame (before, now)))
-            s.differingCurves[key] = readID ((now.isValid() ? now : before)[schema::curveDevice]);
-        else
+        if (holdSameCurveAsWritten (reference, taken, parameter))
             s.differingCurves.erase (key);
+        else
+            s.differingCurves[key] = parameter.device.getRaw();
     };
-
-    // The trees of what changed, written here from the state taken on the message thread (take()), each counted as a copy.
-    const auto& taken = request.songNow;
 
     if (request.all)
     {
-        // Every part again, from the whole song.
-        const auto now = writeSongTree (taken);
-        countCopied ((juce::int64) taken.tracks.tracks.size() + 1);
+        // Every part again: every track either song has, the master, every curve, the song's own.
         s.lines.clear();
         s.differingCurves.clear();
         s.automatableNow.clear();
-        s.skeleton = now;
-        std::map<std::uint64_t, juce::ValueTree> tracksNow;
-
-        for (const auto& track : getTrackElements (now))
-            tracksNow[readID (track[schema::trackID])] = track;
-
-        if (const auto master = now.getChildWithName (schema::MASTER); master.isValid())
-            tracksNow[masterKey] = master;
-
         std::set<std::uint64_t> ids;
 
-        for (const auto& [id, track] : s.referenceTracks)
-            ids.insert (id);
+        for (const auto& entry : reference.tracks.tracks)
+            ids.insert (entry.first);
 
-        for (const auto& [id, track] : tracksNow)
-            ids.insert (id);
+        for (const auto& entry : taken.tracks.tracks)
+            ids.insert (entry.first);
 
         for (const auto id : ids)
-        {
-            const auto found = tracksNow.find (id);
-            compareTrack (id, found != tracksNow.end() ? found->second : juce::ValueTree());
-        }
+            compareTrack (id);
 
-        std::map<juce::String, juce::ValueTree> curvesNow;
+        compareTrack (masterKey);
 
-        for (const auto& curve : now.getChildWithName (schema::AUTOMATION))
-            curvesNow[schema::getElementKey (curve)] = curve;
+        for (const auto& parameter : findCurvesChanged (reference, taken))
+            s.differingCurves[getCurveKeyText (parameter)] = parameter.device.getRaw();
 
-        for (const auto& [key, curve] : s.referenceCurves)
-            if (curvesNow.count (key) == 0)
-                compareCurve (key, {});
-
-        for (const auto& [key, curve] : curvesNow)
-            compareCurve (key, curve);
-
-        s.songLine = findSongChange (s.reference, now);
+        s.songLine = findSongChange (reference, taken);
     }
     else
     {
         for (const auto id : request.tracks)
-        {
-            const auto master = taken.tracks.master.id;
-            countCopied (1);
-            compareTrack (id, copyTrack (taken, id == masterKey ? master : TrackID::fromRaw (id)));
-        }
+            compareTrack (id);
 
         for (const auto& key : request.curves)
-            compareCurve (key, copyCurve (taken, key));
-
-        if (request.skeleton)
         {
-            s.skeleton = makeSkeleton (taken);
-            s.songLine = findSongChange (s.reference, s.skeleton);
+            if (const auto parameter = readCurveKeyText (key))
+                compareCurve (key, *parameter);
+            else
+                s.differingCurves.erase (key);
         }
+
+        if (request.songLine)
+            s.songLine = findSongChange (reference, taken);
     }
 
     // The lines in the song's order: its tracks as they are now, those it hasn't any more, the master, then the song's own;
@@ -491,19 +351,22 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
     for (const auto& [key, device] : s.differingCurves)
         automated.insert (device);
 
-    const auto names = nameTracks (s.skeleton);
     Result result { request.epoch, request.number, {} };
 
     const auto addLine = [&] (std::uint64_t id, const juce::String& name, bool isMaster)
     {
         const auto line = s.lines.find (id);
-        const auto inBoth = s.referenceTracks.count (id) > 0 && (isMaster || names.count (id) > 0);
+        const auto inBoth = holdsChannel (reference, id) && holdsChannel (taken, id);
         auto touches = false;
 
         if (inBoth && ! automated.empty())
-            for (const auto* ids : { &s.automatableBefore[id], &s.automatableNow[id] })
-                touches =
-                    touches || std::any_of (ids->begin(), ids->end(), [&automated] (auto device) { return automated.count (device) > 0; });
+        {
+            for (const auto* kept : { &s.automatableBefore, &s.automatableNow })
+                if (const auto found = kept->find (id); found != kept->end())
+                    touches = touches
+                              || std::any_of (found->second.begin(), found->second.end(),
+                                              [&automated] (auto device) { return automated.count (device) > 0; });
+        }
 
         if (line == s.lines.end() && ! touches)
             return;
@@ -518,7 +381,7 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
 
         // The master's line named by its ID now (its key is none of its IDs).
         if (isMaster)
-            change.trackID = s.masterNow;
+            change.trackID = taken.tracks.master.id.getRaw();
 
         change.name = name;
 
@@ -528,20 +391,17 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
         result.changes.push_back (std::move (change));
     };
 
-    std::set<std::uint64_t> shown;
+    const auto orderNow = makeTrackOrder (taken.tracks);
 
-    for (const auto& track : getTrackElements (s.skeleton))
-    {
-        const auto id = readID (track[schema::trackID]);
-        shown.insert (id);
-        addLine (id, names.at (id), false);
-    }
+    for (const auto id : orderNow.order)
+        if (holdsChannel (taken, id.getRaw()))
+            addLine (id.getRaw(), getTrackNameIn (taken.tracks, orderNow, id), false);
 
-    for (const auto& track : getTrackElements (s.reference))
-        if (const auto id = readID (track[schema::trackID]); shown.count (id) == 0)
-            addLine (id, getTrackNameIn (s.reference, track), false);
+    for (const auto id : s.referenceOrder.order)
+        if (holdsChannel (reference, id.getRaw()) && ! holdsChannel (taken, id.getRaw()))
+            addLine (id.getRaw(), getTrackNameIn (reference.tracks, s.referenceOrder, id), false);
 
-    if (const auto master = s.reference.getChildWithName (schema::MASTER); master.isValid() && s.masterNow != 0)
+    if (reference.tracks.master.id.isValid() && taken.tracks.master.id.isValid())
         addLine (masterKey, "Master", true);
 
     if (! s.songLine.what.isEmpty())
@@ -549,7 +409,7 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
 
     // Against a version numbered otherwise than the song (Schema.h: idNumbering), whose items matched by ID would be taken for
     // others (every track listed as removed and added): one line that says so, as a line's restore and a merge refuse it.
-    if (s.skeleton.isValid() && ! areNumberedAlike (s.reference, s.skeleton))
+    if (reference.songOwn.idNumbering != taken.songOwn.idNumbering)
         result.changes = { makeNumberedOtherwiseLine() };
 
     return result;
@@ -558,15 +418,5 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
 juce::int64 ChangesWorker::countTracksCompared()
 {
     return tracksCompared.load();
-}
-
-juce::int64 ChangesWorker::countTracksCopied()
-{
-    return tracksCopied.load();
-}
-
-juce::int64 ChangesWorker::countCopiedOnMessageThread()
-{
-    return copiedOnMessageThread.load();
 }
 } // namespace phazite

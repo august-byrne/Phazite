@@ -227,6 +227,69 @@ void TreeSink::end()
 }
 
 //==============================================================================
+void PropertySink::set (std::string_view name, const juce::var& value)
+{
+    if (depth == 0)
+        add (juce::Identifier (juce::String::fromUTF8 (name.data(), (int) name.size())), value);
+}
+
+void PropertySink::add (const juce::Identifier& name, juce::var value)
+{
+    if (depth != 0)
+        return;
+
+    for (auto& [held, was] : properties)
+    {
+        if (held == name)
+        {
+            was = std::move (value);
+            return;
+        }
+    }
+
+    properties.emplace_back (name, std::move (value));
+}
+
+//==============================================================================
+ElementListSink::ElementListSink()
+    : elements (1),
+      open { 0 }
+{
+}
+
+void ElementListSink::begin (const juce::Identifier& type)
+{
+    elements.push_back ({ .type = type, .depth = (int) open.size(), .properties = {} });
+    open.push_back (elements.size() - 1);
+}
+
+void ElementListSink::begin (std::string_view type)
+{
+    begin (juce::Identifier (juce::String::fromUTF8 (type.data(), (int) type.size())));
+}
+
+void ElementListSink::set (std::string_view name, const juce::var& value)
+{
+    add (juce::Identifier (juce::String::fromUTF8 (name.data(), (int) name.size())), value);
+}
+
+void ElementListSink::add (const juce::Identifier& name, juce::var value)
+{
+    auto& properties = elements[open.back()].properties;
+
+    for (auto& [held, was] : properties)
+    {
+        if (held == name)
+        {
+            was = std::move (value);
+            return;
+        }
+    }
+
+    properties.emplace_back (name, std::move (value));
+}
+
+//==============================================================================
 void DocumentSink::begin (const schema::Element& type)
 {
     const auto* text = type.getCharPointer().getAddress();

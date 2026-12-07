@@ -112,4 +112,5 @@ template <ElementSink Sink>
 void writeChordLaneEntries (Sink&, const ChordLaneValue&);
 extern template void writeChordLaneEntries (TextSink&, const ChordLaneValue&);
 extern template void writeChordLaneEntries (TreeSink&, const ChordLaneValue&);
+extern template void writeChordLaneEntries (ElementListSink&, const ChordLaneValue&);
 } // namespace phazite

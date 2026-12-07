@@ -587,7 +587,12 @@ namespace schema
 
     bool isUncountedProperty (const juce::ValueTree& tree, const juce::Identifier& property)
     {
-        return isAmong (property, getTables().on (tree.getType()).uncounted);
+        return isUncountedProperty (tree.getType(), property);
+    }
+
+    bool isUncountedProperty (const juce::Identifier& type, const juce::Identifier& property)
+    {
+        return isAmong (property, getTables().on (type).uncounted);
     }
 
     bool isUncountedElement (const juce::ValueTree& parent, const juce::ValueTree& element)

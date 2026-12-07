@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // MIDI learn (model/midi/MidiLinkModel.h): a hardware controller linked to a parameter, saved in the song, turning it as its
 // control does; what the MIDI inputs send reaching it through AudioIO::takeMidi(), as an input's thread calls it.
+#include "ChangesAlike.h"
 #include "EnginePlayback.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"
@@ -726,6 +727,7 @@ TEST_CASE ("A link made is a change of the song's own in its versions: \"Update 
     CHECK (phazite::findSongChange (before, after).what.contains ("MIDI links"));
     CHECK (phazite::summarise (phazite::findChanges (before, after)) == "Update MIDI links");
     CHECK (phazite::findChanges (after, after).empty());
+    phazite::test::checkChangesAlike (before, after);
 }
 
 TEST_CASE ("A burst that changed nothing begins no step: a drag begun before the knob rests is one step, which Undo takes back")

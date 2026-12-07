@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The changes since the last version worked out on the history's thread (docs/design/versions.md: Off the message thread;
-// roadmap S4.5): from copies of what the song's notifications said changed, a round at a time, the last list kept until the
-// next is in, whose listeners are told then; never a list of another song's, nor an older one last.
+// The changes since the last version worked out on the history's thread (docs/design/versions.md: Off the message thread):
+// from the parts of the song's state its notifications said changed, a round at a time, the last list kept until the next
+// is in, whose listeners are told then; never a list of another song's, nor an older one last.
+#include "ChangesAlike.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestPlugin.h"
@@ -137,12 +138,18 @@ void checkChangesAreWhole (phazite::ProjectContext& context, const juce::String&
     const auto version = history.readSong (phazite::getLastVersion (context)->id);
     REQUIRE (version.isValid());
 
-    for (const auto& change : phazite::findChanges (version, phazite::test::copyWholeSong (*phazite::findSong (context))))
+    const auto songNow = phazite::test::copyWholeSong (*phazite::findSong (context));
+
+    for (const auto& change : phazite::findChanges (version, songNow))
         whole.add (describe (change));
 
     CHECK_MESSAGE (worked == whole, "worked out from what changed:\n  " << worked.joinIntoString ("\n  ")
                                                                         << "\nthe whole songs compared:\n  "
                                                                         << whole.joinIntoString ("\n  "));
+
+    // The two songs' states compared as values say the same as their trees, the song's own state too.
+    checkChangesAlike (version, songNow);
+    checkChangesAlike (phazite::readSongTree (version), phazite::getSongState (*phazite::findSong (context)));
 }
 } // namespace
 
@@ -195,9 +202,9 @@ TEST_CASE ("The changes since the last version, worked out from what changed, ar
 
 TEST_CASE ("A tempo change and nothing else changes the song's own line alone, and a tempo set back by another edit leaves no change")
 {
-    // What the song's own line is worked out from (ChangesWorker.cpp: makeSkeleton()) holds the tempo map whole, as the song
-    // does: one that held none, or an empty one, would leave the song's own line changed with the tempo back where the version
-    // has it.
+    // What the song's own line is worked out from (SongDiff.h: findSongChange() of the round's state) is the tempo map whole,
+    // as the song holds it: one compared as none, or as an empty one, would leave the song's own line changed with the tempo
+    // back where the version has it.
     TestSong s;
     s.addTrack ("Bass");
     keepVersion (s.context, "First");
@@ -218,9 +225,9 @@ TEST_CASE ("A tempo change and nothing else changes the song's own line alone, a
 
 TEST_CASE ("A tempo change in a song with a MIDI link names the tempo alone in the song's own line")
 {
-    // What the song's own line is worked out from (ChangesWorker.cpp: makeSkeleton()) holds the song's MIDI links whole, as
-    // the song does: one that held none would name the MIDI links in the song's own line at any change of the song's own, as
-    // gone, where the whole songs compared name the tempo alone.
+    // What the song's own line is worked out from (SongDiff.h: findSongChange() of the round's state) is the song's MIDI links
+    // whole, as the song holds them: links compared as none would name the MIDI links in the song's own line at any change of
+    // the song's own, as gone, where the whole songs compared name the tempo alone.
     TestSong s;
     const auto bass = s.addTrack ("Bass");
     auto& song = *phazite::findSong (s.context);
@@ -244,8 +251,8 @@ TEST_CASE ("A tempo change in a song with a MIDI link names the tempo alone in t
 
 TEST_CASE ("A MIDI link added alone, or removed alone, is listed once, in the song's own line, as its MIDI links")
 {
-    // What the song's own line is worked out from (ChangesWorker.cpp: makeSkeleton()) holds the song's MIDI links: one that
-    // held none compared none with none, and a link added to a song whose kept version had none was listed nowhere.
+    // What the song's own line is worked out from (SongDiff.h: findSongChange() of the round's state) is the song's MIDI
+    // links: compared as none with none, a link added to a song whose kept version had none was listed nowhere.
     TestSong s;
     const auto bass = s.addTrack ("Bass");
     auto& song = *phazite::findSong (s.context);
@@ -764,7 +771,7 @@ TEST_CASE ("A drag is compared once it is committed, and rounds come at most onc
     keepVersion (s.context, "First");
     REQUIRE (phazite::countChanges (withChangesIn (s.context)) == 0);
     auto& song = *phazite::findSong (s.context);
-    const auto copied = phazite::ChangesWorker::countTracksCopied();
+    const auto compared = phazite::ChangesWorker::countTracksCompared();
 
     // A fader dragged through many moves, the badge and the view asking all along: no round until it is committed.
     {
@@ -777,13 +784,13 @@ TEST_CASE ("A drag is compared once it is committed, and rounds come at most onc
             phazite::countChanges (s.context);
         }
 
-        CHECK (phazite::ChangesWorker::countTracksCopied() == copied);
+        CHECK (phazite::ChangesWorker::countTracksCompared() == compared);
         CHECK_FALSE (phazite::areChangesWorkedOut (s.context));
         drag.commit();
     }
 
     CHECK (phazite::countChanges (withChangesIn (s.context)) == 1);
-    CHECK (phazite::ChangesWorker::countTracksCopied() - copied == 1);
+    CHECK (phazite::ChangesWorker::countTracksCompared() - compared == 1);
 }
 
 TEST_CASE ("A round of a reference let go of since it was taken works nothing out, and counts nothing")
@@ -820,7 +827,7 @@ TEST_CASE ("A plug-in's change in its own window has its track compared again al
 {
     // What the history takes of a plug-in's own change (VersionHistory.cpp: takeChangesOutsideHistory(), the song's plug-ins
     // by their IDs and channels; readPluginParameters(), their knobs): the moved plug-in's track's line, that track alone
-    // copied and compared, never the whole song.
+    // compared, never the whole song.
     const phazite::test::TestPlugin plugin;
     TestSong s;
     auto& song = *phazite::findSong (s.context);

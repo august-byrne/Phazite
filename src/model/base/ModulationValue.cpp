@@ -705,6 +705,7 @@ juce::ValueTree writeModulatorElement (const ModulatorValue& value)
 
 template void writeModulator (TextSink&, const ModulatorValue&);
 template void writeModulator (TreeSink&, const ModulatorValue&);
+template void writeModulator (ElementListSink&, const ModulatorValue&);
 
 bool keepModulatorAsHeld (juce::ValueTree element)
 {

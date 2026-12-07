@@ -184,6 +184,7 @@ template <ElementSink Sink>
 void writeClip (Sink&, const ClipValue&, const ClipNotes* notes);
 extern template void writeClip (TextSink&, const ClipValue&, const ClipNotes*);
 extern template void writeClip (TreeSink&, const ClipValue&, const ClipNotes*);
+extern template void writeClip (ElementListSink&, const ClipValue&, const ClipNotes*);
 
 // A clip's value kept within what a clip holds, as the clips' code keeps what it sets, and as a song made of a file's state
 // reads a clip from its element (SongState.h: readSongElements()): nothing of the other kind of clip's properties (each

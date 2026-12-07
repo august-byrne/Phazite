@@ -4274,8 +4274,9 @@ TEST_CASE (
     REQUIRE (phazite::countChanges (phazite::test::withChangesIn (s.context)) == 0);
     auto* history = phazite::getVersionHistory (s.context);
 
-    // Told again and again, nothing changed: nothing compared.
+    // Told again and again, nothing changed: nothing compared, no track among it.
     auto before = phazite::countElementsCompared();
+    const auto tracksWhileTold = phazite::ChangesWorker::countTracksCompared();
 
     for (int i = 0; i < 20; ++i)
     {
@@ -4284,10 +4285,13 @@ TEST_CASE (
     }
 
     CHECK (phazite::countElementsCompared() == before);
+    CHECK (phazite::ChangesWorker::countTracksCompared() == tracksWhileTold);
 
-    // What the whole song's comparison looks at, against which the others are measured.
+    // What the whole song's comparison looks at, against which the others are measured: the version's song read as a state of
+    // its own, which shares nothing with the song's, so that every entry is compared.
+    const auto versionSong = phazite::readSongTree (history->getLastVersionSong());
     before = phazite::countElementsCompared();
-    REQUIRE (phazite::findChanges (history->getLastVersionSong(), phazite::test::copyWholeSong (song)).empty());
+    REQUIRE (phazite::findChanges (versionSong, phazite::getSongState (song)).empty());
     const auto wholeSong = phazite::countElementsCompared() - before;
 
     // The count is the whole program's: what this history and those that went still compare on their threads is in first (a
@@ -4302,28 +4306,34 @@ TEST_CASE (
     CHECK (phazite::countChanges (phazite::test::withChangesIn (s.context)) == 1);
     const auto noteAdded = phazite::countElementsCompared() - before;
 
-    // A plug-in's own change, in its window: its track compared again, not the song.
+    // A plug-in's own change, in its window: its track compared again, not the song's 32 and the master. Its track's values
+    // are the version's (the version saved of the song shares them), so the comparison may read none of them: the rounds'
+    // tracks counted, one, or two where a second round runs before the changes are in (the track marked again, as
+    // VersionsChangesTests.cpp's plug-in in a container explains).
     before = phazite::countElementsCompared();
+    const auto tracksBefore = phazite::ChangesWorker::countTracksCompared();
     song.markChangedOutsideHistory (device.getRaw());
     phazite::test::dispatchPendingMessages();
     phazite::countChanges (phazite::test::withChangesIn (s.context));
     const auto pluginChanged = phazite::countElementsCompared() - before;
 
-    INFO ("Elements compared: the whole song " << wholeSong << ", a note added " << noteAdded << ", a plug-in's own change "
-                                               << pluginChanged);
+    MESSAGE ("Elements compared: the whole song " << wholeSong << ", a note added " << noteAdded << ", a plug-in's own change "
+                                                  << pluginChanged);
     CHECK (noteAdded > 0);
     CHECK (noteAdded * 8 < wholeSong);
-    CHECK (pluginChanged > 0);
+    const auto tracksCompared = phazite::ChangesWorker::countTracksCompared() - tracksBefore;
+    CHECK (tracksCompared >= 1);
+    CHECK (tracksCompared <= 2);
     CHECK (pluginChanged * 8 < wholeSong);
     CHECK (phazite::test::holdsExactTrackOrder (song));
 }
 
-TEST_CASE ("Performance gate: an edit has the versions copy and compare the one track it changed, on the history's thread, never "
-           "on the message thread")
+TEST_CASE ("Performance gate: an edit has the versions compare the one track it changed, on the history's thread, never on the "
+           "message thread")
 {
     // S4.5 (docs/design/versions.md: Off the message thread): the changes since the last version are worked out on the
-    // history's thread from copies of what the song's notifications said changed. An edit copies its track alone, compares
-    // it alone, and the message thread compares nothing, however many tracks the song has.
+    // history's thread from the parts of the song's state its notifications said changed. An edit compares its track alone,
+    // and the message thread compares nothing and writes no tree of the song, however many tracks the song has.
     phazite::test::TestSong s;
     const auto built = phazite::test::buildBenchmarkSong (s, 32, 16.0);
     REQUIRE (phazite::test::waitForVersionHistory (s.context));
@@ -4333,24 +4343,24 @@ TEST_CASE ("Performance gate: an edit has the versions copy and compare the one 
     REQUIRE (phazite::test::waitForVersionHistory (s.context));
     REQUIRE (phazite::countChanges (phazite::test::withChangesIn (s.context)) == 0);
 
-    // The copies made from the round's state on the history's thread: none on the message thread
-    // (ChangesWorker::countCopiedOnMessageThread()), which takes the song's state alone (ChangesWorker.cpp: take()).
+    // The rounds compare on the history's thread: nothing compared on the message thread, and no tree of the song written there
+    // (WholeState.h: countSongTreesWritten()), which takes the song's state alone (ChangesWorker.cpp: take()).
     struct Counts
     {
-        juce::int64 copied, compared, onMessageThread, copiedOnMessageThread;
+        juce::int64 compared, onMessageThread;
+        int treesOnMessageThread;
     };
 
     const auto count = []
     {
-        return Counts { phazite::ChangesWorker::countTracksCopied(), phazite::ChangesWorker::countTracksCompared(),
-                        phazite::countElementsComparedOnMessageThread(), phazite::ChangesWorker::countCopiedOnMessageThread() };
+        return Counts { phazite::ChangesWorker::countTracksCompared(), phazite::countElementsComparedOnMessageThread(),
+                        phazite::countSongTreesWritten().onMessageThread };
     };
 
     // A version just saved of the song as it is: no changes, known without a round.
     auto before = count();
     phazite::countChanges (phazite::test::withChangesIn (s.context));
     auto after = count();
-    CHECK (after.copied == before.copied);
     CHECK (after.compared == before.compared);
 
     // A note added to one clip, then to another track's: each its track, once.
@@ -4362,13 +4372,12 @@ TEST_CASE ("Performance gate: an edit has the versions copy and compare the one 
         phazite::test::dispatchPendingMessages();
         CHECK (phazite::countChanges (phazite::test::withChangesIn (s.context)) == edit + 1);
         after = count();
-        CHECK (after.copied - before.copied == 1);
         CHECK (after.compared - before.compared == 1);
         CHECK (after.onMessageThread == before.onMessageThread);
-        CHECK (after.copiedOnMessageThread == before.copiedOnMessageThread);
+        CHECK (after.treesOnMessageThread == before.treesOnMessageThread);
     }
 
-    // Told again and again, nothing changed: nothing copied or compared.
+    // Told again and again, nothing changed: nothing compared.
     before = count();
 
     for (int i = 0; i < 10; ++i)
@@ -4378,15 +4387,14 @@ TEST_CASE ("Performance gate: an edit has the versions copy and compare the one 
     }
 
     after = count();
-    CHECK (after.copied == before.copied);
     CHECK (after.compared == before.compared);
     CHECK (after.onMessageThread == before.onMessageThread);
 }
 
-TEST_CASE ("Performance gate: a track's own edit has the versions copy and compare that track alone")
+TEST_CASE ("Performance gate: a track's own edit has the versions compare that track alone")
 {
-    // A rename, a colour, a mute, a volume and the master's volume, each copied and compared alone (ChangesWorker.cpp: take(),
-    // a track found by its ID), however many tracks the song has.
+    // A rename, a colour, a mute, a volume and the master's volume, each compared alone (ChangesWorker.cpp: take(), a track
+    // found by its ID), however many tracks the song has.
     phazite::test::TestSong s;
     const auto built = phazite::test::buildBenchmarkSong (s, 32, 16.0);
     auto& song = getSong (s);
@@ -4420,23 +4428,20 @@ TEST_CASE ("Performance gate: a track's own edit has the versions copy and compa
     for (const auto& edit : edits)
     {
         INFO (std::string (edit.what));
-        const auto copied = phazite::ChangesWorker::countTracksCopied();
         const auto compared = phazite::ChangesWorker::countTracksCompared();
         edit.make();
         phazite::test::dispatchPendingMessages();
         phazite::countChanges (phazite::test::withChangesIn (s.context));
-        CHECK (phazite::ChangesWorker::countTracksCopied() - copied == 1);
         CHECK (phazite::ChangesWorker::countTracksCompared() - compared == 1);
     }
 }
 
 TEST_CASE ("Performance gate: a round of the versions' changes after a rename on a song of 40 tracks reads no track whole")
 {
-    // A rename marks its track and the tracks' names (VersionHistory.cpp: markTrack()), so the round copies that track and the
-    // song's skeleton (ChangesWorker.cpp: makeSkeleton(): each track's ID, kind and name, in its folder, and the master's ID),
-    // written on the history's thread from the song's state, which the message thread takes alone (ChangesWorker.cpp: take()).
-    // The skeleton reads those three fields one at a time from the state's tracks, each folder's list in its order, never a
-    // track read whole (countTracksReadAsValues()); the message thread's part allocates far less than the copies did there.
+    // A rename marks its track and the tracks' names (VersionHistory.cpp: markTrack()), so the round compares that track and
+    // the song's own line (its tracks' order among it) on the history's thread, from the song's state, which the message thread
+    // takes alone (ChangesWorker.cpp: take()), never a track read whole (countTracksReadAsValues()); and what the message
+    // thread's part allocates (the state taken and the marks handed over), the same whatever the song holds.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 40);
 
@@ -4469,7 +4474,7 @@ TEST_CASE ("Performance gate: a round of the versions' changes after a rename on
     const auto allocations = phazite::test::countAllocations ([&] { request = worker.take (*song, none, none, {}); });
     const auto readWhole = phazite::countTracksReadAsValues() - whole;
     REQUIRE (request != nullptr);
-    CHECK (request->skeleton);
+    CHECK (request->songLine);
     CHECK (request->tracks.size() == 1);
     MESSAGE ("A round after a rename on 40 tracks: tracks read whole " << readWhole << ", allocations " << allocations.value_or (-1));
     CHECK (readWhole == 0);
@@ -4478,19 +4483,15 @@ TEST_CASE ("Performance gate: a round of the versions' changes after a rename on
         return;
 
 #if JUCE_WINDOWS
-    // Measured 2026-11-23 on Windows (MSVC's Debug build), the whole round's copies (the renamed track's, with its devices,
-    // and the skeleton), the same in every run: 126 with the walk of the track list's elements the skeleton made before the
-    // tracks' readers moved, 405 with each track read whole (getTracksValue()) and its element written, 130 with the list
-    // of the index's elements and the open folders; 20 since the round takes the song's state alone, its copies made on the
-    // history's thread (2026-11-24).
+    // Its allocations on Windows (MSVC's Debug build), the same in every run: 20 (2026-12-07), with a few to spare.
     CHECK (*allocations <= 24);
 #endif
 }
 
-TEST_CASE ("Performance gate: a drag in a clip of 50,000 notes copies its track for the versions once, as it is committed")
+TEST_CASE ("Performance gate: a drag in a clip of 50,000 notes has the versions compare its track once, as it is committed")
 {
-    // The review of S4.5: rounds of the changes ran back to back during a drag, each copying the dragged clip's whole track on
-    // the message thread. None runs while a gesture is open; one, after it.
+    // No round of the changes runs while a gesture is open, however many moves a drag makes and however often the badge and
+    // the view ask; one runs after it, and compares the dragged clip's track.
     phazite::test::TestSong s;
     const auto clip = s.addMidiClip (s.firstTrack, 0.0, 64.0);
 
@@ -4526,7 +4527,7 @@ TEST_CASE ("Performance gate: a drag in a clip of 50,000 notes copies its track 
 
     // A note of it dragged through many moves, the badge and the view asking all along.
     auto& song = *phazite::findSong (s.context);
-    const auto copied = phazite::ChangesWorker::countTracksCopied();
+    const auto compared = phazite::ChangesWorker::countTracksCompared();
 
     {
         phazite::Gesture drag (song, "Move Notes");
@@ -4540,12 +4541,12 @@ TEST_CASE ("Performance gate: a drag in a clip of 50,000 notes copies its track 
             phazite::countChanges (s.context);
         }
 
-        CHECK (phazite::ChangesWorker::countTracksCopied() == copied);
+        CHECK (phazite::ChangesWorker::countTracksCompared() == compared);
         drag.commit();
     }
 
     CHECK (phazite::countChanges (phazite::test::withChangesIn (s.context)) == 1);
-    CHECK (phazite::ChangesWorker::countTracksCopied() - copied == 1);
+    CHECK (phazite::ChangesWorker::countTracksCompared() - compared == 1);
 }
 
 TEST_CASE ("Performance gate: the check for unsaved changes compares no element after a notification that changes nothing, and a "
@@ -5646,12 +5647,13 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
            "started and the changes' rounds write no whole song as a tree on the message thread")
 {
     // What takes the song whole takes its state on the message thread (SongState.h: getSongState()) and writes its tree where
-    // the work is done: the writer's thread of a save in the background and of an autosave (model/project/internal/
-    // Project.h), the history's thread of a version, a branch's song left, a merge and the changes' rounds
-    // (model/versions/). Counted: whole songs written as trees on the message thread (WholeState.h: countSongTreesWritten()),
-    // and the changes' copies made there (ChangesWorker::countCopiedOnMessageThread()), around each. What is left there: a
-    // save on the message thread (Project::save(), the save a switch or a new branch asks: TestSong::save), which writes
-    // its file's text there, with no tree, once each (countSongTextsWritten()), counted apart.
+    // the work is done (the writer's thread of a save in the background and of an autosave: model/project/internal/
+    // Project.h; the history's thread of a version, a branch's song left and a merge: model/versions/), or compares it there
+    // (the changes' rounds, which write no tree). Counted: whole songs written as trees on the message thread (WholeState.h:
+    // countSongTreesWritten()), around each, and what the changes' round compared there (SongDiff.h:
+    // countElementsComparedOnMessageThread()), none. What is left there: a save on the message thread (Project::save(), the
+    // save a switch or a new branch asks: TestSong::save), which writes its file's text there, with no tree, once each
+    // (countSongTextsWritten()), counted apart.
     phazite::test::TestSong s;
     const auto built = phazite::test::buildBenchmarkSong (s, 4, 8.0);
     auto& song = getSong (s);
@@ -5668,7 +5670,6 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
 
     const auto onMessageThread = [] { return phazite::countSongTreesWritten().onMessageThread; };
     const auto textsOnMessageThread = [] { return phazite::countSongTextsWritten().onMessageThread; };
-    const auto copiesBefore = phazite::ChangesWorker::countCopiedOnMessageThread();
     const auto splitsBefore = phazite::countSongsSplit().onMessageThread;
     auto volume = -1.0f;
     const auto edit = [&] { phazite::setChannelVolume (song, built.tracks[0], volume -= 0.5f); };
@@ -5729,6 +5730,8 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
     written ("a merge started",
              [&] { REQUIRE (phazite::test::finished (s.context, [&] { return phazite::startMerge (s.context, theirs); })); });
 
+    const auto comparedBefore = phazite::countElementsComparedOnMessageThread();
+
     written ("the changes' round after an edit",
              [&]
              {
@@ -5737,7 +5740,7 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
                  phazite::countChanges (phazite::test::withChangesIn (s.context));
              });
 
-    CHECK (phazite::ChangesWorker::countCopiedOnMessageThread() == copiesBefore);
+    CHECK (phazite::countElementsComparedOnMessageThread() == comparedBefore);
     CHECK (phazite::countSongsSplit().onMessageThread == splitsBefore);
     CHECK (saves > 0);
 }

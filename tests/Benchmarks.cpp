@@ -1404,10 +1404,12 @@ TEST_CASE ("Benchmark: a song of 100 tracks, its blocks at 128 and 512 samples, 
 TEST_CASE ("Benchmark: the versions' changes on a song of 100 tracks, the message thread's work for an edit"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
-    // S4.5's Done-when (docs/design/versions-cut.md): the Versions view never stalls the window on a large song. The changes
+    // What the versions promise (docs/design/versions-cut.md): the Versions view never stalls the window on a large song. The changes
     // since the last version are worked out on the history's thread (model/versions/internal/ChangesWorker.h): for each edit,
-    // what the message thread does as the badge and the view ask for them (the track that changed copied and handed over),
-    // how long until they are in, and, against them, the whole song compared, as the message thread did before.
+    // what the message thread does as the badge and the view ask for them (the song's state taken and handed over), how long
+    // until they are in, and, against them, the whole song compared: as trees (what a merge's preview compares), as values of
+    // states that share nothing (a version read as a state), and as values of the song's state against the one the version
+    // was saved from (what the history compares after the 20 edits, the parts they didn't touch shared).
     phazite::test::TestSong s;
     const auto built = phazite::test::buildBenchmarkSong (s, 100, 64.0);
     auto& song = *phazite::findSong (s.context);
@@ -1417,7 +1419,8 @@ TEST_CASE ("Benchmark: the versions' changes on a song of 100 tracks, the messag
     REQUIRE (phazite::test::dispatchMessagesUntil ([&result] { return result.has_value(); }, phazite::test::versionHistoryTimeout));
     REQUIRE (phazite::test::waitForVersionHistory (s.context));
     phazite::test::withChangesIn (s.context);
-    std::vector<double> asked, inAfter, whole;
+    const auto saved = phazite::getSongState (song); // as the version was saved of it
+    std::vector<double> asked, inAfter, whole, wholeValues, againstSaved;
 
     for (int i = 0; i < 20; ++i)
     {
@@ -1434,20 +1437,25 @@ TEST_CASE ("Benchmark: the versions' changes on a song of 100 tracks, the messag
     }
 
     const auto& versionSong = phazite::getVersionHistory (s.context)->getLastVersionSong();
+    const auto versionState = phazite::readSongTree (versionSong);
+    const auto stateNow = phazite::getSongState (song);
 
     for (int i = 0; i < 5; ++i)
+    {
         whole.push_back (millisecondsOf ([&] { phazite::findChanges (versionSong, phazite::test::copyWholeSong (song)); }));
+        wholeValues.push_back (millisecondsOf ([&] { phazite::findChanges (versionState, stateNow); }));
+        againstSaved.push_back (millisecondsOf ([&] { phazite::findChanges (saved, stateNow); }));
+    }
+
+    const auto row = [] (const std::vector<double>& times) -> juce::String
+    { return milliseconds (phazite::test::percentileOf (times, 0.5)) + " | " + milliseconds (phazite::test::percentileOf (times, 1.0)); };
 
     juce::String report ("\n| 100 tracks, the versions' changes | Median | Most |\n|---|---|---|\n");
-    report << "| The message thread's work for an edit: its track copied and handed over | "
-           << milliseconds (phazite::test::percentileOf (asked, 0.5)) << " | " << milliseconds (phazite::test::percentileOf (asked, 1.0))
-           << " |\n";
-    report << "| Until the changes are in, worked out on the history's thread | "
-           << milliseconds (phazite::test::percentileOf (inAfter, 0.5)) << " | "
-           << milliseconds (phazite::test::percentileOf (inAfter, 1.0)) << " |\n";
-    report << "| The whole song compared, as the message thread did before S4.5 | "
-           << milliseconds (phazite::test::percentileOf (whole, 0.5)) << " | " << milliseconds (phazite::test::percentileOf (whole, 1.0))
-           << " |\n";
+    report << "| The message thread's work for an edit: the song's state taken and handed over | " << row (asked) << " |\n";
+    report << "| Until the changes are in, worked out on the history's thread | " << row (inAfter) << " |\n";
+    report << "| The whole song compared as trees, its tree written | " << row (whole) << " |\n";
+    report << "| The whole song compared as values, two states that share nothing | " << row (wholeValues) << " |\n";
+    report << "| The song's state compared with the one its version was saved from, after 20 edits | " << row (againstSaved) << " |\n";
     report << "\nChanges listed: " << juce::String (phazite::countChanges (s.context)) << "\n";
     MESSAGE (report);
 }

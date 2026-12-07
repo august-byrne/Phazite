@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Branches and merges of a project's versions (docs/design/versions.md: Branches, Merging; step V4): through the model, as the
 // Versions view and its commands make them, each switch making the song the other branch's in place.
+#include "ChangesAlike.h"
 #include "EnginePlayback.h"
 #include "SongIDs.h"
 #include "TestPlugin.h"
@@ -586,6 +587,7 @@ TEST_CASE ("A branch that ungrouped a folder and moved a clip merges with the fo
     phazite::undo (song);
     checkIDs (song);
     CHECK (phazite::findChanges (before, phazite::test::copyWholeSong (song)).empty());
+    phazite::test::checkChangesAlike (before, phazite::test::copyWholeSong (song));
     phazite::redo (song);
     checkIDs (song);
     CHECK (phazite::getClips (song, b.drums) == std::vector { clip });
@@ -594,6 +596,7 @@ TEST_CASE ("A branch that ungrouped a folder and moved a clip merges with the fo
     phazite::cancelMerge (b.s.context);
     checkIDs (song);
     CHECK (phazite::findChanges (before, phazite::test::copyWholeSong (song)).empty());
+    phazite::test::checkChangesAlike (before, phazite::test::copyWholeSong (song));
     CHECK (phazite::getTracksInFolder (song, folder) == std::vector { b.bass, b.drums });
     REQUIRE (phazite::test::finished (b.s.context, [&] { return phazite::startMerge (b.s.context, theirs); }));
     phazite::finishMerge (b.s.context);

@@ -2,8 +2,9 @@
 // The model's fuzzer: songs of a project made by long runs of random edits (RandomEdits.h: every kind the model has, the
 // edits of notes, controllers' values and clips of alias groups among them), each one undo step, a share of them in a
 // gesture committed or rolled back, with undos and redos among them; checked as they go. After every operation the song
-// holds together (SongCheck.h, with the alias rule), the operation made one undo step at most, and the plan of a player
-// that keeps from plan to plan what didn't change plays as a fresh player's whole compile does (PlanCheck.h); and every so
+// holds together (SongCheck.h, with the alias rule), the operation made one undo step at most, the plan of a player
+// that keeps from plan to plan what didn't change plays as a fresh player's whole compile does (PlanCheck.h), and the
+// versions' changes it made are the same found as values and as trees (ChangesAlike.h); and every so
 // many operations: what the views were told covers what changed (ProjectContext::Listener::songChanged(): a clip whose notes
 // changed was in a group of changed clips), every step since the project opened undoes and redoes exactly (UndoCheck.h's
 // walk), the song made like the one the last interval left (as a version applied, a merge), that undone and done again,
@@ -14,6 +15,7 @@
 // PHAZITE_FUZZ_TIMES runs each case's own count of songs that many times over (a nightly run: 30), and PHAZITE_FUZZ_ROUND
 // runs that round's song alone. Each failure says the song's seed, the setting that runs it alone and the operation's
 // number, which make it again.
+#include "ChangesAlike.h"
 #include "Fuzzer.h"
 #include "PlanCheck.h"
 #include "RandomEdits.h"
@@ -168,6 +170,7 @@ struct Run
     void operate (int number)
     {
         auto& now = getSong();
+        const auto stateBefore = phazite::getSongState (now); // what the versions' changes are compared from (below)
         const auto which = random.nextInt (100);
         drawn.clear();
         INFO ("what the operation was (an edit by its kind in RandomEdits.cpp):" << drawn);
@@ -231,6 +234,12 @@ struct Run
         checkEditedSong (now);
         checkPlan ("the operation");
 
+        // The changes the operation made, each way, as values (the two states share what it didn't touch) and as trees: the
+        // same (ChangesAlike.h).
+        const auto stateAfter = phazite::getSongState (now);
+        checkChangesAlike (stateBefore, stateAfter);
+        checkChangesAlike (stateAfter, stateBefore);
+
         if ((number + 1) % operationsBetweenChecks == 0)
             checkAtInterval();
     }
@@ -272,6 +281,10 @@ struct Run
         // the player that keeps parts follows each.
         const auto state = phazite::getSongState (now);
         const auto depth = getDepth();
+
+        // The changes since the last interval, each way, of states that share nothing, as values and as trees: the same.
+        checkChangesAlike (phazite::readSongTree (earlier), state);
+        checkChangesAlike (state, phazite::readSongTree (earlier));
 
         {
             const phazite::UndoStep step (now, "Apply Version");

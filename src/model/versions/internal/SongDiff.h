@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What differs between two songs (docs/design/versions.md: Differences): by track, the master and the song itself, in Phazite's
 // own words, leaving out what is no change (model/base/internal/Schema.h: isUncountedProperty(), isUncountedElement()).
-// Elements are matched by their keys (schema::getElementKey()): items by their IDs, wherever they moved. Plain functions of
-// trees, for any thread.
+// Elements are matched by their keys (schema::getElementKey()): items by their IDs, wherever they moved. Plain functions, for
+// any thread, of two songs' states (SongState.h), or of two trees of the file's form for what holds a song as a tree (a merge,
+// its preview, a version applied: model/versions/SongMerge.cpp, VersionsModel.cpp, ApplySong.cpp). The two say the same of the
+// same two songs (tests/ChangesAlike.h checks it).
 #pragma once
 
 #include "SongPieces.h"
+#include "model/base/IDs.h"
+#include "model/base/internal/SongState.h"
+#include "model/base/internal/TracksValue.h"
+#include "model/devices/ParameterRef.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -32,7 +38,9 @@ struct PluginValues
 bool holdTheSame (const juce::ValueTree& a, const juce::ValueTree& b);
 
 // How many elements the comparisons looked at since the program started, on every thread, and on the message thread alone:
-// what the performance tests count (tests/PerformanceGateTests.cpp).
+// of two trees, each element read; of two states, each entry compared by what it holds (a track, a device, a clip, a note, a
+// send, a modulator, a store's entries of an item...), none that the two share (the same value, skipped by its identity).
+// What the performance tests count (tests/PerformanceGateTests.cpp).
 juce::int64 countElementsCompared();
 juce::int64 countElementsComparedOnMessageThread();
 
@@ -99,4 +107,37 @@ juce::String getTrackNameIn (const juce::ValueTree& song, const juce::ValueTree&
 // A commit's message while it has none of its own, as git's are written: what its changes are about, "Add Strings;
 // update Bass and Drums".
 juce::String summarise (const std::vector<SongChange>&);
+
+//==============================================================================
+// The same of two songs' states, without a tree made of either: what the versions' own comparisons and the changes' worker
+// (ChangesWorker.h) ask. Each area, list and entry the two share (immer's values keep what an edit didn't touch) is the same
+// without a look inside; the rest is compared by what its file would hold, by the same rule as the trees' (the descriptions'
+// uncounted properties, each line's words, counts and order), so that each says exactly what findChanges() of the two songs
+// written as trees (WholeState.h: writeSongTree()) says. Two values that aren't equal are compared as their file would hold
+// them (ElementSink.h: ElementListSink), so that numbers that differ past the digits a file holds (a song against a version
+// of it read back) are the same, as they are of the trees (SongText.h: isSameValue()). A song without a master's ID
+// (SongState's own, which no song has) has no master to compare: no master's line. Any thread.
+std::vector<SongChange> findChanges (const SongState& before, const SongState& after, const PluginValues& = {});
+
+// The parts of it: one track's line (by its ID, in either song or both: added, removed or changed), the master's (changed,
+// where both songs have one), each without its automation and its name, which the caller gives it from the song it names it
+// in (getTrackNameIn(): one order made for many lines); the song's own line ("Song"); the devices whose automation changed,
+// and the curves that changed, each by its parameter (CurveValues.h); and whether two states hold the same curve of a
+// parameter (none in both, or points alike as their file holds them).
+SongChange findTrackChange (const SongState& before, const SongState& after, TrackID, const PluginValues& = {});
+SongChange findMasterChange (const SongState& before, const SongState& after, const PluginValues& = {});
+SongChange findSongChange (const SongState& before, const SongState& after);
+std::set<std::uint64_t> findAutomatedDevicesChanged (const SongState& before, const SongState& after);
+std::vector<ParameterRef> findCurvesChanged (const SongState& before, const SongState& after);
+bool holdSameCurveAsWritten (const SongState& before, const SongState& after, const ParameterRef&);
+
+// The IDs a track (by its ID) or the master holds in a state of what automation names, as getAutomatableIDs() reads them of
+// its element: its channel's fader and VCA, its devices, containers and chains (and those in its containers' chains), its
+// containers' macros, its own modulators and macros, a track's sends.
+std::set<std::uint64_t> getAutomatableIDs (const SongState&, TrackID);
+std::set<std::uint64_t> getMasterAutomatableIDs (const SongState&);
+
+// A track's name as the song shows it ("Bass", "Folder", "Track 3"), of its tracks and the order made of them
+// (TracksValue.h: makeTrackOrder()); "Master" for the master.
+juce::String getTrackNameIn (const SongTracks&, const TrackOrder&, TrackID);
 } // namespace phazite

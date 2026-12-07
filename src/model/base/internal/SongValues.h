@@ -136,7 +136,9 @@
 //      Schema.h, PHAZITE's elements in the order they are described; writeTrack(), writeMaster(), writeDeviceItem() for
 //      what a track, the master or a device holds), so that the text and the tree are written by the same code; a
 //      line of holdSameSong() (or of holdSameChannels(), for what a track or a device holds), its holdSame<Area>() declared
-//      with the others in WholeState.h, comparing two states by identity first. An area whose element's presence means
+//      with the others in WholeState.h, comparing two states by identity first; and its part of the versions' differences
+//      of two states (model/versions/SongDiff.cpp: its entries compared as their elements would be, in the line and the
+//      words the trees' comparison gives them, which tests/ChangesAlike.h checks). An area whose element's presence means
 //      something (the chord lane's CHORDLANE: a song without one takes its keys from the key set last) says it in its value
 //      (ChordLaneValue.h: placed), which its code sets in the step that changes the value, its teller tells as any change,
 //      and whole state writes as an empty element. An area whose element only holds its entries (the MIDI links' MIDILINKS,
@@ -155,8 +157,9 @@
 //      (the tempo map's, the chord lane's); one whose entries are keyed keeps the song's entry of a stand-in's key in its
 //      place (the MIDI links', by a link's controller: ApplySong.cpp, makeMidiLinksLike()).
 //   8. What takes the song or a part of it for another thread or for later takes a state (getSongState()) and writes the
-//      area's elements from it where they are used: the changes' worker (model/versions/ChangesWorker.cpp: take(),
-//      makeSkeleton(), copyTrack(), on the history's thread); a save (model/project/Project.cpp: its text written from the
+//      area's elements from it where they are used, or compares it as values: the changes' worker (model/versions/
+//      ChangesWorker.cpp: take(), its parts compared on the history's thread by model/versions/SongDiff.cpp, which reads
+//      the area's values as its element would hold them); a save (model/project/Project.cpp: its text written from the
 //      state with writeProjectText(), on the writer's thread in the background), and the saved copy it keeps (savedState);
 //      the clipboard (model/arrangement/Clipboard.cpp; a part's own whole copy, as copyWholeClip()); an export
 //      (model/project/Export.cpp, DawProject.cpp).

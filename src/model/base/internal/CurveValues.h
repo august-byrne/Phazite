@@ -166,4 +166,5 @@ template <ElementSink Sink>
 void writeCurveEntries (Sink&, const SongCurves&);
 extern template void writeCurveEntries (TextSink&, const SongCurves&);
 extern template void writeCurveEntries (TreeSink&, const SongCurves&);
+extern template void writeCurveEntries (ElementListSink&, const SongCurves&);
 } // namespace phazite

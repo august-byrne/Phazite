@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Going back to a version (docs/design/versions.md: Going back, step V2): Bring Back This Version, Put Back and Take from This
 // Version, each one undo step that what plays follows, with the fewest edits, and what isn't counted left as it is.
+#include "ChangesAlike.h"
 #include "GoldenFiles.h"
 #include "RenderHarness.h"
 #include "SongCheck.h"
@@ -271,6 +272,7 @@ TEST_CASE ("Bring Back makes the song what it was, as one undo step, and leaves 
     REQUIRE (phazite::test::finished (s.context, [&] { return phazite::bringBackVersion (s.context, verse); }));
     CHECK_FALSE (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
     CHECK (phazite::findChanges (then, phazite::test::copyWholeSong (song)).empty());
+    phazite::test::checkChangesAlike (then, phazite::test::copyWholeSong (song));
     CHECK ((int) phazite::test::getTrackProperty (song, bass, schema::trackHeight) == 140); // view state stays
     CHECK (phazite::describeUndo (&song) == "Undo Restore \"Verse\"");
     CHECK (phazite::getVersions (s.context).size() == 2); // the history keeps every commit, the initial one too
@@ -278,6 +280,7 @@ TEST_CASE ("Bring Back makes the song what it was, as one undo step, and leaves 
     // Undo takes it all back, in one step.
     phazite::undo (song);
     CHECK (phazite::findChanges (changed, phazite::test::copyWholeSong (song)).empty());
+    phazite::test::checkChangesAlike (changed, phazite::test::copyWholeSong (song));
     CHECK (phazite::hasChangesSinceLastVersion (withChangesIn (s.context)));
 }
 
@@ -1177,6 +1180,7 @@ juce::ValueTree findClipElement (const juce::ValueTree& song, phazite::ClipID cl
 void checkSongIs (const phazite::Song& song, const juce::ValueTree& version)
 {
     const auto changes = phazite::findChanges (version, phazite::test::copyWholeSong (song));
+    phazite::test::checkChangesAlike (version, phazite::test::copyWholeSong (song));
     INFO (phazite::summarise (changes).toStdString());
     CHECK (changes.empty());
 

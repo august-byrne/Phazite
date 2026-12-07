@@ -284,8 +284,10 @@ template <ElementSink Sink>
 void writeDeviceSounds (Sink&, const DeviceValue&);
 extern template void writeDeviceProperties (TextSink&, const DeviceValue&);
 extern template void writeDeviceProperties (TreeSink&, const DeviceValue&);
+extern template void writeDeviceProperties (ElementListSink&, const DeviceValue&);
 extern template void writeDeviceSounds (TextSink&, const DeviceValue&);
 extern template void writeDeviceSounds (TreeSink&, const DeviceValue&);
+extern template void writeDeviceSounds (ElementListSink&, const DeviceValue&);
 
 // A DEVICE's, a CONTAINER's or a CHAIN's element of a song's tree made to hold what the song holds of it, as Phazite writes
 // that (writeDeviceElement() of what readHeldDevice() reads of it), each property compared as text (SongText.h:

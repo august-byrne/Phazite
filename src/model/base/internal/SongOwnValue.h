@@ -167,8 +167,7 @@ inline SongOutside readHeldSongOutside (const juce::ValueTree& phazite)
 // (where a merge waits), each appended.
 void writeSongOwnInto (juce::ValueTree& phazite, const SongOwnValue&, const SongStanding&, const SongOutside&);
 
-// The same, the root's properties alone (none of its elements): what the versions' skeleton of the song takes
-// (model/versions/ChangesWorker.cpp: makeSkeleton()).
+// The same, the root's properties alone (none of its elements).
 void writeSongOwnPropertiesInto (juce::ValueTree& phazite, const SongOwnValue&, const SongStanding&, const SongOutside&);
 
 // The same into any sink (ElementSink.h): the root's properties, in the element begun last; and one of the song's own elements
@@ -179,6 +178,7 @@ template <ElementSink Sink>
 void writeSongOwnElement (Sink&, const juce::Identifier& type, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnProperties (TextSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnProperties (TreeSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
+extern template void writeSongOwnProperties (PropertySink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnElement (TextSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnElement (TreeSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 

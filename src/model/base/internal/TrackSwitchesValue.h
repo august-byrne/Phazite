@@ -127,6 +127,7 @@ template <ElementSink Sink>
 void writeSwitches (Sink&, const TrackSwitches&, std::uint64_t key, bool track);
 extern template void writeSwitches (TextSink&, const TrackSwitches&, std::uint64_t, bool);
 extern template void writeSwitches (TreeSink&, const TrackSwitches&, std::uint64_t, bool);
+extern template void writeSwitches (PropertySink&, const TrackSwitches&, std::uint64_t, bool);
 
 // The element's switches made as writeSwitchesInto() writes what readHeldSwitchesOf() reads of it: each set where it holds
 // another text, each the writer leaves out taken away (a switch written off: mute="0"). The rest as it is. Nothing for an

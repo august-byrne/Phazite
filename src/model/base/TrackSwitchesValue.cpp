@@ -246,6 +246,7 @@ void writeSwitches (Sink& out, const TrackSwitches& switches, std::uint64_t key,
 
 template void writeSwitches (TextSink&, const TrackSwitches&, std::uint64_t, bool);
 template void writeSwitches (TreeSink&, const TrackSwitches&, std::uint64_t, bool);
+template void writeSwitches (PropertySink&, const TrackSwitches&, std::uint64_t, bool);
 
 bool keepSwitchesAsHeld (juce::ValueTree element)
 {

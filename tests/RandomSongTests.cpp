@@ -4,6 +4,7 @@
 // passes the consistency check (SongCheck.h); its version's pieces join into the same song; and making one song like
 // another leaves no difference between them; and a player that compiles a plan after each edit, from what the edit
 // changed, plays as a fresh player's whole compile does. Each failure says its seed, which makes the same song again.
+#include "ChangesAlike.h"
 #include "GoldenFiles.h"
 #include "PlanCheck.h"
 #include "RandomEdits.h"
@@ -191,8 +192,15 @@ TEST_CASE ("Random songs: a song made like another, which went on from it, has n
         RandomEdits (*b, seed + 1000000, sounds.folder).edit (editsPerSong / 2);
         const auto before = phazite::test::copyWholeSong (*a);
 
+        // The changes between the two, each way, as values and as trees: the same (ChangesAlike.h).
+        const auto stateOfA = phazite::getSongState (*a);
+        phazite::test::checkChangesAlike (stateOfA, phazite::getSongState (*b));
+        phazite::test::checkChangesAlike (phazite::getSongState (*b), stateOfA);
+
         phazite::makeSongLike (*a, phazite::test::copyWholeSong (*b));
+        phazite::test::checkChangesAlike (stateOfA, phazite::getSongState (*a)); // A before and after, which share what didn't move
         const auto changes = phazite::findChanges (phazite::test::copyWholeSong (*b), phazite::test::copyWholeSong (*a));
+        phazite::test::checkChangesAlike (phazite::getSongState (*b), phazite::getSongState (*a));
 
         // Worked out here, not as the failure is told: B is made like another song further down.
         const auto textsDiffer =
@@ -206,6 +214,7 @@ TEST_CASE ("Random songs: a song made like another, which went on from it, has n
 
         phazite::makeSongLike (*b, before);
         const auto changesBack = phazite::findChanges (before, phazite::test::copyWholeSong (*b));
+        phazite::test::checkChangesAlike (before, phazite::test::copyWholeSong (*b));
         INFO ("B made like A as it was: " << changesBack.size() << " differences left: " << describe (changesBack));
         CHECK (changesBack.empty());
         checkIDs (*b);

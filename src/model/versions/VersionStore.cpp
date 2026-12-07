@@ -296,14 +296,14 @@ juce::ValueTree VersionStore::readSong (const juce::String& songPiece, PluginPar
         idsGivenAnew, as);
 }
 
-std::optional<xml::Document> VersionStore::readSongDocument (const juce::String& songPiece) const
+std::optional<xml::Document> VersionStore::readSongDocument (const juce::String& songPiece, PluginParameterValues* parameters) const
 {
     ++songsRead;
 
     if (juce::MessageManager::existsAndIsCurrentThread())
         ++songsReadOnMessageThread;
 
-    return joinSongDocument (songPiece, [this] (const juce::String& name) { return pieces.read (name); });
+    return joinSongDocument (songPiece, [this] (const juce::String& name) { return pieces.read (name); }, parameters);
 }
 
 //==============================================================================

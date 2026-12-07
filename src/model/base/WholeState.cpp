@@ -388,18 +388,6 @@ juce::ValueTree writeDeviceTree (const SongState& state, DeviceID id)
     return tree.take();
 }
 
-juce::ValueTree writeTrackTree (const SongState& state, TrackID id)
-{
-    TreeSink tree;
-
-    if (const auto* track = state.tracks.find (id); track != nullptr && track->isMaster())
-        writeMaster (tree, state);
-    else if (track != nullptr)
-        writeTrack (tree, state, *track, false);
-
-    return tree.take();
-}
-
 SongTreesWritten countSongTreesWritten()
 {
     return { .all = treesWritten.load(), .onMessageThread = treesWrittenOnMessageThread.load() };

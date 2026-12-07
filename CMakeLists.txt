@@ -1457,6 +1457,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/BrowserModelTests.cpp
         tests/BrowserTests.cpp
         tests/BrowserTreeStateTests.cpp
+        tests/ChangesAlike.cpp
+        tests/ChangesAlike.h
         tests/ChordLaneTests.cpp
         tests/ChordLaneValueTests.cpp
         tests/CleanUpTests.cpp
@@ -1662,6 +1664,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SitePictures.cpp
         tests/SongCheck.cpp
         tests/SongCheck.h
+        tests/SongDiffTests.cpp
         tests/SongHistoryTests.cpp
         tests/SongIDs.h
         tests/SongOwnAreasTests.cpp

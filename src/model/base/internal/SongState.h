@@ -87,9 +87,8 @@ juce::ValueTree writeSongTree (const SongState&);
 // One of the root's elements written whole from a state, as writeSongTree() writes it (its TRACKS with every track, its
 // TEMPOMAP with the map, its SECTIONS with the sections...): an invalid tree for one the state's root doesn't hold (a MIDILINKS
 // without links, a CHORDLANE not placed) or one that isn't the root's own place (LASTKEY, PIANOROLL and MERGING are the song's
-// own, written by writeSongTree() alone). What asks a part of the song whole that is one of them asks it here (the changes'
-// worker, on the history's thread: model/versions/ChangesWorker.cpp, makeSkeleton(); a version's MIDI links and sections
-// compared with the song's: model/versions/ApplySong.cpp). Any thread.
+// own, written by writeSongTree() alone). What asks a part of the song whole that is one of them asks it here (a version's
+// MIDI links and sections compared with the song's: model/versions/ApplySong.cpp). Any thread.
 juce::ValueTree writeSongPart (const SongState&, const juce::Identifier& type);
 
 // A state read from a song's elements as the loader made them consistent (model/project/internal/SongLoader.h), through any
@@ -102,6 +101,7 @@ SongState readSongElements (const View& consistent);
 extern template SongState readSongElements (const NodeView&);
 extern template SongState readSongElements (const TreeView&);
 
-// The same of a tree (the tests').
+// The same of a tree (the tests'; a version's song given the changes' worker as a tree, read on the history's thread:
+// model/versions/internal/ChangesWorker.h).
 SongState readSongTree (const juce::ValueTree& consistent);
 } // namespace phazite

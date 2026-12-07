@@ -398,6 +398,7 @@ juce::ValueTree writeClipElement (const ClipValue& value, const ClipNotes* notes
 
 template void writeClip (TextSink&, const ClipValue&, const ClipNotes*);
 template void writeClip (TreeSink&, const ClipValue&, const ClipNotes*);
+template void writeClip (ElementListSink&, const ClipValue&, const ClipNotes*);
 
 ClipValue keepClipNumbersDescribed (ClipValue value)
 {

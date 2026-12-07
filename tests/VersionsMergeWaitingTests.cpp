@@ -3,6 +3,7 @@
 // (Schema.h: MERGING), so that whichever file of the song opens (the project file saved or not, its autosave after a crash)
 // holds the merge state its song was in; waiting on top of a branch that moved on, and no more where the branch holds the
 // merged commit already; never two at once; and restores from a damaged commit that can't tell where a line was.
+#include "ChangesAlike.h"
 #include "SongCheck.h"
 #include "SongIDs.h"
 #include "TestClips.h"
@@ -1137,13 +1138,16 @@ TEST_CASE (
     const auto restored = phazite::test::copyWholeSong (n.song());
     phazite::undo (n.song());
     CHECK (phazite::findChanges (before, phazite::test::copyWholeSong (n.song())).empty());
+    phazite::test::checkChangesAlike (before, phazite::test::copyWholeSong (n.song()));
     phazite::redo (n.song());
     CHECK (phazite::findChanges (restored, phazite::test::copyWholeSong (n.song())).empty());
+    phazite::test::checkChangesAlike (restored, phazite::test::copyWholeSong (n.song()));
 
     // As its file opens.
     n.s.reopen (false);
     REQUIRE (waitForVersionHistory (n.s.context));
     CHECK (phazite::findChanges (restored, phazite::test::copyWholeSong (n.song())).empty());
+    phazite::test::checkChangesAlike (restored, phazite::test::copyWholeSong (n.song()));
     CHECK_FALSE (n.hasCurve());
 }
 
@@ -1538,6 +1542,7 @@ TEST_CASE ("A line merged back into the line that merged it, whose merge gave it
     phazite::cancelMerge (l.s.context);
     CHECK_FALSE (phazite::isMerging (l.s.context));
     CHECK (phazite::findChanges (before, phazite::test::copyWholeSong (l.song)).empty());
+    phazite::test::checkChangesAlike (before, phazite::test::copyWholeSong (l.song));
     CHECK (l.named ("Pad 2") == std::vector { pad });
     CHECK (l.named ("Lead").empty());
 }
@@ -2055,6 +2060,7 @@ TEST_CASE ("A merge whose songs, matched by the IDs earlier merges gave anew, wo
     CHECK (phazite::getReadingProblem (l.s.context).contains ("Nothing was merged"));
     CHECK (phazite::getReadingProblem (l.s.context).contains ("one ID for two"));
     CHECK (phazite::findChanges (before, phazite::test::copyWholeSong (song)).empty());
+    phazite::test::checkChangesAlike (before, phazite::test::copyWholeSong (song));
     CHECK (phazite::getNextID (song) == phazite::readID (before[schema::nextID]));
     checkSong (song);
 }

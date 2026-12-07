@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Merging two lines of a song by IDs (docs/design/versions.md: Merging by IDs, step V4): each side a song of its own made from the
 // same base, changed through the model, and the other side's lines taken into this side's.
+#include "ChangesAlike.h"
 #include "EnginePlayback.h"
 #include "RandomEdits.h"
 #include "SongCheck.h"
@@ -386,6 +387,7 @@ TEST_CASE ("Merging what this side has already changes nothing")
     const auto merged = sides.merge();
     CHECK (merged.clashes.empty());
     CHECK (phazite::findChanges (phazite::test::copyWholeSong (*sides.ours), merged.song).empty());
+    phazite::test::checkChangesAlike (phazite::test::copyWholeSong (*sides.ours), merged.song);
 }
 
 TEST_CASE ("Random edits on two sides always merge into a song whose IDs are each once, and whose references name what is there")
@@ -909,6 +911,7 @@ TEST_CASE (
         CHECK (findTrack (merged.song, "Bass").getParent().hasType (schema::TRACKS));
         CHECK (findTrack (merged.song, "Bass").getChildWithName (schema::CLIP).isValid());
         CHECK (phazite::findChanges (phazite::test::copyWholeSong (*sides.theirs), merged.song).empty());
+        phazite::test::checkChangesAlike (phazite::test::copyWholeSong (*sides.theirs), merged.song);
     }
 
     // Ungrouped there, with its tracks the other way round, while this side changed one of them.
@@ -978,6 +981,7 @@ TEST_CASE ("A track added there in a folder added there is in the folder here, w
     CHECK (findTrack (merged.song, "Keys").getParent() == findTrack (merged.song, "Group"));
     CHECK (findTrack (merged.song, "Drums").getParent() == findTrack (merged.song, "Group"));
     CHECK (phazite::findChanges (phazite::test::copyWholeSong (*sides.theirs), merged.song).empty());
+    phazite::test::checkChangesAlike (phazite::test::copyWholeSong (*sides.theirs), merged.song);
 }
 
 TEST_CASE ("A clip moved onto another track on one side and changed on the other is once in the song, where it was moved to, as it changed")

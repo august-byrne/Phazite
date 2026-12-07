@@ -47,14 +47,8 @@ juce::ValueTree copyWholeClip (const Song&, ClipID);
 //
 // One device, container or chain of a state, as a DEVICE, CONTAINER or CHAIN element that holds everything the state holds of
 // it, as whole state writes it (with what the store, the windows' places and modulation hold of it and of what is in it):
-// what a preset, a copy of a device and the versions' changes take of one device. An invalid tree for an ID the state
-// hasn't. Any thread.
+// what a preset and a copy of a device take of one device. An invalid tree for an ID the state hasn't. Any thread.
 juce::ValueTree writeDeviceTree (const SongState&, DeviceID);
-
-// One track of a state, or the master, as a TRACK or the MASTER element that holds everything the state holds of it, as
-// whole state writes it, but a folder's TRACKs, which are parts of their own: what the versions' changes compare of one
-// track (model/versions/ChangesWorker.cpp). An invalid tree for an ID the state hasn't. Any thread.
-juce::ValueTree writeTrackTree (const SongState&, TrackID);
 
 // How many whole songs were written as trees from a state since the program started (writeSongTree(): a version's, a
 // comparison's, a test's), and how many as a project file's text (writeProjectText(): a save's), each with how many of them

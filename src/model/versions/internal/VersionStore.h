@@ -155,8 +155,9 @@ public:
                               JoinedAs = JoinedAs::stored) const;
 
     // A song read whole as a Document (SongPieces.h: joinSongDocument()), for the loader to load once (VersionHistory.h:
-    // readCommitState()); none if one of its pieces is missing or damaged. Counted as readSong() is.
-    std::optional<xml::Document> readSongDocument (const juce::String& songPiece) const;
+    // readCommitState()), with its plug-ins' parameters' values if asked; none if one of its pieces is missing or damaged.
+    // Counted as readSong() is.
+    std::optional<xml::Document> readSongDocument (const juce::String& songPiece, PluginParameterValues* parameters = nullptr) const;
 
     // How many songs every store read since the program started, and how many of them on the message thread: what the
     // performance tests count (tests/PerformanceGateTests.cpp), as a song read whole is the costly part of a store.

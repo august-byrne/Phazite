@@ -125,4 +125,5 @@ template <ElementSink Sink>
 void writeMidiLinkEntries (Sink&, const MidiLinksValue&);
 extern template void writeMidiLinkEntries (TextSink&, const MidiLinksValue&);
 extern template void writeMidiLinkEntries (TreeSink&, const MidiLinksValue&);
+extern template void writeMidiLinkEntries (ElementListSink&, const MidiLinksValue&);
 } // namespace phazite
