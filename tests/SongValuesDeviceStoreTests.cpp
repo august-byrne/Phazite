@@ -8,6 +8,7 @@
 // another area. The sequences the keyed area exists for (design J.1, on a bare area in DeviceStoreValueTests.cpp) on a real
 // song with the stand-in. And the keeper's safety net, whole state and the loader's rule.
 //   phazite_tests.exe --test-case="Song values' device store*"
+#include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"

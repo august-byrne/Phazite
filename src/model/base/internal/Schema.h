@@ -1331,6 +1331,10 @@ bool mustGiveIDsAnew (std::uint64_t largestID, std::uint64_t nextID);
 bool areNumberedAlike (const juce::ValueTree& song, const juce::ValueTree& other);
 bool areNumberedAlike (const Song& song, const juce::ValueTree& other);
 
+// The same of the live song and another song's state (SongState.h: its own value's numbering, SongOwnValue.h).
+struct SongState;
+bool areNumberedAlike (const Song& song, const SongState& other);
+
 // The ID a song gives next: past its count (nextID) and every ID it holds. Of a song's tree (a version's, a merge's, a whole
 // copy, a file the loader reads): what the tree holds. Of a song: what its values hold (IDsHeld.h: findLargestIDHeld()); what
 // everything that works out a song's next ID asks.

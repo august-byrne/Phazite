@@ -594,15 +594,11 @@ void pasteSections (Song& song, const SectionsCopy& copy, BeatPosition destinati
     setSections (song, { sections });
 }
 
-bool makeSectionsAs (Song& song, const juce::ValueTree& sections)
+bool makeSectionsAs (Song& song, const SectionsValue& other)
 {
-    if (sections.isValid() && ! sections.hasType (schema::SECTIONS))
-        return false;
-
-    // The other song's sections, none where it has no SECTIONS (an empty list is none).
     auto* values = song.getValues();
     const auto before = values->sections.get();
-    values->setSections (song, sections.isValid() ? readHeldSections (sections) : SectionsValue {});
+    values->setSections (song, other);
     return ! values->sections.get().isSameAs (before);
 }
 

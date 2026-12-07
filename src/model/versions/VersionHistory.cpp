@@ -295,6 +295,12 @@ juce::ValueTree readCommitSong (const VersionStore& store, const juce::String& s
     return store.readSong (songPiece, parameters, missing, idsGivenAnew, JoinedAs::commit);
 }
 
+std::optional<SongInPart> readCommitSongInPart (const VersionStore& store, const juce::String& songPiece, PluginParameterValues* parameters,
+                                                std::vector<MissingPiece>* missing, bool* idsGivenAnew)
+{
+    return store.readSongInPart (songPiece, parameters, missing, idsGivenAnew, JoinedAs::commit);
+}
+
 std::optional<SongState> readCommitState (const VersionStore& store, const juce::String& songPiece, PluginParameterValues* parameters)
 {
     auto joined = store.readSongDocument (songPiece, parameters);
@@ -2540,6 +2546,7 @@ void VersionHistory::saved (int number, bool ok, const VersionRecord& version, c
     mergeDirty = true;
     comparedVersion.clear(); // the changes since the new version
     comparedSong = {};
+    comparedState = nullptr;
 
     // A/B hears the new commit as B from now on, unless another commit is being heard (getCompareVersion()).
     if (! hearingBounce)
@@ -3543,7 +3550,8 @@ void VersionHistory::readBounces()
     tellNow();
 }
 
-void VersionHistory::compareWith (const juce::String& versionID, juce::ValueTree read, PluginParameterValues readParameters)
+void VersionHistory::compareWith (const juce::String& versionID, juce::ValueTree read, PluginParameterValues readParameters,
+                                  std::shared_ptr<const SongState> readState)
 {
     // The version the song grew from is the changes' own; another is read once, to list what differs from it while the song
     // changes.
@@ -3556,18 +3564,41 @@ void VersionHistory::compareWith (const juce::String& versionID, juce::ValueTree
     comparedVersion = other;
     comparedParameters = other.isNotEmpty() ? std::move (readParameters) : PluginParameterValues();
     comparedSong = other.isNotEmpty() ? read : juce::ValueTree();
+    comparedState = other.isNotEmpty() && comparedSong.isValid() ? std::move (readState) : nullptr;
 
     if (other.isNotEmpty() && ! comparedSong.isValid())
         comparedVersion.clear(); // it can't be read
 
-    // Worked out on the history's thread, every plug-in whose settings differ counting (its version knows no report).
-    if (comparedVersion.isNotEmpty())
+    // Worked out on the history's thread, every plug-in whose settings differ counting (its version knows no report): from its
+    // state where it was read as one, else from its tree, read into one there.
+    if (comparedVersion.isNotEmpty() && comparedState != nullptr)
+        againstCompared.setReference (comparedState, comparedParameters, false);
+    else if (comparedVersion.isNotEmpty())
         againstCompared.setReference (comparedSong, comparedParameters, false);
     else
         againstCompared.clear();
 
     selectedChange.reset();
     tellNow();
+}
+
+std::shared_ptr<const SongState> VersionHistory::getComparedState() const
+{
+    const auto& state = comparedVersion.isEmpty() ? baselineState : comparedState;
+
+    if (state != nullptr)
+        return state;
+
+    const auto& tree = getComparedSong();
+    return tree.isValid() ? std::make_shared<const SongState> (readSongTree (tree)) : nullptr;
+}
+
+std::shared_ptr<const SongState> VersionHistory::getLastVersionState() const
+{
+    if (baselineState != nullptr)
+        return baselineState;
+
+    return baseline.isValid() ? std::make_shared<const SongState> (readSongTree (baseline)) : nullptr;
 }
 
 const std::vector<SongChange>& VersionHistory::getListedChanges()
@@ -3879,13 +3910,15 @@ juce::String VersionHistory::branchFromShown()
     preview.reset();
     previousBaseline = {};
     forgetSplits(); // the song the splits kept clips of let go
-    moveBase (version->id, then->song.createCopy(), then->parameters, song.getDeviceChangesOutsideHistory(), true);
+    // Its song kept as a state as it opened; the baseline's tree written from it.
+    moveBase (version->id, writeSongTree (*then->song), then->parameters, song.getDeviceChangesOutsideHistory(), true, then->song);
     previousBaseline = {};
     writeNames();
     mergeDirty = true;
     getMerging();
     comparedVersion.clear();
     comparedSong = {};
+    comparedState = nullptr;
     selectedChange.reset();
     adoptLater();
     tellNow();
@@ -4092,9 +4125,14 @@ VersionHistory::SwitchRead VersionHistory::readSwitch (VersionStore& from, const
     // left, which it didn't grow from.
     if (! plan.otherIsHead)
     {
-        read.other = from.readSong (plan.otherPiece);
+        // As a state, with what of it couldn't be read beside it (SongPieces.h: joinSongInPart()), which the switch makes the
+        // song with no tree between (ApplySong.h: makeSongTheSame()).
+        if (auto inPart = from.readSongInPart (plan.otherPiece))
+            read.other = std::make_shared<const SongInPart> (std::move (*inPart));
 
-        if (const auto names = readNames (read.other); names.branch == plan.branchID && names.base.isNotEmpty() && names.base != plan.head)
+        const auto names = read.other != nullptr ? readNames (read.other->state.songStanding) : Names {};
+
+        if (names.branch == plan.branchID && names.base.isNotEmpty() && names.base != plan.head)
         {
             if (auto record = from.readVersion (names.base))
             {
@@ -4117,8 +4155,8 @@ VersionHistory::SwitchRead VersionHistory::readSwitch (VersionStore& from, const
     if (! read.last.isValid() && plan.headPiece.isNotEmpty())
         readLast (plan.headPiece);
 
-    if (plan.otherIsHead)
-        read.other = read.last.isValid() ? read.last.createCopy() : juce::ValueTree();
+    if (plan.otherIsHead && read.lastState != nullptr)
+        read.other = std::make_shared<const SongInPart> (SongInPart { .state = *read.lastState, .standIns = {} });
 
     from.getPieces().closeFiles();
     return read;
@@ -4159,7 +4197,7 @@ VersionHistory::Taken VersionHistory::finishSwitch (const Switch& plan, SwitchRe
     if (song.isShowingOther())
         return Taken::refused ("A version was opened while the song was read." + nothing);
 
-    if (! read.other.isValid())
+    if (read.other == nullptr)
         return Taken::refused (
             (plan.otherIsHead ? "The version's song can't be read from the Versions folder: a piece of it is damaged or missing."
                               : "The song left on that branch can't be read from the Versions folder: a piece of it is damaged or missing.")
@@ -4217,7 +4255,7 @@ VersionHistory::Taken VersionHistory::finishSwitch (const Switch& plan, SwitchRe
 
     {
         const juce::ScopedValueSetter<bool> moving (movingNames, true); // the names it brings are taken below
-        makeSongTheSame (song, read.other);
+        makeSongTheSame (song, read.other->state, read.other->standIns);
     }
 
     if (read.baseRecord.has_value())
@@ -4234,6 +4272,7 @@ VersionHistory::Taken VersionHistory::finishSwitch (const Switch& plan, SwitchRe
     getMerging();
     comparedVersion.clear();
     comparedSong = {};
+    comparedState = nullptr;
     selectedChange.reset();
 
     if (! hearingBounce)
@@ -4672,6 +4711,7 @@ void VersionHistory::forgetUnreachable()
     {
         comparedVersion.clear();
         comparedSong = {};
+        comparedState = nullptr;
     }
 }
 

@@ -2,6 +2,7 @@
 // The changes since the last version worked out on the history's thread (docs/design/versions.md: Off the message thread):
 // from the parts of the song's state its notifications said changed, a round at a time, the last list kept until the next
 // is in, whose listeners are told then; never a list of another song's, nor an older one last.
+#include "ApplyFromTree.h"
 #include "ChangesAlike.h"
 #include "SongCheck.h"
 #include "TestClips.h"

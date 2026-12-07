@@ -10,6 +10,7 @@
 // eraseCurve()): the whole song's, each one exact undo step, in the version's order, and a line's, its devices' alone;
 // a song made as it was copied writes nothing of its curves; and a merge's clash on a curve is chosen either way.
 //   phazite_tests.exe --test-case="Song values' curves*"
+#include "ApplyFromTree.h"
 #include "EnginePlayback.h"
 #include "SongCheck.h"
 #include "TestClips.h"

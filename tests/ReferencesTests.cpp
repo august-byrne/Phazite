@@ -4,6 +4,7 @@
 // into a container, moved between its chains and ungrouped keeps them all; a device, a return or a drum sampler removed
 // takes what named it along, in the same undo step; a folder made a bus or plain again keeps its volume's automation and
 // modulation; and automation moved in time keeps its shape, a plug-in's that isn't loaded too.
+#include "ApplyFromTree.h"
 #include "EnginePlayback.h"
 #include "SongCheck.h"
 #include "SongIDs.h"

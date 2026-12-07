@@ -658,6 +658,7 @@ target_sources(phazite_core PRIVATE
     src/model/versions/SongDiff.cpp
     src/model/versions/SongMerge.cpp
     src/model/versions/SongPieces.cpp
+    src/model/versions/StandIns.cpp
     src/model/versions/StoreSweep.cpp
     src/model/versions/VersionHistory.cpp
     src/model/versions/VersionStore.cpp
@@ -672,6 +673,7 @@ target_sources(phazite_core PRIVATE
     src/model/versions/internal/SongDiff.h
     src/model/versions/internal/SongMerge.h
     src/model/versions/internal/SongPieces.h
+    src/model/versions/internal/StandIns.h
     src/model/versions/internal/StoreSweep.h
     src/model/versions/internal/VersionHistory.h
     src/model/versions/internal/VersionStore.h
@@ -1513,6 +1515,10 @@ if(PHAZITE_BUILD_TESTS)
         tests/AliasNotesTests.cpp
         tests/AntialiasingTests.cpp
         tests/AppInfoTests.cpp
+        tests/ApplyAlike.cpp
+        tests/ApplyAlike.h
+        tests/ApplyAlikeTests.cpp
+        tests/ApplyFromTree.h
         tests/AppScreen.h
         tests/AppShellTests.cpp
         tests/AppTests.cpp
@@ -1713,6 +1719,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/ReadmePicture.cpp
         tests/RealTimePlayback.h
         tests/RealtimeAuditTests.cpp
+        tests/ReferenceApply.cpp
+        tests/ReferenceApply.h
         tests/ReferenceSplitter.cpp
         tests/ReferenceSplitter.h
         tests/ReferencesTests.cpp

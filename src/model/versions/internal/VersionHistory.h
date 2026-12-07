@@ -258,14 +258,21 @@ public:
     std::optional<SongChange> selectedChange;
     std::optional<SongChange> selectedVersionChange; // a line of what the selected version changed, under it in the graph
     // Another version's song, read on the history's thread, with its plug-ins' values (none for the last version: the
-    // changes' own); invalid for one that couldn't be read, which compares nothing.
-    void compareWith (const juce::String& versionID, juce::ValueTree read = {}, PluginParameterValues readParameters = {});
+    // changes' own), and the same song as a state where it was read as one; invalid for one that couldn't be read, which
+    // compares nothing.
+    void compareWith (const juce::String& versionID, juce::ValueTree read = {}, PluginParameterValues readParameters = {},
+                      std::shared_ptr<const SongState> readState = {});
     const juce::String& getComparedVersion() const noexcept { return comparedVersion; }
     const std::vector<SongChange>& getListedChanges();
 
     // What a line of the changes is taken back from: the last version's song (Discard Changes), or the version the changes
     // are listed against.
     const juce::ValueTree& getComparedSong() const noexcept { return comparedVersion.isEmpty() ? baseline : comparedSong; }
+
+    // The same songs as states, which a line taken back or the song made the last version's again is made like (ApplySong.h):
+    // the state each was given as, else its tree read into one here; none for none.
+    std::shared_ptr<const SongState> getComparedState() const;
+    std::shared_ptr<const SongState> getLastVersionState() const;
 
     // How many bytes the history takes on disk.
     juce::int64 getSize() const;
@@ -355,7 +362,7 @@ public:
     struct ShownSong
     {
         juce::String version;
-        juce::ValueTree song;
+        std::shared_ptr<const SongState> song;
         PluginParameterValues parameters;
     };
 
@@ -614,8 +621,9 @@ public:
     {
         juce::String leftPiece;
         bool leftKept = false;
-        juce::int64 leftChanges = 0; // the song's count of changes (countSongChanges()) as the copy split was taken
-        juce::ValueTree other, last;
+        juce::int64 leftChanges = 0;             // the song's count of changes (countSongChanges()) as the copy split was taken
+        std::shared_ptr<const SongInPart> other; // the other's song as a state, what of it couldn't be read beside it
+        juce::ValueTree last;
         std::shared_ptr<const SongState> lastState; // last as a state, the baseline's values
         PluginParameterValues lastParameters;
 
@@ -785,6 +793,7 @@ private:
     // While the changes are listed against another version: it, its song and its plug-ins' values.
     juce::String comparedVersion;
     juce::ValueTree comparedSong;
+    std::shared_ptr<const SongState> comparedState; // the same song as a state, where it was read as one
     PluginParameterValues comparedParameters;
 
     // What each commit asked for changed (getVersionChanges()), by its id, and those being read.
@@ -1142,6 +1151,13 @@ juce::ValueTree readCommitSong (const VersionStore&, const juce::String& songPie
 // sound files against the project's folder. None where it can't be read whole. With its plug-ins' parameters' values, if
 // asked (as readCommitSong() gives them). Any thread.
 std::optional<SongState> readCommitState (const VersionStore&, const juce::String& songPiece, PluginParameterValues* parameters = nullptr);
+
+// A version's song read as readCommitSong() reads it, as a state with no tree between, with what couldn't be read kept beside
+// it where asked (SongPieces.h: joinSongInPart()): what a version restored, a line taken back and a version opened make the
+// song like (ApplySong.h). None where readCommitSong() gives no song. Any thread.
+std::optional<SongInPart> readCommitSongInPart (const VersionStore&, const juce::String& songPiece,
+                                                PluginParameterValues* parameters = nullptr, std::vector<MissingPiece>* missing = nullptr,
+                                                bool* idsGivenAnew = nullptr);
 
 // The versions a project's files name as the ones their songs grew from (Schema.h: versionsBase): its project file's, its
 // autosave's and each of its backups', each once, as a project put back from any of them grows from its version. Only the

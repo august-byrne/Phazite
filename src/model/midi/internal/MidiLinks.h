@@ -64,10 +64,10 @@ void unlinkMidiController (Song&, MidiController);
 // take one side's link of a parameter beside the other's.
 void forgetMidiLinksOfTheGone (Song&, const std::set<std::uint64_t>& items);
 
-// The song's links made those of a MIDILINKS element (another song's: a version's, a merge's), read as the song holds links
-// (MidiLinksValue.h: readHeldMidiLinks()), or none for an invalid tree (an empty list is none), in the mode of the moment.
-// What the versions' links pass gives the song (model/versions/ApplySong.cpp). Whether it wrote anything.
-bool makeMidiLinksAs (Song&, const juce::ValueTree& midiLinksElement);
+// The song's links made another song's (a version's: a value as the song holds links, MidiLinksValue.h; an empty list is
+// none), in the mode of the moment. What the versions' links pass gives the song (model/versions/ApplySong.cpp). Whether it
+// wrote anything.
+bool makeMidiLinksAs (Song&, const MidiLinksValue& other);
 
 // The value a controller's position (0 to 127) sets a parameter to: along its control's travel (getControlTravel()), as an
 // automation point's position is, 127 all the way; a parameter that steps (a switch, a choice) in steps that share the travel

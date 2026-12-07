@@ -9,6 +9,7 @@
 // state is a moment: taken, then the song edited in every area, it writes the song as it was. The state read on another
 // thread while the song changes is raced in tests/LockFreeTests.cpp, and what taking one costs is gated in
 // tests/PerformanceGateTests.cpp.
+#include "ApplyFromTree.h"
 #include "BenchmarkSong.h"
 #include "GoldenFiles.h"
 #include "RandomEdits.h"
@@ -229,7 +230,7 @@ TEST_CASE ("Song state: the chord lane's value says whether the song has a lane,
     checkSong (*song);
 
     // Taken away, as a version without a lane takes it.
-    REQUIRE (phazite::makeChordLaneAs (*song, {}));
+    REQUIRE (phazite::makeChordLaneAs (*song, phazite::ChordLaneValue {}));
     CHECK_FALSE (phazite::hasChordLane (*song));
     CHECK_FALSE (phazite::writeSongTree (phazite::getSongState (*song)).getChildWithName (phazite::schema::CHORDLANE).isValid());
     checkSong (*song);

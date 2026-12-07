@@ -16,6 +16,7 @@
 // place; the master given another ID by a version, then its line put back and taken again; and each kind of a merge's clash
 // on a track or the master chosen through the tracks' setters, and those refused.
 //   phazite_tests.exe --source-file=*TracksVersionsTests*
+#include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"

@@ -15,6 +15,7 @@
 // PHAZITE_FUZZ_TIMES runs each case's own count of songs that many times over (a nightly run: 30), and PHAZITE_FUZZ_ROUND
 // runs that round's song alone. Each failure says the song's seed, the setting that runs it alone and the operation's
 // number, which make it again.
+#include "ApplyFromTree.h"
 #include "ChangesAlike.h"
 #include "Fuzzer.h"
 #include "PiecesAlike.h"

@@ -8,6 +8,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SectionsArea.h"
 #include "model/base/internal/SendsValue.h"
+#include "model/base/internal/SongState.h"
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/TracksValue.h"
 
@@ -16,20 +17,68 @@
 
 namespace phazite
 {
+namespace
+{
+    // The areas that hold IDs, a song's or a state's, each a reference to its value.
+    struct HeldAreas
+    {
+        const SongClips& clips;
+        const NotesByClip& notes;
+        const SectionsValue& sections;
+        const SongModulation& modulation;
+        const SongSends& sends;
+        const SongDevices& devices;
+        const SongTracks& tracks;
+    };
+
+    std::uint64_t findLargestIn (const HeldAreas& areas)
+    {
+        // Each area that holds IDs, a line each: the clips' (each clip's ID and its alias group's), the notes' (each note's ID).
+        std::uint64_t largest = 0;
+        largest = std::max (largest, findLargestIDIn (areas.clips));
+        largest = std::max (largest, findLargestIDIn (areas.notes));
+        largest = std::max (largest, findLargestIDIn (areas.sections));   // the sections' (each section's ID)
+        largest = std::max (largest, findLargestIDIn (areas.modulation)); // modulation's (each modulator's and macro's ID)
+        largest = std::max (largest, findLargestIDIn (areas.sends));      // the sends' (each send's ID)
+        largest = std::max (largest, findLargestIDIn (areas.devices));    // the devices' (a device's, container's, chain's)
+        largest = std::max (largest, findLargestIDIn (areas.tracks));     // the tracks' (a track's, its fader's and VCA's)
+        return largest;
+    }
+
+    void forEachItemIDButTracksIn (const HeldAreas& areas, const std::function<void (std::uint64_t)>& each)
+    {
+        forEachIDHeld (areas.devices, each);
+        forEachIDHeld (areas.sends, each);
+        forEachIDHeld (areas.modulation, each);
+
+        for (const auto& entry : areas.clips.clips)
+            each (entry.second.id.getRaw());
+
+        for (const auto& section : areas.sections.sections)
+            each (section.id.getRaw());
+    }
+
+    HeldAreas getAreas (const Song& song)
+    {
+        const auto* values = song.getValues();
+        return { values->clips.get(), values->notes.get(),   values->sections.get(), values->modulation.get(),
+                 values->sends.get(), values->devices.get(), values->tracks.get() };
+    }
+
+    HeldAreas getAreas (const SongState& state)
+    {
+        return { state.clips, state.notes, state.sections, state.modulation, state.sends, state.devices, state.tracks };
+    }
+} // namespace
+
 std::uint64_t findLargestIDHeld (const Song& song)
 {
-    const auto* values = song.getValues();
+    return findLargestIn (getAreas (song));
+}
 
-    // Each area that holds IDs, a line each: the clips' (each clip's ID and its alias group's), the notes' (each note's ID).
-    std::uint64_t largest = 0;
-    largest = std::max (largest, findLargestIDIn (values->clips.get()));
-    largest = std::max (largest, findLargestIDIn (values->notes.get()));
-    largest = std::max (largest, findLargestIDIn (values->sections.get()));   // the sections' (each section's ID)
-    largest = std::max (largest, findLargestIDIn (values->modulation.get())); // modulation's (each modulator's and macro's ID)
-    largest = std::max (largest, findLargestIDIn (values->sends.get()));      // the sends' (each send's ID)
-    largest = std::max (largest, findLargestIDIn (values->devices.get()));    // the devices' (a device's, container's, chain's)
-    largest = std::max (largest, findLargestIDIn (values->tracks.get()));     // the tracks' (a track's, its fader's and VCA's)
-    return largest;
+std::uint64_t findLargestIDHeld (const SongState& state)
+{
+    return findLargestIn (getAreas (state));
 }
 
 void forEachNameableIDHeld (const Song& song, const std::function<void (std::uint64_t)>& each)
@@ -67,19 +116,21 @@ std::uint64_t countHeldID (std::uint64_t largest, std::uint64_t held) noexcept
 
 void forEachItemIDHeld (const Song& song, const std::function<void (std::uint64_t)>& each)
 {
-    const auto* values = song.getValues();
+    const auto areas = getAreas (song);
+    forEachIDHeld (areas.tracks, each);
+    forEachItemIDButTracksIn (areas, each);
+}
 
-    forEachIDHeld (values->tracks.get(), each);
+void forEachItemIDHeld (const SongState& state, const std::function<void (std::uint64_t)>& each)
+{
+    const auto areas = getAreas (state);
+    forEachIDHeld (areas.tracks, each);
+    forEachItemIDButTracksIn (areas, each);
+}
 
-    forEachIDHeld (values->devices.get(), each);
-    forEachIDHeld (values->sends.get(), each);
-    forEachIDHeld (values->modulation.get(), each);
-
-    for (const auto& entry : values->clips.get().clips)
-        each (entry.second.id.getRaw());
-
-    for (const auto& section : values->sections.get().sections)
-        each (section.id.getRaw());
+void forEachItemIDHeldButTracks (const SongState& state, const std::function<void (std::uint64_t)>& each)
+{
+    forEachItemIDButTracksIn (getAreas (state), each);
 }
 
 std::uint64_t findIDHeldTwice (const Song& song)

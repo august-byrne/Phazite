@@ -154,6 +154,12 @@ public:
                               std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr,
                               JoinedAs = JoinedAs::stored) const;
 
+    // The same read as a state, with no tree between (SongPieces.h: joinSongInPart()): none where readSong() gives no song.
+    // Counted as readSong() is.
+    std::optional<SongInPart> readSongInPart (const juce::String& songPiece, PluginParameterValues* parameters = nullptr,
+                                              std::vector<MissingPiece>* missing = nullptr, bool* idsGivenAnew = nullptr,
+                                              JoinedAs = JoinedAs::stored) const;
+
     // A song read whole as a Document (SongPieces.h: joinSongDocument()), for the loader to load once (VersionHistory.h:
     // readCommitState()), with its plug-ins' parameters' values if asked; none if one of its pieces is missing or damaged, or,
     // given somewhere to list what is missing, as much as can be read (SongPieces.h: joinSongDocument()). Counted as readSong() is.

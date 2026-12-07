@@ -92,7 +92,7 @@ lane and track order).
   what the two share (the parts of the song no edit touched since the version was saved of it) is the same without a look
   inside; the rest is compared by what its file would hold, by the same rule as a project's unsaved changes: two numbers
   that differ only past the digits a file keeps (the song against a version of it read back) are the same. No tree is
-  made of either song. A merge, its preview and a version applied still compare trees of the file's form, by the same
+  made of either song. A merge and its preview still compare trees of the file's form, by the same
   rule, and say the same of the same two songs (`tests/ChangesAlike.h`, over the changes', the merge's, the random songs'
   and the model fuzzer's pairs, and every example song against its own text read back).
 - A click on a line selects that thing in the song.
@@ -467,7 +467,9 @@ DAWs' undo history windows do; a click goes back or forth to one. The history ke
   in now, the nearest named; a folder now; or a track gone since, whose kind is unknown), saying which piece. In the
   window, only the first is reached: the history lists no lines under a version it can't read whole, nor does Compare
   with the Song list any, so a damaged version's lines show nowhere to restore one by one. Verify History names such
-  versions. A version whose own piece can't be read restores nothing.
+  versions. A version whose own piece can't be read restores nothing. What couldn't be read is kept beside the version's
+  state, each stand-in by its type, key and place (`StandIns.h`), and the song is made like the state with them: no tree is
+  made of either song.
 - **A branch whose last version can't be read** (a piece of its record damaged or missing) says so in the view, and
   offers the newest version of the branch's log on this computer that reads; **Reset Branch to Last Readable Version**
   (`version.resetToReadable`) takes the branch back to it, the song as it is. No version is saved on top of the one
@@ -720,8 +722,8 @@ comes back as a branch from that version, showing only what the other DAW change
   last split given again (`SplitMemory`); `StoreSweep.h`: the sweep (its letting go off) and each computer's copy (off with it).
 - `src/model/versions/internal/SongDiff.h`: what differs between two songs, of their states or of their trees;
   `ChangesWorker.h`: the changes of the open song worked out on the history's thread from what changed.
-- `src/model/versions/internal/ApplySong.h`: the song made like another with the fewest edits (`makeSongLike()`,
-  `makeTrackLike()`, `makeSongTheSame()`).
+- `src/model/versions/internal/ApplySong.h`: the song made like another's state with the fewest edits (`makeSongLike()`,
+  `makeTrackLike()`, `makeSongTheSame()`), with what its version couldn't read beside it (`StandIns.h`).
 - `src/model/versions/internal/SongMerge.h`: the three-way merge of every line (`mergeSongs()`).
 - `src/model/commands/UndoHistory.h`: the undo history as the view lists it.
 - `src/engine/nodes/Comparison.h`: a bounce played after the master.

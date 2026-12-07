@@ -4,6 +4,7 @@
 // back with it (UndoCheck.h); a drag rolled back and a trial put back leave the tracks as they were; and what plays follows
 // a folder moved.
 //   phazite_tests.exe --test-case="Song values' tracks' keeper*"
+#include "ApplyFromTree.h"
 #include "EnginePlayback.h"
 #include "SongCheck.h"
 #include "TestClips.h"

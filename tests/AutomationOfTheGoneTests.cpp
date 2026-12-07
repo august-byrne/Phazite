@@ -7,6 +7,7 @@
 // Track, a device removed, a container ungrouped (its devices keep theirs), a chain removed, a modulator removed, a send
 // removed, a folder ungrouped (a bus's fader and devices; a plain folder's VCA), an instrument replaced, a version's line of
 // a track added since, and a merge's choice of a whole track.
+#include "ApplyFromTree.h"
 #include "PerformanceCounts.h"
 #include "SongCheck.h"
 #include "TestClips.h"

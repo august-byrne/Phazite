@@ -15,6 +15,7 @@
 // removed), a version applied each way and a line's, and a merge's
 // choices.
 //   phazite_tests.exe --test-case="Song values' sends*"
+#include "ApplyFromTree.h"
 #include "EnginePlayback.h"
 #include "PerformanceCounts.h"
 #include "SongCheck.h"

@@ -4,6 +4,7 @@
 // passes the consistency check (SongCheck.h); its version's pieces join into the same song; and making one song like
 // another leaves no difference between them; and a player that compiles a plan after each edit, from what the edit
 // changed, plays as a fresh player's whole compile does. Each failure says its seed, which makes the same song again.
+#include "ApplyFromTree.h"
 #include "ChangesAlike.h"
 #include "GoldenFiles.h"
 #include "PlanCheck.h"

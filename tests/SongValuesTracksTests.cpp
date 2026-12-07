@@ -11,6 +11,7 @@
 // per edit, and plays a volume and a mute at once; the unsaved check, the versions' lines and a learning fader follow them
 // too.
 //   phazite_tests.exe --test-case="Song values' tracks*"
+#include "ApplyFromTree.h"
 #include "BenchmarkSong.h"
 #include "EnginePlayback.h"
 #include "PerformanceCounts.h"

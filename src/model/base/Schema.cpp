@@ -3,6 +3,7 @@
 #include "Song.h"
 #include "internal/IDsHeld.h"
 #include "internal/SongOwnValue.h"
+#include "internal/SongState.h"
 
 #include <algorithm>
 #include <cmath>
@@ -74,6 +75,11 @@ bool areNumberedAlike (const juce::ValueTree& song, const juce::ValueTree& other
 bool areNumberedAlike (const Song& song, const juce::ValueTree& other)
 {
     return getSongOwn (song).idNumbering == other[schema::idNumbering].toString();
+}
+
+bool areNumberedAlike (const Song& song, const SongState& other)
+{
+    return getSongOwn (song).idNumbering == other.songOwn.idNumbering;
 }
 
 namespace

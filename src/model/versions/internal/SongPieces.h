@@ -10,6 +10,7 @@
 
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/XmlReader.h"
+#include "model/versions/internal/StandIns.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -127,6 +128,25 @@ enum class JoinedAs
 juce::ValueTree joinSong (const juce::String& name, const ReadPiece&, PluginParameterValues* parameters = nullptr,
                           std::vector<MissingPiece>* missing = nullptr, const juce::File& projectFolder = {}, bool* idsGivenAnew = nullptr,
                           JoinedAs = JoinedAs::stored);
+
+// A whole song (PHAZITE) joined so, read as a state with no tree between (SongState.h): read whole, as joinSong() loads it;
+// read in part, with its stand-ins kept beside it (StandIns.h), taken out of the Document once the loader's checks have made
+// it consistent as joinSong() does, and the rest read as the song holds it (readSongElements()), each element as the passes
+// left it, what names an ID it hasn't kept. What makes the song a version's reads (ApplySong.h). None where joinSong() gives
+// no tree, and for a piece that is no song.
+struct SongInPart
+{
+    SongState state {};
+    StandIns standIns {};
+};
+
+std::optional<SongInPart> joinSongInPart (const juce::String& name, const ReadPiece&, PluginParameterValues* parameters = nullptr,
+                                          std::vector<MissingPiece>* missing = nullptr, const juce::File& projectFolder = {},
+                                          bool* idsGivenAnew = nullptr, JoinedAs = JoinedAs::stored);
+
+// The same of a whole song's tree that is consistent already (joinSong()'s, or a merge's result made of such trees): its
+// stand-ins kept beside it and the rest read as the song holds it. An empty state with none for a tree that is no song's.
+SongInPart readSongTreeInPart (const juce::ValueTree& consistent);
 
 // A commit's song joined whole as a Document (joinSongDocument()) made a song, in one order, whatever asks it (VersionHistory.h:
 // readCommitState(), readCommitSong()): the loader's passes (SongLoader.h: makeDocumentConsistent()), then where a song stands

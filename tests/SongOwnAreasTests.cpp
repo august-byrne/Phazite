@@ -8,6 +8,7 @@
 // With the tracks' area beside it: the count of IDs is past every track's IDs, which only that area holds; and a project
 // opened opens again as the same song, and counts on across Undo and Redo.
 //   phazite_tests.exe --test-case="Song's own areas*"
+#include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "TestSong.h"

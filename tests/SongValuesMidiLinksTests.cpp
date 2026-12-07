@@ -7,6 +7,7 @@
 // value; and the versions give the song another's links, or none, through the links' code, and a merge's clash on a link is
 // chosen each way.
 //   phazite_tests.exe --test-case="Song values' MIDI links*"
+#include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"

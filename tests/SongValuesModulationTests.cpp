@@ -13,6 +13,7 @@
 // container preset's macros set with it, a track duplicated), a set equal to what is held, the unsaved
 // check, a version applied each way and as copied, and Swap's trial on a track with modulation.
 //   phazite_tests.exe --test-case="Song values' modulation*"
+#include "ApplyFromTree.h"
 #include "EnginePlayback.h"
 #include "PerformanceCounts.h"
 #include "SongCheck.h"

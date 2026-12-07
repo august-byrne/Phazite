@@ -21,6 +21,12 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   unwritten, and a version's own record written and read as values. The pieces are byte for byte what they were (the
   first writer is kept in the tests to compare with at every split). A song of 100 tracks is cut in 25 ms where a tree
   written and cut took 58 ms, and in 3.7 ms after one note added where it took 53 ms.
+- **A version applied to the open song as values** (2026-12-07): a version restored, a track's line restored, Discard
+  All Changes, Take the Newer Versions, a branch switched to, a version opened and an automatic save brought back make
+  the song like the version's state, read on the history's thread, with what couldn't be read of a damaged version kept
+  beside it as stand-ins; no tree of either song. A whole song restored beside two full drum samplers makes 2,910
+  allocations where it made 22,928. In the tests every apply is compared with the tree form it replaced, area by area,
+  with its Undo and Redo, and a damaged version's against the tree the store joins.
 - **S7.4 (part): sidechains inside containers** (2026-12-07): a device inside a container keeps its sidechain through
   grouping, ungrouping, moves, chain copies and presets; the loop rules and the delay compensation hold at any depth,
   and the container's slot in the mixer shows the stripe of the track its device listens to.

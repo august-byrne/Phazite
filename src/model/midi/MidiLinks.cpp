@@ -169,15 +169,11 @@ void forgetMidiLinksOfTheGone (Song& song, const std::set<std::uint64_t>& items)
                                               [&items] (const MidiLinkEntry& link) { return ! items.contains (link.device); })));
 }
 
-bool makeMidiLinksAs (Song& song, const juce::ValueTree& links)
+bool makeMidiLinksAs (Song& song, const MidiLinksValue& other)
 {
-    if (links.isValid() && ! links.hasType (schema::MIDILINKS))
-        return false;
-
-    // The other song's links, none where it has no MIDILINKS (an empty list is none).
     auto* values = song.getValues();
     const auto before = values->midiLinks.get();
-    values->setMidiLinks (song, links.isValid() ? readHeldMidiLinks (links) : MidiLinksValue {});
+    values->setMidiLinks (song, other);
     return ! values->midiLinks.get().isSameAs (before);
 }
 

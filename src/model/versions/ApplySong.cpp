@@ -2,7 +2,6 @@
 #include "internal/ApplySong.h"
 #include "internal/AreaClashes.h"
 #include "internal/SongDiff.h"
-#include "internal/SongPieces.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -22,7 +21,6 @@
 #include "model/base/internal/TrackSwitchesValue.h"
 #include "model/base/internal/TracksOutside.h"
 #include "model/base/internal/TracksValue.h"
-#include "model/base/internal/WholeState.h"
 #include "model/chords/internal/Chords.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Mixer.h"
@@ -55,72 +53,283 @@ namespace
         everything
     };
 
-    // An element of a version's song whose piece, or part of it, couldn't be read (SongPieces.h: joinSong()): the song keeps
-    // its own as it is now, wherever it is.
-    bool isStandIn (const juce::ValueTree& element)
-    {
-        return element.hasProperty (schema::versions::missing);
-    }
+    //==============================================================================
+    // The comparison the tests make of every call (ApplySong.h: setApplyReference()): the form they compare with, and whether a
+    // call is the comparison's own, which is told nothing and counts no store writes. The calls are the message thread's; the
+    // flag is the thread's own all the same.
+    std::atomic<ApplyReference> applyReference { nullptr };
+    thread_local bool comparing = false;
 
-    juce::String nameOf (const juce::ValueTree& element)
+    // A call told to the comparison before it changes anything, and after, with what it answered.
+    class Told
     {
-        return element.getType().toString() + ":" + schema::getElementKey (element);
-    }
-
-    // The stand-ins in the other song, by their names (nameOf()).
-    using StandIns = std::set<juce::String>;
-
-    StandIns findStandIns (const juce::ValueTree& other)
-    {
-        StandIns names;
-        const std::function<void (const juce::ValueTree&)> visit = [&] (const juce::ValueTree& element)
+    public:
+        Told (const Song& song, const ApplyCall& call)
         {
-            for (const auto& child : element)
+            if (const auto reference = applyReference.load(); reference != nullptr && ! comparing)
             {
-                if (isStandIn (child))
-                    names.insert (nameOf (child));
-                else
-                    visit (child);
+                const juce::ScopedValueSetter<bool> inComparison (comparing, true);
+                afterwards = reference (song, call);
             }
-        };
+        }
 
-        visit (other);
-        return names;
+        void tell (const Song& song, bool answered)
+        {
+            if (afterwards != nullptr)
+            {
+                const juce::ScopedValueSetter<bool> inComparison (comparing, true);
+                afterwards (song, answered);
+            }
+        }
+
+    private:
+        std::function<void (const Song&, bool)> afterwards;
+    };
+
+    //==============================================================================
+    // A stand-in's name as the elements of a song name one ("DEVICE:44": its type and key).
+    juce::String nameOf (const StandIn& standIn)
+    {
+        return standIn.type.toString() + ":" + standIn.key;
     }
 
-    const StandIns& noStandIns()
+    // Whether a name in a stand-in's path ("TRACK:12") is of an element of this type, and of this ID where one is given.
+    bool isNamed (const juce::String& name, const juce::Identifier& type, std::optional<std::uint64_t> id = std::nullopt)
     {
-        static const StandIns none;
-        return none;
+        const auto colon = name.indexOfChar (':');
+
+        if (colon < 0 || name.substring (0, colon) != type.toString())
+            return false;
+
+        return ! id.has_value() || (std::uint64_t) name.substring (colon + 1).getLargeIntValue() == *id;
     }
 
-    // Whether an element is modulation's: a MODULATOR or a MACRO (of a channel or a container), with what is in it. The
-    // modulation pass makes the song's modulators and macros like the other's (makeModulationLike(), below), through modulation's
-    // setters by their IDs (model/modulation/internal/Modulation.h).
-    bool isModulation (const juce::ValueTree& element)
+    // Where a list of what the other song holds (its IDs, or its entries) and the stand-ins its version couldn't read among them
+    // go together: each a place of the list (held) or a stand-in, in the order the other's elements had them. A stand-in's
+    // place counts those of its order before it, stand-ins too, so that each put in at its place, in the order of their places,
+    // lands where it was.
+    struct Slot
     {
-        return element.hasType (schema::MODULATOR) || element.hasType (schema::MACRO);
+        std::size_t held = 0;
+        const StandIn* standIn = nullptr;
+    };
+
+    std::vector<Slot> makeSlots (std::size_t heldCount, const std::vector<const StandIn*>& standIns)
+    {
+        std::vector<Slot> slots;
+        slots.reserve (heldCount + standIns.size());
+
+        for (std::size_t i = 0; i < heldCount; ++i)
+            slots.push_back ({ i, nullptr });
+
+        for (const auto* standIn : standIns)
+        {
+            const auto at = std::min ((std::size_t) std::max (0, standIn->place), slots.size());
+            slots.insert (slots.begin() + (std::ptrdiff_t) at, Slot { 0, standIn });
+        }
+
+        return slots;
     }
 
     //==============================================================================
-    // A track's element in the other song's whole copy by its ID (the master's for its): what the passes read the other's by.
-    juce::ValueTree findTrackIn (const juce::ValueTree& other, std::uint64_t id)
+    // The other song as the passes read it: its state, and what its version couldn't read (StandIns.h), each where it was.
+    // Its tracks in the order of their elements (each folder before the tracks in it, the stand-ins among them), each folder's
+    // list of them, and the master; the stand-ins found by their parents. The names of the stand-ins (names) where the
+    // passes take them (the whole song made like a version's, a line put back); none where the other is the same song in
+    // place or a copy of the song, which never kept what stood in for what its version couldn't read by its name alone.
+    class Other
     {
-        if (const auto master = other.getChildWithName (schema::MASTER); master.isValid() && readID (master[schema::trackID]) == id)
-            return master;
+    public:
+        struct Track
+        {
+            TrackID id {};
+            TrackID folder {};                 // the folder it is in there; none for the track list and the master
+            const StandIn* standIn = nullptr;  // where its version couldn't read it
+            const TrackValue* value = nullptr; // as the other holds it; none for a stand-in
+        };
 
-        for (const auto& track : getTrackElements (other))
-            if (readID (track[schema::trackID]) == id)
-                return track;
+        Other (const SongState& s, const StandIns& given, bool namesTaken)
+            : state (s),
+              standIns (given)
+        {
+            for (const auto& each : standIns.all)
+            {
+                if (each.path.isEmpty() && each.type == schema::MASTER.getName())
+                    master.standIn = &each;
 
-        return {};
-    }
+                if (namesTaken)
+                    standInNames.insert (nameOf (each));
+            }
 
-    // The folder a track's element is in, in a whole copy: the TRACK it is in, none for the track list.
-    TrackID getFolderThere (const juce::ValueTree& element)
+            // A state without its master (none a version reads: the loader gives every song one) leaves the song's master whole,
+            // as one whose master couldn't be read: its fields, its devices, its modulators, its switches and its view, by
+            // every pass and the master's line.
+            if (master.standIn == nullptr && ! state.tracks.master.id.isValid())
+            {
+                jassertfalse; // a state without its master: the song's master stays as it is
+                master.standIn = &absentMaster;
+            }
+
+            master.id = master.standIn != nullptr ? TrackID::fromRaw (master.standIn->id) : state.tracks.master.id;
+            master.value = master.standIn == nullptr && state.tracks.master.id.isValid() ? &state.tracks.master : nullptr;
+            hasMaster = master.standIn != nullptr || master.value != nullptr;
+            addList ({});
+
+            // One allocation for all, in place of a node each: a line's restore makes one of these.
+            byID.reserve (tracks.size());
+
+            for (std::size_t i = 0; i < tracks.size(); ++i)
+                byID.emplace_back (tracks[i].id.getRaw(), i);
+
+            std::sort (byID.begin(), byID.end()); // by ID, then by place: the first of an ID first
+        }
+
+        const SongState& state;
+        const StandIns& standIns;
+        std::vector<Track> tracks;
+        Track master;
+        bool hasMaster = false;
+        std::set<juce::String> standInNames;
+
+        // What stands in for the master where the state has none (above).
+        StandIn absentMaster { .type = schema::MASTER.getName() };
+
+        // A track by its ID (the first of it), the master's for its ID, or nullptr.
+        const Track* findChannel (TrackID id) const
+        {
+            if (hasMaster && master.id.isValid() && master.id == id)
+                return &master;
+
+            return findTrack (id);
+        }
+
+        const Track* findTrack (TrackID id) const
+        {
+            const auto found = std::lower_bound (byID.begin(), byID.end(), id.getRaw(),
+                                                 [] (const auto& entry, std::uint64_t raw) { return entry.first < raw; });
+            return found != byID.end() && found->first == id.getRaw() ? &tracks[found->second] : nullptr;
+        }
+
+        // A folder's tracks there (the track list's for none), the stand-ins among them.
+        const std::vector<TrackID>& getList (TrackID folder) const
+        {
+            static const std::vector<TrackID> none;
+            const auto found = lists.find (folder.getRaw());
+            return found != lists.end() ? found->second : none;
+        }
+
+        // The stand-ins whose parent is an element of this type (and of this ID, where one is given), of an order (StandIns.h:
+        // orderOf()), by their places.
+        std::vector<const StandIn*> findChildren (const juce::Identifier& parentType, std::optional<std::uint64_t> parentID,
+                                                  const juce::String& order) const
+        {
+            std::vector<const StandIn*> found;
+
+            for (const auto& each : standIns.all)
+                if (! each.path.isEmpty() && isNamed (each.getParentName(), parentType, parentID)
+                    && orderOf (parentType, each.type) == order)
+                    found.push_back (&each);
+
+            std::stable_sort (found.begin(), found.end(), [] (const StandIn* a, const StandIn* b) { return a->place < b->place; });
+            return found;
+        }
+
+        std::vector<const StandIn*> findChildrenOfType (const juce::Identifier& parentType, std::optional<std::uint64_t> parentID,
+                                                        const juce::Identifier& type) const
+        {
+            return findChildren (parentType, parentID, orderOf (parentType, type));
+        }
+
+        // Whether one of the song's own children stands in whole (a TEMPOMAP, an AUTOMATION...), and whether anything in it does.
+        bool standsInWhole (const juce::Identifier& songChild) const
+        {
+            return std::any_of (standIns.all.begin(), standIns.all.end(),
+                                [&songChild] (const StandIn& each) { return each.path.isEmpty() && each.type == songChild; });
+        }
+
+        bool holdsStandInIn (const juce::Identifier& songChild) const
+        {
+            return std::any_of (standIns.all.begin(), standIns.all.end(),
+                                [&songChild] (const StandIn& each) { return each.isIn (songChild); });
+        }
+
+        // A track's clips there, in its order, each with the stand-in it is where its version couldn't read it.
+        std::vector<std::pair<ClipID, const StandIn*>> getClips (const Track& track) const
+        {
+            std::vector<std::pair<ClipID, const StandIn*>> clips;
+
+            if (track.standIn != nullptr)
+                return clips;
+
+            const auto* held = state.clips.tracks.find (track.id.getRaw());
+
+            for (const auto& slot : makeSlots (held != nullptr ? held->size() : 0,
+                                               findChildrenOfType (schema::TRACK.getName(), track.id.getRaw(), schema::CLIP.getName())))
+                clips.emplace_back (slot.standIn != nullptr ? ClipID::fromRaw (slot.standIn->id) : (*held)[slot.held], slot.standIn);
+
+            return clips;
+        }
+
+        // The other's notes of a clip it holds, none where it holds none.
+        ClipNotes getNotes (ClipID clip) const
+        {
+            const auto* found = state.notes.find (clip);
+            return found != nullptr ? *found : ClipNotes {};
+        }
+
+    private:
+        std::map<std::uint64_t, std::vector<TrackID>> lists;     // by the folder's ID, the track list's under 0
+        std::vector<std::pair<std::uint64_t, std::size_t>> byID; // each track's place in tracks by its ID, the first of an ID first
+
+        void addList (TrackID folder)
+        {
+            const auto& parentType = folder.isValid() ? schema::TRACK.getName() : schema::TRACKS.getName();
+            const auto parentID = folder.isValid() ? std::optional (folder.getRaw()) : std::nullopt;
+            const auto* held = state.tracks.findList (folder);
+            auto& list = lists[folder.getRaw()];
+
+            for (const auto& slot :
+                 makeSlots (held != nullptr ? held->size() : 0, findChildrenOfType (parentType, parentID, schema::TRACK.getName())))
+            {
+                Track track;
+                track.folder = folder;
+
+                if (slot.standIn != nullptr)
+                {
+                    track.id = TrackID::fromRaw (slot.standIn->id);
+                    track.standIn = slot.standIn;
+                }
+                else
+                {
+                    track.id = (*held)[slot.held];
+                    track.value = state.tracks.find (track.id);
+                }
+
+                list.push_back (track.id);
+                tracks.push_back (track);
+
+                if (track.value != nullptr && (track.value->isFolder() || state.tracks.findList (track.id) != nullptr))
+                    addList (track.id);
+            }
+        }
+
+        // Neither copied nor moved: the master may stand in by a member of its own (absentMaster), which a copy would point back at.
+        Other (const Other&) = delete;
+        Other (Other&&) = delete;
+        Other& operator= (const Other&) = delete;
+        Other& operator= (Other&&) = delete;
+    };
+
+    // The other song's count of IDs, as a song made of it would count: past its own count, every ID its state holds and every
+    // ID what its version couldn't read held.
+    std::uint64_t findNextID (const Other& other)
     {
-        const auto parent = element.getParent();
-        return parent.hasType (schema::TRACK) ? TrackID::fromRaw (readID (parent[schema::trackID])) : TrackID();
+        auto next = std::max (other.state.nextID, findLargestIDHeld (other.state) + 1);
+
+        for (const auto& each : other.standIns.all)
+            next = std::max (next, each.largestID + 1);
+
+        return next;
     }
 
     // Whether the song holds a track (a folder, a return; not the master) of this ID, and whether it holds a folder of it, as
@@ -149,21 +358,21 @@ namespace
     }
 
     // The place a track goes in a folder's list of the song's (the top list for none: Tracks.h, setTrackPlace()), to be where
-    // the other song has it among the tracks there (`there`: its element in the other's whole copy): right after the nearest
-    // track before it there that the list holds, the track itself left out of the list; else first.
-    int findTrackPlaceLike (const SongTracks& tracks, TrackID folder, TrackID track, const juce::ValueTree& there)
+    // the other song has it among the tracks there (`there`: the other's track, in its folder's list there): right after the
+    // nearest track before it there that the list holds, the track itself left out of the list; else first.
+    int findTrackPlaceLike (const SongTracks& tracks, TrackID folder, TrackID track, const Other& other, const Other::Track& there)
     {
         const auto* list = tracks.findList (folder);
 
         if (list == nullptr)
             return 0;
 
-        for (auto before = there.getSibling (-1); before.isValid(); before = before.getSibling (-1))
-        {
-            if (! before.hasType (schema::TRACK))
-                continue;
+        const auto& siblings = other.getList (there.folder);
+        const auto self = std::find (siblings.begin(), siblings.end(), there.id);
 
-            const auto id = TrackID::fromRaw (readID (before[schema::trackID]));
+        for (auto before = self; before != siblings.begin();)
+        {
+            const auto id = *--before;
             auto index = 0;
 
             for (const auto each : *list)
@@ -338,27 +547,23 @@ namespace
 
         // standInsStay: whether a clip the other holds as a stand-in on another track stays where the song has it (the whole
         // song made like a version, as its other parts' stand-ins stay), or goes (another branch's song, a copy of the song).
-        ClipPass (Song& s, const juce::ValueTree& other, Elsewhere e, bool standInsStay)
+        ClipPass (Song& s, const Other& o, Elsewhere e, bool standInsStay)
             : song (s),
+              other (o),
               elsewhere (e),
               standInsStayWhereTheyAre (standInsStay)
         {
             // The other's tracks and clips, read once.
-            for (const auto& track : getTrackElements (other))
+            for (const auto& track : other.tracks)
             {
-                const auto id = TrackID::fromRaw (readID (track[schema::trackID]));
-                otherTracks.emplace (id.getRaw(), track);
-                otherOrder.push_back (id);
-                auto& clipsThere = otherTrackClips[id.getRaw()];
+                otherTracks.emplace (track.id.getRaw(), &track);
+                otherOrder.push_back (track.id);
+                auto& clipsThere = otherTrackClips[track.id.getRaw()];
 
-                for (const auto& child : track)
+                for (const auto& [clip, standIn] : other.getClips (track))
                 {
-                    if (child.hasType (schema::CLIP))
-                    {
-                        const auto clip = readID (child[schema::clipID]);
-                        otherClips.emplace (clip, OtherClip { child, id, isStandIn (child) });
-                        clipsThere.push_back (ClipID::fromRaw (clip));
-                    }
+                    otherClips.emplace (clip.getRaw(), OtherClip { track.id, standIn != nullptr });
+                    clipsThere.push_back (clip);
                 }
             }
         }
@@ -368,7 +573,7 @@ namespace
         {
             const auto there = otherTracks.find (track.getRaw());
 
-            if (there != otherTracks.end() && ! isStandIn (there->second) && hasTrack (song, track)
+            if (there != otherTracks.end() && there->second->standIn == nullptr && hasTrack (song, track)
                 && passed.insert (track.getRaw()).second)
                 tracks.emplace_back (track, there->second);
         }
@@ -389,7 +594,7 @@ namespace
             putBackLinks();
 
             for (const auto& [track, there] : tracks)
-                makeTrackClipsLike (track, there);
+                makeTrackClipsLike (track, *there);
 
             giveGroupsTheirNotes();
             giveGroupsTheirSounds();
@@ -409,30 +614,30 @@ namespace
         }
 
     private:
-        // A clip of the other song: its element there, the track it is on there, and whether it stands in for what the other's
-        // version couldn't read.
+        // A clip of the other song: the track it is on there, and whether it stands in for what the other's version couldn't
+        // read.
         struct OtherClip
         {
-            juce::ValueTree element;
             TrackID track;
             bool standIn = false;
         };
 
-        // A clip the pass gave the other's value: its element there, and that value.
+        // A clip the pass gave the other's value: its ID, and that value.
         struct Given
         {
-            juce::ValueTree element;
+            ClipID id;
             ClipValue value;
         };
 
         Song& song;
+        const Other& other;
         const Elsewhere elsewhere;
         const bool standInsStayWhereTheyAre;
-        std::map<std::uint64_t, juce::ValueTree> otherTracks;         // by their IDs
-        std::vector<TrackID> otherOrder;                              // the other's tracks, as getTrackElements() gives them
+        std::map<std::uint64_t, const Other::Track*> otherTracks;     // by their IDs
+        std::vector<TrackID> otherOrder;                              // the other's tracks, in their order there
         std::map<std::uint64_t, OtherClip> otherClips;                // by their IDs
         std::map<std::uint64_t, std::vector<ClipID>> otherTrackClips; // each of the other's tracks' clips, in its order there
-        std::vector<std::pair<TrackID, juce::ValueTree>> tracks;
+        std::vector<std::pair<TrackID, const Other::Track*>> tracks;
         std::set<std::uint64_t> passed; // the tracks' IDs
         std::vector<std::pair<ClipID, std::uint64_t>> unlinked;
         std::map<std::uint64_t, ClipID> groupMembers; // a clip of the song in each alias group the pass has seen, by its link
@@ -527,9 +732,8 @@ namespace
         }
 
         // A clip sent to the track the other holds it on, as it is now, among that track's clips in the other's order, whatever
-        // else the track holds and wherever among its elements: after the nearest clip before it there that the track holds;
-        // where there is none, before the nearest clip after it there that the track holds; where there is none either, after
-        // them all.
+        // else the track holds: after the nearest clip before it there that the track holds; where there is none, before the
+        // nearest clip after it there that the track holds; where there is none either, after them all.
         void sendTo (const ClipValue& clip, TrackID track)
         {
             auto moved = clip;
@@ -579,24 +783,24 @@ namespace
 
         // The track's clips as the other holds them there, in its order: what its version couldn't read where the song has it,
         // and a clip the song holds as the other kind under the other's ID taken away and the other's added in its place.
-        void makeTrackClipsLike (TrackID track, const juce::ValueTree& otherTrack)
+        void makeTrackClipsLike (TrackID track, const Other::Track& otherTrack)
         {
             std::vector<ClipID> theirs; // in the other's order
 
-            for (const auto& element : otherTrack)
+            for (const auto& [id, standIn] : other.getClips (otherTrack))
             {
-                if (! element.hasType (schema::CLIP))
-                    continue;
-
-                const auto id = ClipID::fromRaw (readID (element[schema::clipID]));
                 theirs.push_back (id);
 
-                if (isStandIn (element))
+                if (standIn != nullptr)
                     continue;
 
-                auto value = readClipValue (element);
+                const auto* stored = other.state.clips.find (id);
+
+                if (stored == nullptr)
+                    continue;
+
+                auto value = *stored;
                 value.track = track;
-                jassert (value.id == id);
 
                 if (const auto held = getClipValue (song, id); held.has_value() && held->kind != value.kind)
                     eraseForAnotherKind (*held);
@@ -613,13 +817,13 @@ namespace
                 }
                 else
                 {
-                    add (element, value);
+                    add (value);
                 }
 
                 if (value.link != 0)
                     groupMembers[value.link] = id;
 
-                given.push_back ({ element, value });
+                given.push_back ({ id, value });
             }
 
             // The other's order, then what else the track holds (what the other's version couldn't read of another track, or
@@ -649,8 +853,8 @@ namespace
 
             if (clip.link != 0)
                 if (const auto group = getAliasClips (song, clip.id); group.size() == 2)
-                    if (const auto other = getClipValue (song, group[1]))
-                        left.emplace (other->id, other->link);
+                    if (const auto alone = getClipValue (song, group[1]))
+                        left.emplace (alone->id, alone->link);
 
             eraseClip (song, clip.id);
             ++writes;
@@ -664,13 +868,13 @@ namespace
 
         // A clip the song hasn't, added with its ID; a MIDI clip with its notes and controllers' values, those of its alias
         // group where a clip of the group in the song holds them alike, as one value.
-        void add (const juce::ValueTree& element, const ClipValue& value)
+        void add (const ClipValue& value)
         {
             ClipNotes notes;
 
             if (value.isMidi())
             {
-                notes = readClipNotes (element);
+                notes = other.getNotes (value.id);
 
                 if (const auto member = groupMembers.find (value.link); value.link != 0 && member != groupMembers.end())
                     if (const auto held = getClipValue (song, member->second);
@@ -690,12 +894,12 @@ namespace
         {
             std::set<std::uint64_t> groups;
 
-            for (const auto& [element, value] : given)
+            for (const auto& [id, value] : given)
             {
                 if (! value.isMidi() || (value.link != 0 && ! groups.insert (value.link).second))
                     continue;
 
-                const auto notes = readClipNotes (element);
+                const auto notes = other.getNotes (id);
                 std::vector<ClipNotes> held;
 
                 for (const auto member : getAliasClips (song, value.id))
@@ -727,7 +931,7 @@ namespace
         {
             std::set<std::uint64_t> groups;
 
-            for (const auto& [element, value] : given)
+            for (const auto& [id, value] : given)
             {
                 if (! value.isAudio() || value.link == 0)
                     continue;
@@ -764,159 +968,189 @@ namespace
         }
     };
 
-    // The song's tempo map made the other song's (its TEMPOMAP's, read as the song holds a map, as everything that enters the
-    // tempo map's area is: TempoMapValue.h, readHeldTempoMap(); the map a song without one plays, 120 BPM in 4/4, where it has
-    // none), through the tempo map's one setter, in the mode of the moment (SongValues.h: setTempoMap(), which writes nothing for the map the song holds already). The rule for what the
-    // other's version couldn't read (a stand-in: the TEMPOMAP or an entry of it, which only a piece that isn't Phazite's can
-    // make): a map that holds what could not be read is left as the song has it, whole. One stand-in entry keeps the whole
-    // map from being applied, where the generic pass kept the stand-in elements and applied the rest: a map's entries have no
-    // identity of their own (two at one beat are told apart only by their order), so there is no entry of the song's to keep
-    // in the stand-in's place, nor a place to put the rest around it. Whether it wrote.
-    bool makeTempoMapLike (Song& song, const juce::ValueTree& other)
+    // A tempo map as the song holds one: a kind the other holds no entry of (a state made empty) holds the one a song without
+    // a map plays, 120 BPM in 4/4, as a TEMPOMAP without entries of it is read (TempoMapValue.h: readHeldTempoMap()).
+    TempoMapValue asHeld (TempoMapValue map)
     {
-        auto* values = song.getValues();
-        const auto then = other.getChildWithName (schema::TEMPOMAP);
+        if (map.tempos.empty() || map.signatures.empty())
+        {
+            const auto standard = makeDefaultTempoMap();
 
-        if (then.isValid() && (isStandIn (then) || ! findStandIns (then).empty()))
+            if (map.tempos.empty())
+                map.tempos = standard.tempos;
+
+            if (map.signatures.empty())
+                map.signatures = standard.signatures;
+        }
+
+        return map;
+    }
+
+    // The song's tempo map made the other song's (its state's, as the song holds a map: asHeld()), through the tempo map's one
+    // setter, in the mode of the moment (SongValues.h: setTempoMap(), which writes nothing for the map the song holds already).
+    // The rule for what the other's version couldn't read (a stand-in: the TEMPOMAP or an entry of it, which only a piece that
+    // isn't Phazite's can make): a map that holds what could not be read is left as the song has it, whole. A map's entries have
+    // no identity of their own (two at one beat are told apart only by their order), so there is no entry of the song's to keep
+    // in the stand-in's place, nor a place to put the rest around it. Whether it wrote.
+    bool makeTempoMapLike (Song& song, const Other& other)
+    {
+        if (other.holdsStandInIn (schema::TEMPOMAP.getName()))
             return false;
 
+        auto* values = song.getValues();
         const auto before = values->tempoMap.get();
-        values->setTempoMap (song, readHeldTempoMap (then));
+        values->setTempoMap (song, asHeld (other.state.tempoMap));
         return ! values->tempoMap.get().isSameAs (before);
     }
 
-    // The song's chord lane made the other song's: a lane or none, as the other has one (its CHORDLANE, read as the song holds
-    // a lane: ChordLaneValue.h, readHeldChordLane()), through the chord lane's code, which adds or takes away the song's
-    // CHORDLANE and sets its value, in the mode of the moment (model/chords/internal/Chords.h: makeChordLaneAs(), which writes
-    // nothing for the lane the song holds already). The rule for what the other's version couldn't read, as the tempo map's
-    // (makeTempoMapLike()): a lane that holds what could not be read is left as the song has it, whole, its being there too
-    // (a lane's chords and keys have no identity of their own to keep in the stand-in's place). Whether it wrote.
-    bool makeChordLaneLike (Song& song, const juce::ValueTree& other)
+    // The song's chord lane made the other song's: a lane or none, as the other has one (ChordLaneValue.h: placed), through the
+    // chord lane's code, which adds or takes away the song's lane and sets its value, in the mode of the moment
+    // (model/chords/internal/Chords.h: makeChordLaneAs(), which writes nothing for the lane the song holds already). The rule for
+    // what the other's version couldn't read, as the tempo map's (makeTempoMapLike()): a lane that holds what could not be read
+    // is left as the song has it, whole, its being there too (a lane's chords and keys have no identity of their own to keep in
+    // the stand-in's place). Whether it wrote.
+    bool makeChordLaneLike (Song& song, const Other& other)
     {
-        const auto then = other.getChildWithName (schema::CHORDLANE);
-
-        if (then.isValid() && (isStandIn (then) || ! findStandIns (then).empty()))
+        if (other.holdsStandInIn (schema::CHORDLANE.getName()))
             return false;
 
-        return makeChordLaneAs (song, then);
+        return makeChordLaneAs (song, other.state.chordLane);
     }
 
-    // The song's MIDI links made the other song's: links or none, as the other has a MIDILINKS (read as the song holds links:
-    // MidiLinksValue.h, readHeldMidiLinks()), through the MIDI links' code, which sets its value, in the mode of the moment
-    // (model/midi/internal/MidiLinks.h: makeMidiLinksAs(), which writes nothing for the links the song holds already). The rule
-    // for what the other's version couldn't read: a MIDILINKS that stands in for what could not be read is left as the song has
-    // it, whole, its being there too; a link that does keeps the song's link of its controller (a link's key) in its place, or
-    // none where the song has none, and the rest are the other's. Whether it wrote. Only for the whole song (makeSongLike(),
-    // makeSongTheSame(), makeSongAsCopied()): no line's restore gives the song another's links (makeSongOwnLikeIn() and
-    // makeTrackLikeIn() never did).
-    bool makeMidiLinksLike (Song& song, const juce::ValueTree& other)
+    // A MIDI link's key as the link's element is keyed (Schema.h: getElementKey(): its controller, "channel/number").
+    juce::String getLinkKey (const MidiLinkEntry& link)
     {
-        auto then = other.getChildWithName (schema::MIDILINKS);
+        return juce::String (link.channel) + "/" + juce::String (link.number);
+    }
 
-        if (then.isValid() && isStandIn (then))
+    // The song's MIDI links made the other song's: links or none, as the other has them (MidiLinksValue.h), through the MIDI
+    // links' code, which sets its value, in the mode of the moment (model/midi/internal/MidiLinks.h: makeMidiLinksAs(), which
+    // writes nothing for the links the song holds already). The rule for what the other's version couldn't read: a MIDILINKS
+    // that stands in for what could not be read is left as the song has it, whole, its being there too; a link that does keeps
+    // the song's link of its controller (a link's key) in its place, or none where the song has none, and the rest are the
+    // other's, one of each controller and of each parameter (keepOneLinkEach()), as a song's links are read. Whether it wrote.
+    // Only for the whole song (makeSongLike(), makeSongTheSame(), makeSongAsCopied()): no line's restore gives the song
+    // another's links.
+    bool makeMidiLinksLike (Song& song, const Other& other)
+    {
+        if (other.standsInWhole (schema::MIDILINKS.getName()))
             return false;
 
-        if (then.isValid() && ! findStandIns (then).empty())
+        const auto standIns = other.findChildrenOfType (schema::MIDILINKS.getName(), std::nullopt, schema::MIDILINK.getName());
+
+        if (standIns.empty())
+            return makeMidiLinksAs (song, other.state.midiLinks);
+
+        const auto live = getMidiLinksValue (song);
+        const auto& theirs = other.state.midiLinks.links;
+        auto links = immer::flex_vector<MidiLinkEntry>().transient();
+
+        for (const auto& slot : makeSlots (theirs.size(), standIns))
         {
-            const auto live = writeSongPart (getSongState (song), schema::MIDILINKS);
-            then = then.createCopy();
-
-            for (int i = then.getNumChildren(); --i >= 0;)
+            if (slot.standIn == nullptr)
             {
-                const auto child = then.getChild (i);
+                links.push_back (theirs[slot.held]);
+                continue;
+            }
 
-                if (! isStandIn (child))
-                    continue;
-
-                const auto name = nameOf (child);
-                then.removeChild (i, nullptr);
-
-                for (const auto& link : live)
+            for (const auto& link : live.links)
+            {
+                if (getLinkKey (link) == slot.standIn->key)
                 {
-                    if (nameOf (link) == name)
-                    {
-                        then.addChild (link.createCopy(), i, nullptr);
-                        break;
-                    }
+                    links.push_back (link);
+                    break;
                 }
             }
         }
 
-        return makeMidiLinksAs (song, then);
+        MidiLinksValue next;
+        next.links = links.persistent();
+        return makeMidiLinksAs (song, keepOneLinkEach (next));
     }
 
-    // The song's sections made the other song's: sections or none, as the other has a SECTIONS (read as the song holds them:
-    // SectionsValue.h, readHeldSections()), through the sections' code, which sets its value, in the mode of the moment
-    // (model/arrangement/internal/Sections.h: makeSectionsAs(), which writes nothing for the sections the song holds already).
-    // The rule for what the other's version couldn't read: a SECTIONS that stands in for what could not be read is left as the
-    // song has it, whole, its being there too; a section that does keeps the song's section of its ID (a section's key) in its
-    // place, or none where the song has none, and the rest are the other's. Whether it wrote. For the whole song (makeSongLike(),
-    // makeSongTheSame(), makeSongAsCopied()) and the song's own line (makeSongOwnLikeIn()), whose restore gave the song another's
-    // sections as it gave its tempo map.
-    bool makeSectionsLike (Song& song, const juce::ValueTree& other)
+    // The song's sections made the other song's: sections or none, as the other has them (SectionsValue.h), through the
+    // sections' code, which sets its value, in the mode of the moment (model/arrangement/internal/Sections.h: makeSectionsAs(),
+    // which writes nothing for the sections the song holds already). The rule for what the other's version couldn't read: a
+    // SECTIONS that stands in for what could not be read is left as the song has it, whole, its being there too; a section that
+    // does keeps the song's section of its ID (a section's key) in its place, or none where the song has none, and the rest are
+    // the other's, kept as a song's sections are read (keepSectionsHeld()). Whether it wrote. For the whole song (makeSongLike(),
+    // makeSongTheSame(), makeSongAsCopied()) and the song's own line (makeSongOwnLikeIn()), whose restore gives the song
+    // another's sections as it gives its tempo map.
+    bool makeSectionsLike (Song& song, const Other& other)
     {
-        auto then = other.getChildWithName (schema::SECTIONS);
-
-        if (then.isValid() && isStandIn (then))
+        if (other.standsInWhole (schema::SECTIONS.getName()))
             return false;
 
-        if (then.isValid() && ! findStandIns (then).empty())
+        const auto standIns = other.findChildrenOfType (schema::SECTIONS.getName(), std::nullopt, schema::SECTION.getName());
+
+        if (standIns.empty())
+            return makeSectionsAs (song, other.state.sections);
+
+        const auto live = getSectionsValue (song);
+        const auto& theirs = other.state.sections.sections;
+        auto sections = immer::flex_vector<SectionValue>().transient();
+
+        for (const auto& slot : makeSlots (theirs.size(), standIns))
         {
-            const auto live = writeSongPart (getSongState (song), schema::SECTIONS);
-            then = then.createCopy();
-
-            for (int i = then.getNumChildren(); --i >= 0;)
+            if (slot.standIn == nullptr)
             {
-                const auto child = then.getChild (i);
+                sections.push_back (theirs[slot.held]);
+                continue;
+            }
 
-                if (! isStandIn (child))
-                    continue;
-
-                const auto name = nameOf (child);
-                then.removeChild (i, nullptr);
-
-                for (const auto& section : live)
+            for (const auto& section : live.sections)
+            {
+                if (section.id.getRaw() == slot.standIn->id)
                 {
-                    if (nameOf (section) == name)
-                    {
-                        then.addChild (section.createCopy(), i, nullptr);
-                        break;
-                    }
+                    sections.push_back (section);
+                    break;
                 }
             }
         }
 
-        return makeSectionsAs (song, then);
+        SectionsValue next;
+        next.sections = sections.persistent();
+        return makeSectionsAs (song, keepSectionsHeld (next));
     }
 
     // Which of the song's curves a curves pass makes like the other's, by the parameters they automate.
     using CurvesTaken = std::function<bool (const ParameterRef&)>;
 
     // The song's curves that which takes made like the other song's, by their parameters, in one set of the curves' area, in
-    // the mode of the moment (SongValues.h: setCurves()): each the song has that the other hasn't taken out (all of them where
-    // the other has no AUTOMATION); each the other has made the song's (read as the song holds a curve: CurveValues.h,
-    // readHeldCurve()), one the song has keeping its place and its points' keys by their places, one it hasn't added after
-    // the others; what the other's version couldn't read (a curve that stands in for itself, a run of its points lost, or the
+    // the mode of the moment (SongValues.h: setCurves()): each the song has that the other hasn't taken out; each the other has
+    // made the song's, one the song has keeping its place and its points' keys by their places, one it hasn't added after the
+    // others; what the other's version couldn't read (a curve that stands in for itself, a run of its points lost, or the
     // other's AUTOMATION a stand-in) left as the song has it, there or not. The whole song's (wholeSong): then its curves in
     // the other's order. A line's: the curves the song has keep their places, those it hasn't are added in the order of their
-    // key texts (Schema.h: getElementKey(): "1042/cutoff"), as they always were. How many writes it made: one, or none for
-    // curves alike to the song's.
-    int makeCurvesLike (Song& song, const juce::ValueTree& other, const CurvesTaken& which, bool wholeSong)
+    // key texts ("1042/cutoff": CurveValues.h, getCurveKeyText()), as they always were. How many writes it made: one, or none
+    // for curves alike to the song's.
+    int makeCurvesLike (Song& song, const Other& other, const CurvesTaken& which, bool wholeSong)
     {
-        const auto otherAutomation = other.getChildWithName (schema::AUTOMATION);
-
-        if (otherAutomation.isValid() && isStandIn (otherAutomation))
+        if (other.standsInWhole (schema::AUTOMATION.getName()))
             return 0;
 
-        // The other's curves which takes, each parameter's once (the first), in its order.
-        std::vector<std::pair<ParameterRef, juce::ValueTree>> theirs;
-        const auto isTheirs = [&theirs] (const ParameterRef& parameter)
-        { return std::any_of (theirs.begin(), theirs.end(), [&parameter] (const auto& each) { return each.first == parameter; }); };
+        // The other's curves which takes, each parameter's once (the first), in its order, each with the stand-in it is where
+        // its version couldn't read it.
+        struct Theirs
+        {
+            ParameterRef parameter {};
+            const StandIn* standIn = nullptr;
+        };
 
-        for (const auto& curve : otherAutomation)
-            if (curve.hasType (schema::CURVE))
-                if (const auto parameter = readCurveParameter (curve); which (parameter) && ! isTheirs (parameter))
-                    theirs.emplace_back (parameter, curve);
+        std::vector<Theirs> theirs;
+        const auto isTheirs = [&theirs] (const ParameterRef& parameter)
+        { return std::any_of (theirs.begin(), theirs.end(), [&parameter] (const Theirs& each) { return each.parameter == parameter; }); };
+
+        const auto& order = other.state.curves.order;
+
+        for (const auto& slot :
+             makeSlots (order.size(), other.findChildrenOfType (schema::AUTOMATION.getName(), std::nullopt, schema::CURVE.getName())))
+        {
+            const auto parameter = slot.standIn != nullptr ? slot.standIn->parameter.value_or (ParameterRef {}) : order[slot.held];
+
+            if (which (parameter) && ! isTheirs (parameter))
+                theirs.push_back ({ parameter, slot.standIn });
+        }
 
         // The song's curves worked out whole, then set once (SongValues.h: setCurves(), which writes nothing for curves alike to
         // those the song holds): those it has that the other hasn't taken out; the other's given the keys of the song's points
@@ -933,30 +1167,33 @@ namespace
         auto given = theirs;
 
         if (! wholeSong)
-            std::stable_sort (given.begin(), given.end(), [] (const auto& a, const auto& b)
-                              { return schema::getElementKey (a.second) < schema::getElementKey (b.second); });
+        {
+            const auto keyOf = [] (const Theirs& each)
+            { return each.standIn != nullptr ? each.standIn->key : getCurveKeyText (each.parameter); };
+            std::stable_sort (given.begin(), given.end(), [&keyOf] (const Theirs& a, const Theirs& b) { return keyOf (a) < keyOf (b); });
+        }
 
         // A curve alike to the song's (keys aside) left as the song holds it, so that what hears the curves change hears of
         // those that changed alone.
-        for (const auto& [parameter, curve] : given)
+        for (const auto& each : given)
         {
-            if (isStandIn (curve))
+            const auto* read = each.standIn == nullptr ? other.state.curves.find (each.parameter) : nullptr;
+
+            if (read == nullptr)
                 continue;
 
-            const auto* held = before.find (parameter);
-
-            if (auto read = readHeldCurve (curve); held == nullptr || ! (read == *held))
-                next = withCurve (next, parameter, values->keyByPlace (held, std::move (read)));
+            if (const auto* held = before.find (each.parameter); held == nullptr || ! (*read == *held))
+                next = withCurve (next, each.parameter, values->keyByPlace (held, *read));
         }
 
         if (wholeSong)
         {
-            std::vector<ParameterRef> order;
+            std::vector<ParameterRef> curveOrder;
 
             for (const auto& each : theirs)
-                order.push_back (each.first);
+                curveOrder.push_back (each.parameter);
 
-            next = withCurveOrder (next, order);
+            next = withCurveOrder (next, curveOrder);
         }
 
         values->setCurves (song, std::move (next));
@@ -964,7 +1201,7 @@ namespace
     }
 
     // Every curve of the song made like the other's (makeCurvesLike()), once the rest of the song is: how many writes it made.
-    int makeAllCurvesLike (Song& song, const juce::ValueTree& other)
+    int makeAllCurvesLike (Song& song, const Other& other)
     {
         return makeCurvesLike (song, other, [] (const ParameterRef&) { return true; }, true);
     }
@@ -983,10 +1220,9 @@ namespace
     }
 
     // The other song's modulation as the modulation pass reads it: each owner's modulators and macros in its order (each
-    // channel's own, then its containers', the tracks' in the other's order, then the master's), each read as the song holds
-    // one (ModulationValue.h: readHeldModulator()), which everything that enters modulation's area reads; and what the other's
-    // version couldn't read: each owner that stands in for it (a track's, a container's), and each modulator or macro that
-    // holds a stand-in (SongPieces.h: holdsStandIn()), which an owner's order names in its place, unread.
+    // channel's own, then those of the containers in its list, the tracks' in the other's order, then the master's), as its
+    // state holds them; and what the other's version couldn't read: each owner that stands in for it (a track's, a container's
+    // in a channel's list), and each modulator or macro that does, which an owner's order names in its place, unread.
     struct OtherModulation
     {
         struct Owner
@@ -1000,65 +1236,71 @@ namespace
         std::set<OwnerKey> standInOwners {};
         std::set<std::uint64_t> standInModulators {};
 
-        explicit OtherModulation (const juce::ValueTree& other)
+        explicit OtherModulation (const Other& other)
         {
-            auto channels = getTrackElements (other);
-            channels.push_back (other.getChildWithName (schema::MASTER));
-
-            for (const auto& channel : channels)
+            for (const auto& track : other.tracks)
             {
-                if (! channel.isValid())
-                    continue;
+                const ModulatorPlace place { .track = track.id };
 
-                const auto place = channel.hasType (schema::MASTER)
-                                       ? ModulatorPlace { .onMaster = true }
-                                       : ModulatorPlace { .track = TrackID::fromRaw (readID (channel[schema::trackID])) };
-
-                if (isStandIn (channel))
-                {
+                if (track.standIn != nullptr)
                     standInOwners.insert (getOwnerKey (place));
-                    continue;
-                }
-
-                read (channel, place);
-
-                for (const auto& child : channel)
-                {
-                    if (! child.hasType (schema::CONTAINER))
-                        continue;
-
-                    const ModulatorPlace inside { .track = place.track,
-                                                  .onMaster = place.onMaster,
-                                                  .container = DeviceID::fromRaw (readID (child[schema::deviceID])) };
-
-                    if (isStandIn (child))
-                        standInOwners.insert (getOwnerKey (inside));
-                    else
-                        read (child, inside);
-                }
+                else
+                    readChannel (other, place, schema::TRACK.getName(), track.id.getRaw());
             }
+
+            if (other.master.standIn != nullptr)
+                standInOwners.insert (getOwnerKey ({ .onMaster = true }));
+            else if (other.hasMaster)
+                readChannel (other, { .onMaster = true }, schema::MASTER.getName(), std::nullopt);
         }
 
-        void read (const juce::ValueTree& owner, const ModulatorPlace& place)
+        // A channel's own, then those of each container in its list; and the containers there that stand in.
+        void readChannel (const Other& other, const ModulatorPlace& place, const juce::Identifier& type, std::optional<std::uint64_t> id)
         {
+            read (other, place, type, id);
+            const auto& devices = other.state.devices;
+
+            if (const auto* list = devices.findList ({ .track = place.track, .onMaster = place.onMaster }))
+            {
+                for (const auto device : *list)
+                {
+                    if (const auto* value = devices.find (device); value != nullptr && value->form == DeviceValue::Form::container)
+                    {
+                        const ModulatorPlace inside { .track = place.track, .onMaster = place.onMaster, .container = device };
+                        read (other, inside, schema::CONTAINER.getName(), device.getRaw());
+                    }
+                }
+            }
+
+            for (const auto* standIn : other.findChildrenOfType (type, id, schema::CONTAINER.getName()))
+                if (standIn->type == schema::CONTAINER.getName())
+                    standInOwners.insert ({ 2, standIn->id });
+        }
+
+        void read (const Other& other, const ModulatorPlace& place, const juce::Identifier& type, std::optional<std::uint64_t> id)
+        {
+            const auto& modulation = other.state.modulation;
+            const auto* list = modulation.findList (place);
             auto order = immer::flex_vector<ModulatorID>().transient();
 
-            for (const auto& child : owner)
+            for (const auto& slot :
+                 makeSlots (list != nullptr ? list->size() : 0, other.findChildrenOfType (type, id, schema::MODULATOR.getName())))
             {
-                if (! isModulation (child))
+                if (slot.standIn != nullptr)
+                {
+                    standInModulators.insert (slot.standIn->id);
+                    order.push_back (ModulatorID::fromRaw (slot.standIn->id));
                     continue;
-
-                const auto id = readID (child[schema::modulatorID]);
-
-                if (holdsStandIn (child))
-                {
-                    standInModulators.insert (id);
-                    order.push_back (ModulatorID::fromRaw (id));
                 }
-                else if (auto value = readHeldModulator (child, place); value.has_value() && modulators.count (id) == 0)
+
+                const auto modulator = (*list)[slot.held];
+
+                if (const auto* value = modulation.find (modulator); value != nullptr && modulators.count (modulator.getRaw()) == 0)
                 {
-                    order.push_back (value->id);
-                    modulators.emplace (id, std::move (*value));
+                    auto taken = *value;
+                    taken.place = place;
+                    order.push_back (modulator);
+                    modulators.emplace (modulator.getRaw(), std::move (taken));
                 }
             }
 
@@ -1066,7 +1308,7 @@ namespace
         }
 
         // Whether the song's modulator or macro of this value is one the other's version couldn't read: its owner there (or its
-        // container's channel) a stand-in, or its own element there holding one.
+        // container's channel) a stand-in, or itself one there.
         bool standsIn (const ModulatorValue& value) const
         {
             const ModulatorPlace channel { .track = value.place.track, .onMaster = value.place.onMaster };
@@ -1081,14 +1323,14 @@ namespace
 
     // The song's modulators and macros that which takes made like the other song's, once the tracks' and the devices' passes put
     // each owner (a track, the master, a container) where the other has it, through modulation's setters by their IDs, in the
-    // mode of the moment (model/modulation/internal/Modulation.h: setModulator(), eraseModulator(), setModulatorOrder(), each of
-    // which writes nothing for what the song holds already): each the song has that the other hasn't taken out; each the other
-    // has (read as the song holds one: OtherModulation) set as it holds it, at its place in its owner's order there (one the song
-    // has keeping its place, one it hasn't added there), on the owner it names there; then each owner's in the other's order.
-    // What the other's version couldn't read (an owner that stands in for it, a modulator or a macro that holds a stand-in) is
-    // left as the song has it, there or not, in its place. The whole song's: every modulator and macro. A line's: those of its
-    // channel and of the containers on it (in the song now, or in the other). How many writes it made.
-    int makeModulationLike (Song& song, const juce::ValueTree& other, const ModulatorsTaken& which)
+    // mode of the moment (model/modulation/internal/Modulation.h: setAllModulation(), which writes nothing for what the song
+    // holds already): each the song has that the other hasn't taken out; each the other has (OtherModulation) set as it holds
+    // it, at its place in its owner's order there (one the song has keeping its place, one it hasn't added there), on the owner
+    // it names there; then each owner's in the other's order. What the other's version couldn't read (an owner that stands in
+    // for it, a modulator or a macro that does) is left as the song has it, there or not, in its place. The whole song's: every
+    // modulator and macro. A line's: those of its channel and of the containers on it (in the song now, or in the other). How
+    // many writes it made.
+    int makeModulationLike (Song& song, const Other& other, const ModulatorsTaken& which)
     {
         // The song's next modulation worked out whole, then set once (modulation's area tells it once).
         const OtherModulation theirs (other);
@@ -1179,16 +1421,15 @@ namespace
 
     // Every modulator and macro of the song made like the other's (makeModulationLike()), once the rest of the song is: how
     // many writes it made.
-    int makeAllModulationLike (Song& song, const juce::ValueTree& other)
+    int makeAllModulationLike (Song& song, const Other& other)
     {
         return makeModulationLike (song, other, [] (const ModulatorValue&) { return true; });
     }
 
     //==============================================================================
     // The other song's sends as the sends pass reads them: each track's sends in its order (the tracks' in the other's order),
-    // each read as the song holds one (SendsValue.h: readHeldSend()), which everything that enters the sends' area reads, the
-    // first of an ID; and what the other's version couldn't read: each track that stands in for it, and each send that does,
-    // which its track's order names in its place, unread.
+    // as its state holds them, the first of an ID; and what the other's version couldn't read: each track that stands in for
+    // it, and each send that does, which its track's order names in its place, unread.
     struct OtherSends
     {
         struct Track
@@ -1201,36 +1442,41 @@ namespace
         std::map<std::uint64_t, SendValue> sends {}; // by their IDs, those read
         std::set<std::uint64_t> standInTracks {}, standInSends {};
 
-        explicit OtherSends (const juce::ValueTree& other)
+        explicit OtherSends (const Other& other)
         {
-            for (const auto& track : getTrackElements (other))
-            {
-                const auto id = TrackID::fromRaw (readID (track[schema::trackID]));
+            const auto& held = other.state.sends;
 
-                if (isStandIn (track))
+            for (const auto& track : other.tracks)
+            {
+                if (track.standIn != nullptr)
                 {
-                    standInTracks.insert (id.getRaw());
+                    standInTracks.insert (track.id.getRaw());
                     continue;
                 }
 
-                Track listed { id, {} };
+                Track listed { track.id, {} };
+                const auto* list = held.tracks.find (track.id.getRaw());
 
-                for (const auto& child : track)
+                for (const auto& slot :
+                     makeSlots (list != nullptr ? list->size() : 0,
+                                other.findChildrenOfType (schema::TRACK.getName(), track.id.getRaw(), schema::SEND.getName())))
                 {
-                    const auto send = readHeldSendID (child);
+                    if (slot.standIn != nullptr)
+                    {
+                        if (slot.standIn->id == 0)
+                            continue;
 
-                    if (! send.isValid())
+                        standInSends.insert (slot.standIn->id);
+                        listed.order.push_back (DeviceID::fromRaw (slot.standIn->id));
                         continue;
-
-                    if (isStandIn (child))
-                    {
-                        standInSends.insert (send.getRaw());
-                        listed.order.push_back (send);
                     }
-                    else if (auto value = readHeldSend (child, id); value.has_value() && sends.count (send.getRaw()) == 0)
+
+                    const auto send = (*list)[slot.held];
+
+                    if (const auto* value = held.find (send); value != nullptr && sends.count (send.getRaw()) == 0)
                     {
                         listed.order.push_back (send);
-                        sends.emplace (send.getRaw(), std::move (*value));
+                        sends.emplace (send.getRaw(), *value);
                     }
                 }
 
@@ -1244,8 +1490,8 @@ namespace
             return found != tracks.end() ? &*found : nullptr;
         }
 
-        // Whether the song's send of this value is one the other's version couldn't read: its track there a stand-in, or its
-        // own element there one.
+        // Whether the song's send of this value is one the other's version couldn't read: its track there a stand-in, or itself
+        // one there.
         bool standsIn (const SendValue& ours) const
         {
             return standInSends.count (ours.id.getRaw()) > 0 || standInTracks.count (ours.from.getRaw()) > 0;
@@ -1253,8 +1499,7 @@ namespace
     };
 
     // Where a send goes among a track's sends to be where the other song has it there, as the devices pass places an item in
-    // a list (findDevicePlaceLike()): after the one before it there that the track holds; else before the track's others (a
-    // send's order group); else after them, the first.
+    // a list (findDevicePlaceLike()): after the one before it there that the track holds; else first.
     int findSendPlaceLike (const SongSends& sends, const OtherSends& theirs, TrackID track, DeviceID send)
     {
         const auto* list = sends.tracks.find (track.getRaw());
@@ -1285,13 +1530,13 @@ namespace
     // in one set of the sends' area, in the mode of the moment (SongValues.h: setAllSends(), which writes nothing for sends alike
     // to those the song holds): each the song has on a track taken that the other holds on no track taken, taken out, or sent, as
     // it is now, to the track the other holds it on where the song has that track (placed as the other has it:
-    // findSendPlaceLike()); each the other has on a track taken that the song has (read as the song holds one: OtherSends) set as
-    // it holds it, on that track, from wherever the song holds it now; then each track taken's in the other's order, those it
-    // holds that the other doesn't name after them. A send to a return the song hasn't is set too, and goes as what names the
-    // gone does (removeBrokenReferences()). What the other's version couldn't read (a track that stands in for it, a send that
-    // does) is left as the song has it, there or not, in its place. The whole song's: every track. A line's: its track, and those
-    // that come back with it (a folder's, gone since). How many writes it made.
-    int makeSendsLike (Song& song, const juce::ValueTree& other, const SendTracksTaken& which)
+    // findSendPlaceLike()); each the other has on a track taken that the song has (OtherSends) set as it holds it, on that track,
+    // from wherever the song holds it now; then each track taken's in the other's order, those it holds that the other doesn't
+    // name after them. A send to a return the song hasn't is set too, and goes as what names the gone does
+    // (removeBrokenReferences()). What the other's version couldn't read (a track that stands in for it, a send that does) is
+    // left as the song has it, there or not, in its place. The whole song's: every track. A line's: its track, and those that
+    // come back with it (a folder's, gone since). How many writes it made.
+    int makeSendsLike (Song& song, const Other& other, const SendTracksTaken& which)
     {
         auto* values = song.getValues();
 
@@ -1370,7 +1615,7 @@ namespace
     }
 
     // Every send of the song made like the other's (makeSendsLike()), once the rest of the song is: how many writes it made.
-    int makeAllSendsLike (Song& song, const juce::ValueTree& other)
+    int makeAllSendsLike (Song& song, const Other& other)
     {
         return makeSendsLike (song, other, [] (TrackID) { return true; });
     }
@@ -1409,26 +1654,13 @@ namespace
         return kind (a) == kind (b);
     }
 
-    // An item's name as a stand-in names its element (nameOf()): "DEVICE:44", "CONTAINER:40", "CHAIN:41".
+    // An item's name as a stand-in's element is named (nameOf()): "DEVICE:44", "CONTAINER:40", "CHAIN:41".
     juce::String nameOfItem (const DeviceValue& item)
     {
         const auto& type = item.form == DeviceValue::Form::container ? schema::CONTAINER
                            : item.form == DeviceValue::Form::chain   ? schema::CHAIN
                                                                      : schema::DEVICE;
         return type.getName().toString() + ":" + juce::String ((juce::int64) item.id.getRaw());
-    }
-
-    // Whether a child of an owner's element is in the owner's list: a channel's devices and containers, a container's chains,
-    // a chain's devices (DevicesValue.h: readDeviceList() lists the same).
-    bool isListedIn (const juce::ValueTree& owner, const juce::ValueTree& child)
-    {
-        if (owner.hasType (schema::TRACK) || owner.hasType (schema::MASTER))
-            return child.hasType (schema::DEVICE) || child.hasType (schema::CONTAINER);
-
-        if (owner.hasType (schema::CONTAINER))
-            return child.hasType (schema::CHAIN);
-
-        return owner.hasType (schema::CHAIN) && child.hasType (schema::DEVICE);
     }
 
     // Which channels' devices a devices pass makes like the other's, by a place on one (the song's, and the other's).
@@ -1439,13 +1671,11 @@ namespace
     // containers' chains, then their devices), the tracks' in the other's order, then the master's; each owner's list in its
     // order; and what the other's version couldn't read: each channel that stands in for it (a track's piece), and each item
     // that does (a device's or a container's piece, or a plug-in's state lost), which its owner's list names in its place,
-    // unread. Of the channels the pass takes (which: every one for the whole song; a line's own), each item read whole, as the
-    // song holds one (DevicesValue.h: readHeldDevice()), which everything that enters the devices' area reads, with what the
-    // store holds of it (DeviceStoreValue.h: readHeldStoreOf()), a plug-in's values' order and a window's place. Of the
-    // others, only what the pass may need, without a device read whole: each item's own fields (readHeldDeviceFields(),
-    // which reads the same items), its form kept by its ID (holds()), and, where the song holds its ID on a channel the pass
-    // takes (held: the song's devices), the item itself and its owner's list, for the pass to send the song's there as it is
-    // now.
+    // unread. Of the channels the pass takes (which: every one for the whole song; a line's own), each item as its state holds
+    // it, and what the store holds of it and its window's place there (DeviceStoreValue.h: takeEntriesOf(); DevicesOutside.h).
+    // Of the others, only what the pass may need: each item's form, kept by its ID (holds()), and, where the song holds its ID
+    // on a channel the pass takes (held: the song's devices), the item itself and its owner's list, for the pass to send the
+    // song's there as it is now.
     struct OtherDevices
     {
         struct List
@@ -1454,19 +1684,16 @@ namespace
             std::vector<DeviceID> order {};
         };
 
+        const Other& other;
         std::vector<DeviceValue> items {};
         std::map<std::uint64_t, DeviceValue::Form> forms {}; // the items' forms, by their IDs
         std::vector<List> lists {};
         std::map<std::uint64_t, DevicePlace> standIns {}; // each item that stands in, with the place of the list naming it
         std::set<ChannelKey> standInChannels {};
-        DeviceStore store {};
-        std::map<std::uint64_t, WindowPlace> windows {};
 
-        OtherDevices (const juce::ValueTree& other, const DeviceChannelsTaken& which, const SongDevices& held)
+        OtherDevices (const Other& o, const DeviceChannelsTaken& which, const SongDevices& held)
+            : other (o)
         {
-            auto channels = getTrackElements (other);
-            channels.push_back (other.getChildWithName (schema::MASTER));
-
             // Whether the song holds an item of this ID on a channel the pass takes.
             const std::function<bool (DeviceID)> isHeldThere = [&which, &held] (DeviceID id)
             {
@@ -1474,84 +1701,82 @@ namespace
                 return found != nullptr && which (found->place);
             };
 
-            for (const auto& channel : channels)
+            for (const auto& track : other.tracks)
             {
-                if (! channel.isValid())
-                    continue;
+                const DevicePlace place { .track = track.id };
 
-                const auto place = channel.hasType (schema::MASTER)
-                                       ? DevicePlace { .onMaster = true }
-                                       : DevicePlace { .track = TrackID::fromRaw (readID (channel[schema::trackID])) };
-
-                if (isStandIn (channel))
+                if (track.standIn != nullptr)
                     standInChannels.insert (getChannelKey (place));
                 else
-                    readList (channel, place, which (place), isHeldThere);
+                    readList (place, schema::TRACK.getName(), track.id.getRaw(), which (place), isHeldThere);
             }
+
+            const DevicePlace master { .onMaster = true };
+
+            if (other.master.standIn != nullptr)
+                standInChannels.insert (getChannelKey (master));
+            else if (other.hasMaster)
+                readList (master, schema::MASTER.getName(), std::nullopt, which (master), isHeldThere);
         }
 
-        // An owner's list, and those of what it holds: whole, of a channel taken; else each item's own fields alone.
-        void readList (const juce::ValueTree& owner, const DevicePlace& place, bool whole,
+        // An owner's list, and those of what it holds: whole, of a channel taken; else the items alone the song holds there.
+        void readList (const DevicePlace& place, const juce::Identifier& ownerType, std::optional<std::uint64_t> ownerID, bool whole,
                        const std::function<bool (DeviceID)>& isHeldThere)
         {
+            const auto& devices = other.state.devices;
+            const auto* held = devices.findList (place);
+            const auto& listed = ownerType == schema::CONTAINER.getName() ? schema::CHAIN.getName() : schema::DEVICE.getName();
             List list;
             list.owner = place;
             auto kept = whole; // a list of a channel not taken is kept only where it names an item the song holds on one taken
-            std::vector<std::pair<juce::ValueTree, DevicePlace>> inside;
+            std::vector<DeviceValue> inside;
 
-            for (const auto& child : owner)
+            for (const auto& slot : makeSlots (held != nullptr ? held->size() : 0, other.findChildrenOfType (ownerType, ownerID, listed)))
             {
-                if (! isListedIn (owner, child))
-                    continue;
-
-                const auto id = readDeviceElementID (child);
+                const auto id = slot.standIn != nullptr ? DeviceID::fromRaw (slot.standIn->id) : (*held)[slot.held];
 
                 if (! id.isValid() || forms.count (id.getRaw()) > 0 || standIns.count (id.getRaw()) > 0)
                     continue;
 
-                if (isStandIn (child))
+                if (slot.standIn != nullptr)
                 {
                     standIns.emplace (id.getRaw(), place);
                     list.order.push_back (id);
                     continue;
                 }
 
-                auto value =
-                    whole ? readHeldDevice (child, readDevicePlace (child)) : readHeldDeviceFields (child, readDevicePlace (child));
+                const auto* value = devices.find (id);
 
-                if (! value.has_value())
+                if (value == nullptr)
                     continue;
 
                 forms.emplace (id.getRaw(), value->form);
                 list.order.push_back (id);
 
                 if (holdsItems (*value))
-                    inside.emplace_back (child, getInsidePlace (*value));
+                    inside.push_back (*value);
 
                 if (! whole)
                 {
                     if (isHeldThere (id))
                     {
                         kept = true;
-                        items.push_back (std::move (*value));
+                        items.push_back (*value);
                     }
 
                     continue;
                 }
 
-                readHeldStoreOf (child, store);
-
-                if (const auto window = readWindowPlaceOf (child))
-                    windows.emplace (id.getRaw(), *window);
-
-                items.push_back (std::move (*value));
+                items.push_back (*value);
             }
 
             if (kept && ! list.order.empty())
                 lists.push_back (std::move (list));
 
-            for (const auto& [element, at] : inside)
-                readList (element, at, whole, isHeldThere);
+            for (const auto& item : inside)
+                readList (getInsidePlace (item),
+                          item.form == DeviceValue::Form::container ? schema::CONTAINER.getName() : schema::CHAIN.getName(),
+                          item.id.getRaw(), whole, isHeldThere);
         }
 
         const List* findList (const DevicePlace& owner) const
@@ -1581,6 +1806,10 @@ namespace
             const auto found = standIns.find (id.getRaw());
             return found != standIns.end() && found->second == place;
         }
+
+        // What the store holds of an item there, and its window's place there.
+        DeviceStore getStoreOf (DeviceID id) const { return takeEntriesOf (other.state.deviceStore, id); }
+        std::optional<WindowPlace> getWindowOf (DeviceID id) const { return other.state.devicesOutside.findWindow (id); }
     };
 
     // Whether the song holds what holds what is at a place: its chain (in its container, on its channel), its container (on
@@ -1652,7 +1881,7 @@ namespace
     //     there the song holds nothing to hold (a track the song hasn't) left where it is;
     //   - each the song holds on a channel taken that the other holds none of (of its kind) taken out with what it holds,
     //     but one the other's version couldn't read (OtherDevices::standsIn(), or one the other holds as a stand-in somewhere
-    //     else that standIns names): left as the song has it;
+    //     else that standInNames names): left as the song has it;
     //   - each list the other holds on a channel taken put in its order there, those it doesn't name (what the other's version
     //     couldn't read) after them in theirs.
     // What the store holds of each the other holds is its pass's (makeDeviceStoreLike()). The whole song's: every channel. A
@@ -1660,8 +1889,8 @@ namespace
     // master's. A setter's refusal is none the pass can meet: it writes only where holdsPlace() found what holds the item,
     // and erases only what the song holds where now says, so that each is asserted (the assertion net and the fuzz fail on
     // a song that reaches one). How many writes it made.
-    int makeDeviceItemsLike (Song& song, const OtherDevices& theirs, const DeviceChannelsTaken& which, const StandIns& standIns,
-                             SongDevices& now)
+    int makeDeviceItemsLike (Song& song, const OtherDevices& theirs, const DeviceChannelsTaken& which,
+                             const std::set<juce::String>& standInNames, SongDevices& now)
     {
         auto writes = 0;
         std::set<std::uint64_t> going; // sent where the song holds nothing to hold it: taken out
@@ -1730,7 +1959,7 @@ namespace
 
             MadeDevices made;
             made.devices.push_back (next);
-            made.store = takeEntriesOf (theirs.store, id);
+            made.store = theirs.getStoreOf (id);
 
             // Refused only for nothing made or a place the song hasn't what holds (holdsPlace()).
             const auto added = setNewDevices (song, made, index);
@@ -1742,8 +1971,8 @@ namespace
             ++writes;
             now = withDevice (now, std::move (next), index);
 
-            if (const auto window = theirs.windows.find (id.getRaw()); window != theirs.windows.end())
-                setWindowPlace (song, id, window->second);
+            if (const auto window = theirs.getWindowOf (id))
+                setWindowPlace (song, id, *window);
         }
 
         // Each the song holds on a channel taken that the other holds none of, top down: a container with what it holds. A
@@ -1768,7 +1997,7 @@ namespace
 
                 if (going.count (id.getRaw()) > 0
                     || (which (item.place) && ! theirs.holds (id, item.form) && ! theirs.standsIn (id, item.place)
-                        && standIns.count (nameOfItem (item)) == 0))
+                        && standInNames.count (nameOfItem (item)) == 0))
                 {
                     const auto erased = eraseDevice (song, id, item.place);
                     jassert (erased); // held where now says
@@ -1846,7 +2075,7 @@ namespace
 
             if (isStored)
             {
-                const auto wanted = takeEntriesOf (theirs.store, item.id);
+                const auto wanted = theirs.getStoreOf (item.id);
 
                 if (! (getStoreOf (song, item.id) == wanted) && setStoreEntries (song, item.id, wanted))
                     ++writes;
@@ -1856,10 +2085,7 @@ namespace
                 continue;
 
             const auto window = getWindowPlace (song, item.id);
-            std::optional<WindowPlace> windowThere;
-
-            if (const auto there = theirs.windows.find (item.id.getRaw()); there != theirs.windows.end())
-                windowThere = there->second;
+            const auto windowThere = theirs.getWindowOf (item.id);
 
             if (window == windowThere)
                 continue;
@@ -1875,21 +2101,13 @@ namespace
         return writes;
     }
 
-    // The song's devices as the devices' area holds them (SongValues.h: devices; none read), a copy the pass keeps up to date
-    // as it writes.
-    SongDevices getSongDevices (const Song& song)
-    {
-        return getDevicesValue (song);
-    }
-
     // The song's devices, containers and chains, and what the store holds of them, made like the other song's, through the
     // devices' pass (makeDeviceItemsLike()) and then the store's (makeDeviceStoreLike()): the song's devices as its area
-    // holds them (getSongDevices(): none read), the other's read once, whole of the channels which takes alone
-    // (OtherDevices); for those channels, in the mode of the moment, what the other's version couldn't read left as the song
-    // has it. After the tracks' pass, and before modulation's pass (a
-    // container's macros need their container) and the curves'. How many writes each made: the devices' (written in the undo
-    // history alone, but as a song opens), and the store's (written outside it too: a plug-in's own window, its state stored
-    // as the song saves, a chain soloed, a window moved).
+    // holds them (none read), the other's as its state holds them, of the channels which takes alone (OtherDevices); for those
+    // channels, in the mode of the moment, what the other's version couldn't read left as the song has it. After the tracks'
+    // pass, and before modulation's pass (a container's macros need their container) and the curves'. How many writes each made:
+    // the devices' (written in the undo history alone, but as a song opens), and the store's (written outside it too: a
+    // plug-in's own window, its state stored as the song saves, a chain soloed, a window moved).
     struct DeviceWrites
     {
         int items = 0;
@@ -1898,20 +2116,23 @@ namespace
 
     std::atomic<std::uint64_t> storePassWrites { 0 }; // countDeviceStorePassWrites(): a count alone, which orders nothing
 
-    DeviceWrites makeDevicesLike (Song& song, const juce::ValueTree& other, const DeviceChannelsTaken& which, const StandIns& standIns,
-                                  Taken taken)
+    DeviceWrites makeDevicesLike (Song& song, const Other& other, const DeviceChannelsTaken& which,
+                                  const std::set<juce::String>& standInNames, Taken taken)
     {
-        auto now = getSongDevices (song);
+        auto now = getDevicesValue (song);
         const OtherDevices theirs (other, which, now);
         DeviceWrites writes;
-        writes.items = makeDeviceItemsLike (song, theirs, which, standIns, now);
+        writes.items = makeDeviceItemsLike (song, theirs, which, standInNames, now);
         writes.store = makeDeviceStoreLike (song, theirs, which, taken, now);
-        storePassWrites.fetch_add ((std::uint64_t) writes.store, std::memory_order_relaxed);
+
+        if (! comparing)
+            storePassWrites.fetch_add ((std::uint64_t) writes.store, std::memory_order_relaxed);
+
         return writes;
     }
 
     // Every track's clips made like the other's, once the rest of the song is: how many writes it made.
-    int makeClipsLike (Song& song, const juce::ValueTree& other, bool standInsStay)
+    int makeClipsLike (Song& song, const Other& other, bool standInsStay)
     {
         ClipPass clips (song, other, ClipPass::Elsewhere::leftForItsTrack, standInsStay);
         clips.addEveryTrack();
@@ -1924,16 +2145,15 @@ namespace
     // modulation's pass, which gives a container's macros their container, and the curves'), then the tempo map
     // (makeTempoMapLike()), then the chord lane (makeChordLaneLike()), then the MIDI links (makeMidiLinksLike()), then the curves
     // (makeAllCurvesLike()), then the sections (makeSectionsLike()), then modulation (makeAllModulationLike()), then the sends
-    // (makeAllSendsLike()), none of which reads another's but modulation's the devices'. Taken and standIns as the tracks' pass
-    // has them (the devices' store and a window's place; what the other's version couldn't read that stays where the song has
-    // it). How many writes they made (the tempo map's one, where it wrote; the chord lane's one, where it wrote), of what the
-    // undo history alone writes: not the devices' store's, which is written outside it too, and which a song made as copied takes
-    // back (makeSongAsCopied()). A channel's devices stand before its other children in a whole copy, always (WholeState.cpp:
-    // writeTrack()), so that a folder's tracks have no place among its devices to be given.
-    int makeValuesLike (Song& song, const juce::ValueTree& other, bool standInsStay, Taken taken, const StandIns& standIns)
+    // (makeAllSendsLike()), none of which reads another's but modulation's the devices'. Taken and the stand-ins' names as the
+    // tracks' pass has them (the devices' store and a window's place; what the other's version couldn't read that stays where the
+    // song has it). How many writes they made (the tempo map's one, where it wrote; the chord lane's one, where it wrote), of what
+    // the undo history alone writes: not the devices' store's, which is written outside it too, and which a song made as copied
+    // takes back (makeSongAsCopied()).
+    int makeValuesLike (Song& song, const Other& other, bool standInsStay, Taken taken)
     {
         auto writes = makeClipsLike (song, other, standInsStay);
-        writes += makeDevicesLike (song, other, [] (const DevicePlace&) { return true; }, standIns, taken).items;
+        writes += makeDevicesLike (song, other, [] (const DevicePlace&) { return true; }, other.standInNames, taken).items;
         writes += makeTempoMapLike (song, other) ? 1 : 0;
         writes += makeChordLaneLike (song, other) ? 1 : 0;
         writes += makeMidiLinksLike (song, other) ? 1 : 0; // the MIDI links' one, where it wrote
@@ -1946,9 +2166,9 @@ namespace
 
     // The song's count of IDs brought past every ID it holds now and past the other's count: what it took from the other
     // can hold IDs past its own count (a song opened again as it was saved before they were given), and the next item it
-    // makes gets an ID that nothing of either has. The other's IDs counted in its whole tree, its clips' too. Not an undo
-    // step, as the count never is.
-    void countIDsPast (Song& song, const juce::ValueTree& other)
+    // makes gets an ID that nothing of either has. The other's IDs counted in its state and its stand-ins (findNextID()). Not an
+    // undo step, as the count never is.
+    void countIDsPast (Song& song, const Other& other)
     {
         countIDsFrom (song, std::max (findNextID (song), findNextID (other)));
     }
@@ -1957,28 +2177,25 @@ namespace
     // that folder (else in the track list), right after the track before it there that the song holds there
     // (findTrackPlaceLike()), in the other's order (depth first: a folder put in its place before the tracks in it, so that
     // none goes into a folder in itself), each as the same element (Tracks.h: setTrackPlace(), which writes nothing for one
-    // where it goes already). One
-    // the other's version couldn't read (a stand-in) too: the song's, in its place among the other's. How many it moved. The
-    // song's own line's (makeSongOwnLikeIn()), and the whole song's (makeTracksLike()).
-    int makeTrackOrderLike (Song& song, const juce::ValueTree& other)
+    // where it goes already). One the other's version couldn't read (a stand-in) too: the song's, in its place among the
+    // other's. How many it moved. The song's own line's (makeSongOwnLikeIn()), and the whole song's (makeTracksLike()).
+    int makeTrackOrderLike (Song& song, const Other& other)
     {
         auto writes = 0;
 
-        for (const auto& there : getTrackElements (other))
+        for (const auto& there : other.tracks)
         {
-            const auto id = TrackID::fromRaw (readID (there[schema::trackID]));
-
-            if (! holdsTrack (song, id))
+            if (! holdsTrack (song, there.id))
                 continue;
 
-            auto folder = getFolderThere (there);
+            auto folder = there.folder;
 
             if (folder.isValid() && ! holdsFolder (song, folder))
                 folder = {};
 
             const auto tracks = getHeldTracks (song);
 
-            if (setTrackPlace (song, id, folder, findTrackPlaceLike (tracks, folder, id, there)))
+            if (setTrackPlace (song, there.id, folder, findTrackPlaceLike (tracks, folder, there.id, other, there)))
                 ++writes;
         }
 
@@ -2008,30 +2225,17 @@ namespace
         std::set<std::uint64_t> standingIn {};
     };
 
-    // The IDs a whole copy holds of items that aren't tracks: each element's own ID (Schema.h: holdsID()) but a TRACK's and
-    // the MASTER's (theirs and their faders' and VCAs' are the tracks'), a note's (its clip's notes count their own) and an
-    // alias group's (clipLink: its clips share it). What the tracks' pass asks before it puts a track in the song whose ID the
-    // song holds as another area's item (makeTracksLike()).
-    std::set<std::uint64_t> findItemIDsButTracks (const juce::ValueTree& whole)
+    // The IDs the other holds of items that aren't tracks: those its state's areas hold but the tracks' (IDsHeld.h:
+    // forEachItemIDHeldButTracks()), and those its stand-ins held. What the tracks' pass asks before it puts a track in the song
+    // whose ID the song holds as another area's item (makeTracksLike()).
+    std::set<std::uint64_t> findItemIDsButTracks (const Other& other)
     {
         std::set<std::uint64_t> ids;
-        const std::function<void (const juce::ValueTree&)> visit = [&ids, &visit] (const juce::ValueTree& element)
-        {
-            for (const auto& child : element)
-            {
-                if (child.hasType (schema::NOTE))
-                    continue;
+        forEachItemIDHeldButTracks (other.state, [&ids] (std::uint64_t id) { ids.insert (id); });
 
-                if (! child.hasType (schema::TRACK) && ! child.hasType (schema::MASTER))
-                    for (int i = 0; i < child.getNumProperties(); ++i)
-                        if (const auto name = child.getPropertyName (i); name != schema::clipLink && schema::holdsID (child, name))
-                            ids.insert (readID (child[name]));
+        for (const auto& each : other.standIns.all)
+            ids.insert (each.itemIDs.begin(), each.itemIDs.end());
 
-                visit (child);
-            }
-        };
-
-        visit (whole);
         return ids;
     }
 
@@ -2040,14 +2244,14 @@ namespace
     // setTrack(), setNewTracks(), setTrackPlace(), eraseTrack()), in the mode of the moment, each writing nothing where the
     // song holds what it would set: the first of the passes of what the song holds, as a track must be in the
     // song before the clip pass gives it its clips (ClipPass: addTrack()). The song's tracks as its area holds them
-    // (findHeldTrack(), getHeldTracks(): none read), the other's read once each, as the song holds one (readHeldTrack()). In
-    // this order, so that what goes frees its IDs before what comes takes them (a merge gives IDs anew):
+    // (findHeldTrack(), getHeldTracks(): none read), the other's as its state holds them. In this order, so that what goes frees
+    // its IDs before what comes takes them (a merge gives IDs anew):
     //   1. a track of both made a folder, where the other has it as one;
     //   2. a track of both in a folder the other hasn't put at the end of the track list, as the same element, so that it
     //      stays as the folder goes (it goes where the other has it in step 6);
     //   3. each the other hasn't (a folder with what is left in it) taken away, what it holds in the song's areas erased first
-    //      (Tracks.h: eraseTrackHoldings()); but one in a folder the other's version
-    //      couldn't read (a stand-in), whose piece held the tracks in it, which stays as it is;
+    //      (Tracks.h: eraseTrackHoldings()); but one in a folder the other's version couldn't read (a stand-in), whose piece
+    //      held the tracks in it, which stays as it is;
     //   4. each of both given the other's fields (setTrack()), in the folder it is in now, and the master its fields, its ID
     //      too (a version may give the master another);
     //   5. each the song hasn't added at its place (findTrackPlaceLike()), a new folder with the new tracks in it, in one
@@ -2064,34 +2268,35 @@ namespace
     //   6. the tracks both have put where the other has them (makeTrackOrderLike()), each as the same element, with all it
     //      holds: a plug-in on it keeps its instance;
     //   7. step 4 again for what the song couldn't hold until now (a folder made a track once the tracks in it went).
-    // What the other's version couldn't read (a stand-in: the element, or its name among standIns) stays as the song holds it,
-    // in its place among the other's (step 6); and where what is counted is taken, a field the descriptions count as no change
+    // What the other's version couldn't read (a stand-in, or one its stand-ins' names name) stays as the song holds it, in its
+    // place among the other's (step 6); and where what is counted is taken, a field the descriptions count as no change
     // (getUncountedFields(): none) stays the song's. What it wrote, and the tracks it brought in, each new to the song.
-    TracksMade makeTracksLike (Song& song, const juce::ValueTree& other, Taken taken, const StandIns& standIns)
+    TracksMade makeTracksLike (Song& song, const Other& other, Taken taken)
     {
         struct Theirs
         {
             TrackID id {};
-            juce::ValueTree element {};
-            std::optional<TrackValue> value {}; // none for a stand-in, and one that isn't read
+            const Other::Track* there = nullptr;
+            std::optional<TrackValue> value {}; // none for a stand-in
         };
 
         std::vector<Theirs> theirs;
         std::set<std::uint64_t> inOther, standingIn;
 
-        for (const auto& element : getTrackElements (other))
+        for (const auto& track : other.tracks)
         {
-            const auto id = TrackID::fromRaw (readID (element[schema::trackID]));
+            const auto id = track.id;
 
             if (! id.isValid() || ! inOther.insert (id.getRaw()).second)
                 continue;
 
-            Theirs read { .id = id, .element = element };
+            Theirs read { .id = id, .there = &track };
 
-            if (isStandIn (element) || standIns.count (nameOf (element)) > 0)
+            if (track.standIn != nullptr
+                || other.standInNames.count (schema::TRACK.getName().toString() + ":" + juce::String ((juce::int64) id.getRaw())) > 0)
                 standingIn.insert (id.getRaw());
-            else if (auto value = readHeldTrack (element); value.has_value() && value->id == id)
-                read.value = std::move (value);
+            else if (track.value != nullptr && track.value->id == id)
+                read.value = *track.value;
 
             theirs.push_back (std::move (read));
         }
@@ -2172,20 +2377,18 @@ namespace
         // 4. Each of both given the other's fields; and the master.
         made.writes += setFields (false);
 
-        if (const auto then = other.getChildWithName (schema::MASTER); then.isValid() && ! isStandIn (then))
+        if (other.master.value != nullptr && other.master.value->isMaster())
         {
-            if (auto value = readHeldTrack (then); value.has_value() && value->isMaster())
-            {
-                keepUncounted (*value, getHeldTracks (song).master, taken);
-                made.master = *value;
+            auto value = *other.master.value;
+            keepUncounted (value, getHeldTracks (song).master, taken);
+            made.master = value;
 
-                if (setTrack (song, std::move (*value)))
-                    ++made.writes;
-            }
+            if (setTrack (song, std::move (value)))
+                ++made.writes;
         }
 
         // 5. Each the song hasn't, at its place, with the tracks in it that the song hasn't either; put in where the song holds
-        // one of their IDs as another area's item, where the other holds none of them but as tracks (the other's IDs read once,
+        // one of their IDs as another area's item, where the other holds none of them but as tracks (the other's IDs found once,
         // as the first group comes).
         std::optional<std::set<std::uint64_t>> otherItems;
 
@@ -2229,7 +2432,7 @@ namespace
 
             const auto tracks = getHeldTracks (song);
 
-            if (! setNewTracks (song, group, findTrackPlaceLike (tracks, folder, each.id, each.element), whereHeldElsewhere (group)))
+            if (! setNewTracks (song, group, findTrackPlaceLike (tracks, folder, each.id, other, *each.there), whereHeldElsewhere (group)))
                 continue;
 
             ++made.writes;
@@ -2299,14 +2502,38 @@ namespace
 
         return true;
     }
+
+    // The switches the other holds of one track (by its ID) or of the master (by 0) given to the switches (TrackSwitchesValue.h):
+    // a track's mute, solo and frozen switch each set where it is on there and taken away where it isn't; the mode, the
+    // master's too, set as it is there, or taken away.
+    void takeSwitchesOf (const TrackSwitches& theirs, std::uint64_t key, bool track, TrackSwitches& switches)
+    {
+        if (track)
+        {
+            switches = withMute (switches, key, theirs.mutes.find (key) != nullptr);
+            switches = withSolo (switches, key, theirs.solos.find (key) != nullptr);
+            switches = withFrozen (switches, key, theirs.frozen.find (key) != nullptr);
+        }
+
+        const auto* mode = theirs.modes.find (key);
+        switches = withAutomationMode (switches, key, mode != nullptr ? std::optional (*mode) : std::nullopt);
+    }
+
+    // A track's view as the other keeps it, the default where it keeps none.
+    TrackView getViewOf (const Other& other, TrackID track)
+    {
+        const auto* view = other.state.tracksOutside.tracks.find (track.getRaw());
+        return view != nullptr ? *view : TrackView {};
+    }
+
     // The tracks' switches and view made like the other's (TrackSwitchesValue.h, TracksOutside.h), once the tracks' pass put
     // the tracks where the other has them (makeTracksLike()), for the tracks a pass takes (which: by their IDs) and the master's
     // where a pass takes it: each of them the song holds and the other holds, not a stand-in (what the other's version
-    // couldn't read stays as the song has it). The other's element read as the song holds it (readHeldSwitchesOf(),
-    // readHeldViewOf()), its entries replacing the song's of its key; through their setters, each value set once, nothing
-    // where they hold the same. Where everything is taken (switching in place, the song as copied), the switches in the mode
-    // of the moment (outside the history: the song is written outside it) and the view whole, the master's too. Where what
-    // is counted is taken (a version applied in the history, a line put back):
+    // couldn't read stays as the song has it). The other's switches of each (takeSwitchesOf()) and its view replacing the song's
+    // of its key; through their setters, each value set once, nothing where they hold the same. Where everything is taken
+    // (switching in place, the song as copied), the switches in the mode of the moment (outside the history: the song is written
+    // outside it) and the view whole, the master's too. Where what is counted is taken (a version applied in the history, a line
+    // put back):
     //   - the switches in the step (its Undo puts back what the song held), but those of a track new to the song (cameIn:
     //     its ID not in the song before the apply) that the switches hold no entry of (TrackSwitchesValue.h:
     //     holdsSwitchesOf()), which are written outside the history, as a maker gives a new item's (a duplicate's copy:
@@ -2317,48 +2544,49 @@ namespace
     //     song keeps none of its ID; one it keeps (the track was in the song before: its row as it last was) stays, and so
     //     does every other track's and the master's.
     // Whether it wrote (no write the history alone holds: the switches are written outside it too).
-    bool makeTrackLeavesLike (Song& song, const juce::ValueTree& other, const std::function<bool (std::uint64_t)>& which, bool master,
-                              Taken taken, const TracksCameIn& cameIn)
+    bool makeTrackLeavesLike (Song& song, const Other& other, const std::function<bool (std::uint64_t)>& which, bool master, Taken taken,
+                              const TracksCameIn& cameIn)
     {
         auto* values = song.getValues();
 
-        // The elements of the tracks it takes, each new one without an entry in the switches first, outside the history.
-        std::vector<juce::ValueTree> inStep, outsideHistory;
+        // The tracks it takes, each new one without an entry in the switches first, outside the history.
+        std::vector<std::uint64_t> inStep, outsideHistory;
         const auto held = values->trackSwitches.get();
         auto outside = values->tracksOutside.get();
 
-        for (const auto& then : getTrackElements (other))
+        for (const auto& then : other.tracks)
         {
-            const auto id = readID (then[schema::trackID]);
+            const auto id = then.id.getRaw();
 
-            if (! which (id) || isStandIn (then) || ! holdsTrack (song, TrackID::fromRaw (id)))
+            if (! which (id) || then.standIn != nullptr || ! holdsTrack (song, then.id))
                 continue;
 
             const auto isNew = taken == Taken::counted && cameIn.newToSong.count (id) > 0 && ! holdsSwitchesOf (held, id);
-            (isNew ? outsideHistory : inStep).push_back (then);
+            (isNew ? outsideHistory : inStep).push_back (id);
 
             if (taken == Taken::everything || (cameIn.elements.count (id) > 0 && values->tracksOutside.get().tracks.find (id) == nullptr))
-                outside = withTrackView (outside, id, readHeldViewOf (then));
+                outside = withTrackView (outside, id, getViewOf (other, then.id));
         }
 
-        if (const auto then = other.getChildWithName (schema::MASTER); master && then.isValid() && ! isStandIn (then))
-        {
-            inStep.push_back (then);
+        const auto masterTaken = master && other.hasMaster && other.master.standIn == nullptr;
 
-            if (taken == Taken::everything)
-                outside = withMasterView (outside, readHeldViewOf (then));
-        }
+        if (masterTaken && taken == Taken::everything)
+            outside = withMasterView (outside, other.state.tracksOutside.master);
 
+        const auto& theirs = other.state.trackSwitches;
         auto newSwitches = held;
 
-        for (const auto& then : outsideHistory)
-            readHeldSwitchesOf (then, newSwitches);
+        for (const auto id : outsideHistory)
+            takeSwitchesOf (theirs, id, true, newSwitches);
 
         const auto wroteNew = values->setSwitchesOutsideHistory (song, std::move (newSwitches));
         auto switches = values->trackSwitches.get();
 
-        for (const auto& then : inStep)
-            readHeldSwitchesOf (then, switches);
+        for (const auto id : inStep)
+            takeSwitchesOf (theirs, id, true, switches);
+
+        if (masterTaken)
+            takeSwitchesOf (theirs, 0, false, switches);
 
         const auto wroteSwitches = values->setSwitches (song, std::move (switches));
         const auto wroteView = values->setTracksOutside (std::move (outside));
@@ -2379,18 +2607,17 @@ namespace
         left
     };
 
-    // What the song holds of its own (SongOwnValue.h) made like the other's, read as the song holds it (readHeldSongOwn(),
-    // readHeldSongStanding(), readHeldSongOutside()), through its setters, in the mode of the moment (the step in progress, or
-    // outside the history while the song is written outside it): what is counted (Taken::counted) its own value (the outline,
-    // the notes, the numbering of IDs, patterns' speed; a merge waiting where it is taken) and the key set last, the other's
-    // or none, a LASTKEY the other's version couldn't read (a stand-in) leaving the song's as it is; where everything is
-    // taken, the versions' names and what it keeps of how it plays and shows besides. As makeSongOwnLikeIn() wrote them, each
-    // set once. Its count of IDs is no part of it (the callers count it). How many
-    // times its own value was written, which only a step writes otherwise (SongOwnValue.h): 1, or 0 where it was the other's.
-    int makeSongOwnValuesLike (Song& song, const juce::ValueTree& other, Taken taken, MergingTaken merging)
+    // What the song holds of its own (SongOwnValue.h) made like the other's, as its state holds it, through its setters, in the
+    // mode of the moment (the step in progress, or outside the history while the song is written outside it): what is counted
+    // (Taken::counted) its own value (the outline, the notes, the numbering of IDs, patterns' speed; a merge waiting where it is
+    // taken) and the key set last, the other's or none, a LASTKEY the other's version couldn't read (a stand-in) leaving the
+    // song's as it is; where everything is taken, the versions' names and what it keeps of how it plays and shows besides, each
+    // set once. Its count of IDs is no part of it (the callers count it). How many times its own value was written, which only a
+    // step writes otherwise (SongOwnValue.h): 1, or 0 where it was the other's.
+    int makeSongOwnValuesLike (Song& song, const Other& other, Taken taken, MergingTaken merging)
     {
-        const auto theirs = readHeldSongOwn (other);
-        const auto theirStanding = readHeldSongStanding (other);
+        const auto& theirs = other.state.songOwn;
+        const auto& theirStanding = other.state.songStanding;
         auto own = getSongOwn (song);
         own.outline = theirs.outline;
         own.notes = theirs.notes;
@@ -2402,7 +2629,7 @@ namespace
 
         auto standing = getSongStanding (song);
 
-        if (const auto key = other.getChildWithName (schema::LASTKEY); ! (key.isValid() && isStandIn (key)))
+        if (! other.standsInWhole (schema::LASTKEY.getName()))
             standing.lastKey = theirStanding.lastKey;
 
         if (taken == Taken::everything)
@@ -2416,18 +2643,25 @@ namespace
         setSongStanding (song, std::move (standing));
 
         if (taken == Taken::everything)
-            setSongOutside (song, readHeldSongOutside (other));
+            setSongOutside (song, other.state.songOutside);
 
         return ownWrites;
     }
+
+    const StandIns& noStandIns()
+    {
+        static const StandIns none;
+        return none;
+    }
 } // namespace
 
-void makeSongLike (Song& song, const juce::ValueTree& other)
+void makeSongLike (Song& song, const SongState& state, const StandIns& standIns)
 {
-    const auto standIns = findStandIns (other);
-    const auto tracks = makeTracksLike (song, other, Taken::counted, standIns);
+    Told told (song, { .kind = ApplyKind::songLike, .other = &state, .standIns = &standIns });
+    const Other other (state, standIns, true);
+    const auto tracks = makeTracksLike (song, other, Taken::counted);
     makeSongOwnValuesLike (song, other, Taken::counted, MergingTaken::taken);
-    makeValuesLike (song, other, true, Taken::counted, standIns);
+    makeValuesLike (song, other, true, Taken::counted);
     makeTrackLeavesLike (song, other, isEveryTrack, true, Taken::counted, tracks.cameIn);
     countIDsPast (song, other);
 
@@ -2435,96 +2669,112 @@ void makeSongLike (Song& song, const juce::ValueTree& other)
     // (makeTracksLike()), that area's pass took out.
     jassert (holdsTracksAsRead (song, tracks));
     jassert (findIDHeldTwice (song) == 0);
+    told.tell (song, true);
 }
 
-void makeSongTheSame (Song& song, const juce::ValueTree& other)
+void makeSongTheSame (Song& song, const SongState& state, const StandIns& standIns)
 {
-    // Outside the history (Song::OutsideHistory).
-    const Song::OutsideHistory outside (song);
+    Told told (song, { .kind = ApplyKind::songTheSame, .other = &state, .standIns = &standIns });
 
-    // Its count of IDs the larger of the two: what either branch made keeps an ID of its own.
-    const auto next = std::max (findNextID (song), findNextID (other));
-    [[maybe_unused]] const auto tracks = makeTracksLike (song, other, Taken::everything, noStandIns());
-    makeSongOwnValuesLike (song, other, Taken::everything, MergingTaken::taken);
-    makeValuesLike (song, other, false, Taken::everything, noStandIns());
-    makeTrackLeavesLike (song, other, isEveryTrack, true, Taken::everything, {});
-    countIDsFrom (song, next);
-    song.getHistory().clear();
-    jassert (holdsTracksAsRead (song, tracks)); // as makeSongLike()'s
-    jassert (findIDHeldTwice (song) == 0);
+    {
+        // Outside the history (Song::OutsideHistory). What the other's version couldn't read stays where it is, but not by the
+        // stand-ins' names alone: a song switched to in place is that song, never one kept beside it.
+        const Song::OutsideHistory outside (song);
+        const Other other (state, standIns, false);
+
+        // Its count of IDs the larger of the two: what either branch made keeps an ID of its own.
+        const auto next = std::max (findNextID (song), findNextID (other));
+        [[maybe_unused]] const auto tracks = makeTracksLike (song, other, Taken::everything);
+        makeSongOwnValuesLike (song, other, Taken::everything, MergingTaken::taken);
+        makeValuesLike (song, other, false, Taken::everything);
+        makeTrackLeavesLike (song, other, isEveryTrack, true, Taken::everything, {});
+        countIDsFrom (song, next);
+        song.getHistory().clear();
+        jassert (holdsTracksAsRead (song, tracks)); // as makeSongLike()'s
+        jassert (findIDHeldTwice (song) == 0);
+    }
+
+    told.tell (song, true);
 }
 
 void makeSongAsCopied (Song& song, const SongState& now)
 {
-    const Song::OutsideHistory outside (song);
-    const auto copy = writeSongTree (now);
+    Told told (song, { .kind = ApplyKind::songAsCopied, .other = &now, .standIns = &noStandIns() });
 
-    // Everything, outside the history, and its count of IDs as the copy's: what the history holds is the copy's already, so
-    // that only what changed without it differs (a property set without a step, view state, the count of IDs). Its clips, its
-    // tempo map, its chord lane, its curves and its devices among what the history holds: every change of one is an undo step,
-    // so none differs (an Undo of a step below would lose what was written of one here: ValueArea.h); the passes write nothing
-    // of them, nor of the tracks' own fields and places, which only a step changes. What the devices' store holds (a plug-in's
-    // state stored, a chain soloed) and a window's place are written outside the history too, and taken back here as they
-    // differ.
-    [[maybe_unused]] const auto tracks = makeTracksLike (song, copy, Taken::everything, noStandIns());
-    // Of the song's own, what changed outside the history: its names, the key set last, the loop; never its own value.
-    [[maybe_unused]] const auto ownWrites = makeSongOwnValuesLike (song, copy, Taken::everything, MergingTaken::taken);
-    [[maybe_unused]] const auto valueWrites = makeValuesLike (song, copy, false, Taken::everything, noStandIns());
-    jassert (tracks.writes + valueWrites + ownWrites == 0);
+    {
+        const Song::OutsideHistory outside (song);
+        const Other other (now, noStandIns(), false);
 
-    // The tracks' switches and view, the devices' store and windows' places, which the song writes outside the history too and
-    // keeps of items it no longer holds for an Undo that may bring one back, put back whole as they were when the state was
-    // taken, outside the history: so what the passes wrote of a track or a device the song doesn't hold now (a version's
-    // track of an ID Now deleted, which an Undo brings back with its own) is gone, and so is all a version's kept under IDs
-    // past the state's count. Then its count of IDs the state's, as it was: never a change.
-    auto* values = song.getValues();
-    values->setSwitchesOutsideHistory (song, now.trackSwitches);
-    values->setTracksOutside (now.tracksOutside);
-    values->storeOutsideHistory (song, now.deviceStore);
-    values->devicesOutside.set (now.devicesOutside);
-    countIDsFrom (song, now.nextID);
-    jassert (holdsTracksAsRead (song, tracks)); // as makeSongLike()'s
-    jassert (findIDHeldTwice (song) == 0);
+        // Everything, outside the history, and its count of IDs as the state's: what the history holds is the state's already,
+        // so that only what changed without it differs (a property set without a step, view state, the count of IDs). Its
+        // clips, its tempo map, its chord lane, its curves and its devices among what the history holds: every change of one is
+        // an undo step, so none differs (an Undo of a step below would lose what was written of one here: ValueArea.h); the
+        // passes write nothing of them, nor of the tracks' own fields and places, which only a step changes. What the devices'
+        // store holds (a plug-in's state stored, a chain soloed) and a window's place are written outside the history too, and
+        // taken back here as they differ.
+        [[maybe_unused]] const auto tracks = makeTracksLike (song, other, Taken::everything);
+        // Of the song's own, what changed outside the history: its names, the key set last, the loop; never its own value.
+        [[maybe_unused]] const auto ownWrites = makeSongOwnValuesLike (song, other, Taken::everything, MergingTaken::taken);
+        [[maybe_unused]] const auto valueWrites = makeValuesLike (song, other, false, Taken::everything);
+        jassert (tracks.writes + valueWrites + ownWrites == 0);
+
+        // The tracks' switches and view, the devices' store and windows' places, which the song writes outside the history
+        // too and keeps of items it no longer holds for an Undo that may bring one back, put back whole as they were when the
+        // state was taken, outside the history: so what the passes wrote of a track or a device the song doesn't hold now (a
+        // version's track of an ID Now deleted, which an Undo brings back with its own) is gone, and so is all a version's
+        // kept under IDs past the state's count. Then its count of IDs the state's, as it was: never a change.
+        auto* values = song.getValues();
+        values->setSwitchesOutsideHistory (song, now.trackSwitches);
+        values->setTracksOutside (now.tracksOutside);
+        values->storeOutsideHistory (song, now.deviceStore);
+        values->devicesOutside.set (now.devicesOutside);
+        countIDsFrom (song, now.nextID);
+        jassert (holdsTracksAsRead (song, tracks)); // as makeSongLike()'s
+        jassert (findIDHeldTwice (song) == 0);
+    }
+
+    told.tell (song, true);
 }
 
 namespace
 {
     // A line's track as each song holds it, and what the line gives the song of the other's tracks, worked out before anything
-    // is written (makeTrackLike()), each read once as the song holds one (readHeldTrack()): the line's track where both hold it
-    // (its value, the master's for the master's line), or where the song hasn't it, the line's track with the tracks in it the
-    // song holds nowhere, in the other's order, each with its element (elements); nothing where the other hasn't it, or
-    // couldn't read it (a stand-in).
+    // is written (makeTrackLike()): the line's track where both hold it (its value, the master's for the master's line), or
+    // where the song hasn't it, the line's track with the tracks in it the song holds nowhere, in the other's order (tracks);
+    // nothing where the other hasn't it, or couldn't read it (a stand-in).
     struct LineTracks
     {
         TrackID id {};
         std::optional<TrackValue> live {};
-        juce::ValueTree then {};
+        const Other::Track* then = nullptr; // the other's, the master's for the master's line
+        bool thenIsMaster = false;
         std::vector<TrackValue> given {};
-        std::vector<juce::ValueTree> elements {};
+        std::vector<TrackID> tracks {};
     };
 
-    LineTracks readLineTracks (const Song& song, TrackID id, const juce::ValueTree& other)
+    LineTracks readLineTracks (const Song& song, TrackID id, const Other& other)
     {
-        // The song's as the tracks' area holds it (no element read), the other's element in its whole copy.
-        LineTracks line { .id = id, .live = findHeldTrack (song, id), .then = findTrackIn (other, id.getRaw()) };
+        // The song's as the tracks' area holds it (no element read), the other's as its state holds it.
+        LineTracks line { .id = id, .live = findHeldTrack (song, id), .then = other.findChannel (id) };
 
         // The master's line by its kind: the master in each song, whichever of their IDs for it the line names (a version may
         // give the master another ID), never taken for one the other hasn't, added since and taken away, or gone since and
         // added beside it.
-        if ((line.live.has_value() && line.live->isMaster()) || line.then.hasType (schema::MASTER))
+        if ((line.live.has_value() && line.live->isMaster()) || line.then == &other.master)
         {
             line.live = getHeldTracks (song).master;
-            line.then = other.getChildWithName (schema::MASTER);
+            line.then = other.hasMaster ? &other.master : nullptr;
+            line.thenIsMaster = true;
             line.id = line.live->id;
         }
 
-        if (! line.then.isValid() || isStandIn (line.then))
+        if (line.then == nullptr || line.then->standIn != nullptr)
             return line;
 
         if (line.live.has_value())
         {
-            if (auto value = readHeldTrack (line.then); value.has_value() && value->isMaster() == line.live->isMaster())
-                line.given.push_back (std::move (*value));
+            if (const auto* value = line.then->value; value != nullptr && value->isMaster() == line.live->isMaster())
+                line.given.push_back (*value);
 
             return line;
         }
@@ -2532,23 +2782,21 @@ namespace
         // Gone since: the tracks it held that the song holds nowhere now come back with it (one it holds stays where it is,
         // with what is in it); not what the other's version couldn't read (a stand-in), which isn't in the song now either. A
         // lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its references.
-        const auto collect = [&line, &song] (const auto& self, const juce::ValueTree& element) -> void
+        const auto collect = [&line, &song, &other] (const auto& self, const Other::Track& track) -> void
         {
-            auto value = readHeldTrack (element);
-
-            if (! value.has_value() || value->isMaster())
+            if (track.value == nullptr || track.value->isMaster())
                 return;
 
-            line.given.push_back (std::move (*value));
-            line.elements.push_back (element);
+            line.given.push_back (*track.value);
+            line.tracks.push_back (track.id);
 
-            for (const auto& child : element)
-                if (child.hasType (schema::TRACK) && ! isStandIn (child)
-                    && ! hasTrack (song, TrackID::fromRaw (readID (child[schema::trackID]))))
-                    self (self, child);
+            for (const auto child : other.getList (track.id))
+                if (const auto* inside = other.findTrack (child);
+                    inside != nullptr && inside->standIn == nullptr && ! hasTrack (song, child))
+                    self (self, *inside);
         };
 
-        collect (collect, line.then);
+        collect (collect, *line.then);
         return line;
     }
 
@@ -2579,25 +2827,77 @@ namespace
         return held;
     }
 
-    bool makeTrackLikeIn (Song& song, LineTracks line, const juce::ValueTree& other)
+    // What automation names in a channel of the other's (a track's by its ID, or the master's), as the versions' differences
+    // read it (SongDiff.h: getAutomatableIDs()), and what its stand-ins held of it: each whose nearest channel is that one, and
+    // none in a clip.
+    std::set<std::uint64_t> getAutomatableIDsOf (const Other& other, TrackID track, bool master)
+    {
+        auto ids = master ? getMasterAutomatableIDs (other.state) : getAutomatableIDs (other.state, track);
+
+        for (const auto& standIn : other.standIns.all)
+        {
+            for (int i = standIn.path.size(); --i >= 0;)
+            {
+                const auto& name = standIn.path[i];
+
+                if (isNamed (name, schema::CLIP.getName()))
+                    break;
+
+                if (isNamed (name, schema::TRACK.getName()) || isNamed (name, schema::MASTER.getName()))
+                {
+                    if (master ? isNamed (name, schema::MASTER.getName()) : isNamed (name, schema::TRACK.getName(), track.getRaw()))
+                        ids.insert (standIn.automatable.begin(), standIn.automatable.end());
+
+                    break;
+                }
+            }
+        }
+
+        return ids;
+    }
+
+    // The names of the stand-ins in a channel of the other's, or in what is in it (a folder's tracks): a track's by its ID, or
+    // the master's.
+    std::set<juce::String> findStandInNamesIn (const Other& other, TrackID track, bool master)
+    {
+        std::set<juce::String> found;
+
+        for (const auto& standIn : other.standIns.all)
+        {
+            for (const auto& name : standIn.path)
+            {
+                if (master ? isNamed (name, schema::MASTER.getName()) : isNamed (name, schema::TRACK.getName(), track.getRaw()))
+                {
+                    found.insert (nameOf (standIn));
+                    break;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    bool makeTrackLikeIn (Song& song, LineTracks line, const Other& other)
     {
         const auto id = line.id;
         const auto& live = line.live;
-        const auto& then = line.then;
+        const auto* then = line.then;
 
-        if (! live.has_value() && ! then.isValid())
+        if (! live.has_value() && then == nullptr)
             return false;
 
         // A track the other's version couldn't read stays as it is.
-        if (then.isValid() && isStandIn (then))
+        if (then != nullptr && then->standIn != nullptr)
             return true;
 
         // Its devices' automation, of what either of them holds: its fader's and VCA's, its devices', its sends' levels', and its
         // modulators' and macros' (its containers' macros included), the song's read by its ID from where the song keeps each
-        // (Tracks.h: getAutomatableIDs()), the other's from its whole copy's elements; the master's line the master's.
-        const auto isMaster = live.has_value() ? live->isMaster() : then.hasType (schema::MASTER);
+        // (Tracks.h: getAutomatableIDs()), the other's from its state (getAutomatableIDsOf()); the master's line the master's.
+        const auto isMaster = live.has_value() ? live->isMaster() : line.thenIsMaster;
         auto devices = getAutomatableIDs (song, id);
-        devices.merge (getAutomatableIDs (then));
+
+        if (then != nullptr)
+            devices.merge (getAutomatableIDsOf (other, then->id, line.thenIsMaster));
 
         // Its clips, and those of the tracks that come back with it, in a pass of their own once the rest is done: what the
         // track holds that the other song holds on another track goes there, as it is now. And the tracks whose devices,
@@ -2608,17 +2908,17 @@ namespace
         const auto isLineTrack = [&lineTracks] (TrackID track) { return lineTracks.count (track.getRaw()) > 0; };
         const auto isLineChannel = [isMaster, &lineTracks] (const DevicePlace& place)
         { return isMaster ? place.onMaster : ! place.onMaster && lineTracks.count (place.track.getRaw()) > 0; };
-        const auto standIns = then.isValid() ? findStandIns (then) : StandIns();
+        const auto standInNames = then != nullptr ? findStandInNamesIn (other, then->id, line.thenIsMaster) : std::set<juce::String>();
         auto devicesDone = false;
         TracksCameIn cameBack; // the tracks that came back with it, new to the song: their switches and view from the other
 
-        if (live.has_value() && then.isValid())
+        if (live.has_value() && then != nullptr)
         {
-            // Its own fields, the other's, read as the song holds them (the master's ID too), through the tracks' setter
-            // (Tracks.h: setTrack()), which writes nothing where they are the song's already; where it is (its folder, its place
-            // there) the song's own line's (makeSongOwnLikeIn()), as a line always left it. What it held then that is
-            // somewhere else now (a device moved into a container on another track) comes back from there, and what it holds
-            // now that the other song holds somewhere else goes there, by the devices pass (below).
+            // Its own fields, the other's (the master's ID too), through the tracks' setter (Tracks.h: setTrack()), which writes
+            // nothing where they are the song's already; where it is (its folder, its place there) the song's own line's
+            // (makeSongOwnLikeIn()), as a line always left it. What it held then that is somewhere else now (a device moved into
+            // a container on another track) comes back from there, and what it holds now that the other song holds somewhere
+            // else goes there, by the devices pass (below).
             if (! line.given.empty())
             {
                 auto value = std::move (line.given.front());
@@ -2636,7 +2936,7 @@ namespace
             // holds that the other song holds somewhere else (a clip moved onto it, a device moved into a container on another
             // track) goes there first; the rest of its devices with it.
             clips.sendHome (id);
-            makeDevicesLike (song, other, isLineChannel, standIns, Taken::counted);
+            makeDevicesLike (song, other, isLineChannel, standInNames, Taken::counted);
             devicesDone = true;
             makeSendsLike (song, other, isLineTrack); // its sends the other holds on another track, sent there first
 
@@ -2650,8 +2950,8 @@ namespace
                     setTrackPlace (song, track, live->parent, place++);
 
             // What it holds itself in the song's areas, its tracks out of it now, erased before it goes (Tracks.h:
-            // eraseTrackHoldings()). Then a clip on another track
-            // left the only one of its alias group (an alias of one of its clips) leaves the group, as deleteTracks() unlinks it.
+            // eraseTrackHoldings()). Then a clip on another track left the only one of its alias group (an alias of one of its
+            // clips) leaves the group, as deleteTracks() unlinks it.
             eraseTrackHoldings (song, { id });
             eraseTrack (song, id);
             unlinkLoneClips (song);
@@ -2660,33 +2960,31 @@ namespace
         {
             // Gone since: back where it was, after the track before it there, with the tracks it held that the song holds
             // nowhere now (one it holds stays where it is, with what is in it), in one action, bare (Tracks.h: setNewTracks()),
-            // each read once as the song holds one (readLineTracks()); and what they held that is elsewhere now back from there
-            // (their devices by the devices pass, below); without what the other's version couldn't read (a stand-in), which
-            // isn't in the song now either.
+            // each as the other holds it (readLineTracks()); and what they held that is elsewhere now back from there (their
+            // devices by the devices pass, below); without what the other's version couldn't read (a stand-in), which isn't in
+            // the song now either.
             auto& made = line.given;
-            const auto& elements = line.elements;
 
             if (! made.empty())
             {
                 // In the folder the other has it in, where the song holds that folder; else in the track list.
-                auto folder = getFolderThere (then);
+                auto folder = then->folder;
 
                 if (folder.isValid() && ! holdsFolder (song, folder))
                     folder = {};
 
                 made.front().parent = folder;
                 const auto tracks = getHeldTracks (song);
-                setNewTracks (song, made, findTrackPlaceLike (tracks, folder, id, then));
+                setNewTracks (song, made, findTrackPlaceLike (tracks, folder, id, other, *then));
             }
 
             // Its clips, and those of the tracks in it that came back with it; and their devices, modulators and macros, which
-            // the values put in hold none of; and their automation, as the other song's elements of them hold what it is of.
-            for (const auto& element : elements)
+            // the values put in hold none of; and their automation, as the other song holds what it is of.
+            for (const auto track : line.tracks)
             {
-                const auto track = TrackID::fromRaw (readID (element[schema::trackID]));
                 clips.addTrack (track);
                 lineTracks.insert (track.getRaw());
-                devices.merge (getAutomatableIDs (element));
+                devices.merge (getAutomatableIDsOf (other, track, false));
             }
 
             cameBack.elements = lineTracks;
@@ -2695,24 +2993,21 @@ namespace
 
         // Its devices, containers and chains and what the store holds of them, and those of the tracks that came back with it,
         // once the tracks are where the other has them, and before the curves' and modulation's passes (a container's macros
-        // need their container): as the line always carried a channel's DEVICE and CONTAINER elements, what it holds that the
-        // other holds on another track sent there as it is now.
+        // need their container): what it holds that the other holds on another track sent there as it is now.
         if (! devicesDone)
-            makeDevicesLike (song, other, isLineChannel, standIns, Taken::counted);
+            makeDevicesLike (song, other, isLineChannel, standInNames, Taken::counted);
 
         clips.run();
         makeCurvesLike (
             song, other, [&devices] (const ParameterRef& parameter) { return devices.count (parameter.device.getRaw()) > 0; }, false);
 
-        // Its modulators and macros, and those of the containers on it, as the line always carried them (its own and its
-        // containers' children), and those of the tracks that came back with it (a folder's, gone since): the master's line
-        // the master's.
+        // Its modulators and macros, and those of the containers on it, and those of the tracks that came back with it (a
+        // folder's, gone since): the master's line the master's.
         makeModulationLike (
             song, other, [isMaster, &lineTracks] (const ModulatorValue& value)
             { return isMaster ? value.place.onMaster : ! value.place.onMaster && lineTracks.count (value.place.track.getRaw()) > 0; });
 
-        // Its sends, and those of the tracks that came back with it, as the line always carried a track's SEND elements: the
-        // master's line none.
+        // Its sends, and those of the tracks that came back with it: the master's line none.
         if (! isMaster)
             makeSendsLike (song, other, isLineTrack);
 
@@ -2725,14 +3020,12 @@ namespace
         return true;
     }
 
-    void makeSongOwnLikeIn (Song& song, const juce::ValueTree& other)
+    void makeSongOwnLikeIn (Song& song, const Other& other)
     {
-        // (No property of the song's root: its own are the song's own pass's, below, and what Phazite doesn't know there the
-        // song drops as it opens.) Its tempo map, through the tempo pass; its chord lane, through the lane
-        // pass; its sections, through the sections pass; its own value and the key set last, through the song's own pass (a
-        // merge waiting left as it is, as the line always left it; a LASTKEY the other's version couldn't read, a stand-in,
-        // which only a piece that isn't Phazite's can make, leaves the song's as it is): each as the other has it, or none, in
-        // this order (whole state writes the LASTKEY after the root's other children: SongOwnArea.h).
+        // Its tempo map, through the tempo pass; its chord lane, through the lane pass; its sections, through the sections pass;
+        // its own value and the key set last, through the song's own pass (a merge waiting left as it is, as the line always left
+        // it; a LASTKEY the other's version couldn't read, a stand-in, which only a piece that isn't Phazite's can make, leaves
+        // the song's as it is): each as the other has it, or none, in this order.
         makeTempoMapLike (song, other);
         makeChordLaneLike (song, other);
         makeSectionsLike (song, other);
@@ -2743,29 +3036,60 @@ namespace
     }
 } // namespace
 
-bool makeTrackLike (Song& song, TrackID id, const juce::ValueTree& other)
+bool makeTrackLike (Song& song, TrackID id, const SongState& state, const StandIns& standIns)
 {
+    Told told (song, { .kind = ApplyKind::trackLike, .other = &state, .standIns = &standIns, .track = id });
+    const Other other (state, standIns, true);
     auto line = readLineTracks (song, id, other);
+    auto done = false;
 
     // Refused before anything is written, the song's count of IDs too.
-    if (givesIDsHeldElsewhere (song, line))
-        return false;
+    if (! givesIDsHeldElsewhere (song, line))
+    {
+        done = makeTrackLikeIn (song, std::move (line), other);
+        countIDsPast (song, other);
+    }
 
-    const auto done = makeTrackLikeIn (song, std::move (line), other);
-    countIDsPast (song, other);
+    told.tell (song, done);
     return done;
 }
 
-bool givesTrackIDsHeldElsewhere (const Song& song, TrackID id, const juce::ValueTree& other)
+bool givesTrackIDsHeldElsewhere (const Song& song, TrackID id, const SongState& state, const StandIns& standIns)
 {
-    return givesIDsHeldElsewhere (song, readLineTracks (song, id, other));
+    Told told (song, { .kind = ApplyKind::trackIDsHeldElsewhere, .other = &state, .standIns = &standIns, .track = id });
+    const Other other (state, standIns, true);
+    const auto gives = givesIDsHeldElsewhere (song, readLineTracks (song, id, other));
+    told.tell (song, gives);
+    return gives;
 }
 
-void makeSongOwnLike (Song& song, const juce::ValueTree& other)
+void makeSongOwnLike (Song& song, const SongState& state, const StandIns& standIns)
 {
+    Told told (song, { .kind = ApplyKind::songOwnLike, .other = &state, .standIns = &standIns });
+    const Other other (state, standIns, true);
     makeSongOwnLikeIn (song, other);
     countIDsPast (song, other);
+    told.tell (song, true);
 }
+
+void setApplyReference (ApplyReference reference)
+{
+    applyReference.store (reference);
+}
+
+ApplyReference getApplyReference() noexcept
+{
+    return applyReference.load();
+}
+
+namespace
+{
+    // An element of a merge's side whose piece, or part of it, couldn't be read (SongPieces.h: joinSong()).
+    bool isStandIn (const juce::ValueTree& element)
+    {
+        return element.hasProperty (schema::versions::missing);
+    }
+} // namespace
 
 AreaChoice chooseSongOwnClash (Song& song, const MergeClash& clash, int value, const MergeSides&)
 {

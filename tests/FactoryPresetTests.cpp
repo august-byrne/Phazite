@@ -5,6 +5,7 @@
 // instrument a chord and a bass note, an effect a beat and a tone, coming out with sound, without anything that isn't a
 // number, and without going far over full scale; and the instruments leveled alike, none of their notes or chords
 // peaking above -1 dBFS.
+#include "ApplyFromTree.h"
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"

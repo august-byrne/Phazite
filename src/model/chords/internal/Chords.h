@@ -28,11 +28,14 @@ ChordLaneValue getChordLaneValue (const Song&);
 // placed), which the writers below set in the step that places the lane, before its first entry, and takes it away.
 bool hasChordLane (const Song&);
 
-// The song's lane made the one an element holds (a CHORDLANE, read as the song holds one: ChordLaneValue.h, readHeldChordLane()),
-// or none for an invalid tree: the lane placed first where the song has none and the element comes, taken away last where the
-// song has one and none comes, its value set between, in the mode of the moment (the step in progress, or outside the history
-// while the song is written outside it). What gives the song a version's lane and a merge's choice of one
-// (model/versions/ApplySong.cpp, chooseChordLaneClash()). Whether it wrote anything.
+// The song's lane made another song's (a value as the song holds one, placed where that song has a lane): the lane placed
+// first where the song has none and the other has one, taken away last where the song has one and the other hasn't, its
+// value set between, in the mode of the moment (the step in progress, or outside the history while the song is written
+// outside it). What gives the song a version's lane (model/versions/ApplySong.cpp). Whether it wrote anything.
+bool makeChordLaneAs (Song&, const ChordLaneValue& other);
+
+// The same of the lane an element holds (a CHORDLANE, read as the song holds one: ChordLaneValue.h, readHeldChordLane()), or
+// none for an invalid tree: what gives the song a merge's choice of one (chooseChordLaneClash()).
 bool makeChordLaneAs (Song&, const juce::ValueTree& chordLaneOrNone);
 
 // The lane's chords, by their starts, each with the key it is in.

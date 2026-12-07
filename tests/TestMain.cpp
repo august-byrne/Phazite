@@ -4,6 +4,7 @@
 // e.g. `phazite_tests --test-case="*project*"` or `phazite_tests --help`.
 
 #define DOCTEST_CONFIG_IMPLEMENT
+#include "ApplyAlike.h"
 #include "AudioThreadMonitor.h"
 #include "ReferenceSplitter.h"
 #include "StallReport.h"
@@ -576,6 +577,10 @@ struct AssertionNetListener final : public doctest::IReporter
         // And each song's state cut into a version's pieces, compared with a second writer's pieces of its tree
         // (SongPieces.h: setSplitReference(); ReferenceSplitter.h).
         phazite::setSplitReference (check ? &phazite::test::splitAsReference : nullptr);
+
+        // And each call that makes a song like another compared with the tree form (ApplySong.h: setApplyReference();
+        // ApplyAlike.h).
+        phazite::setApplyReference (check ? &phazite::test::compareWithReference : nullptr);
     }
 
     // What audio threads noted, taken while the test case can still fail by it: at each check it makes, and as each run

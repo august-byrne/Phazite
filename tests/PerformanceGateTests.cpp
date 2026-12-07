@@ -1549,7 +1549,7 @@ TEST_CASE ("Performance gate: the plan after a track's rename, colour, mute, hei
 }
 
 TEST_CASE ("Performance gate: a version that differs from a song of 40 tracks by one knob, applied, writes nothing into the song's "
-           "tree and reads each of the version's devices once and none of the song's")
+           "tree and reads none of the version's devices nor of the song's")
 {
     // The versions' devices pass (model/versions/ApplySong.cpp: makeDevicesLike()) takes the song's devices from the devices'
     // area (Mixer.h: getDevicesValue()), reading none, and reads the version's once each, as the song holds them
@@ -1575,7 +1575,7 @@ TEST_CASE ("Performance gate: a version that differs from a song of 40 tracks by
     };
 
     turn (3.0f);
-    const auto version = phazite::copyWholeSong (*song);
+    const auto version = phazite::getSongState (*song); // as the model reads a version: a state (ApplySong.h)
     turn (-6.0f);
 
     const auto whole = phazite::countDevicesReadAsValues();
@@ -1593,8 +1593,9 @@ TEST_CASE ("Performance gate: a version that differs from a song of 40 tracks by
                                                                         << looked);
     // Measured 2026-11-23 after the devices' switch: the version's 80 devices read once each and none of the song's, no look
     // (the pass's setter finds the device in the value it holds); before it, 81 read whole (the one set once more as the tree
-    // held it) and one walk.
-    CHECK (readWhole == devices); // the version's once each; the song's none
+    // held it) and one walk. Since the version is given as its state (2026-12-07), none read: its devices are its values.
+    CHECK (readWhole == 0);
+    CHECK (devices == 80);
     CHECK (looked == 0);
     CHECK (phazite::getValueSetByHand (*song, knob) == doctest::Approx (3.0f));
 }
@@ -1652,7 +1653,7 @@ TEST_CASE ("Performance gate: one track's line of a version a knob apart, restor
     };
 
     turn (3.0f);
-    const auto version = phazite::copyWholeSong (*song);
+    const auto version = phazite::getSongState (*song); // as the model reads a version: a state (ApplySong.h)
     turn (-6.0f);
 
     // The line, and the whole song for the record (its gate is the one above), each in a step, each undone after.
@@ -1699,7 +1700,8 @@ TEST_CASE ("Performance gate: one track's line of a version a knob apart, restor
              << lineTaken.milliseconds << " ms; the whole song's: devices read whole " << songTaken.readWhole << " (of "
              << phazite::getDevicesValue (*song).devices.size() << "), allocations " << songAllocations.value_or (-1) << ", in "
              << songTaken.milliseconds << " ms");
-    CHECK (lineTaken.readWhole <= lineDevices + 1); // the version's of the line's channel, and the one set once more as it holds it
+    CHECK (lineTaken.readWhole == 0); // the version given as its state: its devices are its values
+    CHECK (songTaken.readWhole == 0);
 
     if (! allocations.has_value())
         return; // nothing counted on this build, and nothing run
@@ -1709,14 +1711,17 @@ TEST_CASE ("Performance gate: one track's line of a version a knob apart, restor
     // Measured 2026-11-23 on Windows (MSVC's Debug build): 38,707 allocations and 171 ms before (both sides' devices read
     // whole, 165 of them); 2,361 and about 6 ms before the devices' versions pass; 1,439 and 4 ms with it (3 read whole).
     // The whole song's, 42,294 allocations and 180 ms with both sides read whole (165), 22,928 and 93 ms with the version's
-    // alone (83: its 82, and the one set once more).
+    // alone (83: its 82, and the one set once more). Measured 2026-12-07 with the version given as its state: none read whole,
+    // the line 1,425 allocations and about 3 ms (1,465 while the version's tracks were found by their IDs through a map, a
+    // node each; a sorted list now), the whole song 2,910 and about 11 ms.
     CHECK (*allocations <= 1500);
+    CHECK (songAllocations.value_or (0) <= 3000);
 #endif
 }
 
 TEST_CASE ("Performance gate: a version a track's name apart from a song of 40 tracks, applied, sets one track and writes nothing "
-           "into the tree, reads each of the version's tracks once and none of the song's, nor what a track holds; a line's "
-           "restore reads its own track")
+           "into the tree, and reads none of the version's tracks nor of the song's, nor what a track holds, nor does a line's "
+           "restore")
 {
     // The versions' tracks pass (model/versions/ApplySong.cpp: makeTracksLike()) takes the song's tracks from the tracks' area
     // (Tracks.h: getHeldTracks(), findHeldTrack(): none read), reads the version's once each, as the song holds one
@@ -1741,7 +1746,7 @@ TEST_CASE ("Performance gate: a version a track's name apart from a song of 40 t
     };
 
     rename ("Then");
-    const auto version = phazite::copyWholeSong (*song);
+    const auto version = phazite::getSongState (*song); // as the model reads a version: a state (ApplySong.h)
     rename ("Now");
 
     // The tracks the values' listener is told changed.
@@ -1794,13 +1799,15 @@ TEST_CASE ("Performance gate: a version a track's name apart from a song of 40 t
              << lineTaken.devicesRead);
     // Measured 2026-11-24 with the tracks' switch: one track told changed, the version's 40 tracks and its master read once
     // each and none of the song's, the version's 80 devices once each by the devices pass (none for the tracks); the line's
-    // the same, its one track read, its two devices.
+    // the same, its one track read, its two devices. Since the version is given as its state (2026-12-07), none read: its tracks
+    // and devices are its values.
     CHECK (songTaken.tracksTold == 1);
-    CHECK (songTaken.tracksRead == 41);
-    CHECK (songTaken.devicesRead == devices);
+    CHECK (songTaken.tracksRead == 0);
+    CHECK (songTaken.devicesRead == 0);
+    CHECK (devices == 80);
     CHECK (lineTaken.tracksTold == 1);
-    CHECK (lineTaken.tracksRead == 1);
-    CHECK (lineTaken.devicesRead <= 3); // the version's of the line's channel
+    CHECK (lineTaken.tracksRead == 0);
+    CHECK (lineTaken.devicesRead == 0);
 }
 
 TEST_CASE ("Performance gate: the loader's rule for the devices allocates nothing for a song Phazite wrote, a full drum sampler's "
@@ -5714,7 +5721,8 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
         return phazite::getLastVersion (s.context)->id;
     };
 
-    written ("a version saved", [&] { commit(); });
+    juce::String first;
+    written ("a version saved", [&] { first = commit(); });
     const auto main = phazite::getCurrentBranch (s.context)->id;
     written ("a branch made", [&] { REQUIRE (phazite::newBranch (s.context, {}, save)); });
     edit();
@@ -5724,8 +5732,24 @@ TEST_CASE ("Performance gate: a save in the background, an autosave, a version s
 
     written ("a branch switched to",
              [&] { REQUIRE (phazite::test::finished (s.context, [&] { return phazite::switchBranch (s.context, main, save); })); });
+
     edit();
     commit(); // main moves on, so that a merge has something of each line
+
+    // A branch made from a version open, by an edit on it (VersionHistory::branchFromShown()): one tree on the message thread,
+    // the version's song written as the branch's base, as the base is kept as a tree beside its state; it goes with the
+    // baselines kept as states. Then back to main.
+    {
+        INFO ("a branch made from a version open");
+        INFO (phazite::whyNotOpenVersion (s.context, first).toStdString());
+        REQUIRE (phazite::test::finished (s.context, [&] { return phazite::openVersion (s.context, first, save); }));
+        const auto before = onMessageThread();
+        s.setVolume (built.tracks[0], volume -= 0.5f);
+        phazite::test::dispatchPendingMessages();
+        CHECK (phazite::getOpenVersion (s.context).isEmpty());
+        CHECK (onMessageThread() - before == 1);
+        REQUIRE (phazite::test::finished (s.context, [&] { return phazite::switchBranch (s.context, main, save); }));
+    }
 
     written ("a merge started",
              [&] { REQUIRE (phazite::test::finished (s.context, [&] { return phazite::startMerge (s.context, theirs); })); });

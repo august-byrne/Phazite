@@ -5,6 +5,7 @@
 // which its Undo brings back; a clip that joins an alias group takes the group's one value of notes. Each rule through the
 // model's functions, with its Undo and Redo (UndoCheck.h), the song's values checked after each (SongCheck.h: values).
 //   phazite_tests.exe --test-case="Song values*"
+#include "ApplyFromTree.h"
 #include "GoldenFiles.h"
 #include "SongCheck.h"
 #include "TestClips.h"

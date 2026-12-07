@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "ApplyFromTree.h"
 #include "GoldenFiles.h"
 #include "HeldFile.h"
 #include "PlanCheck.h"

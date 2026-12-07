@@ -5,6 +5,7 @@
 // Delete (a track with a return, a folder with its tracks), Ungroup (the folder alone), a version's line of a track added since,
 // a version applied whole (a track gone, a track moved), and a merge's choice of a whole track or the master, which gives the
 // side's track its things through each area's code.
+#include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestHelpers.h"

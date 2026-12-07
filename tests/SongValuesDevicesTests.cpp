@@ -9,6 +9,7 @@
 // window's place), tell it nothing. And what plays makes the plans it made per edit, and takes a value, a sound, a container's
 // mix and a chain's volume at once without one; the unsaved check, MIDI learn and a frozen track follow them too.
 //   phazite_tests.exe --test-case="Song values' devices*"
+#include "ApplyFromTree.h"
 #include "EnginePlayback.h"
 #include "PerformanceCounts.h"
 #include "TestDeviceValues.h"

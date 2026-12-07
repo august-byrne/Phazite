@@ -11,6 +11,7 @@
 // loader made as the song holds them) and a merge's choice of each kind of clash; and a modulator or a macro removed takes
 // its MIDI links with it (known bug 241).
 //   phazite_tests.exe --source-file=*ModulationWritersTests*
+#include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"

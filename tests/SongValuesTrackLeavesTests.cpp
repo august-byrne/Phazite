@@ -8,6 +8,7 @@
 // applied and a merge's choice set them in their step, whose Undo keeps a solo set since. Each through UndoCheck where its
 // Undo could go wrong.
 //   phazite_tests.exe --test-case="Song values' track leaves*"
+#include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"
 #include "TestSong.h"

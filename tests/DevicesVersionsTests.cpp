@@ -13,6 +13,8 @@
 // clash on a device chosen each way, what the store holds of one through its own chooser (known bug 239's case of a
 // plug-in's value both lines set taken away for what was before), and the paths refused.
 //   phazite_tests.exe --source-file=*DevicesVersionsTests*
+#include "ApplyAlike.h"
+#include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
@@ -1326,6 +1328,8 @@ TEST_CASE ("What the store holds of a plug-in of 200 values set by hand: a versi
 
     const auto apply = [&song, &version] (bool inHistory)
     {
+        // Counted alone: the comparison with the tree form (ApplyAlike.h) would list the values' places on its copy too.
+        const phazite::test::AppliesNotCompared alone;
         Applied applied;
         const StoreWrites stored (song);
         const auto places = phazite::countPluginValuePlacesBuilt();

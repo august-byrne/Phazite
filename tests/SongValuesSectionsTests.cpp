@@ -9,6 +9,7 @@
 // or none, through the sections' code, the whole song's and the song's own line alike, and a merge's clash on a section's
 // property or on a whole section is chosen each way.
 //   phazite_tests.exe --test-case="Song values' sections*"
+#include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestHelpers.h"

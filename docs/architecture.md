@@ -85,7 +85,9 @@ Every layer may include `src/devices/`; the diagram leaves out the arrows from `
 
 The song lives in the model (`src/model/base/Song.h`) as immutable values, an area for each part of it
 (`src/model/base/internal/SongValues.h`); a project file is the song's form, written from a state of it and read into one,
-and a version's pieces are cut from a state as the same writers write it (`src/model/versions/internal/SongPieces.h`).
+and a version's pieces are cut from a state as the same writers write it (`src/model/versions/internal/SongPieces.h`),
+read back into a state, and the song made like that state area by area through each area's own code
+(`src/model/versions/internal/ApplySong.h`).
 Each open song has a playback session (`src/model/playback/internal/PlaybackSession.h`), which hears each area's changes
 through the song's one listener (`SongValues::Listener`), marks what changed and compiles the song's values into a plan
 (`src/engine/core/Plan.h`) through `SongPlayer` (`src/model/playback/internal/SongPlayer.h`), giving the engine a new

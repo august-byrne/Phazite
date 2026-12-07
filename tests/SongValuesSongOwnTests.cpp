@@ -8,6 +8,7 @@
 // metronome alone; the unsaved check counts what is counted and nothing of how the song plays and shows; the versions' pass
 // and a merge's choice set the song's own through the setters. Written to hold unchanged across the switch of the storage.
 //   phazite_tests.exe --test-case="Song values' own*"
+#include "ApplyFromTree.h"
 #include "PerformanceCounts.h"
 #include "SongCheck.h"
 #include "TestHelpers.h"

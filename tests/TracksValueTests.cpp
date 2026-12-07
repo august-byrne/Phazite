@@ -10,6 +10,7 @@
 // sequences of design J.1 on a keyed area; and the gates: a playlist's rows read each track whole at most once, a paint, a
 // tick, a mute's click and a rename none, and the loader's rules allocate nothing for a song Phazite wrote.
 //   phazite_tests.exe --test-case="Tracks' values*"
+#include "ApplyFromTree.h"
 #include "BenchmarkSong.h"
 #include "GoldenFiles.h"
 #include "PerformanceCounts.h"

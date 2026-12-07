@@ -3,6 +3,7 @@
 // (Schema.h: MERGING), so that whichever file of the song opens (the project file saved or not, its autosave after a crash)
 // holds the merge state its song was in; waiting on top of a branch that moved on, and no more where the branch holds the
 // merged commit already; never two at once; and restores from a damaged commit that can't tell where a line was.
+#include "ApplyFromTree.h"
 #include "ChangesAlike.h"
 #include "SongCheck.h"
 #include "SongIDs.h"
@@ -23,8 +24,10 @@
 #include "model/automation/AutomationModel.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/WholeFile.h"
+#include "model/base/internal/ClipsValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnArea.h"
+#include "model/base/internal/SongState.h"
 #include "model/base/internal/SongValues.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
@@ -2268,24 +2271,15 @@ TEST_CASE ("A conflict's choice of a MIDI clip shorter than the shortest in the 
     REQUIRE (phazite::test::finished (s.context, [&] { return phazite::newBranch (s.context, {}, s.save); }));
 
     {
-        // A version's song built by hand: the song whole, its clip's element shortened, and the song made like it.
+        // A version's song built by hand: the song's state, its clip shortened, and the song made like it (a state read from a
+        // file holds no such clip: the reader keeps a clip's length within its range).
         auto& song = *phazite::findSong (s.context);
-        auto version = phazite::test::copyWholeSong (song);
-        juce::ValueTree element;
-        const std::function<void (const juce::ValueTree&)> find = [&] (const juce::ValueTree& parent)
-        {
-            for (const auto& child : parent)
-            {
-                if (child.hasType (schema::CLIP) && (std::uint64_t) (juce::int64) child[schema::clipID] == clip.getRaw())
-                    element = child;
-
-                find (child);
-            }
-        };
-
-        find (version);
-        REQUIRE (element.isValid());
-        element.setProperty (schema::clipLength, phazite::shortestClipBeats / 16.0, nullptr);
+        auto version = phazite::getSongState (song);
+        const auto* held = version.clips.find (clip);
+        REQUIRE (held != nullptr);
+        auto shortened = *held;
+        shortened.length = phazite::BeatDuration::fromBeats (phazite::shortestClipBeats / 16.0);
+        version.clips.clips = version.clips.clips.set (clip.getRaw(), shortened);
         const phazite::UndoStep step (song, "Shorten by Hand");
         phazite::makeSongLike (song, version);
         REQUIRE (phazite::getClipValue (song, clip)->length.inBeats() < phazite::shortestClipBeats);

@@ -157,11 +157,10 @@ struct SectionsCopy
 SectionsCopy copySections (const Song&, BeatRange);
 void pasteSections (Song&, const SectionsCopy&, BeatPosition destination); // with IDs of their own
 
-// The song's sections made the ones an element holds (a SECTIONS, read as the song holds them: SectionsValue.h,
-// readHeldSections()), or none for an invalid tree (an empty list is none), set in the mode of the moment (the step in
-// progress, or outside the history while the song is written outside it). What gives the song a version's sections
-// (model/versions/ApplySong.cpp). Whether it wrote anything.
-bool makeSectionsAs (Song&, const juce::ValueTree& sectionsOrNone);
+// The song's sections made another song's (a version's: a value as the song holds sections, SectionsValue.h; an empty list is
+// none), set in the mode of the moment (the step in progress, or outside the history while the song is written outside it).
+// What gives the song a version's sections (model/versions/ApplySong.cpp). Whether it wrote anything.
+bool makeSectionsAs (Song&, const SectionsValue& other);
 
 // The section commands: add a section. Delete, duplicate and duplicate as aliases are the selection
 // commands (Selection.h); the song outlines' are Outlines.h's; the sections strip adds rename and color.

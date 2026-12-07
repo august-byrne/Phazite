@@ -323,6 +323,19 @@ juce::ValueTree VersionStore::readSong (const juce::String& songPiece, PluginPar
         idsGivenAnew, as);
 }
 
+std::optional<SongInPart> VersionStore::readSongInPart (const juce::String& songPiece, PluginParameterValues* parameters,
+                                                        std::vector<MissingPiece>* missing, bool* idsGivenAnew, JoinedAs as) const
+{
+    ++songsRead;
+
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        ++songsReadOnMessageThread;
+
+    return joinSongInPart (
+        songPiece, [this] (const juce::String& name) { return pieces.read (name); }, parameters, missing, folder.getParentDirectory(),
+        idsGivenAnew, as);
+}
+
 std::optional<xml::Document> VersionStore::readSongDocument (const juce::String& songPiece, PluginParameterValues* parameters,
                                                              std::vector<MissingPiece>* missing) const
 {

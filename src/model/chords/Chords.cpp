@@ -314,17 +314,14 @@ bool hasChordLane (const Song& song)
     return song.getValues()->chordLane.get().placed;
 }
 
-bool makeChordLaneAs (Song& song, const juce::ValueTree& lane)
+bool makeChordLaneAs (Song& song, const ChordLaneValue& other)
 {
-    if (lane.isValid() && ! lane.hasType (schema::CHORDLANE))
-        return false;
-
     // The other song's lane, placed as it has one: its entries first where it comes, then the lane away where it goes, as the
     // song's element came first and went last (two actions, two changes told: ChordLaneArea.h).
     auto* values = song.getValues();
     const auto before = values->chordLane.get();
 
-    if (lane.isValid())
+    if (other.placed)
     {
         if (! before.placed)
         {
@@ -333,7 +330,7 @@ bool makeChordLaneAs (Song& song, const juce::ValueTree& lane)
             values->setChordLane (song, std::move (placed));
         }
 
-        values->setChordLane (song, readHeldChordLane (lane));
+        values->setChordLane (song, other);
     }
     else
     {
@@ -344,6 +341,14 @@ bool makeChordLaneAs (Song& song, const juce::ValueTree& lane)
     }
 
     return ! values->chordLane.get().isSameAs (before);
+}
+
+bool makeChordLaneAs (Song& song, const juce::ValueTree& lane)
+{
+    if (lane.isValid() && ! lane.hasType (schema::CHORDLANE))
+        return false;
+
+    return makeChordLaneAs (song, lane.isValid() ? readHeldChordLane (lane) : ChordLaneValue {});
 }
 
 std::vector<LaneKey> getLaneKeys (const Song& song)

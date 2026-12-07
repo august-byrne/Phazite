@@ -1189,6 +1189,79 @@ juce::ValueTree joinSong (const juce::String& name, const ReadPiece& read, Plugi
     return sink.take();
 }
 
+std::optional<SongInPart> joinSongInPart (const juce::String& name, const ReadPiece& read, PluginParameterValues* parameters,
+                                          std::vector<MissingPiece>* missing, const juce::File& projectFolder, bool* idsGivenAnew,
+                                          JoinedAs as)
+{
+    if (idsGivenAnew != nullptr)
+        *idsGivenAnew = false;
+
+    auto joined = joinSongDocument (name, read, parameters, missing);
+
+    if (! joined.has_value())
+        return std::nullopt;
+
+    const auto root = NodeView::root (*joined);
+
+    if (! root.hasType (schema::PHAZITE))
+        return std::nullopt;
+
+    if (idsGivenAnew != nullptr)
+        *idsGivenAnew = ! holdsEachIDOnce (root);
+
+    // Read whole, as joinSong() reads it.
+    if (! holdsStandIn (root))
+    {
+        auto state = as == JoinedAs::commit ? loadCommitDocument (*joined, projectFolder) : loadSong (*joined, projectFolder);
+
+        if (! state.has_value())
+            return std::nullopt;
+
+        return SongInPart { std::move (*state), {} };
+    }
+
+    // Read in part: made consistent as joinSong() makes it, then its stand-ins kept beside it and taken out, so that the
+    // song's readers read the rest.
+    makeDocumentConsistent (*joined, projectFolder, ReadAs::inPart);
+
+    if (as == JoinedAs::commit)
+        takeOutWhatIsNoVersions (*joined);
+
+    std::vector<NodeView> standIns;
+    SongInPart song;
+    song.standIns = findStandIns (NodeView::root (*joined), &standIns);
+
+    for (const auto& standIn : standIns)
+        joined->takeOut (standIn.getIndex());
+
+    song.state = readSongElements (NodeView::root (*joined));
+    return song;
+}
+
+SongInPart readSongTreeInPart (const juce::ValueTree& consistent)
+{
+    if (! consistent.hasType (schema::PHAZITE))
+        return {};
+
+    if (! holdsStandIn (consistent))
+        return SongInPart { readSongTree (consistent), {} };
+
+    // A copy, the stand-ins taken out of it once they are kept, each from its own parent.
+    const auto copy = consistent.createCopy();
+    std::vector<TreeView> standIns;
+    SongInPart song;
+    song.standIns = findStandIns (TreeView (copy), &standIns);
+
+    for (const auto& standIn : standIns)
+    {
+        auto element = standIn.getTree();
+        element.getParent().removeChild (element, nullptr);
+    }
+
+    song.state = readSongTree (copy);
+    return song;
+}
+
 bool holdsStandIn (const juce::ValueTree& element)
 {
     if (element.hasProperty (schema::versions::missing))

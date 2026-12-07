@@ -4,6 +4,7 @@
 #include "internal/AreaClashes.h"
 #include "internal/SongDiff.h"
 #include "internal/SongMerge.h"
+#include "internal/SongPieces.h"
 #include "internal/VersionHistory.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
@@ -90,19 +91,22 @@ namespace
 {
     // A song of the store read on the history's thread, a commit's (without a merge's element) or one kept without a commit
     // (a snapshot's), with its plug-ins' values, and as much of it as can be read where asked (missing); then taken in.
+    // Read as a state, with what of it couldn't be read beside it (SongPieces.h: joinSongInPart()), which the song is made
+    // like with no tree between (ApplySong.h); none where it couldn't be read.
     struct SongRead
     {
-        juce::ValueTree song;
+        std::shared_ptr<const SongState> state;
+        StandIns standIns;
         PluginParameterValues parameters;
         std::vector<MissingPiece> missing;
-        bool idsGivenAnew = false;              // it held an ID twice, which the checks gave anew as it was read
-        std::shared_ptr<const SongState> state; // the same song as a state, where it was read as one (Kept::asBaseline)
+        bool idsGivenAnew = false; // it held an ID twice, which the checks gave anew as it was read
+        juce::ValueTree song;      // the same song as the tree the baseline holds, for Kept::asBaseline alone
     };
 
     enum class Kept
     {
         asCommit,
-        asBaseline, // a commit's, whole, which becomes the baseline: read as a state too, its IDs never asked of
+        asBaseline, // a commit's, whole, which becomes the baseline: written as a tree too, its IDs never asked of
         asItIs
     };
 
@@ -124,9 +128,16 @@ namespace
                                      }
                                      else
                                      {
-                                         read->song = kept == Kept::asCommit
-                                                          ? readCommitSong (*store, piece, &read->parameters, missing, &read->idsGivenAnew)
-                                                          : store->readSong (piece, &read->parameters, missing, &read->idsGivenAnew);
+                                         auto inPart =
+                                             kept == Kept::asCommit
+                                                 ? readCommitSongInPart (*store, piece, &read->parameters, missing, &read->idsGivenAnew)
+                                                 : store->readSongInPart (piece, &read->parameters, missing, &read->idsGivenAnew);
+
+                                         if (inPart.has_value())
+                                         {
+                                             read->state = std::make_shared<const SongState> (std::move (inPart->state));
+                                             read->standIns = std::move (inPart->standIns);
+                                         }
                                      }
 
                                      store->getPieces().closeFiles();
@@ -228,7 +239,7 @@ namespace
         history->restoreRefused.clear();
         history->tellNow();
 
-        if (! read.song.isValid())
+        if (read.state == nullptr)
             return false;
 
         // A change of its own, one undo step, as git restore --source makes the working tree a commit's, the song as it was
@@ -237,7 +248,7 @@ namespace
         keepSongBefore (*history, "restore");
         const UndoStep step (*song, "Restore \"" + getDisplayName (*version) + "\"");
         song->storeDeviceStates();
-        makeSongLike (*song, read.song);
+        makeSongLike (*song, *read.state, read.standIns);
         removeBrokenReferences (*song); // what the song kept where a damaged piece was can name what the commit hadn't
         return true;
     }
@@ -385,7 +396,7 @@ namespace
         if (history == nullptr || song == nullptr)
             return false;
 
-        if (! read.song.isValid())
+        if (read.state == nullptr)
             return VersionHistory::Taken::refused ("The branch's last version can't be read from the Versions folder: a piece of it is "
                                                    "damaged or missing. Nothing was taken. Verify History says what is damaged.");
 
@@ -404,7 +415,7 @@ namespace
         // A change of its own, one undo step: the song made that version's, and its names moved with it, in the step.
         const UndoStep step (*song, "Take the Newer Versions");
         song->storeDeviceStates();
-        makeSongLike (*song, read.song);
+        makeSongLike (*song, *read.state);
         removeBrokenReferences (*song);
         auto standing = getSongStanding (*song);
         standing.versionsBase = versionID;
@@ -534,11 +545,16 @@ bool discardAllChanges (ProjectContext& context)
     if (song == nullptr || history == nullptr || ! history->getLastVersionSong().isValid() || ! history->mayHaveChanges())
         return false;
 
+    const auto last = history->getLastVersionState();
+
+    if (last == nullptr)
+        return false;
+
     // A change of its own, one undo step: the song made the last version's again; Local History keeps what goes.
     keepSongBefore (*history, "discard");
     const UndoStep step (*song, "Discard All Changes");
     song->storeDeviceStates();
-    makeSongLike (*song, history->getLastVersionSong());
+    makeSongLike (*song, *last);
     removeBrokenReferences (*song);
     return true;
 }
@@ -820,23 +836,24 @@ bool compareWithVersion (ProjectContext& context, const juce::String& versionID)
     if (versionID == history->getComparedVersion())
         return true;
 
-    return startSongRead (context, *history, "Reading \"" + getDisplayName (*version) + "\"", version->song, false,
-                          [&context, versionID] (SongRead& read) -> VersionHistory::Taken
-                          {
-                              auto* reading = findHistory (context);
+    return startSongRead (
+        context, *history, "Reading \"" + getDisplayName (*version) + "\"", version->song, false,
+        [&context, versionID] (SongRead& read) -> VersionHistory::Taken
+        {
+            auto* reading = findHistory (context);
 
-                              if (reading == nullptr)
-                                  return false;
+            if (reading == nullptr)
+                return false;
 
-                              reading->compareWith (versionID, read.song, std::move (read.parameters));
+            reading->compareWith (versionID, read.song, std::move (read.parameters), read.state);
 
-                              if (! read.song.isValid())
-                                  return VersionHistory::Taken::refused (
-                                      "That version can't be read from the Versions folder: a piece of it is "
-                                      "damaged or missing. Verify History says what is damaged.");
+            if (! read.song.isValid())
+                return VersionHistory::Taken::refused ("That version can't be read from the Versions folder: a piece of it is "
+                                                       "damaged or missing. Verify History says what is damaged.");
 
-                              return true;
-                          });
+            return true;
+        },
+        Kept::asBaseline);
 }
 
 juce::String getComparedVersion (const ProjectContext& context)
@@ -861,7 +878,12 @@ bool takeBack (ProjectContext& context, const VersionChange& line)
     if (song == nullptr || history == nullptr || ! history->getComparedSong().isValid())
         return false;
 
-    const auto then = history->getComparedSong();
+    const auto read = history->getComparedState();
+
+    if (read == nullptr)
+        return false;
+
+    const auto& then = *read; // kept by read: the passes copy what they take
     const auto* compared = history->findVersion (history->getComparedVersion());
 
     // Not from a version numbered otherwise (numberedOtherwise()), as the last version itself is until one is saved after the
@@ -927,7 +949,7 @@ namespace
 {
     // Restore from This Commit of a line, once the commit's song is read.
     VersionHistory::Taken takeInRestoreLine (ProjectContext& context, const juce::String& versionID, const VersionChange& line,
-                                             const juce::ValueTree& then, const std::vector<MissingPiece>& missing, bool idsGivenAnew)
+                                             const SongRead& read)
     {
         auto* history = findHistory (context);
         auto* song = findSong (context);
@@ -939,10 +961,10 @@ namespace
         if (const auto why = whyNotChangeSongNow (context, "nothing was restored."); why.isNotEmpty())
             return VersionHistory::Taken::refused (why);
 
-        if (idsGivenAnew)
+        if (read.idsGivenAnew)
             return VersionHistory::Taken::refused (idsTwiceRefusal());
 
-        if (then.isValid() && ! areNumberedAlike (*song, then))
+        if (read.state != nullptr && ! areNumberedAlike (*song, *read.state))
             return VersionHistory::Taken::refused (otherNumberingRefusal ("\"" + getDisplayName (*version) + "\""));
 
         // As much of it as can be read, as the whole song's restore takes it: what a damaged piece held stays as it is now, and
@@ -973,51 +995,56 @@ namespace
 
         history->restoreMissing.clear();
         history->restoreRefused.clear();
-        std::copy_if (missing.begin(), missing.end(), std::back_inserter (history->restoreMissing), onLine);
+        std::copy_if (read.missing.begin(), read.missing.end(), std::back_inserter (history->restoreMissing), onLine);
         history->tellNow();
 
-        if (! then.isValid())
+        if (read.state == nullptr)
             return false;
+
+        const auto& then = *read.state;
 
         // A track the commit holds nowhere it can read, where the piece of a track that could hold it can't be read: whether it
         // was there then can't be told, so nothing is taken, rather than the track taken away as added since. One could hold it
         // that is a folder it is in now (the nearest named), a folder now, or a track the song hasn't now, whose kind is unknown.
+        // The tracks it couldn't read are the stand-ins of tracks beside its state (StandIns.h).
         if (! line.isSong)
         {
-            juce::ValueTree there;
-            std::vector<juce::ValueTree> unreadable;
+            const auto* held = then.tracks.find (line.track);
+            auto there = held != nullptr && ! held->isMaster();
+            std::vector<std::uint64_t> unreadable;
 
-            for (const auto& track : getTrackElements (then))
+            for (const auto& standIn : read.standIns.all)
             {
-                if (readID (track[schema::trackID]) == line.track.getRaw())
-                    there = track;
-                else if (track.hasProperty (schema::versions::missing))
-                    unreadable.push_back (track);
+                if (standIn.type != schema::TRACK)
+                    continue;
+
+                if (standIn.id == line.track.getRaw())
+                    there = true;
+                else
+                    unreadable.push_back (standIn.id);
             }
 
             std::vector<std::uint64_t> folders; // the line's track's, nearest first
             for (auto folder = getParentFolder (*song, line.track); folder.isValid(); folder = getParentFolder (*song, folder))
                 folders.push_back (folder.getRaw());
 
-            juce::ValueTree holder;
+            std::optional<std::uint64_t> holder;
 
-            for (const auto& track : unreadable)
+            for (const auto id : unreadable)
             {
-                const auto id = readID (track[schema::trackID]);
                 const auto place = std::find (folders.begin(), folders.end(), id);
                 const auto couldHold =
                     place != folders.end() || ! hasTrack (*song, TrackID::fromRaw (id)) || isFolder (*song, TrackID::fromRaw (id));
 
-                if (couldHold
-                    && (! holder.isValid() || place < std::find (folders.begin(), folders.end(), readID (holder[schema::trackID]))))
-                    holder = track;
+                if (couldHold && (! holder.has_value() || place < std::find (folders.begin(), folders.end(), *holder)))
+                    holder = id;
             }
 
             // The master's line by its kind, never by its ID, which the version may give it another of: the master is in no
             // track, so no unreadable piece can hold it.
-            if (! there.isValid() && ! line.isMaster && holder.isValid())
+            if (! there && ! line.isMaster && holder.has_value())
             {
-                const auto id = TrackID::fromRaw (readID (holder[schema::trackID]));
+                const auto id = TrackID::fromRaw (*holder);
                 const auto name = hasTrack (*song, id) ? "\"" + getTrackName (*song, id) + "\"" : juce::String ("a track gone since");
                 history->restoreMissing.clear();
                 history->restoreRefused = "Couldn't restore " + line.name + " from \"" + getDisplayName (*version)
@@ -1028,7 +1055,7 @@ namespace
         }
 
         // Not where it would give a track an ID the song holds now for something else, which it can't take: nothing written.
-        if (! line.isSong && givesTrackIDsHeldElsewhere (*song, line.isMaster ? getMasterID (*song) : line.track, then))
+        if (! line.isSong && givesTrackIDsHeldElsewhere (*song, line.isMaster ? getMasterID (*song) : line.track, then, read.standIns))
         {
             history->restoreMissing.clear();
             history->restoreRefused = idsElsewhereRefusal ("Couldn't restore " + line.name + " from \"" + getDisplayName (*version) + "\"",
@@ -1043,9 +1070,9 @@ namespace
         auto done = true;
 
         if (line.isSong)
-            makeSongOwnLike (*song, then);
+            makeSongOwnLike (*song, then, read.standIns);
         else
-            done = makeTrackLike (*song, line.isMaster ? getMasterID (*song) : line.track, then); // the master's by its kind
+            done = makeTrackLike (*song, line.isMaster ? getMasterID (*song) : line.track, then, read.standIns); // the master's by its kind
 
         removeBrokenReferences (*song); // with the curves of what the song hasn't, one it brought in from a damaged piece too
         return done;
@@ -1064,8 +1091,7 @@ bool restoreFromVersion (ProjectContext& context, const juce::String& versionID,
 
     // Read on the history's thread first.
     return startSongRead (context, *history, "Reading \"" + getDisplayName (*version) + "\"", version->song, true,
-                          [&context, versionID, line] (SongRead& read)
-                          { return takeInRestoreLine (context, versionID, line, read.song, read.missing, read.idsGivenAnew); });
+                          [&context, versionID, line] (SongRead& read) { return takeInRestoreLine (context, versionID, line, read); });
 }
 
 void selectVersion (ProjectContext& context, const juce::String& versionID)
@@ -1899,8 +1925,12 @@ void cancelMerge (ProjectContext& context)
         const UndoStep step (*song, "Cancel Merge");
         song->storeDeviceStates();
 
+        // The song before it held as a tree, read as a state here (SongPieces.h: readSongTreeInPart()).
         if (before.isValid())
-            makeSongLike (*song, before); // its MERGING too, which the song before it hadn't
+        {
+            const auto then = readSongTreeInPart (before);
+            makeSongLike (*song, then.state, then.standIns); // its MERGING too, which the song before it hadn't
+        }
         else
             setMergingElement (*song, {});
 
@@ -1991,7 +2021,8 @@ namespace
         // Undo takes the merge back whole, and every file the song is saved into holds it as the song does.
         const UndoStep step (*song, "Merge " + history->describeCommit (merge.version));
         result.song.removeChild (result.song.getChildWithName (schema::MERGING), nullptr); // one finished before, as the song had it
-        makeSongLike (*song, result.song);
+        const auto merged = readSongTreeInPart (result.song); // the merge's result is a tree: read as a state here
+        makeSongLike (*song, merged.state, merged.standIns);
         removeBrokenReferences (*song); // what one side names that the other took away: a send to a return it deleted
         countIDs (*song);
         setMergingElement (*song, element);
@@ -2653,7 +2684,7 @@ std::vector<SnapshotInfo> getSnapshots (const ProjectContext& context)
 namespace
 {
     // Restore from Local History, once the snapshot's song is read.
-    VersionHistory::Taken takeInSnapshot (ProjectContext&, juce::int64 time, const juce::ValueTree& then);
+    VersionHistory::Taken takeInSnapshot (ProjectContext&, juce::int64 time, const SongRead&);
 } // namespace
 
 bool restoreSnapshot (ProjectContext& context, juce::int64 time)
@@ -2674,12 +2705,12 @@ bool restoreSnapshot (ProjectContext& context, juce::int64 time)
 
     return startSongRead (
         context, *history, "Reading the automatic save of " + describeSnapshotTime (time), snapshot->song, false,
-        [&context, time] (SongRead& read) { return takeInSnapshot (context, time, read.song); }, Kept::asItIs);
+        [&context, time] (SongRead& read) { return takeInSnapshot (context, time, read); }, Kept::asItIs);
 }
 
 namespace
 {
-    VersionHistory::Taken takeInSnapshot (ProjectContext& context, juce::int64 time, const juce::ValueTree& then)
+    VersionHistory::Taken takeInSnapshot (ProjectContext& context, juce::int64 time, const SongRead& read)
     {
         auto* history = findHistory (context);
         auto* song = findSong (context);
@@ -2687,7 +2718,7 @@ namespace
         if (history == nullptr || song == nullptr)
             return false;
 
-        if (! then.isValid())
+        if (read.state == nullptr)
             return VersionHistory::Taken::refused (
                 "That automatic save can't be read from the Versions folder: a piece of it is damaged or missing. Nothing was "
                 "restored.");
@@ -2699,7 +2730,7 @@ namespace
         keepSongBefore (*history, "history");
         const UndoStep step (*song, "Restore the Automatic Save of " + describeSnapshotTime (time));
         song->storeDeviceStates();
-        makeSongLike (*song, then);
+        makeSongLike (*song, *read.state, read.standIns);
         removeBrokenReferences (*song);
         return true;
     }
@@ -3394,12 +3425,12 @@ namespace
         const auto* read = history.findShownSong (versionID);
         const auto* version = history.findVersion (versionID);
 
-        if (song == nullptr || read == nullptr || version == nullptr)
+        if (song == nullptr || read == nullptr || read->song == nullptr || version == nullptr)
             return false;
 
         // Its step is named for what it is if an edit keeps it where no branch can be made: a restore of the version.
         const auto stepName = "Restore \"" + getDisplayName (*version) + "\"";
-        const auto then = read->song; // kept: makeSongLike() copies what it takes
+        const auto then = read->song; // held while it is applied, whatever the history keeps meanwhile
 
         if (! history.shown.has_value())
         {
@@ -3425,13 +3456,13 @@ namespace
                                         { return endOpenVersionForEdit (context, saveProjectThen, mustBranch); } });
             history.shown = std::move (shown);
             history.keepShownNow(); // Now's piece, on the history's thread, for a branch an edit may make
-            history.shown->trial->apply ([song, &then] { makeSongLike (*song, then); });
+            history.shown->trial->apply ([song, &then] { makeSongLike (*song, *then); });
         }
         else
         {
             history.shown->version = versionID;
             history.shown->trial->rename (stepName);
-            history.shown->trial->apply ([song, &then] { makeSongLike (*song, then); }, true);
+            history.shown->trial->apply ([song, &then] { makeSongLike (*song, *then); }, true);
         }
 
         history.shownLast = versionID;
@@ -3510,7 +3541,7 @@ bool openVersion (ProjectContext& context, const juce::String& versionID, const 
                               if (reading == nullptr || reading->findVersion (versionID) == nullptr)
                                   return false;
 
-                              if (! read.song.isValid())
+                              if (read.state == nullptr)
                                   return VersionHistory::Taken::refused (
                                       describeVersion (*reading, versionID)
                                       + " can't be opened: a piece of it is damaged or missing in the Versions folder. Verify "
@@ -3523,7 +3554,7 @@ bool openVersion (ProjectContext& context, const juce::String& versionID, const 
                               if (const auto why = whyNotChangeSongNow (context, "it wasn't opened.", true); why.isNotEmpty())
                                   return VersionHistory::Taken::refused (why);
 
-                              reading->keepShownSong ({ versionID, std::move (read.song), std::move (read.parameters) });
+                              reading->keepShownSong ({ versionID, read.state, std::move (read.parameters) });
                               return showVersion (context, *reading, versionID, saveProjectThen);
                           });
 }
