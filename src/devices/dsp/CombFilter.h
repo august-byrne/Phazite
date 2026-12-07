@@ -12,7 +12,10 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <complex>
+#include <cstddef>
+#include <span>
 #include <vector>
 
 namespace phazite::devices::dsp
@@ -42,11 +45,28 @@ int getLongestCombDelay (double lowestFrequency, double sampleRate);
 
 //==============================================================================
 // One channel of a comb filter. Its delay glides to a new frequency over a few samples, so that a sweep doesn't click.
+// What it holds of the sound is a ring of samples: its own (prepare()), or one held elsewhere (useStorage()), for a device
+// that keeps many filters' rings in one piece of memory, only some of the time. A copy holds what the filter it copies holds,
+// in its own ring: one assigned to keeps its ring, and the same room (as a voice's copy fading out in its place does).
 class CombFilter
 {
 public:
-    // Room for delays up to maximumDelay samples. Allocates: call it before playback.
+    CombFilter() = default;
+    CombFilter (const CombFilter&);
+    CombFilter& operator= (const CombFilter&) noexcept;
+    ~CombFilter() = default;
+
+    // Room for delays up to maximumDelay samples, in a ring of its own. Allocates: call it before playback.
     void prepare (int maximumDelay);
+
+    // The samples a ring for delays up to maximumDelay holds, and room for them held elsewhere: storage of at least that many
+    // samples, all 0, which outlives the filter's use of it (another useStorage(), or prepare()). It lets go of a ring of its
+    // own only in prepare(). Real-time safe.
+    static int getStorageSize (int maximumDelay) noexcept;
+    void useStorage (std::span<float> storage, int maximumDelay) noexcept;
+
+    // The bytes of the ring it holds of its own, for what tells a device's memory.
+    std::size_t getOwnBytes() const noexcept { return owned.capacity() * sizeof (float); }
 
     // Silence: what it holds goes, and it takes the next coefficients at once. Real-time safe.
     void reset() noexcept;
@@ -84,22 +104,27 @@ public:
         // The guard is never reached by sound: it is there because, in principle, a loop whose delay moves can feed itself.
         const auto written = std::clamp (now.input * x + now.feedback * delayed, -guard, guard);
         writeIndex = (writeIndex + 1) & mask;
-        buffer[(size_t) writeIndex] = written;
+        ring[writeIndex] = written;
         used = true;
         return now.output * (written + now.sign * delayed);
     }
 
 private:
     static constexpr float guard = 16.0f;
+    static constexpr int smallest = 4; // the ring of one not prepared, held in the filter itself
 
-    std::vector<float> buffer { 0.0f, 0.0f, 0.0f, 0.0f };
-    int mask = 3, writeIndex = 0;
+    // Its ring: mask + 1 samples, all 0 while unused. Its own (owned), the few it holds until prepared (unprepared), or
+    // storage held elsewhere.
+    std::vector<float> owned;
+    std::array<float, (size_t) smallest> unprepared {};
+    float* ring = unprepared.data();
+    int mask = smallest - 1, writeIndex = 0;
     float longest = 2.0f; // the longest delay it has room for
     CombCoefficients now, target, step;
     int stepsLeft = 0;
     bool fresh = true, used = false;
 
     // A sample written before: 0 is the last one, 1 the one before it.
-    float at (int delay) const noexcept { return buffer[(size_t) ((writeIndex - delay) & mask)]; }
+    float at (int delay) const noexcept { return ring[(writeIndex - delay) & mask]; }
 };
 } // namespace phazite::devices::dsp

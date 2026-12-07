@@ -205,7 +205,7 @@ device phaziteFM name="FM" kind=instrument sidechain=no findByID=no takesWholeBl
 105 id=spread name="Spread" unit=cents min=0 max=50 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 106 id=level name="Level" unit=decibels min=-36 max=6 default=-6 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 device phaziteSampler name="Sampler" kind=instrument sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=55
-0 id=mode name="Mode" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Classic|One-Shot|Slice] choiceIDs=[]
+0 id=mode name="Mode" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Classic|One-Shot|Slice|Instrument] choiceIDs=[]
 1 id=root name="Root" unit=note min=0 max=127 default=36 midpoint=- step=1 scale=linear choices=[] choiceIDs=[]
 2 id=transpose name="Transpose" unit=semitones min=-48 max=48 default=0 midpoint=- step=1 scale=linear choices=[] choiceIDs=[]
 3 id=fine name="Fine" unit=cents min=-50 max=50 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]

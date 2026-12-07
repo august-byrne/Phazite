@@ -820,7 +820,8 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
         device, Sampler::mode, ChoiceButtons::Direction::across,
         std::vector<juce::String> { "Plays the sound across the keys, for as long as a note is held, with its loop",
                                     "Plays the sound to its end at each note, however short the note, as a drum pad does",
-                                    "Cuts the sound into slices, each on a key of its own from C2 up" }));
+                                    "Cuts the sound into slices, each on a key of its own from C2 up",
+                                    "Plays an instrument of many recordings, each on its own keys and velocities" }));
     addControl (Sampler::mode, modes);
 
     // Each mode's controls in one row: Classic's markers and loop, One-Shot's markers, playback and fades (each with how far

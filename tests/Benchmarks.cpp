@@ -20,6 +20,7 @@
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
 #include "TestHelpers.h"
+#include "TestInstruments.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "devices/age/Age.h"
@@ -1026,6 +1027,84 @@ TEST_CASE ("Benchmark: the Tuner's refresh on the message thread, at 48 and 192 
             report << "| " << juce::String (rate / 1000.0, 0) << " kHz | " << name << " | " << juce::String (mean, 3) << " ms | "
                    << juce::String (*std::max_element (times.begin(), times.end()), 3) << " ms |\n";
         }
+
+    MESSAGE (report);
+}
+
+TEST_CASE ("Benchmark: the sampler's Instrument mode, 64 voices of stereo recordings at 48 kHz in blocks of 128 samples"
+           * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // 64 notes held, each on a key of its own playing a stereo recording of its own at 44.1 kHz, two seconds of noise, a few
+    // semitones from its root (so that every voice reads between samples, and none from the same memory), round a loop of a
+    // second; 20 s of them timed after a warm-up, without the filter and with it.
+    constexpr double rate = 48000.0;
+    constexpr int block = 128, numVoices = 64;
+    std::vector<std::shared_ptr<dev::SampleSource>> sources;
+    std::vector<phazite::test::InstrumentRegion> regions;
+    juce::Random random (7);
+
+    for (int i = 0; i < numVoices; ++i)
+    {
+        sources.push_back (
+            phazite::test::makeRecording (2, 2 * 44100, 44100.0, [&] (int, int) { return (random.nextFloat() - 0.5f) * 0.1f; }));
+        phazite::test::InstrumentRegion region;
+        region.source = i;
+        region.lowKey = region.highKey = 30 + i;
+        region.rootKey = 30 + i + i % 7 - 3;
+        region.tune = 7.0f;
+        region.loop = dev::SamplerInstrument::Loop::continuous;
+        region.loopStart = 22050;
+        region.loopEnd = 22050 + 44100;
+        regions.push_back (region);
+    }
+
+    const auto instrument = dev::SamplerInstrument::make (std::move (sources), std::move (regions));
+    REQUIRE (instrument != nullptr);
+    std::vector<dev::NoteEvent> notes;
+
+    for (int i = 0; i < numVoices; ++i)
+        notes.push_back ({ dev::NoteEvent::Type::noteOn, 0, 30 + i, 0.8f });
+
+    juce::String report ("\n| 64 voices, 48 kHz, blocks of 128 | % of a core |\n|---|---|\n");
+
+    for (const auto filtered : { false, true })
+    {
+        const auto made = std::make_unique<dev::Sampler>(); // on the heap: its 128 voices are large
+        auto& sampler = *made;
+        sampler.prepare (rate, block);
+        sampler.setInstrument (instrument);
+        auto values = defaultsOf (dev::Sampler::info);
+        values[dev::Sampler::mode] = (float) dev::Sampler::Mode::instrument;
+        values[dev::Sampler::filterOn] = filtered ? 1.0f : 0.0f;
+        juce::AudioBuffer<float> buffer (2, block);
+        const int numBlocks = juce::roundToInt (20.0 * rate / block), warmUp = 20;
+        std::chrono::steady_clock::time_point start;
+
+        for (int b = 0; b < warmUp + numBlocks; ++b)
+        {
+            if (b == warmUp)
+                start = std::chrono::steady_clock::now();
+
+            buffer.clear();
+            const dev::ProcessContext context { .channels = buffer.getArrayOfWritePointers(),
+                                                .numChannels = 2,
+                                                .numSamples = block,
+                                                .events =
+                                                    b == 0 ? std::span<const dev::NoteEvent> (notes) : std::span<const dev::NoteEvent>(),
+                                                .parameters = values,
+                                                .songSample = (std::int64_t) b * block,
+                                                .isPlaying = true };
+            sampler.process (context);
+        }
+
+        const auto seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+        const auto percent = 100.0 * seconds / (numBlocks * block / rate);
+        CHECK (sampler.getActiveVoices() == numVoices);
+        report << "| " << (filtered ? "With the filter" : "Without the filter") << " | " << juce::String (percent, 1) << " |\n";
+
+        if (! filtered)
+            CHECK (percent < 25.0); // in windows-profile
+    }
 
     MESSAGE (report);
 }

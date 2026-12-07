@@ -442,6 +442,30 @@ played a while (8 notes held, or noise in), at 48 kHz in blocks of 128; the medi
 So the reset of a song of 200 tracks, each an instrument, an EQ and a compressor, takes about 4 % of the block that
 starts; a delay or a reverb, which clear their lines, costs ten to twenty times what another device does.
 
+### Benchmark: the sampler's Instrument mode, 64 voices of stereo recordings at 48 kHz in blocks of 128 samples
+
+64 notes held, each on a key of its own playing a stereo recording of its own at 44.1 kHz (two seconds of noise), a few
+semitones from its root, round a loop of a second: every voice reads between samples through the polyphase reader
+(`src/devices/dsp/PolyphaseReader.h`), none from another's memory. 20 s timed after a warm-up. The target (roadmap
+4.10's first step): under 25 % of a core without the filter, which the benchmark checks.
+
+| 64 voices, 48 kHz, blocks of 128 | % of a core | From |
+|---|---|---|
+| Without the filter | 17.1 (16.6, 17.2, 17.1) | 2026-12-07 |
+| With the filter | 20.0 (20.0, 20.4, 20.0) | 2026-12-07 |
+
+Since 2026-12-07 the reader stretches its table past a step of 1.6 to 2.4 (by the engine's rate) and a voice asks only
+within its region, and the sampler keeps the memory of its voices past 16 apart, made with its first instrument.
+Measured three times against the program before that change, in turns, the Sampler's other modes (each device's benchmark, the median of three; two other test programs ran
+throughout, the same for both):
+
+| Sampler, as each device's benchmark plays it | Before | After |
+|---|---|---|
+| 16 notes, looping, filtered | 13.1 (13.09, 13.92, 13.14) | 13.6 (13.59, 13.79, 13.37) |
+| Idle | 0.034 (0.035, 0.034, 0.033) | 0.042 (0.042, 0.041, 0.059) |
+
+16 notes measured 13.6 % of a core after against 13.1 % before, the medians of three runs each in turns: after spread from 13.37 to 13.79, before from 13.09 to 13.92, so the two ranges overlap and the half a point between the medians is no larger than either's spread. Idle, a hundredth of a percent of a core more. A voice is larger by what only an instrument's region uses, which lies at its end, after every field Classic's inner loop reads.
+
 ### Benchmark: a sound made ready for the sampler as it loads, a minute of it in stereo
 
 What the sampler does with a sound as it loads, on the message thread.

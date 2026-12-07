@@ -139,6 +139,8 @@ target_sources(phazite_core PRIVATE
     src/devices/core/ParameterTexts.h
     src/devices/core/Processor.h
     src/devices/core/Retiring.h
+    src/devices/core/SampleSource.cpp
+    src/devices/core/SampleSource.h
     src/devices/core/SampleTap.h
     src/devices/core/Spectrum.cpp
     src/devices/core/Spectrum.h
@@ -178,6 +180,8 @@ target_sources(phazite_core PRIVATE
     src/devices/dsp/Oversampling.h
     src/devices/dsp/PartitionedConvolution.cpp
     src/devices/dsp/PartitionedConvolution.h
+    src/devices/dsp/PolyphaseReader.cpp
+    src/devices/dsp/PolyphaseReader.h
     src/devices/dsp/Random.h
     src/devices/dsp/Saturation.cpp
     src/devices/dsp/Saturation.h
@@ -227,6 +231,8 @@ target_sources(phazite_core PRIVATE
     src/devices/sampler/SampleAnalysis.h
     src/devices/sampler/Sampler.cpp
     src/devices/sampler/Sampler.h
+    src/devices/sampler/SamplerInstrument.cpp
+    src/devices/sampler/SamplerInstrument.h
     src/devices/saturation/Saturator.cpp
     src/devices/saturation/Saturator.h
     src/devices/stereo/Stereo.cpp
@@ -1716,6 +1722,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ReverbEditorTests.cpp
         tests/ReverbTests.cpp
         tests/SamplerEditorTests.cpp
+        tests/SamplerInstrumentTests.cpp
         tests/SamplerModelTests.cpp
         tests/SamplerTests.cpp
         tests/SamplingProfile.cpp
@@ -1788,6 +1795,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestDeviceValues.cpp
         tests/TestDeviceValues.h
         tests/TestDevices.h
+        tests/TestInstruments.h
         tests/TestKeyboardLayouts.h
         tests/TestPlugin.cpp
         tests/TestPlugin.h

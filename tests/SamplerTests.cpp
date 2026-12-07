@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -1393,7 +1394,8 @@ TEST_CASE ("Wide Saw plucked with Key Time, Filter Velocity and Start Random pla
     // Notes up and down the keys, a tenth of a second apart, at every velocity: how loud each tenth of a second is.
     const auto play = [&] (double rate, int blockSize)
     {
-        Sampler sampler;
+        const auto made = std::make_unique<Sampler>(); // on the heap: its 128 voices are large
+        auto& sampler = *made;
         sampler.prepare (rate, blockSize);
         sampler.setSound (sound);
         const auto numSamples = (int) (2.0 * rate);

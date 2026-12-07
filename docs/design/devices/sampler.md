@@ -3,8 +3,9 @@
 *Design section 9.*
 
 One sound played across the keys: held and looped as an instrument, played through as a one-shot, or cut into slices
-that each sit on a key of their own. A new sampler plays an 808 bass at C2 that Phazite synthesizes, so that it plays a
-finished sound at once.
+that each sit on a key of their own; or, in its Instrument mode, an instrument of many recordings across the keys and
+velocities, as an SFZ file describes one. A new sampler plays an 808 bass at C2 that Phazite synthesizes, so that it
+plays a finished sound at once.
 
 ## Parameters
 
@@ -15,7 +16,7 @@ in the sound (the markers) are parts of its length, from 0 to 100 %.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Mode | Classic, One-Shot, Slice | Classic | How the sound is played: see "How it works". The editor shows it as three buttons. |
+| Mode | Classic, One-Shot, Slice, Instrument | Classic | How the sound is played, or in Instrument an instrument: see "How it works". The editor shows it as buttons. |
 | Start | 0 to 100 % | 0 % | Where what the sound plays begins. |
 | Start Random | 0 to 100 % | 0 % | How far past Start a note may begin, drawn again at each note: at 100 %, anywhere in what it plays. The editor's label is Random. |
 | End | 0 to 100 % | 100 % | Where what the sound plays ends. |
@@ -46,7 +47,7 @@ in the sound (the markers) are parts of its length, from 0 to 100 %.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Voices | Poly, Mono | Poly | Poly plays up to 16 notes; Mono plays one, legato. The editor's label is Mode. |
+| Voices | Poly, Mono | Poly | Poly plays up to 16 notes (64 voices in Instrument); Mono plays one, legato. The editor's label is Mode. |
 | Glide | 0 ms to 2 s | 0 ms | How long the pitch takes to move from the last note to the new one. |
 | Bend Range | 0 to 24 semitones | 2 semitones | How far the pitch wheel bends the pitch. The editor's label is Bend. |
 | Velocity | 0 to 100 % | 60 % | How much a softer note is turned down. |
@@ -123,6 +124,68 @@ The LFO is switched by the switch at its title (LFO On).
 - **Slice** cuts what lies between Start and End into up to 64 slices, each on its own key from C2 (note 36) up, played
   at the sound's own pitch (Transpose, Fine and the pitch wheel still move it), triggered or gated, with the fades. With
   Choke a slice cuts off the one playing; with Play Through a slice plays on to the end of the sound.
+- **Instrument** plays an instrument handed to the sampler (below) rather than its sound. With none it is silent.
+
+**Instrument mode.** An instrument (`src/devices/sampler/SamplerInstrument.h`) is plain data, made off the audio
+thread and never changed once made: its recordings (sources, `src/devices/core/SampleSource.h`, which give their samples
+a run at a time, from memory or, later, from a file as they play) and its regions, at most 16,384 regions and 4,096
+recordings (more is refused). Each region is one recording on a range of keys and velocities, with how it plays there:
+
+| Field | Unit and range | Default | What it holds |
+| --- | --- | --- | --- |
+| Keys | MIDI notes 0 to 127, both ends | 0 to 127 | The keys it plays on. |
+| Velocities | 1 to 127, both ends | 1 to 127 | The velocities it plays at: a note's velocity from 0 to 1 is taken as round (127 v), at least 1. |
+| Root | note 0 to 127 | 60 | The key that plays the recording at its own pitch. |
+| Key tracking | cents a key, -1200 to 1200 | 100 | How far a key moves its pitch: 0 for an unpitched hit. |
+| Tune | cents, -9600 to 9600 | 0 | Its tuning. |
+| Volume | dB, -144 to +24 | 0 | Its level; -120 dB and under is silence. |
+| Pan | -1 (left) to 1 (right) | 0 | Where it sits, as the mixer's pan: constant power, the middle at its level, a stereo recording's sides turned as a balance. |
+| Start, End | samples of its recording; End not played | 0, the recording's end | What of the recording it plays (an SFZ end is End - 1). |
+| Loop | none, continuous, while held | none | Round its loop for as long as it sounds, its release too; or only while its key or the pedal holds it, then on past the loop to End. |
+| Loop start, Loop end | samples; Loop end not played | none | Within what it plays, at least 32 samples long, or no loop (an SFZ loop_end is Loop end - 1). |
+| One-shot | on, off | off | Plays to End however short the note: no release and no loop. |
+| Envelope | delay, attack, hold, decay, release: seconds, 0 to 100; sustain 0 to 1 | 0, 0, 0, 0, 0.001; 1 | Its amplitude envelope: the attack a straight line, the decay and release as an analog envelope's, each landing as its time is up. |
+| Velocity amount | 0 to 1 | 1 | How much a softer note is turned down, along the square of its velocity (as the sampler's Velocity at 100 %). |
+| Trigger | key down, key up | key down | Key up: a release sound, played as its key comes up, decibels a second quieter for as long as the key was held; not at all once that brings it to -120 dB or under, nor for a key that comes up without having gone down. |
+| Decay a second | dB a second, 0 to 200 | 0 | That fall, for a release sound. |
+| Round robin | its length 1 to 100, its place from 1 | 1, 1 | It plays at one key-down in so many on each key it is on, at its place among them (the key-downs of every velocity counted). |
+| Chance | from 0 to 1, low to high | 0 to 1 | It plays where a number drawn for each key-down lies in [low, high) (a high of 1 takes 1 in): alternatives. |
+| Group, off by | 0 (none) or 1 to 4294967295 | 0, 0 | Its group, and the group whose regions cut it off as they start (a closed hi-hat the open one), over 3 ms. A region doesn't cut one that starts with it. |
+| Pedal | any, down, up | any | Whether it plays only while the sustain pedal is down, or up: where the pedal is as its key goes down, or for a release sound where it is as its key comes up (though the sound waits for the pedal to come up before it plays). |
+
+A value outside its range is put at the nearest end, one that isn't a number at its default, ends given the wrong way
+round are swapped, and a region of no sample, or of a recording that isn't one or two channels with some samples, is
+left out.
+
+How it plays. Each key has its own list of regions for its going down and its coming up, so a note looks through only
+its own. At a key's going down, every region on it whose velocities, round-robin place, chance and pedal say so plays at
+once (layers); first those of a group that others cut cut theirs. Round robin counts on each key apart, a step each
+key-down; chance comes from a generator of a fixed seed, set again at every reset, so a render is the same every time
+and after Stop. A note's pitch is its region's: (key - root) x key tracking + tune, plus the sampler's Transpose, Fine,
+pitch bend and LFO. At its key's coming up, its voices let go (or the pedal holds them), and its release sounds play,
+each with its key-down's velocity, round-robin place and chance, quieter by their decibels a second for the time the
+key was held. A key struck again lets go of the voices it rang with, which ring out under the new note. Playback
+stopping or jumping lets every note go and plays no release sound.
+
+**The sustain pedal** (MIDI controller 64, down at 64 or more) reaches the sampler in every mode: from a clip's
+controllers, which the engine also chases at a jump and a loop's start, and from a keyboard played live. While it is
+down, a key that comes up leaves its voices ringing until the pedal comes up; a key struck again under it lets go of
+its ringing voice and takes a new one, so that a key never holds two. In Instrument mode, release sounds wait under the
+pedal and play as it comes up (as a piano's dampers fall only then), unless the key was struck again meanwhile; a
+region asking for the pedal down or up plays by where the pedal is as its key goes down, and a release sound asking for
+it by where it was as its key came up, not where it is when the sound plays.
+
+**What applies in Instrument mode.** Level, Velocity, Transpose, Fine, Bend Range, Glide, Voices (Mono glides between
+held keys, legato, the key's voices moving together), the filter with its envelope (Key Tracking centred on middle C,
+as the regions have roots of their own) and the LFO play on top of what the instrument says. Root, the markers, Start
+Random, Reverse, the loop's knobs, the fades, Playback, the slices, the amp envelope and Key Time belong to one sound and
+do nothing. Instrument mode has 64 voices, the other modes keep 16, and a block goes over only the voices (and the places
+that fade out taken voices) its mode may use. Most of what a voice holds is its filters' comb buffers, a twentieth of a
+second each: the 16 voices and their 16 places have theirs as the sampler is prepared, 1 MiB at 48 kHz and 4 MiB at
+192 kHz; the other 96 have theirs, 3 MiB more at 48 kHz and 12 MiB at 192 kHz, only once the sampler has been given an
+instrument, made with it on the message thread and handed to the audio thread in the same block as the instrument, so
+a sampler that never plays one holds no more than before. Once made, they stay until the sampler is prepared again with
+no instrument.
 
 **Slicing.** As a sound loads, the sampler finds where its hits begin by the spectral flux of its log magnitudes over
 an adaptive threshold (Dixon, 2006), at least 40 ms apart, each placed just before its rise and on a zero crossing.
@@ -154,7 +217,45 @@ from a copy of the sound at half, a quarter or an eighth of its rate, made as th
 same result. A seamless factory sound reads round from its end into its start. A start or an end in the middle of the
 sound fades over 32 samples.
 
-**Voices.** Poly mode has 16 voices. Every note takes a voice of its own, a key played again too, so that a release,
+**Reading an instrument's recordings.** Instrument mode reads each region's recording from tables of Kaiser-windowed
+sincs (`src/devices/dsp/PolyphaseReader.h`): 32 taps (16 zero crossings a side), beta 8 (about 80 dB down past the
+band), 256 phases, a place between two of them taken as a straight line between their weights, so a sample's work is
+two weighted sums of 32 and no sinc worked out. Thirteen tables, a semitone apart in cutoff from the recording's Nyquist
+frequency down to an octave under it, made once for every sampler. A voice takes, at each control step, by its step
+(how many of the recording's samples it moves a sample of the engine's: its pitch over the region's, times the
+recording's rate over the engine's) and the engine's rate, the widest table whose fall ends where nothing it passes
+folds back under 20 kHz; read faster than the narrowest allows, it stretches the table over twice or four times the
+taps (64 or 128), which narrows its band and fall as much and costs as many times the work. So nothing folds back up to
+a step of 6.6 at 44.1 kHz, 7 at 48 kHz and 9.5 at 96 kHz (the stretch doubling past a step of 1.6, 1.8 and 2.4, and
+again past 3.3, 3.5 and 4.8); past that the highest of a recording folds back. The price of that guarantee at a step
+over 1 is the top of the band: at 44.1 kHz from a 48 kHz recording three semitones up, the fall begins near 14 kHz and
+turns a 17.8 kHz tone down 2.4 dB. Measured (`tests/SamplerInstrumentTests.cpp`: tones of 1, 9 and 15 kHz recorded at
+44.1, 48 and 96 kHz, read at engines of each rate three semitones down, as they are, three up, an octave and two up),
+the worst spur from 20 Hz to 20 kHz, under the recording's level:
+
+| Step | 1 or less | to 2 | to 4 | to 8 |
+| --- | --- | --- | --- | --- |
+| A tone within the table's band | -91.1 dB | -93.1 dB | -94.8 dB | -96.3 dB |
+| A tone on the table's fall (between its band and its cutoff) | none measured | -95.9 dB | -98.3 dB | -98.3 dB |
+
+The test bounds every one at 80 dB, and checks apart that each table's rows, one for each place between two samples,
+weigh each tap as the windowed sinc worked out at that place does (within 1e-6 on a row, 5e-5 between two). A recording
+at 96 kHz holding 30 and 41 kHz plays them, as they are and three semitones up, at least 82 dB down at 48 kHz and 93 dB
+down at 44.1 kHz. A recording at 88.2 or 96 kHz read at 44.1 or 48 kHz plays at a step of 1.5 to 2.6 within three semitones of
+its root, so most of its notes read with 64 taps, twice the work of a recording at the engine's rate, and none folds
+back. 64 stereo voices at 48 kHz in blocks of 128
+samples take 17 % of a core (20 % with the filter) in `windows-profile` (`Benchmark: the sampler's Instrument mode`,
+[performance.md](../../performance.md)). A voice asks its recording for no sample outside what its region plays (from
+Start to End): what it reads between samples near either end weighs silence past it. It reads round its loop
+seamlessly, the taps past the loop's end taken from its start; at a start inside the recording and at every end, 32
+samples' fade. A source that hasn't the
+samples a voice asks for at hand (a file read too late) gives nothing: the voice holds what it read last, fades out over
+5 ms, ends and is counted (`Sampler::getMissedReads()`), and reads nothing more. The instrument is handed to the audio
+thread as a sound is (below): `Sampler::setInstrument()`, the voices of the one before fading out over 3 ms, and it is
+let go of once no block can be reading it. Instrument mode adds no latency; its tail is its regions' longest release,
+and what plays to its end (a release sound, a region played once through) keeps the sampler awake until it has.
+
+**Voices.** Poly mode has 16 voices (64 in Instrument mode). Every note takes a voice of its own, a key played again too, so that a release,
 a one-shot or a slice that Choke leaves playing rings on under the new note. With all voices busy a new note takes
 another's voice, which fades out over 3 ms. Mono mode plays one voice, legato: it glides between held keys without
 starting the sound or its envelopes again. The piano roll's slide and portamento notes glide too. The sustain pedal
@@ -201,8 +302,17 @@ the frame every editor shares).
 
 ## Limits
 
-- One sound in one zone: no multisampled instruments, velocity layers or round robin. Those are planned as a device of
-  their own, the Multisampler (see [Devices](../devices.md)).
+- An instrument can't be put on the sampler from the app yet: Instrument mode plays what it is handed, and the SFZ
+  reader, the project's copy of an instrument and the editor's view of it come next (roadmap 4.10). Until then the
+  editor shows a fourth mode button and Instrument mode is silent.
+- Round robin counts the key-downs on each key apart, of every velocity. SFZ players keep a count for each region,
+  across every key it is on. For a region on one key the two are the same (`tests/SamplerInstrumentTests.cpp` plays a
+  layered pair alike); a region over a range of keys goes round on each key of it here, where an SFZ player goes round
+  over the key-downs of the whole range (two different keys in turn play the same region twice here, two regions
+  there).
+- Instrument mode holds no ping-pong or reversed loop, no filter or pitch envelope for each region, no crossfades
+  between layers by key or velocity, no controllers but the pedal choosing regions, and reads its recordings from
+  memory only (its sources are ready to read from a file; none does yet).
 - No time-stretching: a loop or a slice plays at the speed its pitch gives it and doesn't follow the song's tempo.
   Slices to Clip is the way to play a sliced loop in time.
 - Loops run forward only: no ping-pong loop, and no choice of what the loop does at a note's release.
@@ -243,18 +353,23 @@ in the Sampler, so this set judges it as it stands.
 - It reads its sound through a Kaiser-windowed sinc of 16 zero crossings a side, from copies at half, a quarter and
   an eighth of the rate for high notes, and finds a sound's root key and its cents by itself (this page). No measure
   of its aliasing is written down.
-- Against a studio sampler it plays one sound in one zone: no velocity layers, round robin or keyboard zones (the
-  Multisampler, roadmap stage 7 and 4.10), no slices that stretch with the tempo, no ping-pong loop, no pitch
-  envelope and no settings for each slice (no backlog row).
+- Its Instrument mode plays an instrument of many recordings, as an SFZ player does: regions on keys and velocities
+  in layers, round robin, chance, groups that cut each other off, release sounds, the pedal, 64 voices; it reads them
+  from tables of sincs with no spur within 94 dB of a tone read three semitones off (measured), at 15 % of a core
+  for 64 stereo voices. Nothing loads an instrument into it from the app yet (roadmap 4.10's next steps).
+- Against a studio sampler, in its other modes it plays one sound in one zone; no slices that stretch with the tempo,
+  no ping-pong loop, no pitch envelope and no settings for each slice (no backlog row).
 - Its pitch and cutoff move in steps of 16 samples, as the FM synth's (no backlog row); one free LFO, a mod wheel that
   does nothing, no aftertouch (backlog: "Modulation and expression in the Synth, the FM synth and the Sampler"); a
   Clean filter only (backlog: "The Filter's Driven character for the FM synth's and the Sampler's filters").
-- **Short of it: several sounds across keys and velocities, slices that follow the tempo, and a pitch envelope**
+- **Short of it: a way to load an instrument from the app, slices that follow the tempo, and a pitch envelope**
   (by measurement; to be confirmed by ear).
 
 ## In the code
 
-- DSP: `src/devices/sampler/Sampler.h`, `src/devices/sampler/Sampler.cpp`; what is found in a sound as it loads,
+- DSP: `src/devices/sampler/Sampler.h`, `src/devices/sampler/Sampler.cpp`; an instrument,
+  `src/devices/sampler/SamplerInstrument.h`, its recordings read through `src/devices/core/SampleSource.h` by
+  `src/devices/dsp/PolyphaseReader.h`; what is found in a sound as it loads,
   `src/devices/sampler/SampleAnalysis.h`; the factory sounds, `src/devices/sampler/FactorySamples.h`. Shared:
   `src/devices/dsp/SincReader.h`, `src/devices/dsp/SpectralLoop.h`, `src/devices/dsp/MultimodeFilter.h`,
   `src/devices/dsp/Envelopes.h`.
@@ -263,6 +378,8 @@ in the Sampler, so this set judges it as it stands.
 - Editor: `src/ui/devices/SamplerEditor.h`, `src/ui/devices/SamplerEditor.cpp`, with the envelope, filter and LFO views
   of `src/ui/devices/SynthParts.h`.
 - Presets: `resources/presets/Sampler/`, described in [presets.md](../../presets.md).
-- Tests: `tests/SamplerTests.cpp`, `tests/SamplerModelTests.cpp`, `tests/SamplerEditorTests.cpp`,
+- Tests: `tests/SamplerTests.cpp`, `tests/SamplerInstrumentTests.cpp` (Instrument mode, with the instruments of
+  `tests/TestInstruments.h`, which the conformance suite's "Sampler (Instrument)", the real-time audit and the
+  benchmark play too), `tests/SamplerModelTests.cpp`, `tests/SamplerEditorTests.cpp`,
   `tests/SpectralLoopTests.cpp`, `tests/FactoryPresetTests.cpp`; the parameters in the test vector
   `tests/golden/format/devices.json`.

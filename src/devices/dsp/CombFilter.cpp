@@ -58,15 +58,128 @@ int getLongestCombDelay (double lowestFrequency, double sampleRate)
 }
 
 //==============================================================================
-void CombFilter::prepare (int maximumDelay)
+CombFilter::CombFilter (const CombFilter& other)
+{
+    // Its own ring, of the other's room, holding what the other's holds.
+    if (other.mask + 1 > smallest)
+    {
+        owned.assign (other.ring, other.ring + other.mask + 1);
+        ring = owned.data();
+    }
+    else
+    {
+        std::copy (other.ring, other.ring + smallest, unprepared.begin());
+    }
+
+    mask = other.mask;
+    writeIndex = other.writeIndex;
+    longest = other.longest;
+    now = other.now;
+    target = other.target;
+    step = other.step;
+    stepsLeft = other.stepsLeft;
+    fresh = other.fresh;
+    used = other.used;
+}
+
+CombFilter& CombFilter::operator= (const CombFilter& other) noexcept
+{
+    if (this == &other)
+        return *this;
+
+    // What the other holds, into its own ring, which has the same room: a voice's copy fading out in its place, every
+    // place prepared as the voices are. A ring left unused is all 0, so nothing is copied from one.
+    if (other.mask == mask)
+    {
+        if (other.used)
+            std::copy (other.ring, other.ring + mask + 1, ring);
+        else if (used)
+            std::fill (ring, ring + mask + 1, 0.0f);
+
+        used = other.used;
+        writeIndex = other.writeIndex;
+        longest = other.longest;
+    }
+    else
+    {
+        // Another room than its own: not how a device's voices are copied. It keeps its ring, silent, and a delay it has
+        // room for.
+        jassertfalse;
+
+        if (used)
+            std::fill (ring, ring + mask + 1, 0.0f);
+
+        used = false;
+        writeIndex = 0;
+        longest = std::min (other.longest, (float) std::max (2, mask - 2));
+    }
+
+    now = other.now;
+    target = other.target;
+    step = other.step;
+
+    if (other.mask != mask)
+    {
+        now.delay = std::min (now.delay, longest);
+        target.delay = std::min (target.delay, longest);
+    }
+
+    stepsLeft = other.stepsLeft;
+    fresh = other.fresh;
+    return *this;
+}
+
+int CombFilter::getStorageSize (int maximumDelay) noexcept
 {
     // The interpolating read reaches two samples past the longest delay.
-    auto size = 4;
+    auto size = smallest;
 
     while (size < maximumDelay + 3)
         size *= 2;
 
-    buffer.assign ((size_t) size, 0.0f);
+    return size;
+}
+
+void CombFilter::prepare (int maximumDelay)
+{
+    const auto size = getStorageSize (maximumDelay);
+
+    // A ring of its own of just that room, or none: what it held for a longer delay goes, so that it holds no more than it
+    // uses (clear() and shrink_to_fit() make no vector of their own, which a debug build's would allocate for).
+    if (owned.capacity() != (size_t) (size > smallest ? size : 0))
+    {
+        owned.clear();
+        owned.shrink_to_fit();
+    }
+
+    if (size > smallest)
+    {
+        owned.assign ((size_t) size, 0.0f);
+        ring = owned.data();
+    }
+    else
+    {
+        unprepared.fill (0.0f);
+        ring = unprepared.data();
+    }
+
+    mask = size - 1;
+    writeIndex = 0;
+    longest = (float) std::max (2, maximumDelay);
+    used = false;
+    fresh = true;
+    stepsLeft = 0;
+}
+
+void CombFilter::useStorage (std::span<float> storage, int maximumDelay) noexcept
+{
+    const auto size = getStorageSize (maximumDelay);
+    jassert ((int) storage.size() >= size);
+
+    if ((int) storage.size() < size)
+        return;
+
+    ring = storage.data();
     mask = size - 1;
     writeIndex = 0;
     longest = (float) std::max (2, maximumDelay);
@@ -79,7 +192,7 @@ void CombFilter::reset() noexcept
 {
     // Only if something was written: voices reset their combs at every note, most of them unused.
     if (used)
-        std::fill (buffer.begin(), buffer.end(), 0.0f);
+        std::fill (ring, ring + mask + 1, 0.0f);
 
     used = false;
     fresh = true;

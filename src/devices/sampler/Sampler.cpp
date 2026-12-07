@@ -8,14 +8,16 @@
 #include "devices/dsp/NoteValues.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
+#include <tuple>
 
 namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view modes[] = { "Classic", "One-Shot", "Slice" };
+    constexpr std::string_view modes[] = { "Classic", "One-Shot", "Slice", "Instrument" };
     constexpr std::string_view sliceMethods[] = { "Transients", "Beats", "Equal", "Manual" };
     constexpr std::string_view playbacks[] = { "Trigger", "Gate" };
     constexpr std::string_view lfoShapes[] = { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Random" };
@@ -182,6 +184,10 @@ namespace
 
     constexpr int sustainPedal = 64; // the MIDI controller
     constexpr double lowestCutoff = 20.0;
+    constexpr std::uint32_t chanceSeed = 0x5eed1e5u;
+    constexpr float instrumentKeyCentre = 60.0f; // where Key Tracking leaves the cutoff as set, in Instrument mode: middle C
+    constexpr int mostStartedAtOnce = Sampler::maxInstrumentVoices;      // regions one key's going down or coming up starts
+    constexpr float silentDecibels = -120.0f;                            // a region's volume this low or lower is silence
     constexpr float shortestTimeScale = 0.125f, longestTimeScale = 8.0f; // what Key Time makes of the times, as the FM synth's
     constexpr std::uint32_t startSeed = 0x57a127u;
     constexpr int mostCandidates = 4 * Sampler::maxSlices; // slices found, before those put by hand join them
@@ -196,7 +202,44 @@ namespace
         to = std::clamp (std::max (to, from + Sampler::samplesApart), from + 1, frames);
         return { from, std::max (to, from + 1) };
     }
+
+    // A pan's gains, left and right, as the mixer's: constant power, the middle at its level.
+    std::pair<float, float> getPanGains (float pan) noexcept
+    {
+        const auto angle = ((double) std::clamp (pan, -1.0f, 1.0f) + 1.0) * juce::MathConstants<double>::pi / 4.0;
+        return { (float) (juce::MathConstants<double>::sqrt2 * std::cos (angle)),
+                 (float) (juce::MathConstants<double>::sqrt2 * std::sin (angle)) };
+    }
+
+    // How a velocity's amount turns a note down: not at all at 0, along the square of the velocity at 1.
+    float getVelocityGain (float amount, float velocity) noexcept
+    {
+        return 1.0f - amount + amount * velocity * velocity;
+    }
+
+    // Whether a region plays for a key's going down (or its release): its velocities, its round robin's place, its chance
+    // and the pedal.
+    bool plays (const Sampler::Instrument::Region& region, int velocity, std::uint32_t place, float chance, bool pedalDown) noexcept
+    {
+        using Pedal = Sampler::Instrument::Pedal;
+
+        if (velocity < region.lowVelocity || velocity > region.highVelocity)
+            return false;
+
+        if (region.sequenceLength > 1 && (int) (place % (std::uint32_t) region.sequenceLength) + 1 != region.sequencePosition)
+            return false;
+
+        if (chance < region.lowChance || (chance >= region.highChance && region.highChance < 1.0f))
+            return false;
+
+        return region.pedal == Pedal::any || (region.pedal == Pedal::down) == pedalDown;
+    }
+
+    // What a voice reads round its loop's seam reaches no further than its source keeps at hand.
+    static_assert (dsp::PolyphaseReader::mostTaps / 2 <= SampleSource::loopReach);
 } // namespace
+
+const std::shared_ptr<const Sampler::Instrument> Sampler::noInstrument = Sampler::Instrument::make ({}, {});
 
 const DeviceInfo Sampler::info { .typeID = typeID,
                                  .name = "Sampler",
@@ -361,6 +404,79 @@ void Sampler::setManualSlices (std::shared_ptr<const ManualSlices> slices)
     playingSlices = std::move (slices);
 }
 
+void Sampler::setInstrument (std::shared_ptr<const Instrument> instrument)
+{
+    releaseUnused();
+
+    if (instrument == playingInstrument)
+        return;
+
+    // The first to a prepared sampler: the memory of the voices it plays past 16, handed over first, so that the block that
+    // takes the instrument has it.
+    if (instrument != nullptr && prepared && extraRings.empty())
+    {
+        makeRings();
+        pendingRings.store (extraRings.data());
+    }
+
+    // As a sound is given (setSound()); none as a stand-in, so that what is pending is never nothing.
+    if (pendingInstrument.exchange (instrument != nullptr ? instrument.get() : noInstrument.get()) == nullptr)
+        retired.retire (std::move (playingInstrument), clearBlocks.load(), 2);
+
+    playingInstrument = std::move (instrument);
+}
+
+void Sampler::makeRings()
+{
+    // Of just that room: what it held at another rate goes first.
+    if (extraRings.capacity() != numExtraRings * ringSize)
+    {
+        extraRings.clear();
+        extraRings.shrink_to_fit();
+    }
+
+    extraRings.assign (numExtraRings * ringSize, 0.0f);
+}
+
+void Sampler::attachRings (float* rings) noexcept
+{
+    // Each in its place in the piece, in the voices' order: they sound nothing until a note takes them, which none could.
+    size_t next = 0;
+
+    for (size_t slot = 0; slot < voices.size(); ++slot)
+    {
+        if (hasOwnComb (slot))
+            continue;
+
+        for (auto& filter : voices[slot].filters)
+            filter.useCombStorage ({ rings + ringSize * next++, ringSize }, longestCombDelay);
+    }
+
+    jassert (next == numExtraRings);
+    ringsAttached = true;
+}
+
+std::size_t Sampler::getFilterMemory() const noexcept
+{
+    std::size_t bytes = extraRings.capacity() * sizeof (float);
+
+    for (const auto& voice : voices)
+        for (const auto& filter : voice.filters)
+            bytes += filter.getOwnBytes();
+
+    return bytes;
+}
+
+void Sampler::endReading (Voice& voice) noexcept
+{
+    if (voice.source != nullptr)
+        voice.source->endReading();
+
+    voice.source = nullptr;
+    voice.region = nullptr;
+    voice.instrument = nullptr;
+}
+
 void Sampler::audition (int note, float strength)
 {
     const auto scope = auditionFifo.write (1);
@@ -385,16 +501,36 @@ bool Sampler::isWaitingToPlay() const noexcept
 void Sampler::prepare (double newSampleRate, int)
 {
     sampleRate = newSampleRate;
+    longestCombDelay = dsp::getLongestCombDelay (lowestCutoff, sampleRate);
+    ringSize = (size_t) dsp::MultimodeFilter::getCombStorageSize (longestCombDelay);
 
-    for (auto& voice : voices)
+    // The first 16 voices' and places' combs of their own; the others' in the instrument's memory, at this rate, while one is
+    // held, and none otherwise (nothing plays meanwhile).
+    for (size_t slot = 0; slot < voices.size(); ++slot)
     {
+        auto& voice = voices[slot];
         voice.amp.prepare (sampleRate);
         voice.filterEnvelope.prepare (sampleRate);
 
         for (auto& filter : voice.filters)
-            filter.prepare (dsp::getLongestCombDelay (lowestCutoff, sampleRate));
+            filter.prepare (hasOwnComb (slot) ? longestCombDelay : 0);
     }
 
+    pendingRings.store (nullptr);
+    ringsAttached = false;
+
+    if (playingInstrument != nullptr)
+    {
+        makeRings();
+        attachRings (extraRings.data());
+    }
+    else
+    {
+        extraRings.clear();
+        extraRings.shrink_to_fit();
+    }
+
+    prepared = true;
     lfo.prepare (sampleRate);
     reset();
 }
@@ -408,6 +544,7 @@ void Sampler::reset()
         voice.note = -1;
         voice.held = voice.sustained = voice.oneShot = voice.fades = false;
         voice.sound = nullptr;
+        endReading (voice);
         voice.slice = -1;
         voice.filterEnvelopeLevel = 0.0f;
         voice.fade = 1.0f;
@@ -430,6 +567,18 @@ void Sampler::reset()
     bend = 0.0f;
     pedalDown = false;
     shownMode = -1;
+
+    keyDown.fill (false);
+    releaseWaits.fill (false);
+    pedalAtKeyUp.fill (false);
+    keyVelocity.fill (0.0f);
+    keyChance.fill (0.0f);
+    keyVelocityNumber.fill (1);
+    keyDownAt.fill (0);
+    keyPlace.fill (0);
+    sequenceCounts.fill (0);
+    chances.setSeed (chanceSeed);
+    samplesPlayed = 0;
 }
 
 double Sampler::getTailSeconds() const
@@ -443,6 +592,10 @@ void Sampler::releaseVoice (Voice& voice)
 {
     voice.held = voice.sustained = false;
 
+    // A region's loop while held goes round no more: it plays on past the loop's end.
+    if (voice.loopsWhileHeld)
+        voice.loops = false;
+
     if (voice.oneShot)
         return; // it plays to its end
 
@@ -455,21 +608,36 @@ void Sampler::letGoOf (int note)
     // A key played again while its key or the pedal still holds its voice lets the voice go as its key coming up would (a
     // one-shot plays on to its end): it rings out while the new note takes a voice of its own, and the key's first note-off
     // lets go of that, so that a key never holds two voices (Synth::letGoOf()).
-    for (size_t i = 0; i < (size_t) maxVoices; ++i)
+    for (size_t i = 0; i < voicesInUse; ++i)
         if (auto& voice = voices[i]; voice.note == note && (voice.held || voice.sustained))
             releaseVoice (voice);
 }
 
 void Sampler::stealVoice (Voice& voice)
 {
-    // What it played fades out from a copy of it, over a few milliseconds, while it starts the new note from silence
-    // (VoicePool.h). A key played again as it rings out takes a voice too, as the synths' do: its tail rings on untouched,
-    // and the new note plays the sound from its start.
-    auto& fading = voices.take (voice, (float) (1.0 / (stealFadeSeconds * sampleRate)));
+    // What it played fades out from a copy of it, over a few milliseconds, in one of the places the mode uses, while it
+    // starts the new note from silence (VoicePool.h). A key played again as it rings out takes a voice too, as the synths'
+    // do: its tail rings on untouched, and the new note plays the sound from its start.
+    auto& fading = voices.take (voice, (float) (1.0 / (stealFadeSeconds * sampleRate)), mayStart);
     fading.note = -1;
     fading.held = fading.sustained = false;
     voice.amp.reset();
     voice.filterEnvelope.reset();
+
+    // A region's copy reads it on, as the voice's own reading: the voice holds none.
+    voice.source = nullptr;
+    voice.region = nullptr;
+    voice.instrument = nullptr;
+}
+
+void Sampler::clearVoice (Voice& voice)
+{
+    // A voice stopped outside a block's playing (a release of no time, let go of as all notes went off or the mode
+    // changed) still holds what it read until the block ends: it ends its reading before it plays anything else.
+    if (voice.amp.isActive())
+        stealVoice (voice);
+    else if (voice.source != nullptr || voice.region != nullptr)
+        endReading (voice);
 }
 
 void Sampler::placeVoice (Voice& voice, const Sound& playing, int from, int to, std::span<const float> values, bool loops) const noexcept
@@ -482,8 +650,9 @@ void Sampler::placeVoice (Voice& voice, const Sound& playing, int from, int to, 
     voice.regionEnd = voice.reversed ? (double) (frames - from) : (double) to;
     voice.position = voice.startAt = voice.regionStart;
     voice.fadeIn = (voice.reversed ? to < frames : from > 0) ? declickSamples : 0;
-    voice.loops = false;
+    voice.loops = voice.loopsWhileHeld = false;
     voice.fadeLength = 0.0;
+    jassert (voice.region == nullptr && voice.source == nullptr);
 
     if (! loops)
         return;
@@ -524,18 +693,38 @@ void Sampler::moveStart (Voice& voice, std::span<const float> values) noexcept
     voice.fadeIn = declickSamples;
 }
 
-void Sampler::setAmp (Voice& voice, std::span<const float> values) noexcept
+void Sampler::setEnvelopes (Voice& voice, std::span<const float> values) noexcept
 {
-    // A voice its fades shape lets go as a gated note does, over the fade out; the amp envelope shapes the others, its
-    // times as the note's key makes them (Key Time).
-    if (voice.fades)
+    voice.filterEnvelope.setParameters (values[filterAttack] * 0.001f, values[filterDecay] * 0.001f, values[filterSustain],
+                                        values[filterRelease] * 0.001f);
+    voice.filterEnvelope.setCurves (values[filterAttackCurve], values[filterDecayCurve], values[filterReleaseCurve]);
+
+    // A region's own envelope shapes its voice, its attack straight and its decay and release as an analog envelope's.
+    if (voice.region != nullptr)
     {
-        voice.amp.setParameters (0.0f, 0.0f, 1.0f, std::max (0.0005f, values[fadeOut] * 0.001f));
+        const auto& region = *voice.region;
+        voice.amp.setParameters (region.attack, region.decay, region.sustain, region.release);
+        voice.amp.setDelayAndHold (region.delay, region.hold);
+        voice.amp.setCurves (0.0f, dsp::Adsr::analogSettleCurve, dsp::Adsr::analogSettleCurve);
         return;
     }
 
-    const auto scale = voice.timeScale * 0.001f;
-    voice.amp.setParameters (values[attack] * scale, values[decay] * scale, values[sustain], values[release] * scale);
+    voice.amp.setDelayAndHold (0.0f, 0.0f);
+
+    // A voice its fades shape lets go as a gated note does, over the fade out; the amp envelope shapes the others, its
+    // times as the note's key makes them (Key Time). The curves are the amp's knobs' for both, set here so that a voice a
+    // region played last takes them as its next note starts, in the block that took it.
+    if (voice.fades)
+    {
+        voice.amp.setParameters (0.0f, 0.0f, 1.0f, std::max (0.0005f, values[fadeOut] * 0.001f));
+    }
+    else
+    {
+        const auto scale = voice.timeScale * 0.001f;
+        voice.amp.setParameters (values[attack] * scale, values[decay] * scale, values[sustain], values[release] * scale);
+    }
+
+    voice.amp.setCurves (values[attackCurve], values[decayCurve], values[releaseCurve]);
 }
 
 void Sampler::startVoice (Voice& voice, float velocityValue, std::span<const float> values)
@@ -557,19 +746,25 @@ void Sampler::startVoice (Voice& voice, float velocityValue, std::span<const flo
     voice.fade = 1.0f;
     voice.fadeStep = 0.0f;
 
-    setAmp (voice, values);
+    setEnvelopes (voice, values);
     voice.amp.noteOn();
     voice.filterEnvelope.noteOn();
 }
 
 void Sampler::startNote (int note, float velocityValue, std::span<const float> values, bool portamento)
 {
+    const auto playMode = choice<Mode> (values, mode);
+
+    if (playMode == Mode::instrument)
+    {
+        startRegions (note, velocityValue, values, portamento);
+        return;
+    }
+
     const auto* playing = currentSound;
 
     if (playing == nullptr || playing->audio.getNumSamples() == 0)
         return;
-
-    const auto playMode = choice<Mode> (values, mode);
 
     if (playMode == Mode::slice)
     {
@@ -620,9 +815,7 @@ void Sampler::startNote (int note, float velocityValue, std::span<const float> v
 
         if (! legato)
         {
-            if (voice.amp.isActive())
-                stealVoice (voice);
-
+            clearVoice (voice);
             begin (voice, from);
         }
 
@@ -635,11 +828,8 @@ void Sampler::startNote (int note, float velocityValue, std::span<const float> v
     }
 
     letGoOf (note);
-    auto& voice = voices.find();
-
-    if (voice.amp.isActive())
-        stealVoice (voice);
-
+    auto& voice = voices.find (maxVoices);
+    clearVoice (voice);
     begin (voice, from);
     voice.note = note;
     voice.held = true;
@@ -665,10 +855,8 @@ void Sampler::startSlice (int note, float velocityValue, std::span<const float> 
                 stealVoice (other);
 
     letGoOf (note);
-    auto& voice = voices.find();
-
-    if (voice.amp.isActive())
-        stealVoice (voice);
+    auto& voice = voices.find (maxVoices);
+    clearVoice (voice);
 
     const auto through = isOn (values, playThrough);
     placeVoice (voice, *playing, slices.bounds[(size_t) index],
@@ -687,6 +875,12 @@ void Sampler::startSlice (int note, float velocityValue, std::span<const float> 
 
 void Sampler::stopNote (int note, std::span<const float> values)
 {
+    if (choice<Mode> (values, mode) == Mode::instrument)
+    {
+        stopRegions (note, values);
+        return;
+    }
+
     const auto legatoMode = choice<int> (values, voiceMode) == 1 && choice<Mode> (values, mode) == Mode::classic;
 
     if (legatoMode)
@@ -710,9 +904,9 @@ void Sampler::stopNote (int note, std::span<const float> values)
 
     // The voice its key holds, one at most (letGoOf()): what rings out of the key already rings on, its release not begun
     // again.
-    for (auto& voice : voices)
+    for (size_t n = 0; n < getNumInUse(); ++n)
     {
-        if (voice.note == note && voice.held)
+        if (auto& voice = getInUse (n); voice.note == note && voice.held)
         {
             if (pedalDown && ! voice.oneShot)
             {
@@ -727,12 +921,276 @@ void Sampler::stopNote (int note, std::span<const float> values)
     }
 }
 
+void Sampler::startRegions (int note, float velocityValue, std::span<const float> values, bool portamento)
+{
+    if (! juce::isPositiveAndBelow (note, numKeys))
+        return;
+
+    const auto key = (size_t) note;
+    const auto mono = choice<int> (values, voiceMode) == 1;
+
+    // A glide from the note before, as Classic's notes glide.
+    const auto glidesIn = portamento && lastNote >= 0.0f;
+    const auto from = glidesIn || (values[glide] > 0.0f && lastNote >= 0.0f) ? lastNote : (float) note;
+    const auto seconds = values[glide] > 0.0f ? (double) values[glide] * 0.001 : portamentoSeconds;
+    const auto slideFrom = [&] (float pitch)
+    { return glidesIn ? std::abs ((float) note - pitch) / (float) std::max (1.0, seconds * sampleRate) : 0.0f; };
+    lastNote = (float) note;
+
+    // What the key's going down draws and is, which its release sounds play by too: its round robin's place, a step on each
+    // time, and its chance.
+    keyDown[key] = true;
+    releaseWaits[key] = false; // struck again under the pedal: its dampers never fell
+    keyVelocity[key] = velocityValue;
+    keyVelocityNumber[key] = std::clamp ((int) std::lround (velocityValue * 127.0f), 1, 127);
+    keyDownAt[key] = samplesPlayed;
+    keyPlace[key] = sequenceCounts[key]++;
+    keyChance[key] = chances.nextUnipolar();
+
+    if (mono)
+    {
+        // Mono: the key goes on top of those held; with one held already, its voices glide to it, playing on, as Classic's
+        // voice does. Otherwise what rings out of the key before fades out, and the key's regions start.
+        heldKeys.press (note);
+        auto legato = false;
+
+        for (auto& voice : getVoicesInUse())
+        {
+            if (voice.amp.isActive() && voice.region != nullptr && voice.held && voice.fadeStep <= 0.0f)
+            {
+                voice.note = note;
+                voice.target = (float) note;
+                voice.slidePerSample = slideFrom (voice.pitch);
+                legato = true;
+            }
+        }
+
+        if (legato)
+            return;
+
+        const auto stealStep = (float) (1.0 / (stealFadeSeconds * sampleRate));
+
+        for (auto& voice : getVoicesInUse())
+            if (voice.amp.isActive() && voice.region != nullptr && voice.region->trigger == Instrument::Trigger::keyDown)
+                voice.fadeStep = std::max (voice.fadeStep, stealStep);
+    }
+    else
+    {
+        letGoOf (note);
+    }
+
+    const auto* instrument = currentInstrument;
+
+    if (instrument == nullptr)
+        return;
+
+    // The regions it plays, those of a group whose regions others cut off cut first, so that none of them cuts another.
+    std::array<std::uint16_t, mostStartedAtOnce> starting {};
+    size_t count = 0;
+    const auto regions = instrument->getRegions();
+
+    for (const auto index : instrument->getRegionsOn (note, Instrument::Trigger::keyDown))
+        if (count < starting.size() && plays (regions[index], keyVelocityNumber[key], keyPlace[key], keyChance[key], pedalDown))
+            starting[count++] = index;
+
+    cutGroups (*instrument, std::span (starting).first (count));
+
+    for (size_t i = 0; i < count; ++i)
+        startRegion (*instrument, regions[starting[i]], note, velocityValue, from, slideFrom (from), 1.0f, values);
+}
+
+void Sampler::stopRegions (int note, std::span<const float> values)
+{
+    if (! juce::isPositiveAndBelow (note, numKeys))
+        return;
+
+    // A key that isn't down (let go of as all notes went off or the mode changed, or up twice) has nothing to let go of,
+    // and no release sound.
+    const auto key = (size_t) note;
+
+    if (! keyDown[key])
+        return;
+
+    keyDown[key] = false;
+
+    // Mono: back to the key held before, if one still is, the voices playing on.
+    if (choice<int> (values, voiceMode) == 1)
+    {
+        heldKeys.release (note);
+
+        if (! heldKeys.isEmpty())
+        {
+            auto moved = false;
+
+            for (auto& voice : getVoicesInUse())
+            {
+                if (voice.amp.isActive() && voice.region != nullptr && voice.held && voice.note == note)
+                {
+                    voice.note = heldKeys.getNewest();
+                    voice.target = (float) voice.note;
+                    voice.slidePerSample = 0.0f;
+                    moved = true;
+                }
+            }
+
+            if (moved)
+                lastNote = (float) heldKeys.getNewest();
+        }
+    }
+
+    // The key's voices let go, or the pedal holds them; a region played once through plays on to its end.
+    for (auto& voice : getVoicesInUse())
+    {
+        if (voice.note == note && voice.held)
+        {
+            if (pedalDown && ! voice.oneShot)
+            {
+                voice.held = false;
+                voice.sustained = true;
+            }
+            else
+            {
+                releaseVoice (voice);
+            }
+        }
+    }
+
+    // Its release sounds, or under the pedal once it comes up, as a piano's dampers fall only then; which play by where the
+    // pedal is now, as the key comes up.
+    pedalAtKeyUp[key] = pedalDown;
+
+    if (pedalDown)
+        releaseWaits[key] = true;
+    else
+        startReleaseSounds (note, values);
+}
+
+void Sampler::startWaitingReleases (std::span<const float> values)
+{
+    for (int note = 0; note < numKeys; ++note)
+    {
+        if (releaseWaits[(size_t) note])
+        {
+            releaseWaits[(size_t) note] = false;
+
+            if (! keyDown[(size_t) note])
+                startReleaseSounds (note, values);
+        }
+    }
+}
+
+void Sampler::startReleaseSounds (int note, std::span<const float> values)
+{
+    const auto* instrument = currentInstrument;
+
+    if (instrument == nullptr || choice<Mode> (values, mode) != Mode::instrument)
+        return;
+
+    // Each as loud as the time its key was held leaves it: so many decibels down a second; one at -120 dB or under, silent,
+    // isn't started.
+    const auto key = (size_t) note;
+    const auto heldSeconds = (float) ((double) (samplesPlayed - keyDownAt[key]) / sampleRate);
+    std::array<std::uint16_t, mostStartedAtOnce> starting {};
+    size_t count = 0;
+    const auto regions = instrument->getRegions();
+
+    for (const auto index : instrument->getRegionsOn (note, Instrument::Trigger::keyUp))
+    {
+        const auto& region = regions[index];
+
+        if (count < starting.size() && region.volume - region.decayPerSecond * heldSeconds > silentDecibels
+            && plays (region, keyVelocityNumber[key], keyPlace[key], keyChance[key], pedalAtKeyUp[key]))
+            starting[count++] = index;
+    }
+
+    cutGroups (*instrument, std::span (starting).first (count));
+
+    for (size_t i = 0; i < count; ++i)
+    {
+        const auto& region = regions[starting[i]];
+        const auto heldGain = dsp::decibelsToGain (-region.decayPerSecond * heldSeconds);
+        startRegion (*instrument, region, note, keyVelocity[key], (float) note, 0.0f, heldGain, values);
+    }
+}
+
+void Sampler::cutGroups (const Instrument& instrument, std::span<const std::uint16_t> starting)
+{
+    // A region of a group cuts off the voices of the regions that group cuts, over a few milliseconds.
+    const auto cutStep = (float) (1.0 / (stealFadeSeconds * sampleRate));
+
+    for (const auto index : starting)
+    {
+        const auto group = instrument.getRegions()[index].group;
+
+        if (group == 0)
+            continue;
+
+        for (auto& voice : getVoicesInUse())
+            if (voice.amp.isActive() && voice.region != nullptr && voice.region->offBy == group)
+                voice.fadeStep = std::max (voice.fadeStep, cutStep);
+    }
+}
+
+void Sampler::startRegion (const Instrument& instrument, const Instrument::Region& region, int note, float velocityValue, float pitchFrom,
+                           float slidePerSample, float heldGain, std::span<const float> values)
+{
+    // Among the voices this block may start: all 64 once the instrument's memory is there, which comes with it.
+    auto& voice = voices.find (mayStart);
+    clearVoice (voice);
+
+    auto* source = instrument.getSources()[(size_t) region.source].get();
+    const auto releaseSound = region.trigger == Instrument::Trigger::keyUp;
+    voice.sound = nullptr;
+    voice.instrument = &instrument;
+    voice.region = &region;
+    voice.source = source;
+    voice.sourceRate = source->getSampleRate();
+    voice.stereo = source->getNumChannels() > 1;
+
+    // What it plays, from its start to its end, round its loop (none for a release sound, which plays out once).
+    voice.reversed = false;
+    voice.regionFrom = region.start;
+    voice.regionTo = region.end;
+    voice.regionStart = (double) region.start;
+    voice.regionEnd = (double) region.end;
+    voice.position = voice.startAt = voice.regionStart;
+    voice.fadeIn = region.start > 0 ? declickSamples : 0;
+    voice.loops = region.loop != Instrument::Loop::none && ! releaseSound;
+    voice.loopsWhileHeld = voice.loops && region.loop == Instrument::Loop::whileHeld;
+    voice.loopFrom = region.loopStart;
+    voice.loopTo = region.loopEnd;
+    voice.loopStartAt = (double) region.loopStart;
+    voice.loopEndAt = (double) region.loopEnd;
+    voice.fadeLength = 0.0;
+    voice.wrapped = voice.starved = false;
+    voice.lastLeft = voice.lastRight = 0.0f;
+    voice.runStart = voice.runEnd = {};
+
+    voice.oneShot = region.oneShot || releaseSound;
+    voice.fades = false;
+    voice.timeScale = 1.0f;
+    voice.slice = -1;
+    voice.note = note;
+    voice.held = ! releaseSound;
+    voice.sustained = false;
+    voice.pitch = pitchFrom;
+    voice.target = (float) note;
+    voice.slidePerSample = slidePerSample;
+
+    // Its own level and velocity, and where it sits.
+    voice.regionGain = heldGain * dsp::decibelsToGain (region.volume) * getVelocityGain (region.velocityAmount, velocityValue);
+    std::tie (voice.panLeft, voice.panRight) = getPanGains (region.pan);
+
+    startVoice (voice, velocityValue, values);
+    source->beginReading (region.start);
+}
+
 void Sampler::slideTo (int note, float seconds)
 {
     // Every voice that sounds, to the slide note's pitch, evenly over its length; a note after it glides from there.
-    for (size_t i = 0; i < (size_t) maxVoices; ++i)
+    for (auto& voice : getVoicesInUse())
     {
-        if (auto& voice = voices[i]; voice.amp.isActive() && (voice.held || voice.sustained) && voice.fadeStep <= 0.0f && voice.slice < 0)
+        if (voice.amp.isActive() && (voice.held || voice.sustained) && voice.fadeStep <= 0.0f && voice.slice < 0)
         {
             voice.target = (float) note;
             voice.slidePerSample = std::abs (voice.target - voice.pitch) / (float) std::max (1.0, (double) seconds * sampleRate);
@@ -774,9 +1232,13 @@ void Sampler::handle (const NoteEvent& event, std::span<const float> values)
                 pedalDown = event.value >= 0.5f;
 
                 if (! pedalDown)
-                    for (auto& voice : voices)
-                        if (voice.sustained)
+                {
+                    for (size_t n = 0; n < getNumInUse(); ++n)
+                        if (auto& voice = getInUse (n); voice.sustained)
                             releaseVoice (voice);
+
+                    startWaitingReleases (values);
+                }
             }
 
             break;
@@ -785,19 +1247,23 @@ void Sampler::handle (const NoteEvent& event, std::span<const float> values)
         {
             heldKeys.clear();
             pedalDown = false;
+            keyDown.fill (false);
+            releaseWaits.fill (false); // playback stopped or jumped: no release sounds
 
             // Playback stopped or jumped: every note lets go. Those that had only just begun when it stopped fade out at
             // once too, one-shots with them, so that nothing the song began just before Stop sounds after it.
             const auto stopStep = (float) (1.0 / (stopFadeSeconds * sampleRate));
 
-            voices.forEachSounding (
-                [&] (Voice& voice)
+            for (size_t n = 0; n < getNumInUse(); ++n)
+            {
+                if (auto& voice = getInUse (n); voice.amp.isActive())
                 {
                     releaseVoice (voice);
 
                     if (! songPlaying && voice.age < justBegunSeconds * sampleRate)
                         voice.fadeStep = std::max (voice.fadeStep, stopStep);
-                });
+                }
+            }
 
             break;
         }
@@ -921,6 +1387,210 @@ void Sampler::readAt (const Voice& voice, double position, float& left, float& r
         readRound (at + (double) length);
 }
 
+bool Sampler::gatherTaps (Voice& voice, std::int64_t first, int numTaps) noexcept
+{
+    // The taps a read weighs, each where the voice reads it: round its loop past the loop's end while it loops, and its loop's
+    // end before the loop's start once it went round; silence outside what its region plays, which it never asks its source
+    // for (SampleSource.h). Taken from the runs its source gives, none asked past the region's end (or its loop's while it
+    // loops), each kept for what follows in the block.
+    const auto loopLength = voice.loopTo - voice.loopFrom;
+    const auto numChannels = voice.stereo ? 2 : 1;
+
+    for (int channel = 0; channel < numChannels; ++channel)
+    {
+        auto& gathered = tapsGathered[(size_t) channel];
+        auto& run = voice.runs[(size_t) channel];
+        auto& runFrom = voice.runStart[(size_t) channel];
+        auto& runTo = voice.runEnd[(size_t) channel];
+
+        for (int k = 0; k < numTaps; ++k)
+        {
+            auto at = first + k;
+
+            if (loopLength > 0 && ((voice.loops && at >= voice.loopTo) || (voice.wrapped && at < voice.loopFrom)))
+                at = voice.loopFrom + ((at - voice.loopFrom) % loopLength + loopLength) % loopLength;
+
+            if (at < voice.regionFrom || at >= voice.regionTo)
+            {
+                gathered[(size_t) k] = 0.0f;
+                continue;
+            }
+
+            if (at < runFrom || at >= runTo)
+            {
+                const auto upTo = voice.loops && at < voice.loopTo ? voice.loopTo : voice.regionTo;
+                auto count = (int) std::min<std::int64_t> (upTo - at, 1 << 30);
+                const auto* samples = voice.source->getSamples (channel, at, count);
+
+                if (samples == nullptr)
+                    return false;
+
+                run = samples;
+                runFrom = at;
+                runTo = at + count;
+            }
+
+            gathered[(size_t) k] = run[at - runFrom];
+        }
+    }
+
+    return true;
+}
+
+bool Sampler::readRegion (Voice& voice, double position, float& left, float& right) noexcept
+{
+    const auto numTaps = dsp::PolyphaseReader::getTaps (voice.reading.stretch);
+    const auto whole = std::floor (position);
+    const auto first = (std::int64_t) whole - dsp::PolyphaseReader::getTapsBefore (voice.reading.stretch);
+    const auto fraction = (float) (position - whole);
+    const auto numChannels = voice.stereo ? 2 : 1;
+
+    // Where what it reads is the recording as it is, within what its region plays: past what precedes its loop once it went
+    // round, and short of its loop's end while it loops. There, read from the runs it has, or from new ones asked for from
+    // where it reads on, as far as that goes.
+    const auto lowest = voice.wrapped ? voice.loopFrom : voice.regionFrom;
+    const auto highest = voice.loops ? voice.loopTo : voice.regionTo;
+    const auto inRuns = [&]
+    {
+        for (int channel = 0; channel < numChannels; ++channel)
+            if (first < voice.runStart[(size_t) channel] || first + numTaps > voice.runEnd[(size_t) channel])
+                return false;
+
+        return true;
+    };
+
+    if (first >= lowest && first + numTaps <= highest)
+    {
+        if (! inRuns())
+        {
+            for (int channel = 0; channel < numChannels; ++channel)
+            {
+                auto count = (int) std::min<std::int64_t> (highest - first, 1 << 30);
+                const auto* samples = voice.source->getSamples (channel, first, count);
+
+                if (samples == nullptr)
+                    return false;
+
+                voice.runs[(size_t) channel] = samples;
+                voice.runStart[(size_t) channel] = first;
+                voice.runEnd[(size_t) channel] = first + count;
+            }
+        }
+
+        if (inRuns())
+        {
+            const auto* firstChannel = voice.runs[0] + (first - voice.runStart[0]);
+            const auto* secondChannel = voice.stereo ? voice.runs[1] + (first - voice.runStart[1]) : firstChannel;
+            regionReader.read (firstChannel, secondChannel, fraction, voice.reading, left, right);
+            return true;
+        }
+    }
+
+    if (! gatherTaps (voice, first, numTaps))
+        return false;
+
+    regionReader.read (tapsGathered[0].data(), voice.stereo ? tapsGathered[1].data() : tapsGathered[0].data(), fraction, voice.reading,
+                       left, right);
+    return true;
+}
+
+void Sampler::playRegion (Voice& voice, float* left, float* right, int length, int at, float outputGain, float levelDepth, bool filtered)
+{
+    // As render() plays a voice of a sound, from a region of its recording: round its loop while it loops, to its end
+    // otherwise, through its envelope, its level, the voice's fades and the filter, to where it sits.
+    const auto loopLength = voice.loopEndAt - voice.loopStartAt;
+    const auto stereo = voice.stereo;
+    const auto missedStep = (float) (1.0 / (missedFadeSeconds * sampleRate));
+
+    for (int i = 0; i < length; ++i)
+    {
+        if (voice.loops)
+        {
+            if (voice.position >= voice.loopEndAt)
+            {
+                voice.position -= loopLength;
+
+                if (voice.position >= voice.loopEndAt)
+                    voice.position = voice.loopStartAt + std::fmod (voice.position - voice.loopStartAt, loopLength);
+
+                voice.wrapped = true;
+                voice.fadeIn = 0;
+            }
+        }
+        else if (voice.position >= voice.regionEnd)
+        {
+            voice.amp.reset();
+            voice.filterEnvelope.reset();
+            voice.fade = 1.0f;
+            voice.fadeStep = 0.0f;
+            break;
+        }
+
+        // What it reads, or where its source hadn't it at hand, the last it read, held as it fades out over a few
+        // milliseconds and ends: counted, and never read again.
+        auto soundLeft = voice.lastLeft, soundRight = voice.lastRight;
+
+        if (! voice.starved)
+        {
+            if (readRegion (voice, voice.position, soundLeft, soundRight))
+            {
+                voice.lastLeft = soundLeft;
+                voice.lastRight = soundRight;
+            }
+            else
+            {
+                voice.starved = true;
+                voice.fadeStep = std::max (voice.fadeStep, missedStep);
+                missedReads.fetch_add (1, std::memory_order_relaxed);
+                soundLeft = voice.lastLeft;
+                soundRight = voice.lastRight;
+            }
+        }
+
+        voice.filterEnvelopeLevel = voice.filterEnvelope.next();
+        auto gain = voice.amp.next() * voice.velocityGain * voice.regionGain * outputGain * voice.fade;
+
+        // At a start or an end in the middle of the recording, a few samples' fade, so that it doesn't click.
+        const auto played = (voice.position - voice.startAt) / voice.step;
+        const auto remaining = (voice.regionEnd - voice.position) / voice.step;
+
+        if (voice.fadeIn > 0 && played < (double) voice.fadeIn)
+            gain *= (float) (played / voice.fadeIn);
+
+        if (! voice.loops && remaining < (double) declickSamples)
+            gain *= (float) std::max (0.0, remaining / declickSamples);
+
+        if (voice.fadeStep > 0.0f && (voice.fade -= voice.fadeStep) <= 0.0f)
+        {
+            voice.fade = 0.0f;
+            voice.fadeStep = 0.0f;
+            voice.amp.reset();
+            voice.filterEnvelope.reset();
+        }
+
+        if (levelDepth > 0.0f)
+            gain *= 1.0f - levelDepth * 0.5f * (1.0f + stepLfo[(size_t) (at + i)]);
+
+        if (filtered)
+        {
+            soundLeft = voice.filters[0].process (soundLeft);
+            soundRight = stereo ? voice.filters[1].process (soundRight) : soundLeft;
+        }
+
+        if (right != nullptr)
+        {
+            left[i] += soundLeft * gain * voice.panLeft;
+            right[i] += soundRight * gain * voice.panRight;
+        }
+        else
+        {
+            left[i] += soundLeft * gain;
+        }
+
+        voice.position += voice.step;
+    }
+}
+
 void Sampler::render (float* left, float* right, int numSamples, std::span<const float> values, bool playing, std::int64_t songSample)
 {
     const auto filterMode = dsp::toFilterMode (values[filterType]);
@@ -959,13 +1629,16 @@ void Sampler::render (float* left, float* right, int numSamples, std::span<const
         const auto pitchMove = lfoAim == LfoTarget::pitch ? depth * stepLfo[(size_t) at] : 0.0f;
         const auto cutoffMove = lfoAim == LfoTarget::cutoff ? depth * 24.0f * stepLfo[(size_t) at] : 0.0f;
 
-        for (auto& voice : voices)
+        for (size_t n = 0; n < getNumInUse(); ++n)
         {
-            if (! voice.amp.isActive() || voice.sound == nullptr)
+            auto& voice = getInUse (n);
+
+            if (! voice.amp.isActive() || (voice.sound == nullptr && voice.region == nullptr))
                 continue;
 
             // Pitch: a slide moves evenly until it gets there, a glide part of the way each step. A slice plays at its own
-            // pitch; a note against the root key. Once a step, and as the voice (re)starts.
+            // pitch; a note against the root key; a region's against its own, as far as its key tracking takes it, and tuned.
+            // Once a step, and as the voice (re)starts.
             if (stretch.newStep || voice.stepPending)
             {
                 voice.stepPending = false;
@@ -982,9 +1655,25 @@ void Sampler::render (float* left, float* right, int numSamples, std::span<const
                     voice.pitch += (voice.target - voice.pitch) * glideStep;
                 }
 
-                const auto keyed = voice.slice < 0 ? voice.pitch - rootNote : 0.0f;
-                const auto semitones = (double) (keyed + offset + bent + pitchMove);
-                voice.step = voice.sound->sampleRate / sampleRate * std::exp2 (semitones / 12.0);
+                // The filter's key tracking counts from the root key, or in Instrument mode, whose regions have roots of
+                // their own, from middle C.
+                const auto keyed =
+                    voice.region != nullptr ? voice.pitch - instrumentKeyCentre : (voice.slice < 0 ? voice.pitch - rootNote : 0.0f);
+
+                if (voice.region != nullptr)
+                {
+                    const auto& region = *voice.region;
+                    const auto regionKeyed =
+                        (double) (voice.pitch - (float) region.rootKey) * (double) region.keyTracking * 0.01 + (double) region.tune * 0.01;
+                    const auto semitones = regionKeyed + (double) (offset + bent + pitchMove);
+                    voice.step = voice.sourceRate / sampleRate * std::exp2 (semitones / 12.0);
+                    voice.reading = dsp::PolyphaseReader::choose (voice.step, sampleRate);
+                }
+                else
+                {
+                    const auto semitones = (double) (keyed + offset + bent + pitchMove);
+                    voice.step = voice.sound->sampleRate / sampleRate * std::exp2 (semitones / 12.0);
+                }
 
                 if (filtered)
                 {
@@ -1015,6 +1704,22 @@ void Sampler::render (float* left, float* right, int numSamples, std::span<const
             }
 
             voice.age = std::min (voice.age + length, 1 << 30);
+
+            if (voice.region != nullptr)
+            {
+                playRegion (voice, left + begin, right != nullptr ? right + begin : nullptr, length, at, outputGain,
+                            lfoAim == LfoTarget::level ? depth : 0.0f, filtered);
+
+                // Done, it reads its source no more.
+                if (! voice.amp.isActive())
+                {
+                    voice.note = -1;
+                    endReading (voice);
+                }
+
+                continue;
+            }
+
             const auto stereo = voice.sound->audio.getNumChannels() > 1;
             const auto loopLength = voice.loopEndAt - voice.loopStartAt;
 
@@ -1114,6 +1819,8 @@ void Sampler::render (float* left, float* right, int numSamples, std::span<const
 
         begin += length;
     }
+
+    samplesPlayed += numSamples;
 }
 
 Played Sampler::process (const ProcessContext& block)
@@ -1134,15 +1841,67 @@ Played Sampler::process (const ProcessContext& block)
     if (const auto* given = pendingSlices.exchange (nullptr); given != nullptr)
         currentSlices = given != &noSlices ? given : nullptr;
 
-    const auto* playing = currentSound;
+    // The instrument before the memory of its voices past 16: the memory was given first, so a block that takes the
+    // instrument takes the memory with it, or had it already.
+    if (const auto* given = pendingInstrument.exchange (nullptr); given != nullptr)
+        currentInstrument = given != noInstrument.get() ? given : nullptr;
 
-    // A voice of a sound swapped out fades out, as a voice taken for another note does, however short the blocks: the sound
-    // outlives it (clearBlocks).
+    if (auto* rings = pendingRings.exchange (nullptr); rings != nullptr)
+        attachRings (rings);
+
+    const auto* playing = currentSound;
+    const auto* instrumentNow = currentInstrument;
+    const auto playMode = choice<Mode> (values, mode);
+
+    // The voices a note may take in this block, and those it goes through: those, and past them those still sounding (a
+    // switch from Instrument mode lets them ring out).
+    mayStart = (size_t) (playMode == Mode::instrument && ringsAttached ? maxInstrumentVoices : maxVoices);
+    voicesInUse = placesInUse = mayStart;
+
+    if (mayStart > (size_t) maxVoices)
+    {
+        pastSixteen = true;
+    }
+    else if (pastSixteen)
+    {
+        for (auto slot = (size_t) maxVoices; slot < (size_t) maxInstrumentVoices; ++slot)
+        {
+            if (voices[slot].amp.isActive())
+                voicesInUse = slot + 1;
+
+            if (voices[(size_t) maxInstrumentVoices + slot].amp.isActive())
+                placesInUse = slot + 1;
+        }
+
+        pastSixteen = voicesInUse > mayStart || placesInUse > mayStart;
+    }
+
+    // Whether a voice plays what was given last: the sound, or for a voice of a region the instrument.
+    const auto playsGiven = [&] (const Voice& voice)
+    { return voice.region != nullptr ? voice.instrument == instrumentNow : voice.sound == playing; };
+
+    // A voice of a sound or an instrument swapped out fades out, as a voice taken for another note does, however short the
+    // blocks: what it plays outlives it (clearBlocks).
     const auto swapStep = (float) (1.0 / (stealFadeSeconds * sampleRate));
 
-    for (auto& voice : voices)
-        if (voice.amp.isActive() && voice.sound != playing)
+    for (size_t n = 0; n < getNumInUse(); ++n)
+        if (auto& voice = getInUse (n); voice.amp.isActive() && ! playsGiven (voice))
             voice.fadeStep = std::max (voice.fadeStep, swapStep);
+
+    // What a source hands over holds until the block ends: each voice's runs are asked for again in this one, and a voice
+    // that loops tells its source where it goes round.
+    for (size_t n = 0; n < getNumInUse(); ++n)
+    {
+        auto& voice = getInUse (n);
+
+        if (voice.source == nullptr)
+            continue;
+
+        voice.runStart = voice.runEnd = {};
+
+        if (voice.loops)
+            voice.source->expect (voice.loopFrom, voice.loopTo);
+    }
 
     // A switch of mode, or between poly and mono, lets go of every note, so that none is left hanging.
     const auto modeKey = choice<int> (values, mode) * 2 + choice<int> (values, voiceMode);
@@ -1151,9 +1910,9 @@ Played Sampler::process (const ProcessContext& block)
     {
         if (shownMode >= 0)
         {
-            for (auto& voice : voices)
+            for (size_t n = 0; n < getNumInUse(); ++n)
             {
-                if (voice.amp.isActive())
+                if (auto& voice = getInUse (n); voice.amp.isActive())
                 {
                     voice.oneShot = false;
                     releaseVoice (voice);
@@ -1162,29 +1921,37 @@ Played Sampler::process (const ProcessContext& block)
         }
 
         heldKeys.clear();
+        keyDown.fill (false);
+        releaseWaits.fill (false);
         shownMode = modeKey;
     }
 
-    // Each voice's envelopes: Classic's from the amp's knobs, a voice its fades shape letting go over the fade out.
-    for (auto& voice : voices)
+    // The envelopes of the voices that sound follow the knobs (setEnvelopes()); one that doesn't sound takes them as its note
+    // starts (startVoice()), so a block visits none of the others, of 128 in Instrument mode.
+    voicesSet = 0;
+
+    for (size_t n = 0; n < getNumInUse(); ++n)
     {
-        setAmp (voice, values);
-        voice.amp.setCurves (values[attackCurve], values[decayCurve], values[releaseCurve]);
-        voice.filterEnvelope.setParameters (values[filterAttack] * 0.001f, values[filterDecay] * 0.001f, values[filterSustain],
-                                            values[filterRelease] * 0.001f);
-        voice.filterEnvelope.setCurves (values[filterAttackCurve], values[filterDecayCurve], values[filterReleaseCurve]);
+        if (auto& voice = getInUse (n); voice.amp.isActive())
+        {
+            setEnvelopes (voice, values);
+            ++voicesSet;
+        }
     }
 
     lfo.setRate (values[lfoRate]);
 
     // How long it rings on after its notes end: its release (the lowest notes', at its longest, where Key Time stretches it),
     // or a sound played to its end, at most an octave down.
-    const auto playMode = choice<Mode> (values, mode);
     const auto playsToEnd = playMode != Mode::classic && choice<int> (values, playback) == 0;
     const auto soundSeconds = playing != nullptr ? playing->audio.getNumSamples() / std::max (1.0, playing->sampleRate) : 0.0;
     const auto letGo = playMode == Mode::classic ? values[release] * (values[keyTime] > 0.0f ? longestTimeScale : 1.0f) : values[fadeOut];
-    tailSeconds.store ((float) std::max ((double) letGo * 0.001, playsToEnd ? std::min (60.0, 2.0 * soundSeconds) : 0.0),
-                       std::memory_order_relaxed);
+    // In Instrument mode, its regions' longest release: what plays to its end is the voices' own tail (playingTail).
+    if (playMode == Mode::instrument)
+        tailSeconds.store (instrumentNow != nullptr ? instrumentNow->getLongestRelease() : 0.0f, std::memory_order_relaxed);
+    else
+        tailSeconds.store ((float) std::max ((double) letGo * 0.001, playsToEnd ? std::min (60.0, 2.0 * soundSeconds) : 0.0),
+                           std::memory_order_relaxed);
 
     // Notes the editor played and let go of, unless one waited too long for a block, as while the sampler was off.
     const auto now = Clock::getMillisecondCounter();
@@ -1226,18 +1993,27 @@ Played Sampler::process (const ProcessContext& block)
 
     // Whether no voice plays any sound but the one given last as the block began: what was swapped out before it began can go
     // once it ends (clearBlocks). A voice begun in it on a sound given since plays on, and keeps the block from counting.
+    // Those past the ones it went through sound nothing, and read nothing.
     auto clear = true;
 
-    for (auto& voice : voices)
+    for (size_t n = 0; n < getNumInUse(); ++n)
     {
-        if (! voice.amp.isActive())
+        if (auto& voice = getInUse (n); ! voice.amp.isActive())
+        {
             voice.sound = nullptr;
-        else if (voice.sound != playing)
+
+            if (voice.source != nullptr || voice.region != nullptr)
+                endReading (voice);
+        }
+        else if (! playsGiven (voice))
+        {
             clear = false;
+        }
     }
 
+    const auto playingNotes = getVoicesInUse();
     activeVoices.store (
-        (int) std::count_if (voices.begin(), voices.begin() + maxVoices, [] (const Voice& each) { return each.amp.isActive(); }),
+        (int) std::count_if (playingNotes.begin(), playingNotes.end(), [] (const Voice& each) { return each.amp.isActive(); }),
         std::memory_order_relaxed);
 
     // Each voice that plays to its sound's end, from its start to its end at its step now (one that loops is held, or lets
@@ -1246,8 +2022,8 @@ Played Sampler::process (const ProcessContext& block)
     // its sound to play, at whatever step it gets there.
     auto longest = 0.0;
 
-    for (const auto& voice : voices)
-        if (voice.amp.isActive() && voice.sound != nullptr && ! voice.loops)
+    for (size_t n = 0; n < getNumInUse(); ++n)
+        if (const auto& voice = getInUse (n); voice.amp.isActive() && (voice.sound != nullptr || voice.region != nullptr) && ! voice.loops)
             longest =
                 std::max (longest, (double) voice.age + std::max (0.0, voice.regionEnd - voice.position) / std::max (voice.step, 1.0e-6));
 
@@ -1256,9 +2032,16 @@ Played Sampler::process (const ProcessContext& block)
     // For the editor: where each voice is, the newest voice, the LFO and the tempo.
     const Voice* newest = nullptr;
 
-    for (size_t i = 0; i < (size_t) maxVoices; ++i)
+    for (size_t i = 0; i < voicesInUse; ++i)
     {
         const auto& voice = voices[i];
+
+        // A region's voice shows no place in the sound (it plays none of it), but is the newest as any other.
+        if (voice.amp.isActive() && voice.region != nullptr && (newest == nullptr || voice.started > newest->started))
+            newest = &voice;
+
+        if (i >= (size_t) maxVoices)
+            continue;
 
         if (! voice.amp.isActive() || voice.sound == nullptr)
         {

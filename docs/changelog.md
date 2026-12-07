@@ -28,6 +28,11 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   device's parameter is: Automate, its lane, Touch, Latch and Write, the knob showing the value played; what the macro
   turns reads its curve as late as its own automation, so a curve on a macro lines up with the same curve drawn on what
   it turns, whatever latency lies before it.
+- **4.10 (part): the Sampler's Instrument mode** (2026-12-07): a fourth mode that plays an instrument of many
+  recordings: regions by key and velocity in layers, round robin, chance, groups that cut each other, release sounds,
+  the sustain pedal, loops, each region's own envelope and tuning, 64 voices, read through a polyphase sinc whose spurs
+  stay more than 80 dB down at every step. Nothing loads an instrument from the window yet; the other modes play as
+  they did.
 - **A4, the rest: the design tokens in files a designer edits, a gallery and a guide** (2026-12-07): every colour, size,
   spacing, corner, text size, line weight and time of the window is in `resources/design/*.tokens.json` (the Design
   Tokens Community Group's format, 2025.10), which the build makes into C++ and refuses with the file, the token and the

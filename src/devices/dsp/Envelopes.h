@@ -7,9 +7,10 @@
 
 namespace phazite::devices::dsp
 {
-// Attack, decay, sustain and release. Each stage takes exactly its time along a curve of its own, and lands on its target
-// when its time is up: an exponential that bends either way, or a straight line. A note that starts or ends mid-stage
-// moves on from the level it has reached, so retriggering a voice doesn't click.
+// Attack, decay, sustain and release, with a delay before the attack and a hold at the peak where they are set. Each stage
+// takes exactly its time along a curve of its own, and lands on its target when its time is up: an exponential that bends
+// either way, or a straight line. A note that starts or ends mid-stage moves on from the level it has reached, so
+// retriggering a voice doesn't click.
 class Adsr
 {
 public:
@@ -28,6 +29,15 @@ public:
         decay = decaySeconds;
         sustain = sustainLevel < 0.0f ? 0.0f : (sustainLevel > 1.0f ? 1.0f : sustainLevel);
         release = releaseSeconds;
+    }
+
+    // In seconds (0 for none, as until set): how long a note waits at the level it starts from before its attack, and how
+    // long it stays at the peak before its decay, as a recording's envelope says (an instrument's region in the sampler).
+    // A change applies from the next note on.
+    void setDelayAndHold (float delaySeconds, float holdSeconds) noexcept
+    {
+        delay = delaySeconds;
+        hold = holdSeconds;
     }
 
     // How each stage bends, from -1 to 1: 0 is a straight line; below 0 it moves fast at first and slows into its target,
@@ -54,7 +64,7 @@ public:
         return (float) (std::expm1 (bend * (double) fraction) / std::expm1 (bend));
     }
 
-    void noteOn() noexcept { startStage (Stage::attack); }
+    void noteOn() noexcept { startStage (delay > 0.0f ? Stage::delay : Stage::attack); }
 
     void noteOff() noexcept
     {
@@ -83,6 +93,13 @@ public:
                 level += (sustain - level) * sustainFollow;
                 return level;
 
+            case Stage::delay:
+            case Stage::hold:
+                if (--samplesLeft <= 0)
+                    finishStage();
+
+                return level;
+
             case Stage::attack:
             case Stage::decay:
             case Stage::release:
@@ -101,7 +118,9 @@ private:
     enum class Stage
     {
         idle,
+        delay,
         attack,
+        hold,
         decay,
         sustain,
         release
@@ -124,7 +143,7 @@ private:
 
     double sampleRate = 44100.0;
     float sustainFollow = sustainFollowAt44k;
-    float attack = 0.005f, decay = 0.1f, sustain = 1.0f, release = 0.1f;
+    float attack = 0.005f, decay = 0.1f, sustain = 1.0f, release = 0.1f, delay = 0.0f, hold = 0.0f;
     double attackBend = getBend (analogAttackCurve), decayBend = getBend (analogSettleCurve), releaseBend = getBend (analogSettleCurve);
     Stage stage = Stage::idle;
     float level = 0.0f, target = 0.0f, aim = 0.0f, coefficient = 0.0f, step = 0.0f;
@@ -146,10 +165,26 @@ private:
             case Stage::release:
                 startSegment (0.0f, release, releaseBend);
                 break;
+            case Stage::delay:
+                startWait (delay);
+                break;
+            case Stage::hold:
+                startWait (hold);
+                break;
             case Stage::sustain:
             case Stage::idle:
                 break;
         }
+    }
+
+    // At the level it has for so many seconds (a delay, or the hold at the peak).
+    void startWait (float seconds) noexcept
+    {
+        target = level;
+        samplesLeft = (int) std::lround ((double) seconds * sampleRate);
+
+        if (samplesLeft <= 0)
+            finishStage();
     }
 
     // Toward newTarget in seconds, from whatever level it starts at, along its shape: the distance to an aim beyond the
@@ -178,7 +213,13 @@ private:
 
         switch (stage)
         {
+            case Stage::delay:
+                startStage (Stage::attack);
+                break;
             case Stage::attack:
+                startStage (hold > 0.0f ? Stage::hold : Stage::decay);
+                break;
+            case Stage::hold:
                 startStage (Stage::decay);
                 break;
             case Stage::decay:

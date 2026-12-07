@@ -12,6 +12,7 @@
 // thread's).
 #include "RandomEdits.h"
 #include "TestHelpers.h"
+#include "TestInstruments.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/core/LevelTrail.h"
@@ -1364,7 +1365,8 @@ TEST_CASE ("The sampler's sounds swapped as it plays raced: none is let go of wh
         sounds.push_back (std::move (sound));
     }
 
-    devices::Sampler sampler;
+    const auto made = std::make_unique<devices::Sampler>(); // on the heap: its 128 voices are large
+    auto& sampler = *made;
     sampler.prepare (48000.0, 1);
     const auto values = getDefaultValues (devices::Sampler::info);
 
@@ -1384,6 +1386,98 @@ TEST_CASE ("The sampler's sounds swapped as it plays raced: none is let go of wh
 
     CHECK (raced.notNumbers == 0);
     CHECK (raced.letGo > 100); // most of them, while it played
+}
+
+TEST_CASE ("The sampler's first instrument given as it plays raced: the block that takes it takes the memory of the filters past "
+           "the 16th voice with it, written whole")
+{
+    // A sampler in Instrument mode with no instrument, its notes through a comb, plays blocks of 16 samples, each with new
+    // notes, while another thread gives it its first instrument after a few blocks to a few dozen; the instrument's filters'
+    // memory past the 16th voice is made with it on that thread and handed over by a pointer of its own (Sampler.h), not
+    // retired as a sound is. What it finds, in many rounds, each on a new sampler: no block plays the instrument on fewer than
+    // the 128 voices and places (the memory taken with it, in the same block), they never go back to the 32 of the other
+    // modes, and nothing played isn't a number. Under ThreadSanitizer, a read of the memory before what made it is seen.
+    namespace devices = phazite::devices;
+    using devices::Sampler;
+    auto values = getDefaultValues (Sampler::info);
+    values[Sampler::mode] = (float) Sampler::Mode::instrument;
+    values[Sampler::filterType] = (float) devices::dsp::FilterMode::combPlus;
+    values[Sampler::resonance] = 0.9f;
+    const auto instrument = phazite::test::makeTestInstrument();
+    int notNumbers = 0, takenAlone = 0, wentBack = 0, rounds = 0;
+
+    for (int round = 0; round < 40; ++round)
+    {
+        const auto made = std::make_unique<Sampler>(); // on the heap: its 128 voices are large
+        auto& sampler = *made;
+        sampler.prepare (48000.0, 16);
+        std::atomic<std::uint64_t> blocksPlayed { 0 };
+
+        std::thread giver (
+            [&]
+            {
+                while (blocksPlayed.load() < 2 + (std::uint64_t) (round * 7) % 40)
+                    std::this_thread::yield();
+
+                sampler.setInstrument (instrument);
+            });
+
+        juce::AudioBuffer<float> buffer (2, 16);
+        auto heardFrom = std::numeric_limits<std::uint64_t>::max();
+        auto all = false;
+
+        // Until 32 blocks after the first heard (the instrument taken), or many more than the giver waits if it never is.
+        for (std::uint64_t played = 0;
+             played < 20000 && (heardFrom == std::numeric_limits<std::uint64_t>::max() || played < heardFrom + 32); ++played)
+        {
+            // Eight new notes a block on the instrument's keys, so that every voice is soon taken.
+            std::array<devices::NoteEvent, 8> notes;
+
+            for (size_t i = 0; i < notes.size(); ++i)
+                notes[i] = { devices::NoteEvent::Type::noteOn, (int) i * 2, 30 + (int) ((played * 8 + i) * 13 % 64), 0.8f };
+
+            buffer.clear();
+            float* channels[] = { buffer.getWritePointer (0), buffer.getWritePointer (1) };
+            devices::ProcessContext block;
+            block.channels = channels;
+            block.numChannels = 2;
+            block.numSamples = 16;
+            block.parameters = values;
+            block.isPlaying = true;
+            block.events = notes;
+            sampler.process (block);
+
+            auto heard = false;
+
+            for (int channel = 0; channel < 2; ++channel)
+            {
+                for (int i = 0; i < 16; ++i)
+                {
+                    const auto sample = buffer.getSample (channel, i);
+                    notNumbers += std::isfinite (sample) ? 0 : 1;
+                    heard = heard || std::abs (sample) > 0.0f;
+                }
+            }
+
+            const auto slots = sampler.getSlotsInUse();
+            takenAlone += heard && slots != 128 ? 1 : 0;
+            wentBack += all && slots != 128 ? 1 : 0;
+            all = all || slots == 128;
+
+            if (heard && heardFrom == std::numeric_limits<std::uint64_t>::max())
+                heardFrom = played;
+
+            ++blocksPlayed;
+        }
+
+        giver.join();
+        rounds += all ? 1 : 0;
+    }
+
+    CHECK (notNumbers == 0);
+    CHECK (takenAlone == 0);
+    CHECK (wentBack == 0);
+    CHECK (rounds == 40);
 }
 
 TEST_CASE ("The drum sampler's sounds swapped as it plays raced: none is let go of while a hit still reads it")

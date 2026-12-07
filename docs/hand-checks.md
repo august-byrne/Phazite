@@ -506,6 +506,8 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | RT4 | The same with a container's macro; then in Touch, turn the macro while it plays and let go | Its lane is named after the container; the hand takes over and is written, and the curve takes over again on release | |
 | RT5 | Freeze the track, then add a point to a macro's lane | The track unfreezes | |
 | RT6 | Put a linear-phase EQ before a filter that a macro turns; draw a sharp step on the macro's lane at a bar line where a drum hits | The filter's step lands on the hit as heard, not before it | |
+| S1-1 | Switch a Sampler to Instrument mode and play | It is silent (nothing loads an instrument yet); the other modes play as before | |
+| S1-2 | Once an SFZ piano loads: hold a chord under the pedal, let go of the keys, then the pedal | Notes ring until the pedal comes up, then the damper sounds play; no clicks | |
 
 ## Performance on other machines
 

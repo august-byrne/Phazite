@@ -22,7 +22,9 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <cstddef>
 #include <iterator>
+#include <span>
 #include <string_view>
 
 namespace phazite::devices::dsp
@@ -176,6 +178,12 @@ class MultimodeFilter
 public:
     // Room for a comb's longest delay, in samples. Allocates: call it before playback.
     void prepare (int longestCombDelay);
+
+    // The same room held elsewhere, as the comb takes it (CombFilter::useStorage()): getCombStorageSize() samples, all 0,
+    // which outlive its use. Real-time safe. And the bytes it holds of its own, for what tells a device's memory.
+    static int getCombStorageSize (int longestCombDelay) noexcept { return CombFilter::getStorageSize (longestCombDelay); }
+    void useCombStorage (std::span<float> storage, int longestCombDelay) noexcept { comb.useStorage (storage, longestCombDelay); }
+    std::size_t getOwnBytes() const noexcept { return comb.getOwnBytes(); }
 
     // Silence: what it holds goes. Real-time safe.
     void reset() noexcept;

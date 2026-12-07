@@ -17,6 +17,7 @@
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
 #include "TestHelpers.h"
+#include "TestInstruments.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
@@ -2251,6 +2252,55 @@ TEST_SUITE ("realtime-audit")
                 "times and a filter that follow the key and the velocity, a slice played from its editor",
                 m);
         CHECK (m.peakLevel > 0.01f);
+        checkSteadyPlaybackDoesNotAllocate (m);
+    }
+
+    TEST_CASE ("Real-time audit: Phazite's sampler playing an instrument: 64 voices at once and more, the sustain pedal holding "
+               "them and its release sounds waiting for it, layers, round robin, through a comb, its first instrument given while "
+               "it plays and swapped twice more")
+    {
+        // The test instrument (TestInstruments.h): looped layers on the lower keys, stereo recordings in turn on the upper ones,
+        // a release sound on every key. 64 notes at once, then a run of short notes under the pedal, which goes down and up,
+        // each taking a voice from another, every voice through a comb filter. The sampler's first instrument is given as it
+        // plays, so that the audio thread takes the memory of the filters past the 16th voice with it (Sampler.h), and the
+        // instrument is swapped for another twice while they ring.
+        using phazite::devices::Sampler;
+        using phazite::test::at, phazite::test::lasting;
+        TestSong song;
+        auto& played = getSong (song);
+        const auto track = song.firstTrack;
+        const auto sampler = song.setInstrument (track, Sampler::typeID);
+        song.setParameter (sampler, "mode", (float) Sampler::Mode::instrument);
+        song.setParameter (sampler, "filterType", (float) phazite::devices::dsp::FilterMode::combPlus);
+        song.setParameter (sampler, "resonance", 0.9f);
+        const auto clip = phazite::test::addMidiClip (played, track, { at (0.0), at (4.0) }, "Keys");
+        REQUIRE (clip.isValid());
+
+        // The notes from a quarter of a beat, after the first instrument is given (at block 10, a tenth of a beat at 120 BPM).
+        for (int i = 0; i < 64; ++i)
+            phazite::test::addMidiNote (played, clip, 30 + i, at (0.25), lasting (0.75), 40 + (i * 29) % 88);
+
+        for (int i = 0; i < 40; ++i)
+            phazite::test::addMidiNote (played, clip, 36 + (i * 7) % 60, at (0.75 + i * 0.0625), lasting (0.05), 40 + (i * 37) % 88);
+
+        for (const auto& [beat, value] : { std::pair (0.25, 127), std::pair (1.25, 0), std::pair (1.5, 127), std::pair (2.25, 0) })
+            phazite::addControl (played, clip, at (beat), phazite::ControlKind::controller, 64, value);
+
+        const auto playedSampler = [&song, sampler]() -> auto&
+        { return dynamic_cast<Sampler&> (getPlayed (song, sampler).getProcessor()); };
+        const auto m = playProjectAndMeasure (
+            song.context,
+            Playing { .edits = { { 10, "the sampler's first instrument given, the memory of its filters past the 16th voice with it",
+                                   [&] { playedSampler().setInstrument (phazite::test::makeTestInstrument()); } },
+                                 { 60, "the instrument swapped for another",
+                                   [&] { playedSampler().setInstrument (phazite::test::makeTestInstrument()); } },
+                                 { 120, "and again", [&] { playedSampler().setInstrument (phazite::test::makeTestInstrument()); } } } });
+        report ("Phazite's sampler playing an instrument through a comb: 64 voices at once and more, the pedal, release sounds, "
+                "layers, round robin, its first instrument given while it plays and swapped twice more",
+                m);
+        CHECK (m.peakLevel > 0.01f);
+        CHECK (playedSampler().getSlotsInUse() == 128);
+        CHECK (playedSampler().getMissedReads() == 0);
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Phazite's sampler (roadmap step 4.6; docs/design.md, section 9): one sound played across the keys, as Ableton's Simpler,
-// Logic's Quick Sampler and FL Studio's Sampler and Slicex play one. Three modes:
+// Logic's Quick Sampler and FL Studio's Sampler and Slicex play one, or an instrument of many recordings. Four modes:
 // - Classic: each note plays the sound at its pitch against the root key, from its start marker to its end, for as long as
 //   it is held, through an amp envelope, whose times can follow the key (Key Time, as the FM synth's: shorter up the keys
 //   from the root, as a plucked string's are); a loop, crossfaded so that its seam doesn't click, holds it on.
@@ -10,6 +10,19 @@
 //   parts, or only where the user put slices; slices put by hand stay whatever slices it, and those it found that were
 //   taken away stay away. Each slice is on a note of its own from note 36 up, played at its own pitch, with the fades,
 //   triggered or gated, to its end or on through the sound, each cutting off the one before unless choke is off.
+// - Instrument: it plays the regions of an instrument handed to it (SamplerInstrument.h), each a recording on its own keys
+//   and velocities with its own pitch, level, pan, start and end, loop and envelope: every region whose keys, velocities,
+//   round-robin place, chance and the sustain pedal say so plays at a key's going down (several layers at once), and those
+//   triggered by release as it comes up, as SFZ players play them. Its Level, Velocity, Transpose, Fine, Bend Range, Glide,
+//   voices' mode, filter and LFO play on top of what the instrument says; Root, the markers, Reverse, the loop's knobs, the
+//   slices and the amp envelope belong to one sound, and do nothing here. Up to 64 voices, where the others play 16: the
+//   memory of the 48 more (and of their copies' places) is made as an instrument is first given, and kept until the sampler
+//   is prepared again without one, so that a sampler that never plays an instrument holds what the others' 16 need. Its
+//   recordings play within a few semitones of their own pitch, so a voice reads them from a table of sincs
+//   (dsp/PolyphaseReader.h) through the sources that hold them (devices/core/SampleSource.h), which may read them from a
+//   file as they play: a voice whose samples aren't at hand fades out and ends, and is counted (getMissedReads()).
+// In every mode the sustain pedal (MIDI controller 64) holds the notes whose keys come up until it does; a key struck again
+// under it lets go of the note it rang with. In Instrument mode release sounds wait for the pedal too.
 // A note can start at a random place in the sound (Start Random, as a synth's random phase: at full, anywhere in
 // it), so that no two notes of a steady sound are alike; the places come from a fixed seed, so it renders the same every
 // time. Then a resonant filter of any of the types of dsp/MultimodeFilter.h, which softer notes can close (Filter Velocity,
@@ -24,15 +37,18 @@
 #pragma once
 
 #include "SampleAnalysis.h"
+#include "SamplerInstrument.h"
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/LiveValue.h"
 #include "devices/core/Processor.h"
 #include "devices/core/Retiring.h"
+#include "devices/core/SampleSource.h"
 #include "devices/core/VoicePool.h"
 #include "devices/dsp/ControlGrid.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/MultimodeFilter.h"
 #include "devices/dsp/Oscillators.h"
+#include "devices/dsp/PolyphaseReader.h"
 #include "devices/dsp/Random.h"
 #include "devices/dsp/SincReader.h"
 
@@ -40,8 +56,10 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace phazite::devices
@@ -50,7 +68,9 @@ class Sampler final : public Processor
 {
 public:
     static constexpr const char* typeID = "phaziteSampler";
-    static constexpr int maxVoices = 16;
+    static constexpr int maxVoices = 16;                      // in Classic, One-Shot and Slice
+    static constexpr int maxInstrumentVoices = 64;            // in Instrument: a chord held under the pedal, each key a layer or two
+                                                              // and a release sound
     static constexpr int firstSliceNote = 36, maxSlices = 64; // slices on the notes from 36 up, as a drum sampler's pads
 
     // In the order of the description's parameters, as the editor shows them. Positions in the sound (the markers) are parts
@@ -119,8 +139,11 @@ public:
     {
         classic,
         oneShot,
-        slice
+        slice,
+        instrument
     };
+
+    using Instrument = SamplerInstrument;
 
     enum class SliceBy
     {
@@ -201,6 +224,31 @@ public:
     std::shared_ptr<const Sound> holdSound() const noexcept { return playingSound; }
     const ManualSlices* getManualSlices() const noexcept { return playingSlices.get(); }
 
+    // Message thread. The instrument it plays in Instrument mode (nullptr: none, and that mode is silent), handed to the
+    // audio thread as a sound is (setSound()): its voices on the one before fade out over a few milliseconds, and it is let
+    // go of once no block can be reading it. The first given to a prepared sampler makes the memory of the voices Instrument
+    // mode plays past the others' 16 (their filters' combs), at the rate it is prepared at, which the audio thread takes in
+    // the block that takes the instrument, before it. And the instrument it plays now.
+    void setInstrument (std::shared_ptr<const Instrument>);
+    const Instrument* getInstrument() const noexcept { return playingInstrument.get(); }
+
+    // Message thread, once prepared: the bytes its voices' filters hold for their combs, the most of what it holds: its 16
+    // voices' and 16 places' without an instrument, and with one (or since one, until it is prepared again without) every
+    // voice's and place's.
+    std::size_t getFilterMemory() const noexcept;
+
+    // How many of its voices and places its last block went through, on the thread that played it: 32 outside Instrument
+    // mode and in it without an instrument's memory, 128 in it with; more while voices past those still sound. For tests.
+    int getSlotsInUse() const noexcept { return (int) (voicesInUse + placesInUse); }
+
+    // How many voices and places its last block set the envelopes of as it began (those that sounded); on the thread that
+    // played it. For tests.
+    int getVoicesSet() const noexcept { return voicesSet; }
+
+    // Any thread: how many voices have ended because what they read wasn't at hand (a recording read from a file too late
+    // for a block), since the sampler was made: each faded out over a few milliseconds as it went.
+    std::uint64_t getMissedReads() const noexcept { return missedReads.load (std::memory_order_relaxed); }
+
     // Plays a note at the next block as if it came in, and lets it go: for the editor (a slice clicked, the sound played).
     // Message thread, lock-free. One that waited longer than longestAuditionWait for a block is dropped, as the drum
     // sampler's pads are.
@@ -275,14 +323,37 @@ private:
         float fade = 1.0f, fadeStep = 0.0f; // fading out: taken for another note, its sound swapped, or cut as playback stopped
         bool stepPending = true;            // it (re)started since the last control step: its values are due
         int age = 0;                        // the samples since its note began (up to a limit)
+
+        // In Instrument mode, the region it plays (sound nullptr), of the instrument it began on, through its source; what it
+        // plays, from regionFrom to regionTo (not played), and its loop, in the source's samples, never reversed; its loop
+        // goes round only while `loops` (all along, or while its key or the pedal holds it: loopsWhileHeld). Free, it holds
+        // none.
+        const Instrument* instrument = nullptr;
+        const Instrument::Region* region = nullptr;
+        SampleSource* source = nullptr;
+        double sourceRate = 48000.0;
+        bool stereo = false; // its source has two channels
+        std::int64_t regionFrom = 0, regionTo = 0, loopFrom = 0, loopTo = 0;
+        bool loopsWhileHeld = false;
+        bool wrapped = false; // it went round its loop: what precedes the loop's start is its end
+        float regionGain = 1.0f, panLeft = 1.0f, panRight = 1.0f;
+        dsp::PolyphaseReader::Choice reading {}; // its reader's table and stretch, for its step
+
+        // What it reads, each channel's run as its source gave it in this block (from runStart to runEnd, none at first in
+        // each block). Its last samples read, which it holds as it fades out where its source had none at hand.
+        std::array<const float*, 2> runs {};
+        std::array<std::int64_t, 2> runStart {}, runEnd {};
+        bool starved = false;
+        float lastLeft = 0.0f, lastRight = 0.0f;
     };
 
     double sampleRate = 44100.0;
-    static constexpr double stealFadeSeconds = 0.003; // a voice taken for another note fades out over this
-    static constexpr double stopFadeSeconds = 0.01;   // a note that had only just begun when playback stopped, over this
-    static constexpr double justBegunSeconds = 0.1;   // how young that is
-    static constexpr double portamentoSeconds = 0.1;  // a portamento note's glide while Glide is off
-    static constexpr int declickSamples = 32;         // a fade at a start or an end in the middle of the sound
+    static constexpr double stealFadeSeconds = 0.003;  // a voice taken for another note fades out over this
+    static constexpr double stopFadeSeconds = 0.01;    // a note that had only just begun when playback stopped, over this
+    static constexpr double justBegunSeconds = 0.1;    // how young that is
+    static constexpr double portamentoSeconds = 0.1;   // a portamento note's glide while Glide is off
+    static constexpr double missedFadeSeconds = 0.005; // a voice whose samples weren't at hand fades out over this
+    static constexpr int declickSamples = 32;          // a fade at a start or an end in the middle of the sound
 
     // A new note takes a free voice, or else the one ringing out longest (let go of by its key and the pedal), or else the
     // oldest, as the synths' do; a copy of a voice taken fades out where nothing does, or where the quietest did
@@ -298,13 +369,50 @@ private:
         }
 
         static float getLoudness (const Voice& voice) noexcept { return voice.fade * voice.amp.getLevel(); }
+
+        // A copy fading out a region is cut: it reads its source no more.
+        static void cut (Voice& voice) noexcept { endReading (voice); }
     };
 
-    // The first maxVoices play notes; the rest fade out what voices played when other notes took them (stealVoice()), each
-    // where it was copied, so that a chord, or a slice that chokes several, fades each of them out.
-    VoicePool<Voice, VoiceRules, (size_t) maxVoices> voices;
-    HeldKeys<maxHeld> heldKeys; // mono mode's
-    float lastNote = -1.0f;     // where a new note glides from
+    // A voice that played a region reads it no more: it says so to its source, and holds none (Voice).
+    static void endReading (Voice&) noexcept;
+
+    // The first maxInstrumentVoices play notes, the first maxVoices of them outside Instrument mode; the rest are places that
+    // fade out what voices played when other notes took them (stealVoice()), each where it was copied, so that a chord, or a
+    // slice that chokes several, fades each of them out: the first maxVoices places outside Instrument mode. Every voice is
+    // prepared, whatever the mode, as a mode can change while it plays; the filters of the voices and places past the first
+    // maxVoices hold no comb of their own, but the instrument's memory (extraRings) once it is there.
+    VoicePool<Voice, VoiceRules, (size_t) maxInstrumentVoices> voices;
+
+    // In each block: how many voices a note may take, and how many voices and places it goes through (those, and past them
+    // those still sounding from a block before: a switch from Instrument mode lets them ring out), so that the other modes
+    // go through the 16 and 16 they use. Whether any past the first maxVoices may sound. Audio thread.
+    size_t mayStart = (size_t) maxVoices, voicesInUse = (size_t) maxVoices, placesInUse = (size_t) maxVoices;
+    bool pastSixteen = false;
+    int voicesSet = 0; // getVoicesSet()
+    Voice& getInUse (size_t n) noexcept { return voices[n < voicesInUse ? n : (size_t) maxInstrumentVoices + (n - voicesInUse)]; }
+    size_t getNumInUse() const noexcept { return voicesInUse + placesInUse; }
+    std::span<Voice> getVoicesInUse() noexcept { return voices.playing().first (voicesInUse); } // those that play notes
+    static bool hasOwnComb (size_t slot) noexcept
+    {
+        return slot < (size_t) maxVoices || (slot >= (size_t) maxInstrumentVoices && slot < (size_t) (maxInstrumentVoices + maxVoices));
+    }
+
+    // The combs' rings of the voices and places past the first maxVoices each, in one piece: made on the message thread as
+    // an instrument is first given to a prepared sampler (setInstrument()), or as it is prepared with one, and freed only as
+    // it is prepared without one, never while it plays. Given to the audio thread (pendingRings) before the instrument, which
+    // it takes first: so a block that takes an instrument takes its rings with it (ringsAttached), or had them already. The
+    // longest comb delay and its ring's size, at the rate it is prepared at.
+    static constexpr size_t numExtraRings = 2 * 2 * (size_t) (maxInstrumentVoices - maxVoices);
+    std::vector<float> extraRings;
+    std::atomic<float*> pendingRings { nullptr };
+    bool ringsAttached = false, prepared = false;
+    int longestCombDelay = 0;
+    size_t ringSize = 0;
+    void makeRings();                   // message thread
+    void attachRings (float*) noexcept; // audio thread, or prepare()
+    HeldKeys<maxHeld> heldKeys;         // mono mode's
+    float lastNote = -1.0f;             // where a new note glides from
     float bend = 0.0f;
     bool pedalDown = false, songPlaying = false;
     int shownMode = -1;                            // the mode and the voices' mode as the last block played
@@ -313,7 +421,25 @@ private:
     dsp::ControlGrid grid { controlStep };     // the control steps, on the song's own grid while it plays
     std::array<float, controlStep> stepLfo {}; // the LFO's values over the step under way
     dsp::SincReader reader;
+    dsp::PolyphaseReader regionReader;
+    std::array<std::array<float, dsp::PolyphaseReader::mostTaps>, 2> tapsGathered {}; // a read's, where they aren't in one run
     dsp::Random startPlaces; // where notes start at random (startRandom), the same every time
+
+    // In Instrument mode, each key's: whether it is down, and what its last going down drew and was: its velocity (0 to 1 and as
+    // a MIDI velocity), when (in samples played), its round-robin place and its chance, which its release sounds play by too;
+    // whether its release sounds wait for the pedal to come up, and whether the pedal was down as it came up, which its
+    // release sounds play by; and how many times it went down (its round robin's count). The chances come from a fixed seed,
+    // so a render is the same every time.
+    static constexpr int numKeys = 128;
+    std::array<bool, numKeys> keyDown {}, releaseWaits {}, pedalAtKeyUp {};
+    std::array<float, numKeys> keyVelocity {}, keyChance {};
+    std::array<int, numKeys> keyVelocityNumber {};
+    std::array<std::int64_t, numKeys> keyDownAt {};
+    std::array<std::uint32_t, numKeys> keyPlace {}, sequenceCounts {};
+    dsp::Random chances;
+    std::int64_t samplesPlayed = 0;
+    std::atomic<std::uint64_t> missedReads { 0 };
+    static_assert (std::atomic<std::uint64_t>::is_always_lock_free);
     std::atomic<float> tailSeconds { 0.05f };
     // In seconds: how long its voices that play to their sounds' ends last, each from its start to its end at its step now,
     // the longest; its tail while it is longer than tailSeconds (process()).
@@ -330,15 +456,20 @@ private:
     // after it was swapped out, with no voice on any sound but the one taken as it began: the blocks that end so are counted
     // (clearBlocks), the message thread's count after it gave a sound taken before none of them can have begun (sequentially
     // consistent), and it is freed then (releaseUnused()).
+    // The instrument the same way, with an empty one as the stand-in for none (noInstrument).
     inline static const ManualSlices noSlices {};
+    static const std::shared_ptr<const Instrument> noInstrument;
     std::atomic<const Sound*> pendingSound { nullptr };
     std::atomic<const ManualSlices*> pendingSlices { nullptr };
+    std::atomic<const Instrument*> pendingInstrument { nullptr };
     const Sound* currentSound = nullptr;
     const ManualSlices* currentSlices = nullptr;
+    const Instrument* currentInstrument = nullptr;
     std::atomic<std::uint64_t> clearBlocks { 0 };
     static_assert (std::atomic<std::uint64_t>::is_always_lock_free);
     std::shared_ptr<const Sound> playingSound;
     std::shared_ptr<const ManualSlices> playingSlices;
+    std::shared_ptr<const Instrument> playingInstrument;
     Retiring<std::shared_ptr<const void>> retired; // each until the second clear block from when it went (Retiring.h)
 
     // The notes the editor played and let go of, each with when (Clock::getMillisecondCounter()).
@@ -359,15 +490,31 @@ private:
     void startSlice (int note, float velocity, std::span<const float> parameters);
     void placeVoice (Voice&, const Sound&, int from, int to, std::span<const float> parameters, bool loops) const noexcept;
     void moveStart (Voice&, std::span<const float> parameters) noexcept;
-    void setAmp (Voice&, std::span<const float> parameters) noexcept;
+    // Its amp and filter envelopes from the knobs (a region's amp envelope from the region): as its note starts, and each
+    // block while it sounds.
+    void setEnvelopes (Voice&, std::span<const float> parameters) noexcept;
     void startVoice (Voice&, float velocity, std::span<const float> parameters);
     void slideTo (int note, float seconds);
     void stopNote (int note, std::span<const float> parameters);
     void releaseVoice (Voice&);
     void letGoOf (int note);  // the voice its key or the pedal still holds, if any, lets go as its key coming up would
     void stealVoice (Voice&); // what it plays fades out from a copy of it, so that it can start another note
+    void clearVoice (Voice&); // one that sounds stolen, one that doesn't reading nothing it read: ready for a new note
     void readAt (const Voice&, double position, float& left, float& right) const noexcept;
     void render (float* left, float* right, int numSamples, std::span<const float> parameters, bool playing, std::int64_t songSample);
+
+    // Instrument mode's: a key going down and coming up, the regions it plays, a release sound, the pedal letting go of the
+    // release sounds that waited for it; and a voice of a region read and played.
+    void startRegions (int note, float velocity, std::span<const float> parameters, bool portamento);
+    void stopRegions (int note, std::span<const float> parameters);
+    void startReleaseSounds (int note, std::span<const float> parameters);
+    void startWaitingReleases (std::span<const float> parameters);
+    void startRegion (const Instrument&, const Instrument::Region&, int note, float velocityValue, float pitchFrom, float slidePerSample,
+                      float heldGain, std::span<const float> parameters);
+    void cutGroups (const Instrument&, std::span<const std::uint16_t> starting);
+    bool readRegion (Voice&, double position, float& left, float& right) noexcept;
+    bool gatherTaps (Voice&, std::int64_t first, int numTaps) noexcept;
+    void playRegion (Voice&, float* left, float* right, int length, int at, float outputGain, float levelDepth, bool filtered);
 };
 
 // Its enum of its parameters, which editors name them by (DeviceParameter.h).

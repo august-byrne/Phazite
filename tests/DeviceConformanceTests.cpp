@@ -34,8 +34,10 @@
 // rule prints what it measured for each device.
 #include "DspProbe.h"
 #include "TestHelpers.h"
+#include "TestInstruments.h"
 #include "devices/dsp/Crossover.h"
 #include "devices/dsp/Random.h"
+#include "devices/sampler/Sampler.h"
 #include "model/devices/internal/Devices.h"
 
 #include <algorithm>
@@ -44,6 +46,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <limits>
+#include <memory>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -236,13 +239,23 @@ const OnPurpose onPurpose[] = {
 // default: Motion, whose modes are three effects that were devices of their own; Time in each of its modes, which play the
 // sound's time in three ways; Age in each medium; the Delay with its
 // modulation off and on, whose phase follows the song's place; the Reverb as a room and as a hall, whose sways follow it; and
-// the EQ in Minimum and in Linear phase, which plays at a latency through kernels that change on a grid of their own; and
-// the Synth at 1x and at 2x, where it plays through half-band filters, and with its filter Driven.
+// the EQ in Minimum and in Linear phase, which plays at a latency through kernels that change on a grid of their own; the
+// Synth at 1x and at 2x, where it plays through half-band filters, and with its filter Driven; and the Sampler with its
+// sound and in its Instrument mode, given an instrument of a little of everything (TestInstruments.h) as it is made.
 struct Variant
 {
     std::string_view typeID, name, parameterID;
     float value;
+    void (*given) (devices::Processor&) = nullptr; // what the device is given as it is made, besides its values
 };
+
+void giveTestInstrument (devices::Processor& processor)
+{
+    static const auto instrument = phazite::test::makeTestInstrument();
+    auto* sampler = dynamic_cast<devices::Sampler*> (&processor);
+    REQUIRE (sampler != nullptr);
+    sampler->setInstrument (instrument);
+}
 
 constexpr Variant variants[] = {
     { "phaziteAge", "Age (Record)", "medium", 0.0f },
@@ -262,7 +275,22 @@ constexpr Variant variants[] = {
     { "phaziteSynth", "Synth", "quality", 0.0f },
     { "phaziteSynth", "Synth (2x)", "quality", 1.0f },
     { "phaziteSynth", "Synth (Driven)", "filterCharacter", 1.0f },
+    { "phaziteSampler", "Sampler", "mode", 0.0f },
+    { "phaziteSampler", "Sampler (Instrument)", "mode", 3.0f, &giveTestInstrument },
 };
+
+// A device as the model makes it, given what its variant gives it.
+std::unique_ptr<devices::Processor> makeProcessor (const devices::DeviceInfo& info)
+{
+    auto processor = phazite::createOwnDevice (info.typeID);
+    REQUIRE (processor != nullptr);
+
+    for (const auto& variant : variants)
+        if (variant.typeID == info.typeID && variant.name == info.name && variant.given != nullptr)
+            variant.given (*processor);
+
+    return processor;
+}
 
 const Exception* findException (const devices::DeviceInfo& info, Rule rule)
 {
@@ -466,7 +494,7 @@ void checkNumbers (const devices::DeviceInfo& info, double rate, int blockSize, 
     const auto where = at (rate, blockSize);
     const auto length = blockSize == 1 ? 256 : std::max (512, blockSize); // a block is a call: fewer of the shortest
     const auto numChannels = getNumChannels (info);
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.prepare (rate, blockSize);
 
     const auto expectSound = [&] (const Sound& sound, const char* of)
@@ -485,7 +513,7 @@ void checkNumbers (const devices::DeviceInfo& info, double rate, int blockSize, 
     if (isEffect (info))
     {
         // Its twin has heard the same, and hears silence in place of what isn't sound.
-        probe::Device twin (info);
+        probe::Device twin (info, makeProcessor (info));
         twin.prepare (rate, blockSize);
         twin.playNothing();
         twin.played (probe::makeSilence (length, numChannels), blockSize);
@@ -541,7 +569,7 @@ void checkExtremes (const devices::DeviceInfo& info, double rate, int rateIndex,
     // is louder than any sound, rightly.
     constexpr int blockSize = 64, most = 128;
     const auto material = makeMaterial (info, blockSize, 4, 1.0f);
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.prepare (rate, blockSize);
     const auto defaults = device.values;
 
@@ -592,7 +620,7 @@ void checkExtremes (const devices::DeviceInfo& info, double rate, int rateIndex,
 // Nothing, and the tail.
 void checkNothing (const devices::DeviceInfo& info, double rate, Findings& findings)
 {
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.prepare (rate, usualBlock);
     const auto peak = probe::getPeak (device.played (probe::makeSilence (8192, getNumChannels (info)), usualBlock));
 
@@ -614,7 +642,7 @@ void checkNothing (const devices::DeviceInfo& info, double rate, Findings& findi
 // block is the device's own (checked: no block slept).
 void checkNothingStopped (const devices::DeviceInfo& info, double rate, Findings& findings)
 {
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.isRendering = false;
     device.prepare (rate, usualBlock);
     constexpr int length = 8192;
@@ -643,7 +671,7 @@ void checkTail (const devices::DeviceInfo& info, double rate, Findings& findings
 {
     // Silence is what the end of an export takes for it (model/playback/OfflineRender.cpp): 70 dB under full scale.
     constexpr float level = 0.5f, silence = 0.000316f;
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.prepare (rate, usualBlock);
 
     // A quarter of a second of sound (an instrument's notes, let go at its end), then nothing.
@@ -696,7 +724,7 @@ void checkTail (const devices::DeviceInfo& info, double rate, Findings& findings
 // Latency.
 void checkLatency (const devices::DeviceInfo& info, double rate, const std::vector<float>& values, Findings& findings)
 {
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.values = values;
     device.prepare (rate, usualBlock);
     const auto latency = device.getLatencySamples();
@@ -720,7 +748,7 @@ void checkLatency (const devices::DeviceInfo& info, double rate, const std::vect
 // its defaults first.
 std::vector<std::vector<float>> getSettingsWithLatenciesOfTheirOwn (const devices::DeviceInfo& info, double rate)
 {
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.prepare (rate, usualBlock);
     std::vector<std::vector<float>> settings { device.values };
     const auto usual = device.getProcessor().getLatencySamplesFor (device.values);
@@ -749,7 +777,7 @@ std::vector<std::vector<float>> getSettingsWithLatenciesOfTheirOwn (const device
 // Mix.
 void checkMix (const devices::DeviceInfo& info, double rate, Findings& findings)
 {
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.set (devices::mixParameterID, 0.0f);
     device.prepare (rate, usualBlock);
     const auto latency = device.getLatencySamples();
@@ -783,7 +811,7 @@ void checkBlocks (const devices::DeviceInfo& info, double rate, bool automated, 
     constexpr int rampLength = 2 * 4096;
     const auto latency = [&info, rate]
     {
-        probe::Device device (info);
+        probe::Device device (info, makeProcessor (info));
         device.prepare (rate, usualBlock);
         return device.getLatencySamples();
     }();
@@ -792,7 +820,7 @@ void checkBlocks (const devices::DeviceInfo& info, double rate, bool automated, 
 
     const auto playIn = [&] (int blockSize, int numSamples)
     {
-        probe::Device device (info);
+        probe::Device device (info, makeProcessor (info));
         device.prepare (rate, blockSize);
 
         // Every continuous parameter (of a device with more than 64 parameters, every so-many-th) moves a tenth of its
@@ -845,7 +873,7 @@ void checkStartingOver (const devices::DeviceInfo& info, double rate, double oth
 {
     constexpr int length = 4096;
     const auto material = makeMaterial (info, length, 9, 0.5f);
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.prepare (rate, usualBlock);
     const auto first = play (device, material, usualBlock);
     device.reset();
@@ -858,7 +886,7 @@ void checkStartingOver (const devices::DeviceInfo& info, double rate, double oth
     // For another rate, while it sounds: as one made for that rate.
     play (device, material, usualBlock);
     device.prepare (otherRate, usualBlock);
-    probe::Device fresh (info);
+    probe::Device fresh (info, makeProcessor (info));
     fresh.prepare (otherRate, usualBlock);
     const auto other = play (device, material, usualBlock), otherFresh = play (fresh, material, usualBlock);
 
@@ -878,7 +906,7 @@ void checkOffset (const devices::DeviceInfo& info, double rate, const std::vecto
     const auto quarter = (int) (0.25 * rate);
     const std::vector<devices::NoteEvent> notes { probe::noteOn (0, 48), probe::noteOn (0, 60), probe::noteOn (0, 67),
                                                   probe::noteOn (0, 72) };
-    probe::Device device (info);
+    probe::Device device (info, makeProcessor (info));
     device.values = values;
     device.prepare (rate, usualBlock);
     const auto sound = device.played (probe::makeSilence (2 * quarter), usualBlock, notes);
@@ -1155,7 +1183,7 @@ TEST_CASE ("Age at no mix keeps the level of what comes in at every frequency, w
         {
             const auto atNoMix = [info, rate, bassMono] (const Sound& in)
             {
-                probe::Device device (*info);
+                probe::Device device (*info, makeProcessor (*info));
                 device.set (devices::mixParameterID, 0.0f);
                 device.set ("bassMono", bassMono);
                 device.prepare (rate, usualBlock);
@@ -1184,7 +1212,7 @@ TEST_CASE ("Finding 5: Age at no mix with Bass Mono on plays what came in throug
 
     for (const auto rate : { 44100.0, 48000.0, 96000.0 })
     {
-        probe::Device device (*info);
+        probe::Device device (*info, makeProcessor (*info));
         device.set (devices::mixParameterID, 0.0f);
         device.set ("bassMono", 100.0f);
         device.prepare (rate, usualBlock);
@@ -1352,7 +1380,7 @@ TEST_CASE ("The probe plays a device as the engine does, with its song's automat
     // The saturator, driven: alone, without its runner, it plays as on its runner at all of its mix.
     const auto* info = phazite::findOwnDevice ("phaziteSaturator");
     REQUIRE (info != nullptr);
-    probe::Device device (*info);
+    probe::Device device (*info, makeProcessor (*info));
     CHECK (device.has (devices::mixParameterID));
     CHECK (! device.has ("no such parameter"));
     device.set ("drive", 12.0f);
@@ -1374,7 +1402,7 @@ TEST_CASE ("The probe plays a device as the engine does, with its song's automat
 
     for (const auto blockSize : { 256, 32 })
     {
-        probe::Device automated (*info);
+        probe::Device automated (*info, makeProcessor (*info));
         automated.prepare (48000.0, 256);
         automated.automate (drive, 0.0f, 24.0f, 2048);
         const auto out = automated.played (noise, blockSize);

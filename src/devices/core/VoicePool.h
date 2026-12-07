@@ -7,7 +7,7 @@
 // - A new note takes the first free voice among those that play notes (find()); with none free, the one the instrument takes
 //   first (its Traits::takesBefore(), an order: the first of two it ranks alike).
 // - A taken voice (take()) is copied to the first place that fades nothing, or else to the quietest place (Traits::getLoudness()),
-//   whose copy is cut; the copy fades out in a straight line, a step a sample, the step given (or its own, where it already
+//   among the first so many places, and what was there is cut; the copy fades out in a straight line, a step a sample, the step given (or its own, where it already
 //   faded faster: a note cut as playback stopped), and the voice is left at its full level, fading nothing, for the new note.
 //   Every place is prepared as the voices are, so that a copy reuses what its place holds and allocates nothing.
 // - The notes are numbered as they start (stamp()), for the order the instrument takes them in.
@@ -16,7 +16,8 @@
 //
 // What it asks of the instrument: its Traits, with static bool isFree (const Voice&) (it plays nothing), static bool
 // takesBefore (const Voice& a, const Voice& b) (a new note takes a before b) and static float getLoudness (const Voice&) (how
-// loud its copy still is, as a place fades it); and a Voice with float fade and fadeStep (its fade's level from 1, and its
+// loud its copy still is, as a place fades it), and if it wants to hear of it, static void cut (Voice&) (what a place holds,
+// sounding or not, is cut, its place taken by another); and a Voice with float fade and fadeStep (its fade's level from 1, and its
 // step down a sample while it fades out, 0 while it doesn't) and std::uint64_t started (its note's number).
 #pragma once
 
@@ -47,16 +48,19 @@ public:
     std::span<Voice> playing() noexcept { return { voices.data(), numPlaying }; }
     std::span<const Voice> playing() const noexcept { return { voices.data(), numPlaying }; }
 
-    // A voice for a new note: a free one, or else the one to take (take() it before it starts the note).
-    Voice& find() noexcept
+    // A voice for a new note: a free one, or else the one to take (take() it before it starts the note); among the first
+    // `among` of those that play notes, for an instrument that plays fewer in some of its modes.
+    Voice& find (std::size_t among = numPlaying) noexcept
     {
-        for (auto& voice : playing())
+        const auto chosenFrom = playing().first (std::clamp<std::size_t> (among, 1, numPlaying));
+
+        for (auto& voice : chosenFrom)
             if (Traits::isFree (voice))
                 return voice;
 
         auto* chosen = &voices[0];
 
-        for (auto& voice : playing().subspan (1))
+        for (auto& voice : chosenFrom.subspan (1))
             if (Traits::takesBefore (voice, *chosen))
                 chosen = &voice;
 
@@ -64,16 +68,24 @@ public:
     }
 
     // A voice taken from the note it plays: a copy fades it out, a step a sample, while the voice, at its full level, is free
-    // to start another note. Returns the copy, for what the instrument changes in it.
-    Voice& take (Voice& voice, float fadeStep) noexcept
+    // to start another note; in one of the first `among` places, for an instrument that uses fewer in some of its modes.
+    // Returns the copy, for what the instrument changes in it.
+    Voice& take (Voice& voice, float fadeStep, std::size_t among = numPlaces) noexcept
     {
+        const auto placesEnd = numPlaying + std::clamp<std::size_t> (among, 1, numPlaces);
         auto* place = &voices[numPlaying];
 
-        for (auto i = numPlaying; i < voices.size() && ! Traits::isFree (*place); ++i)
+        for (auto i = numPlaying; i < placesEnd && ! Traits::isFree (*place); ++i)
             if (const auto& each = voices[i]; Traits::isFree (each) || Traits::getLoudness (each) < Traits::getLoudness (*place))
                 place = &voices[i];
 
         auto& copy = *place;
+
+        // What was there is cut, still fading or not: an instrument whose voices tell what they read that they end hears of
+        // it, as a copy that sounds no more may still hold what it read.
+        if constexpr (requires { Traits::cut (copy); })
+            Traits::cut (copy);
+
         copy = voice;
         copy.fadeStep = std::max (copy.fadeStep, fadeStep);
         voice.fade = 1.0f;
