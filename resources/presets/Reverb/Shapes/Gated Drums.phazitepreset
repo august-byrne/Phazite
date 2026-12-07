@@ -1,0 +1,22 @@
+{
+  "kind": "device",
+  "device": {
+    "name": "Reverb",
+    "instrument": false,
+    "type": "phaziteReverb",
+    "parameters": {
+      "mode": "Impulse",
+      "size": 0.5,
+      "decay": 0.35,
+      "predelay": 8.0,
+      "diffusion": 0.5,
+      "damping": 6000.0,
+      "lowCut": 200.0,
+      "highCut": 12000.0,
+      "highCutSlope": "12 dB",
+      "width": 1.0,
+      "mix": 0.3,
+      "source": "Gate"
+    }
+  }
+}

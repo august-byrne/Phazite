@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Phazite's reverb (roadmap step 1.6): a space around the sound, of one of three kinds, as its Mode says.
+// Phazite's reverb (roadmap step 1.6): a space around the sound, of one of four kinds, as its Mode says.
 //
 // A Room, small or medium as its Size says: after a pre-delay and a few allpass filters that smear the attack, eight delay
 // lines feed each other through a mixing matrix that keeps the sound's energy (a "feedback delay network"); each line
@@ -24,12 +24,21 @@
 // damping takes as much a second as every other line's below the damping frequency, where the room's matches at the Nyquist
 // frequency. Its sways run on with the song's samples over a sleep, so that what it plays after one is what a render plays.
 //
-// In all three, the Diffusion is how far the allpass filters smear the sound (at its middle, as the paper has them), the Damping
+// An Impulse, a convolution reverb (one of the devices the audit of 2026-11-17 left for later): what comes in, after the pre-delay, played through a response
+// (ImpulseResponse.h), by a convolution at no latency (dsp/StagedConvolution.h), whose responses are made off the audio
+// thread and glide in (ImpulseSpace.h). Its Source is a sound file (Sound: a recording of a room, or any sound; none, and it
+// is silent), or a shape it makes itself: Reverse, noise swelling over the Decay's time, or Gate, noise held for it and cut.
+// The Decay is how long its response is (a sound's fades out over the Decay's last quarter), and for a sound the Size how
+// fast it is read, from twice as fast at 0 to half as fast at 1 (a larger Size, a larger space); its Diffusion and Damping
+// do nothing.
+//
+// In the first three, the Diffusion is how far the allpass filters smear the sound (at its middle, as the paper has them), the Damping
 // is the frequency past which the treble fades sooner (a low-pass on each pass: the plate's, which its sound passes far less
 // often, two octaves lower, so that where the treble starts to fade it fades as fast in either mode), a low cut keeps
 // rumble out of the tail, a high cut takes its treble, by 12 dB an octave or by a gentle 6 (the plate's own "bandwidth", a
 // low-pass on what goes in, is that: a filter before a reverb or after it comes to the same), and the width spreads it from
-// mono to wide stereo. On an insert it starts at 25 % mix; on a return, all effect.
+// mono to wide stereo; in all four, the low cut, the high cut and the width. On an insert it starts at 25 % mix; on a return,
+// all effect.
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
@@ -37,10 +46,13 @@
 #include "devices/core/Processor.h"
 #include "devices/dsp/DelayLine.h"
 #include "devices/dsp/Filters.h"
+#include "devices/reverb/ImpulseResponse.h"
+#include "devices/reverb/ImpulseSpace.h"
 
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <span>
 
 namespace phazite::devices
@@ -64,7 +76,8 @@ public:
         highCut,
         highCutSlope,
         width,
-        mix, // applied by its runner (DeviceInfo.h, mixParameterID)
+        mix,    // applied by its runner (DeviceInfo.h, mixParameterID)
+        source, // the Impulse space's: impulse::Source
         numParameters
     };
 
@@ -73,13 +86,27 @@ public:
     {
         room,
         plate,
-        hall
+        hall,
+        impulse
     };
 
     static const DeviceInfo info;
 
-    // The mode the parameters' values in the device's order ask for.
+    // The mode the parameters' values in the device's order ask for, and the Impulse space's source.
     static Mode getMode (std::span<const float> parameters);
+    static impulse::Source getSource (std::span<const float> parameters);
+
+    // Message thread: the sound its Impulse space's Sound source plays (nullptr for none), and the sound it holds. The model
+    // loads it from the song (model/devices/internal/ReverbSound.h).
+    // getSoundNumber() changes each time a sound is set (any thread, without a lock), so that its editor asks for the sound
+    // only then.
+    void setSound (std::shared_ptr<const impulse::Sound> sound) { impulseSpace.setSound (std::move (sound)); }
+    std::shared_ptr<const impulse::Sound> getSound() const { return impulseSpace.getSound(); }
+    std::uint32_t getSoundNumber() const noexcept { return impulseSpace.getSoundNumber(); }
+
+    // Its Impulse space, for tests.
+    const ImpulseSpace& getImpulseSpace() const noexcept { return impulseSpace; }
+    ImpulseSpace& getImpulseSpace() noexcept { return impulseSpace; }
 
     // How long the tail takes to fade by 60 dB at a frequency, in seconds, for the parameters' values in the device's
     // order: the decay for the bass, less for the treble past the damping frequency. For its editor's graph.
@@ -107,8 +134,11 @@ public:
     void reset() override;
     Played process (const ProcessContext&) override;
     double getTailSeconds() const override;
+    void takeValuesBeforePrepare (std::span<const float> valuesSetByHand) override;
+    void releaseUnused() override { impulseSpace.releaseUnused(); }
 
 private:
+    static constexpr int impulseChunk = 256; // the Impulse space's samples taken at a time, through its own buffers
     static constexpr int numDiffusers = 4;
     static constexpr int numHallDiffusers = 6;
     static constexpr int numTankParts = 4; // in each half: the swaying allpass filter, a delay, an allpass filter, a delay
@@ -182,6 +212,12 @@ private:
     std::array<float, 3> plateSettingFor { -1.0f, -1.0f, -1.0f };
     PlateSetting plateSetting;
 
+    // The Impulse space: its convolution and responses, and what comes in through the pre-delay, a chunk at a time.
+    ImpulseSpace impulseSpace;
+    std::array<std::array<float, impulseChunk>, 2> impulseIn {};
+    bool impulseWanted = false; // as the values before prepare() say: the convolution made then
+    bool impulseStarted = false;
+
     // Smoothed toward the parameters, so that turning a knob glides.
     float shownSize = -1.0f, shownDiffusion = 0.5f;
     OnePoleGlide<float> shownPredelay;
@@ -208,12 +244,14 @@ private:
     void processRoom (const ProcessContext&, int numChannels);
     void processHall (const ProcessContext&, int numChannels);
     void processPlate (const ProcessContext&, int numChannels);
+    void processImpulse (const ProcessContext&, int numChannels);
     template <bool glides>
     void playPlate (const ProcessContext&, int numChannels, const PlateValues& from, const PlateValues& to,
                     const std::array<float, numPlateLengths>& lengthSteps);
     void resetRoom();
     void resetHall();
     void resetPlate();
+    void resetImpulse();
 };
 
 // Its enum of its parameters, which editors name them by (DeviceParameter.h).

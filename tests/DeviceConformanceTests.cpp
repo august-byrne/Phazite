@@ -37,12 +37,15 @@
 #include "TestInstruments.h"
 #include "devices/dsp/Crossover.h"
 #include "devices/dsp/Random.h"
+#include "devices/reverb/ImpulseResponse.h"
+#include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "model/devices/internal/Devices.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <initializer_list>
 #include <limits>
@@ -238,7 +241,8 @@ const OnPurpose onPurpose[] = {
 // Devices measured once in each of their modes, each under a name of its own, with its mode's choice as if it were the
 // default: Motion, whose modes are three effects that were devices of their own; Time in each of its modes, which play the
 // sound's time in three ways; Age in each medium; the Delay with its
-// modulation off and on, whose phase follows the song's place; the Reverb as a room and as a hall, whose sways follow it; and
+// modulation off and on, whose phase follows the song's place; the Reverb as a room and as a hall, whose sways follow it, and
+// in its Impulse space, given a sound made here as it is made, its convolution's partitions on lines of their own; and
 // the EQ in Minimum and in Linear phase, which plays at a latency through kernels that change on a grid of their own; the
 // Synth at 1x and at 2x, where it plays through half-band filters, and with its filter Driven; and the Sampler with its
 // sound and in its Instrument mode, given an instrument of a little of everything (TestInstruments.h) as it is made.
@@ -257,6 +261,32 @@ void giveTestInstrument (devices::Processor& processor)
     sampler->setInstrument (instrument);
 }
 
+// A sound for the Reverb's Impulse space, made here (no recording is in the repository): a second of noise fading by 60 dB,
+// its sides of seeds of their own.
+void giveImpulseSound (devices::Processor& processor)
+{
+    static const auto sound = []
+    {
+        auto made = std::make_shared<devices::impulse::Sound>();
+        made->sampleRate = 48000.0;
+        made->audio.setSize (2, 48000);
+
+        for (int channel = 0; channel < 2; ++channel)
+        {
+            devices::dsp::Random random (0x1e5u + (std::uint32_t) channel);
+
+            for (int i = 0; i < 48000; ++i)
+                made->audio.setSample (channel, i, 0.5f * random.nextBipolar() * (float) std::pow (10.0, -3.0 * i / 48000.0));
+        }
+
+        return std::shared_ptr<const devices::impulse::Sound> (std::move (made));
+    }();
+
+    auto* reverb = dynamic_cast<devices::Reverb*> (&processor);
+    REQUIRE (reverb != nullptr);
+    reverb->setSound (sound);
+}
+
 constexpr Variant variants[] = {
     { "phaziteAge", "Age (Record)", "medium", 0.0f },
     { "phaziteAge", "Age (Tape)", "medium", 1.0f },
@@ -270,6 +300,7 @@ constexpr Variant variants[] = {
     { "phaziteDelay", "Delay (Modulated)", "modDepth", 0.5f },
     { "phaziteReverb", "Reverb", "mode", 0.0f },
     { "phaziteReverb", "Reverb (Hall)", "mode", 2.0f },
+    { "phaziteReverb", "Reverb (Impulse)", "mode", 3.0f, &giveImpulseSound },
     { "phaziteEq", "EQ", "phase", 0.0f },
     { "phaziteEq", "EQ (Linear)", "phase", 1.0f },
     { "phaziteSynth", "Synth", "quality", 0.0f },

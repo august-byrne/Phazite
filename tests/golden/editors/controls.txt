@@ -615,13 +615,14 @@ column 2
     Size | size | knob
   part: Shape
     Mode | mode | list
-    Diffusion | diffusion | knob
+    Source | source | list
     Pre-Delay | predelay | knob
 column 3
   part: Tone
     Low Cut | lowCut | knob
     High Cut | highCut | knob
     Damping | damping | knob
+    Diffusion | diffusion | knob
     Width | width | knob
     Slope | highCutSlope | list
 == Motion (phaziteMotion)

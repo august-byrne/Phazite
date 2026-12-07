@@ -98,6 +98,7 @@ bars, or a one-shot; how long it lasts; its sample rate, bits and channels.
 | A track | A sound becomes a clip at the grid line before the pointer; a device goes on the track |
 | A mixer channel | A device goes on the channel |
 | One of the drum sampler's pads | The sound becomes the pad's sound |
+| The Reverb's picture | The sound becomes the space the Reverb plays (its Impulse space): a recording of a room, or any sound. Its Decay stays in seconds: a sound longer than the Decay fades out there, a shorter one plays whole (the picture's handle stops at the sound's end, and its hint says how long the sound is) |
 
 **Enter** or a double-click puts a sound on the selected track where playback starts (or on a new track), and a
 device or a preset onto the selected track. **Add to the Song**, in an item's right-click menu, does the same.

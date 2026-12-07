@@ -1219,15 +1219,16 @@ inline const juce::Identifier& getOscillatorWavetableFile (int osc)
 // or in a preset's file to the preset's, or, for a file Phazite couldn't copy into the project, as clipFile names one (its
 // full path, or "~/" and the rest); "sampleSlices" the slices put in by hand, which stay whatever slices it, their starts as
 // parts of the sound's length from 0 to 1, in order, a space between them ("0.125 0.25"); and "sampleSlicesRemoved" where
-// slices it found were taken away by hand, the same way. None for none.
+// slices it found were taken away by hand, the same way. None for none. Phazite's reverb (devices/reverb/Reverb.h) keeps the
+// sound file its Impulse space plays under "sampleFile" too, the same way (its only sound).
 inline const Property<juce::String> samplerSample { "sample", on (SOUNDS), Kind::song };
 inline const Property<juce::String> samplerSampleFile { "sampleFile", on (SOUNDS), Kind::song };
 inline const Property<juce::String> samplerSlices { "sampleSlices", on (SOUNDS), Form::numbers, within (0.0, 1.0), Kind::song };
 inline const Property<juce::String> samplerSlicesRemoved { "sampleSlicesRemoved", on (SOUNDS), Form::numbers, within (0.0, 1.0),
                                                            Kind::song };
 
-// What of a SOUNDS element names a sound file, rather than a factory sound or a table: a pad's file, an oscillator's or the
-// sampler's.
+// What of a SOUNDS element names a sound file, rather than a factory sound or a table: a pad's file, an oscillator's, or the
+// sampler's (and the reverb's).
 inline bool isSoundFileProperty (const juce::Identifier& property)
 {
     for (int pad = 0; pad < drumPads; ++pad)

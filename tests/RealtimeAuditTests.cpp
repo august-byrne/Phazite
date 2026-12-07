@@ -53,6 +53,8 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
@@ -2391,6 +2393,61 @@ TEST_SUITE ("realtime-audit")
         report ("Phazite's reverb as a plate on a return, large and fully diffused, with an 8-second decay", m);
         CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
+    }
+
+    TEST_CASE ("Real-time audit: Phazite's reverb on a return in its Impulse space, a Reverse swell of 4 s, its response made again "
+               "for a new Decay while it plays")
+    {
+        TestSong song;
+        const auto track = song.firstTrack;
+        addTone (song, track);
+
+        const auto reverbReturn = song.addReturn (track, phazite::devices::Reverb::typeID);
+        const auto effects = phazite::getEffects (getSong (song), reverbReturn);
+        REQUIRE (effects.size() == 1);
+        const auto reverb = effects.front();
+        song.setParameter (reverb, "mode", (float) phazite::devices::Reverb::impulse);
+        song.setParameter (reverb, "source", (float) phazite::devices::impulse::Source::reverse);
+        song.setParameter (reverb, "decay", 4.0f);
+
+        // Its first response made on its own thread and taken as a block begins; then a new Decay: a response made again,
+        // glided to and the old one let go of, the audio thread allocating and freeing nothing for either. However fast the
+        // machine, each is made within the blocks measured: the audio thread waits (outside what is measured) at a block
+        // until the space's thread has made it, and plays on long enough after for it to be taken and glided to.
+        const auto device = phazite::makeDeviceHandle (getSong (song), reverb);
+        using phazite::devices::impulse::Source;
+
+        const auto waitForResponse = [device] (float decay)
+        {
+            auto* played = device.getProcessor<phazite::devices::Reverb>();
+            REQUIRE (played != nullptr);
+            const phazite::devices::ImpulseSpace::Recipe recipe { .source = Source::reverse, .decay = decay, .size = 0.5f };
+            REQUIRE (phazite::test::runTimersUntil (
+                [&]
+                {
+                    played->releaseUnused();
+                    return played->getImpulseSpace().hasMade (recipe);
+                }));
+        };
+
+        const auto m = playProjectAndMeasure (
+            song.context,
+            Playing { .edits = { Edit { .atBlock = 8, .what = "the first response made", .make = [&] { waitForResponse (4.0f); } },
+                                 Edit { .atBlock = 40,
+                                        .what = "the Decay set to 2.5 s",
+                                        .make = [&song, reverb] { song.setParameter (reverb, "decay", 2.5f); } },
+                                 Edit { .atBlock = 41, .what = "its response made", .make = [&] { waitForResponse (2.5f); } } } });
+        report ("Phazite's reverb on a return in its Impulse space, a Reverse swell of 4 s, its response made again for a new Decay "
+                "while it plays",
+                m);
+        CHECK (m.peakLevel > 0.01f);
+        checkSteadyPlaybackDoesNotAllocate (m);
+
+        auto* played = device.getProcessor<phazite::devices::Reverb>();
+        REQUIRE (played != nullptr);
+        CHECK (played->getImpulseSpace().getResponsesMade() >= 2); // the first, and the one for the new Decay (and any for the
+                                                                   // values its glide to 2.5 s passed through, as the timer woke it)
+        CHECK (played->getImpulseSpace().plays ({ .source = Source::reverse, .decay = 2.5f, .size = 0.5f }));
     }
 
     TEST_CASE ("Real-time audit: Phazite's reverb on a return as a large hall, its mode moved by a lane through the room, the plate "

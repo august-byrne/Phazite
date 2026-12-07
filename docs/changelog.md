@@ -36,6 +36,14 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   scan by hand; no installer is run. The other 11 open their maker's page. Cancel stops a download, Update replaces in
   one action, Remove sends the folder to the recycle bin; a plug-in whose files are open, a folder that is a link to
   another place and a quit in the middle change nothing. Sound packs in the catalogue are left.
+- **The Reverb's fourth space, Impulse: a convolution reverb at no latency** (2026-12-07): a sound file dropped on the
+  Reverb (a room's recording, or anything) becomes its space, trimmed, cut at 10 s, made as loud as the Room, read at
+  a Size and ended at a Decay in seconds; or the Reverb makes a Reverse swell or a Gate itself (three Shapes presets:
+  Reverse Swell, Gated Drums, Short Gate). The convolution is Gardner's staged partitions with each stage's work
+  spread over the samples before it is due, so nothing sounds late and no block carries the whole cost; a new
+  response is made on the reverb's own thread and glided to in 20 ms without a click, a render makes the same
+  responses at the same samples at any block size, and a dropped file is decoded once, off the message thread. The
+  last of the devices the audit of 2026-11-17 left for later.
 - **S7.4 (part): sidechains inside containers** (2026-12-07): a device inside a container keeps its sidechain through
   grouping, ungrouping, moves, chain copies and presets; the loop rules and the delay compensation hold at any depth,
   and the container's slot in the mixer shows the stripe of the track its device listens to.

@@ -9,6 +9,7 @@
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/DeviceScope.h"
 #include "devices/core/Processor.h"
+#include "devices/reverb/ImpulseResponse.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/wavetable/Wavetable.h"
 #include "model/base/IDs.h"
@@ -95,6 +96,16 @@ public:
     void addSlice (float position) const;
     void removeSlice (int slice) const;
     void writeSliceNotes() const;
+
+    // The reverb's Impulse space's sound (model/devices/internal/ReverbSound.h): its file's name (none without one), the
+    // sound for drawing it (nullptr for none or another device), and putting a sound file on it, as an undo step that also
+    // sets its Mode to Impulse and its Source to Sound. setImpulseFile() returns false for a file that isn't a sound, which
+    // canTakeImpulseFile() tells by its name alone, reading nothing (for a drag over its editor). The file is read and copied
+    // into the project in the background, the change made once both are done.
+    juce::String getImpulseName() const;
+    std::shared_ptr<const devices::impulse::Sound> getImpulseSound() const;
+    bool canTakeImpulseFile (const juce::File&) const;
+    bool setImpulseFile (const juce::File&) const;
 
     // What goes into the device and comes out, for its editor's displays (devices/core/DeviceScope.h); nullptr once the
     // device is gone. Ask each time: never keep the pointer.

@@ -466,6 +466,27 @@ throughout, the same for both):
 
 16 notes measured 13.6 % of a core after against 13.1 % before, the medians of three runs each in turns: after spread from 13.37 to 13.79, before from 13.09 to 13.92, so the two ranges overlap and the half a point between the medians is no larger than either's spread. Idle, a hundredth of a percent of a core more. A voice is larger by what only an instrument's region uses, which lies at its end, after every field Classic's inner loop reads.
 
+### Benchmark: the Reverb's Impulse space, a 4 s stereo response at 48 kHz in blocks of 128 samples
+
+A Reverse swell of 4 s on both sides, its convolution laid out for the longest response (10 s: 128 taps played directly,
+then stages of partitions of 64 to 8,192 samples, `src/devices/dsp/StagedConvolution.h`), noise in, 20 s timed per
+block after 4 s of warm-up; and the time the reverb's own thread takes to make the response. The targets (2026-12-07):
+under 10 % of a core, and its worst block no more than three times its mean, both of which the benchmark checks in
+`windows-profile`.
+
+| 4 s stereo response, 48 kHz, blocks of 128 | % of a core | Worst block against the mean | Response made | From |
+|---|---|---|---|---|
+| `windows-debug`, another build running on the PC | 20.1 | 4.4 | 54.7 ms | 2026-12-07 |
+| `windows-profile`, transforms split from 4,096 points, measured beside other builds (2 ninja, 2 test programs, 4 compilers), three runs | 5.21 to 5.36 | 3.25 to 3.49 | 10.3 to 14.5 ms | 2026-12-07 |
+| `windows-profile`, transforms split from 2,048 points, measured beside other builds (7 or 8 Debug test programs, at most 1 ninja), five runs | 5.88 to 6.43 | 2.23, 2.94, 5.30, 6.18, 45.4 | 11.7 to 15.0 ms | 2026-12-07 |
+
+With the transforms split from 2,048 points, the block that only one in a thousand is slower than took 1.88 to 2.26
+times the mean in four runs and 3.10 in the one whose worst block was 45 times it: the worst blocks over three times
+the mean are what the other programs took from the thread, so the target for the worst block is still unchecked on a
+quiet machine. In its own units of work (the transforms', the products' and the copies', `tests/ConvolutionTests.cpp`),
+which no other program on the machine can disturb, its largest block of 128 carries 1.15 times the mean (1.41 when the
+transforms were split from 4,096 points, where the stage of 1,024-sample partitions did its 2,048-point transforms whole).
+
 ### Benchmark: a sound made ready for the sampler as it loads, a minute of it in stereo
 
 What the sampler does with a sound as it loads, on the message thread.

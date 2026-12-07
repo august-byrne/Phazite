@@ -18,12 +18,13 @@ namespace phazite::devices
 {
 namespace
 {
-    constexpr std::string_view modes[] = { "Room", "Plate", "Hall" };
-    constexpr std::string_view slopes[] = { "6 dB", "12 dB" }; // an octave
+    constexpr std::string_view modes[] = { "Room", "Plate", "Hall", "Impulse" };
+    constexpr std::string_view sources[] = { "Sound", "Reverse", "Gate" }; // impulse::Source's order
+    constexpr std::string_view slopes[] = { "6 dB", "12 dB" };             // an octave
 
     // The IDs are saved in projects.
     constexpr auto parameters = makeParameterTable<Reverb::numParameters> ({
-        { Reverb::mode, { .id = "mode", .name = "Mode", .maximum = 2.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = modes } },
+        { Reverb::mode, { .id = "mode", .name = "Mode", .maximum = 3.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = modes } },
         { Reverb::size, { .id = "size", .name = "Size", .defaultValue = 0.5f, .unit = Unit::percent } },
         { Reverb::decay,
           { .id = "decay",
@@ -75,6 +76,8 @@ namespace
             .choices = slopes } },
         { Reverb::width, { .id = "width", .name = "Width", .defaultValue = 1.0f, .unit = Unit::percent } },
         { Reverb::mix, { .id = mixParameterID, .name = "Mix", .defaultValue = 0.25f, .unit = Unit::percent } },
+        { Reverb::source,
+          { .id = "source", .name = "Source", .maximum = 2.0f, .defaultValue = 0.0f, .unit = Unit::choice, .choices = sources } },
     });
 
     // The room's lines' lengths at the largest size, in milliseconds: spread apart, and sharing no common period.
@@ -422,7 +425,17 @@ const DeviceInfo Reverb::info { .typeID = typeID,
 
 Reverb::Mode Reverb::getMode (std::span<const float> values)
 {
-    return choice<Mode> (values, mode, (int) hall + 1);
+    return choice<Mode> (values, mode, (int) impulse + 1);
+}
+
+impulse::Source Reverb::getSource (std::span<const float> values)
+{
+    return choice<impulse::Source> (values, source, (int) impulse::Source::gate + 1);
+}
+
+void Reverb::takeValuesBeforePrepare (std::span<const float> values)
+{
+    impulseWanted = values.size() >= (size_t) numParameters && getMode (values) == impulse;
 }
 
 Reverb::PlateSetting Reverb::getPlateSetting (std::span<const float> values)
@@ -460,6 +473,11 @@ double Reverb::getDecayAt (std::span<const float> values, double frequency, doub
 {
     const auto kind = getMode (values);
     const auto isPlate = kind == plate;
+
+    // The Impulse space doesn't damp: as long at every pitch as the response its Decay makes.
+    if (kind == impulse)
+        return std::min ((double) values[decay], impulse::longestSeconds);
+
     const auto c = getDampingCoefficient (values[damping] * (isPlate ? plateDampingShare : 1.0), sampleRate);
     const auto magnitude = getDampingMagnitude (c, frequency, sampleRate);
 
@@ -770,6 +788,7 @@ void Reverb::prepare (double newSampleRate, int)
         for (size_t part = 0; part < (size_t) numTankParts; ++part)
             tank[half][part].prepare (longest (tankSamples[half][part]));
 
+    impulseSpace.prepare (sampleRate, impulseWanted);
     reset();
 }
 
@@ -789,8 +808,15 @@ void Reverb::reset()
     resetRoom();
     resetHall();
     resetPlate();
+    resetImpulse();
     playing = -1;
     modeLevel = 1.0f;
+}
+
+void Reverb::resetImpulse()
+{
+    impulseSpace.reset();
+    impulseStarted = false;
 }
 
 void Reverb::resetRoom()
@@ -938,6 +964,8 @@ Played Reverb::process (const ProcessContext& block)
             resetPlate();
         else if (playing == hall)
             resetHall();
+        else if (playing == impulse)
+            resetImpulse();
         else
             resetRoom();
     }
@@ -955,8 +983,16 @@ Played Reverb::process (const ProcessContext& block)
         processPlate (block, numChannels);
     else if (playing == hall)
         processHall (block, numChannels);
+    else if (playing == impulse)
+        processImpulse (block, numChannels);
     else
         processRoom (block, numChannels);
+
+    // The Impulse space's tail is its response's, which a render makes as it plays; another space wants none made.
+    if (playing == impulse)
+        tailSeconds.store ((float) impulseSpace.getSeconds() + values[predelay] * 0.001f, std::memory_order_relaxed);
+    else
+        impulseSpace.leave();
 
     if (fades)
     {
@@ -1481,5 +1517,53 @@ void Reverb::processPlate (const ProcessContext& block, int numChannels)
         playPlate<true> (block, numChannels, from, to, steps);
     else
         playPlate<false> (block, numChannels, from, to, steps);
+}
+
+// The Impulse space: each side delayed by the pre-delay, as the mode's fade feeds it, through the convolution, and out the
+// way every mode goes, a chunk at a time.
+void Reverb::processImpulse (const ProcessContext& block, int numChannels)
+{
+    const auto& values = block.parameters;
+    const auto targetPredelay = (float) (values[predelay] * 0.001 * sampleRate);
+    const auto output = makeOutput (values);
+    const ImpulseSpace::Recipe recipe { .source = getSource (values), .decay = values[decay], .size = values[size] };
+
+    if (! impulseStarted)
+    {
+        shownPredelay.jump (targetPredelay);
+        impulseStarted = true;
+    }
+
+    for (int done = 0; done < block.numSamples; done += impulseChunk)
+    {
+        const auto length = std::min (impulseChunk, block.numSamples - done);
+
+        for (int i = 0; i < length; ++i)
+        {
+            shownPredelay.step (targetPredelay, smoothing);
+            const auto feed = feedFrom + (feedTo - feedFrom) * (float) (done + i + 1) / (float) block.numSamples;
+
+            for (size_t side = 0; side < (size_t) numChannels; ++side)
+            {
+                auto& line = predelays[side];
+                line.push (block.channels[side][done + i]);
+                impulseIn[side][(size_t) i] = line.read (shownPredelay.value) * feed;
+            }
+        }
+
+        float* const chunk[] = { impulseIn[0].data(), impulseIn[1].data() };
+        impulseSpace.process (chunk, chunk, numChannels, length, recipe, block.isRendering);
+
+        for (int i = 0; i < length; ++i)
+        {
+            auto left = impulseIn[0][(size_t) i];
+            auto right = numChannels > 1 ? impulseIn[1][(size_t) i] : left;
+            putOut (left, right, output, 1.0f);
+            block.channels[0][done + i] = left;
+
+            if (numChannels > 1)
+                block.channels[1][done + i] = right;
+        }
+    }
 }
 } // namespace phazite::devices

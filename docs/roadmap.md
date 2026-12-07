@@ -205,8 +205,8 @@ Not in 1.0, in no fixed order. More, with reasons, is in the [backlog](backlog.m
   an installer that runs; [design/catalogue.md](design/catalogue.md)); vocal
   pitch correction, at the standard stage 6 sets for a device; tools that write notes in the piano roll (Euclidean
   rhythms, a seeded melody in the clip's scale, stacked chords).
-- **Devices the audit of 2026-11-17 left for later:** a convolution reverb (the Tuner and Time, the effect of half
-  speed, stutter and tape stop, are built: 2026-12-07).
+- **Devices the audit of 2026-11-17 left for later:** none left: the Tuner, Time (half speed, stutter and tape stop)
+  and a convolution reverb, the Reverb's Impulse space, are built (2026-12-07).
 - **From the backlog (the owner, 2026-12-04):** the Delay's reverse, diffusion, width and a bucket-brigade character;
   a linear-phase Multiband, its crossovers as kernels through the EQ's partitioned convolution; warp commands that need
   tempo detection (Warp From Here, Set 1.1.1 Here, Warp as a loop of so many bars), with a sensitivity for the hits

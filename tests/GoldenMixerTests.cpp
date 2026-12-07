@@ -51,9 +51,9 @@ juce::String aboutGolden (const juce::String& about)
 }
 
 void checkChange (TestSong& song, const std::function<void()>& change, const char* name, const juce::String& about,
-                  const phazite::test::ChangeCheck& check)
+                  const phazite::test::ChangeCheck& check, const juce::String& liveDiffers = {})
 {
-    phazite::test::checkGoldenChange (song.context, change, { name, aboutGolden (about), 4.0, {} }, check);
+    phazite::test::checkGoldenChange (song.context, change, { name, aboutGolden (about), 4.0, {} }, check, liveDiffers);
 }
 
 juce::File writeTone (TestSong& song, const char* name, double frequency)
@@ -105,8 +105,9 @@ void addEffectSource (TestSong& song)
 }
 
 // One of Phazite's effects on the master, as it is made but for the settings given, which make it audible on the source.
+// One that can't sound live as its render does says why (RenderHarness.h: liveDiffers).
 void checkEffect (const char* typeID, const char* name, std::initializer_list<std::pair<const char*, float>> settings,
-                  const juce::String& about)
+                  const juce::String& about, const juce::String& liveDiffers = {})
 {
     TestSong song;
     addEffectSource (song);
@@ -125,7 +126,8 @@ void checkEffect (const char* typeID, const char* name, std::initializer_list<st
             const auto changes = differSomewhere (before, after, 1.0f);
             CHECK_MESSAGE (changes, "the effect should change the sound somewhere by more than 1 dB");
             return isBetween (after, 1, -60.0f, 6.0f, "the song plays through it") && changes;
-        });
+        },
+        liveDiffers);
 }
 
 // Reads the first seconds of a WAV file in stereo (a mono file on both sides).
@@ -417,6 +419,20 @@ TEST_SUITE ("golden")
     TEST_CASE ("Golden render: Phazite's reverb on a beat and stabs")
     {
         checkEffect (phazite::devices::Reverb::typeID, "effect-reverb", {}, "Phazite's reverb as it is made, on a beat and chord stabs.");
+    }
+
+    TEST_CASE ("Golden render: Phazite's reverb in its Impulse space, a Reverse swell, on a beat and stabs")
+    {
+        checkEffect (phazite::devices::Reverb::typeID, "effect-reverb-reverse",
+                     { { "mode", (float) phazite::devices::Reverb::impulse },
+                       { "source", (float) phazite::devices::impulse::Source::reverse },
+                       { "decay", 1.5f } },
+                     "Phazite's reverb in its Impulse space, a Reverse swell of 1.5 s (noise from a fixed seed), on a beat and chord "
+                     "stabs.",
+                     "live, the Impulse space's response is made on the reverb's own thread, which the message thread wakes, and glides in "
+                     "once it is ready, where a render makes it as it starts (ImpulseSpace.h); the harness plays live with no turn "
+                     "of the message loop, so its wet side stays silent there (RealtimeAuditTests.cpp and ReverbImpulseTests.cpp "
+                     "play it live with one)");
     }
 
     TEST_CASE ("Golden render: Phazite's saturator on a beat and stabs")

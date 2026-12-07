@@ -80,7 +80,7 @@ Menus list them in this order: the instruments, then the effects by what they do
 | [Saturator](devices/saturator.md) | Effect | Drive into one of six curves, Crush among them, with a colour, a tone tilt and a band, which makes it an exciter too |
 | [Age](devices/age.md) | Effect | What a medium does to a sound, a record or a tape, each of its parts switched on or off |
 | [Delay](devices/delay.md) | Effect | Echoes on a note value or a time for each side, with ping-pong, cuts and a Tape or Clean character in the loop, feedback to 110 %, modulation, ducking, a freeze, and a change of time that glides or fades |
-| [Reverb](devices/reverb.md) | Effect | A room, a plate or a hall, the hall for long tails that don't ring |
+| [Reverb](devices/reverb.md) | Effect | A room, a plate, a hall for long tails that don't ring, or an impulse: a sound file of a space, a reverse swell or a gate, by convolution at no latency |
 | [Motion](devices/motion.md) | Effect | Three modes swept by an LFO: Chorus, copies of the sound, one to eight voices; Flanger, a swept comb; Phaser, swept notches |
 | [Time](devices/time.md) | Effect | Three modes that play the sound's time otherwise while Engage is on: Half Speed, loops on the song's grid at a fraction of their speed; Stutter, a slice repeated, gated and pitched; Tape Stop, a tape slowing to a stop and catching up |
 | [Vocoder](devices/vocoder.md) | Effect | Makes a carrier speak with the voice on its track |
@@ -565,6 +565,10 @@ a crash, and their windows with the keys that work over them, are in [plugin-hos
 - **A preset's sounds kept beside it:** not built. A user's preset names sound files by their paths, so a preset whose
   files have moved loads without them.
 - **An equal-loudness Mix** for reverbs and delays: not built; no plan yet.
+- **Recorded spaces that come with Phazite** (responses of real rooms, halls and plates for the Reverb's Impulse space):
+  not built; the repository holds no audio, so they would come as a pack of their own, as Phazite Sounds do: the
+  owner's to decide.
+- **True-stereo convolution** (four responses, each side into each side): not built; no plan yet.
 
 ## In the code
 
@@ -613,7 +617,7 @@ gives the figures and the backlog rows.
 | [Saturator](devices/saturator.md) | Near it | One band, six fixed curves; its default 2x aliases 15 dB under a high tone driven into Fold |
 | [Age](devices/age.md) | Near it | No wear control, no record rumble or hum; the tape a sound, not a model |
 | [Delay](devices/delay.md) | Near it | No reverse or diffusion; Tape's loop not anti-aliased |
-| [Reverb](devices/reverb.md) | Near it | No early reflections, three spaces |
+| [Reverb](devices/reverb.md) | Near it | No early reflections in its algorithms; its convolution has no true stereo and no recorded space of its own |
 | [Motion](devices/motion.md) | Near it | No through-zero flanging or bucket-brigade character |
 | [Time](devices/time.md) | Near it | No reverse, no tempo-free scratching; Stutter's repeats take one length a stretch |
 | [Vocoder](devices/vocoder.md) | Short of it | Its own carrier takes no notes, so it plays no chords |

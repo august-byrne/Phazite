@@ -37374,12 +37374,13 @@
         "name": "Mode",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 2.0,
+        "maximum": 3.0,
         "default": "Room",
         "choices": [
           "Room",
           "Plate",
-          "Hall"
+          "Hall",
+          "Impulse"
         ]
       },
       {
@@ -37470,6 +37471,19 @@
         "minimum": 0.0,
         "maximum": 1.0,
         "default": 0.25
+      },
+      {
+        "id": "source",
+        "name": "Source",
+        "unit": "choice",
+        "minimum": 0.0,
+        "maximum": 2.0,
+        "default": "Sound",
+        "choices": [
+          "Sound",
+          "Reverse",
+          "Gate"
+        ]
       }
     ]
   },

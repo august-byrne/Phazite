@@ -317,6 +317,13 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   Mix is raised within the loop or the stop that was playing as it rested: that loop then holds silence where the
   export, which never rests, plays its sound. To fix: the runner tells a device how many samples it rested (a row of
   the [backlog](backlog.md)), and Time passes exactly those as silence.
+- **271. A sound file rewritten in the moment it is dropped on the Reverb plays as it was before** (2026-12-07, found
+  in the Impulse space's review; read, not reproduced). A drop decodes the file in the background, then copies it
+  into the project and keeps the decoded sound under the copy's name, size and time
+  (`src/model/devices/ReverbSound.cpp`, `setImpulseFile()`): a file another program rewrites between the decode and
+  the copy leaves the earlier sound playing under the later copy until the project is opened again. To fix: take the
+  source's size and time as the decode begins and keep the decoded sound only if they are the same when the copy is
+  made; otherwise let the engine read the copy.
 
 ## Notes and clips
 

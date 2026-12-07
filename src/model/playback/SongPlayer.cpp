@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongPlayer.h"
 #include "devices/drums/DrumSampler.h"
+#include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "engine/automation/Curve.h"
@@ -21,6 +22,7 @@
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/devices/internal/ReverbSound.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/devices/internal/Wavetables.h"
 #include "model/engine/AudioFiles.h"
@@ -2234,7 +2236,7 @@ void SongPlayer::addFaderAutomation (engine::Plan::Strip& strip, const TrackValu
 
 void SongPlayer::loadSounds (engine::DeviceNode& node, const DeviceValue& deviceState)
 {
-    // What a drum sampler's pads, a synth's oscillators and a sampler play: the song's SOUNDS name it as the
+    // What a drum sampler's pads, a synth's oscillators, a sampler and a reverb's Impulse space play: the song's SOUNDS name it as the
     // plug-in's state does.
     soundLoads.fetch_add (1, std::memory_order_relaxed);
     const auto sounds =
@@ -2255,6 +2257,10 @@ void SongPlayer::loadSounds (engine::DeviceNode& node, const DeviceValue& device
         loadSamplerSound (static_cast<devices::Sampler&> (processor), song, sounds);
         loadSamplerSlices (static_cast<devices::Sampler&> (processor), sounds);
     }
+
+    // The reverb's sound file, for its Impulse space.
+    if (type == devices::Reverb::typeID)
+        loadReverbSound (static_cast<devices::Reverb&> (processor), song, sounds);
 }
 
 void SongPlayer::setChannelFrom (const SongTracks& tracks, const TrackValue& channel)
@@ -2682,6 +2688,10 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
 
         loadSamplerSlices (static_cast<devices::Sampler&> (processor), sounds);
     }
+
+    // The reverb's sound file, for its Impulse space.
+    if (type == devices::Reverb::typeID)
+        loadReverbSound (static_cast<devices::Reverb&> (processor), song, makeSounds (0, (int) properties.size()));
 }
 
 //==============================================================================

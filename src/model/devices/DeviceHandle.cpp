@@ -4,6 +4,7 @@
 #include "internal/Devices.h"
 #include "internal/DrumKit.h"
 #include "internal/ParameterHandle.h"
+#include "internal/ReverbSound.h"
 #include "internal/SamplerSound.h"
 #include "internal/Swap.h"
 #include "internal/Wavetables.h"
@@ -317,6 +318,48 @@ void DeviceHandle::writeSliceNotes() const
 {
     if (auto* song = songOf (impl))
         phazite::writeSliceNotes (*song, impl->id, nullptr);
+}
+
+juce::String DeviceHandle::getImpulseName() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getImpulseName (*song, impl->id) : juce::String();
+}
+
+std::shared_ptr<const devices::impulse::Sound> DeviceHandle::getImpulseSound() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getImpulseSound (*song, impl->id) : nullptr;
+}
+
+bool DeviceHandle::canTakeImpulseFile (const juce::File& file) const
+{
+    auto* song = songOf (impl);
+    return song != nullptr && isReverb (*song, impl->id) && getFileKind (file) == FileKind::audio;
+}
+
+bool DeviceHandle::setImpulseFile (const juce::File& file) const
+{
+    auto* song = songOf (impl);
+
+    if (song == nullptr || ! file.existsAsFile() || ! canTakeImpulseFile (file))
+        return false;
+
+    // Read and copied into the project in the background, the reverb given it once both are done, as the sampler's sound
+    // is; what was read is kept as the copy's, which the engine then plays without reading it again.
+    auto sound = std::make_shared<std::shared_ptr<const devices::impulse::Sound>>();
+    return bringFilesIntoProject (*song, { .files = { file },
+                                           .title = "Copying " + file.getFileName(),
+                                           .problem = file.getFileName()
+                                                      + " wasn't put on the reverb: it went before the sound was copied into "
+                                                        "the project, or the sound can't be read.",
+                                           .prepare = [file, sound] { *sound = decodeImpulseSound (file); },
+                                           .apply =
+                                               [weak = impl->song, id = impl->id, file, sound]
+                                           {
+                                               auto* s = weak.get();
+                                               return s != nullptr && phazite::setImpulseFile (*s, id, file, *sound);
+                                           } });
 }
 
 devices::DeviceScope* DeviceHandle::getScope() const

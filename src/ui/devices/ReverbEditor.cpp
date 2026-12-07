@@ -3,12 +3,19 @@
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
 #include "GraphDot.h"
+#include "devices/reverb/ImpulseResponse.h"
 #include "devices/reverb/Reverb.h"
+#include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
+#include <limits>
+#include <memory>
+#include <optional>
 #include <vector>
 
 namespace phazite::ui
@@ -25,12 +32,22 @@ namespace
                               "anywhere in the tail, for the decay; the gap at its start for the pre-delay; its top corner for the "
                               "damping; its floor for the low cut and its ceiling for the high cut.");
 
-    // What the hint bar says of the handle a press takes, by its parameter (-1 for none).
-    juce::String describe (int handle)
+    const juce::String aboutImpulse ("The response the sound plays through: time across, its level up. Drag its end, or anywhere in it, "
+                                     "for the decay; the gap at its start for the pre-delay. Drop a sound file here to play through it.");
+
+    // The blocks of samples a sound's drawing takes its peaks over.
+    constexpr int pictureBlock = 64;
+
+    // What the hint bar says of the handle a press takes, by its parameter (-1 for none), in the Impulse space or not.
+    juce::String describe (int handle, bool impulse)
     {
         switch (handle)
         {
             case Reverb::decay:
+                if (impulse)
+                    return "Drag sideways for the decay: where the response ends. A sound fades out over its last quarter. A drag "
+                           "anywhere in the response moves its end.";
+
                 return "Drag sideways for the decay: how long the tail takes to fade away. A drag anywhere in the tail moves its "
                        "end.";
             case Reverb::predelay:
@@ -42,13 +59,64 @@ namespace
             case Reverb::highCut:
                 return "Drag up or down for the high cut: the tail keeps nothing above it.";
             default:
-                return about;
+                return impulse ? aboutImpulse : about;
         }
+    }
+
+    // A sound's drawing: the loudest of its sides in each block of pictureBlock samples, from its first sample within the
+    // trim's 60 dB of its loudest (as the reverb takes it in: devices/reverb/ImpulseResponse.h), worked out once for each sound.
+    struct SoundPicture
+    {
+        const devices::impulse::Sound* of = nullptr;
+        double sampleRate = 44100.0;
+        std::vector<float> peaks;
+        double seconds = 0.0; // from its first sample on
+    };
+
+    SoundPicture makePicture (const devices::impulse::Sound& sound)
+    {
+        SoundPicture picture { .of = &sound, .sampleRate = sound.sampleRate, .peaks = {}, .seconds = 0.0 };
+        const auto& audio = sound.audio;
+        const auto frames = audio.getNumSamples();
+        auto loudest = 0.0f;
+
+        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+            loudest = std::max (loudest, audio.getMagnitude (channel, 0, frames));
+
+        if (loudest <= 0.0f)
+            return picture;
+
+        const auto floor = loudest * (float) juce::Decibels::decibelsToGain (devices::impulse::trimDecibels);
+        auto first = frames;
+
+        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+            for (int i = 0; i < std::min (first, frames); ++i)
+                if (std::abs (audio.getSample (channel, i)) >= floor)
+                {
+                    first = i;
+                    break;
+                }
+
+        picture.seconds = sound.sampleRate > 0.0 ? (frames - first) / sound.sampleRate : 0.0;
+
+        for (int start = first; start < frames; start += pictureBlock)
+        {
+            auto peak = 0.0f;
+
+            for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+                peak = std::max (peak, audio.getMagnitude (channel, start, std::min (pictureBlock, frames - start)));
+
+            picture.peaks.push_back (peak);
+        }
+
+        return picture;
     }
 } // namespace
 
 class ReverbEditor::Graph : public juce::Component,
                             public juce::TooltipClient,
+                            public juce::DragAndDropTarget,
+                            public juce::FileDragAndDropTarget,
                             private DisplayTicker::Display
 {
 public:
@@ -63,6 +131,12 @@ public:
         parameters = getAllParameters (device, Reverb::info);
         values = getDefaultValues (Reverb::info);
 
+        choose.setButtonText ("Choose Sound...");
+        choose.setTitle ("Choose Sound");
+        choose.setTooltip ("Chooses a sound file for the Impulse space to play through: a recording of a room, or any sound");
+        choose.onClick = [this] { chooseFile(); };
+        addChildComponent (choose);
+
         readValues();
 
         drag.onCancelled = [this]
@@ -75,7 +149,7 @@ public:
         drag.makeHandles = [this] { return makeHandles(); };
 
         // Its shapes worked out again since (a paint may find the sample rate changed): its handles where they have them now.
-        drag.handlesMoved = [this] { return shapesWorkedOut != placedShapes; };
+        drag.handlesMoved = [this] { return shapesWorkedOut != placedShapes || soundsShown != handlesForSound; };
     }
 
     ~Graph() override
@@ -89,16 +163,150 @@ public:
     void readValues()
     {
         ui::readValues (parameters, values);
+        readSound();
 
         // The tail's shape worked out again for new values (or a new sample rate): its handles where the shape has them now.
         const auto worked = shapesWorkedOut;
         getDecays();
 
-        if (shapesWorkedOut != worked)
+        if (shapesWorkedOut != worked || isImpulse() != handlesForImpulse || soundsShown != handlesForSound)
             drag.handlesChanged();
+
+        if (const auto impulse = isImpulse() ? 1 : 0; impulse != describedAs)
+        {
+            describedAs = impulse;
+            choose.setVisible (impulse != 0);
+            setDescription (impulse != 0 ? aboutImpulse : about);
+            drag.describeElsewhere (impulse != 0 ? aboutImpulse : about);
+        }
+
+        if (onValuesRead != nullptr)
+            onValuesRead (values);
     }
 
+    // Told of the values each time it reads them: the editor fades what the mode doesn't use.
+    std::function<void (const std::vector<float>&)> onValuesRead;
+
     int getShapesWorkedOut() const noexcept { return shapesWorkedOut; }
+    const std::vector<float>& getValues() const noexcept { return values; }
+
+    bool isImpulse() const { return Reverb::getMode (values) == Reverb::impulse; }
+    devices::impulse::Source getSource() const { return Reverb::getSource (values); }
+    bool isWaitingForSound() const { return isImpulse() && getSource() == devices::impulse::Source::sound && sound == nullptr; }
+    bool isDropping() const noexcept { return dropping; }
+    juce::Button& getChooseButton() noexcept { return choose; }
+
+    // The Impulse space's sound, read only while its Sound source shows: the one the reverb plays, asked for again only when
+    // the reverb is given another (its sound's number, read without a lock); or else the one the song names (nothing plays
+    // the song), read again only when its name changes, so that a missing file isn't looked for at each tick. Held while it
+    // shows; its drawing worked out once for each sound.
+    void readSound()
+    {
+        if (! isImpulse() || getSource() != devices::impulse::Source::sound)
+            return;
+
+        if (auto* reverb = device.getProcessor<Reverb>())
+        {
+            if (const auto number = reverb->getSoundNumber(); number != soundNumberRead)
+            {
+                soundNumberRead = number;
+                show (reverb->getSound(), device.getImpulseName());
+            }
+
+            return;
+        }
+
+        soundNumberRead = 0; // the reverb's numbers start at 1: one played later is read
+
+        if (const auto name = device.getImpulseName(); name != soundName || ! nameRead)
+        {
+            nameRead = true;
+            show (name.isNotEmpty() ? device.getImpulseSound() : nullptr, name);
+        }
+    }
+
+    void show (std::shared_ptr<const devices::impulse::Sound> now, const juce::String& name)
+    {
+        if (now == sound && name == soundName)
+            return;
+
+        if (now != sound)
+            picture = now != nullptr ? makePicture (*now) : SoundPicture();
+
+        sound = std::move (now);
+        soundName = name;
+        ++soundsShown;
+    }
+
+    // Where a sound's response ends at the Size, however long the Decay (impulse::getSoundEndSeconds()); none for no sound,
+    // or a shape.
+    std::optional<double> getSoundEnd() const
+    {
+        if (! isImpulse() || getSource() != devices::impulse::Source::sound || picture.peaks.empty())
+            return std::nullopt;
+
+        return devices::impulse::getSoundEndSeconds (picture.seconds, (double) values[Reverb::size]);
+    }
+
+    // How long the response plays: the Decay, but a sound's end before it (to its longest).
+    double getResponseSeconds() const
+    {
+        const auto decaySeconds = std::min ((double) values[Reverb::decay], devices::impulse::longestSeconds);
+        const auto end = getSoundEnd();
+        return end.has_value() ? std::min (decaySeconds, *end) : decaySeconds;
+    }
+
+    // What the hint bar says of the Decay's end.
+    juce::String getDecayHint() const
+    {
+        const auto said = describe (Reverb::decay, isImpulse());
+        const auto end = describeSoundEnd();
+        return end.isEmpty() ? said : said + " " + end;
+    }
+
+    // What the hint and the Decay knob add while a sound shows: how long it is at its Size.
+    juce::String describeSoundEnd() const
+    {
+        const auto end = getSoundEnd();
+        return end.has_value() ? "The sound is " + juce::String (*end, 1) + " s long at this Size: a Decay past that plays it whole."
+                               : juce::String();
+    }
+
+    // The response's level at a time from its start, as a part of its loudest: a sound's peaks read at its Size, faded by the
+    // Decay; Reverse rising by 60 dB to the Decay; Gate even to it.
+    float getLevelAt (double seconds, double secondsPerColumn) const
+    {
+        const auto decaySeconds = std::min ((double) values[Reverb::decay], devices::impulse::longestSeconds);
+
+        if (seconds < 0.0 || seconds >= decaySeconds)
+            return 0.0f;
+
+        switch (getSource())
+        {
+            case devices::impulse::Source::reverse:
+                return (float) std::pow (10.0, 3.0 * (seconds / decaySeconds - 1.0));
+            case devices::impulse::Source::gate:
+                return 1.0f;
+            case devices::impulse::Source::sound:
+                break;
+        }
+
+        if (picture.peaks.empty())
+            return 0.0f;
+
+        const auto speed = devices::impulse::getSizeSpeed ((double) values[Reverb::size]) * picture.sampleRate / pictureBlock;
+        const auto first = (int) (seconds * speed), last = std::max (first, (int) ((seconds + secondsPerColumn) * speed));
+
+        if (first >= (int) picture.peaks.size())
+            return 0.0f;
+
+        auto peak = 0.0f;
+
+        for (int i = first; i <= std::min (last, (int) picture.peaks.size() - 1); ++i)
+            peak = std::max (peak, picture.peaks[(size_t) i]);
+
+        return peak * (float) devices::impulse::getDecayFade (seconds, decaySeconds);
+    }
 
     double getSampleRate() const
     {
@@ -182,8 +390,12 @@ public:
     // Where the decay's handle sits up the map: in the bass, above the low cut.
     double getBassPitch() const { return std::max (lowestPitch, (double) values[Reverb::lowCut]) * 1.5; }
 
+    // In the Impulse space, the response's end on its middle line: a sound's end where it ends before the Decay.
     juce::Point<float> getDecayHandle() const
     {
+        if (isImpulse())
+            return { xFor (getPredelaySeconds() + getResponseSeconds()), getMapArea().getCentreY() };
+
         const auto bass = getBassPitch();
         return { xFor (getPredelaySeconds() + getDecays().bass), yFor (bass) };
     }
@@ -206,13 +418,18 @@ public:
         const auto area = getMapArea();
         graph::paintBackground (g, p, getLocalBounds().toFloat());
 
-        // Each band of pitch, lit from the pre-delay to where it has faded, fading as it goes.
+        // Each band of pitch, lit from the pre-delay to where it has faded, fading as it goes; in the Impulse space, the
+        // response.
         const auto start = xFor (getPredelaySeconds());
         const auto rowHeight = area.getHeight() / rows;
+        const auto impulse = isImpulse();
 
         const auto& decayed = getDecays();
 
-        for (int row = 0; row < rows; ++row)
+        if (impulse)
+            paintResponse (g, p, tint, area);
+
+        for (int row = 0; row < rows && ! impulse; ++row)
         {
             const auto pitch = getPitch ((float) row + 0.5f);
 
@@ -265,11 +482,18 @@ public:
         };
 
         paintLine (Reverb::predelay, false, start);
-        paintLine (Reverb::lowCut, true, getLowCutY());
-        paintLine (Reverb::highCut, true, getHighCutY());
+
+        if (! impulse)
+        {
+            paintLine (Reverb::lowCut, true, getLowCutY());
+            paintLine (Reverb::highCut, true, getHighCutY());
+        }
 
         for (const auto handle : { (int) Reverb::decay, (int) Reverb::damping })
         {
+            if (impulse && handle == Reverb::damping)
+                continue;
+
             const auto at = handle == Reverb::decay ? getDecayHandle() : getDampingHandle();
             g.setColour (tint);
             g.fillEllipse (juce::Rectangle<float> (2.0f * GraphTint::levelDotRadius, 2.0f * GraphTint::levelDotRadius).withCentre (at));
@@ -289,9 +513,76 @@ public:
                         juce::Rectangle<float> (xFor (t) - 20.0f, area.getBottom(), 40.0f, TextSize::small + 2.0f),
                         juce::Justification::centred, false);
 
-        graph::paintReadouts (g, p, area, getModeText(),
-                              juce::String (values[Reverb::decay], 1) + " s  Pre-delay "
-                                  + juce::String (juce::roundToInt (values[Reverb::predelay])) + " ms");
+        graph::paintReadouts (g, p, area, getModeText(), getReadout());
+
+        // A sound dragged over it, from the browser or Explorer.
+        if (dropping)
+        {
+            g.setColour (tint);
+            g.drawRect (getLocalBounds().toFloat(), GraphTint::litWidth);
+        }
+    }
+
+    // The Impulse space's response: its level across its time, after the pre-delay, as a sound's drawing is (its middle line
+    // out to each side); a sound's Decay fade drawn over it, from where it starts to the response's end. With no sound to play,
+    // where to drop one.
+    void paintResponse (juce::Graphics& g, const Palette& p, juce::Colour tint, juce::Rectangle<float> area) const
+    {
+        if (isWaitingForSound())
+        {
+            g.setColour (p.textMuted);
+            g.setFont (juce::FontOptions (TextSize::body));
+            g.drawText ("Drop a sound here", area, juce::Justification::centred, false);
+            return;
+        }
+
+        const auto predelay = getPredelaySeconds();
+        const auto left = (int) std::ceil (xFor (predelay)), right = (int) std::floor (area.getRight());
+        const auto secondsPerColumn = getShownSeconds() / std::max (1.0f, area.getWidth());
+        std::vector<float> levels;
+        auto loudest = 0.0f;
+
+        for (int x = left; x < right; ++x)
+        {
+            levels.push_back (getLevelAt (secondsAt ((float) x) - predelay, secondsPerColumn));
+            loudest = std::max (loudest, levels.back());
+        }
+
+        const auto centre = area.getCentreY(), half = area.getHeight() * 0.45f;
+        g.setColour (tint.withAlpha (0.55f));
+
+        for (int i = 0; i < (int) levels.size(); ++i)
+            if (const auto height = loudest > 0.0f ? levels[(size_t) i] / loudest * half : 0.0f; height > 0.0f)
+                g.fillRect (juce::Rectangle<float> ((float) (left + i), centre - height, 1.0f, std::max (1.0f, 2.0f * height)));
+
+        // The Decay's fade on a sound: level across the response, then down along its curve to nothing at its end.
+        if (getSource() != devices::impulse::Source::sound)
+            return;
+
+        const auto decaySeconds = std::min ((double) values[Reverb::decay], devices::impulse::longestSeconds);
+        juce::Path fade;
+        fade.startNewSubPath (xFor (predelay), centre - half);
+
+        for (int step = 0; step <= 32; ++step)
+        {
+            const auto seconds = decaySeconds * (1.0 - devices::impulse::decayFadeShare * (1.0 - step / 32.0));
+            fade.lineTo (xFor (predelay + seconds), centre - half * (float) devices::impulse::getDecayFade (seconds, decaySeconds));
+        }
+
+        g.setColour (p.text.withAlpha (GraphTint::marker));
+        g.strokePath (fade, juce::PathStrokeType (1.0f));
+    }
+
+    // The decay and the pre-delay; in the Impulse space, where a sound ends before the Decay, the sound's length instead.
+    juce::String getReadout() const
+    {
+        const auto predelay = "  Pre-delay " + juce::String (juce::roundToInt (values[Reverb::predelay])) + " ms";
+        const auto end = getSoundEnd();
+
+        if (end.has_value() && *end < std::min ((double) values[Reverb::decay], devices::impulse::longestSeconds))
+            return juce::String (*end, 1) + " s, the whole sound" + predelay;
+
+        return juce::String (values[Reverb::decay], 1) + " s" + predelay;
     }
 
     // The mode, and what a plate holds back: its diffusion where the decay is shorter than its filters would ring, and its
@@ -303,6 +594,18 @@ public:
         const auto isPlate = kind == Reverb::plate;
         const auto name = modes[(size_t) kind];
         juce::String text (name.data(), name.size());
+
+        // The Impulse space's: the sound file it plays, or the shape.
+        if (kind == Reverb::impulse)
+        {
+            const auto& sources = Reverb::info.parameters[Reverb::source].choices;
+            const auto shape = sources[(size_t) getSource()];
+
+            if (getSource() != devices::impulse::Source::sound)
+                text << "  " << juce::String (shape.data(), shape.size());
+            else if (soundName.isNotEmpty())
+                text << "  " << soundName;
+        }
 
         if (isPlate)
         {
@@ -337,13 +640,22 @@ public:
                                    .rank = rank,
                                    .fieldAtPointer = shape == Shape::area,
                                    .cursor = shownCursor,
-                                   .about = [parameter] { return describe (parameter); } };
+                                   .about = [this, parameter, impulse = isImpulse()]
+                                   { return parameter == Reverb::decay && impulse ? getDecayHint() : describe (parameter, impulse); } };
         };
 
         const auto predelayX = getPredelayHandle().x; // the shapes worked out for the values and the sample rate now
         placedShapes = shapesWorkedOut;
+        handlesForImpulse = isImpulse();
+        handlesForSound = soundsShown;
         auto tail = handleOf (Reverb::decay, Shape::area, {}, 0, sideways);
         tail.across = { graph::justAfter (predelayX), std::numeric_limits<float>::max() };
+
+        // The Impulse space's response has no pitches: its end and its gap.
+        if (handlesForImpulse)
+            return { handleOf (Reverb::decay, Shape::point, getDecayHandle(), 5, sideways),
+                     handleOf (Reverb::predelay, Shape::verticalLine, { predelayX, 0.0f }, 3, sideways), tail };
+
         return { handleOf (Reverb::decay, Shape::point, getDecayHandle(), 5, sideways),
                  handleOf (Reverb::damping, Shape::point, getDampingHandle(), 4, upAndDown),
                  handleOf (Reverb::predelay, Shape::verticalLine, { predelayX, 0.0f }, 3, sideways),
@@ -390,6 +702,66 @@ public:
 
     void mouseUp (const juce::MouseEvent&) override { drag.end(); }
 
+    void resized() override
+    {
+        const auto area = getMapArea().toNearestInt().reduced (Space::xs);
+        const auto height = controlHeight - Space::xs;
+        const auto width = choose.getBestWidthForHeight (height);
+        choose.setBounds (area.getRight() - width, area.getBottom() - height, width, height);
+    }
+
+    // A sound file put on it: the reverb plays it in its Impulse space (DeviceHandle::setImpulseFile()).
+    bool dropFile (const juce::File& file)
+    {
+        const auto put = device.setImpulseFile (file);
+        readValues();
+        repaint();
+        return put;
+    }
+
+    void chooseFile()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Choose a sound for the reverb to play through", juce::File(),
+                                                       "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [safe = juce::Component::SafePointer<Graph> (this)] (const juce::FileChooser& chosen)
+                              {
+                                  if (safe != nullptr && chosen.getResult() != juce::File())
+                                      safe->dropFile (chosen.getResult());
+                              });
+    }
+
+    // From the browser: a sound file; nothing else lights it up (DeviceHandle::canTakeImpulseFile(), by the file's name).
+    bool isInterestedInDragSource (const SourceDetails& details) override
+    {
+        const auto file = getDraggedFile (details.description);
+        return file.has_value() && device.canTakeImpulseFile (*file);
+    }
+    void itemDragEnter (const SourceDetails&) override { setDropping (true); }
+    void itemDragExit (const SourceDetails&) override { setDropping (false); }
+
+    void itemDropped (const SourceDetails& details) override
+    {
+        setDropping (false);
+
+        if (const auto file = getDraggedFile (details.description); file.has_value() && dropFile (*file))
+            markPlaced (details.description);
+    }
+
+    // From Explorer.
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        return files.size() == 1 && device.canTakeImpulseFile (juce::File (files[0]));
+    }
+    void fileDragEnter (const juce::StringArray&, int, int) override { setDropping (true); }
+    void fileDragExit (const juce::StringArray&) override { setDropping (false); }
+
+    void filesDropped (const juce::StringArray& files, int, int) override
+    {
+        setDropping (false);
+        dropFile (juce::File (files[0]));
+    }
+
 private:
     DeviceHandle device;
     std::vector<ParameterHandle> parameters; // every parameter, in the reverb's order, for the map
@@ -402,6 +774,25 @@ private:
     mutable Decays decays;
     mutable std::int64_t lineUpdates = 0;
     DrawnNumbers drawn;
+    std::shared_ptr<const devices::impulse::Sound> sound; // the Impulse space's, held while it shows
+    juce::String soundName;
+    SoundPicture picture;
+    int soundsShown = 0, handlesForSound = -1;
+    std::uint32_t soundNumberRead = 0; // the reverb's sound's number when it was last read (Reverb::getSoundNumber())
+    bool nameRead = false;
+    bool handlesForImpulse = false, dropping = false;
+    int describedAs = -1; // whether it was last described for the Impulse space (1) or not (0)
+    juce::TextButton choose;
+    std::unique_ptr<juce::FileChooser> chooser;
+
+    void setDropping (bool now)
+    {
+        if (dropping != now)
+        {
+            dropping = now;
+            repaint();
+        }
+    }
 
     void tick() override
     {
@@ -416,6 +807,7 @@ private:
 
         auto numbers = values;
         numbers.push_back ((float) getSampleRate());
+        numbers.push_back ((float) soundsShown); // a new sound, or a new name
         hits.appendTo (numbers);
 
         if (drawn.changed (std::move (numbers)))
@@ -453,11 +845,12 @@ ReverbEditor::ReverbEditor (const DeviceHandle& handle)
     graph = &shown;
 
     const auto space = makeControlsPart ("Space", { Reverb::decay, Reverb::size }, 2, ParameterControls::Size::large);
-    const auto shape = makeControlsPart ("Shape", { Reverb::mode, Reverb::diffusion, Reverb::predelay }, 3);
+    const auto shape = makeControlsPart ("Shape", { Reverb::mode, Reverb::source, Reverb::predelay }, 3);
     const auto tone = makeControlsPart ("Tone",
                                         { { Reverb::lowCut, "Low Cut" },
                                           { Reverb::highCut, "High Cut" },
                                           { Reverb::damping, "Damping" },
+                                          { Reverb::diffusion, "Diffusion" },
                                           { Reverb::width, "Width" },
                                           { Reverb::highCutSlope, "Slope" } },
                                         3);
@@ -469,6 +862,79 @@ ReverbEditor::ReverbEditor (const DeviceHandle& handle)
                                          .grows = true,
                                          .minimumWidth = GraphTint::minimumWidth };
     setParts ({ { decayPart }, { space, shape }, { tone } });
+
+    // What the mode doesn't use, faint: the Diffusion and the Damping in the Impulse space, whose response holds its own; its
+    // Size for a shape, which only reads a sound; and the Source outside it.
+    shown.onValuesRead = [this] (const std::vector<float>& values) { fadeUnused (values); };
+    fadeUnused (graph->getValues());
+}
+
+void ReverbEditor::fadeUnused (const std::vector<float>& values)
+{
+    const auto impulse = Reverb::getMode (values) == Reverb::impulse;
+    const auto fromSound = Reverb::getSource (values) == devices::impulse::Source::sound;
+    const auto faintUnless = [this] (devices::DeviceParameter parameter, bool used)
+    {
+        if (auto* control = findControl (parameter))
+            control->setAlpha (used ? 1.0f : SwitchTint::partOff);
+    };
+
+    faintUnless (Reverb::diffusion, ! impulse);
+    faintUnless (Reverb::damping, ! impulse);
+    faintUnless (Reverb::size, ! impulse || fromSound);
+    faintUnless (Reverb::source, impulse);
+
+    // The Decay knob says how long a sound is: its value stays the Decay's seconds, which a longer one past the sound's end
+    // doesn't lengthen.
+    // Told again only when the sound's length changes, not at each tick.
+    const auto end = graph != nullptr ? graph->getSoundEnd().value_or (-1.0) : -1.0;
+    auto* knob = dynamic_cast<juce::SettableTooltipClient*> (findControl (Reverb::decay));
+
+    if (knob != nullptr && ! juce::exactlyEqual (end, decayHelpEnd))
+    {
+        if (decayHelpEnd < -1.5)
+            decayHelp = knob->getTooltip(); // as its controls made it, the first time
+
+        decayHelpEnd = end;
+        const auto told = graph->describeSoundEnd();
+        knob->setTooltip (told.isEmpty() ? decayHelp : decayHelp + " " + told);
+    }
+}
+
+bool ReverbEditor::takesFileDrag (const juce::StringArray& paths) const
+{
+    return graph->isInterestedInFileDrag (paths);
+}
+
+juce::String ReverbEditor::getReadout() const
+{
+    return graph->getReadout();
+}
+
+juce::String ReverbEditor::getDecayHint() const
+{
+    return graph->getDecayHint();
+}
+
+bool ReverbEditor::isFaint (devices::DeviceParameter parameter) const
+{
+    auto* control = findControl (parameter);
+    return control != nullptr && control->getAlpha() < 1.0f;
+}
+
+juce::Button& ReverbEditor::getChooseButton() const
+{
+    return graph->getChooseButton();
+}
+
+bool ReverbEditor::isWaitingForSound() const
+{
+    return graph->isWaitingForSound();
+}
+
+bool ReverbEditor::dropFile (const juce::File& file)
+{
+    return graph->dropFile (file);
 }
 
 ReverbEditor::~ReverbEditor() = default;

@@ -2,6 +2,7 @@
 #include "model/base/internal/DevicesValue.h"
 #include "devices/core/Values.h"
 #include "devices/drums/DrumSampler.h"
+#include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "model/base/Numbers.h"
@@ -321,6 +322,13 @@ namespace
             static const SoundTable sampler (std::vector<juce::Identifier> { schema::samplerSample, schema::samplerSampleFile,
                                                                              schema::samplerSlices, schema::samplerSlicesRemoved });
             return &sampler;
+        }
+
+        // The reverb's Impulse space's sound file, by the name the sampler's goes by.
+        if (typeID == std::string_view (devices::Reverb::typeID))
+        {
+            static const SoundTable reverb (std::vector<juce::Identifier> { schema::samplerSampleFile });
+            return &reverb;
         }
 
         return nullptr;

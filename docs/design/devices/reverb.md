@@ -2,9 +2,12 @@
 
 *Design section 9.*
 
-A space around the sound, of one of three kinds: a Room, for small and medium spaces, as its Size says; a Plate, the
-studios' sheet of steel; or a Hall, a longer and denser network for long tails, which stay smooth at the longest Decay
-where the Room's ring. It puts out the tail alone; its Mix blends the tail with the sound.
+A space around the sound, of one of four kinds: a Room, for small and medium spaces, as its Size says; a Plate, the
+studios' sheet of steel; a Hall, a longer and denser network for long tails, which stay smooth at the longest Decay
+where the Room's ring; or an Impulse, a convolution reverb, which plays the sound through a recording of a space (a sound
+file the user drops on it) or through one of two shapes it makes itself, Reverse and Gate (the devices the audit of 2026-11-17 left for
+later, on the roadmap's list of them; built 2026-12-07). It puts out
+the tail alone; its Mix blends the tail with the sound.
 
 ## Parameters
 
@@ -14,15 +17,15 @@ The editor groups them as Space, Shape and Tone.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Decay | 0.2 to 20 s | 2 s | How long the tail takes to fade by 60 dB: the Room's and the Hall's bass, or the Plate's sound below 1.5 kHz. |
-| Size | 0 to 100 % | 50 % | How large the space is: the Room's lines from a quarter of their longest to all of it, the Hall's from 35 % of theirs, the Plate from 0.4 to 1.6 times its paper's lengths. A change glides. |
+| Decay | 0.2 to 20 s | 2 s | How long the tail takes to fade by 60 dB: the Room's and the Hall's bass, or the Plate's sound below 1.5 kHz. In the Impulse space, how long its response is (10 s at the most): a sound's ends there, faded out over the Decay's last quarter (a shorter sound plays whole), and Reverse and Gate last as long. Seconds in every space, by decision (below). |
+| Size | 0 to 100 % | 50 % | How large the space is: the Room's lines from a quarter of their longest to all of it, the Hall's from 35 % of theirs, the Plate from 0.4 to 1.6 times its paper's lengths. A change glides. In the Impulse space, how fast its sound is read: from twice as fast at 0 % (a space half as large, an octave higher) to half as fast at 100 % (one twice as large, an octave lower), its energy kept; Reverse and Gate don't use it. |
 
 ### Shape
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Mode | Room, Plate, Hall | Room | Which of the three algorithms plays. A change fades the one playing out over 30 ms, then the other in, which starts empty. |
-| Diffusion | 0 to 100 % | 50 % | How far the all-pass filters smear the sound: none at 0 %, the paper's gains at 50 %, the densest at 100 %. In the Hall, those in its lines' loops too. |
+| Mode | Room, Plate, Hall, Impulse | Room | Which of the four spaces plays. A change fades the one playing out over 30 ms, then the other in, which starts empty. |
+| Source | Sound, Reverse, Gate | Sound | The Impulse space's response: the sound file put on the reverb (none, and it is silent: its editor says "Drop a sound here"), Reverse (noise swelling by 60 dB over the Decay, then stopping), or Gate (noise at an even level for the Decay, then cut off in 5 ms). The other spaces don't use it. |
 | Pre-Delay | 0 to 250 ms | 10 ms | The gap before the tail starts. A change glides. |
 
 ### Tone
@@ -31,13 +34,22 @@ The editor groups them as Space, Shape and Tone.
 | --- | --- | --- | --- |
 | Low Cut | 20 Hz to 1 kHz | 100 Hz | A high-pass on the tail, 12 dB an octave, which keeps rumble out of it. |
 | High Cut | 1 to 20 kHz | 20 kHz | A low-pass on the tail. At its top it is off. |
-| Damping | 1 to 20 kHz | 6 kHz | The frequency past which the treble fades sooner than the bass, on each pass through the space. |
+| Damping | 1 to 20 kHz | 6 kHz | The frequency past which the treble fades sooner than the bass, on each pass through the space. Not in the Impulse space, whose response holds its own. |
+| Diffusion | 0 to 100 % | 50 % | How far the all-pass filters smear the sound: none at 0 %, the paper's gains at 50 %, the densest at 100 %. In the Hall, those in its lines' loops too. Not in the Impulse space. |
 | Width | 0 to 100 % | 100 % | How far apart the tail's two sides are, from mono to wide stereo. |
 | High Cut Slope | 6 dB, 12 dB | 12 dB | The High Cut's steepness, an octave. The editor calls it Slope. A change crossfades over 10 ms. |
 | Mix | 0 to 100 % | 25 % | How much of what plays is the tail. The device's runner applies it, not the reverb; it is in the device's line in the Devices view ([Devices](../devices.md)). |
 
 A return made for a reverb sets its Mix to 100 %, since the sound itself reaches the master through its own track
 ([Mixer](../mixer.md)).
+
+**Decided (2026-12-07): the Decay is seconds in every space, a sound file's too**, not a share of the sound's length.
+A sound longer than the Decay is faded out there, over the Decay's last quarter; a sound shorter than the Decay plays
+whole, and a Decay past its end changes nothing. So one Decay means the same in every space, its automation and its
+presets carry over from one space and one sound to another, and a Decay of 1.2 s is 1.2 s whatever was dropped. Putting
+a sound on the reverb raises the Decay to what plays it whole (a third longer than the sound, its fade's quarter), never
+lowers it. The editor doesn't pretend past the sound's end: the map's Decay handle stops where the response ends, the
+map's readout gives that length, and the hint and the Decay knob's tooltip say how long the sound is.
 
 ## How it works
 
@@ -98,9 +110,57 @@ at 24 kHz, Damping open, Low Cut at 20 Hz):
 | Cost, against the Room's (Debug build) | 1.9 to 2.1 times | 1 | 2.2 times at most |
 | Level of the tail from pink noise at the defaults | -0.14 dB | 0 | within 0.5 dB |
 
-All three modes end the same way: the Width through mid and side, the Low Cut, and the High Cut at its slope (12 dB an
+**Impulse** is a convolution reverb (the audit of 2026-11-17 left it for later; built 2026-12-07): each side, after the Pre-Delay, is played through a response.
+
+- *Its response.* A sound file (`src/devices/reverb/ImpulseResponse.h`) is taken in once for the engine's rate, off the
+  audio thread: read between its samples to that rate (`dsp/SincReader.h`, an octave down first, by its half-band filter,
+  while it would step over more than 8 of its samples, the most its kernel takes the aliasing away at: a file at 384 kHz
+  into 44.1 kHz keeps what would fold back 60 dB and more under its sound), its silence at the start trimmed (up to its
+  first sample within 60 dB of its loudest), its first 10 s kept (a longer one fades out over its last half second), and
+  its level made even: its sides' energy (the sum of their squares) made the same target, by a gain of 40 dB at the most,
+  so that a loud and a quiet recording play about as loud. A mono file plays the same on both sides; a stereo one its
+  left to the left and its right to the right. The Size then reads it slower or faster (`getSizeSpeed()`, its energy
+  kept), and the Decay ends it, fading it out over the Decay's last quarter along a raised cosine. Reverse is noise that
+  rises by 60 dB over the Decay and stops (its last 2 ms faded); Gate is noise at an even level for the Decay, then cut
+  off in 5 ms: the gated drums of the 1980s. Each side's noise comes from a seed of its own, so the sides are
+  uncorrelated and every render is the same, and its energy is the same target. The target is what the Room's network
+  gives white noise at its defaults, so that an Impulse plays as loud as the Room at the same Mix (Reverse and Gate at
+  0.5, 2 and 6 s measure 0.04 dB under it, through the default cuts).
+- *Its convolution, at no latency* (`src/devices/dsp/StagedConvolution.h`, after William G. Gardner, "Efficient
+  Convolution without Input-Output Delay", J. Audio Eng. Soc. 43 (3), 1995): the first 128 taps are played directly, in
+  the time domain, and the rest in partitions that double the further into the response they lie, from 64 samples up,
+  each stage of them uniformly partitioned and overlap-save in the frequency domain (stage s, of partitions of
+  P = 64 × 2^s, plays the taps from 2P to 4P; the last, of the largest, everything from twice its size on: at 48 kHz,
+  partitions of 64 to 8,192 samples, 57 of the largest). Both sides go through one complex transform, the left as its
+  real part and the right as its imaginary part. A stage's work for a partition (its transform in, the products with each
+  of the response's partitions, its transform out) is spread evenly over the P samples before it is due, in parts of at
+  most 1,024 points (the large transforms done in parts, `dsp/SplitFft.h`), so no block carries a large transform. What
+  it plays doesn't depend on how the samples are cut into blocks, to the bit. Its memory is for the longest response, 10
+  s, at the rate: about 10 MB at 48 kHz, made only once the reverb plays the Impulse space (a reverb that never does, or
+  one whose Sound source has no file, holds none of it).
+- *A new response* (`src/devices/reverb/ImpulseSpace.h`). Live, the audio thread says what it wants (Source, Decay in
+  steps of 1 %, Size in steps of half a percent: steps too fine to hear), the message thread, 30 times a second, wakes a
+  thread of the reverb's own, which makes the response and hands it over whole; one made while another waits replaces
+  it (the last value wins). The audio thread takes it as a block begins, unless it still glides to the one before: each
+  stage works out both responses from the spectra of what came in that it holds, so the new one hears what came in before
+  it, and once every stage has it (at the largest partition's second line after it was taken, under 0.35 s) the two are
+  crossfaded in a straight line over 20 ms. What the audio thread lets go of goes into a queue the message thread frees
+  from. Turning Size or Decay while it plays so makes a response every few tenths of a second, which glides in without a
+  click; what that costs is the making (a response of 4 s, 12 to 15 ms on that thread in `windows-profile`, `docs/performance.md`) and, while a glide lasts, a second
+  response's products in each stage. The reverb's thread gives a build up between two parts of its work (a few thousand
+  samples read or made, or a partition transformed) once the reverb goes or is prepared again, so neither waits for it. A
+  render makes its responses itself, on its own thread, as it starts and where the
+  largest partitions' lines fall (if what it wants has changed and nothing glides), so that it is the same whatever its
+  blocks, and every time. Under automation too: Phazite's engine hands every device its values in stretches of 32 samples
+  that end on the song's control points, each at its lanes' values there, whatever the blocks (`engine/nodes/DeviceRunner.cpp`),
+  as the Reverb's other spaces get them; so a line reads the Decay and the Size of the stretch it falls in, and a render
+  whose lanes move them makes the same responses at the same samples in blocks of 64, 333, 512 or 1,000, and plays the same
+  to the bit (`tests/ReverbImpulseTests.cpp`). Live, what is made when is the reverb's thread's, as above.
+- *Its tail* is its response's length plus the Pre-Delay. A reset clears what the convolution heard.
+
+All four modes end the same way: the Width through mid and side, the Low Cut, and the High Cut at its slope (12 dB an
 octave, or a one-pole 6 dB, which is what the plate's own input bandwidth filter comes to). The reverb reports the
-Decay plus the Pre-Delay as its tail and has no latency.
+Decay plus the Pre-Delay as its tail (the Impulse space its response's length plus the Pre-Delay) and has no latency.
 
 ## Its editor
 
@@ -124,12 +184,37 @@ The map's edges drag, each as one undo step: the wedge's end (or a drag anywhere
 for the Pre-Delay, the slant's corner for the Damping, the floor for the Low Cut and the ceiling for the High Cut, each
 as far as the pointer moves from where it is set (a press changes nothing; Escape takes a drag back). The edge a press
 would take lights up, the pointer shows which way it moves, and the hint bar says what it does. Beside the
-map are Decay and Size as large knobs, then Mode, Diffusion and Pre-Delay, then the Tone controls.
+map are Decay and Size as large knobs, then Mode, Source and Pre-Delay, then the Tone controls (Low Cut, High Cut,
+Damping, Diffusion, Width and the Slope).
+
+In the Impulse space the map is the response instead, as a sound's drawing is: its level across its time after the
+Pre-Delay's gap, out from a middle line; a sound's read at its Size (its peaks over blocks of 64 samples, worked out
+once for each sound, from where its silence at the start is trimmed), with the Decay's fade drawn over it; Reverse's
+swell and Gate's even level as the reverb makes them. Its end (or a drag anywhere in it) drags for the Decay and its gap
+for the Pre-Delay, as the map's do. A sound's end stops where the sound ends at its Size, however much longer the Decay
+is: the readout then gives the sound's length ("6.0 s, the whole sound"), and the hint and the Decay knob's tooltip say
+"The sound is 6.0 s long at this Size". It takes a sound file dropped on it, from the browser or Explorer, and **Choose
+Sound...** at its lower right opens one; either puts it on the reverb as one undo step ("Put Stairwell on the Reverb"),
+which also sets the Mode to Impulse, the Source to Sound and the Decay long enough for the sound to play whole. With the
+Source a sound and none to play, the map says "Drop a sound here"; its top names the file, or the shape ("Impulse
+Reverse"). What a mode doesn't use shows faint: the Diffusion and the Damping in the Impulse space, the Size for a shape,
+and the Source outside it. It fits the default dock as the other modes do.
 
 ## Limits
 
-- Three algorithms, against the dozen or more of Valhalla VintageVerb: no chamber, spring, non-linear or convolution
-  reverb.
+- Three algorithms and a convolution, against the dozen or more of Valhalla VintageVerb: no chamber, spring or
+  non-linear algorithm (Gate is a convolution's shape, not a gated algorithm).
+- The Impulse space's convolution is two channels in, two out: each side of a stereo response plays its own side, so a
+  sound panned left reverberates only through the left response. True stereo (four responses, each side into each side)
+  isn't there.
+- A response plays at most 10 s; a longer recording is cut there, fading out over its last half second.
+- No recorded space comes with Phazite: the Impulse space plays a user's sound file, or its two shapes. A recorded
+  room, hall or plate would come as a pack of its own (the owner's to decide).
+- Its Size reads a recording faster or slower, which also moves its pitch (an octave either way at its ends), as a tape
+  would; it doesn't stretch a room's time alone.
+- Live, a new response for a new Decay, Size or Source is heard after it is made (on the reverb's own thread, a few
+  tenths of a second for a long one) and once every stage has it (up to two of the largest partitions, 0.34 s at 48
+  kHz), then crossfaded in 20 ms: a Decay swept by a lane is heard in steps of about half a second, without a click.
 - The Room's eight lines add up to 531 ms at the largest Size (332 ms at the default): thin for the long end of its
   Decay, where it rings (its tail's spectrum peaks 16 to 17.5 dB over its envelope at 10 and 20 s, against noise's 10 to
   10.5): the Hall is for those. No mode's sway has a control.
@@ -160,6 +245,10 @@ Ten minutes, on a snare loop, a vocal and one clap. Hand check E12 goes further.
 | A snare | `Reverb/Halls/Chamber` | Whether it is a small bright space, or too large for its name (its lines are longer than the Room's) |
 | A tail ringing | Change Mode between Room, Plate and Hall | A fade without a click (30 ms out, then in) |
 | A vocal | `Reverb/Rooms/Drum Ambience`, then a Room at Size 0 % and Decay 0.4 s | Whether the voice sits in a room: there are no early reflections apart from the tail |
+| A snare, then a vocal | `Reverb/Shapes/Reverse Swell` | A swell rising behind each hit for 1.5 s and stopping, as a reverse reverb does; no click as it stops |
+| A snare loop | `Reverb/Shapes/Gated Drums`, then `Short Gate` | A dense, bright room held and cut off at once, the 1980s' gated snare; no click at the cut |
+| A vocal | A recording of a room dropped on the reverb's picture | The room around the voice, as loud as the Room at the same Mix, give or take a few dB; nothing before the voice (no latency) |
+| A tail ringing through a recording | Turn Size, then Decay, while it plays | Each change heard after a moment, gliding in without a click |
 
 ## Verdict
 
@@ -169,17 +258,28 @@ Ten minutes, on a snare loop, a vocal and one clap. Hand check E12 goes further.
 - Its Hall's 2 kHz octave decays 6 % short at 20 s and the smallest Size, and the Room and Plate play a little
   differently after a sleep (backlog: "Reverb, after its Hall...").
 - Against a flagship algorithmic reverb: three algorithms where it has a dozen or more, no early reflections, no bass
-  decay multiplier, no freeze, shimmer, gate or duck, a Pre-Delay that doesn't follow the tempo, no control of the
-  sways (no backlog row).
-- **Near it: early reflections, a bass decay multiplier, and more spaces than three** (by measurement; to be confirmed
-  by ear).
+  decay multiplier, no freeze, shimmer or duck, a Pre-Delay that doesn't follow the tempo, no control of the sways (no
+  backlog row).
+- Its Impulse space plays a response exactly (within 10^-5 of the convolution written out) from the sample that comes
+  in, at no latency, whatever the blocks; a new response glides in without a click. Against a flagship convolution
+  reverb: no true stereo, no response of its own from a recorded room in the box, no stretch of a room's time apart from
+  its pitch, no early and late parts set apart, and a new response heard a few tenths of a second after a knob moves.
+- **Near it: early reflections, a bass decay multiplier and more algorithms; recorded spaces of its own and true stereo
+  for its convolution** (by measurement; to be confirmed by ear).
 
 ## In the code
 
 - DSP: `src/devices/reverb/Reverb.h`, `src/devices/reverb/Reverb.cpp`; the delay line and its interpolation,
-  `src/devices/dsp/DelayLine.h`; the cuts, `src/devices/dsp/Filters.h`.
+  `src/devices/dsp/DelayLine.h`; the cuts, `src/devices/dsp/Filters.h`. The Impulse space:
+  `src/devices/reverb/ImpulseResponse.h` (its responses), `src/devices/reverb/ImpulseSpace.h` (made off the audio thread,
+  handed over, glided to), `src/devices/dsp/StagedConvolution.h` (the convolution at no latency).
+- Its sound in a project: `src/model/devices/internal/ReverbSound.h`, saved as the Sampler's is, under the device's
+  `SOUNDS` as `sampleFile`.
 - Editor: `src/ui/devices/ReverbEditor.h`, `src/ui/devices/ReverbEditor.cpp`.
 - Tests: `tests/ReverbTests.cpp` (the Room and the Plate beside a copy of their code before the Hall came, and the Hall's
-  measures beside the Room's), `tests/ReverbEditorTests.cpp`, `tests/DragPointerTests.cpp` (the map's edges),
-  `tests/RealtimeAuditTests.cpp`, `tests/DeviceConformanceTests.cpp` (as a Room and as a Hall), `tests/FactoryPresetTests.cpp`.
+  measures beside the Room's), `tests/ReverbImpulseTests.cpp` (the Impulse space, its responses, its handover and its
+  sound in a project), `tests/ConvolutionTests.cpp` (the staged convolution against the convolution written out),
+  `tests/ReverbEditorTests.cpp`, `tests/DragPointerTests.cpp` (the map's edges), `tests/RealtimeAuditTests.cpp`,
+  `tests/DeviceConformanceTests.cpp` (as a Room, as a Hall and in the Impulse space), `tests/FactoryPresetTests.cpp`,
+  `tests/GoldenMixerTests.cpp` (a Reverse swell's golden render), `tests/Benchmarks.cpp`.
 - Presets: `resources/presets/Reverb/` ([presets.md](../../presets.md)).

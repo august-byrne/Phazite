@@ -15,7 +15,8 @@
       "highCut": 9000.0,
       "highCutSlope": "6 dB",
       "width": 1.0,
-      "mix": 0.4
+      "mix": 0.4,
+      "source": "Sound"
     }
   }
 }

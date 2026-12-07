@@ -191,6 +191,8 @@ target_sources(phazite_core PRIVATE
     src/devices/dsp/SpectralLoop.h
     src/devices/dsp/SplitFft.cpp
     src/devices/dsp/SplitFft.h
+    src/devices/dsp/StagedConvolution.cpp
+    src/devices/dsp/StagedConvolution.h
     src/devices/dsp/SyncedLfo.h
     src/devices/dynamics/Compressor.cpp
     src/devices/dynamics/Compressor.h
@@ -223,6 +225,10 @@ target_sources(phazite_core PRIVATE
     src/devices/motion/Phaser.cpp
     src/devices/motion/Phaser.h
     src/devices/motion/SafeBass.h
+    src/devices/reverb/ImpulseResponse.cpp
+    src/devices/reverb/ImpulseResponse.h
+    src/devices/reverb/ImpulseSpace.cpp
+    src/devices/reverb/ImpulseSpace.h
     src/devices/reverb/Reverb.cpp
     src/devices/reverb/Reverb.h
     src/devices/sampler/FactorySamples.cpp
@@ -496,6 +502,7 @@ target_sources(phazite_core PRIVATE
     src/model/devices/ParameterHandle.h
     src/model/devices/ParameterRef.h
     src/model/devices/Parameters.cpp
+    src/model/devices/ReverbSound.cpp
     src/model/devices/SamplerSound.cpp
     src/model/devices/Sfz.cpp
     src/model/devices/Sfz.h
@@ -508,6 +515,7 @@ target_sources(phazite_core PRIVATE
     src/model/devices/internal/DrumKit.h
     src/model/devices/internal/ParameterHandle.h
     src/model/devices/internal/Parameters.h
+    src/model/devices/internal/ReverbSound.h
     src/model/devices/internal/SamplerSound.h
     src/model/devices/internal/Swap.h
     src/model/devices/internal/Wavetables.h
@@ -1745,6 +1753,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/RepresentativeSong.h
         tests/RoutingTests.cpp
         tests/ReverbEditorTests.cpp
+        tests/ReverbImpulseTests.cpp
         tests/ReverbTests.cpp
         tests/SamplerEditorTests.cpp
         tests/SamplerInstrumentTests.cpp

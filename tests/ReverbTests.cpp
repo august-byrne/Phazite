@@ -890,7 +890,8 @@ TEST_CASE ("The reverb's description holds together, and its tail lasts its deca
     CHECK (devices::getChoiceName (Reverb::info.parameters[Reverb::mode], Reverb::room) == "Room");
     CHECK (devices::getChoiceName (Reverb::info.parameters[Reverb::mode], Reverb::plate) == "Plate");
     CHECK (devices::getChoiceName (Reverb::info.parameters[Reverb::mode], Reverb::hall) == "Hall");
-    CHECK (Reverb::info.parameters[Reverb::mode].choices.size() == 3);
+    CHECK (devices::getChoiceName (Reverb::info.parameters[Reverb::mode], Reverb::impulse) == "Impulse");
+    CHECK (Reverb::info.parameters[Reverb::mode].choices.size() == 4);
     CHECK (Reverb::info.parameters[Reverb::mode].defaultValue == (float) Reverb::room);
     CHECK (Reverb::info.parameters[Reverb::diffusion].defaultValue == 0.5f);
     CHECK (devices::getChoiceName (Reverb::info.parameters[Reverb::highCutSlope],

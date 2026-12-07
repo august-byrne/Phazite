@@ -27,6 +27,7 @@
 #include "devices/core/Spectrum.h"
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"
+#include "devices/dsp/StagedConvolution.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/dynamics/Limiter.h"
 #include "devices/dynamics/Multiband.h"
@@ -34,6 +35,7 @@
 #include "devices/filter/FilterEffect.h"
 #include "devices/fm/FmSynth.h"
 #include "devices/motion/Motion.h"
+#include "devices/reverb/ImpulseResponse.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/saturation/Saturator.h"
@@ -62,6 +64,8 @@
 #include "model/devices/ParameterHandle.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/ParameterHandle.h"
+#include "model/devices/internal/ReverbSound.h"
+#include "model/devices/internal/SamplerSound.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/LiveInput.h"
@@ -101,6 +105,8 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -112,6 +118,7 @@
 #include <numeric>
 #include <optional>
 #include <set>
+#include <span>
 #include <string_view>
 #include <thread>
 #include <vector>
@@ -1107,6 +1114,95 @@ TEST_CASE ("Benchmark: the sampler's Instrument mode, 64 voices of stereo record
     }
 
     MESSAGE (report);
+}
+
+TEST_CASE ("Benchmark: the Reverb's Impulse space, a 4 s stereo response at 48 kHz in blocks of 128 samples, and a response made"
+           * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // Its convolution at no latency (devices/dsp/StagedConvolution.h), in the layout of the longest response (10 s), playing a
+    // stereo response of 4 s (Reverse, of 4 s): 20 s of noise timed after a warm-up of the response's length, each block on
+    // its own, for the mean and the worst; and the response made, off the audio thread, as a Decay turned makes one.
+    constexpr double rate = 48000.0;
+    constexpr int block = 128;
+    const auto layout = dev::dsp::StagedConvolution::makeLayout ((int) (dev::impulse::longestSeconds * rate) + 1);
+    const auto shape = dev::impulse::makeShape (dev::impulse::Source::reverse, 4.0, rate);
+    const std::array<const float*, 2> sides { shape.sides[0].data(), shape.sides[1].data() };
+    std::unique_ptr<dev::dsp::StagedConvolution::Response> response;
+    const auto made = millisecondsOf (
+        [&] { response = dev::dsp::StagedConvolution::makeResponse (layout, std::span (sides.data(), 2), shape.getLength()); });
+    const auto convolution = std::make_unique<dev::dsp::StagedConvolution>();
+    convolution->prepare (layout);
+    convolution->setPlayed (response.get());
+    juce::AudioBuffer<float> buffer (2, block);
+    juce::Random random (7);
+    const int warmUp = juce::roundToInt (4.0 * rate / block), numBlocks = juce::roundToInt (20.0 * rate / block);
+    auto total = 0.0, worst = 0.0;
+    std::vector<double> times;
+    times.reserve ((size_t) numBlocks);
+
+    for (int b = 0; b < warmUp + numBlocks; ++b)
+    {
+        for (int channel = 0; channel < 2; ++channel)
+            for (int i = 0; i < block; ++i)
+                buffer.setSample (channel, i, (random.nextFloat() - 0.5f) * 0.5f);
+
+        const auto start = std::chrono::steady_clock::now();
+        convolution->process (buffer.getArrayOfReadPointers(), buffer.getArrayOfWritePointers(), 2, block);
+        const auto seconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count();
+
+        if (b >= warmUp)
+        {
+            total += seconds;
+            worst = std::max (worst, seconds);
+            times.push_back (seconds);
+        }
+    }
+
+    // Beside the worst, the block that only one in a thousand is slower than: what the work's spread gives, where the worst
+    // is also what the system took from the thread.
+    std::sort (times.begin(), times.end());
+    const auto mean = total / numBlocks;
+    const auto rare = times[(size_t) ((double) (times.size() - 1) * 0.999)];
+    const auto percent = 100.0 * total / (numBlocks * block / rate);
+    MESSAGE ("\n| 4 s stereo response, 48 kHz, blocks of 128 | |\n|---|---|\n| % of a core | "
+             << juce::String (percent, 2) << " |\n| worst block against the mean | " << juce::String (worst / mean, 2)
+             << " |\n| one block in a thousand against the mean | " << juce::String (rare / mean, 2) << " |\n| the response made | "
+             << milliseconds (made, 1) << " |\n");
+    CHECK (percent < 10.0);     // in windows-profile
+    CHECK (worst < 3.0 * mean); // in windows-profile, on a quiet machine
+}
+
+TEST_CASE ("Benchmark: a sound file of 20 s at 192 kHz in stereo read for the Reverb and for the Sampler, as a project that plays it "
+           "opens, on the message thread"
+           * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // As SongPlayer::loadSounds() reads a device's sound when a project opens (model/devices/internal/ReverbSound.h,
+    // SamplerSound.h): the file decoded, and for the sampler its hits found and its octaves made. Each read afresh.
+    phazite::test::TemporaryFolder temp;
+    const auto file = temp.folder.getChildFile ("Long.wav");
+    {
+        constexpr double fileRate = 192000.0;
+        juce::AudioBuffer<float> noise (2, (int) (20.0 * fileRate));
+        juce::Random random (3);
+
+        for (int channel = 0; channel < 2; ++channel)
+            for (int i = 0; i < noise.getNumSamples(); ++i)
+                noise.setSample (channel, i, (random.nextFloat() - 0.5f) * 0.5f);
+
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
+        auto writer = juce::WavAudioFormat().createWriterFor (
+            stream, juce::AudioFormatWriterOptions {}.withSampleRate (fileRate).withNumChannels (2).withBitsPerSample (24));
+        REQUIRE (writer != nullptr);
+        REQUIRE (writer->writeFromAudioSampleBuffer (noise, 0, noise.getNumSamples()));
+    }
+
+    std::shared_ptr<const dev::impulse::Sound> reverbSound;
+    std::shared_ptr<const dev::Sampler::Sound> samplerSound;
+    const auto forReverb = millisecondsOf ([&] { reverbSound = phazite::decodeImpulseSound (file); });
+    const auto forSampler = millisecondsOf ([&] { samplerSound = phazite::readSampleSound (file); });
+    REQUIRE (reverbSound != nullptr);
+    REQUIRE (samplerSound != nullptr);
+    MESSAGE ("For the Reverb: " << milliseconds (forReverb, 0) << "; for the Sampler: " << milliseconds (forSampler, 0));
 }
 
 TEST_CASE ("Benchmark: a sound made ready for the sampler as it loads, a minute of it in stereo" * doctest::test_suite ("benchmark")
