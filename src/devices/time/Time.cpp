@@ -461,11 +461,11 @@ int Time::startTake() noexcept
 void Time::readTake (int which, double position, double step, float& left, float& right) const noexcept
 {
     // What the take holds from its origin on (before it, silence).
-    const auto start = origin[(size_t) which];
-    const auto length = written[(size_t) which] - start;
-    const auto* first = takes[(size_t) which][0].data() + start;
-    const auto* second = takes[(size_t) which][1].data() + start;
-    position -= (double) start;
+    const auto from = origin[(size_t) which];
+    const auto length = written[(size_t) which] - from;
+    const auto* first = takes[(size_t) which][0].data() + from;
+    const auto* second = takes[(size_t) which][1].data() + from;
+    position -= (double) from;
     const auto index = (int) std::floor (position);
 
     // At a whole sample, read no faster than it came in: that sample, as it came in.

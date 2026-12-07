@@ -65,7 +65,9 @@ function(_tokens_number text out)
     math(EXPR point "${point} + ${exponent}")
 
     # Leading zeros off: the point moves with them.
-    string(REGEX MATCH "^0*" zeros "${digits}")
+    # ("^0+", not "^0*": the CMake of CI's Linux runners refuses a pattern that matches nothing, as "^0*" does where no
+    # zero leads; with no match the variable is left empty.)
+    string(REGEX MATCH "^0+" zeros "${digits}")
     string(LENGTH "${zeros}" zeroCount)
     string(LENGTH "${digits}" length)
 
