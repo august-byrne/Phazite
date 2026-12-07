@@ -901,7 +901,7 @@ TEST_CASE ("Phazite quitting in the middle of an install stops it there, leaves 
     SUBCASE ("as it unpacks")
     {
         options.hooks.downloaded = stopHere;
-        std::optional<PluginInstalls> installs (std::in_place, std::move (options));
+        std::optional<PluginInstalls> installs (std::in_place, options);
         installs->install (release.entry);
         REQUIRE (phazite::test::runTimersUntil ([&reached] { return reached.load(); }));
         installs.reset();
@@ -918,7 +918,7 @@ TEST_CASE ("Phazite quitting in the middle of an install stops it there, leaves 
     {
         options.engine = &phazite::test::getEngineContext();
         options.hooks.scanning = stopHere;
-        std::optional<PluginInstalls> installs (std::in_place, std::move (options));
+        std::optional<PluginInstalls> installs (std::in_place, options);
         installs->install (release.entry);
         REQUIRE (phazite::test::runTimersUntil ([&reached] { return reached.load(); }));
         installs.reset();
