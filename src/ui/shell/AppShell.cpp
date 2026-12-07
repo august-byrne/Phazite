@@ -6,6 +6,7 @@
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
 #include "model/versions/VersionsModel.h"
+#include "ui/browser/CataloguePage.h"
 #include "ui/browser/PluginPicker.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
@@ -44,12 +45,14 @@ namespace
 
 //==============================================================================
 AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher& keys, ComputerKeyboard& keyboard, InputGate& gate,
-                    ProjectContext& context, Settings& s, SoundPack& pack, Library& l, Previewer& p, ClipWaveformMaker* maker)
+                    ProjectContext& context, Settings& s, SoundPack& pack, PluginInstalls& installs, Library& l, Previewer& p,
+                    ClipWaveformMaker* maker)
     : engineContext (engine),
       commands (bridge),
       shortcutKeys (keys),
       projectContext (context),
       settings (s),
+      pluginInstalls (installs),
       library (l),
       previewer (p),
       computerKeyboard (keyboard),
@@ -136,6 +139,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
     browser.onPlace = [this] (const LibraryItem& item) { return placeItem (item); };
     playlist.onBrowserSoundPlaced = [this] (const juce::File& file) { browser.notePlaced (file); }; // once its clip is in
     browser.onShowSoundPack = [this] { commands.invoke ("help.phaziteSounds"); };
+    browser.onGetMorePlugins = [this] { commands.invoke ("browser.getMore"); };
     devices.onShowPresets = [this] (DeviceID device, const juce::String& name, juce::Component& target)
     { browser.showDevicePresetMenu (device, name, target); };
 
@@ -395,6 +399,17 @@ ModalCard& AppShell::showModal (std::unique_ptr<juce::Component> content, const 
     return *modal;
 }
 
+void AppShell::showCatalogue()
+{
+    // Asked again while it shows, it stays as it is.
+    if (modal != nullptr && dynamic_cast<CataloguePage*> (&modal->getContent()) != nullptr)
+        return;
+
+    auto page = std::make_unique<CataloguePage> (pluginInstalls);
+    const auto title = page->getTitle();
+    showModal (std::move (page), title, Icon::download);
+}
+
 void AppShell::closeModal()
 {
     if (modal == nullptr)
@@ -642,6 +657,18 @@ void AppShell::addCommands (CommandRegistry& registry)
                     .synonyms = { "plug-in picker", "plugin", "vst", "synth", "insert", "fx" },
                     .perform = [this] { showPluginPicker(); },
                     .isEnabled = [this] { return projectContext.hasProject(); } });
+
+    // The catalogue's free plug-ins, as the browser's row under Instruments and Effects opens it. Not among the commands a
+    // key runs while the mouse is down or over a card (ui/input/InputGate.cpp): it shows a card, which would take the mouse
+    // from a drag, or take the place of the card that shows.
+    registry.add ({ .id = "browser.getMore",
+                    .name = "Get More Plug-ins...",
+                    .category = "Browser",
+                    .description = "Lists free plug-ins under open licences to install from their makers' releases on GitHub, each "
+                                   "checked byte for byte, and removes or updates those installed.",
+                    .synonyms = { "download plug-ins", "install plug-ins", "free plugins", "vst", "vst3", "catalogue", "catalog",
+                                  "more instruments", "more effects", "synths" },
+                    .perform = [this] { showCatalogue(); } });
 
     browser.addCommands (registry); // saving presets, which the browser shows
     layout.addPanelCommands (registry, projectContext);

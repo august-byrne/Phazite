@@ -466,8 +466,11 @@ TEST_CASE ("The app's services are made together, with the settings in memory")
 {
     auto& engine = phazite::test::getEngineContext();
     phazite::test::TemporaryFolder temp;
-    phazite::AppServices services (
-        engine, { .settingsInMemory = true, .packsFolder = temp.folder, .presetsFolder = temp.folder.getChildFile ("Presets") });
+    phazite::AppServices services (engine, { .settingsInMemory = true,
+                                             .packsFolder = temp.folder,
+                                             .presetsFolder = temp.folder.getChildFile ("Presets"),
+                                             .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"),
+                                                                 .discard = phazite::PluginInstalls::deleteInstead } });
 
     // The library shows Phazite Sounds' folder, installed or not.
     CHECK (services.library.getFactorySounds() == services.soundPack.getFolder());

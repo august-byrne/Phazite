@@ -2619,3 +2619,30 @@ TEST_CASE ("A plug-in named as one of Phazite's devices saves its presets apart,
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (browser.isSwapping());
 }
+
+TEST_CASE ("Instruments and Effects end with a row that opens Get More Plug-ins, at a click and at Enter")
+{
+    BrowserScreen screen;
+    auto asked = 0;
+    screen.browser.onGetMorePlugins = [&asked] { ++asked; };
+
+    phazite::test::Mouse mouse (screen.browser.getTree());
+    mouse.click (screen.getRow ("Instruments").getCentre());
+    phazite::test::dispatchPendingMessages(); // the tree shows the rows of a place it opens
+    const auto rows = screen.getRows();
+    const auto at = rows.indexOf ("Get More Plug-ins...");
+    REQUIRE (at > rows.indexOf ("Instruments"));
+    CHECK (at == rows.indexOf ("Effects") - 1); // the last of Instruments' rows
+
+    mouse.click (screen.getRow ("Get More Plug-ins...").getCentre());
+    CHECK (asked == 1);
+    screen.window.pressKey (returnKey);
+    CHECK (asked == 2);
+
+    // Effects end with one too; Sounds, open at first, have none.
+    mouse.click (screen.getRow ("Effects").getCentre());
+    phazite::test::dispatchPendingMessages();
+    const auto all = screen.getRows();
+    CHECK (all.indexOf ("Get More Plug-ins...", false, all.indexOf ("Effects")) == all.indexOf ("Track Presets") - 1);
+    CHECK (all.indexOf ("Get More Plug-ins...") > all.indexOf ("Instruments"));
+}

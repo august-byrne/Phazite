@@ -275,9 +275,9 @@ juce::PopupMenu ActivityBar::makeSettingsMenu()
     juce::PopupMenu menu;
     addCommandItems (menu, commands, { "view.commandPalette" });
     menu.addSeparator();
-    addCommandItems (
-        menu, commands,
-        { "options.settings", "options.audioSettings", "options.midiSettings", "options.keyboardShortcuts", "options.scanPlugins" });
+    addCommandItems (menu, commands,
+                     { "options.settings", "options.audioSettings", "options.midiSettings", "options.keyboardShortcuts",
+                       "options.scanPlugins", "browser.getMore" });
     menu.addSeparator();
 
     juce::PopupMenu themes, keymaps;

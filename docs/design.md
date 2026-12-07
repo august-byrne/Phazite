@@ -106,7 +106,8 @@ The project folder, saving, export, stems, freeze and bounce:
 ## 19. Plug-in hosting and stability
 
 VST3 plug-ins in helper processes, and what happens when one crashes:
-[design/plugin-hosting.md](design/plugin-hosting.md).
+[design/plugin-hosting.md](design/plugin-hosting.md). The catalogue of free plug-ins installed from inside Phazite, each
+its maker's release checked byte for byte: [design/catalogue.md](design/catalogue.md).
 
 ## 20. Performance
 

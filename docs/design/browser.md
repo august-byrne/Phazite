@@ -28,7 +28,8 @@ name.
 | Swap: a pad's sound or a device's preset tried in place | Built | Not for plug-ins' presets, wavetables, or a pad's layers after the first |
 | Phazite Sounds as an optional download | Built | No in-app download on Linux builds without curl |
 | Updating Phazite Sounds when a new version is pinned | Planned | No roadmap step |
-| A catalogue of free plug-ins and sound packs, each pinned by its size and SHA-256 | Planned | After v1 ([roadmap](../roadmap.md#after-10)) |
+| A catalogue of free plug-ins, each pinned by its size and SHA-256 (Get More Plug-ins...; [catalogue.md](catalogue.md)) | Built | Windows and Linux archives in zips only; no check on line for a newer list |
+| Sound packs in the catalogue | Planned | After v1 ([roadmap](../roadmap.md#after-10)) |
 | The user's sounds known by analysis; Show Similar; a pad's next similar sound | Planned | After v1 ([roadmap](../roadmap.md#after-10)) |
 | Tempo detection for loops whose names don't say | Planned | After v1, with the analysis |
 | Sample maps, recorded previews of plug-ins' presets, ratings | Declined | Divisive, or covered by favorites and collections |

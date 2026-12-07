@@ -1082,6 +1082,8 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
         { "view.menus", showsView },
         { "view.searchBrowser", showsView },
         { "view.browser", showsView },
+        { "browser.getMore", "shows Get More Plug-ins in the window's card, whose installs put plug-ins in a folder of the "
+                             "app's, outside any project (CataloguePageTests.cpp, CatalogueInstallTests.cpp)" },
         { "view.project", showsView },
         { "view.versions", showsView },
         { "version.pickBranch", opensField },

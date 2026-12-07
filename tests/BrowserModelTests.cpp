@@ -202,6 +202,11 @@ TEST_CASE ("Each place holds its items, or says what it is for while it holds no
         instruments.messages
         == juce::StringArray { "Your plug-ins show here once Scan for Plug-ins, in the gear's menu at the bottom left, has found them" });
 
+    // Instruments and effects end with the row that opens the catalogue's free plug-ins; other places don't.
+    CHECK (instruments.offersPlugins);
+    CHECK (model.getContents (libraries.find (Kind::effects)).offersPlugins);
+    CHECK_FALSE (sounds.offersPlugins);
+
     // A folder of the user's that has gone says so.
     const auto folder = libraries.find (Kind::folder);
     REQUIRE (libraries.userFolder.deleteRecursively());

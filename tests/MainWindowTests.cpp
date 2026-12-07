@@ -30,9 +30,11 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/commands/internal/Undo.h"
+#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/plugins/internal/PluginHost.h"
 #include "model/project/NewProject.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TransportModel.h"
@@ -228,15 +230,17 @@ struct MainScreen
     } globals { lookAndFeel };
 
     juce::File updateFile = temp.folder.getChildFile ("Releases/phazite-update.json"); // none: a check fails, offline
-    phazite::AppServices services { phazite::test::getEngineContext(),
-                                    { .settingsInMemory = true,
-                                      .packsFolder = temp.folder.getChildFile ("Packs"),
-                                      .presetsFolder = temp.folder.getChildFile ("Presets"),
-                                      .updatesFolder = temp.folder.getChildFile ("Updates"),
-                                      .updateSource = { .updateFile = juce::URL (updateFile),
-                                                        .installerPrefix =
-                                                            juce::URL (temp.folder.getChildFile ("Releases")).toString (false) + "/",
-                                                        .releasesPage = juce::URL (temp.folder.getChildFile ("Releases")) } } };
+    phazite::AppServices services {
+        phazite::test::getEngineContext(),
+        { .settingsInMemory = true,
+          .packsFolder = temp.folder.getChildFile ("Packs"),
+          .presetsFolder = temp.folder.getChildFile ("Presets"),
+          .updatesFolder = temp.folder.getChildFile ("Updates"),
+          .updateSource = { .updateFile = juce::URL (updateFile),
+                            .installerPrefix = juce::URL (temp.folder.getChildFile ("Releases")).toString (false) + "/",
+                            .releasesPage = juce::URL (temp.folder.getChildFile ("Releases")) },
+          .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead } }
+    };
     phazite::CommandRegistry registry;
     phazite::ui::CommandBridge commands { registry };
     phazite::ProjectSession session { phazite::test::getEngineContext(), services.recentProjects, temp.folder.getChildFile ("Projects"),
@@ -1733,4 +1737,42 @@ TEST_CASE ("A value typed into a plug-in's control holds the main window, from a
 
     juce::Component alone;
     CHECK_FALSE (holds (alone));
+}
+
+TEST_CASE ("A scan for plug-ins looks in the catalogue's plug-ins' folder too, put back if the user took it away")
+{
+    phazite::test::TemporaryFolder temp;
+    juce::PropertiesFile settingsFile (temp.folder.getChildFile ("Phazite.settings"), {});
+    juce::AudioPluginFormat* vst3 = nullptr;
+
+    for (auto* format : phazite::getPluginHost (phazite::test::getEngineContext()).getFormats().getFormats())
+        if (format->getName() == "VST3")
+            vst3 = format;
+
+    REQUIRE (vst3 != nullptr);
+    const auto folder = temp.folder.getChildFile ("Plug-ins");
+    const auto countOf = [&] (const juce::File& wanted)
+    {
+        const auto path = juce::PluginListComponent::getLastSearchPath (settingsFile, *vst3);
+        auto count = 0;
+
+        for (int i = 0; i < path.getNumPaths(); ++i)
+            count += path.getRawString (i) == wanted.getFullPathName() ? 1 : 0;
+
+        return count;
+    };
+
+    // As the list first scans: the format's own folders, and this one.
+    phazite::keepScanFolder (settingsFile, *vst3, folder);
+    CHECK (countOf (folder) == 1);
+    CHECK (juce::PluginListComponent::getLastSearchPath (settingsFile, *vst3).getNumPaths()
+           == vst3->getDefaultLocationsToSearch().getNumPaths() + 1);
+
+    // The user took it away and added another: it is back, once, and theirs stays.
+    const auto theirs = temp.folder.getChildFile ("Theirs");
+    juce::PluginListComponent::setLastSearchPath (settingsFile, *vst3, juce::FileSearchPath (theirs.getFullPathName()));
+    phazite::keepScanFolder (settingsFile, *vst3, folder);
+    phazite::keepScanFolder (settingsFile, *vst3, folder);
+    CHECK (countOf (folder) == 1);
+    CHECK (countOf (theirs) == 1);
 }

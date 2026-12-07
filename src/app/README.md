@@ -7,7 +7,7 @@ is in the `phazite_app` static library, which the tests link too; the `Phazite` 
 | File | What it holds |
 |---|---|
 | `Main.cpp` | Startup: the engine context, the services and the main window; and the `PhaziteRunning` inter-process lock (a mutex on Windows) that the installer's silent update waits on. |
-| `MainWindow.*` | The main window, with its menus and dialogs; where it opens (`placeWindow()`: where it was closed, on a screen that still exists). |
+| `MainWindow.*` | The main window, with its menus and dialogs; where it opens (`placeWindow()`: where it was closed, on a screen that still exists); the folders Scan for Plug-ins looks in, with the catalogue's plug-ins' folder put back each time (`keepScanFolder()`). |
 | `ProjectSession.*` | The open project: it owns the `ProjectContext` and is the only code (with the tests) that changes which song it holds; it opens, saves, closes and imports projects, asking what it must, and waits for no plug-in. |
 | `SessionState.*` | What the session is doing, in one place: the operations under way (opening, saving, saving a copy, closing, quitting, importing, a command waiting for the plug-ins' states), what each waits for, and the tickets their callbacks hold to tell whether they are still wanted; with the table of what several at once do. |
 | `InputHold.*` | The window's one hold on its input while something waits (a command for the plug-ins' states, an audio file's work, a read of the versions), counted: a modal component of JUCE's that never shows, whose keys the main window's gate on input (`ui/input/InputGate.h`) lets through where they change nothing. |

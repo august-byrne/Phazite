@@ -523,6 +523,30 @@ struct Browser::SoundPackNode : public Node
 };
 
 //==============================================================================
+// Last under Instruments and Effects: a row that opens the catalogue's free plug-ins (onGetMorePlugins).
+struct Browser::GetMoreNode : public Node
+{
+    using Node::Node;
+
+    static juce::String getRowText() { return "Get More Plug-ins..."; }
+
+    juce::String getText() const override { return getRowText(); }
+    std::optional<Icon> getIcon() const override { return Icon::download; }
+    juce::String getUniqueName() const override { return "getMorePlugins"; }
+
+    // A click opens it, as Enter does; a double-click's second click finds it open already.
+    void clicked() override
+    {
+        if (browser.onGetMorePlugins != nullptr)
+            browser.onGetMorePlugins();
+    }
+
+    void activate() override { clicked(); }
+
+    juce::String getTooltip() override { return "Free plug-ins to download and install, each under its own licence"; }
+};
+
+//==============================================================================
 // A sound, MIDI file, preset, device or folder. A device's row opens to its presets, while it has some.
 struct Browser::ItemNode : public Node
 {
@@ -1122,6 +1146,9 @@ void Browser::addRows (juce::TreeViewItem& parent, const BrowserContents& conten
 
     for (const auto& message : contents.messages)
         parent.addSubItem (new MessageNode (*this, message));
+
+    if (contents.offersPlugins)
+        parent.addSubItem (new GetMoreNode (*this));
 }
 
 void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& contents)
@@ -1134,7 +1161,8 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
         pack,
         place,
         item,
-        message
+        message,
+        getMore
     };
 
     struct Wanted
@@ -1145,7 +1173,7 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
     };
 
     std::vector<Wanted> wanted;
-    wanted.reserve (contents.places.size() + contents.items.size() + (size_t) contents.messages.size() + 1);
+    wanted.reserve (contents.places.size() + contents.items.size() + (size_t) contents.messages.size() + 2);
 
     if (contents.offersSoundPack)
         wanted.push_back ({ "soundPack", Kind::pack, 0 });
@@ -1158,6 +1186,9 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
 
     for (int i = 0; i < contents.messages.size(); ++i)
         wanted.push_back ({ "message:" + contents.messages[i], Kind::message, (size_t) i });
+
+    if (contents.offersPlugins)
+        wanted.push_back ({ "getMorePlugins", Kind::getMore, 0 });
 
     std::set<juce::String> wantedNames;
 
@@ -1241,6 +1272,9 @@ void Browser::updateRows (juce::TreeViewItem& parent, const BrowserContents& con
                 break;
             case Kind::message:
                 made = new MessageNode (*this, contents.messages[(int) each.index]);
+                break;
+            case Kind::getMore:
+                made = new GetMoreNode (*this);
                 break;
         }
 

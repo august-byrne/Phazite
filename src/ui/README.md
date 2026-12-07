@@ -194,6 +194,7 @@ The mixer, the Devices view and the inspector.
 | `FilterBar.*` | The filters under its search. |
 | `SoundView.*` | What a sound selected in the browser holds, under its tree: its waveform, whether it is a loop (at what tempo, how many bars) or a one-shot, how long it lasts, and its format. |
 | `PluginPicker.*` | The plug-in picker (F8). |
+| `CataloguePage.*` | Get More Plug-ins (`browser.getMore`), in the window's modal card: the catalogue's free plug-ins by category, a filter, and each row's one button whose word is its state (Install, Cancel with the share downloaded, Remove, Update, Open Its Page), through `services/CatalogueInstalls.h`. Every word it shows is in one place at the top of its `.cpp`. |
 | `TreeState.*` | What the browser's tree shows of its rows, as a value: the rows open by their paths, the row selected and how far it is scrolled, which each of its roots holds and its tree is brought to; and the open rows as the settings keep them between sessions. |
 
 ## project/

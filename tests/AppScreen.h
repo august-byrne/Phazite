@@ -6,6 +6,7 @@
 // message box can't show without a display.
 #pragma once
 
+#include "CatalogueTestHelpers.h"
 #include "SessionIdle.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
@@ -24,6 +25,7 @@
 #include "ui/mixer/DevicesView.h"
 #include "ui/shell/AppShell.h"
 
+#include <optional>
 #include <vector>
 
 namespace phazite::test
@@ -31,10 +33,12 @@ namespace phazite::test
 // Members in the order the app makes them, so that they go in the order the app destroys them.
 struct AppScreen
 {
-    // With the audio clips' waveforms a maker makes, as the main window has them, or none (most tests).
-    explicit AppScreen (ui::ClipWaveformMaker* maker = nullptr)
-        : shell (services.engineContext, commands, shortcutKeys, keyboard, gate, session.getContext(), services.settings,
-                 services.soundPack, services.library, *services.previewer, maker)
+    // With the audio clips' waveforms a maker makes, as the main window has them, or none (most tests); and Get More
+    // Plug-ins' catalogue (CataloguePageTests.cpp), or the one Phazite ships. What it installs goes in the test's folder.
+    explicit AppScreen (ui::ClipWaveformMaker* maker = nullptr, std::optional<Catalogue> given = std::nullopt)
+        : catalogue (given.has_value() ? std::move (*given) : readCatalogueFile (getSourceCatalogueFile())),
+          shell (services.engineContext, commands, shortcutKeys, keyboard, gate, session.getContext(), services.settings,
+                 services.soundPack, services.pluginInstalls, services.library, *services.previewer, maker)
     {
         // As Main.cpp and MainWindow do.
         addSongCommands (registry, session.getContext(), progressHost);
@@ -64,10 +68,14 @@ struct AppScreen
         ~VersionsFinished() { waitForVersionsFinished(); }
     } versionsFinished;
 
+    Catalogue catalogue;
     AppServices services { getEngineContext(),
                            { .settingsInMemory = true,
                              .packsFolder = temp.folder.getChildFile ("Packs"),
-                             .presetsFolder = temp.folder.getChildFile ("Presets") } };
+                             .presetsFolder = temp.folder.getChildFile ("Presets"),
+                             .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"),
+                                                 .catalogue = catalogue,
+                                                 .discard = phazite::PluginInstalls::deleteInstead } } };
     TestProgressHost progressHost; // the main window's part
     CommandRegistry registry;
     ui::CommandBridge commands { registry };

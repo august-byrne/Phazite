@@ -163,9 +163,9 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
 #endif
     setInterfaceScale ((float) services.settings.get (Settings::interfaceScale));
 
-    auto content =
-        std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, inputGate, s.getContext(),
-                                        services.settings, services.soundPack, services.library, *services.previewer, &clipWaveforms);
+    auto content = std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, inputGate,
+                                                   s.getContext(), services.settings, services.soundPack, services.pluginInstalls,
+                                                   services.library, *services.previewer, &clipWaveforms);
     shell = content.get();
     setContentOwned (content.release(), false);
 
@@ -1094,10 +1094,26 @@ void MainWindow::showPluginList()
     list->setSize (800, 600);
     pluginListWindow = launch (list, "Plug-ins", { .resizable = true, .cornerResizer = true });
 
-    // Start a VST3 scan, as the list's "Options... > Scan for new or updated VST3 plug-ins" would.
+    // Start a VST3 scan, as the list's "Options... > Scan for new or updated VST3 plug-ins" would, in the folders it keeps
+    // and the catalogue's plug-ins' folder.
     for (auto* format : host.getFormats().getFormats())
+    {
         if (format->getName() == "VST3")
+        {
+            if (services.settingsFile != nullptr)
+                keepScanFolder (*services.settingsFile, *format, services.pluginInstalls.getFolder());
+
             list->scanFor (*format);
+        }
+    }
+}
+
+void keepScanFolder (juce::PropertiesFile& settingsFile, juce::AudioPluginFormat& format, const juce::File& folder)
+{
+    auto path = juce::PluginListComponent::getLastSearchPath (settingsFile, format);
+
+    if (path.addIfNotAlreadyThere (folder))
+        juce::PluginListComponent::setLastSearchPath (settingsFile, format, path);
 }
 
 void MainWindow::changeListenerCallback (juce::ChangeBroadcaster* source)

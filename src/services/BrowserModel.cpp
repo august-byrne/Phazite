@@ -809,6 +809,7 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
         case Kind::instruments:
         case Kind::effects:
             describeDevices (contents, place.kind == Kind::instruments);
+            contents.offersPlugins = true;
             hint = "Your plug-ins show here once Scan for Plug-ins, in the gear's menu at the bottom left, has found them";
             break;
         case Kind::trackPresets: // lists of presets: describeShelf()

@@ -54,7 +54,8 @@ struct BrowserContents
     bool offersSoundPack = false;     // first, while Phazite Sounds aren't installed: the row that downloads them
     std::vector<BrowserPlace> places; // the collections, under Collections; a container's presets, under Instruments or Effects
     std::vector<LibraryItem> items;
-    juce::StringArray messages; // last: lines of text, such as what a place is for while it holds nothing
+    juce::StringArray messages; // lines of text, such as what a place is for while it holds nothing
+    bool offersPlugins = false; // last, under Instruments and Effects: the row that opens the catalogue's free plug-ins
 
     // Under Instruments and Effects: how many presets each device's row holds, by the device's key (LibraryItem::getKey()),
     // for those that hold any; -1 for each while the index doesn't know (in a library larger than it holds), when the row

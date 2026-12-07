@@ -66,7 +66,7 @@ public:
     {
         Problem problem = Problem::none;
         juce::URL address {}; // where it was read from in the end, or where it stopped
-        int status = 0;       // the answer's status, for badStatus
+        int status = 0;       // the last answer's status (200 when it arrived, a redirect's where one was refused); 0 if none came
 
         // What arrived, all of it: fetch()'s temporary file, beside the file it is for (its name and ".part"), which goes
         // with this unless overwriteTargetFileWithTemporary() moves it there first, or fetchToMemory()'s bytes; its size; its

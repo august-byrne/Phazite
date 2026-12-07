@@ -7,7 +7,7 @@
 .DESCRIPTION
     Needs no administrator rights: the installer runs with /CURRENTUSER, so what it registers goes into this user's part of
     the registry (HKCU), and its shortcut into this user's Start menu. It checks:
-      - the files: Phazite.exe, PhaziteHost.exe, the fonts, the presets, the licenses and NOTICES.txt;
+      - the files: Phazite.exe, PhaziteHost.exe, the fonts, the presets, the catalogue, the licenses and NOTICES.txt;
       - that a project (.phazite) opens in Phazite, and that DAWproject files (.dawproject) offer it in Open With;
       - the Start menu's shortcut and the uninstaller's entry, with the installer's version;
     then, after the uninstaller: that none of them is left. It stops before installing if Phazite is open, or if this user's
@@ -81,7 +81,7 @@ if ($install.ExitCode -eq 0) {
     # The files.
     foreach ($file in @('Phazite.exe', 'PhaziteHost.exe', 'NOTICES.txt', 'licenses\Phazite.txt', 'licenses\JUCE.txt',
                         'licenses\RubberBand.txt', 'licenses\Inter.txt', 'licenses\ASIO-SDK.txt', 'fonts\Inter\OFL.txt',
-                        'fonts\Inter\Inter-Regular.ttf', 'unins000.exe')) {
+                        'fonts\Inter\Inter-Regular.ttf', 'catalogue\catalogue.json', 'unins000.exe')) {
         Write-Check (Test-Path -LiteralPath (Join-Path $app $file) -PathType Leaf) "installed $file"
     }
     $presets = @(Get-ChildItem -LiteralPath (Join-Path $app 'presets') -Recurse -File -ErrorAction SilentlyContinue)

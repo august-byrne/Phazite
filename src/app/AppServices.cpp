@@ -10,6 +10,16 @@
 
 namespace phazite
 {
+namespace
+{
+    // The installs' options, on the services' engine, whose plug-in list what they install joins.
+    PluginInstalls::Options withEngine (PluginInstalls::Options options, EngineContext& engine)
+    {
+        options.engine = &engine;
+        return options;
+    }
+} // namespace
+
 struct AppServices::PluginLists final : private juce::ChangeListener
 {
     PluginLists (PluginHost& h, Settings& s, Library& l)
@@ -120,6 +130,7 @@ AppServices::AppServices (EngineContext& context, AppServicesOptions options)
       settings (settingsFile.get()),
       recentProjects (settings),
       soundPack (options.packsFolder, options.soundPackRelease),
+      pluginInstalls (withEngine (std::move (options.pluginInstalls), context)),
       updates (settings, options.updatesFolder, options.updateSource),
       library (engineContext, settings, soundPack.getFolder(), options.presetsFolder, options.factoryPresetsFolder,
                options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Library facts.txt")),

@@ -61,6 +61,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [InstallDelete]
 ; The folders the app ships, put there afresh each time: what an older version had and this one doesn't, goes.
+Type: filesandordirs; Name: "{app}\catalogue"
 Type: filesandordirs; Name: "{app}\fonts"
 Type: filesandordirs; Name: "{app}\licenses"
 Type: filesandordirs; Name: "{app}\presets"
@@ -68,6 +69,7 @@ Type: filesandordirs; Name: "{app}\presets"
 [Files]
 Source: "{#AppFolder}\Phazite.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppFolder}\PhaziteHost.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#AppFolder}\catalogue\*"; DestDir: "{app}\catalogue"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#AppFolder}\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#AppFolder}\presets\*"; DestDir: "{app}\presets"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#NoticesFolder}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion

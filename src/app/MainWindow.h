@@ -204,4 +204,8 @@ juce::StringArray getMainMenuNames();
 // its title bar (windowShownAtLeast pixels each way), as when the screen it was on is gone, or if saved is empty.
 std::optional<juce::Rectangle<int>> placeWindow (juce::Rectangle<int> saved, const juce::Array<juce::Rectangle<int>>& screens);
 inline constexpr int windowShownAtLeast = 64;
+
+// The folders a scan of that format looks in, as JUCE's plug-in list keeps them in the settings, with that folder among them
+// (the catalogue's plug-ins': CatalogueInstalls.h), put back each time the list scans, should the user have taken it away.
+void keepScanFolder (juce::PropertiesFile&, juce::AudioPluginFormat&, const juce::File& folder);
 } // namespace phazite

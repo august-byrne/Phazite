@@ -138,6 +138,7 @@ version.editMessage
 version.bounceEach
 version.showAutomatic
 device.add | F8
+browser.getMore
 device.savePreset
 track.savePreset
 view.toggleLeftPanel | ctrl + alt + B

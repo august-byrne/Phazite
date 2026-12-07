@@ -81,6 +81,9 @@ public:
     // Shows the welcome window's Phazite Sounds page: after a download failed, or where Phazite can't download.
     std::function<void()> onShowSoundPack;
 
+    // Opens Get More Plug-ins (the command browser.getMore): its row, last under Instruments and Effects, clicked or entered.
+    std::function<void()> onGetMorePlugins;
+
     // An item went into the song, placed or dropped there.
     std::function<void (const LibraryItem&)> onUsed;
 
@@ -166,6 +169,7 @@ private:
     struct PlaceNode;
     struct MessageNode;
     struct SoundPackNode;
+    struct GetMoreNode;
     struct RootNode;
     struct Tree;
     struct TreeHover;

@@ -32,4 +32,14 @@ A new dependency that ships goes into that list, with its notice; one compiled i
 
 An example song that someone else made ships as its notes alone (`resources/songs/`), under CC0 or CC BY: people take an example song apart and save it as their own, and those licenses ask nothing more of what they make from it than credit, which the song's project notes carry with it. Its notice goes into the list too.
 
+## Offered, not shipped
+
+**Get More Plug-ins...** lists free plug-ins that other people make, under licences Phazite's may sit beside, and installs
+those the user picks from their makers' releases on GitHub ([design/catalogue.md](design/catalogue.md)). They are not
+part of Phazite: none of their code is in it, nothing of theirs goes into the installer or into
+`resources/licenses/notices.json`, and Phazite downloads one only when the user asks, checked byte for byte against the
+list. Each stays under its own licence, which its row names and links to, and whose text, where its archive holds one, is
+installed beside it. The list itself, `resources/catalogue/catalogue.json`, is Phazite's own data: names, addresses,
+sizes and hashes.
+
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg Media Technologies GmbH. Phazite shows neither's logo ([design section 22](design.md#22-privacy-licences-and-trademarks)). Visual Studio Code is a trademark of Microsoft Corporation; Phazite isn't affiliated with or endorsed by Microsoft, and its themes don't carry VS Code's name.

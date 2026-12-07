@@ -1,0 +1,598 @@
+{
+  "entries": [
+    {
+      "id": "dexed",
+      "name": "Dexed",
+      "maker": "Pascal Gauthier",
+      "kind": "plugin",
+      "category": "instrument",
+      "what": "An FM synth that emulates the Yamaha DX7.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/asb2m10/dexed/blob/master/LICENSE",
+      "homepage": "https://github.com/asb2m10/dexed",
+      "version": "1.1.1",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/asb2m10/dexed/releases/download/v1.1.1/Dexed-1.1.1-win.zip",
+          "size": 12355520,
+          "sha256": "567eabcfd15674aaae51ca8cbe30b003c6562aeb18ee5bef1f86249cbb3e319c",
+          "plugins": [ "Dexed.vst3" ],
+          "licenceFile": "LICENSE"
+        },
+        "linux-x64": {
+          "url": "https://github.com/asb2m10/dexed/releases/download/v1.1.1/Dexed-1.1.1-lnx.zip",
+          "size": 10448230,
+          "sha256": "54127bb66a88e5dff23001d2c4141b47da233f71290b02be070e3f7326cb7ba6",
+          "plugins": [ "Dexed.vst3" ],
+          "licenceFile": "LICENSE"
+        }
+      }
+    },
+    {
+      "id": "six-sines",
+      "name": "Six Sines",
+      "maker": "baconpaul",
+      "kind": "plugin",
+      "category": "instrument",
+      "what": "An FM, PM and RM synth with a 6x6 matrix.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/baconpaul/six-sines/blob/main/resources/LICENSE_GPL3",
+      "homepage": "https://github.com/baconpaul/six-sines",
+      "version": "1.2.1",
+      "note": "Its source is under the MIT licence; the plug-in it builds is under the GPL-3.0.",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/baconpaul/six-sines/releases/download/v1.2.1/six-sines-Windows-2026-07-20-18ecb36.zip",
+          "size": 22398434,
+          "sha256": "9f7c7fa5cb1c5e11b53c0a9306ee443149cc7bc0a109380dbbe1578f3a7b6e5d",
+          "plugins": [ "installer_copy/Six Sines.vst3" ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/baconpaul/six-sines/releases/download/v1.2.1/six-sines-Linux-2026-07-20-18ecb36.zip",
+          "size": 28862299,
+          "sha256": "9b5353eebfec3e462c80ed8c0f53c965e6262bb38537518159cce71de7eace41",
+          "plugins": [ "six-sines_assets/Six Sines.vst3" ],
+          "licenceFile": "six-sines_assets/LICENSE_GPL3"
+        }
+      }
+    },
+    {
+      "id": "js80p",
+      "name": "JS80P",
+      "maker": "Attila Magyar",
+      "kind": "plugin",
+      "category": "instrument",
+      "what": "A subtractive polyphonic synth with modulation.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/attilammagyar/js80p/blob/main/LICENSE.txt",
+      "homepage": "https://github.com/attilammagyar/js80p",
+      "version": "4.1.1",
+      "note": "Needs a processor with AVX.",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/attilammagyar/js80p/releases/download/v4.1.1/js80p-4_1_1-windows-x86_64-avx-vst3_single.zip",
+          "size": 5213335,
+          "sha256": "ec70ac33ac7cb53a803776f0bb1c577e0730744bdcbfb8ce9590475233637053",
+          "plugins": [ "js80p-4_1_1-windows-x86_64-avx-vst3_single/js80p.vst3" ],
+          "licenceFile": "js80p-4_1_1-windows-x86_64-avx-vst3_single/LICENSE.txt"
+        },
+        "linux-x64": {
+          "url": "https://github.com/attilammagyar/js80p/releases/download/v4.1.1/js80p-4_1_1-linux-x86_64-avx-vst3_single.zip",
+          "size": 4574253,
+          "sha256": "1da54fcb20d488855767abd07056a1ac0e99545ef6da244bc9a7c0be98ce6acb",
+          "plugins": [ "js80p-4_1_1-linux-x86_64-avx-vst3_single/js80p.vst3" ],
+          "licenceFile": "js80p-4_1_1-linux-x86_64-avx-vst3_single/LICENSE.txt"
+        }
+      }
+    },
+    {
+      "id": "ripplerx",
+      "name": "RipplerX",
+      "maker": "TiagoLr",
+      "kind": "plugin",
+      "category": "instrument",
+      "what": "A physically modelled synth.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/tiagolr/ripplerx/blob/master/LICENSE",
+      "homepage": "https://github.com/tiagolr/ripplerx",
+      "version": "1.5.20",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/tiagolr/ripplerx/releases/download/v1.5.20/ripplerx-win-v1.5.20.zip",
+          "size": 6953124,
+          "sha256": "92c77095c8f0881a1763307cea3aae7a1ffad23a1aae800e6f51aa056998bda3",
+          "plugins": [ "ripplerx-win/VST3/RipplerX.vst3" ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/tiagolr/ripplerx/releases/download/v1.5.20/ripplerx-linux-v1.5.20.zip",
+          "size": 6361099,
+          "sha256": "e39e0296d120c3eb4a844dfa3a72b8ed8f6091c3bacdde03d1172d985e69570f",
+          "plugins": [ "ripplerx-linux/VST3/RipplerX.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "jc303",
+      "name": "JC303",
+      "maker": "midilab",
+      "kind": "plugin",
+      "category": "instrument",
+      "what": "An emulation of the TB-303, with a sequencer and presets.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/midilab/jc303/blob/main/LICENSE",
+      "homepage": "https://github.com/midilab/jc303",
+      "version": "0.14.1",
+      "note": "Parts of it are under the MIT licence, and some of its filter's files under the AGPL-3.0-or-later.",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/midilab/jc303/releases/download/v0.14.1/jc303-0.14.1-windows_x64-plugins.zip",
+          "size": 27466262,
+          "sha256": "0ce97c9b099b8d5cb9e16a7f04e8d8014c55e0b7793b66b9b6b9396eb1bacfb7",
+          "plugins": [ "JC-303_Windows_X64-0.14.1/VST3/JC303.vst3" ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/midilab/jc303/releases/download/v0.14.1/jc303-0.14.1-linux_x64-plugins.zip",
+          "size": 28701453,
+          "sha256": "9c85a7df9389f9ad5ea3f52cda980fa93aa4fefcf1b61f2ee6f0f5660f1deff8",
+          "plugins": [ "JC-303_Linux_X64-0.14.1/VST3/JC303.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "intersect",
+      "name": "INTERSECT",
+      "maker": "tucktuckg00se",
+      "kind": "plugin",
+      "category": "instrument",
+      "what": "A non-destructive sample slicer, with time stretching and settings for each slice.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/tucktuckg00se/INTERSECT/blob/main/LICENSE",
+      "homepage": "https://github.com/tucktuckg00se/INTERSECT",
+      "version": "0.20.2",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/tucktuckg00se/INTERSECT/releases/download/v0.20.2/INTERSECT-v0.20.2-Windows-x64.zip",
+          "size": 8032219,
+          "sha256": "c7a3799ee3be1f1eb1f7b67e5d47e12fa27a3bdcc4a2a314e663a49189303503",
+          "plugins": [ "INTERSECT.vst3" ],
+          "licenceFile": "LICENSE"
+        },
+        "linux-x64": {
+          "url": "https://github.com/tucktuckg00se/INTERSECT/releases/download/v0.20.2/INTERSECT-v0.20.2-Linux-x64.zip",
+          "size": 9611578,
+          "sha256": "944663dc582c4ca3b85448a228f682772163fb442996e92b95941af572950f54",
+          "plugins": [ "INTERSECT.vst3" ],
+          "licenceFile": "LICENSE"
+        }
+      }
+    },
+    {
+      "id": "dragonfly-reverb",
+      "name": "Dragonfly Reverb",
+      "maker": "Michael Willis",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "Four reverbs: a hall, a room, a plate and early reflections.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/michaelwillis/dragonfly-reverb/blob/master/LICENSE",
+      "homepage": "https://github.com/michaelwillis/dragonfly-reverb",
+      "version": "3.2.10",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/michaelwillis/dragonfly-reverb/releases/download/3.2.10/dragonfly-reverb-3.2.10-win64.zip",
+          "size": 22447365,
+          "sha256": "ca5f35f9dcd9a33f06490d3c92f04061a1a798cb81257d5ca5851bdda0824c66",
+          "plugins": [
+            "dragonfly-reverb-3.2.10/DragonflyHallReverb.vst3",
+            "dragonfly-reverb-3.2.10/DragonflyRoomReverb.vst3",
+            "dragonfly-reverb-3.2.10/DragonflyPlateReverb.vst3",
+            "dragonfly-reverb-3.2.10/DragonflyEarlyReflections.vst3"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cloudreverb",
+      "name": "CloudReverb",
+      "maker": "xunil-cloud",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "An algorithmic reverb based on CloudSeed.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/xunil-cloud/CloudReverb/blob/master/LICENSE",
+      "homepage": "https://github.com/xunil-cloud/CloudReverb",
+      "version": "0.5",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/xunil-cloud/CloudReverb/releases/download/v0.5/CloudReverb-v0.5-Windows-x86_64.zip",
+          "size": 8238611,
+          "sha256": "2674dab0c2dd58bb98cc9acdb612cc411b5baa7d896db20127b21fc6a22868a2",
+          "plugins": [ "CloudReverb-v0.5-Windows-x86_64/VST3/CloudReverb.vst3" ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/xunil-cloud/CloudReverb/releases/download/v0.5/CloudReverb-v0.5-Linux-x86_64.zip",
+          "size": 7050789,
+          "sha256": "81cda6a9979cdbaf4d7a261338e59b87c2d4f4a123d05049a5aeaaabe399e6d1",
+          "plugins": [ "CloudReverb-v0.5-Linux-x86_64/VST3/CloudReverb.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "reev-r",
+      "name": "REEV-R",
+      "maker": "TiagoLr",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "A convolution reverb, with modulation before and after it.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/tiagolr/reevr/blob/master/LICENSE",
+      "homepage": "https://github.com/tiagolr/reevr",
+      "version": "1.4.0",
+      "note": "One impulse response comes with it.",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/tiagolr/reevr/releases/download/v1.4.0/reevr-win-v1.4.0.zip",
+          "size": 7730204,
+          "sha256": "d22f2c2421f4d3b52040bad8878ec37c96f1c69413f231f689769833dfffb864",
+          "plugins": [ "reevr-win/VST3/REEV-R.vst3" ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/tiagolr/reevr/releases/download/v1.4.0/reevr-linux-v1.4.0.zip",
+          "size": 7549063,
+          "sha256": "243da8bd8b90e60372f75ddea9a6ae54c5a1dd7f2071b0050e47ed613c511f8f",
+          "plugins": [ "reevr-linux/VST3/REEV-R.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "master-me",
+      "name": "master_me",
+      "maker": "Klaus Scheuermann",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "An automatic mastering chain: a leveller, a compressor and a limiter.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/trummerschlunk/master_me/blob/master/LICENSE",
+      "homepage": "https://github.com/trummerschlunk/master_me",
+      "version": "1.3.1",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/trummerschlunk/master_me/releases/download/1.3.1/master_me-1.3.1-win64.zip",
+          "size": 13178088,
+          "sha256": "0122b72259fd54f99854d038cd7f850f06f6f62d68495f6cc15f57251938fd72",
+          "plugins": [ "master_me-1.3.1/master_me.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "zam-plugins",
+      "name": "Zam Plugins",
+      "maker": "Damien Zammit",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "Nineteen plug-ins: compressors, gates, equalizers, a delay, a tube, a phono stage, a limiter and multiband ones.",
+      "licence": "GPL-2.0",
+      "licenceUrl": "https://github.com/zamaudio/zam-plugins/blob/master/COPYING",
+      "homepage": "https://github.com/zamaudio/zam-plugins",
+      "version": "4.5",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/zamaudio/zam-plugins/releases/download/4.5/zam-plugins-4.5-win64.zip",
+          "size": 128302481,
+          "sha256": "745990b0acdda1cc319cd55aafdf61b6f258015810f310abd31d8bbe849e4da8",
+          "plugins": [
+            "zam-plugins-4.5/ZaMaximX2.vst3",
+            "zam-plugins-4.5/ZaMultiComp.vst3",
+            "zam-plugins-4.5/ZaMultiCompX2.vst3",
+            "zam-plugins-4.5/ZamAutoSat.vst3",
+            "zam-plugins-4.5/ZamComp.vst3",
+            "zam-plugins-4.5/ZamCompX2.vst3",
+            "zam-plugins-4.5/ZamDelay.vst3",
+            "zam-plugins-4.5/ZamDynamicEQ.vst3",
+            "zam-plugins-4.5/ZamEQ2.vst3",
+            "zam-plugins-4.5/ZamEcho.vst3",
+            "zam-plugins-4.5/ZamGEQ31.vst3",
+            "zam-plugins-4.5/ZamGate.vst3",
+            "zam-plugins-4.5/ZamGateX2.vst3",
+            "zam-plugins-4.5/ZamGrains.vst3",
+            "zam-plugins-4.5/ZamHeadX2.vst3",
+            "zam-plugins-4.5/ZamNoise.vst3",
+            "zam-plugins-4.5/ZamPhono.vst3",
+            "zam-plugins-4.5/ZamTube.vst3",
+            "zam-plugins-4.5/ZamVerb.vst3"
+          ]
+        }
+      }
+    },
+    {
+      "id": "gate12",
+      "name": "gate12",
+      "maker": "TiagoLr",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "A trance gate and volume shaper.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/tiagolr/gate12/blob/master/LICENSE",
+      "homepage": "https://github.com/tiagolr/gate12",
+      "version": "1.3.3",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/tiagolr/gate12/releases/download/v1.3.3/gate12-win-v1.3.3.zip",
+          "size": 6383770,
+          "sha256": "93b1056a40a341452804260a165ce9ce0feaad65eedbcf192319910671f54cf5",
+          "plugins": [ "gate12-win/VST3/GATE-12.vst3" ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/tiagolr/gate12/releases/download/v1.3.3/gate12-linux-v1.3.3.zip",
+          "size": 5135883,
+          "sha256": "fa19ebf1cacd064c5c2fc687894ffc7400a92e9887f6db3cc3f2f59042d07cad",
+          "plugins": [ "gate12-linux/VST3/GATE-12.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "time12",
+      "name": "time12",
+      "maker": "TiagoLr",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "A delay modulator that follows an envelope.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/tiagolr/time12/blob/master/LICENSE",
+      "homepage": "https://github.com/tiagolr/time12",
+      "version": "1.2.3",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/tiagolr/time12/releases/download/v1.2.3/time12-win-v1.2.3.zip",
+          "size": 5539406,
+          "sha256": "b5699e49850826a8279e315d51cc8cf92636fc98d5d649bcfadd7ae026982989",
+          "plugins": [ "time12-win/VST3/TIME-12.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "filtr",
+      "name": "filtr",
+      "maker": "TiagoLr",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "A filter modulator that follows an envelope.",
+      "licence": "AGPL-3.0",
+      "licenceUrl": "https://github.com/tiagolr/filtr/blob/master/LICENSE",
+      "homepage": "https://github.com/tiagolr/filtr",
+      "version": "1.3.0",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/tiagolr/filtr/releases/download/v1.3.0/filtr-win-v1.3.0.zip",
+          "size": 6599776,
+          "sha256": "7d77c3369ebc6ca8cc85baef08b1d9d8164cf79da2a2f3f4ca48fb54a9d87b98",
+          "plugins": [ "filtr-win/VST3/FILT-R.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "fire",
+      "name": "Fire",
+      "maker": "Yifeng (Jerry)",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "A multiband distortion and modulation effect.",
+      "licence": "AGPL-3.0",
+      "licenceUrl": "https://github.com/jerryuhoo/Fire/blob/master/LICENSE.md",
+      "homepage": "https://github.com/jerryuhoo/Fire",
+      "version": "2.1.0",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/jerryuhoo/Fire/releases/download/v2.1.0/Fire-2.1.0-Windows.zip",
+          "size": 25746890,
+          "sha256": "5edba759e47b3fb808c77ccf79c542f4470d99eff0ed06ba801a0f9b1ad2e3d7",
+          "plugins": [ "VST3/Fire.vst3" ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/jerryuhoo/Fire/releases/download/v2.1.0/Fire-2.1.0-Linux.zip",
+          "size": 26623460,
+          "sha256": "4acab8722a767522f5b146e68dca5dd3accc38a71171f1e708a3d317efaa33fb",
+          "plugins": [ "VST3/Fire.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "peakeater",
+      "name": "PeakEater",
+      "maker": "Vladyslav Voinov",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "A clipper and waveshaper.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/vvvar/PeakEater/blob/master/LICENSE.md",
+      "homepage": "https://github.com/vvvar/PeakEater",
+      "version": "0.8.2",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/vvvar/PeakEater/releases/download/v0.8.2/peakeater-v0.8.2-Windows-x86_64.zip",
+          "size": 3727973,
+          "sha256": "6bae14feb7ea19beed6faf4a6984168521d2deb1351db9da5c208d274254e075",
+          "plugins": [ "peakeater_artefacts/Release/VST3/peakeater.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "wolf-shaper",
+      "name": "Wolf Shaper",
+      "maker": "Wolf Plugins",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "A waveshaper with a spline editor.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/wolf-plugins/wolf-shaper/blob/master/LICENSE",
+      "homepage": "https://github.com/wolf-plugins/wolf-shaper",
+      "version": "1.0.2",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/wolf-plugins/wolf-shaper/releases/download/v1.0.2/wolf-shaper-v1.0.2+20230515144200-windows-x64.zip",
+          "size": 5481008,
+          "sha256": "42a703a5f71b19855d9213d57f2261d2182c73c73d39730775188df3e4c47da9",
+          "plugins": [ "bin/wolf-shaper.vst3" ]
+        },
+        "linux-x64": {
+          "url": "https://github.com/wolf-plugins/wolf-shaper/releases/download/v1.0.2/wolf-shaper-v1.0.2-linux-x64.zip",
+          "size": 5089663,
+          "sha256": "8b844e9b535d2b8a8a07fc6cec207beae8161f7d6da36e4a856a766aa441b848",
+          "plugins": [ "wolf-shaper.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "aida-x",
+      "name": "AIDA-X",
+      "maker": "Aida DSP",
+      "kind": "plugin",
+      "category": "effect",
+      "what": "Plays neural models of amps and pedals, with a cabinet's impulse response.",
+      "licence": "GPL-3.0-or-later",
+      "licenceUrl": "https://github.com/AidaDSP/AIDA-X/blob/main/LICENSE",
+      "homepage": "https://github.com/AidaDSP/AIDA-X",
+      "version": "1.1.0",
+      "note": "One amp model and one cabinet's impulse response come with it.",
+      "archives": {
+        "windows-x64": {
+          "url": "https://github.com/AidaDSP/AIDA-X/releases/download/1.1.0/AIDA-X-1.1.0-win64.zip",
+          "size": 7620387,
+          "sha256": "648612e80a598b17778374e42c54fdddd4199a844f7b290ad38f6b3256551425",
+          "plugins": [ "AIDA-X-1.1.0/AIDA-X.vst3" ]
+        }
+      }
+    },
+    {
+      "id": "sfizz",
+      "name": "sfizz",
+      "maker": "SFZ Tools",
+      "kind": "link",
+      "category": "instrument",
+      "what": "Plays sampled instruments in the SFZ format.",
+      "licence": "BSD-2-Clause",
+      "licenceUrl": "https://github.com/sfztools/sfizz/blob/develop/LICENSE",
+      "homepage": "https://github.com/sfztools/sfizz",
+      "version": "1.2.3"
+    },
+    {
+      "id": "zl-equalizer-2",
+      "name": "ZL Equalizer 2",
+      "maker": "ZL Audio",
+      "kind": "link",
+      "category": "effect",
+      "what": "A dynamic equalizer.",
+      "licence": "AGPL-3.0",
+      "licenceUrl": "https://github.com/ZL-Audio/ZLEqualizer/blob/main/LICENSE.md",
+      "homepage": "https://github.com/ZL-Audio/ZLEqualizer",
+      "version": "1.4.2"
+    },
+    {
+      "id": "surge-xt",
+      "name": "Surge XT",
+      "maker": "Surge Synthesizer Team",
+      "kind": "link",
+      "category": "instrument",
+      "what": "A hybrid synth, with twelve effects.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/surge-synthesizer/surge/blob/main/LICENSE",
+      "homepage": "https://github.com/surge-synthesizer/surge",
+      "version": "1.3.4"
+    },
+    {
+      "id": "geonkick",
+      "name": "Geonkick",
+      "maker": "Quamplex",
+      "kind": "link",
+      "category": "instrument",
+      "what": "A synth of kicks and percussion.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/quamplex/geonkick/blob/main/LICENSE",
+      "homepage": "https://github.com/quamplex/geonkick",
+      "version": "3.9.1"
+    },
+    {
+      "id": "odin-2",
+      "name": "Odin 2",
+      "maker": "TheWaveWarden",
+      "kind": "link",
+      "category": "instrument",
+      "what": "A synth.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/TheWaveWarden/odin2/blob/master/LICENSE",
+      "homepage": "https://github.com/TheWaveWarden/odin2",
+      "version": "2.4.1"
+    },
+    {
+      "id": "wavetable",
+      "name": "Wavetable",
+      "maker": "Roland Rabien",
+      "kind": "link",
+      "category": "instrument",
+      "what": "A wavetable synth.",
+      "licence": "BSD-3-Clause",
+      "licenceUrl": "https://github.com/FigBug/Wavetable/blob/master/LICENSE",
+      "homepage": "https://github.com/FigBug/Wavetable",
+      "version": "1.0.37"
+    },
+    {
+      "id": "chow-tape-model",
+      "name": "ChowTapeModel",
+      "maker": "jatinchowdhury18",
+      "kind": "link",
+      "category": "effect",
+      "what": "A tape effect.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/jatinchowdhury18/AnalogTapeModel/blob/master/LICENSE",
+      "homepage": "https://github.com/jatinchowdhury18/AnalogTapeModel",
+      "version": "2.11.4"
+    },
+    {
+      "id": "neural-amp-modeler",
+      "name": "Neural Amp Modeler",
+      "maker": "Steven Atkinson",
+      "kind": "link",
+      "category": "effect",
+      "what": "Plays neural models of amps.",
+      "licence": "MIT",
+      "licenceUrl": "https://github.com/sdatkinson/NeuralAmpModelerPlugin/blob/main/LICENSE",
+      "homepage": "https://github.com/sdatkinson/NeuralAmpModelerPlugin"
+    },
+    {
+      "id": "neuralnote",
+      "name": "NeuralNote",
+      "maker": "Damien Ronssin",
+      "kind": "link",
+      "category": "tool",
+      "what": "Turns audio into MIDI notes.",
+      "licence": "Apache-2.0",
+      "licenceUrl": "https://github.com/DamRsn/NeuralNote/blob/main/LICENSE",
+      "homepage": "https://github.com/DamRsn/NeuralNote",
+      "version": "2.2.1"
+    },
+    {
+      "id": "plugdata",
+      "name": "plugdata",
+      "maker": "plugdata-team",
+      "kind": "link",
+      "category": "tool",
+      "what": "Pure Data as a plug-in.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/plugdata-team/plugdata/blob/develop/LICENSE",
+      "homepage": "https://github.com/plugdata-team/plugdata",
+      "version": "0.9.3-2"
+    },
+    {
+      "id": "cardinal",
+      "name": "Cardinal",
+      "maker": "DISTRHO",
+      "kind": "link",
+      "category": "instrument",
+      "what": "A modular synth based on VCV Rack.",
+      "licence": "GPL-3.0",
+      "licenceUrl": "https://github.com/DISTRHO/Cardinal/blob/main/LICENSE",
+      "homepage": "https://github.com/DISTRHO/Cardinal",
+      "version": "26.02"
+    }
+  ]
+}

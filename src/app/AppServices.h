@@ -6,6 +6,7 @@
 
 #include "model/engine/EngineContext.h"
 #include "model/engine/Preview.h"
+#include "services/CatalogueInstalls.h"
 #include "services/Library.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
@@ -25,6 +26,10 @@ struct AppServicesOptions
     SoundPack::Release soundPackRelease = SoundPack::getPinnedRelease();         // the release of them that is downloaded
     juce::File updatesFolder = Updates::getDefaultDownloadsFolder();             // where an update's installer is downloaded
     Updates::Source updateSource = Updates::getReleases();                       // where updates are asked for
+
+    // The catalogue's free plug-ins, installed when the user asks: the list beside the app, and where they go. Its engine is
+    // the services' own.
+    PluginInstalls::Options pluginInstalls = { .catalogue = readCatalogueFile (getShippedCatalogueFile()) };
 };
 
 struct AppServices
@@ -40,6 +45,7 @@ struct AppServices
     Settings settings;
     RecentProjects recentProjects;
     SoundPack soundPack;                  // Phazite Sounds, downloaded when the user asks
+    PluginInstalls pluginInstalls;        // the catalogue's free plug-ins, installed when the user asks
     Updates updates;                      // the update check, which asks Phazite's releases only when the user asks or turned it on
     Library library;                      // what the browser and the plug-in picker show
     std::unique_ptr<Previewer> previewer; // the browser's

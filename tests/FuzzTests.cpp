@@ -4,6 +4,7 @@
 // seeds are real inputs: the golden projects and pack, the presets and keymaps that ship, and what Phazite writes itself.
 // PHAZITE_FUZZ_TIMES runs each case's own rounds that many times over (a nightly run: 30), and PHAZITE_FUZZ_ROUND one
 // round alone.
+#include "CatalogueTestHelpers.h"
 #include "ControlMessages.h"
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
@@ -43,6 +44,8 @@
 #include "sandbox/core/PluginInfo.h"
 #include "sandbox/core/Protocol.h"
 #include "sandbox/core/Vst3State.h"
+#include "services/Catalogue.h"
+#include "services/CatalogueInstalls.h"
 #include "services/Download.h"
 #include "services/Library.h"
 #include "services/Settings.h"
@@ -59,6 +62,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -1890,6 +1894,198 @@ TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a le
                    for (size_t i = 0; i < hits->size(); ++i)
                        if (! std::isfinite ((*hits)[i]) || (*hits)[i] < 0.0 || (i > 0 && (*hits)[i] < (*hits)[i - 1]))
                            return "hits out of time or order";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: the catalogue of free plug-ins is read into entries Phazite can offer, each whole, or left out")
+{
+    std::vector<juce::MemoryBlock> seeds { readBytes (getRepository().getChildFile ("resources/catalogue/catalogue.json")) };
+    REQUIRE (seeds.front().getSize() > 0);
+
+    fuzz::run ("catalogue", seeds, fuzz::Shape::json, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   // A file of bytes, as the app reads it beside itself: text that isn't UTF-8 holds no catalogue.
+                   if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (input.getData()), (int) input.getSize()))
+                       return {};
+
+                   const auto catalogue = phazite::readCatalogue (input.toString());
+
+                   if ((int) catalogue.entries.size() > phazite::maxCatalogueEntries)
+                       return "no more entries than the limit";
+
+                   if (catalogue.leftOut < 0 || (catalogue.leftOut > 0 && catalogue.problems.isEmpty()))
+                       return "what is left out is said";
+
+                   std::set<juce::String> ids;
+
+                   for (const auto& entry : catalogue.entries)
+                   {
+                       if (! phazite::isCatalogueId (entry.id) || ! ids.insert (entry.id).second)
+                           return "each entry has an id of its own";
+
+                       for (const auto* text : { &entry.name, &entry.maker, &entry.what, &entry.licence, &entry.version, &entry.note })
+                           if (! phazite::isCatalogueText (*text, false))
+                               return "every text keeps the rules";
+
+                       if (entry.name.isEmpty() || entry.homepage.isEmpty() || entry.licenceUrl.isEmpty())
+                           return "every entry has a name, a page and its licence's page";
+
+                       const auto installs = entry.kind == phazite::CatalogueEntry::Kind::plugin;
+
+                       if ((entry.kind == phazite::CatalogueEntry::Kind::link) != entry.archives.empty())
+                           return "a link has no archive, and what Phazite installs has one";
+
+                       for (const auto& archive : entry.archives)
+                       {
+                           if (! phazite::isArchiveAddress (archive.url.toString (true)) || ! phazite::isSha256 (archive.sha256))
+                               return "an archive is downloaded from where the rules allow, and checked by its SHA-256";
+
+                           if (archive.size <= 0 || archive.size > phazite::maxCatalogueArchive)
+                               return "an archive's size is within the limit";
+
+                           if (archive.plugins.isEmpty() == installs || archive.plugins.size() > phazite::maxCatalogueArchivePlugins)
+                               return "a plug-in's archive holds a plug-in or more, within the limit, and a sound pack's none";
+
+                           for (const auto& path : archive.plugins)
+                               if (phazite::readArchivePath (path) != std::optional<juce::String> (path))
+                                   return "every path inside an archive keeps the rules";
+                       }
+                   }
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: an installed entry's record (installed.json) is read as what is installed, each plug-in a name in its folder, "
+           "or as nothing")
+{
+    TemporaryFolder temp;
+    const auto folder = temp.folder.getChildFile ("test-plugin");
+    REQUIRE (folder.createDirectory().wasOk());
+
+    // As an install writes it.
+    const juce::String written = "{\"id\": \"test-plugin\", \"version\": \"1.0\", \"sha256\": \"" + juce::String::repeatedString ("0f", 32)
+                                 + "\", \"plugins\": [\"Test Plugin.vst3\", \"Other.vst3\"]}";
+    std::vector<juce::MemoryBlock> seeds { juce::MemoryBlock (written.toRawUTF8(), written.getNumBytesAsUTF8()) };
+    REQUIRE (folder.getChildFile ("installed.json").replaceWithText (written));
+    REQUIRE (phazite::PluginInstalls::readInstalled (folder).has_value());
+
+    fuzz::run ("installed record", seeds, fuzz::Shape::json, 300,
+               [&folder] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (! folder.getChildFile ("installed.json").replaceWithData (input.getData(), input.getSize()))
+                       return "the record is written";
+
+                   const auto read = phazite::PluginInstalls::readInstalled (folder);
+
+                   if (! read.has_value())
+                       return {};
+
+                   if (read->id != "test-plugin" || ! phazite::isSha256 (read->sha256) || ! phazite::isCatalogueText (read->version, true))
+                       return "a record read is of its folder's entry, with a version and an archive's SHA-256";
+
+                   if (read->plugins.isEmpty() || read->plugins.size() > phazite::maxCatalogueArchivePlugins)
+                       return "a record names a plug-in or more, within the limit";
+
+                   for (const auto& plugin : read->plugins)
+                       if (plugin.containsAnyOf ("/\\:") || ! plugin.endsWithIgnoreCase (".vst3")
+                           || folder.getChildFile (plugin).getParentDirectory() != folder)
+                           return "each plug-in is a name in its folder, never a path out of it";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a plug-in's archive is unpacked into the folder it is given, or refused, and nothing lands outside it")
+{
+    TemporaryFolder temp;
+    const auto zipFile = temp.folder.getChildFile ("Release.zip");
+    const auto into = temp.folder.getChildFile ("Into");
+    const phazite::CatalogueArchive archive { .platform = phazite::getThisPlatform(),
+                                              .url = juce::URL (zipFile),
+                                              .size = 0,
+                                              .sha256 = {},
+                                              .plugins = { "Test/VST3/Test Plugin.vst3", "Test/VST3/Other.vst3" },
+                                              .licenceFile = "Test/LICENSE" };
+    const phazite::UnpackLimits limits { .maxEntries = 100, .maxBytes = 1 << 20 };
+
+    // The release, and the release with what the unpacker's tests refuse in it, so that rounds start near each refusal: a
+    // name that climbs out, a link, two files of one name, an entry that holds more than it says (stored and deflated).
+    const auto withItem = [] (ZipItem item)
+    {
+        auto items = makeReleaseItems();
+        items.push_back (std::move (item));
+        return makeZip (items);
+    };
+
+    const auto holdingMore = [] (bool deflated)
+    {
+        auto items = makeReleaseItems();
+
+        for (auto& item : items)
+        {
+            if (item.name == "Test/LICENSE")
+            {
+                item.data = textBytes (juce::String::repeatedString ("more than it says ", 50));
+                item.deflated = deflated;
+                item.declaredSize = 10;
+            }
+        }
+
+        return makeZip (items);
+    };
+
+    std::vector<juce::MemoryBlock> seeds { makeZip (makeReleaseItems()),
+                                           withItem ({ .name = "Test/../../Evil.txt", .data = textBytes ("x") }),
+                                           withItem ({ .name = "Test/Link", .data = textBytes ("../../Evil"), .link = true }),
+                                           withItem ({ .name = "test/license", .data = textBytes ("again") }),
+                                           holdingMore (false),
+                                           holdingMore (true) };
+
+    fuzz::run ("plug-in archive", seeds, fuzz::Shape::bytes, 300,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   // An empty input is no file: replaceWithData() deletes it.
+                   if (! into.deleteRecursively() || ! into.createDirectory().wasOk()
+                       || ! zipFile.replaceWithData (input.getData(), input.getSize()))
+                       return "the round's folder and zip are written";
+
+                   {
+                       // A damaged zip names dates that are none, which JUCE asserts against as its ZipFile reads them (in
+                       // Debug builds; the unpacker never uses a date): expected here, while the zip is read, as in the
+                       // DAWproject case. JUCE workaround T8 (docs/juce-workarounds.md).
+                       const phazite::test::ExpectedAssertion ofZipDates ("juce_Time.cpp:170-175");
+                       juce::ZipFile zip (zipFile);
+                       const auto checked = phazite::checkArchive (zip, archive, limits);
+                       const auto unpacked = phazite::unpackArchive (zip, archive, into, {}, limits);
+
+                       if (checked.failed() && unpacked.wasOk())
+                           return "what the check of its list refuses, the unpacking refuses too";
+                   }
+
+                   // Nothing beside the folder, and inside it only files and folders, none of them a link, within the limit.
+                   for (const auto& beside : temp.folder.findChildFiles (juce::File::findFilesAndDirectories, false))
+                       if (beside != zipFile && beside != into)
+                           return "nothing lands beside the folder it unpacks into";
+
+                   juce::int64 written = 0;
+
+                   for (const auto& each : juce::RangedDirectoryIterator (into, true, "*", juce::File::findFilesAndDirectories))
+                   {
+                       const auto file = each.getFile();
+
+                       if (! file.isAChildOf (into) || file.isSymbolicLink())
+                           return "everything it writes is a file or a folder inside the folder";
+
+                       if (! each.isDirectory())
+                           written += file.getSize();
+                   }
+
+                   if (written > limits.maxBytes)
+                       return "no more is written than the limit";
 
                    return {};
                });

@@ -16,6 +16,7 @@
 #include "StatusBar.h"
 #include "TitleBar.h"
 #include "TopBar.h"
+#include "services/CatalogueInstalls.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
 #include "ui/components/ModalCard.h"
@@ -43,14 +44,14 @@ class AppShell : public juce::Component,
                  private ProjectContext::Listener
 {
 public:
-    // The commands, as menus and keys see them, the open project and the services (settings, Phazite Sounds, the library
-    // and the previewer: app/AppServices.h) are the app's, and outlive this. Detached panels' windows take keys as the main
+    // The commands, as menus and keys see them, the open project and the services (settings, Phazite Sounds, the catalogue's
+    // installs, the library and the previewer: app/AppServices.h) are the app's, and outlive this. Detached panels' windows take keys as the main
     // window does (ui/input/WindowKeys.h): the computer keyboard first, then the dispatcher's shortcuts. The window's gate on
     // input (ui/input/InputGate.h), the window's too, hears when a card shows here. The views show the project the context
     // has open, and none while it has none; the playlist and the audio clip editor show audio clips' waveforms made by a
     // maker (the window's: ui/playlist/ClipWaveform.h), which outlives this, and none without one.
     AppShell (EngineContext&, CommandBridge&, KeyDispatcher&, ComputerKeyboard&, InputGate&, ProjectContext&, Settings&, SoundPack&,
-              Library&, Previewer&, ClipWaveformMaker* = nullptr);
+              PluginInstalls&, Library&, Previewer&, ClipWaveformMaker* = nullptr);
     ~AppShell() override;
 
     // A panel (not the upper area of views) can move to a window of its own, for example on a second monitor. Closing that
@@ -96,6 +97,7 @@ public:
 
     void showCommandPalette();
     void showPluginPicker(); // F8
+    void showCatalogue();    // Get More Plug-ins (ui/browser/CataloguePage.h), in the modal card
 
     // The branch picker (ui/versions/BranchPicker.h), where the command search is, as VS Code opens its pickers; and Bounce
     // Each Version, as the settings keep it, for the song open now too.
@@ -138,9 +140,10 @@ private:
     CommandBridge& commands;
     KeyDispatcher& shortcutKeys; // for the windows of detached panels
     ProjectContext& projectContext;
-    Settings& settings;   // keeps the panels' layout
-    Library& library;     // what the browser and the plug-in picker show
-    Previewer& previewer; // the browser's
+    Settings& settings;             // keeps the panels' layout
+    PluginInstalls& pluginInstalls; // what Get More Plug-ins installs
+    Library& library;               // what the browser and the plug-in picker show
+    Previewer& previewer;           // the browser's
     ComputerKeyboard& computerKeyboard;
     InputGate& inputGate; // told while a card shows
 

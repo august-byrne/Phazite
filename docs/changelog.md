@@ -27,6 +27,15 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   beside it as stand-ins; no tree of either song. A whole song restored beside two full drum samplers makes 2,910
   allocations where it made 22,928. In the tests every apply is compared with the tree form it replaced, area by area,
   with its Undo and Redo, and a damaged version's against the tree the store joins.
+- **Free plug-ins installed from inside Phazite** (2026-12-07): **Get More Plug-ins...**, at the end of Instruments and
+  Effects in the browser, in the gear's menu and in the command search, lists 29 free plug-ins under open licences by
+  category, each with what it is, its maker, its licence (click to read it), its size and what to know. Phazite installs
+  18 of them itself: downloaded from the maker's release on GitHub only when Install is pressed, checked byte for byte
+  against the size and SHA-256 the list pins, unpacked by a reader that trusts nothing in the zip and takes only the
+  plug-ins and the licence, put in `Documents/Phazite/Plug-ins/<id>` whole or not at all, and listed at once without a
+  scan by hand; no installer is run. The other 11 open their maker's page. Cancel stops a download, Update replaces in
+  one action, Remove sends the folder to the recycle bin; a plug-in whose files are open, a folder that is a link to
+  another place and a quit in the middle change nothing. Sound packs in the catalogue are left.
 - **S7.4 (part): sidechains inside containers** (2026-12-07): a device inside a container keeps its sidechain through
   grouping, ungrouping, moves, chain copies and presets; the loop rules and the delay compensation hold at any depth,
   and the container's slot in the mixer shows the stripe of the track its device listens to.

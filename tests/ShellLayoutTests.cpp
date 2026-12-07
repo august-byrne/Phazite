@@ -141,7 +141,7 @@ struct SavedLayoutScreen
         services.settings.set (phazite::Settings::panelLayout, panelsText);
         services.settings.set (phazite::Settings::viewPlaces, placesText);
         shell.emplace (services.engineContext, commands, shortcutKeys, keyboard, gate, context, services.settings, services.soundPack,
-                       services.library, *services.previewer);
+                       services.pluginInstalls, services.library, *services.previewer);
         window.emplace (*shell, 1280, 800);
         phazite::test::dispatchPendingMessages();
     }
@@ -157,7 +157,9 @@ struct SavedLayoutScreen
     phazite::AppServices services { phazite::test::getEngineContext(),
                                     { .settingsInMemory = true,
                                       .packsFolder = temp.folder.getChildFile ("Packs"),
-                                      .presetsFolder = temp.folder.getChildFile ("Presets") } };
+                                      .presetsFolder = temp.folder.getChildFile ("Presets"),
+                                      .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"),
+                                                          .discard = phazite::PluginInstalls::deleteInstead } } };
     phazite::CommandRegistry registry;
     phazite::ui::CommandBridge commands { registry };
     phazite::ui::InputGate gate;

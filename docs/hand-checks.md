@@ -511,6 +511,23 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | S1-1 | Switch a Sampler to Instrument mode and play | It is silent (nothing loads an instrument yet); the other modes play as before | |
 | S1-2 | Once an SFZ piano loads: hold a chord under the pedal, let go of the keys, then the pedal | Notes ring until the pedal comes up, then the damper sounds play; no clicks | |
 
+### Free plug-ins (Get More Plug-ins...), 2026-12-07
+
+These need an internet connection.
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| GP1 | Open **Get More Plug-ins...** from the end of Effects in the browser, then from the gear's menu and from the command search; type "reverb" in its filter, click a licence, and click **Open Its Page** on a linked row | The page lists the plug-ins by category with maker, licence, size and notes; the filter narrows them; the licence's text and the maker's page open in the web browser | |
+| GP2 | Click **Install** on a small effect (gate12, say), then on another and **Cancel** halfway | The first shows "Cancel (n%)", then **Remove**, and is under Effects at once with no scan, and plays on a track. The cancelled one shows **Install** again with no error, and `Documents/Phazite/Plug-ins (work)` is empty | |
+| GP3 | Put the installed effect on a track, click **Remove**; close the project and click **Remove** again | The first is refused ("Phazite or another program has one of its files open...") and the plug-in still plays; the second sends the folder to the recycle bin, the effect leaves Effects, and `Plug-ins (work)` is empty | |
+| GP4 | Open the installed plug-in's folder in File Explorer, click **Remove**; close the Explorer window and click **Remove** again | The same refusal while the window is open (on some PCs Explorer holds nothing and Remove goes through: note which); then it is removed | |
+| GP5 | Edit `installed.json` in an installed plug-in's folder so that its version differs from the list's, restart Phazite and click **Update** | The row says **Update**; afterwards the plug-in is in its folder once and the old one is in the recycle bin | |
+| GP6 | On a PC whose Documents folder OneDrive backs up: install a plug-in and wait for OneDrive to sync; **Update** it, **Remove** it, install it again, choose "Free up space" on its folder in Explorer, and **Remove** it | No row ever says its folder "is a link to another place"; Update and Remove work; `Documents/Phazite/Plug-ins (work)` is empty at the end | |
+| GP7 | Quit Phazite during a download, and again just after the download reaches 100 % | Phazite closes at once both times; on the next start the row reads **Install** (or **Remove**, if it was placed whole), and `Plug-ins (work)` is empty soon after | |
+| GP8 | With the network off, click **Install** | The row says why it couldn't, and nothing is left in `Plug-ins` or `Plug-ins (work)` | |
+| GP9 | Scan for Plug-ins: `Documents/Phazite/Plug-ins` is among the folders; remove it there and open the scan again | It is back: Phazite's own folder can't be lost by accident | |
+| GP10 | Optional (it puts a folder in your recycle bin): run `phazite_tests.exe --test-suite=catalogue-recycle --no-skip` from a `windows-debug` build | It passes, and a folder of the test's is in the recycle bin | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

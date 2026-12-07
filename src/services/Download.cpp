@@ -261,6 +261,7 @@ Download::Result Download::read (const juce::URL& url, const Options& options, c
                 return stopped (cancelled ? Problem::cancelled : Problem::noConnection);
 
             const auto answer = opened->getStatusCode();
+            result.status = answer;
 
             if (isRedirect (answer))
             {
@@ -274,10 +275,7 @@ Download::Result Download::read (const juce::URL& url, const Options& options, c
             }
 
             if (answer != 200)
-            {
-                result.status = answer;
                 return stopped (Problem::badStatus);
-            }
 
             body = &opened->getBody();
             break;

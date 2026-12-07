@@ -1,7 +1,7 @@
 # resources
 
 The data files Phazite is built with. Most are compiled into the program as `PhaziteData` (`juce_add_binary_data` in
-`CMakeLists.txt`); the fonts and the presets are copied next to the app after each build.
+`CMakeLists.txt`); the fonts, the presets and the catalogue are copied next to the app after each build.
 
 | Path | What it holds | How it ships |
 |---|---|---|
@@ -16,3 +16,4 @@ The data files Phazite is built with. Most are compiled into the program as `Pha
 | `design/*.tokens.json` | The design tokens: every colour, size, spacing, corner, text size, line weight and time of the window, in the Design Tokens Community Group's format, one file for what no theme changes and one for each theme's colours ([design/README.md](design/README.md), [docs/designer-guide.md](../docs/designer-guide.md)). `cmake/DesignTokens.cmake` makes them into C++ as Phazite builds; the gallery (`PhaziteGallery`) reads the theme files as they are saved. | Compiled in |
 | `fonts/Inter/` | The UI font, Inter, with its OFL text. | Copied next to the app into `fonts/` |
 | `presets/<device>/` | The presets that come with Phazite, one folder per device ([docs/presets.md](../docs/presets.md)), which the browser and the devices' Presets menus list. | Copied next to the app into `presets/` |
+| `catalogue/catalogue.json` | The catalogue of free plug-ins Get More Plug-ins offers ([docs/design/catalogue.md](../docs/design/catalogue.md)): each entry's maker, licence, pages and archives, every archive pinned by its address on GitHub, its size and its SHA-256. Data only: the plug-ins are other people's, downloaded only when the user asks. | Copied next to the app into `catalogue/` |

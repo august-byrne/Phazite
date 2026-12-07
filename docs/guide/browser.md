@@ -1,6 +1,6 @@
 ---
 title: The browser and plug-ins
-description: Finding sounds and presets, filters, previews, favorites and collections, Swap, Phazite Sounds, and plug-ins.
+description: Finding sounds and presets, filters, previews, favorites and collections, Swap, Phazite Sounds, plug-ins, and free plug-ins to install.
 sidebar:
   order: 9
 ---
@@ -20,8 +20,8 @@ selected sound and the preview's controls.
 | Recent | The last items you put into the song |
 | Collections | Your named sets, then **New Collection...** |
 | Sounds | The free Phazite Sounds, once downloaded, by their folders (Drums, Loops...); until then a row that downloads them |
-| Instruments | Phazite's instruments, and the instrument plug-ins found by scanning, each with its presets |
-| Effects | Phazite's effects, and the effect plug-ins found by scanning, each with its presets |
+| Instruments | Phazite's instruments, and the instrument plug-ins found by scanning, each with its presets; then **Get More Plug-ins...** |
+| Effects | Phazite's effects, and the effect plug-ins found by scanning, each with its presets; then **Get More Plug-ins...** |
 | Track Presets | Your track presets |
 | Other Presets | Only while there are some: your presets that belong to no device listed |
 | Your folders | Each folder you added, as it is on disk |
@@ -163,6 +163,35 @@ Instruments and Effects, in the **+ Instrument** and **+ Effect** menus and in t
 - A plug-in that isn't installed on this computer stays in the song, silent, until a scan finds it.
 
 [Troubleshooting](troubleshooting.md) says what to do when a plug-in is missing or keeps crashing.
+
+## Get more plug-ins
+
+**Get More Plug-ins...**, the last row of Instruments and of Effects (or the gear's menu at the bottom left, or the command search), lists free plug-ins under
+open licences, made by other people, that Phazite can install for you: synths, a drum and sample slicer, reverbs, a
+mastering chain, compressors and more, by category, with a field to filter them. Each row says what the plug-in is, who
+makes it, its licence (click it to read the licence), how large its download is, and anything to know (JS80P needs a
+processor with AVX, say).
+
+| The row's button says | Clicking it |
+|---|---|
+| **Install** | Downloads it and installs it for Phazite |
+| **Cancel (n%)** | Stops the download; nothing is installed |
+| **Remove** | Sends it to the recycle bin; Phazite forgets it |
+| **Update** | Installs the version the list has in place of yours |
+| **Open Its Page** | Opens its maker's page, whose installer installs it (and Scan for Plug-ins then finds it) |
+
+- **Phazite downloads each from its maker's release on GitHub,** and installs it only if the download is exactly the file
+  listed, byte for byte. It takes only the plug-in and its licence's text from the download, never a program or an
+  installer. It runs no installer; a plug-in's own code is loaded only in Phazite's helper, as every plug-in's is.
+- **Installed plug-ins go in `Documents\Phazite\Plug-ins`,** each in a folder of its own, and show under Instruments or
+  Effects at once, with no scan. Scan for Plug-ins always looks in that folder too.
+- **If the recycle bin won't take a plug-in you remove,** its files stay whole in `Documents\Phazite\Plug-ins (work)`,
+  where no scan looks, and the row says so.
+- **A plug-in whose files are open can't be removed or updated** (on Windows): a project that uses it, or another program,
+  a window on its folder say. The row says so: close them and try again.
+- **Nothing is asked of the internet until you click Install.** Without a connection the row says why the download
+  didn't arrive.
+- These are other people's programs, under their own licences: Phazite offers them, it doesn't include them.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.
 

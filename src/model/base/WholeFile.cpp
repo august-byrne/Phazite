@@ -524,7 +524,7 @@ bool isReservedFileName (const juce::String& name)
 {
     const auto stem = name.upToFirstOccurrenceOf (".", false, false).trimEnd().toUpperCase();
 
-    if (stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL")
+    if (stem == "CON" || stem == "PRN" || stem == "AUX" || stem == "NUL" || stem == "CONIN$" || stem == "CONOUT$")
         return true;
 
     if (stem.length() != 4 || ! (stem.startsWith ("COM") || stem.startsWith ("LPT")))

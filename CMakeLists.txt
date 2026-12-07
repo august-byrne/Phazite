@@ -591,6 +591,8 @@ target_sources(phazite_core PRIVATE
     src/model/playback/internal/PlaybackSession.h
     src/model/playback/internal/SongPlayer.h
     src/model/plugins/DeviceStore.cpp
+    src/model/plugins/PluginFiles.cpp
+    src/model/plugins/PluginFiles.h
     src/model/plugins/PluginHost.cpp
     src/model/plugins/PluginInstances.cpp
     src/model/plugins/SandboxedInstance.cpp
@@ -697,6 +699,10 @@ target_sources(phazite_core PRIVATE
     # services: what the whole app shares (they use the model; the model never uses them)
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
+    src/services/Catalogue.cpp
+    src/services/Catalogue.h
+    src/services/CatalogueInstalls.cpp
+    src/services/CatalogueInstalls.h
     src/services/Download.cpp
     src/services/Download.h
     src/services/Library.cpp
@@ -1000,6 +1006,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/audioclip/AudioClipEditor.h
     src/ui/browser/Browser.cpp
     src/ui/browser/Browser.h
+    src/ui/browser/CataloguePage.cpp
+    src/ui/browser/CataloguePage.h
     src/ui/browser/FilterBar.cpp
     src/ui/browser/FilterBar.h
     src/ui/browser/PluginPicker.cpp
@@ -1430,12 +1438,14 @@ phazite_write_notices("${CMAKE_BINARY_DIR}/notices")
 #   of fonts; ui::LookAndFeel loads it from there;
 # - Phazite's own presets for its devices, data files that the browser and the devices' Presets menus list
 #   (presets/<device>/<kind>); services/Library.h finds them there;
+# - the catalogue of free plug-ins that can be installed from inside Phazite (catalogue/catalogue.json:
+#   services/Catalogue.h);
 # - the notices above (licenses/, NOTICES.txt).
 # On every build of the app, made what the build has now (cmake/SyncAppFolder.cmake): a file deleted from the sources goes from
 # there too, and the helper is the one just built.
 add_custom_target(phazite_app_folder
     COMMAND "${CMAKE_COMMAND}" "-DAPP_FOLDER=$<TARGET_FILE_DIR:Phazite>"
-            "-DFOLDERS=${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts=fonts$<SEMICOLON>${CMAKE_CURRENT_SOURCE_DIR}/resources/presets=presets$<SEMICOLON>${CMAKE_BINARY_DIR}/notices/licenses=licenses"
+            "-DFOLDERS=${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts=fonts$<SEMICOLON>${CMAKE_CURRENT_SOURCE_DIR}/resources/presets=presets$<SEMICOLON>${CMAKE_CURRENT_SOURCE_DIR}/resources/catalogue=catalogue$<SEMICOLON>${CMAKE_BINARY_DIR}/notices/licenses=licenses"
             "-DFILES=$<TARGET_FILE:PhaziteHost>$<SEMICOLON>${CMAKE_BINARY_DIR}/notices/NOTICES.txt"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/SyncAppFolder.cmake"
     COMMENT "Making what goes next to the app what the build has"
@@ -1547,6 +1557,11 @@ if(PHAZITE_BUILD_TESTS)
         tests/BrowserModelTests.cpp
         tests/BrowserTests.cpp
         tests/BrowserTreeStateTests.cpp
+        tests/CatalogueInstallTests.cpp
+        tests/CatalogueOnlineTests.cpp
+        tests/CataloguePageTests.cpp
+        tests/CatalogueTestHelpers.h
+        tests/CatalogueTests.cpp
         tests/ChangesAlike.cpp
         tests/ChangesAlike.h
         tests/ChordLaneTests.cpp
