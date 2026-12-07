@@ -310,6 +310,13 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   `src/model/arrangement/ClipRenders.cpp`), and JUCE's `moveFileTo()` deletes the target before it moves. A compile in
   that instant finds no file. To fix: replace the file in one step (`writeWholeFile()`'s way, or a move that replaces),
   and an export that leaves to the background threads the renders they are already making.
+- **270. Time at a Mix of 0 can wake from a rest as from a jump** (2026-12-07, found in its review). The engine rests
+  a device whose output has been silent a quarter of a second; at Mix 0 Time's output is its input, so it rests when
+  its input is silent although its loop, its repeats or its stop still hold sound. Time takes a gap in the song's place
+  as a rest only when it was quiet itself (`couldRest`), so this wake is a jump: its take starts anew. Heard only if
+  Mix is raised within the loop or the stop that was playing as it rested: that loop then holds silence where the
+  export, which never rests, plays its sound. To fix: the runner tells a device how many samples it rested (a row of
+  the [backlog](backlog.md)), and Time passes exactly those as silence.
 
 ## Notes and clips
 
@@ -470,6 +477,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   the app: the note is silent either way, which is what it guards. To fix: the test's check of the count waits for
   the answer to have been taken (an accessor that says a late answer is still out, or the count read after the next
   block it plays anyway).
+- **269. `BrowserTests`, "A preset of the user's renamed in its case alone shows one row, of its new name": once on CI's
+  `linux-release` the row of the new name never showed** (2026-12-07, the work branch's `95f201dc`, a change of the
+  versions' comparison alone; `main`'s runs of the same test passed before and after). The wait at
+  `tests/BrowserTests.cpp` (the `dispatchMessagesUntil` after the Return key) reached its two minutes: one row "my
+  synth", with the library neither indexing nor reading folders, never came. On Linux the two spellings are two
+  files, so the rename is a move, and the test holds the folder's listing (`ListingsHeldUntil`) until the index is
+  patched; what isn't known is which of the three conditions stayed false (the test doesn't say). To find: make the
+  failed wait report the rows, the index's two entries and the library's two flags; then run the case many times
+  on Linux in the release build. Likely places: a listing that started before the hold was set and lands after the
+  patch with the old spelling, or the hold's own two-minute wait ending as the test's does.
 
 ## The build
 

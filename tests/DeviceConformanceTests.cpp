@@ -148,6 +148,18 @@ constexpr Exception exceptions[] = {
       "Motion (Phaser)" },
     { "phaziteVocoder", Rule::latency, anything,
       "What comes out is its carrier, a buzz at first, shaped by what came in, not what came in." },
+    { "phaziteTime", Rule::latency, anything,
+      "What comes out is what came in played slower (a loop at half speed, as it is made), not what came in later: it has no "
+      "latency, which tests/TimeTests.cpp holds it to (each loop starts with what comes in at its start).",
+      "Time" },
+    { "phaziteTime", Rule::latency, anything,
+      "What comes out is what came in slowing to a stop over 400 ms (as it is made), then nothing: no copy of what came in, "
+      "later. It has no latency, which tests/TimeTests.cpp holds it to (the stop starts with what comes in, as it comes).",
+      "Time (Tape Stop)" },
+    { "phaziteTime", Rule::tail, anything,
+      "It repeats the slice it took for as long as Stutter is engaged, with nothing coming in, and says so (Played::Rest::never "
+      "while its slice holds sound), so its runner never lets it rest; with Every, a new slice of silence ends it.",
+      "Time (Stutter)" },
     { "phaziteSaturator", Rule::mix, -45.0,
       "It delays its copy for the mix itself, through the half-band filters its sound goes through (DeviceTraits::delaysDry), so "
       "that the two meet in phase at any mix: 6.02 samples rather than the 6 it can report." },
@@ -221,7 +233,8 @@ const OnPurpose onPurpose[] = {
 };
 
 // Devices measured once in each of their modes, each under a name of its own, with its mode's choice as if it were the
-// default: Motion, whose modes are three effects that were devices of their own; Age in each medium; the Delay with its
+// default: Motion, whose modes are three effects that were devices of their own; Time in each of its modes, which play the
+// sound's time in three ways; Age in each medium; the Delay with its
 // modulation off and on, whose phase follows the song's place; the Reverb as a room and as a hall, whose sways follow it; and
 // the EQ in Minimum and in Linear phase, which plays at a latency through kernels that change on a grid of their own; and
 // the Synth at 1x and at 2x, where it plays through half-band filters, and with its filter Driven.
@@ -237,6 +250,9 @@ constexpr Variant variants[] = {
     { "phaziteMotion", "Motion (Chorus)", "mode", 0.0f },
     { "phaziteMotion", "Motion (Flanger)", "mode", 1.0f },
     { "phaziteMotion", "Motion (Phaser)", "mode", 2.0f },
+    { "phaziteTime", "Time", "mode", 0.0f },
+    { "phaziteTime", "Time (Stutter)", "mode", 1.0f },
+    { "phaziteTime", "Time (Tape Stop)", "mode", 2.0f },
     { "phaziteDelay", "Delay", "modDepth", 0.0f },
     { "phaziteDelay", "Delay (Modulated)", "modDepth", 0.5f },
     { "phaziteReverb", "Reverb", "mode", 0.0f },

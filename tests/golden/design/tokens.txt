@@ -83,11 +83,13 @@ FrozenTint::frozenDevice float 0.45
 FrozenTint::stripeSpacing float 8
 FrozenTint::stripeWidth float 1.5
 FrozenTint::stripes float 0.35
+GraphTint::barThickness float 4
 GraphTint::curveWash float 0.15
 GraphTint::curveWidth float 2
 GraphTint::dotRadius float 8
 GraphTint::grabDistance float 12
 GraphTint::grid float 0.1
+GraphTint::guideWidth float 1
 GraphTint::handleOutline float 1.5
 GraphTint::handleRadius float 4.5
 GraphTint::heardWash float 0.55
@@ -100,6 +102,7 @@ GraphTint::marker float 0.5
 GraphTint::meterWidth int 12
 GraphTint::minimumHeight int 120
 GraphTint::minimumWidth int 200
+GraphTint::needleWidth float 6
 GraphTint::padLit float 0.85
 GraphTint::partCurve float 0.25
 GraphTint::partOff float 0.5
@@ -107,6 +110,7 @@ GraphTint::rangeCorner float 3
 GraphTint::spectrumFill float 0.14
 GraphTint::spectrumLine float 0.35
 GraphTint::stereoMinimumWidth int 160
+GraphTint::unlit float 0.2
 GraphTint::zeroLine float 0.25
 History::actionWidth int 22
 History::branchBadgeAlpha float 0.25

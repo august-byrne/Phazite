@@ -65,6 +65,17 @@ TEST_CASE ("A device parameter's value reads as its unit says, and back")
     CHECK (parse (hertz, "C#3+13") == doctest::Approx (440.0 * std::pow (2.0, (49.13 - 69.0) / 12.0)).epsilon (0.0001));
     CHECK_FALSE (parseParameterValue (hertz, "H4").has_value());
 
+    // A range of less than an octave, a tuning's reference, shows a tenth of a hertz more.
+    const ParameterInfo reference { .id = "r",
+                                    .name = "Reference",
+                                    .minimum = 415.0f,
+                                    .maximum = 466.0f,
+                                    .defaultValue = 440.0f,
+                                    .unit = Unit::hertz };
+    CHECK (formatParameterValue (reference, 440.0f) == "440.0 Hz");
+    CHECK (formatParameterValue (reference, 432.5f) == "432.5 Hz");
+    CHECK (parse (reference, "440.0 Hz") == doctest::Approx (440.0f));
+
     const ParameterInfo gain { .id = "g", .name = "G", .minimum = -24.0f, .maximum = 24.0f, .unit = Unit::decibels };
     CHECK (formatParameterValue (gain, 3.0f) == "+3.0 dB");
     CHECK (parse (gain, "-6") == doctest::Approx (-6.0f));

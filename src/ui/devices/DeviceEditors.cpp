@@ -16,6 +16,8 @@
 #include "SaturatorEditor.h"
 #include "StereoEditor.h"
 #include "SynthEditor.h"
+#include "TimeEditor.h"
+#include "TunerEditor.h"
 #include "VocoderEditor.h"
 #include "devices/age/Age.h"
 #include "devices/core/DeviceInfo.h"
@@ -33,6 +35,8 @@
 #include "devices/saturation/Saturator.h"
 #include "devices/stereo/Stereo.h"
 #include "devices/synth/Synth.h"
+#include "devices/time/Time.h"
+#include "devices/tuner/Tuner.h"
 #include "devices/vocoder/Vocoder.h"
 #include "model/mixer/MixerModel.h"
 
@@ -137,7 +141,9 @@ namespace
         { devices::Reverb::typeID, makeEditor<ReverbEditor> },
         { devices::Motion::typeID, makeEditor<MotionEditor> },
         { devices::Vocoder::typeID, makeEditorWithProject<VocoderEditor> },
+        { devices::Time::typeID, makeEditor<TimeEditor> },
         { devices::Stereo::typeID, makeEditor<StereoEditor> },
+        { devices::Tuner::typeID, makeEditor<TunerEditor> },
     };
 
     // The editor a device gets, given the project or not: its own, or for one without, the controls of its parameters.

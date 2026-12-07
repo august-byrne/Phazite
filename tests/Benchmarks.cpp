@@ -39,6 +39,9 @@
 #include "devices/stereo/Stereo.h"
 #include "devices/stretch/Stretch.h"
 #include "devices/synth/Synth.h"
+#include "devices/time/Time.h"
+#include "devices/tuner/PitchDetector.h"
+#include "devices/tuner/Tuner.h"
 #include "devices/vocoder/Vocoder.h"
 #include "engine/audio/AudioRegion.h"
 #include "engine/audio/Resampler.h"
@@ -101,6 +104,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -221,6 +225,7 @@ double percentOfCore (const DeviceCase& c)
                                             .parameters = values,
                                             .beat = b * benchBlock * 2.0 / benchRate,
                                             .bars = b * benchBlock * 2.0 / benchRate / 4.0, // in 4/4
+                                            .songSample = (std::int64_t) b * benchBlock,
                                             .isPlaying = c.playing };
         processor->process (context);
     }
@@ -453,6 +458,17 @@ TEST_CASE ("Benchmark: each device's CPU, latency and time to sound" * doctest::
               v[dev::Motion::voices] = 7.0f;
               v[dev::Motion::spread] = 0.6f;
           } },
+        { "Time, half speed", maker<dev::Time>(), &dev::Time::info },
+        { "Time, stutter, a new slice each beat, pitched", maker<dev::Time>(), &dev::Time::info, 0,
+          [] (std::vector<float>& v)
+          {
+              v[dev::Time::mode] = (float) dev::Time::Mode::stutter;
+              v[dev::Time::every] = (float) dev::Time::Every::quarter;
+              v[dev::Time::pitch] = 7.0f;
+          } },
+        { "Time, tape stop", maker<dev::Time>(), &dev::Time::info, 0,
+          [] (std::vector<float>& v) { v[dev::Time::mode] = (float) dev::Time::Mode::tapeStop; } },
+        { "Tuner", maker<dev::Tuner>(), &dev::Tuner::info },
         { "Vocoder, 40 bands", maker<dev::Vocoder>(), &dev::Vocoder::info, 0,
           [] (std::vector<float>& v) { v[dev::Vocoder::bands] = 5.0f; } },
         { "Reverb, silence in", maker<dev::Reverb>(), &dev::Reverb::info, 0, {}, true },
@@ -887,6 +903,8 @@ TEST_CASE ("Benchmark: each device's reset, as Play and a jump reset every devic
         { &dev::Reverb::info, maker<dev::Reverb>() },
         { &dev::Stereo::info, maker<dev::Stereo>() },
         { &dev::Motion::info, maker<dev::Motion>() },
+        { &dev::Time::info, maker<dev::Time>() },
+        { &dev::Tuner::info, maker<dev::Tuner>() },
         { &dev::Vocoder::info, maker<dev::Vocoder>() },
     };
 
@@ -967,6 +985,47 @@ TEST_CASE ("Benchmark: each device's reset, as Play and a jump reset every devic
     const auto ofBlock = [] (double ms) { return juce::String (100.0 * ms * benchRate / 1000.0 / benchBlock, 1) + " %"; };
     report << "| 400 paths' rings, reset (each 16,512 samples) | " << ofBlock (phazite::test::percentileOf (resets, 0.5)) << " |\n"
            << "| The same, cleared as a reset did before | " << ofBlock (phazite::test::percentileOf (clears, 0.5)) << " |\n";
+
+    MESSAGE (report);
+}
+
+TEST_CASE ("Benchmark: the Tuner's refresh on the message thread, at 48 and 192 kHz, on a low note and a high one"
+           * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // As its editor does 30 times a second: a refresh's worth of what came in taken in, and the newest frame analyzed.
+    juce::String report ("\n| Rate | Note | A refresh, mean | Its worst |\n|---|---|---|---|\n");
+
+    for (const auto rate : { 48000.0, 192000.0 })
+        for (const auto& [name, hertz] : { std::pair { "E1, 41.2 Hz", 41.2 }, std::pair { "C7, 2093 Hz", 2093.0 } })
+        {
+            dev::PitchDetector detector;
+            detector.setSampleRate (rate);
+            const auto refresh = (int) std::lround (rate / 30.0);
+            std::vector<float> samples ((size_t) refresh);
+            std::vector<double> times;
+            auto phase = 0.0;
+
+            for (int round = 0; round < 300; ++round)
+            {
+                for (auto& sample : samples)
+                {
+                    sample = (float) (phase - 0.5); // a sawtooth at half scale
+                    phase += hertz / rate;
+                    phase -= std::floor (phase);
+                }
+
+                times.push_back (millisecondsOf (
+                    [&]
+                    {
+                        detector.add (samples.data(), samples.data(), refresh);
+                        [[maybe_unused]] const auto reading = detector.analyze();
+                    }));
+            }
+
+            const auto mean = std::accumulate (times.begin(), times.end(), 0.0) / (double) times.size();
+            report << "| " << juce::String (rate / 1000.0, 0) << " kHz | " << name << " | " << juce::String (mean, 3) << " ms | "
+                   << juce::String (*std::max_element (times.begin(), times.end()), 3) << " ms |\n";
+        }
 
     MESSAGE (report);
 }

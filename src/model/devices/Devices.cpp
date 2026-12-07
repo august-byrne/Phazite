@@ -15,6 +15,8 @@
 #include "devices/saturation/Saturator.h"
 #include "devices/stereo/Stereo.h"
 #include "devices/synth/Synth.h"
+#include "devices/time/Time.h"
+#include "devices/tuner/Tuner.h"
 #include "devices/vocoder/Vocoder.h"
 
 #include <array>
@@ -41,12 +43,13 @@ namespace
     }
 
     // Phazite's own devices, in the order menus list them: the instruments, then the effects by what they do (tone,
-    // dynamics, colour, space, motion, the voice, and Stereo last).
+    // dynamics, colour, space, motion and time, the voice, and the utilities, Stereo and the Tuner, last).
     constexpr OwnDevice ownDevices[] = {
         own<devices::Synth>(),     own<devices::FmSynth>(),      own<devices::Sampler>(),    own<devices::DrumSampler>(),
         own<devices::Equalizer>(), own<devices::FilterEffect>(), own<devices::Compressor>(), own<devices::Multiband>(),
         own<devices::Limiter>(),   own<devices::Saturator>(),    own<devices::Age>(),        own<devices::Delay>(),
-        own<devices::Reverb>(),    own<devices::Motion>(),       own<devices::Vocoder>(),    own<devices::Stereo>(),
+        own<devices::Reverb>(),    own<devices::Motion>(),       own<devices::Time>(),       own<devices::Vocoder>(),
+        own<devices::Stereo>(),    own<devices::Tuner>(),
     };
 
     constexpr auto ownInfos = []

@@ -71,32 +71,43 @@ instruments hold their notes. The figure is the share of one core's time.
 |---|---|---|
 | Synth: 1 note / 8 notes / 8 notes with full unison | 0.27 / 1.95 / 6.61 | 2026-12-01 |
 | Synth: 8 notes, full unison, stacked and drifting | 6.54 | 2026-12-01 |
-| Synth, idle | 0.032 | 2026-12-01 |
-| Synth: 1 note at 2x / at 4x | 0.64 / 1.31 | 2026-12-01 |
-| Synth: 16 notes at 1x / 2x / 4x | 3.86 / 7.88 / 15.9 | 2026-12-01 |
-| Synth: 1 note Driven at 1x / 2x / 4x; 16 notes Driven | 0.62 / 1.36 / 2.75; 9.58 | 2026-12-01 |
-| Drum Sampler: 4 pads every 16th / idle | 0.321 / 0.005 | 2026-12-01 |
+| Synth, idle | 0.054 | 2026-12-07 |
+| Synth: 1 note at 2x / at 4x | 0.92 / 1.57 | 2026-12-07 |
+| Synth: 16 notes at 1x / 2x / 4x | 4.92 / 8.70 / 18.9 | 2026-12-07 |
+| Synth: 1 note Driven at 1x / 2x / 4x; 16 notes Driven | 0.94 / 1.45 / 3.27; 10.7 | 2026-12-07 |
+| Drum Sampler: 4 pads every 16th / idle | 0.410 / 0.009 | 2026-12-07 |
 | Sampler: 1 note / 8 notes / 16 notes filtered, looping | 0.096 / 4.36 / 11.8 | 2026-12-01 |
 | Sampler, idle | 0.03 | 2026-12-01 |
-| FM: 1 note / 8 notes / 16 notes filtered, held | 0.65 / 5.23 / 11.8 | 2026-12-01 |
+| FM: 1 note / 8 notes / 16 notes filtered, held | 0.91 / 6.00 / 12.5 | 2026-12-07 |
 | FM: 8 notes held, with Spread, against the same without it in that run | 10.9 against 5.2 | 2026-12-01 |
 | FM, idle | 0.03 | 2026-12-01 |
 | EQ | 0.04 | 2026-12-01 |
 | EQ, linear phase, eight bands on | 0.90 | 2026-12-01 |
 | Filter | 0.13 | 2026-12-01 |
 | Compressor | 0.45 | 2026-12-01 |
-| Multiband: sound in / every band saturating / silence in | 0.99 / 2.41 / 0.78 | 2026-12-03 |
+| Multiband: sound in / every band saturating / silence in | 0.98 / 2.64 / 1.14 | 2026-12-07 |
 | Limiter | 0.33 | 2026-12-01 |
-| Saturator / its Band from 1 to 8 kHz, Tube with Colour | 1.14 / 1.97 | 2026-12-01 |
-| Age, a record: stopped / playing, everything on / silence in, stopped; a tape, playing, everything on | 1.36 / 1.47 / 0.011; 1.77 | 2026-12-03 |
+| Saturator / its Band from 1 to 8 kHz, Tube with Colour | 1.42 / 2.13 | 2026-12-07 |
+| Age, a record: stopped / playing, everything on / silence in, stopped; a tape, playing, everything on | 1.96 / 1.48 / 0.015; 1.82 | 2026-12-07 |
 | Delay | 0.23 | 2026-12-01 |
 | Reverb: room / plate / room with silence in | 0.90 / 0.41 / 0.89 | 2026-12-01 |
 | Reverb: hall | 1.41 | 2026-12-01 |
-| Stereo, spreading | 0.29 | 2026-12-01 |
+| Stereo, spreading | 0.37 | 2026-12-07 |
 | Motion, phaser, six notches (then the Phaser) | 0.49 | 2026-12-01 |
 | Motion, flanger (then the Flanger) | 0.18 | 2026-12-01 |
 | Motion, chorus (then the Chorus): three voices with Shimmer / eight voices spread | 0.38 / 0.75 | 2026-12-01 |
+| Time: Half Speed / Stutter, a new slice each beat, pitched / Tape Stop | 0.33 / 0.54 / 0.054 | 2026-12-07 |
+| Tuner | 0.007 | 2026-12-07 |
 | Vocoder, 40 bands | 3.25 | 2026-12-01 |
+
+Since 2026-12-07 this table and the benchmark gate give each block the song's place where the last block ended; before,
+every block was given the song's start, so a device that follows the song's place (the linear-phase EQ, Motion's control
+grid, the Synth, the Sampler, the FM synth, Time) took each block as a jump and did the work a jump makes. A figure from
+before then holds that work: compare it with a later one only for a device that doesn't follow the song's place, or run
+both builds side by side. The rows dated 2026-12-07 are one run that day (each part started once no other build or test
+was running on the machine, which other agents shared), where it differed from the row before by more than a fifth.
+Most rose, which the change of harness can't make, as it only takes work away: they are that day's machine as much as
+the devices, so measure a device beside `main` before reading a change into them.
 
 The run of 2026-12-01 is the median of three on a quiet machine, taken to check the layer audit's work on the devices
 (their parameters' tables and readers, the shared glides and voice pools, what a device says of resting after each

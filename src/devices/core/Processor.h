@@ -144,6 +144,12 @@ struct Played
     // How long its sound goes on after what comes in stops, in seconds, with its values as they are now (a reverb's decay, a
     // delay's echoes): the runner waits for so long a silence before it lets it rest (Processor::getTailSeconds()).
     double tailSeconds = 0.0;
+
+    // The runner's silence: no sample louder than this (and every one a number), in and out; and the least of it, in
+    // seconds, after which it lets a device rest (and no less than the tail it said, nor twice its latency). Here, so that a
+    // device that must know whether it could have rested (Time) knows it by the same rule.
+    static constexpr float silence = 1.0e-6f; // -120 dBFS
+    static constexpr double restAfterSeconds = 0.25;
 };
 
 static_assert (std::is_trivially_copyable_v<Played>);

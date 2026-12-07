@@ -88,8 +88,8 @@ The menus that add instruments and effects, and the editors of Phazite's own dev
 
 The editors, one pair of files each: `AgeEditor` (two media, each a page of its own), `CompressorEditor`, `DelayEditor`, `DrumSamplerEditor`, `EqEditor`,
 `FilterEditor`, `FmEditor`, `LimiterEditor`, `MotionEditor` (three modes, each a picture of its own), `MultibandEditor`,
-`ReverbEditor`, `SamplerEditor`, `SaturatorEditor`, `StereoEditor`, `SynthEditor`,
-`VocoderEditor`. Among them:
+`ReverbEditor`, `SamplerEditor`, `SaturatorEditor`, `StereoEditor`, `SynthEditor`, `TimeEditor` (three modes, one picture
+that follows the mode, and a large Engage button), `TunerEditor` (a dial of the pitch of what comes in), `VocoderEditor`. Among them:
 
 | Editor | What it shows |
 |---|---|

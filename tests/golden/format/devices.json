@@ -37683,6 +37683,205 @@
     ]
   },
   {
+    "type": "phaziteTime",
+    "name": "Time",
+    "kind": "effect",
+    "parameters": [
+      {
+        "id": "mode",
+        "name": "Mode",
+        "unit": "choice",
+        "minimum": 0.0,
+        "maximum": 2.0,
+        "default": "Half Speed",
+        "choices": [
+          "Half Speed",
+          "Stutter",
+          "Tape Stop"
+        ]
+      },
+      {
+        "id": "engage",
+        "name": "Engage",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 1.0
+      },
+      {
+        "id": "loop",
+        "name": "Loop",
+        "unit": "choice",
+        "minimum": 0.0,
+        "maximum": 15.0,
+        "default": "1/2",
+        "choices": [
+          "1/32",
+          "1/16T",
+          "1/16",
+          "1/16D",
+          "1/8T",
+          "1/8",
+          "1/8D",
+          "1/4T",
+          "1/4",
+          "1/4D",
+          "1/2T",
+          "1/2",
+          "1/2D",
+          "1 bar",
+          "2 bars",
+          "4 bars"
+        ]
+      },
+      {
+        "id": "speed",
+        "name": "Speed",
+        "unit": "choice",
+        "minimum": 0.0,
+        "maximum": 3.0,
+        "default": "1/2",
+        "choices": [
+          "1/4",
+          "1/2",
+          "2/3",
+          "3/4"
+        ]
+      },
+      {
+        "id": "smooth",
+        "name": "Smooth",
+        "unit": "percent",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.200000002980232
+      },
+      {
+        "id": "slice",
+        "name": "Slice",
+        "unit": "choice",
+        "minimum": 0.0,
+        "maximum": 13.0,
+        "default": "1/8",
+        "choices": [
+          "1/32",
+          "1/16T",
+          "1/16",
+          "1/16D",
+          "1/8T",
+          "1/8",
+          "1/8D",
+          "1/4T",
+          "1/4",
+          "1/4D",
+          "1/2T",
+          "1/2",
+          "1/2D",
+          "1 bar"
+        ]
+      },
+      {
+        "id": "every",
+        "name": "Every",
+        "unit": "choice",
+        "minimum": 0.0,
+        "maximum": 4.0,
+        "default": "Off",
+        "choices": [
+          "Off",
+          "1/4",
+          "1/2",
+          "1 bar",
+          "2 bars"
+        ]
+      },
+      {
+        "id": "gate",
+        "name": "Gate",
+        "unit": "percent",
+        "minimum": 0.05,
+        "maximum": 1.0,
+        "default": 1.0
+      },
+      {
+        "id": "pitch",
+        "name": "Pitch",
+        "unit": "semitones",
+        "minimum": -12.0,
+        "maximum": 12.0,
+        "default": 0.0
+      },
+      {
+        "id": "stopSync",
+        "name": "Sync",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
+        "id": "stopNote",
+        "name": "Note",
+        "unit": "choice",
+        "minimum": 0.0,
+        "maximum": 15.0,
+        "default": "1/4",
+        "choices": [
+          "1/32",
+          "1/16T",
+          "1/16",
+          "1/16D",
+          "1/8T",
+          "1/8",
+          "1/8D",
+          "1/4T",
+          "1/4",
+          "1/4D",
+          "1/2T",
+          "1/2",
+          "1/2D",
+          "1 bar",
+          "2 bars",
+          "4 bars"
+        ]
+      },
+      {
+        "id": "stop",
+        "name": "Stop",
+        "unit": "milliseconds",
+        "minimum": 10.0,
+        "maximum": 4000.0,
+        "default": 400.0,
+        "midpoint": 400.0
+      },
+      {
+        "id": "start",
+        "name": "Start",
+        "unit": "milliseconds",
+        "minimum": 0.0,
+        "maximum": 4000.0,
+        "default": 150.0,
+        "midpoint": 300.0
+      },
+      {
+        "id": "curve",
+        "name": "Curve",
+        "unit": "percent",
+        "minimum": -1.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
+        "id": "mix",
+        "name": "Mix",
+        "unit": "percent",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 1.0
+      }
+    ]
+  },
+  {
     "type": "phaziteVocoder",
     "name": "Vocoder",
     "kind": "effect",
@@ -37911,6 +38110,30 @@
         "unit": "decibels",
         "minimum": -36.0,
         "maximum": 36.0,
+        "default": 0.0
+      }
+    ]
+  },
+  {
+    "type": "phaziteTuner",
+    "name": "Tuner",
+    "kind": "effect",
+    "parameters": [
+      {
+        "id": "reference",
+        "name": "Reference",
+        "unit": "hertz",
+        "minimum": 415.0,
+        "maximum": 466.0,
+        "default": 440.0,
+        "scale": "logarithmic"
+      },
+      {
+        "id": "mute",
+        "name": "Mute",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
         "default": 0.0
       }
     ]

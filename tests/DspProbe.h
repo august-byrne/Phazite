@@ -12,11 +12,13 @@
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/Processor.h"
 #include "engine/automation/Curve.h"
+#include "engine/core/TempoMap.h"
 #include "engine/nodes/DeviceRunner.h"
 
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -131,6 +133,10 @@ public:
 
     // A render (the default) plays everything; otherwise the runner lets the device sleep on silence, as it does live.
     bool isRendering = true;
+
+    // The song's tempo and time signature along a map, made at the rate it is prepared at (its ramps as the engine plays
+    // them), rather than 120 beats a minute in 4/4 throughout.
+    std::optional<engine::TempoMap> tempoMap;
 
     // Before it plays, and again for another rate: the song is back at its start. And as the engine's transport stops and
     // starts over: silent, and the song back at its start.

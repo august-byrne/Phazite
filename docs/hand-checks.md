@@ -491,6 +491,15 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | DT5 | On the Controls page, turn the live knob and faders, type into the number field, press Tab through the controls; on Pieces of the window, open the menu and the modal card and close it with Escape | The controls work as in the app; focus rings show one at a time, and the column "Focused by the keyboard" shows each kind with its ring; the card opens over the gallery and closes | |
 | DT6 | Change `ListRow.height` in `base.tokens.json` from 22 to 24, build Phazite (`cmake --build --preset windows-debug`) and start it; then put it back and build again | Lists in the app have taller rows. The build first makes the tokens' header (under two seconds), then compiles every part of the window again, because every UI file reads the sizes: about a minute and a half for Phazite and under a minute for the gallery on an 8-core PC | |
 | DT7 | Start Phazite without changing any token, in each theme; Tab through a few controls | The window looks exactly as before in every theme, the focus rings too | |
+| TT1 | Put a Tuner on an audio input's track; play a guitar's open strings, then a bass's low E | Each string is named in the right octave as it rings and decays; once tuned, the marker is steady | |
+| TT2 | Play a chord on the guitar, then noise, into the Tuner | A dash, never a wrong note | |
+| TT3 | Turn the Tuner's Mute on and off while playing | Silence goes out while the dial keeps reading; turning Mute off fades the sound back without a click | |
+| TT4 | Type 432 in the Reference and play a 432 Hz tone; with Narrator on, focus the dial | "A4, in tune"; Narrator reads the note and the cents | |
+| TT5 | Put Time on a drum loop: load `Time/Half Speed/Half-Time Bars`, switch Engage on and off on the beat, then turn it on halfway through a bar | Each bar's first half plays over the whole bar, an octave down, with no click; turned on mid-bar, the bar plays from its start | |
+| TT6 | Load `Time/Stutter/Sixteenth Repeat`, then `Bar Starts`, then `Falling Repeats` on a synth line | Each beat's first sixteenth repeats; each bar's first beat repeats; each half bar's repeats fall an octave, gated | |
+| TT7 | On a whole mix, load `Time/Tape Stop/Tape Stop` and switch Engage on, then off; then try `Slow Power Down` and `Quick Spin Down` | The tape winds down to silence, then catches up in time with no echo or doubling; the slow one holds its speed, then drops | |
+| TT8 | Open Time's editor in the default dock; click each tab and drag the dot | Everything fits with no scrolling; Engage is large; each drag is one undo step | |
+| TT9 | Put Time (Half Speed, then Stutter with Every, then Tape Stop) on a vocal with a 2 s gap; play it, then export it; also turn Engage on or off inside the gap. Then put a compressor with Look-Ahead before Time on a held sound and turn Look-Ahead off while it plays | Live and the export sound the same after the gap; with Look-Ahead turned off the sound goes on, never a second of silence | |
 
 ## Performance on other machines
 

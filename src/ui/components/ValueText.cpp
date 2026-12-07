@@ -313,6 +313,10 @@ juce::String formatParameterValue (const devices::ParameterInfo& parameter, floa
     switch (parameter.unit)
     {
         case Unit::hertz:
+            // A range of less than an octave (a tuning's reference) with a tenth of a hertz more, as tuners show it: "440.0 Hz".
+            if (parameter.maximum < 2.0f * parameter.minimum && value < 1000.0f)
+                return juce::String (value, 1) + " Hz";
+
             return value >= 1000.0f ? withThreeDigits (value / 1000.0) + " kHz" : withThreeDigits (value) + " Hz";
 
         case Unit::decibels:

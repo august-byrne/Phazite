@@ -261,8 +261,8 @@ private:
     // otherwise live (the golden mix). One that said the song starting wakes it (Played::wakesAsTheSongPlays: Age's noise)
     // wakes as the song plays: in the engine, Play resets every runner, which is what wakes it there; begin() wakes it too,
     // for a runner played without that reset (a test's, or another engine's).
-    static constexpr float silence = 1.0e-6f; // -120 dBFS
-    static constexpr double sleepAfterSeconds = 0.25;
+    static constexpr float silence = devices::Played::silence;
+    static constexpr double sleepAfterSeconds = devices::Played::restAfterSeconds;
     static constexpr int maximumSilentSamples = 1 << 30; // counted no further: longer than any tail
     int silentSamples = 0, sleepAfterSamples = 0;
     bool asleep = false, heard = false;

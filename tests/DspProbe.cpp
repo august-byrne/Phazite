@@ -433,7 +433,7 @@ void Device::reset()
 
 engine::DeviceRunner::Block Device::makeBlock (bool hasSidechain)
 {
-    const auto beatsPerSample = songTempo / (60.0 * sampleRate);
+    auto beatsPerSample = songTempo / (60.0 * sampleRate);
     engine::DeviceRunner::Block block;
     block.values = values;
     // Whether a value was set since the last block, as the device's node tells its runner (engine/nodes/DeviceNode.h).
@@ -452,8 +452,25 @@ engine::DeviceRunner::Block Device::makeBlock (bool hasSidechain)
     // Its automation is as much earlier as it plays late, as the engine has it (engine/core/EngineStrips.cpp).
     block.automationBeat = automation.empty() ? block.beat : (double) (songSample - runner.getLatencySamples()) * beatsPerSample;
     block.sample = songSample;
+
+    // Along a tempo map, where one was given: as the engine's transport gives the song's place (engine/core/TempoMap.h).
+    if (tempoMap.has_value())
+    {
+        block.beat = tempoMap->toBeats ((double) songSample);
+        block.tempo = tempoMap->getTempoAt (block.beat);
+        block.bars = tempoMap->getBarsAt (block.beat);
+        block.barLength = tempoMap->getBarLength (block.beat);
+        block.barStart = tempoMap->getBarStart (block.beat);
+        beatsPerSample = 1.0 / tempoMap->getSamplesPerQuarterNote (block.beat);
+
+        if (! automation.empty())
+            block.automationBeat = tempoMap->toBeats ((double) (songSample - runner.getLatencySamples()));
+        else
+            block.automationBeat = block.beat;
+    }
+
     block.beatsPerSample = beatsPerSample;
-    block.barsPerSample = beatsPerSample / barLength;
+    block.barsPerSample = beatsPerSample / block.barLength;
     return block;
 }
 

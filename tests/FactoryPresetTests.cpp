@@ -29,6 +29,8 @@
 #include "devices/saturation/Saturator.h"
 #include "devices/stereo/Stereo.h"
 #include "devices/synth/Synth.h"
+#include "devices/time/Time.h"
+#include "devices/tuner/Tuner.h"
 #include "devices/vocoder/Vocoder.h"
 #include "devices/wavetable/FactoryWavetables.h"
 #include "engine/nodes/LoudnessMeter.h"
@@ -119,6 +121,8 @@ std::unique_ptr<devices::Processor> makeProcessor (const devices::DeviceInfo& in
         return std::make_unique<devices::Motion>();
     if (type == devices::Stereo::typeID)
         return std::make_unique<devices::Stereo>();
+    if (type == devices::Time::typeID)
+        return std::make_unique<devices::Time>();
     if (type == devices::Vocoder::typeID)
         return std::make_unique<devices::Vocoder>();
 
@@ -391,10 +395,18 @@ TEST_CASE ("Phazite's presets: each a device's, in its folder, with parameters a
     }
 
     // A good few for each instrument, and some for each effect and for each sampler, whose presets set up the ways to play
-    // the sounds that come with Phazite (the user's own sounds aren't in its repository).
+    // the sounds that come with Phazite (the user's own sounds aren't in its repository); none for the Tuner, which changes
+    // no sound and whose one setting, its Reference, is a number typed in.
     for (const auto* info : phazite::getOwnDevices())
     {
         CAPTURE (std::string (info->name));
+
+        if (toString (info->typeID) == devices::Tuner::typeID)
+        {
+            CHECK (perDevice[toString (info->name)] == 0);
+            continue;
+        }
+
         const auto isSampler =
             toString (info->typeID) == devices::DrumSampler::typeID || toString (info->typeID) == devices::Sampler::typeID;
         CHECK (perDevice[toString (info->name)] >= (info->kind == devices::DeviceKind::instrument && ! isSampler ? 12 : 3));

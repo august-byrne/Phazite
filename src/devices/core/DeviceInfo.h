@@ -130,7 +130,7 @@ enum class DeviceFamily
     drive,      // the Saturator, Age
     space,      // the Delay, the Reverb
     motion,     // Motion
-    stereo,     // Stereo
+    stereo,     // the utilities, which leave the sound's character alone: Stereo, the Tuner
     voice       // the Vocoder
 };
 

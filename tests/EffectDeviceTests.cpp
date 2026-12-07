@@ -11,6 +11,7 @@
 #include "devices/saturation/Saturator.h"
 #include "devices/stereo/Stereo.h"
 #include "devices/synth/Synth.h"
+#include "devices/tuner/Tuner.h"
 #include "model/devices/internal/Devices.h"
 
 #include <cmath>
@@ -96,6 +97,9 @@ TEST_CASE ("The devices of step 2.10 describe themselves, with type and paramete
     // with the dry sound before its master band, so that the master still limits what comes out.
     CHECK (devices::findParameter (devices::Stereo::info, devices::mixParameterID) < 0);
     CHECK (devices::findParameter (devices::Multiband::info, devices::mixParameterID) < 0);
+
+    // Nor has the Tuner, which passes the sound untouched.
+    CHECK (devices::findParameter (devices::Tuner::info, devices::mixParameterID) < 0);
 }
 
 TEST_CASE ("The synth's unison: one voice the same on both sides; seven spread across them")

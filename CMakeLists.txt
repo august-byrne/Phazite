@@ -236,6 +236,12 @@ target_sources(phazite_core PRIVATE
     src/devices/stretch/Stretch.h
     src/devices/synth/Synth.cpp
     src/devices/synth/Synth.h
+    src/devices/time/Time.cpp
+    src/devices/time/Time.h
+    src/devices/tuner/PitchDetector.cpp
+    src/devices/tuner/PitchDetector.h
+    src/devices/tuner/Tuner.cpp
+    src/devices/tuner/Tuner.h
     src/devices/vocoder/Vocoder.cpp
     src/devices/vocoder/Vocoder.h
     src/devices/wavetable/FactoryWavetables.cpp
@@ -1088,6 +1094,10 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/SynthEditor.h
     src/ui/devices/SynthParts.cpp
     src/ui/devices/SynthParts.h
+    src/ui/devices/TimeEditor.cpp
+    src/ui/devices/TimeEditor.h
+    src/ui/devices/TunerEditor.cpp
+    src/ui/devices/TunerEditor.h
     src/ui/devices/VocoderEditor.cpp
     src/ui/devices/VocoderEditor.h
     src/ui/input/CommandBridge.cpp
@@ -1790,6 +1800,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestTracks.h
         tests/TextFieldReleaseTests.cpp
         tests/ThemeFileTests.cpp
+        tests/TimeTests.cpp
         tests/TimelineEditorPartsTests.cpp
         tests/TimelineGestureTests.cpp
         tests/TimelineModelTests.cpp
@@ -1807,6 +1818,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TracksVersionsTests.cpp
         tests/TransportModelTests.cpp
         tests/TruePeakTests.cpp
+        tests/TunerTests.cpp
         tests/UiTestHelpers.cpp
         tests/UiTestHelpers.h
         tests/UndoCheck.cpp

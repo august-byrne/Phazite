@@ -38,6 +38,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <string>
@@ -183,6 +184,7 @@ public:
                                                 .parameters = values,
                                                 .beat = block * blockSize * 2.0 / rate,
                                                 .bars = block * blockSize * 2.0 / rate / 4.0,
+                                                .songSample = (std::int64_t) block * blockSize,
                                                 .isPlaying = true };
             processor->process (context);
         }
@@ -199,25 +201,29 @@ private:
 
 // The bounds: each device's cost as a multiple of the reference's, at most: twice what windows-profile measured on
 // 2026-11-14 (the more of two runs, which differed by under 5 %, in the comment), rounded up, and at least 0.1, under which
-// a device at its defaults does next to nothing (the Sampler without a sound, the EQ with its bands off).
+// a device at its defaults does next to nothing (the Sampler without a sound, the EQ with its bands off). Since 2026-12-07
+// each block is given the song's place where the last one ended, rather than its start each time, which a device that
+// follows the song's place took as a jump; a figure that moved by more than a fifth that day follows the first (one run).
 // clang-format off
 const std::map<std::string, double> deviceBounds {
-    { "phaziteSynth",      3.9  }, // 1.905
+    { "phaziteSynth",      3.9  }, // 1.905; 2.875 on 2026-12-07
     { "phaziteFM",            15.0  }, // 7.489
     { "phaziteSampler",        0.1  }, // 0.042
     { "phaziteDrums",          0.8  }, // 0.397
-    { "phaziteEq",             0.1  }, // 0.039
-    { "phaziteFilter",         0.27 }, // 0.133
-    { "phaziteCompressor",     1.1  }, // 0.502
-    { "phaziteMultiband",      5.0  }, // 2.458
+    { "phaziteEq",             0.1  }, // 0.039; 0.054 on 2026-12-07
+    { "phaziteFilter",         0.27 }, // 0.133; 0.187 on 2026-12-07
+    { "phaziteCompressor",     1.1  }, // 0.502; 0.654 on 2026-12-07
+    { "phaziteMultiband",      5.0  }, // 2.458; 1.413 on 2026-12-07
     { "phaziteLimiter",        1.0  }, // 0.484
-    { "phaziteSaturator",      2.4  }, // 1.155
+    { "phaziteSaturator",      2.4  }, // 1.155; 1.700 on 2026-12-07
     { "phaziteAge",            4.1  }, // 2.040
-    { "phaziteDelay",          0.43 }, // 0.213
+    { "phaziteDelay",          0.43 }, // 0.213; 0.332 on 2026-12-07
     { "phaziteReverb",         2.6  }, // 1.282
     { "phaziteMotion",         0.44 }, // 0.218, the Chorus's: Motion is a chorus at first (not measured as Motion yet)
+    { "phaziteTime",           0.94 }, // 0.468, on 2026-12-07 (Half Speed at its defaults, the song playing on)
     { "phaziteVocoder",        4.1  }, // 2.003
     { "phaziteStereo", 0.43 }, // 0.210
+    { "phaziteTuner",          0.1  }, // 0.010, on 2026-12-07: it leaves the block as it came
 };
 // clang-format on
 

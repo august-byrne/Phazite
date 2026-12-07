@@ -18,6 +18,7 @@
 #include "devices/saturation/Saturator.h"
 #include "devices/stereo/Stereo.h"
 #include "devices/synth/Synth.h"
+#include "devices/time/Time.h"
 #include "devices/vocoder/Vocoder.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/base/internal/Schema.h"
@@ -462,6 +463,18 @@ TEST_SUITE ("golden")
     {
         checkEffect (phazite::devices::Stereo::typeID, "effect-stereo", { { "width", 2.0f } },
                      "Phazite's Stereo at twice the width, on a beat and chord stabs panned a little right.");
+    }
+
+    TEST_CASE ("Golden render: Phazite's Time in each mode on a beat and stabs")
+    {
+        checkEffect (phazite::devices::Time::typeID, "effect-time-half-speed", {},
+                     "Phazite's Time as it is made, half-note loops at half speed on the song's grid, on a beat and chord stabs.");
+        checkEffect (phazite::devices::Time::typeID, "effect-time-stutter",
+                     { { "mode", 1.0f }, { "slice", 2.0f }, { "every", 1.0f }, { "gate", 0.7f }, { "pitch", 5.0f } },
+                     "Phazite's Time stuttering sixteenths, a new slice each beat, gated to 70 % and climbing a fourth, on a beat and "
+                     "chord stabs.");
+        checkEffect (phazite::devices::Time::typeID, "effect-time-tape-stop", { { "mode", 2.0f }, { "stop", 4000.0f }, { "curve", 0.5f } },
+                     "Phazite's Time stopping like a tape over 4 s, holding its speed and then falling, on a beat and chord stabs.");
     }
 
     TEST_CASE ("Golden render: Phazite's vocoder on a beat and stabs")

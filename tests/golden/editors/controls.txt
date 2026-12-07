@@ -688,6 +688,42 @@ column 3
   part: Stereo and Bass
     Stereo | stereo | knob
     Safe Bass | safeBass | knob
+== Time (phaziteTime)
+modes: Mode | mode | tabs
+-- mode 1: Half Speed
+column 1
+  part: Time
+column 2
+  part: Engage
+    Engage | engage | picture | own tooltip
+  part: Loop
+    Loop | loop | list | help
+    Speed | speed | list | help
+    Smooth | smooth | knob | help
+-- mode 2: Stutter
+column 1
+  part: Time
+column 2
+  part: Engage
+    Engage | engage | picture | own tooltip
+  part: Slice
+    Slice | slice | list | help
+    Every | every | list | help
+    Gate | gate | knob | help
+    Pitch | pitch | knob | help
+    Smooth | smooth | knob | help
+-- mode 3: Tape Stop
+column 1
+  part: Time
+column 2
+  part: Engage
+    Engage | engage | picture | own tooltip
+  part: Tape
+    Sync | stopSync | switch | help
+    Note | stopNote | list | help
+    Stop | stop | knob | help
+    Start | start | knob | help
+    Curve | curve | knob | help
 == Vocoder (phaziteVocoder)
 column 1
   part: Bands
@@ -729,3 +765,10 @@ column 3
   part: Output
     DC Filter | dcFilter | switch
     Gain | gain | knob
+== Tuner (phaziteTuner)
+column 1
+  part: Pitch
+column 2
+  part: Tuning
+    Reference | reference | knob | help
+    Mute | mute | switch | help

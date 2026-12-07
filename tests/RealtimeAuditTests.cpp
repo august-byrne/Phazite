@@ -39,6 +39,8 @@
 #include "devices/saturation/Saturator.h"
 #include "devices/stereo/Stereo.h"
 #include "devices/synth/Synth.h"
+#include "devices/time/Time.h"
+#include "devices/tuner/Tuner.h"
 #include "devices/vocoder/Vocoder.h"
 #include "devices/wavetable/FactoryWavetables.h"
 #include "engine/core/Recording.h"
@@ -1715,6 +1717,74 @@ TEST_SUITE ("realtime-audit")
                 m);
         CHECK (m.peakLevel > 0.001f);
         CHECK (m.peakLevel < juce::Decibels::decibelsToGain (-1.0f) * 1.001f); // the limiter's ceiling
+        checkSteadyPlaybackDoesNotAllocate (m);
+    }
+
+    TEST_CASE ("Real-time audit: Phazite's Tuner with its editor listening, and Time in each mode, Engage and the mode automated")
+    {
+        using phazite::devices::Time;
+        TestSong song;
+        const auto track = song.firstTrack;
+        song.setInstrument (track, phazite::devices::Synth::typeID);
+        addChords (song, track);
+        const auto tuner = song.addEffect (track, phazite::devices::Tuner::typeID);
+        const auto halfSpeed = song.addEffect (track, Time::typeID);
+        const auto stutter = song.addEffect (track, Time::typeID);
+        const auto tapeStop = song.addEffect (track, Time::typeID);
+
+        // Half Speed in loops of a beat at 2/3; Stutter in eighths, a new slice each beat, gated and climbing a fifth; Tape
+        // Stop, a quarter note's stop and a short start; each with Engage moved by a lane, on for a beat and off for the next,
+        // so that loops, slices and the tape start and stop all the time; and the first's mode moved by a lane too, through
+        // the three, a beat each, so that its modes take over from each other all the time.
+        for (const auto& [id, value] : { std::pair<const char*, float> { "loop", 8.0f }, { "speed", 2.0f }, { "smooth", 0.5f } })
+            song.setParameter (halfSpeed, id, value);
+
+        for (const auto& [id, value] :
+             { std::pair<const char*, float> { "mode", 1.0f }, { "slice", 5.0f }, { "every", 1.0f }, { "gate", 0.6f }, { "pitch", 7.0f } })
+            song.setParameter (stutter, id, value);
+
+        for (const auto& [id, value] :
+             { std::pair<const char*, float> { "mode", 2.0f }, { "stopSync", 1.0f }, { "stopNote", 8.0f }, { "start", 80.0f } })
+            song.setParameter (tapeStop, id, value);
+
+        for (const auto device : { halfSpeed, stutter, tapeStop })
+        {
+            const phazite::ParameterRef engage { device, "engage" };
+            const auto range = phazite::getControlTravel (getSong (song), engage);
+            REQUIRE (range.has_value());
+
+            for (int beat = 0; beat < 8; ++beat)
+            {
+                const auto position = phazite::toControlPosition (*range, (float) ((beat + 1) % 2));
+                phazite::addPoint (getSong (song), engage, { phazite::BeatPosition::fromBeats (beat), position, 0.0f });
+                phazite::addPoint (getSong (song), engage, { phazite::BeatPosition::fromBeats (beat + 0.9), position, 0.0f });
+            }
+        }
+
+        const phazite::ParameterRef mode { halfSpeed, "mode" };
+        const auto range = phazite::getControlTravel (getSong (song), mode);
+        REQUIRE (range.has_value());
+
+        for (int beat = 0; beat < 8; ++beat)
+        {
+            const auto position = phazite::toControlPosition (*range, (float) (beat % 3));
+            phazite::addPoint (getSong (song), mode, { phazite::BeatPosition::fromBeats (beat + 0.5), position, 0.0f });
+            phazite::addPoint (getSong (song), mode, { phazite::BeatPosition::fromBeats (beat + 1.4), position, 0.0f });
+        }
+
+        // As the Tuner's open editor has it: what comes in tapped and pulled.
+        std::vector<float> left (32768), right (32768);
+
+        const auto m = playAndMeasure (
+            song, [&] { getPlayed (song, tuner).getScope().setListening (true); },
+            [&]
+            {
+                auto* tap = getPlayed (song, tuner).getScope().getInput();
+                REQUIRE (tap != nullptr);
+                CHECK (tap->pull (left.data(), right.data(), (int) left.size()) > 0);
+            });
+        report ("Phazite's Tuner with its editor listening, and Time in each mode, Engage and the mode automated by lanes", m);
+        CHECK (m.peakLevel > 0.001f);
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 

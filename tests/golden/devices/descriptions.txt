@@ -4018,6 +4018,22 @@ device phaziteMotion name="Motion" kind=effect sidechain=no findByID=no takesWho
 16 id=stereo name="Stereo" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 17 id=safeBass name="Safe Bass" unit=hertz min=20 max=1000 default=20 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
 18 id=mix name="Mix" unit=percent min=0 max=1 default=0.5 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+device phaziteTime name="Time" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=15
+0 id=mode name="Mode" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Half Speed|Stutter|Tape Stop] choiceIDs=[]
+1 id=engage name="Engage" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+2 id=loop name="Loop" unit=choice min=0 max=15 default=11 midpoint=- step=- scale=linear choices=[1/32|1/16T|1/16|1/16D|1/8T|1/8|1/8D|1/4T|1/4|1/4D|1/2T|1/2|1/2D|1 bar|2 bars|4 bars] choiceIDs=[]
+3 id=speed name="Speed" unit=choice min=0 max=3 default=1 midpoint=- step=- scale=linear choices=[1/4|1/2|2/3|3/4] choiceIDs=[]
+4 id=smooth name="Smooth" unit=percent min=0 max=1 default=0.2 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+5 id=slice name="Slice" unit=choice min=0 max=13 default=5 midpoint=- step=- scale=linear choices=[1/32|1/16T|1/16|1/16D|1/8T|1/8|1/8D|1/4T|1/4|1/4D|1/2T|1/2|1/2D|1 bar] choiceIDs=[]
+6 id=every name="Every" unit=choice min=0 max=4 default=0 midpoint=- step=- scale=linear choices=[Off|1/4|1/2|1 bar|2 bars] choiceIDs=[]
+7 id=gate name="Gate" unit=percent min=0.05 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+8 id=pitch name="Pitch" unit=semitones min=-12 max=12 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+9 id=stopSync name="Sync" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+10 id=stopNote name="Note" unit=choice min=0 max=15 default=8 midpoint=- step=- scale=linear choices=[1/32|1/16T|1/16|1/16D|1/8T|1/8|1/8D|1/4T|1/4|1/4D|1/2T|1/2|1/2D|1 bar|2 bars|4 bars] choiceIDs=[]
+11 id=stop name="Stop" unit=milliseconds min=10 max=4000 default=400 midpoint=400 step=- scale=linear choices=[] choiceIDs=[]
+12 id=start name="Start" unit=milliseconds min=0 max=4000 default=150 midpoint=300 step=- scale=linear choices=[] choiceIDs=[]
+13 id=curve name="Curve" unit=percent min=-1 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+14 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 device phaziteVocoder name="Vocoder" kind=effect sidechain=yes findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=14
 0 id=carrier name="Carrier" unit=choice min=0 max=3 default=0 midpoint=- step=- scale=linear choices=[Buzz|Noise|Voice|Track] choiceIDs=[]
 1 id=pitch name="Pitch" unit=semitones min=-24 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
@@ -4045,6 +4061,9 @@ device phaziteStereo name="Stereo" kind=effect sidechain=no findByID=no takesWho
 8 id=invertRight name="Invert Right" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 9 id=dcFilter name="DC Filter" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 10 id=gain name="Gain" unit=decibels min=-36 max=36 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+device phaziteTuner name="Tuner" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=2
+0 id=reference name="Reference" unit=hertz min=415 max=466 default=440 midpoint=- step=- scale=logarithmic choices=[] choiceIDs=[]
+1 id=mute name="Mute" unit=toggle min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 device motionChorus name="Chorus" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=15
 0 id=voices name="Voices" unit=choice min=0 max=7 default=0 midpoint=- step=- scale=linear choices=[1|2|3|4|5|6|7|8] choiceIDs=[]
 1 id=delay name="Delay" unit=milliseconds min=0.2 max=25 default=3.5 midpoint=4 step=- scale=linear choices=[] choiceIDs=[]

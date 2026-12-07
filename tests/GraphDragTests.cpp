@@ -27,6 +27,7 @@
 #include "devices/saturation/Saturator.h"
 #include "devices/stereo/Stereo.h"
 #include "devices/synth/Synth.h"
+#include "devices/time/Time.h"
 #include "devices/vocoder/Vocoder.h"
 #include "model/automation/AutomationModel.h"
 #include "model/commands/internal/Undo.h"
@@ -59,6 +60,7 @@
 #include "ui/devices/StereoEditor.h"
 #include "ui/devices/SynthEditor.h"
 #include "ui/devices/SynthParts.h"
+#include "ui/devices/TimeEditor.h"
 #include "ui/input/WindowKeys.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
@@ -1314,9 +1316,10 @@ TEST_CASE ("The compressor's ducking threshold, the sampler's loop band and each
         CHECK (valueOf (song, sampler, "loopEnd") - valueOf (song, sampler, "loopStart") == doctest::Approx (0.25f).epsilon (0.01));
     }
 
-    SUBCASE ("The dots of Motion's chorus, flanger and phaser (GraphDot)")
+    SUBCASE ("The dots of Motion's chorus, flanger and phaser and of Time's modes (GraphDot)")
     {
         using phazite::devices::Motion;
+        using phazite::devices::Time;
 
         struct Case
         {
@@ -1329,11 +1332,17 @@ TEST_CASE ("The compressor's ducking threshold, the sampler's loop band and each
         const auto motionPicture = [] (juce::Component& e) -> juce::Component&
         { return dynamic_cast<phazite::ui::MotionEditor&> (e).getPicture(); };
         const auto motionDot = [] (juce::Component& e) { return dynamic_cast<phazite::ui::MotionEditor&> (e).getDotPosition(); };
+        const auto timePicture = [] (juce::Component& e) -> juce::Component&
+        { return dynamic_cast<phazite::ui::TimeEditor&> (e).getPicture(); };
+        const auto timeDot = [] (juce::Component& e) { return dynamic_cast<phazite::ui::TimeEditor&> (e).getDotPosition(); };
 
         const Case cases[] = {
             { Motion::typeID, motionPicture, motionDot, (int) Motion::Mode::chorus },
             { Motion::typeID, motionPicture, motionDot, (int) Motion::Mode::flanger },
             { Motion::typeID, motionPicture, motionDot, (int) Motion::Mode::phaser },
+            { Time::typeID, timePicture, timeDot, (int) Time::Mode::halfSpeed },
+            { Time::typeID, timePicture, timeDot, (int) Time::Mode::stutter },
+            { Time::typeID, timePicture, timeDot, (int) Time::Mode::tapeStop },
         };
 
         for (const auto& c : cases)
@@ -1694,7 +1703,7 @@ void checkSongChangesUnder (TestSong& song, juce::Component& graph, juce::Point<
 }
 } // namespace
 
-TEST_CASE ("The one-handle dot graphs keep every graph's grammar: the Filter's, a synth's filter's and Motion's dots (S6.9)")
+TEST_CASE ("The one-handle dot graphs keep every graph's grammar: the Filter's, a synth's filter's, Motion's and Time's dots (S6.9)")
 {
     TestSong song;
 
@@ -1757,6 +1766,37 @@ TEST_CASE ("The one-handle dot graphs keep every graph's grammar: the Filter's, 
                               { 5, -3 },
                               ParameterRef { device, synced ? "division" : "rate" },
                               std::nullopt });
+    }
+
+    SUBCASE ("Time's dot in each of its modes")
+    {
+        using phazite::devices::Time;
+        const auto device = song.addEffect (song.firstTrack, Time::typeID);
+        phazite::ui::TimeEditor editor (phazite::getDeviceHandle (song.context, device));
+        TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        auto& picture = editor.getPicture();
+        const auto dot = [&editor] { return editor.getDotPosition().roundToInt(); };
+
+        struct ModeDot
+        {
+            Time::Mode mode;
+            const char* across;
+            const char* up;
+            juce::Point<int> by;
+        };
+
+        // Gate starts at its top, so its drag goes left.
+        const ModeDot modes[] = { { Time::Mode::halfSpeed, "smooth", "speed", { 5, -3 } },
+                                  { Time::Mode::stutter, "gate", "pitch", { -6, -4 } },
+                                  { Time::Mode::tapeStop, "stop", "curve", { 6, -4 } } };
+
+        for (const auto& m : modes)
+        {
+            CAPTURE (m.across);
+            song.setParameter (device, "mode", (float) m.mode);
+            refreshDisplays();
+            checkGrammar (song, { picture, dot, { { device, m.across }, { device, m.up } }, m.by, std::nullopt, std::nullopt });
+        }
     }
 }
 

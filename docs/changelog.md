@@ -22,6 +22,10 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   reason when something is wrong; the window looks the same. `PhaziteGallery` shows every token, the base controls in
   their states and pieces of the window, in each theme and scale, with a theme file's saved colours at once; the
   [designer's guide](designer-guide.md) says how to change them.
+- **Tuner** (2026-12-07): a device that names the note coming in and how far off it is, to a cent from 25 Hz to 5 kHz,
+  against a Reference of 415 to 466 Hz. It passes the sound untouched, or silences it with Mute.
+- **Time** (2026-12-07): Half Speed, Stutter and Tape Stop in one effect, on the song's grid, with an Engage switch
+  that a lane can move. Eight presets.
 
 ## The lower panel's tabs (2026-12-04)
 

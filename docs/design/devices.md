@@ -3,7 +3,7 @@
 *Design section 9.*
 
 A device is an instrument, which turns a track's notes into sound, or an effect, which changes the sound that comes
-into it. Phazite has sixteen devices of its own and hosts plug-ins as devices beside them. A container groups devices
+into it. Phazite has eighteen devices of its own and hosts plug-ins as devices beside them. A container groups devices
 into one device with parallel chains and eight macros, and a preset keeps a device, a container or a whole track in a
 file that any project can take in.
 
@@ -11,12 +11,13 @@ file that any project can take in.
 
 | Feature | State | Note |
 | --- | --- | --- |
-| Phazite's own devices: 4 instruments, 12 effects | Built | Each has a page of its own, below |
+| Phazite's own devices: 4 instruments, 14 effects | Built | Each has a page of its own, below |
 | Many recordings across the keys (pianos, strings), in the Sampler | Planned | Roadmap step 4.10; no Multisampler of its own |
 | Sixteen devices in place of twenty: one synth; Motion; the Exciter in the Saturator; Stereo; Age | Built | Roadmap stage 6 (S6.6, S6.7, S6.10 to S6.12), after the audit of 2026-11-17 |
+| Time (Half Speed, Stutter, Tape Stop) and the Tuner | Built | |
 | An instrument first, then any number of effects, on every track | Built | No limit |
 | Effects moved by dragging | Built | Within a channel or a container; not from one channel to another |
-| A switch and a Mix for every effect, plug-ins included | Built | The Limiter, the Multiband and Stereo have no Mix |
+| A switch and a Mix for every effect, plug-ins included | Built | The Limiter, the Multiband, Stereo and the Tuner have no Mix |
 | A/B comparison of a device's settings | Planned | |
 | The Devices view: a track's instrument and effects in one column | Built | |
 | One of Phazite's devices in a window of its own | Built | Containers show in the Devices view only |
@@ -81,11 +82,14 @@ Menus list them in this order: the instruments, then the effects by what they do
 | [Delay](devices/delay.md) | Effect | Echoes on a note value or a time for each side, with ping-pong, cuts and a Tape or Clean character in the loop, feedback to 110 %, modulation, ducking, a freeze, and a change of time that glides or fades |
 | [Reverb](devices/reverb.md) | Effect | A room, a plate or a hall, the hall for long tails that don't ring |
 | [Motion](devices/motion.md) | Effect | Three modes swept by an LFO: Chorus, copies of the sound, one to eight voices; Flanger, a swept comb; Phaser, swept notches |
+| [Time](devices/time.md) | Effect | Three modes that play the sound's time otherwise while Engage is on: Half Speed, loops on the song's grid at a fraction of their speed; Stutter, a slice repeated, gated and pitched; Tape Stop, a tape slowing to a stop and catching up |
 | [Vocoder](devices/vocoder.md) | Effect | Makes a carrier speak with the voice on its track |
 | [Stereo](devices/stereo.md) | Effect | A channel's two sides: width, bass in mono, balance, mono, swap, polarity, a DC filter and gain |
+| [Tuner](devices/tuner.md) | Effect | The pitch of what comes in, to a cent, as a note and how far off it is; the sound passes untouched, or muted |
 
 The synths and the Filter share one set of filter types, described on the [Filter](devices/filter.md)'s page.
 Motion's three modes share an LFO that follows the song's place, so that a sweep is the same each time a part plays.
+Time's loops and slices lie on the song's grid too while it plays.
 
 ## Devices on tracks and the master
 
@@ -177,7 +181,7 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   name and is lit as the shown page's tab is. The arrow keys move along the bar, and Enter or Space chooses a tab or
   opens the menu;
 - a tab or a page chosen stays chosen;
-- a device with modes (the Compressor's Compress, Duck and Transient, Motion's Chorus, Flanger and Phaser) has its
+- a device with modes (the Compressor's Compress, Duck and Transient, Motion's Chorus, Flanger and Phaser, Time's Half Speed, Stutter and Tape Stop) has its
   modes as tabs along its top, each a page of parts, and keeps its size from mode to mode.
 
 ### What the editors share
@@ -185,7 +189,7 @@ At the default window size (1280 by 800), every built-in device shows whole in t
 - **A picture of what the device does,** drawn as the sound plays, in the device's colour, which its knobs' arcs take
   too. The colour is by kind: each device's description says its family (`devices::DeviceFamily`,
   `src/devices/core/DeviceInfo.h`), whose colours are design tokens (`src/ui/theme/DesignTokens.h`): dynamics; tone
-  (the EQ and the Filter); drive (the Saturator and Age); space (the Delay and the Reverb); motion (Motion); Stereo's; the Vocoder's. Instruments take the accent.
+  (the EQ and the Filter); drive (the Saturator and Age); space (the Delay and the Reverb); motion (Motion and Time); the utilities' (Stereo and the Tuner); the Vocoder's. Instruments take the accent.
 - **Pictures are controls.** A handle on a picture is a second grip on a parameter that also has a knob, so that
   everything also works from the keyboard and for screen readers. A drag is one undo step. Every picture takes a
   handle the same way (`graph::HandleDrag`, `src/ui/devices/DeviceGraph.h`), as Ableton Live's and FabFilter's do: a
@@ -300,9 +304,9 @@ phase, and a change ramped so that a fast move does not click.
 - Most effects start at 100 %. The Delay and the Reverb start at 25 % and Motion at 50 %; a double-click on the
   knob goes back to the device's own default.
 - A return made with an effect has the effect at 100 %: the dry sound reaches the master through the track itself.
-- The Limiter, the Multiband and Stereo have no Mix: a limiter mixed with what came in would let peaks past its
-  ceiling, the Multiband has a blend of its own before its master band, and Stereo changes nothing until a control is
-  turned.
+- The Limiter, the Multiband, Stereo and the Tuner have no Mix: a limiter mixed with what came in would let peaks past
+  its ceiling, the Multiband has a blend of its own before its master band, Stereo changes nothing until a control is
+  turned, and the Tuner passes the sound untouched.
 - A drag of the knob is one undo step ("Change Mix").
 
 ## Sidechain
@@ -607,5 +611,7 @@ gives the figures and the backlog rows.
 | [Delay](devices/delay.md) | Near it | No reverse or diffusion; Tape's loop not anti-aliased |
 | [Reverb](devices/reverb.md) | Near it | No early reflections, three spaces |
 | [Motion](devices/motion.md) | Near it | No through-zero flanging or bucket-brigade character |
+| [Time](devices/time.md) | Near it | No reverse, no tempo-free scratching; Stutter's repeats take one length a stretch |
 | [Vocoder](devices/vocoder.md) | Short of it | Its own carrier takes no notes, so it plays no chords |
 | [Stereo](devices/stereo.md) | At the bar | Width by band is an imager's, not a utility's |
+| [Tuner](devices/tuner.md) | At the bar | One voice: no strobe, no reading of a chord's notes |
