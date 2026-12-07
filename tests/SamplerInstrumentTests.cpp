@@ -1354,9 +1354,9 @@ TEST_CASE ("The polyphase reader weighs each tap as the windowed sinc worked out
         const auto cutoff = std::exp2 (-table / 12.0);
 
         // On a row of the table (to within a float's rounding), and between two (to within what the straight line leaves).
-        for (const auto [fraction, within] : { std::pair (0.0, 1.0e-6), std::pair (0.25, 1.0e-6), std::pair (0.5, 1.0e-6),
-                                               std::pair (1.0 - 1.0 / PolyphaseReader::phases, 1.0e-6),
-                                               std::pair (0.3 / PolyphaseReader::phases, 5.0e-5), std::pair (0.999, 5.0e-5) })
+        for (const auto& [fraction, within] : { std::pair (0.0, 1.0e-6), std::pair (0.25, 1.0e-6), std::pair (0.5, 1.0e-6),
+                                                std::pair (1.0 - 1.0 / PolyphaseReader::phases, 1.0e-6),
+                                                std::pair (0.3 / PolyphaseReader::phases, 5.0e-5), std::pair (0.999, 5.0e-5) })
         {
             std::array<double, PolyphaseReader::taps> exact {};
             auto sum = 0.0;
