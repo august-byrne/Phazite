@@ -365,6 +365,120 @@ in the Sampler, so this set judges it as it stands.
 - **Short of it: a way to load an instrument from the app, slices that follow the tempo, and a pitch envelope**
   (by measurement; to be confirmed by ear).
 
+## SFZ files: what Phazite reads
+
+This is the reader alone: it makes an SFZ file's text a description of an instrument, which the Sampler doesn't load yet.
+Where the format leaves a choice open, the reader does what sfizz does (sfizz's source, read for it), unless this section
+says otherwise.
+
+An SFZ file is text: headers (`<region>`, `<group>`...) and opcodes (`name=value`). The reader takes the main file's
+text and the files it includes and gives the instrument's regions, the sound files they name, the regions it left out
+and why, and what it didn't read. It opens no sound file.
+
+**The text.** UTF-8, with or without a byte-order mark; a file that isn't valid UTF-8 is read, whole, as Windows-1252, as
+old Windows files name their samples so (its curly quotes and dashes too; its five undefined bytes stay control
+characters, which no path takes); a NUL byte means it isn't text. `//` to the line's end and `/* ... */` are comments; a
+line ends at LF, CRLF or a CR alone. A value runs to the line's end, to the next header's `<`, to a comment, or to the
+white space before the next `name=` on the same line, so `sample=My Piano C4.wav lokey=60` reads a path with spaces. A
+path that itself holds a space followed by `word=` can't be told from a next opcode, and is cut there. Names are matched
+in any case; a number must be a number and nothing else (`tune=12cents` is dropped and counted). A name must have its
+`=` right after it: a word without it (`lokey =60`, `lokey = 60`) is counted as not read and the rest of its line is
+skipped, as sfizz does; so is a directive Phazite doesn't know (`#pragma`).
+
+**The levels.** `<control>`, `<global>`, `<master>`, `<group>` and `<region>`. An opcode at a level holds for the levels
+under it until that level begins again: a new `<group>` forgets the group before, a new `<master>` the master and its
+group, a new `<global>` everything. A new `<control>` forgets `default_path`; the controllers' starting values and the
+note offsets hold until a `<control>` sets them again (sfizz's way). A region begun in an included file goes on after it,
+to the next header. Opcodes before any header are counted as not read. `<curve>`, `<effect>`, `<midi>`, `<sample>` and
+any other header are skipped whole and counted by name (`<curve>`).
+
+**`#define` and `#include`.** `#define $NAME value` sets a variable, put in wherever `$NAME` comes later: in values, in
+opcodes' names (`ampeg_release_oncc$CC`) and in include paths; the longest name that matches wins, and a value is put in
+once, as it was when it was defined (a variable in it is put in then). A value is the rest of its line, spaces and all:
+`#define $X a b` puts in `a b`, where sfizz puts in `a`. `#include "path"` reads that file there: the path is taken from
+the main file's folder, then from the including file's, where it differs; a file may be included many times, never
+inside itself. A loop is known by the path: one file named two ways (another case of its letters, a link) isn't caught
+as one, and ends at the depth or the size of what is read.
+
+**What a region holds**, by the opcodes that fill it (aliases in brackets). The last column says what the copy into the
+Sampler must do where the device's range is narrower (the next piece):
+
+| Field | Opcodes | Unit, range, default | Into the Sampler |
+| --- | --- | --- | --- |
+| Sound file | `sample`, after `<control>`'s `default_path` | A path from the main file's folder; `\` and `/` both separate folders | |
+| Keys | `lokey`, `hikey`, `key` (both ends and the root) | MIDI notes 0 to 127, both ends played; a number or a name (`c4` = 60, `c#4`, `db4`); `<control>`'s `note_offset` and 12 for each `octave_offset` added to a range the text gave (not to 0 to 127), each end kept within the keys | |
+| Velocities | `lovel`, `hivel` | 1 to 127, both ends played; 0 is read as 1 | |
+| Root | `pitch_keycenter` (and `key`) | A key, default 60, moved by the offsets; `sample` means the sound file's own | |
+| Key tracking | `pitch_keytrack` | Cents a key, -1200 to 1200, default 100 | |
+| Tune | `tune`, `transpose` | Cents, the semitones as 100 each, -12800 to 12800 | The device's tune is -9,600 to 9,600 cents: the copy keeps it within that |
+| Volume | `volume`, ARIA's `global_volume`, `master_volume`, `group_volume`, added | dB, -144 to 24 | |
+| Pan | `pan` | -100 to 100, as -1 to 1 | |
+| Velocity's amount | `amp_veltrack` | 0 to 100 %, default 100; a negative value (velocity upside down) is 0 and counted | |
+| Start and end | `offset`, `end` | Samples; `end` is the last sample played, kept as one past it; none for the file's end; `end=0` and `end=-1` turn the region off (sfizz) | |
+| Loop | `loop_mode` [`loopmode`]: `no_loop`, `one_shot`, `loop_continuous`, `loop_sustain`; `loop_start` [`loopstart`], `loop_end` [`loopend`] | Samples, the end kept as one past the loop's last; each absent means what the file says | |
+| Envelope | `ampeg_delay`, `ampeg_attack`, `ampeg_hold`, `ampeg_decay`, `ampeg_sustain`, `ampeg_release` | Seconds, 0 to 100; the sustain in percent; SFZ's defaults: release 0.001 s, sustain 100 %, the rest 0 | |
+| Trigger | `trigger`: `attack`, `release` (`release_key` read as it); `rt_decay` | dB a second, 0 to 200 | |
+| Alternatives | `seq_length`, `seq_position`; `lorand`, `hirand` | 1 to 100, the position from 1; 0 to 1 | |
+| Groups | `group`, `off_by` | Whole numbers of 32 bits, as written; none where the text gives none (an explicit `group=0` is told apart) | The device's group 0 means none and it has no negative groups: the copy numbers the groups it meets 1 to n, which keeps `group=0`, `off_by=0` and negative groups meaning what they did |
+| Pedal | `locc64`, `hicc64` | A range wholly at or above 64: only while the pedal is down; wholly below: only while it is up | |
+
+A value past its range is kept within it. `sw_lokey`, `sw_hikey` and `sw_default` are read too. Not read, and listed so:
+among others, the crossfades (`xfin_*`, `xfout_*`), so layers a player crossfades will sound together, doubled, once the
+Sampler plays them.
+
+**Controllers, read once.** No controller moves an instrument but the sustain pedal, so controllers are read at their
+starting values: `<control>`'s `set_ccN` (0 to 127) and `set_hdccN` (0 to 1), over the defaults (controller 7 at 100 of
+127, 10 at one half exactly, 11 at 127, every other at 0). An amount on a field the region holds (`<opcode>_onccN`,
+`<opcode>_ccN`, and SFZ 1's `ampeg_<stage>ccN`, on the volume, pan, tune, velocity's amount, start and the envelope) is
+added once, at its controller's starting value through its curve (`<opcode>_curveccN`: 0, the default, as it is; 1,
+bipolar, as twice the value less one, so that `pan_oncc10=100 pan_curvecc10=1` sits in the middle), and listed apart, as
+read at their starting values only: a piano that sets its release as `ampeg_release_oncc72=2` at `set_hdcc72=0.35`
+releases in 0.7 s. An amount on any other curve (another number, or a `<curve>` of the file's own) isn't applied, and
+both opcodes are listed as not read (an amount met at a level above its curve's stays listed as read where it was met). A
+region holds at most 64 amounts and curves with its levels', and 64 controller ranges: past them, an opcode is not read.
+A region's controller ranges (`loccN`, `hiccN`, `lohdccN`, `hihdccN`, but the pedal's) are judged once at the starting
+values. A region on a keyswitch (`sw_last`, `sw_down`, `sw_up`, `sw_previous`) plays only where it is the default's key:
+`sw_default`'s, or where none was given, the first `sw_last` met (then `sw_last` is listed as read at its starting value:
+one articulation was taken). The keyswitches move with the note offsets, `sw_default` by those in force when it is read.
+
+Each region is judged as it ends, with the starting values, `sw_default` and the note offsets given so far: one given
+later in the file doesn't reach the regions before it, where players judge them as they play.
+
+**Regions left out**, counted by why: no `sample`; a sound the player makes itself (`*sine`); a path refused; a trigger
+Phazite doesn't play (`first`, `legato`, a controller's `on_loccN`, no key); nothing that plays it (`end=0` or `-1`, an
+end at its start, an empty range of keys, velocities or random numbers, a sequence place past its length); a keyswitch
+that isn't the default; a controller range that doesn't hold at the starting values; past the most sound files. Once the
+most regions are made, every region after them is counted as past the limits whatever else it is, and read no further.
+
+**Paths.** A sound file's path and an include's are relative: folders' names and a file's. Refused: a leading `/` or `\`
+(a network share among them), a drive letter or any `:`, a leading `~`, a control character, a name of dots and spaces
+alone or ending in a dot or a space, a name Windows keeps for a device (`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`,
+`COM0` to `COM9`, `LPT0` to `LPT9`, in any case, with any extension: `nul.wav`), a path that names a folder, and one that
+climbs more than two levels above the main file's folder (libraries keep `Programs/x.sfz` beside `Samples/`); each names
+another file than the text says on some system. A sample's path that is absolute is refused before `default_path` goes
+before it. Reading from disk, an included file is opened only where it is a regular file (not a folder, a FIFO or a
+device) whose path, its links and junctions resolved, lies inside the main file's folder two levels up; otherwise it is
+taken as missing. What loads the sound files checks the same of each before it opens it.
+
+**Limits.** The main file's text 8 MiB; 32 MiB read in all: the main text, everything it includes (each time it is
+included), and what the read adds itself, which counts against it as text read would: what a text read as Windows-1252
+grows by (up to three bytes a byte), each variable's value put in, and each sound file's path as joined to
+`default_path` (once for each sample's text under each `default_path`) and each include's path joined to the including
+file's folder. So a text whose variables or paths would make it grow without end stops, and the reader's work stays
+within a constant times the bytes read, derived from the limits: at most 12 steps a byte for scanning, expanding,
+joining and counting names, and for an opcode that adds to a level's list of controllers' amounts or ranges, its list
+copied from the levels above, searched, moved and summed again, at most 3 × 64 + 10 steps over its 8 bytes: 38 a byte
+in all. The worst text found takes 16.7: groups without end, each copying the global's full lists and adding an entry at
+their front (`tests/SfzReaderTests.cpp`).
+Includes 16 deep; 4,096 variables, of names up to 128 characters; a value or a name 4,096 bytes once its variables are
+put in (past it, the opcode is dropped and counted); 16,384 regions; 4,096 sound files; 4,096 names in each list of what
+wasn't read, of 100,000 bytes in all, each a name of `a` to `z`, digits and `_` up to 64 bytes (any other is counted
+among the others). A text past its sizes or its depth, or that includes a file that isn't there or itself, gives no
+instrument, with the line where it stopped and the path it was about, made fit to show (`sfz::makeShowable()`: no
+control characters, bidirectional controls or invisible characters, at most 256 bytes). The sound files' paths keep
+such characters, by design, to name the file on disk: what shows one (a missing sound file's name) passes it through
+`sfz::makeShowable()` first.
+
 ## In the code
 
 - DSP: `src/devices/sampler/Sampler.h`, `src/devices/sampler/Sampler.cpp`; an instrument,
@@ -374,12 +488,14 @@ in the Sampler, so this set judges it as it stands.
   `src/devices/dsp/SincReader.h`, `src/devices/dsp/SpectralLoop.h`, `src/devices/dsp/MultimodeFilter.h`,
   `src/devices/dsp/Envelopes.h`.
 - Model: `src/model/devices/internal/SamplerSound.h` (choosing and loading the sound, the root key, the slices changed
-  by hand, Slices to Clip), `src/model/devices/internal/DeviceFiles.h` (the project's copy of a sound file).
+  by hand, Slices to Clip), `src/model/devices/internal/DeviceFiles.h` (the project's copy of a sound file),
+  `src/model/devices/Sfz.h` (the reader of SFZ files).
 - Editor: `src/ui/devices/SamplerEditor.h`, `src/ui/devices/SamplerEditor.cpp`, with the envelope, filter and LFO views
   of `src/ui/devices/SynthParts.h`.
 - Presets: `resources/presets/Sampler/`, described in [presets.md](../../presets.md).
 - Tests: `tests/SamplerTests.cpp`, `tests/SamplerInstrumentTests.cpp` (Instrument mode, with the instruments of
   `tests/TestInstruments.h`, which the conformance suite's "Sampler (Instrument)", the real-time audit and the
   benchmark play too), `tests/SamplerModelTests.cpp`, `tests/SamplerEditorTests.cpp`,
-  `tests/SpectralLoopTests.cpp`, `tests/FactoryPresetTests.cpp`; the parameters in the test vector
+  `tests/SpectralLoopTests.cpp`, `tests/FactoryPresetTests.cpp`, `tests/SfzReaderTests.cpp` (the SFZ reader); the
+  parameters in the test vector
   `tests/golden/format/devices.json`.

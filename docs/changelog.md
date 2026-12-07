@@ -33,6 +33,10 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   the sustain pedal, loops, each region's own envelope and tuning, 64 voices, read through a polyphase sinc whose spurs
   stay more than 80 dB down at every step. Nothing loads an instrument from the window yet; the other modes play as
   they did.
+- **4.10 (part): the reader of SFZ files** (2026-12-07): an instrument's text, with its includes and variables, read
+  into its regions and sound files, with the regions left out by why and a list of what Phazite doesn't read;
+  controllers read once at their starting values; paths kept inside the instrument's folder; bounded in size and
+  linear in time whatever the text holds. Nothing reaches the window yet.
 - **A4, the rest: the design tokens in files a designer edits, a gallery and a guide** (2026-12-07): every colour, size,
   spacing, corner, text size, line weight and time of the window is in `resources/design/*.tokens.json` (the Design
   Tokens Community Group's format, 2025.10), which the build makes into C++ and refuses with the file, the token and the

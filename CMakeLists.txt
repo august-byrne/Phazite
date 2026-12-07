@@ -497,6 +497,8 @@ target_sources(phazite_core PRIVATE
     src/model/devices/ParameterRef.h
     src/model/devices/Parameters.cpp
     src/model/devices/SamplerSound.cpp
+    src/model/devices/Sfz.cpp
+    src/model/devices/Sfz.h
     src/model/devices/Swap.cpp
     src/model/devices/SwapModel.h
     src/model/devices/Wavetables.cpp
@@ -1744,6 +1746,9 @@ if(PHAZITE_BUILD_TESTS)
         tests/SettingsModalTests.cpp
         tests/SettingsPanelTests.cpp
         tests/SettingsTests.cpp
+        tests/SfzCheck.cpp
+        tests/SfzCheck.h
+        tests/SfzReaderTests.cpp
         tests/ShellLayoutTests.cpp
         tests/ShippedProgramsTests.cpp
         tests/ShortcutTests.cpp

@@ -7,6 +7,7 @@
 #include "ControlMessages.h"
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
+#include "SfzCheck.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
@@ -51,6 +52,7 @@
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <iterator>
@@ -1703,6 +1705,54 @@ TEST_CASE ("Fuzz: a keymap is read or refused")
                        juce::ignoreUnused (phazite::ui::Keymap::fromJSON (input.toString()));
 
                    return {};
+               });
+}
+
+TEST_CASE ("Fuzz: an SFZ instrument's text is read into an instrument that holds together, or refused")
+{
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto& text : getSfzTestTexts())
+    {
+        seeds.emplace_back (text.main.data(), text.main.size());
+
+        for (const auto& file : text.files)
+            seeds.emplace_back (file.second.data(), file.second.size());
+    }
+
+    // A tenth of the limits, so that a text that includes itself under other names stops soon.
+    phazite::sfz::Limits limits;
+    limits.mostMainBytes = 1 << 20;
+    limits.mostBytes = 1 << 20;
+
+    fuzz::run ("SFZ instruments", seeds, fuzz::Shape::bytes, 300,
+               [&limits] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const std::string text (static_cast<const char*> (input.getData()), input.getSize());
+
+                   // An include is answered, by its path, with nothing, the damaged text itself (an include of itself under
+                   // another name), a part of it, or a region naming the path.
+                   const phazite::sfz::Includes includes = [&text] (const std::string& path) -> std::optional<std::string>
+                   {
+                       std::uint32_t hash = 2166136261u;
+
+                       for (const auto c : path)
+                           hash = (hash ^ (unsigned char) c) * 16777619u;
+
+                       switch (hash % 4)
+                       {
+                           case 0:
+                               return std::nullopt;
+                           case 1:
+                               return text;
+                           case 2:
+                               return text.substr ((hash / 4) % (text.size() + 1));
+                           default:
+                               return "<region> sample=" + path + ".wav";
+                       }
+                   };
+
+                   return checkSfzInstrument (phazite::sfz::read (text, includes, limits), limits);
                });
 }
 
