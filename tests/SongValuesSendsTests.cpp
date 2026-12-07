@@ -821,20 +821,19 @@ TEST_CASE ("Song values' sends: what writes automation follows a fader, a send's
     const auto eq = s.addEffect (track, phazite::devices::Equalizer::typeID);
     phazite::setAutomationMode (s.context, track, phazite::AutomationMode::latch);
 
-    // Each in its control's units (ParameterHandle: getRange()), set to three tenths of the way along them; whether the writer
-    // writes it (a macro's turns are written by none: Automation.cpp, getParameterTrack(), as before).
+    // Each in its control's units (ParameterHandle: getRange()), set to three tenths of the way along them; a macro's value
+    // written as the others are.
     struct Parameter
     {
         const char* what = "";
         phazite::ParameterRef ref {};
-        bool written = true;
     };
 
     const std::vector<Parameter> parameters {
-        { "the fader", s.getVolumeParameter (track), true },
-        { "the send's level", levelOf (send), true },
-        { "the macro", { DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) }, false },
-        { "the device's knob", { eq, "output" }, true },
+        { "the fader", s.getVolumeParameter (track) },
+        { "the send's level", levelOf (send) },
+        { "the macro", { DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) } },
+        { "the device's knob", { eq, "output" } },
     };
 
     for (const auto& parameter : parameters)
@@ -885,13 +884,6 @@ TEST_CASE ("Song values' sends: what writes automation follows a fader, a send's
         CHECK (handle.getBaseValue() == doctest::Approx (set).epsilon (0.001));
         s.run ("transport.playStop");
         phazite::test::dispatchPendingMessages();
-
-        if (! parameter.written)
-        {
-            CHECK (phazite::getAutomationPoints (s.context, parameter.ref).empty());
-            continue;
-        }
-
         REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! phazite::getAutomationPoints (s.context, parameter.ref).empty(); }));
         CHECK (writes (start, undoneAt));
         CHECK (writes (set, redoneAt));

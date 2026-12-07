@@ -143,6 +143,21 @@ namespace
 
         return host.isLowLatency() && latency > lowLatencyLimitSeconds ? 0.0 : latency;
     }
+
+    // The track a slot shows its device listening to: its sidechain's, or for a container, the first of its devices' that
+    // hears one, in their order; none for none.
+    SidechainChoice describeHeard (const Song& song, DeviceID id)
+    {
+        if (hearsSidechain (song, id))
+            return describeSidechainSource (song, id);
+
+        if (isContainer (song, id))
+            for (const auto inside : getContainerDevices (song, id))
+                if (hearsSidechain (song, inside))
+                    return describeSidechainSource (song, inside);
+
+        return {};
+    }
 } // namespace
 
 DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
@@ -168,7 +183,7 @@ DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
              .crashed = hasCrashed (*song, id),
              .loading = getPluginStatus (*song, id) == PluginInstances::Status::loading,
              .hasSidechain = hasSidechain (*song, id),
-             .sidechain = hearsSidechain (*song, id) ? describeSidechainSource (*song, id) : SidechainChoice() };
+             .sidechain = describeHeard (*song, id) };
 }
 
 //==============================================================================
@@ -815,9 +830,10 @@ std::vector<Connection> getConnections (const ProjectContext& context)
             if (isReturnTrack (*song, send.to))
                 connections.push_back ({ Connection::Kind::send, track, send.to, send.id });
 
-        for (const auto device : getDevices (*song, track))
-            if (hearsSidechain (*song, device))
-                connections.push_back ({ Connection::Kind::sidechain, getSidechainSource (*song, device), track, device });
+        // Its devices', in its containers' chains too.
+        for (const auto& device : getDeviceOutline (*song, track))
+            if (hearsSidechain (*song, device.id))
+                connections.push_back ({ Connection::Kind::sidechain, getSidechainSource (*song, device.id), track, device.id });
     }
 
     return connections;

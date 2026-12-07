@@ -22,6 +22,7 @@
 #include "devices/vocoder/Vocoder.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/base/internal/Schema.h"
+#include "model/mixer/ContainerModel.h"
 #include "model/mixer/FreezeModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/Export.h"
@@ -164,6 +165,45 @@ TEST_SUITE ("golden")
         checkChange (
             song, [&song, bass, kick] { REQUIRE (phazite::duckUnder (song.context, bass, kick).isValid()); }, "sidechain",
             "a 110 Hz tone ducking under a kick, muted, that its compressor's sidechain listens to.",
+            [] (const Fingerprint& before, const Fingerprint& after)
+            {
+                auto ok = changesLevel (before, after, 10, -3.0f, "the tone ducks as the kick hits");
+                return isLouder (after, 8, 10, 3.0f, "the tone comes back up between the kicks") && ok;
+            });
+    }
+
+    TEST_CASE ("Golden render: a tone ducks under a kick it listens to through the sidechain of a compressor in a container")
+    {
+        // As the render above, the compressor in the second chain of a container, the first muted (so that what is heard
+        // is the compressor's): in a later chain, it hears the kick as it would on the tone's channel.
+        TestSong song;
+        song.setTempo (120.0);
+        const auto bass = song.firstTrack;
+        song.rename (bass, "Bass");
+        song.addAudioClip (bass, writeTone (song, "Bass", 110.0), 0.0);
+        const auto kick = song.addTrack ("Kick");
+        song.setInstrument (kick, phazite::devices::DrumSampler::typeID);
+        const auto clip = song.addMidiClip (kick, 0.0, 8.0);
+
+        for (int beatNumber = 0; beatNumber < 8; ++beatNumber)
+            song.addNote (clip, 36, beatNumber, 0.25);
+
+        phazite::toggleMute (song.context, kick);
+        const auto container = phazite::addContainer (song.context, bass);
+        REQUIRE (container.isValid());
+        const auto second = phazite::addChain (song.context, container);
+        REQUIRE (second.isValid());
+        phazite::toggleChainMute (song.context, phazite::getChains (song.context, container).front().id);
+        phazite::addEffectToChain (song.context, second, song.findDeviceType (phazite::devices::Compressor::typeID));
+        const auto inSecond = phazite::getChain (song.context, second);
+        REQUIRE (inSecond.has_value());
+        REQUIRE (inSecond->devices.size() == 1);
+        const auto compressor = inSecond->devices.front().id;
+
+        checkChange (
+            song, [&song, compressor, kick] { phazite::setSidechainSource (song.context, compressor, kick); }, "sidechain-in-container",
+            "a 110 Hz tone ducking under a kick, muted, that the sidechain of a compressor in the second chain of a container on "
+            "the tone listens to, its first chain muted.",
             [] (const Fingerprint& before, const Fingerprint& after)
             {
                 auto ok = changesLevel (before, after, 10, -3.0f, "the tone ducks as the kick hits");

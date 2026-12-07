@@ -169,7 +169,7 @@ struct ParameterHandle::Impl
 {
     juce::WeakReference<Song> song; // the context can outlive it
     ParameterRef ref;
-    bool automatable = true; // a device's, a fader's or a send's, which automation names
+    bool automatable = true; // a device's, a fader's, a send's or a macro's, which automation names; not a modulator's
     juce::String undoName;
     std::unique_ptr<Gesture> gesture; // the gesture it began,
     bool joined = false;              // or whether it joined another change's

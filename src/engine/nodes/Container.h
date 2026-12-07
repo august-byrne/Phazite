@@ -108,7 +108,8 @@ public:
     // Audio thread: the notes it started forgotten, and its band's filters silent, as playback starts or jumps.
     void reset() noexcept;
 
-    // The audio thread's: what it plays, on two channels (two more for a sidechain, which a device in a container has not);
+    // The audio thread's: what it plays, on two channels (two more for a sidechain, which a device in it can have, as one on
+    // a channel);
     // the events of its instrument in a stretch of a block, in time order; its fader's modulation on each of the block's
     // control points, and its crossover's.
     juce::AudioBuffer<float> buffer;

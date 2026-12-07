@@ -152,6 +152,12 @@ hear the sound with and without it.
 
 Automation sets a control's value along the song, and modulators move it around that value.
 
+**Automating a macro.** A macro's knob, a track's or a container's, is automated as any knob is: right-click it,
+**Automate**, and its lane shows under its track ("Modulators: Macro 1", or the container's name and the macro's).
+Everything the macro moves follows its line as the song plays, each as it would follow the same line drawn on itself,
+lined up with its own sound behind any latency before it, and Touch, Latch and Write record your turns of it. A
+macro itself can't be modulated.
+
 ## MIDI learn
 
 A knob or fader on a MIDI controller can turn any control: a device's knob, a plug-in's parameter, a track's volume, pan

@@ -3,6 +3,7 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
+#include "engine/automation/Curve.h"
 #include "internal/PlaybackHost.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
@@ -1872,8 +1873,9 @@ void SongPlayer::addModulation (engine::Plan::Strip& strip, const SongModulation
     // IDs: compile()). Each owner's from the song's modulation (ModulationValue.h): the channel's by its track's ID, the
     // master's under 0, a container's by its ID.
     std::vector<const ModulatorValue*> sources;
+    std::shared_ptr<std::vector<std::shared_ptr<const engine::Curve>>> macroCurves; // made for its first automated macro
 
-    const auto addSources = [this, &strip, &sources, &modulation] (const immer::flex_vector<ModulatorID>* list)
+    const auto addSources = [this, &strip, &sources, &modulation, &macroCurves] (const immer::flex_vector<ModulatorID>* list)
     {
         if (list == nullptr)
             return;
@@ -1884,6 +1886,21 @@ void SongPlayer::addModulation (engine::Plan::Strip& strip, const SongModulation
             {
                 strip.modulators.push_back (getModulator (*value));
                 sources.push_back (value);
+
+                // A macro with its value's automation: the curve of its one parameter, named by its ID (as its handle names
+                // it), looked up by the ID first, so that no name is made for a macro without one.
+                std::shared_ptr<const engine::Curve> curve;
+
+                if (value->isMacro())
+                    if (const auto found = curves.lower_bound ({ id.getRaw(), juce::String() });
+                        found != curves.end() && found->first.first == id.getRaw() && found->first.second == juce::String (id.getRaw()))
+                        curve = found->second;
+
+                if (curve != nullptr && macroCurves == nullptr)
+                    macroCurves = std::make_shared<std::vector<std::shared_ptr<const engine::Curve>>> (strip.modulators.size() - 1);
+
+                if (macroCurves != nullptr)
+                    macroCurves->push_back (std::move (curve));
             }
         }
     };
@@ -1898,6 +1915,8 @@ void SongPlayer::addModulation (engine::Plan::Strip& strip, const SongModulation
                           if (child.form == DeviceValue::Form::container)
                               addSources (modulation.containers.find (child.id.getRaw()));
                       });
+
+    strip.modulatorCurves = std::move (macroCurves);
 
     const auto fader = (std::int64_t) channelState.fader.getRaw();
     std::optional<std::vector<DeviceID>> sends;
@@ -1966,6 +1985,13 @@ void SongPlayer::addModulation (engine::Plan::Strip& strip, const SongModulation
             }
 
             entry.modulation->routes.push_back ({ index, (int) source, amount });
+
+            // An automated macro's values, read as late as the sound comes into the device: room for each source's on a
+            // block's control points (as many as the engine finds for blocks this long: Engine::prepare()).
+            if (const auto* automated = strip.modulatorCurves.get();
+                automated != nullptr && (*automated)[source] != nullptr && entry.modulation->late == nullptr)
+                entry.modulation->late =
+                    std::make_shared<std::vector<float>> (sources.size() * (size_t) (preparedBlockSize / engine::controlPointSpacing + 3));
 
             if (! entry.modulation->isModulated[(size_t) index])
             {
@@ -3012,6 +3038,10 @@ std::optional<float> SongPlayer::getPlayedValue (const ParameterRef& parameter, 
         return {};
     }
 
+    // A macro's value, as it played it last (nothing modulates it).
+    if (const auto* macro = findModulator (id); macro != nullptr && macro->isMacro())
+        return macro->getValue();
+
     // A container's chain's volume, pan and crossover.
     if (const auto* chain = findChain (id))
     {
@@ -3065,6 +3095,13 @@ void SongPlayer::setWriting (const ParameterRef& parameter, bool isWriting)
         if (parameter.parameter == schema::sendLevelParameter)
             send->second->setWriting (isWriting);
 
+        return;
+    }
+
+    // A macro's value: written by hand, it plays its value set by hand, not its curve.
+    if (auto* macro = findModulator (id); macro != nullptr && macro->isMacro())
+    {
+        macro->setWriting (isWriting);
         return;
     }
 

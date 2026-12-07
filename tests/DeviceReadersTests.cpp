@@ -542,8 +542,8 @@ TEST_CASE ("A track's automatable parameters: its fader's, then each device's in
 {
     // What the automation menus offer (Automation.h: getAutomatableParameters()), in the order the code before the devices'
     // second piece gave: the fader's volume and pan; the effect's parameters but its mix, in its description's order; the
-    // container none of its own; its chain's volume and pan (no crossover: it isn't split into bands); then the delay's in
-    // the chain, its mix left out.
+    // container none of its own but its eight macros' values, each by the macro's ID; its chain's volume and pan (no
+    // crossover: it isn't split into bands); then the delay's in the chain, its mix left out.
     auto song = phazite::createSong();
     const auto track = phazite::ensureTracks (*song, 1).front();
     const auto equalizer = phazite::test::addOwnDevice (*song, track, dev::Equalizer::typeID);
@@ -563,6 +563,12 @@ TEST_CASE ("A track's automatable parameters: its fader's, then each device's in
     };
 
     addOwn (equalizer, dev::Equalizer::info);
+    const auto macros = phazite::getContainerMacros (*song, container);
+    CHECK (macros.size() == 8);
+
+    for (const auto macro : macros)
+        expected.push_back ({ DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) });
+
     expected.push_back ({ chain, phazite::schema::chainVolumeParameter });
     expected.push_back ({ chain, phazite::schema::chainPanParameter });
     addOwn (delay, dev::Delay::info);

@@ -22,9 +22,14 @@
 #include "services/Library.h"
 #include "ui/browser/Browser.h"
 #include "ui/components/ModulatorDrag.h"
+#include "ui/devices/CompressorEditor.h"
+#include "ui/devices/SidechainMenus.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/mixer/ChannelStrip.h"
+#include "ui/mixer/DevicesView.h"
+
+#include <algorithm>
 
 namespace
 {
@@ -124,6 +129,44 @@ TEST_CASE ("Ctrl-clicking devices' names selects them, and Group into Container 
     CHECK (phazite::test::findComponentWithTitle (strip, "Macro 1") == nullptr);
     CHECK (phazite::test::findAll<phazite::ui::Knob> (*phazite::test::findComponentWithTitle (strip, "Effects")).isEmpty());
     phazite::test::checkChildrenApart (strip);
+}
+
+TEST_CASE ("A compressor in a container picks the track it listens to in the Devices view, as one on its channel does, and its "
+           "container's slot says so")
+{
+    Song song;
+    const auto compressor = song.effects()[1];
+    const auto container = phazite::groupIntoContainer (song.context, { compressor });
+    REQUIRE (container.isValid());
+    const auto keyName = phazite::getTrackName (song.song(), song.track (1));
+
+    phazite::ui::DevicesView view { song.commands, song.context };
+    phazite::test::TestWindow window { view, 1200, 380 };
+    view.showDevice (compressor);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view.isOpen (compressor));
+    auto* editor = dynamic_cast<phazite::ui::CompressorEditor*> (view.getShownBody());
+    REQUIRE (editor != nullptr);
+    auto* picker = editor->getKeyPicker();
+    REQUIRE (picker != nullptr);
+    CHECK (picker->isEnabled());
+    CHECK (picker->getButtonText() == juce::String ("None"));
+
+    // The other track, from its menu, as on a channel: one undo step, named for it.
+    REQUIRE (phazite::test::runMenuItem (picker->getMenu(), { keyName }));
+    CHECK (phazite::getSidechainSource (song.context, compressor) == song.track (1));
+    CHECK (song.describeUndo() == "Undo Sidechain from " + keyName);
+    CHECK (picker->getButtonText() == keyName);
+
+    // Its own track isn't offered.
+    CHECK_FALSE (phazite::test::runMenuItem (picker->getMenu(), { phazite::getTrackName (song.song(), song.track()) }));
+
+    // The container's slot in the mixer says what a device in it listens to.
+    const auto effects = phazite::getEffects (song.context, song.track());
+    const auto slot = std::find_if (effects.begin(), effects.end(), [container] (const auto& each) { return each.id == container; });
+    REQUIRE (slot != effects.end());
+    CHECK (slot->sidechain.track == song.track (1));
+    CHECK (slot->sidechain.name == keyName);
 }
 
 TEST_CASE ("Saving presets: the commands for the selected device and track, and a track dragged into the browser")

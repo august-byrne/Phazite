@@ -89,13 +89,13 @@ void SidechainButton::show (const SidechainChoice& newSource)
     const auto listens = source.track.isValid();
     const auto none = describeNone (noneMeaning);
 
-    // A device in a container hears what passes through it: nothing to choose there.
+    // A plug-in still loading (or gone with its helper, until it is reloaded) hasn't said whether it has a sidechain:
+    // nothing to choose until it has.
     const auto canChoose = hasSidechain (context, device);
     setEnabled (canChoose);
     setButtonText (listens ? source.name : juce::String ("None"));
     setDescription (listens ? "Listens to " + source.name : none);
-    setTooltip (! canChoose ? juce::String ("In a container it hears the sound passing through it: take it out of the container for it to "
-                                            "listen to another track")
+    setTooltip (! canChoose ? juce::String ("Not loaded yet: once it has loaded, choose a track here for it to listen to")
                 : listens   ? "Listens to " + source.name + " through its sidechain. Click to choose another track, or None"
                             : none + ". Click to choose a track for it to listen to through its sidechain instead");
     repaint();

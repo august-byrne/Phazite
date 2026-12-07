@@ -75,6 +75,10 @@ void removeModulation (ProjectContext&, ModulatorID, const ParameterRef&);
 // The same for a control's parameter, as its menu, a modulator dropped on it and its ring reach it. Nothing for a handle
 // of nothing, or of a parameter no modulator can modulate.
 
+// Whether a modulator can modulate it: a device's, a chain's or a channel's parameter, not a macro's value or a
+// modulator's own parameter (a control's menu offers Modulate for those it can).
+bool canBeModulated (const ParameterHandle&);
+
 // The modulators that can modulate it: those of its track.
 std::vector<ModulatorInfo> getModulatorsFor (const ParameterHandle&);
 std::vector<Modulation> getModulations (const ParameterHandle&);

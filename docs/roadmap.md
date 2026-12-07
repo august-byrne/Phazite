@@ -166,7 +166,7 @@ the release build on a quiet machine, before `main` moves ([performance.md](perf
 | S7.1 | XL | Mono tracks, more than one output pair, a cue mix, and the click's output chosen among those pairs | A performer hears a mix of their own on a second output pair |
 | S7.2 | XL | Scale: a scheduler that does not spin, the benchmarks on a laptop (read-ahead before a jump is built). The 100-track benchmark is built, its numbers in [performance.md](performance.md) | 100 busy tracks play at 128 samples on four threads with room to spare |
 | S7.3 | L | Multi-out plug-ins and MIDI channels | A multi-out drum plug-in plays each output on a strip of its own |
-| S7.4 | L | Routing: buses send to returns, sidechains inside containers, macros automated, any track or bus as an output | Each has a model test and plays in a golden render |
+| S7.4 | L | Routing: buses send to returns, any track or bus as an output (sidechains inside containers and macros automated are built, 2026-12-07) | Each has a model test and plays in a golden render |
 | S7.5 | L | Note effects, and MIDI from plug-ins | An arpeggiator before an instrument plays in time, live and rendered |
 | S7.6 | L | MIDI output, clock out, a MIDI input for each track, which can be another track's notes, and several MIDI tracks armed at once | A hardware synth plays a track's notes in time with the song, and a second instrument track plays the notes of the first |
 | S7.7 | L | Take lanes and comping | A vocal is put together from three takes, each edit one undo step |

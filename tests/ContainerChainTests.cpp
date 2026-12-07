@@ -399,15 +399,21 @@ TEST_CASE ("A container's chains' volumes, pans and crossovers are automated and
     const auto second = tone.chain (1);
     phazite::setContainerSplit (context, container, ContainerSplit::bands);
 
-    // Its track's automation targets, after the container: each chain's volume and pan, and a band's crossover.
+    // Its track's automation targets, after the container: its eight macros' values, then each chain's volume and pan, and
+    // a band's crossover.
     juce::StringArray names;
 
     for (const auto& target : phazite::getAutomationTargets (context, container))
         names.add (target.deviceName + ": " + target.name);
 
-    CHECK (names
-           == juce::StringArray { "Container: Chain 1 Volume", "Container: Chain 1 Pan", "Container: Chain 2 Volume",
-                                  "Container: Chain 2 Pan", "Container: Chain 2 Crossover" });
+    juce::StringArray expected;
+
+    for (int i = 1; i <= 8; ++i)
+        expected.add ("Container: Macro " + juce::String (i));
+
+    expected.addArray ({ "Container: Chain 1 Volume", "Container: Chain 1 Pan", "Container: Chain 2 Volume", "Container: Chain 2 Pan",
+                         "Container: Chain 2 Crossover" });
+    CHECK (names == expected);
 
     // The container's macros reach them first, then the track's modulators.
     const auto macros = phazite::getContainerMacros (context, container);

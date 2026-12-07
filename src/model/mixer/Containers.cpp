@@ -137,14 +137,6 @@ namespace
         return juce::isPositiveAndBelow (index, (int) devices.size()) ? std::max (index, first) : -1;
     }
 
-    // Devices moved off where they are into a chain, after its devices, in their order, each with what it holds (what the
-    // store holds of it is by its ID: an undo brings it back as it was): a sidechain that listened to another track off, as
-    // a device in a container hears what passes through it.
-    void moveInto (Song& song, const DevicePlace& from, const std::vector<DeviceID>& devices, const DevicePlace& chain)
-    {
-        moveDevices (song, devices, from, chain, -1, [] (DeviceValue& value) { value.sidechain = {}; });
-    }
-
     // Whether a device is a plug-in, or a container holds one in its chains.
     bool holdsPluginIn (const Song& song, DeviceID id)
     {
@@ -641,8 +633,10 @@ DeviceID groupIntoContainer (Song& song, const std::vector<DeviceID>& devices)
     const auto chain = getMadeChain (made);
     const auto container = insertDevice (song, channel, std::move (made), at);
 
+    // Each with what it holds (what the store holds of it is by its ID: an undo brings it back as it was), its sidechain too:
+    // on the same channel, it hears what it heard.
     if (container.isValid())
-        moveInto (song, *place, grouped, inChain (inContainer (*place, container), chain));
+        moveDevices (song, grouped, *place, inChain (inContainer (*place, container), chain));
 
     return container;
 }
@@ -672,7 +666,7 @@ DeviceID addInstrumentContainer (Song& song, TrackID track)
     {
         const auto place = getDeviceChannelPlace (song, track);
         song.storeDeviceStates (track.getRaw());
-        moveInto (song, place, { old }, inChain (inContainer (place, container), chain));
+        moveDevices (song, { old }, place, inChain (inContainer (place, container), chain));
     }
 
     return container;

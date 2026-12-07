@@ -5,6 +5,7 @@
 // it, and a device's sound waiting for a key that comes later than it.
 #include "EnginePlayback.h"
 #include "RenderHarness.h"
+#include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
@@ -32,6 +33,7 @@
 #include "model/mixer/internal/Sidechain.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
+#include "model/presets/internal/Presets.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 
@@ -339,6 +341,352 @@ TEST_CASE ("A sidechain's choices name every track but the device's own, in thei
 
     // A device with no sidechain has no choices.
     CHECK (phazite::describeSidechainChoices (model, song.add (song.keys, TestGain::typeID)).empty());
+}
+
+TEST_CASE ("A device in a container has a sidechain as on its channel: picked in one step, kept as it is grouped, moved to another "
+           "chain, its chain duplicated and its container ungrouped")
+{
+    Song song;
+    auto& model = *song.song;
+    const auto ducker = song.add (song.bass, TestSidechain::typeID);
+    phazite::setSidechainSource (model, ducker, song.kick);
+    phazite::test::UndoCheck undo (model);
+
+    // Grouped: on the same channel, it hears what it heard.
+    DeviceID container;
+    undo.check ("Group into Container",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Group into Container");
+                    container = phazite::groupIntoContainer (model, { ducker });
+                });
+    REQUIRE (container.isValid());
+    REQUIRE (phazite::findContainerOf (model, ducker) == container);
+    CHECK (phazite::hasSidechain (model, ducker));
+    CHECK (phazite::getSidechainSource (model, ducker) == song.kick);
+
+    // Picked anew inside, one step as outside; its own track refused, as outside.
+    undo.check ("Sidechain from Keys", [&] { phazite::setSidechainSource (model, ducker, song.keys); });
+    CHECK (model.getHistory().getUndoName() == juce::String ("Sidechain from Keys"));
+    CHECK (phazite::getSidechainSource (model, ducker) == song.keys);
+    CHECK (phazite::getSidechainSources (model, ducker) == std::vector<TrackID> { song.kick, song.keys });
+    phazite::setSidechainSource (model, ducker, song.bass);
+    CHECK (phazite::getSidechainSource (model, ducker) == song.keys);
+
+    // Its chain duplicated: the copy hears what it hears.
+    DeviceID copiedChain;
+    undo.check ("Duplicate Chain",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Duplicate Chain");
+                    copiedChain = phazite::duplicateChain (model, phazite::getChains (model, container).front());
+                });
+    REQUIRE (copiedChain.isValid());
+    const auto copies = phazite::getChainDevices (model, copiedChain);
+    REQUIRE (copies.size() == 1);
+    CHECK (copies.front() != ducker);
+    CHECK (phazite::getSidechainSource (model, copies.front()) == song.keys);
+
+    // Moved into the other chain, then its container, of one chain again, ungrouped: both on the bass's channel, hearing
+    // the keys still.
+    undo.check ("Move to Chain",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Move to Chain");
+                    REQUIRE (phazite::moveToChain (model, ducker, copiedChain) == ducker);
+                });
+    CHECK (phazite::findChainOf (model, ducker) == copiedChain);
+    CHECK (phazite::getSidechainSource (model, ducker) == song.keys);
+
+    undo.check ("Remove Chain",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Remove Chain");
+                    phazite::removeChain (model, phazite::getChains (model, container).front());
+                });
+    REQUIRE (phazite::canUngroupContainer (model, container));
+    undo.check ("Ungroup",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Ungroup");
+                    phazite::ungroupContainer (model, container);
+                });
+    CHECK_FALSE (phazite::findContainerOf (model, ducker).isValid());
+    CHECK (phazite::getSidechainSource (model, ducker) == song.keys);
+    CHECK (phazite::getSidechainSource (model, copies.front()) == song.keys);
+    undo.walkBackAndForth();
+}
+
+TEST_CASE ("A track duplicated with a device in a container that listens to a key: its copy listens to the same key, as a "
+           "channel device's copy does, or to the key's copy where a folder holding both is duplicated")
+{
+    // The bass with two devices listening to the kick, one on its channel and one in a container (Mixer.cpp:
+    // copyChannelDevices(), which names a copied key by its copy and keeps any other).
+    Song song;
+    auto& model = *song.song;
+    const auto onChannel = song.add (song.bass, TestSidechain::typeID);
+    const auto inside = song.add (song.bass, TestSidechain::typeID);
+    phazite::setSidechainSource (model, onChannel, song.kick);
+    phazite::setSidechainSource (model, inside, song.kick);
+    DeviceID container;
+    {
+        const phazite::UndoStep step (model, "Group into Container");
+        container = phazite::groupIntoContainer (model, { inside });
+    }
+    REQUIRE (container.isValid());
+    phazite::test::UndoCheck undo (model);
+
+    // A copy's two listeners: the one on its channel, and the one in its container's chain.
+    const auto listenersOf = [&model] (TrackID copy)
+    {
+        const auto devices = phazite::getDevices (model, copy);
+        REQUIRE (devices.size() == 2);
+        const auto chains = phazite::getChains (model, devices[1]);
+        REQUIRE (chains.size() == 1);
+        const auto inChain = phazite::getChainDevices (model, chains.front());
+        REQUIRE (inChain.size() == 1);
+        return std::pair { phazite::getSidechainSource (model, devices[0]), phazite::getSidechainSource (model, inChain.front()) };
+    };
+
+    // The bass alone: both copies listen to the kick, as their originals do.
+    std::vector<TrackID> copies;
+    undo.check ("Duplicate Track",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Duplicate Track");
+                    copies = phazite::duplicateTracks (model, { song.bass }, nullptr);
+                });
+    REQUIRE (copies.size() == 1);
+    CHECK (listenersOf (copies.front()) == std::pair { song.kick, song.kick });
+    CHECK (listenersOf (song.bass) == std::pair { song.kick, song.kick });
+
+    // The kick and the bass side by side: each is copied alone, after its original, so both of the bass's copy listen to
+    // the kick, as before.
+    undo.check ("Duplicate Tracks",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Duplicate Tracks");
+                    copies = phazite::duplicateTracks (model, { song.kick, song.bass }, nullptr);
+                });
+    REQUIRE (copies.size() == 2);
+    CHECK (listenersOf (copies[1]) == std::pair { song.kick, song.kick });
+
+    // A folder holding both, copied whole: both of the bass's copy listen to the kick's copy inside the folder's copy.
+    TrackID folder;
+    undo.check ("Group into Folder",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Group into Folder");
+                    folder = phazite::groupIntoFolder (model, { song.kick, song.bass }, nullptr);
+                });
+    REQUIRE (folder.isValid());
+    undo.check ("Duplicate Track",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Duplicate Track");
+                    copies = phazite::duplicateTracks (model, { folder }, nullptr);
+                });
+    REQUIRE (copies.size() == 1);
+    const auto inCopy = phazite::getTracksInFolder (model, copies.front());
+    REQUIRE (inCopy.size() == 2);
+    CHECK (inCopy[0] != song.kick);
+    CHECK (listenersOf (inCopy[1]) == std::pair { inCopy[0], inCopy[0] });
+    CHECK (listenersOf (song.bass) == std::pair { song.kick, song.kick });
+    phazite::test::checkSong (model);
+    undo.walkBackAndForth();
+}
+
+TEST_CASE ("A device that listens to a key, in a container or on its channel, taken to another song by a preset of it, of its "
+           "container or of its track, listens to nothing there, though a track there has the key's ID")
+{
+    // A preset is how a device or a track goes from one project to another (the clipboard holds clips and notes, and another
+    // project empties it): it holds no sidechain (Presets.cpp: describeDevice()), which names a track of its song by its ID.
+    Song song;
+    auto& model = *song.song;
+    const auto onChannel = song.addCompressor (song.bass);
+    const auto inside = song.addCompressor (song.bass);
+    phazite::setSidechainSource (model, onChannel, song.kick);
+    phazite::setSidechainSource (model, inside, song.kick);
+    DeviceID container;
+    {
+        const phazite::UndoStep step (model, "Group into Container");
+        container = phazite::groupIntoContainer (model, { inside });
+    }
+    REQUIRE (container.isValid());
+    REQUIRE (phazite::getSidechainSource (model, inside) == song.kick);
+
+    const auto devicePreset = phazite::makeDevicePreset (model, onChannel);
+    const auto containerPreset = phazite::makeDevicePreset (model, container);
+    const auto trackPreset = phazite::makeTrackPreset (model, song.bass);
+    REQUIRE_FALSE (devicePreset.isVoid());
+    REQUIRE_FALSE (containerPreset.isVoid());
+    REQUIRE_FALSE (trackPreset.isVoid());
+
+    // Another song, made as this one was: its kick has the same ID, which a sidechain carried over would name.
+    Song other;
+    auto& otherModel = *other.song;
+    REQUIRE (other.kick == song.kick);
+    const auto& host = phazite::getPluginHost (phazite::test::getEngineContext());
+    phazite::test::UndoCheck undo (otherModel);
+
+    // The devices a container holds in its chains.
+    const auto chainDevicesOf = [&otherModel] (DeviceID made)
+    {
+        std::vector<DeviceID> devices;
+
+        for (const auto chain : phazite::getChains (otherModel, made))
+            for (const auto device : phazite::getChainDevices (otherModel, chain))
+                devices.push_back (device);
+
+        return devices;
+    };
+
+    // The channel device's preset, and the container's, on the other song's bass.
+    DeviceID fromDevice, fromContainer;
+    undo.check ("Add Device",
+                [&]
+                {
+                    const phazite::UndoStep step (otherModel, "Add Device");
+                    fromDevice = phazite::addDeviceFromPreset (otherModel, host, other.bass, devicePreset, nullptr);
+                    fromContainer = phazite::addDeviceFromPreset (otherModel, host, other.bass, containerPreset, nullptr);
+                });
+    REQUIRE (fromDevice.isValid());
+    REQUIRE (fromContainer.isValid());
+    CHECK_FALSE (phazite::getSidechainSource (otherModel, fromDevice).isValid());
+    const auto inContainer = chainDevicesOf (fromContainer);
+    REQUIRE (inContainer.size() == 1);
+    CHECK_FALSE (phazite::getSidechainSource (otherModel, inContainer.front()).isValid());
+
+    // The track's preset: a new track with both, neither listening to anything.
+    TrackID added;
+    undo.check ("Add Track",
+                [&]
+                {
+                    const phazite::UndoStep step (otherModel, "Add Track");
+                    added = phazite::addTrackFromPreset (otherModel, host, other.keys, trackPreset, nullptr);
+                });
+    REQUIRE (added.isValid());
+    const auto devices = phazite::getDevices (otherModel, added);
+    REQUIRE (devices.size() == 2);
+    CHECK_FALSE (phazite::getSidechainSource (otherModel, devices[0]).isValid());
+    const auto inAddedContainer = chainDevicesOf (devices[1]);
+    REQUIRE (inAddedContainer.size() == 1);
+    CHECK_FALSE (phazite::getSidechainSource (otherModel, inAddedContainer.front()).isValid());
+    phazite::test::checkSong (otherModel);
+    undo.walkBackAndForth();
+
+    // The song the presets came from keeps its own two listening to its kick.
+    CHECK (phazite::getSidechainSource (model, onChannel) == song.kick);
+    CHECK (phazite::getSidechainSource (model, inside) == song.kick);
+}
+
+TEST_CASE ("A sidechain of a device in a container makes and refuses loops as one on its channel, and is turned off in the step "
+           "that would make one")
+{
+    namespace schema = phazite::schema;
+    Song song;
+    auto& model = *song.song;
+
+    // The keys' device, in a container, listens to the bass: the keys' sound comes from the bass, which the bass's own
+    // device, in a container too, can't listen to.
+    const auto onKeys = song.add (song.keys, TestSidechain::typeID);
+    const auto ducker = song.add (song.bass, TestSidechain::typeID);
+
+    for (const auto device : { onKeys, ducker })
+    {
+        const phazite::UndoStep step (model, "Group into Container");
+        REQUIRE (phazite::groupIntoContainer (model, { device }).isValid());
+    }
+
+    phazite::setSidechainSource (model, onKeys, song.bass);
+    REQUIRE (phazite::getSidechainSource (model, onKeys) == song.bass);
+    CHECK (phazite::getSidechainSources (model, ducker) == std::vector<TrackID> { song.kick });
+    const auto choices = phazite::describeSidechainChoices (model, ducker);
+    REQUIRE (choices.size() == 2);
+    CHECK (choices[1].name == juce::String ("Keys"));
+    CHECK (choices[1].whyNot == juce::String ("its sound comes from Bass"));
+    phazite::setSidechainSource (model, ducker, song.keys);
+    CHECK_FALSE (phazite::getSidechainSource (model, ducker).isValid());
+
+    // A bus listened to from inside a container: the bass moved into it turns the sidechain off in that step.
+    const auto drums = phazite::groupIntoFolder (model, { song.kick }, nullptr);
+    REQUIRE (drums.isValid());
+    phazite::setMixedAsBus (model, drums, true);
+    phazite::setSidechainSource (model, ducker, drums);
+    REQUIRE (phazite::getSidechainSource (model, ducker) == drums);
+    phazite::test::UndoCheck undo (model);
+    undo.check ("Move Track",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Move Track");
+                    phazite::moveTrackIntoFolder (model, song.bass, drums);
+                });
+    CHECK_FALSE (phazite::getSidechainSource (model, ducker).isValid());
+    CHECK_FALSE (phazite::test::copyDevice (model, ducker).hasProperty (schema::deviceSidechain));
+    phazite::undo (model);
+    REQUIRE (phazite::getSidechainSource (model, ducker) == drums);
+
+    // The bus made a plain folder lets go of it; the bus deleted too.
+    undo.check ("Mix as Bus", [&] { phazite::setMixedAsBus (model, drums, false); });
+    CHECK_FALSE (phazite::getSidechainSource (model, ducker).isValid());
+    phazite::undo (model);
+    REQUIRE (phazite::getSidechainSource (model, ducker) == drums);
+    undo.check ("Delete Track",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Delete Track");
+                    phazite::deleteTracks (model, { drums }, nullptr);
+                });
+    CHECK_FALSE (phazite::getSidechainSource (model, ducker).isValid());
+    phazite::undo (model);
+    REQUIRE (phazite::getSidechainSource (model, ducker) == drums);
+
+    // A send from the keys to a return that the keys' device in its container listens to.
+    const auto reverb = phazite::addNewReturnTrack (model, nullptr);
+    REQUIRE (reverb.isValid());
+    phazite::setSidechainSource (model, onKeys, reverb);
+    REQUIRE (phazite::getSidechainSource (model, onKeys) == reverb);
+    undo.check ("Add Send",
+                [&]
+                {
+                    const phazite::UndoStep step (model, "Add Send");
+                    REQUIRE (phazite::addSend (model, song.keys, reverb, false).isValid());
+                });
+    CHECK_FALSE (phazite::getSidechainSource (model, onKeys).isValid());
+    CHECK (phazite::getSidechainSource (model, ducker) == drums);
+    undo.walkBackAndForth();
+}
+
+TEST_CASE ("A song opened keeps the sidechain of a device in a container, and cuts a loop made through one")
+{
+    namespace schema = phazite::schema;
+    Song song;
+    auto& model = *song.song;
+    const auto ducker = song.add (song.bass, TestSidechain::typeID);
+    {
+        const phazite::UndoStep step (model, "Group into Container");
+        REQUIRE (phazite::groupIntoContainer (model, { ducker }).isValid());
+    }
+    phazite::setSidechainSource (model, ducker, song.keys);
+
+    {
+        const auto opened = phazite::makeSong (phazite::test::copyWholeSong (model));
+        REQUIRE (opened != nullptr);
+        CHECK (phazite::getSidechainSource (*opened, ducker) == song.keys);
+        phazite::test::checkSong (*opened);
+    }
+
+    // A device on the keys listening to the bass, written into the file as another program could: the bass's device in its
+    // container hears the keys, whose sound would then come from the bass. The loader cuts the loop at the first of the two
+    // in the song's order, the bass's, as the model would.
+    const auto onKeys = song.add (song.keys, TestSidechain::typeID);
+    const auto opened = phazite::makeSong (phazite::test::copyWholeSongWithDeviceEdited (
+        model, onKeys,
+        [&song] (juce::ValueTree& device) { device.setProperty (schema::deviceSidechain, (juce::int64) song.bass.getRaw(), nullptr); }));
+    REQUIRE (opened != nullptr);
+    CHECK_FALSE (phazite::getSidechainSource (*opened, ducker).isValid());
+    CHECK (phazite::getSidechainSource (*opened, onKeys) == song.bass);
+    phazite::test::checkSong (*opened);
 }
 
 TEST_CASE ("Phazite's compressor ducks under the key chosen for it, set up to duck if still as it was made, in the same undo step")
@@ -1156,11 +1504,11 @@ TEST_CASE ("A key's EQ switched to Linear while the song plays realigns it with 
 
 TEST_CASE ("A device in a container's chain that waits for its key keeps the container's chains lined up")
 {
-    // The model offers no sidechain to a device in a container yet (docs/guide/mixer.md); the plan takes one all the same,
-    // written here into the song's file. Keys plays a note at beat 1 (Test Tone) into a container of two chains: the first Test
-    // Sidechain, which plays its key in place of what comes in, the kick, whose note at beat 1 comes 1,000 samples late (Test
-    // Latency) and is muted; the second empty, passing what comes in. The first waits 1,000 samples for its key, and the
-    // second is lined up with it: rendered, both sound from beat 1's sample together, and not the keys first.
+    // Keys plays a note at beat 1 (Test Tone) into a container of two chains: the first Test Sidechain, which plays its key in
+    // place of what comes in, the kick, whose note at beat 1 comes 1,000 samples late (Test Latency) and is muted; the second
+    // empty, passing what comes in. The first waits 1,000 samples for its key, and the second is lined up with it: rendered,
+    // both sound from beat 1's sample together, and not the keys first. Its sidechain is written into the song's file here,
+    // as another program could write it, and the song opened from it.
     phazite::test::TestSong song;
     auto& model = *phazite::findSong (song.context);
     const auto kick = song.firstTrack;
@@ -1181,7 +1529,6 @@ TEST_CASE ("A device in a container's chain that waits for its key keeps the con
     phazite::test::registerTestDevices();
     const auto listener = phazite::test::addOwnDeviceToChain (model, chains[0], TestSidechain::typeID);
 
-    // Its sidechain written into the song's file, as another program could write it, and the song opened from it.
     song.openSong (phazite::test::copyWholeSongWithDeviceEdited (
         model, listener,
         [kick] (juce::ValueTree& device) { device.setProperty (phazite::schema::deviceSidechain, (juce::int64) kick.getRaw(), nullptr); }));
@@ -1197,6 +1544,84 @@ TEST_CASE ("A device in a container's chain that waits for its key keeps the con
     CHECK (both > 0.5f);
     CHECK (audio.getSample (0, beat1) == doctest::Approx (both).epsilon (1.0e-4));
     CHECK (audio.getSample (0, beat1 + 500) == doctest::Approx (both).epsilon (1.0e-4));
+}
+
+TEST_CASE ("A key deep in a container, in its first chain or its second, is lined up with its device's own sound to the "
+           "sample, played live at every condition")
+{
+    // Kick: Test Tone through Test Latency of 200 samples, muted, a note at beat 1. Keys: Test Tone, a note at beat 1, into a
+    // container of two chains: the first Test Latency of 300 samples, the second of 1,000, which the first is lined up with;
+    // after one of them, Test Sidechain hearing the kick, chosen through the model, which plays its key in place of what
+    // comes in: the key, 200 samples late, held back to meet its chain's own sound (100 more in the first, 800 in the
+    // second, whose key comes through the container's later channels as the first's does). Both notes come out together,
+    // on beat 1's sample as late as the song's delay compensation: the first sample heard is both at their level, as it is
+    // a little later (one alone would be half of it), and the one before it is silent.
+    phazite::test::atEveryCondition (
+        [] (const phazite::test::PlaybackCondition& condition)
+        {
+            for (const auto inChain : { 0, 1 })
+            {
+                CAPTURE (inChain);
+                using phazite::test::EnginePlayback;
+                using phazite::test::TestLatency;
+                phazite::test::TestSong song;
+                song.setTempo (condition.getTempo());
+                auto& model = *phazite::findSong (song.context);
+                const auto kick = song.firstTrack;
+                phazite::test::addTestDevice (model, kick, TestTone::typeID);
+                song.setParameter (phazite::test::addTestDevice (model, kick, TestLatency::typeID), "samples", 200.0f);
+                song.addNote (song.addMidiClip (kick, 0.0, 4.0), 60, 1.0, 1.0);
+                phazite::setTrackMuted (model, kick, true);
+
+                const auto keys = song.addTrack ("Keys");
+                phazite::test::addTestDevice (model, keys, TestTone::typeID);
+                song.addNote (song.addMidiClip (keys, 0.0, 4.0), 60, 1.0, 1.0);
+                phazite::test::registerTestDevices();
+                DeviceID listener;
+                {
+                    const phazite::UndoStep step (model, "Add Container");
+                    const auto container = phazite::addContainer (model, keys);
+                    REQUIRE (container.isValid());
+                    REQUIRE (phazite::addChain (model, container).isValid());
+                    const auto chains = phazite::getChains (model, container);
+                    REQUIRE (chains.size() == 2);
+                    const auto first = phazite::test::addOwnDeviceToChain (model, chains[0], TestLatency::typeID);
+                    const auto second = phazite::test::addOwnDeviceToChain (model, chains[1], TestLatency::typeID);
+                    listener = phazite::test::addOwnDeviceToChain (model, chains[(size_t) inChain], TestSidechain::typeID);
+                    REQUIRE (first.isValid());
+                    REQUIRE (second.isValid());
+                    REQUIRE (listener.isValid());
+                    song.setParameter (first, "samples", 300.0f);
+                    song.setParameter (second, "samples", 1000.0f);
+                }
+
+                phazite::setSidechainSource (song.context, listener, kick);
+                REQUIRE (phazite::getSidechainSource (song.context, listener) == kick);
+                EnginePlayback playback (condition, EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+                phazite::test::dispatchPendingMessages();
+                const auto* plan = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine().getPlan();
+                REQUIRE (plan != nullptr);
+                const auto latency = phazite::engine::Engine::getOutputLatency (*plan);
+                CHECK (latency == 1000);
+                song.run ("transport.playStop");
+                const auto audio = playback.play (2.5 * 60.0 / condition.getTempo());
+                song.run ("transport.playStop");
+
+                auto heard = 0;
+
+                while (heard < audio.getNumSamples() && std::abs (audio.getSample (0, heard)) < 1.0e-6f)
+                    ++heard;
+
+                // Beat 1's sample, as late as the delay compensation (which sample a note between two lands on isn't this
+                // test's).
+                REQUIRE (heard + 500 < audio.getNumSamples());
+                const auto beat1 = heard - latency;
+                CHECK ((beat1 == condition.getFirstSampleOf (1) || beat1 == condition.getNearestSampleTo (1)));
+                const auto both = audio.getSample (0, heard + 500);
+                CHECK (both > 0.5f);
+                CHECK (audio.getSample (0, heard) == doctest::Approx (both).epsilon (1.0e-4));
+            }
+        });
 }
 
 TEST_CASE ("An instrument whose sidechain comes later than its strip plays as before, its key lined up where it can be")

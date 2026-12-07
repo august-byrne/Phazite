@@ -63,6 +63,11 @@ struct Modulation
     std::vector<Route> routes;
     std::vector<bool> isModulated; // by the parameter's index
     std::vector<int> modulated;    // the parameters modulated, by their indices, each once
+
+    // Room for each source's values on a block's control points as the device reads them, as late as the sound comes into
+    // it (ModulatorNode::getValuesLate(): a macro's automation), as many for each; none where no source of it is an
+    // automated macro.
+    std::shared_ptr<std::vector<float>> late {};
 };
 
 // A MIDI message as a device's event at a sample, on its channel, or nothing for the messages devices don't use. All notes

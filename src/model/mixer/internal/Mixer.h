@@ -162,7 +162,7 @@ juce::ValueTree copyWholeDevice (const Song&, DeviceID);
 //   - moveInDeviceList(): one moved within its list to the place of the one there (after it moving later, before it moving
 //     earlier); inChain, only a device in a chain, never before its instrument nor an instrument itself.
 //   - moveDevices(): several moved from one owner's list into another's at an index (-1: after those there), in their order,
-//     each with what it holds, each with its fields edited too (a sidechain turned off: setDeviceFields()).
+//     each with what it holds.
 //   - setDeviceFields(), setChainFields(): a device's or a container's (a chain's) own fields edited (its values and sounds
 //     kept, whatever the edit does to them): its switch, a mix, a sidechain, a name, a split, a chain's fader and ranges.
 //   - setDeviceValue(): one of Phazite's own device's values set by hand, by its index among its type's parameters, held as
@@ -186,8 +186,7 @@ enum class ListMove
 };
 
 bool moveInDeviceList (Song&, DeviceID, int newIndex, ListMove = ListMove::anywhere);
-bool moveDevices (Song&, const std::vector<DeviceID>&, const DevicePlace& from, const DevicePlace& to, int index = -1,
-                  const std::function<void (DeviceValue&)>& edit = {});
+bool moveDevices (Song&, const std::vector<DeviceID>&, const DevicePlace& from, const DevicePlace& to, int index = -1);
 bool setDeviceFields (Song&, DeviceID, const std::function<void (DeviceValue&)>& edit);
 bool setChainFields (Song&, DeviceID chain, const std::function<void (DeviceValue&)>& edit);
 bool setDeviceValue (Song&, DeviceID, int parameterIndex, float value);

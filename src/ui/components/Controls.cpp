@@ -1063,13 +1063,13 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
     if (! handle.exists())
         return menu;
 
-    // A device's parameter can be automated; a modulator's, in its editor, can't yet.
-    const auto isDevices = handle.getRef().isValid();
+    // A device's parameter and a macro's value can be automated; a modulator's parameter, in its editor, can't yet.
+    const auto canAutomate = handle.getRef().isValid();
 
     if (canType)
         menu.addSeparator();
 
-    menu.addItem ("Automate", isDevices, false, act ([] (ParameterHandle& h) { showAutomationLane (h); }));
+    menu.addItem ("Automate", canAutomate, false, act ([] (ParameterHandle& h) { showAutomationLane (h); }));
     menu.addItem ("Delete Automation", isAutomated (handle), false, act ([] (ParameterHandle& h) { deleteAutomation (h); }));
 
     // MIDI learn (model/midi/MidiLinkModel.h): the next knob or fader moved on a MIDI controller turns it; and its link removed.
@@ -1086,7 +1086,8 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
     }
 
     // Modulation (docs/design.md, section 10): the modulators of its track, ticked while they modulate it (choosing one
-    // adds or takes away its modulation), and a new one of each kind.
+    // adds or takes away its modulation), and a new one of each kind; greyed for a macro or a modulator, which nothing
+    // modulates.
     juce::PopupMenu modulateMenu;
     const auto modulations = getModulations (handle);
 
@@ -1113,7 +1114,7 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
         modulateMenu.addItem ("New " + getModulatorTypeName (type),
                               act ([type] (ParameterHandle& h) { modulateWithNew (h, type, defaultModulationAmount); }));
 
-    menu.addSubMenu ("Modulate", modulateMenu, isDevices);
+    menu.addSubMenu ("Modulate", modulateMenu, canBeModulated (handle));
     return menu;
 }
 

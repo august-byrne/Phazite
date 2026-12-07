@@ -637,6 +637,7 @@ void setValueSetByHand (Song& song, const FoundParameter& parameter, float value
         case ParameterSource::macro:
         {
             told = juce::jlimit (0.0f, 1.0f, value);
+            moveOnlyPoint (song, ref, told);
             setMacroValue (song, ModulatorID::fromRaw (ref.device.getRaw()), told);
             break;
         }
@@ -672,8 +673,8 @@ void setValueSetByHand (Song& song, const FoundParameter& parameter, float value
 
 float getCurrentValue (const Song& song, const FoundParameter& parameter, bool withModulation)
 {
-    // Nothing moves a modulator's parameters or a macro's value.
-    if (parameter.source == ParameterSource::modulator || parameter.source == ParameterSource::macro)
+    // Nothing moves a modulator's parameters; a macro's value, its automation alone (nothing modulates it).
+    if (parameter.source == ParameterSource::modulator)
         return getValueSetByHand (song, parameter);
 
     // While Phazite's engine plays the song: what it played, or the value set by hand for one that nothing moves.

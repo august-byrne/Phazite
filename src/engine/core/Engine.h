@@ -412,7 +412,10 @@ private:
     LoudnessMeter loudness;
     void findControlPoints (const Plan&, std::int64_t gridSample, int numSamples) noexcept;
     void playModulators (const Plan::Strip&) noexcept;
-    std::span<const float> getFaderModulation (const Plan::Strip&, const std::vector<Plan::Route>&, std::vector<float>& offsets) noexcept;
+    // A fader's, a send's or a chain's, in a span: an automated macro read where what it turns reads its own automation, so
+    // many samples late (ModulatorNode::Reading), as a device's is (getDeviceBlock()); without a span, its values as played.
+    std::span<const float> getFaderModulation (const Plan::Strip&, const std::vector<Plan::Route>&, std::vector<float>& offsets,
+                                               const Span* span = nullptr, int latency = 0) noexcept;
     bool endsAtLoop = false; // the stretch played ends at the loop's end
 
     // What is played live into tracks' instruments (LiveInput.h): from any thread, taken into each part at its sample.

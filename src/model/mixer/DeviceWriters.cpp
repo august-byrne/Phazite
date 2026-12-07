@@ -242,8 +242,7 @@ bool moveInDeviceList (Song& song, DeviceID id, int newIndex, ListMove move)
     return values->setDeviceListOrder (song, owner, list->erase (from).insert (at, id));
 }
 
-bool moveDevices (Song& song, const std::vector<DeviceID>& ids, const DevicePlace& from, const DevicePlace& to, int index,
-                  const std::function<void (DeviceValue&)>& edit)
+bool moveDevices (Song& song, const std::vector<DeviceID>& ids, const DevicePlace& from, const DevicePlace& to, int index)
 {
     auto* values = song.getValues();
 
@@ -268,18 +267,6 @@ bool moveDevices (Song& song, const std::vector<DeviceID>& ids, const DevicePlac
 
         auto value = *found;
         value.place = to;
-
-        if (edit != nullptr)
-        {
-            const auto keep = value;
-            edit (value);
-            value.id = keep.id;
-            value.form = keep.form;
-            value.place = keep.place;
-            value.values = keep.values;
-            value.sounds = keep.sounds;
-        }
-
         next = withDevice (next, std::move (value), index);
         moved = true;
 

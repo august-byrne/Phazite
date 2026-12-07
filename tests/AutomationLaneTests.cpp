@@ -2,6 +2,7 @@
 // Automation lanes in the playlist (src/ui/playlist/PlaylistAutomation.cpp), driven with the mouse as the user would:
 // a lane under its track, points added (pulled from the line too), moved, drawn, painted, selected and deleted, lines bent
 // at their handles, the lane's header, the master's row, and a fader's right-click (src/ui/components/Controls.h).
+#include "EditorScreens.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Selection.h"
@@ -10,6 +11,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/MixerModel.h"
+#include "model/modulation/ModulationModel.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/Controls.h"
@@ -121,6 +123,47 @@ TEST_CASE ("A lane shows under its track, and a click on it adds a point, on the
     CHECK (points[0].position == doctest::Approx (0.75f).epsilon (0.05));
     CHECK (screen.describeUndo() == juce::String ("Undo Add Automation Point"));
     CHECK (screen.context.getSongSelection().getSelectedAutomationPoints().indices == std::vector { 0 });
+}
+
+TEST_CASE ("A macro's knob automates its value: Automate shows its lane under its track, named for its track's modulators, where a "
+           "click adds a point; its Modulate is greyed")
+{
+    phazite::test::PlaylistScreen screen;
+    auto& context = screen.context;
+    const auto track = screen.tracks[0];
+    const auto macro = phazite::addModulator (context, track, phazite::ModulatorType::macro);
+    screen.getSong().getHistory().clear();
+    phazite::ui::Knob knob ("Macro 1", 0.0);
+    phazite::ui::ParameterAttachment attachment (knob);
+    attachment.setParameter (phazite::getModulatorParameter (context, macro, phazite::getModulatorParameters (context, macro)[0].id));
+    const ParameterRef value { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) };
+
+    auto menu = attachment.getMenu();
+    const auto* automate = phazite::test::findMenuItem (menu, { "Automate" });
+    const auto* modulate = phazite::test::findMenuItem (menu, { "Modulate" });
+    REQUIRE (automate != nullptr);
+    REQUIRE (modulate != nullptr);
+    CHECK (automate->isEnabled);
+    CHECK_FALSE (modulate->isEnabled);
+
+    REQUIRE (phazite::test::runMenuItem (menu, { "Automate" }));
+    phazite::test::deliverChanges();
+    auto* lane = phazite::test::findComponentWithTitle (screen.playlist, "Automation of Modulators: Macro 1");
+    REQUIRE (lane != nullptr);
+    CHECK (lane->isShowing());
+    CHECK (phazite::test::findComponentWithTitle (screen.playlist, "Automation lane: Modulators: Macro 1") != nullptr);
+
+    // A click in it adds a point, on the grid, as one step; the knob's Delete Automation is enabled then.
+    phazite::test::Mouse mouse (*lane);
+    mouse.click ({ screen.xOf (4.1), lane->getHeight() / 2 });
+    const auto points = phazite::getAutomationPoints (context, value);
+    REQUIRE (points.size() == 1);
+    CHECK (points[0].beat.inBeats() == doctest::Approx (4.0));
+    CHECK (screen.describeUndo() == juce::String ("Undo Add Automation Point"));
+    menu = attachment.getMenu();
+    const auto* remove = phazite::test::findMenuItem (menu, { "Delete Automation" });
+    REQUIRE (remove != nullptr);
+    CHECK (remove->isEnabled);
 }
 
 TEST_CASE ("The wash under a lane's line reaches down to the line under the lane")

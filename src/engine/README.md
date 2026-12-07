@@ -48,5 +48,5 @@ the model compiles the song into what it plays (`src/model/playback/internal/Son
 | Folder | What it holds |
 |---|---|
 | `automation/` | `Curve.h`: a parameter's automation as the engine plays it, its points positions along the control's travel turned into the parameter's units by its range, and the control points, one every 32 samples from the song's start, that automation and modulation move what they move on. |
-| `modulation/` | `ModulatorNode.h`: a track's modulator or macro as the engine plays it, kept by its ID, its values on a block's control points, and its history for its editor. |
+| `modulation/` | `ModulatorNode.h`: a track's modulator or macro as the engine plays it, kept by its ID, its values on a block's control points (a macro's from its automation, where it has one and isn't being written, which what it moves reads where it reads its own automation: `getValuesLate()`), and its history for its editor. |
 | `transport/` | `Click.h`: the metronome's click, synthesized; `Metronome.h`: its clicks as the engine plays them, on the time signature's beats and a count-in's, as late as the song's sound; `TransportRequests.h`: what the message thread asks of the transport, as the state last asked, which the audio thread takes as each part starts. |

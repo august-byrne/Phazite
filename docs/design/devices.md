@@ -26,7 +26,7 @@ file that any project can take in.
 | Containers: grouping, eight macros | Built | |
 | Chains, splits and instrument containers | Built | |
 | A wired graph of devices | Declined | Chains and splits do it without wires |
-| Sidechain for the Compressor, the Multiband, the Vocoder and plug-ins | Built | Not for a device in a container |
+| Sidechain for the Compressor, the Multiband, the Vocoder and plug-ins | Built | In containers too |
 | Presets of devices, containers and tracks | Built | |
 | A preset loaded into a device, and Swap | Built | Swap is for Phazite's own devices |
 | The presets that come with Phazite | Built | [presets.md](../presets.md) |
@@ -327,8 +327,11 @@ one of Phazite's own, or in a plug-in's window. The picker, what it offers and w
 - choosing a source is one undo step, and deleting the source turns the sidechain off in the same step as the delete;
 - a muted source still feeds the sidechain, so that a kick that is never heard can duck a bass, and a solo elsewhere
   leaves it feeding too;
-- a device in a container has no sidechain: it hears what passes through it. Grouping a device whose sidechain
-  listened to a track turns that off.
+- a device in a container has a sidechain as one on its channel has, picked the same way, with the same loops
+  refused: it stays on the same channel, so grouping, ungrouping, moving it to another chain and duplicating its chain
+  keep what it listens to (a container's preset leaves it out, as a device's does). Its key is lined up with its own
+  sound to the sample, however late its chain is against its container's others; the mixer's slot of its container
+  shows the stripe in the key's colour and names the key in its tooltip.
 
 ## Containers
 
@@ -396,6 +399,9 @@ notes in its keys and its velocities.
   until the macro is turned.
 - A macro's grip is dragged onto a knob of one of the container's devices or chains, or the knob's right-click offers
   Modulate. A macro moves only its own container's devices and chains.
+- A macro is automated as a device's parameter is: its right-click's Automate shows its lane under the track, Touch,
+  Latch and Write record its turns, and as the song plays it follows its curve, and so does everything it modulates
+  ([automation-and-modulation.md](automation-and-modulation.md)). A macro is not modulated itself.
 - The track's modulators reach the devices in its containers too.
 
 ### In the Devices view
@@ -552,8 +558,6 @@ a crash, and their windows with the keys that work over them, are in [plugin-hos
   whole track, does it.
 - **Containers in containers, a chain picked by a control, fades between key or velocity ranges, and a container's
   split as a parameter:** not built; no plan yet.
-- **Sidechains for devices in containers:** Planned.
-- **Automating a macro:** not built ([automation-and-modulation.md](automation-and-modulation.md)).
 - **A wired graph of devices:** Declined.
 - **A preset dropped on a device of its kind, to replace its settings:** Planned.
 - **Renaming presets in the browser:** Planned.

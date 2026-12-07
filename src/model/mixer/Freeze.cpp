@@ -187,7 +187,8 @@ namespace
     }
 
     // What a frozen track's file plays the automation of, by the IDs its curves name (Automation.h): its frozen devices, the
-    // devices in its frozen containers, and their chains, whose volume, pan and crossover are automated by their IDs.
+    // devices in its frozen containers, and their chains, whose volume, pan and crossover are automated by their IDs; and
+    // the macros the freeze holds (getFrozenModulators()), whose values are automated by their IDs.
     std::set<DeviceID> getFrozenCurveOwners (const Song& song, TrackID track)
     {
         std::set<DeviceID> devices;
@@ -202,6 +203,10 @@ namespace
                 if (inside.container == id)
                     devices.insert (inside.id);
         }
+
+        for (const auto& modulator : getFrozenModulators (song, track))
+            if (modulator.isMacro())
+                devices.insert (DeviceID::fromRaw (modulator.id.getRaw()));
 
         return devices;
     }

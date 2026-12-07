@@ -152,8 +152,9 @@ and nothing is listed in both.
 | Buses send to returns, and returns go elsewhere than the master | `src/model/mixer/MixerModel.cpp` | (L) | 7 | model-mixer 9 |
 | Rename Preset and Delete Preset do their file work on the message thread (a preset's file and its Sounds folder moved, or sent to the Recycle Bin): on a slow or a network drive the window waits meanwhile | `src/model/presets/Presets.cpp` | S | — | the backlog's sweep, 2026-12-03 |
 | A preset's Sounds folder holds only what its preset names: a file of the user's own put there is swept with the copies no preset names any more, and a preset copied by hand in the file manager shares its original's Sounds folder, so that deleting one takes the other's sounds | `src/model/presets/Presets.cpp` | S | — | the backlog's sweep, 2026-12-03 |
-| A device keeps its sidechain when it goes into a container | `src/model/mixer/Containers.cpp` | (L) | 7 | model-mixer 10 |
-| Macros automated; macros and modulators modulated | `src/model/modulation/Modulation.cpp` | (L) | 7 | model-mixer 12 |
+| Modulators' own settings automated; macros and modulators modulated (macros are automated, 2026-12-07) | `src/model/modulation/Modulation.cpp` | (L) | 7 | model-mixer 12 |
+| Tempo-synced modulators play early behind latency: a strip's modulators (an LFO or a step sequencer on the grid, an envelope started with the song) play on the strip's control points at the song's place, so a device behind latency (a linear-phase EQ, a lookahead limiter) hears them that many samples early, where an automated macro is read late for each target (`ModulatorNode::getValuesLate()`). Give a synced modulator's values to each target from its own lateness, or play it once for each latency among its targets; measure the cost first. Done when a synced LFO that moves Test Gain behind Test Latency matches the same LFO with no latency, shifted by the latency, at every condition | `src/engine/core/EngineStrips.cpp` | M | — | S7.4's review, 2026-12-07 |
+| An automated macro read late has tests for a device on a strip and a track's pan only: a send's level, a chain's fader and a device inside a chain are right by reading and unguarded; and the Touch test's window (0.3 to 0.7 beats) is wider than the latency it plays behind | `tests/EnginePlaybackTests.cpp` | S | — | S7.4's review, 2026-12-07 |
 
 ### Versions
 

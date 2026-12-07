@@ -98,6 +98,18 @@ namespace
 
         return std::pair { song, ref };
     }
+
+    // The same, none for one no modulator modulates: a macro's value, which is automated all the same (its handle names it).
+    std::optional<std::pair<Song*, ParameterRef>> findModulatable (const ParameterHandle& handle)
+    {
+        auto target = findTarget (handle);
+
+        if (const auto found = target.has_value() ? locateParameter (*target->first, target->second) : std::nullopt;
+            ! found.has_value() || found->source == ParameterSource::macro || found->source == ParameterSource::modulator)
+            return {};
+
+        return target;
+    }
 } // namespace
 
 //==============================================================================
@@ -201,7 +213,8 @@ ParameterHandle getModulatorParameter (ProjectContext& context, ModulatorID id, 
     if (parameterID != getMacroParameterID (id))
         return {};
 
-    return makeParameterHandle (*song, getRef (id, parameterID), "Change " + getModulatorName (*song, id), false);
+    // A macro's value is automated as a device's parameter is; a modulator's parameters aren't.
+    return makeParameterHandle (*song, getRef (id, parameterID), "Change " + getModulatorName (*song, id));
 }
 
 void renameMacro (ProjectContext& context, ModulatorID id, const juce::String& name)
@@ -307,10 +320,15 @@ void removeModulation (ProjectContext& context, ModulatorID id, const ParameterR
 }
 
 //==============================================================================
+bool canBeModulated (const ParameterHandle& handle)
+{
+    return findModulatable (handle).has_value();
+}
+
 std::vector<ModulatorInfo> getModulatorsFor (const ParameterHandle& handle)
 {
     std::vector<ModulatorInfo> modulators;
-    const auto target = findTarget (handle);
+    const auto target = findModulatable (handle);
 
     if (! target.has_value())
         return modulators;
@@ -342,7 +360,7 @@ std::vector<Modulation> getModulations (const ParameterHandle& handle)
 
 ModulatorID modulateWithNew (const ParameterHandle& handle, ModulatorType type, float amount)
 {
-    const auto target = findTarget (handle);
+    const auto target = findModulatable (handle);
     const auto track = target.has_value() ? getParameterTrack (*target->first, target->second) : TrackID();
 
     if (! track.isValid())

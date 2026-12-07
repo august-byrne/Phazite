@@ -284,12 +284,22 @@ DeviceRunner::Block Engine::getDeviceBlock (const Span& span, const Plan::Strip&
         block.barLength = timeSignature.getBarLength();
     }
 
-    // What modulates it: its strip's modulators, on the block's control points.
+    // What modulates it: its strip's modulators, on the block's control points; an automated macro's curve read as late as
+    // its own automation (ModulatorNode::getValuesLate()).
     if (auto* modulation = device.modulation.get())
     {
+        const auto reading = transport.playing ? ModulatorNode::Reading { block.automationBeat, block.beatsPerSample, span.gridSample }
+                                               : ModulatorNode::Reading {};
+        const auto* curves = strip.modulatorCurves.get();
+        const auto* late = modulation->late.get();
+        const auto room = late != nullptr && ! modulation->sources.empty() ? late->size() / modulation->sources.size() : 0;
+        const std::span<const ModulatorNode::Point> points (controlPoints.data(), (size_t) numControlPoints);
+
         for (size_t source = 0; source < modulation->sources.size() && source < strip.modulators.size(); ++source)
         {
-            modulation->sources[source].points = strip.modulators[source]->getValues();
+            const auto* curve = curves != nullptr && source < curves->size() ? (*curves)[source].get() : nullptr;
+            const auto into = room > 0 ? std::span (modulation->late->data() + source * room, room) : std::span<float>();
+            modulation->sources[source].points = strip.modulators[source]->getValuesLate (curve, points, reading, into);
             modulation->sources[source].isOn = strip.modulators[source]->isOn();
         }
 
@@ -370,6 +380,8 @@ void Engine::playContainer (const Span& span, const Plan::Strip& strip, const Pl
         auto& state = *chain.state;
         parts[c] = { &state, chain.crossover.get(), {} };
 
+        // An automated macro's curve as played at the song's place here, not late: the crossover reads its own automation
+        // there too (span.beat below), so the two stay together.
         if (container.split == Split::bands && ! chain.crossoverModulation.empty())
             parts[c].crossoverModulation = getFaderModulation (strip, chain.crossoverModulation, state.crossoverModulation);
 
@@ -418,8 +430,8 @@ void Engine::playContainer (const Span& span, const Plan::Strip& strip, const Pl
                 ? (transport.playing && chain.latency > 0 ? span.plan->tempo.toBeats ((double) (transport.sample - chain.latency))
                                                           : span.beat)
                 : span.beat;
-        automation.volumeModulation = getFaderModulation (strip, chain.volumeModulation, state.volumeModulation);
-        automation.panModulation = getFaderModulation (strip, chain.panModulation, state.panModulation);
+        automation.volumeModulation = getFaderModulation (strip, chain.volumeModulation, state.volumeModulation, &span, chain.latency);
+        automation.panModulation = getFaderModulation (strip, chain.panModulation, state.panModulation, &span, chain.latency);
         fader.process (sides, 2, numSamples, automation);
         const auto [startGain, endGain] = span.getPathGains (chain.delay.get(), { 1.0f, 1.0f });
         (chain.delay != nullptr ? *chain.delay : noDelay).addDelayed (sides, channels, numSamples, startGain, endGain);
@@ -496,7 +508,7 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
                     automation.beatsPerSample = beatsPerSample;
                     automation.sample = gridSample;
                     automation.beat = input.levelCurve != nullptr ? getAutomationBeat (input.latency) : beat;
-                    automation.modulation = getFaderModulation (sender, input.levelModulation, state.sendModulation);
+                    automation.modulation = getFaderModulation (sender, input.levelModulation, state.sendModulation, &span, input.latency);
                     automation.easeSamples = (int) (SendLevel::easeSeconds * sampleRate);
                 }
 
@@ -590,8 +602,8 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
         faderAutomation.beatsPerSample = beatsPerSample;
         faderAutomation.sample = gridSample;
         faderAutomation.beat = strip.volume != nullptr || strip.pan != nullptr ? getAutomationBeat (strip.latency) : beat;
-        faderAutomation.volumeModulation = getFaderModulation (strip, strip.volumeModulation, state.volumeModulation);
-        faderAutomation.panModulation = getFaderModulation (strip, strip.panModulation, state.panModulation);
+        faderAutomation.volumeModulation = getFaderModulation (strip, strip.volumeModulation, state.volumeModulation, &span, strip.latency);
+        faderAutomation.panModulation = getFaderModulation (strip, strip.panModulation, state.panModulation, &span, strip.latency);
         // Its sound before its mute, for a sidechain (which hears a muted track, as its design says) and for its sends after
         // the fader (whose cut says whether they send: SendLevel).
         float* beforeMute[] = { state.beforeMute.getWritePointer (0, offset), state.beforeMute.getWritePointer (1, offset) };
@@ -671,19 +683,31 @@ void Engine::playModulators (const Plan::Strip& strip) noexcept
 
     const std::span<const ModulatorNode::Point> points (controlPoints.data(), (size_t) numControlPoints);
 
-    for (const auto& modulator : strip.modulators)
-        modulator->play (points, state.noteStarts, controlPointSpacing / sampleRate);
+    // A macro's automation too (Plan::Strip::modulatorCurves, one for each, or none).
+    const auto* curves = strip.modulatorCurves.get();
+
+    for (size_t i = 0; i < strip.modulators.size(); ++i)
+        strip.modulators[i]->play (points, state.noteStarts, controlPointSpacing / sampleRate,
+                                   curves != nullptr && i < curves->size() ? (*curves)[i].get() : nullptr);
 }
 
 std::span<const float> Engine::getFaderModulation (const Plan::Strip& strip, const std::vector<Plan::Route>& routes,
-                                                   std::vector<float>& offsets) noexcept
+                                                   std::vector<float>& offsets, const Span* span, int latency) noexcept
 {
-    // Each modulator's value by its amount, added up on each of the block's control points.
+    // Each modulator's value by its amount, added up on each of the block's control points; an automated macro's curve read
+    // where what it turns reads its own automation (playStrip()'s getAutomationBeat(), a chain's beat in playContainer()).
     if (routes.empty())
         return {};
 
     const auto count = std::min ((size_t) numControlPoints, offsets.size());
     std::fill_n (offsets.begin(), count, 0.0f);
+    const std::span<const ModulatorNode::Point> points (controlPoints.data(), (size_t) numControlPoints);
+    const auto* curves = strip.modulatorCurves.get();
+    ModulatorNode::Reading reading;
+
+    if (curves != nullptr && span != nullptr && transport.playing)
+        reading = { latency > 0 ? span->plan->tempo.toBeats ((double) (transport.sample - latency)) : span->beat, span->beatsPerSample,
+                    span->gridSample };
 
     for (const auto& route : routes)
     {
@@ -693,9 +717,10 @@ std::span<const float> Engine::getFaderModulation (const Plan::Strip& strip, con
             continue;
 
         const auto values = modulator.getValues();
+        const auto* curve = curves != nullptr && (size_t) route.source < curves->size() ? (*curves)[(size_t) route.source].get() : nullptr;
 
         for (size_t k = 0; k < count && k < values.size(); ++k)
-            offsets[k] += route.amount * values[k];
+            offsets[k] += route.amount * (curve != nullptr ? modulator.getValueLate (curve, points, reading, k) : values[k]);
     }
 
     return { offsets.data(), count };

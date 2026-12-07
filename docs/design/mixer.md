@@ -181,8 +181,11 @@ through it.
 - A change that would make a sidechain a loop (a track moved into the bus it listens to, a send to the return it
   listens to), deleting the source, or making a source folder plain turns that sidechain off in the same undo step.
 - In the mixer, a slot whose device listens to a track has a stripe of that track's colour down its left, and its
-  tooltip names the track.
-- What the device listens to is lined up with its own sound. A source that comes later than the device's own sound (a
+  tooltip names the track. A container's slot has the stripe of the first of its devices that listens to a track.
+- A device in a container has a sidechain as one on its channel has: the same picker, the same loops refused, kept
+  through Group, Ungroup, a move to another chain and a chain duplicated, as it stays on its channel (roadmap S7.4).
+- What the device listens to is lined up with its own sound, in a container's chain too, however late that chain is
+  against its container's others. A source that comes later than the device's own sound (a
   kick through a linear-phase EQ, 85 ms late) can't be heard earlier, so the device's track waits for it, and comes
   out as much later, which the rest of the song is lined up with: a duck stays on its kick whatever is on the kick's
   track. An instrument with a sidechain doesn't wait (it plays notes), nor does a device that is off

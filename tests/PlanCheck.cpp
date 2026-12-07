@@ -235,6 +235,20 @@ namespace
         }
         else
         {
+            // Each macro's automation (none at all for a strip without an automated macro).
+            const auto curveOf = [] (const phazite::engine::Plan::Strip& strip, size_t m) -> const phazite::engine::Curve*
+            {
+                const auto* curves = strip.modulatorCurves.get();
+                return curves != nullptr && m < curves->size() ? (*curves)[m].get() : nullptr;
+            };
+
+            if ((a.modulatorCurves == nullptr) != (b.modulatorCurves == nullptr))
+                found.add (where, "whether its macros are automated");
+
+            for (size_t m = 0; m < a.modulators.size(); ++m)
+                if (! same (curveOf (a, m), curveOf (b, m)))
+                    found.add (where, "modulator " + juce::String ((int) m) + "'s automation");
+
             // Each chain's automation.
             for (size_t c = 0; c < a.containers.size(); ++c)
             {

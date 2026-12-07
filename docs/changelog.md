@@ -21,6 +21,13 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   unwritten, and a version's own record written and read as values. The pieces are byte for byte what they were (the
   first writer is kept in the tests to compare with at every split). A song of 100 tracks is cut in 25 ms where a tree
   written and cut took 58 ms, and in 3.7 ms after one note added where it took 53 ms.
+- **S7.4 (part): sidechains inside containers** (2026-12-07): a device inside a container keeps its sidechain through
+  grouping, ungrouping, moves, chain copies and presets; the loop rules and the delay compensation hold at any depth,
+  and the container's slot in the mixer shows the stripe of the track its device listens to.
+- **S7.4 (part): macros automated** (2026-12-07): a macro's value, a track's or a container's, is automated as a
+  device's parameter is: Automate, its lane, Touch, Latch and Write, the knob showing the value played; what the macro
+  turns reads its curve as late as its own automation, so a curve on a macro lines up with the same curve drawn on what
+  it turns, whatever latency lies before it.
 - **A4, the rest: the design tokens in files a designer edits, a gallery and a guide** (2026-12-07): every colour, size,
   spacing, corner, text size, line weight and time of the window is in `resources/design/*.tokens.json` (the Design
   Tokens Community Group's format, 2025.10), which the build makes into C++ and refuses with the file, the token and the

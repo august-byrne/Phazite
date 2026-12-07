@@ -2621,6 +2621,37 @@ TEST_SUITE ("realtime-audit")
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
+    TEST_CASE ("Real-time audit: edited while it plays: a container's macro automated, its curve played on the control points, "
+               "undone and redone")
+    {
+        // A macro with automation follows its curve on each control point (engine/modulation/ModulatorNode.h), handed with the
+        // plan each point added makes: the audio thread reads the curve as it is, and the old plan goes on the message thread.
+        using phazite::devices::Equalizer;
+        TestSong song;
+        const auto track = song.firstTrack;
+        addTone (song, track);
+        const auto eq = song.addEffect (track, Equalizer::typeID);
+        const auto container = phazite::groupIntoContainer (song.context, { eq });
+        REQUIRE (container.isValid());
+        song.setParameter (eq, getBandParameter (0, Equalizer::on), 1.0f);
+        const auto macro = phazite::getContainerMacros (getSong (song), container).front();
+        song.modulate (macro, { eq, getBandParameter (0, Equalizer::gain) }, 0.5f);
+        const phazite::ParameterRef value { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) };
+        auto& played = getSong (song);
+        const auto point = [&] (double beat, float position)
+        { phazite::addAutomationPoint (song.context, value, { phazite::BeatPosition::fromBeats (beat), position }); };
+
+        const auto m = playProjectAndMeasure (song.context, Playing { .edits = {
+                                                                          { 10, "a point at the start", [&] { point (0.0, 0.0f); } },
+                                                                          { 20, "a point a beat on", [&] { point (1.0, 1.0f); } },
+                                                                          { 40, "undone", [&] { phazite::undo (played); } },
+                                                                          { 60, "redone", [&] { phazite::redo (played); } },
+                                                                      } });
+        report ("Edited while it plays: a container's macro automated", m);
+        CHECK (m.peakLevel > 0.01f); // it plays
+        checkSteadyPlaybackDoesNotAllocate (m);
+    }
+
     TEST_CASE ("Real-time audit: edited while it plays: notes moved, deleted, 200 transposed at once, one edited through an alias "
                "on another track, a controller's value added, and a note edit undone and redone")
     {

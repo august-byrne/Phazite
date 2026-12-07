@@ -10,6 +10,7 @@
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/modulation/internal/Modulation.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
@@ -161,10 +162,16 @@ std::vector<AutomationTarget> getAutomationTargets (const ProjectContext& contex
     auto* song = findSong (context);
     const auto track = song != nullptr ? findChannel (*song, device) : TrackID();
 
-    // A container's are its chains' volumes, pans and crossovers.
+    // A container's are its macros' values and its chains' volumes, pans and crossovers.
+    const auto isOf = [song, device] (const ParameterRef& parameter)
+    {
+        return parameter.device == device || getChainContainer (*song, parameter.device) == device
+               || getModulatorContainer (*song, ModulatorID::fromRaw (parameter.device.getRaw())) == device;
+    };
+
     if (track.isValid())
         for (const auto& parameter : getAutomatableParameters (*song, track))
-            if ((parameter.device == device || getChainContainer (*song, parameter.device) == device) && isListed (*song, parameter))
+            if (isOf (parameter) && isListed (*song, parameter))
                 targets.push_back (makeTarget (*song, parameter, track));
 
     return targets;

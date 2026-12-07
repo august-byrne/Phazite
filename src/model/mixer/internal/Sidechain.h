@@ -23,7 +23,7 @@ namespace phazite
 // would make a loop.
 std::vector<TrackID> getTracksFedBy (const Song&, TrackID);
 
-// Whether a device has a sidechain to route a track into: not one in a container, which hears what passes through it.
+// Whether a device has a sidechain to route a track into: one of a channel's or of a container's chain, alike.
 bool hasSidechain (const Song&, DeviceID);
 
 // The tracks a device's sidechain can listen to, in the song's order: every track with sound of its own (a track, a return

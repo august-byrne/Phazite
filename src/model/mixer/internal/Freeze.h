@@ -93,9 +93,9 @@ public:
     // (model/base/internal/WholeState.h: the devices' value and the store's, kept whole, which share what they hold), its
     // clips and their notes among those values, the song's tempos (TempoMapValue.h), which put its notes and clips where
     // they are in seconds (its time signatures put nothing there), the curves of what it plays the automation of (its
-    // frozen devices', those in its frozen containers and their chains': CurveValues.h), in the song's order of its curves,
-    // and its modulators and macros, which can move them, as values (ModulationValue.h): its own, in their order, then each
-    // frozen container's macros, in the frozen devices' order.
+    // frozen devices', those in its frozen containers and their chains', and its macros' values: CurveValues.h), in the
+    // song's order of its curves, and its modulators and macros, which can move them, as values (ModulationValue.h): its
+    // own, in their order, then each frozen container's macros, in the frozen devices' order.
     struct Holds
     {
         std::vector<DeviceID> parts;

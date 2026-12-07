@@ -430,6 +430,44 @@ TEST_CASE ("A curve's edits, its points all taken out and its curve given to ano
     CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
 }
 
+TEST_CASE ("A macro's automation, a track's or a container's, names the line of the macro's track, as the whole songs compared do")
+{
+    // A macro's value is automated by the macro's ID (Automation.h: getAutomatableParameters()): its curve's line is its
+    // track's, a container's macro's its container's channel's.
+    TestSong s;
+    const auto bass = s.addTrack ("Bass");
+    const auto keys = s.addTrack ("Keys");
+    auto& song = *phazite::findSong (s.context);
+    const auto macro = s.addModulator (bass, phazite::ModulatorType::macro);
+    const auto container = phazite::addContainer (s.context, keys);
+    REQUIRE (container.isValid());
+    const auto containerMacro = phazite::getContainerMacros (song, container).front();
+    const auto valueOf = [] (phazite::ModulatorID id)
+    { return phazite::ParameterRef { phazite::DeviceID::fromRaw (id.getRaw()), juce::String (id.getRaw()) }; };
+    keepVersion (s.context, "First");
+    REQUIRE (phazite::countChanges (withChangesIn (s.context)) == 0);
+
+    const auto linesOf = [&s]
+    {
+        std::vector<phazite::TrackID> tracks;
+
+        for (const auto& line : phazite::getChangesSinceLastVersion (withChangesIn (s.context)))
+            tracks.push_back (line.track);
+
+        return tracks;
+    };
+
+    for (const auto& [id, track] : { std::pair { macro, bass }, std::pair { containerMacro, keys } })
+    {
+        phazite::addAutomationPoint (s.context, valueOf (id), { at (2.0), 0.75f });
+        checkChangesAreWhole (s.context, "a macro's point added");
+        CHECK (linesOf() == std::vector<phazite::TrackID> { track });
+        phazite::undo (song);
+        checkChangesAreWhole (s.context, "Undo of the point");
+        CHECK (phazite::countChanges (withChangesIn (s.context)) == 0);
+    }
+}
+
 TEST_CASE ("A change of the master's modulator, or of a macro of a container on the master, names the master's line alone, as the "
            "whole songs compared do")
 {

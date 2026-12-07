@@ -23,15 +23,15 @@
 namespace phazite
 {
 //==============================================================================
-// The track whose device, fader or send a parameter is: the master's ID for the master's fader and effects, and a
-// container's track for its devices' and its chains'. None for others.
+// The track whose device, fader, send or macro a parameter is: the master's ID for the master's fader and effects, and a
+// container's track for its devices', its chains' and its macros'. None for others (a modulator's parameters).
 TrackID getParameterTrack (const Song&, const ParameterRef&);
 
 // The parameters of a track's channel and devices that can be automated, in the mixer's order: its fader's volume and pan
-// (a plain folder's VCA's volume), its sends, then its devices', after each container its chains', each one's volume and
-// pan (and a band's crossover) then its devices' (AutomationModel.h: getAutomationTargets()): one of Phazite's own devices'
-// in its description's order, a plug-in's as its instance lists those it lets be automated, by their own IDs (none while
-// it doesn't load).
+// (a plain folder's VCA's volume), its sends, its macros' values, then its devices', after each container its macros' and
+// its chains', each one's volume and pan (and a band's crossover) then its devices' (AutomationModel.h:
+// getAutomationTargets()): one of Phazite's own devices' in its description's order, a plug-in's as its instance lists
+// those it lets be automated, by their own IDs (none while it doesn't load).
 std::vector<ParameterRef> getAutomatableParameters (const Song&, TrackID);
 
 // The track's own volume, pan and sends are the mixer's controls, not a device's.
@@ -39,7 +39,8 @@ bool isMixerControl (const Song&, const ParameterRef&);
 
 // A parameter's name as menus, lanes and undo steps show it: "Volume", "Pan", "Send to Reverb", a container's chain's by
 // the chain's name ("Chain 2 Volume"), or the device's own name for it. And the name of what it is of, as lanes show it:
-// "Mixer" for the mixer's controls, a chain's container's name, or its device's.
+// "Mixer" for the mixer's controls, a chain's or a macro's container's name, "Modulators" for a track's macro, or its
+// device's.
 juce::String getParameterName (const Song&, const ParameterRef&);
 juce::String getParameterDeviceName (const Song&, const ParameterRef&);
 
@@ -229,7 +230,8 @@ void forgetCurvesOfTheGone (Song&, const std::set<std::uint64_t>& items);
 
 //==============================================================================
 // Watches the song's values set by hand (Song::ParameterListener): remembers the parameter changed last by hand (by a
-// control, or in a plug-in's own window), but not a modulator's or a macro's, which can't be automated; and as a plug-in
+// control, or in a plug-in's own window) and a macro's value, but not a modulator's parameters, which can't be automated
+// yet; and as a plug-in
 // sets one of its values itself, moves the one point of the parameter's curve to it, as a value set by a control moves it
 // (model/devices/internal/Parameters.h: setValueSetByHand()), unless the automation writer writes the parameter
 // (model/playback/internal/AutomationWriter.h). The project context keeps one for the open song.

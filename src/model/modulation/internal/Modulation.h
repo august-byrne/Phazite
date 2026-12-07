@@ -56,6 +56,10 @@ std::vector<Modulation> findModulationsOf (const Song&, const ParameterRef&);
 // modulators and macros, or its containers' macros, modulate anything.
 bool isMacro (const Song&, ModulatorID);
 std::vector<ModulatorID> getContainerMacros (const Song&, DeviceID container);
+
+// A channel's own macros, or a container's where one is given, each told by its ID in their order: a look where they are
+// held, with no list made, for a walk each edit repeats (Automation.cpp: the devices a track's lanes show).
+void forEachMacro (const Song&, TrackID channel, DeviceID container, const std::function<void (ModulatorID)>&);
 bool hasModulations (const Song&, TrackID);
 
 // A modulator's type by the name the song gives it (Schema.h: modulatorType); and a value's type, its switch, whether it

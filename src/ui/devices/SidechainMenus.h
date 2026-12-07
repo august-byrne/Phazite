@@ -38,8 +38,8 @@ inline constexpr const char* sidechainLabel = "Sidechain";
 // How wide the label is, in small text, with a little room after it.
 int getSidechainLabelWidth();
 
-// The drop-down, titled sidechainLabel. Off, saying why, while the device has no sidechain of its own to choose (one in a
-// container hears what passes through it).
+// The drop-down, titled sidechainLabel, for a device in a container as for one on its channel. Off, saying why, while the
+// device hasn't said it has a sidechain (a plug-in still loading, or gone with its helper until it is reloaded).
 class SidechainButton : public juce::Button
 {
 public:

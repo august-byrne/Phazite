@@ -213,6 +213,36 @@ TEST_SUITE ("golden")
             [] (const Fingerprint& before, const Fingerprint& after)
             { return changesLevel (before, after, 20, 10.0f, "the macro opens the filter on the chord"); });
     }
+
+    TEST_CASE ("Golden render: a container's macro automated sweeps a filter in it open")
+    {
+        // As the render above, its macro at 0 by hand and its value automated from 0 at the start to 1 at beat 8, the render's
+        // end: the filter opens along the song.
+        TestSong song;
+        const auto filter = addChordThroughClosedFilter (song);
+        const auto saturator = song.addEffect (song.firstTrack, phazite::devices::Saturator::typeID);
+        const auto container = phazite::groupIntoContainer (song.context, { filter, saturator });
+        REQUIRE (container.isValid());
+        const auto macros = phazite::getContainerMacros (song.context, container);
+        REQUIRE (! macros.empty());
+        const auto macro = macros.front().id;
+        song.modulate (macro, { filter, "cutoff" }, 0.8f);
+        checkChange (
+            song,
+            [&song, macro]
+            {
+                song.addAutomation ({ phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) },
+                                    { { phazite::BeatPosition::fromBeats (0.0), 0.0f }, { phazite::BeatPosition::fromBeats (8.0), 1.0f } });
+            },
+            "modulation-macro-automated",
+            "a container of a filter, closed at 200 Hz, and a saturator on a high chord, its first macro's value automated from "
+            "0 to 1 over the song, sweeping the filter open.",
+            [] (const Fingerprint& before, const Fingerprint& after)
+            {
+                auto ok = changesLevel (before, after, 35, 10.0f, "the macro has opened the filter by the song's end");
+                return isLouder (after, 35, 5, 6.0f, "the filter opens along the song") && ok;
+            });
+    }
 }
 
 TEST_CASE ("A random source moves what it modulates, differently each time, so it has no golden render")

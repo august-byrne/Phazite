@@ -53,6 +53,11 @@ void ModulatorNode::setMacroValue (float value) noexcept
     macroValue.store (juce::jlimit (0.0f, 1.0f, value), std::memory_order_relaxed);
 }
 
+void ModulatorNode::setWriting (bool isWriting) noexcept
+{
+    writing.store (isWriting, std::memory_order_relaxed);
+}
+
 void ModulatorNode::prepare (double rate, int maximumBlockSize, std::uint32_t seed)
 {
     sampleRate = rate;
@@ -95,9 +100,11 @@ void ModulatorNode::listen (const float* const* channels, int numChannels, int n
     }
 }
 
-void ModulatorNode::play (std::span<const Point> points, std::span<const NoteStart> notes, double secondsPerPoint) noexcept
+void ModulatorNode::play (std::span<const Point> points, std::span<const NoteStart> notes, double secondsPerPoint,
+                          const Curve* automation) noexcept
 {
     numValues = (int) std::min (points.size(), values.size());
+    playedAutomation = false;
 
     if (numValues == 0)
         return;
@@ -137,6 +144,16 @@ void ModulatorNode::play (std::span<const Point> points, std::span<const NoteSta
         for (; nextNote < notes.size(); ++nextNote)
             modulator->noteOn (notes[nextNote].pitch, notes[nextNote].velocity);
     }
+    else if (automation != nullptr && ! automation->isEmpty() && ! writing.load (std::memory_order_relaxed))
+    {
+        // A macro follows its automation on each point, where the song is there; what it glides from when that ends.
+        for (int i = 0; i < numValues; ++i)
+            values[(size_t) i] = juce::jlimit (0.0f, 1.0f, automation->getValueAt (points[(size_t) i].place.beats));
+
+        lastMacro = values[(size_t) numValues - 1];
+        macroStarted = true;
+        playedAutomation = true;
+    }
     else
     {
         // A macro glides from its value as the last block ended to its value now, over the block's points.
@@ -164,6 +181,32 @@ void ModulatorNode::play (std::span<const Point> points, std::span<const NoteSta
         history[(size_t) end].store (values[(size_t) numValues - 1], std::memory_order_relaxed);
         historyEnd.store ((end + 1) % historySize, std::memory_order_release);
     }
+}
+
+float ModulatorNode::getValueLate (const Curve* automation, std::span<const Point> points, const Reading& reading,
+                                   size_t point) const noexcept
+{
+    const auto index = std::min (point, (size_t) std::max (0, numValues - 1));
+
+    if (automation == nullptr || ! playedAutomation || reading.beatsPerSample <= 0.0 || index >= points.size())
+        return values[index];
+
+    // The point's samples from the block's start (while the song plays, the grid's point numbers its samples; the first
+    // can be before the block), by the same sum as the target's own curve.
+    const auto fromStart = (int) (points[index].index * controlPointSpacing - reading.sample);
+    return juce::jlimit (0.0f, 1.0f, automation->getValueAt (reading.beat + fromStart * reading.beatsPerSample));
+}
+
+std::span<const float> ModulatorNode::getValuesLate (const Curve* automation, std::span<const Point> points, const Reading& reading,
+                                                     std::span<float> room) const noexcept
+{
+    if (automation == nullptr || ! playedAutomation || reading.beatsPerSample <= 0.0 || room.size() < (size_t) numValues)
+        return getValues();
+
+    for (size_t i = 0; i < (size_t) numValues; ++i)
+        room[i] = getValueLate (automation, points, reading, i);
+
+    return room.first ((size_t) numValues);
 }
 
 std::vector<float> ModulatorNode::getHistory (double seconds) const

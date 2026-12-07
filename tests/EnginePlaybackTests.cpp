@@ -1343,6 +1343,303 @@ TEST_CASE ("Phazite's engine plays a track's LFO on its volume, which the LFO's 
     CHECK (volume.getValue() == doctest::Approx (std::max (0.0f, before - 0.5f)).epsilon (0.01));
 }
 
+TEST_CASE ("A macro follows its automation as the song plays, what it modulates following and its knob showing the value played; "
+           "turned by hand while its track writes, the hand takes over and is written")
+{
+    // A track's macro moving its pan by half the range (from -1 to 1), so that the pan is the macro's value; its value
+    // automated from 0 at beat 0 to 1 at beat 4, its value set by hand left at 0.
+    TestSong song;
+    song.setTempo (120.0);
+    const auto track = song.firstTrack;
+    song.addMidiClip (track, 0.0, 16.0);
+    const auto macro = song.addModulator (track, phazite::ModulatorType::macro);
+    song.modulate (macro, song.getPanParameter (track), 0.5f);
+    const phazite::ParameterRef value { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) };
+    song.addAutomation (value, { { phazite::BeatPosition::fromBeats (0.0), 0.0f }, { phazite::BeatPosition::fromBeats (4.0), 1.0f } });
+    auto knob = phazite::getParameter (song.context, value);
+    auto pan = phazite::getParameter (song.context, song.getPanParameter (track));
+    REQUIRE (knob.exists());
+    REQUIRE (pan.exists());
+
+    // Half way along at beat 2, a second in: the macro, its knob (automation its base, as a device's knob shows it) and the
+    // pan it moves there; its value set by hand stays.
+    EnginePlayback playback;
+    song.run ("transport.playStop");
+    playback.play (1.0);
+    CHECK (phazite::getModulatorValue (song.context, macro) == doctest::Approx (0.5f).epsilon (0.04));
+    CHECK (knob.getValue() == doctest::Approx (0.5f).epsilon (0.04));
+    CHECK (knob.getBaseValue() == doctest::Approx (0.5f).epsilon (0.04));
+    CHECK (phazite::getValueSetByHand (*phazite::findSong (song.context), value) == doctest::Approx (0.0f));
+    CHECK (pan.getValue() == doctest::Approx (0.5f).epsilon (0.04));
+    song.run ("transport.playStop");
+
+    // In Touch, held at 0.9 for a while from half a beat on: it plays what the hand set, which is written, and lets go to its
+    // curve again, which is at 0.625 by beat 2.5.
+    phazite::setAutomationMode (song.context, track, phazite::AutomationMode::touch);
+    phazite::movePlayhead (song.context, phazite::BeatPosition());
+    song.run ("transport.playStop");
+    playback.play (0.25);
+    knob.beginGesture();
+    knob.setValue (0.9f);
+    playback.play (0.5);
+    CHECK (phazite::getModulatorValue (song.context, macro) == doctest::Approx (0.9f).epsilon (0.01));
+    CHECK (pan.getValue() == doctest::Approx (0.9f).epsilon (0.02));
+    knob.endGesture();
+    playback.play (0.5);
+    const auto followed = phazite::getModulatorValue (song.context, macro);
+    song.run ("transport.playStop");
+    CHECK (followed < 0.8f);
+
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            const auto points = phazite::getAutomationPoints (song.context, value);
+            return std::any_of (points.begin(), points.end(), [] (const auto& point) { return std::abs (point.position - 0.9f) < 0.002f; });
+        }));
+}
+
+TEST_CASE ("A macro's automation moves what it modulates on the song's control points, the same in blocks of any size, at every "
+           "condition; a macro without automation plays as before")
+{
+    // Test Frequency, which plays its frequency as a level, from 20 Hz, a macro moving it across its whole travel; the macro's
+    // value automated from 0 at beat 0 to 1 at beat 4. Rendered in the condition's blocks and in blocks of 37 samples, the
+    // same to the sample; rising with the curve.
+    phazite::test::atEveryCondition (
+        [] (const phazite::test::PlaybackCondition& condition)
+        {
+            TestSong song;
+            song.setTempo (condition.getTempo());
+            auto& model = *phazite::findSong (song.context);
+            const auto track = song.firstTrack;
+            const auto level = phazite::test::addTestDevice (model, track, phazite::test::TestFrequency::typeID);
+            song.setParameter (level, "frequency", 20.0f);
+            const auto macro = song.addModulator (track, phazite::ModulatorType::macro);
+            song.modulate (macro, { level, "frequency" }, 1.0f);
+            const phazite::ParameterRef value { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) };
+            const auto samples = (int) (4.0 * condition.getBeatSamples());
+            const auto render = [&] (int blockSize)
+            {
+                phazite::test::dispatchPendingMessages();
+                return phazite::renderWithOwnEngine (model, samples, condition.getSampleRate(), blockSize);
+            };
+
+            // Without automation, at 0: the frequency set by hand, 20 Hz, all along.
+            const auto still = render (condition.blockSize);
+            CHECK (still.getSample (0, samples / 2) == doctest::Approx (20.0f / 20000.0f).epsilon (0.01));
+
+            song.addAutomation (value,
+                                { { phazite::BeatPosition::fromBeats (0.0), 0.0f }, { phazite::BeatPosition::fromBeats (4.0), 1.0f } });
+            const auto inBlocks = render (condition.blockSize), inOthers = render (37);
+            auto largest = 0.0f;
+
+            for (int i = 0; i < samples; ++i)
+                largest = std::max (largest, std::abs (inBlocks.getSample (0, i) - inOthers.getSample (0, i)));
+
+            CHECK (largest < 1.0e-6f);
+            const auto at = [&] (double beat) { return inBlocks.getSample (0, (int) (beat * condition.getBeatSamples())); };
+            CHECK (at (1.0) > 2.0f * at (0.25));
+            CHECK (at (3.0) > 2.0f * at (1.0));
+            CHECK (at (3.5) > at (3.0));
+        });
+}
+
+namespace
+{
+// A track of a steady sound, Test Frequency at 20 kHz (a level of 1), through Test Latency of each latency given (none for
+// 0), each followed by Test Gain at -60 dB, the bottom of its travel, and its pan hard left, the bottom of its: what moves
+// them (to their curves' values, or by a macro linked to each by its whole travel) shows in the sound. Built twice, the
+// same but for where a curve is drawn.
+struct LateTargets
+{
+    TestSong song;
+    phazite::TrackID track;
+    std::vector<phazite::DeviceID> gains;
+
+    LateTargets (double tempo, std::initializer_list<float> latencies)
+    {
+        song.setTempo (tempo);
+        auto& model = getModel();
+        track = song.firstTrack;
+        const auto tone = phazite::test::addTestDevice (model, track, phazite::test::TestFrequency::typeID);
+        song.setParameter (tone, "frequency", 20000.0f);
+
+        for (const auto latency : latencies)
+        {
+            if (latency > 0.0f)
+                song.setParameter (phazite::test::addTestDevice (model, track, phazite::test::TestLatency::typeID), "samples", latency);
+
+            gains.push_back (phazite::test::addTestDevice (model, track, phazite::test::TestGain::typeID));
+            song.setParameter (gains.back(), "gain", -60.0f);
+        }
+
+        phazite::setValueSetByHand (model, song.getPanParameter (track), -1.0f);
+    }
+
+    phazite::Song& getModel() { return *phazite::findSong (song.context); }
+
+    std::vector<phazite::ParameterRef> getTargets()
+    {
+        std::vector<phazite::ParameterRef> targets;
+
+        for (const auto gain : gains)
+            targets.push_back ({ gain, "gain" });
+
+        targets.push_back (song.getPanParameter (track));
+        return targets;
+    }
+
+    // The curve (positions along the travel) on a macro moving every target by its whole travel, or on each target itself.
+    void draw (const std::vector<phazite::AutomationPoint>& curve, bool onAMacro)
+    {
+        const auto drawOn = [this, &curve] (const phazite::ParameterRef& parameter)
+        {
+            for (const auto& point : curve)
+                REQUIRE (phazite::addAutomationPoint (song.context, parameter, point) >= 0);
+        };
+
+        if (! onAMacro)
+        {
+            for (const auto& target : getTargets())
+                drawOn (target);
+
+            return;
+        }
+
+        macro = song.addModulator (track, phazite::ModulatorType::macro);
+
+        for (const auto& target : getTargets())
+            song.modulate (macro, target, 1.0f);
+
+        drawOn (getMacroValue());
+    }
+
+    phazite::ModulatorID macro; // the macro draw() made, if any
+    phazite::ParameterRef getMacroValue() const { return { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) }; }
+
+    juce::AudioBuffer<float> render (const phazite::test::PlaybackCondition& condition, int samples)
+    {
+        phazite::test::dispatchPendingMessages();
+        return phazite::renderWithOwnEngine (getModel(), samples, condition.getSampleRate(), condition.blockSize);
+    }
+};
+
+float largestDifference (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
+{
+    auto largest = 0.0f;
+
+    for (int channel = 0; channel < 2; ++channel)
+        for (int i = 0; i < std::min (a.getNumSamples(), b.getNumSamples()); ++i)
+            largest = std::max (largest, std::abs (a.getSample (channel, i) - b.getSample (channel, i)));
+
+    return largest;
+}
+} // namespace
+
+TEST_CASE ("A curve drawn on a macro moves what it turns as the same curve drawn on that does, as late as the sound comes into "
+           "it: with latency in front of it, and without, at every condition")
+{
+    // Known bug of the macro's automation as first built (review of 2026-12-07): it was read where the song is, not as late
+    // as the sound comes into what it turns, as every other curve is: a sweep on a macro turning a filter behind a
+    // linear-phase EQ came 85 ms ahead of its line. A rise, a peak and a fall over four beats, on a macro linked to Test Gain
+    // by its whole travel, and on Test Gain itself: the same samples, with 1,000 samples of latency before it and with none.
+    const std::vector<phazite::AutomationPoint> curve { { phazite::BeatPosition::fromBeats (0.0), 0.0f },
+                                                        { phazite::BeatPosition::fromBeats (1.5), 1.0f },
+                                                        { phazite::BeatPosition::fromBeats (4.0), 0.2f } };
+
+    phazite::test::atEveryCondition (
+        [&curve] (const phazite::test::PlaybackCondition& condition)
+        {
+            for (const auto latency : { 1000.0f, 0.0f })
+            {
+                CAPTURE (latency);
+                LateTargets onTheMacro (condition.getTempo(), { latency }), onItself (condition.getTempo(), { latency });
+                onTheMacro.draw (curve, true);
+                onItself.draw (curve, false);
+                const auto samples = (int) (5.0 * condition.getBeatSamples());
+                const auto heard = onItself.render (condition, samples);
+                CHECK (largestDifference (onTheMacro.render (condition, samples), heard) < 1.0e-4f);
+
+                // It moved: louder at the peak than at the start.
+                CHECK (std::abs (heard.getSample (1, (int) (1.5 * condition.getBeatSamples()) + 1200)) > 0.5f);
+            }
+        });
+}
+
+TEST_CASE ("A curve drawn on a macro reaches each of what it turns as late as its own sound: two devices at different "
+           "latencies and its track's pan, at every condition")
+{
+    // A macro turning Test Gain after 300 samples of latency, another after 1,000 more, and its track's pan (as late as the
+    // whole track's sound comes out): each lined up with its own sound, as the same curve drawn on each is.
+    const std::vector<phazite::AutomationPoint> curve { { phazite::BeatPosition::fromBeats (0.0), 0.0f },
+                                                        { phazite::BeatPosition::fromBeats (1.0), 1.0f },
+                                                        { phazite::BeatPosition::fromBeats (2.5), 0.4f },
+                                                        { phazite::BeatPosition::fromBeats (4.0), 1.0f } };
+
+    phazite::test::atEveryCondition (
+        [&curve] (const phazite::test::PlaybackCondition& condition)
+        {
+            LateTargets onTheMacro (condition.getTempo(), { 300.0f, 1000.0f }), onEach (condition.getTempo(), { 300.0f, 1000.0f });
+            onTheMacro.draw (curve, true);
+            onEach.draw (curve, false);
+            const auto samples = (int) (5.0 * condition.getBeatSamples());
+            const auto heard = onEach.render (condition, samples);
+            CHECK (largestDifference (onTheMacro.render (condition, samples), heard) < 1.0e-4f);
+            CHECK (std::abs (heard.getSample (1, (int) (1.0 * condition.getBeatSamples()) + 2000)) > 0.1f);
+        });
+}
+
+TEST_CASE ("A macro turned by hand in Touch, with latency in front of what it turns, writes where its turn was heard, which "
+           "plays back as the same line written on what it turns does")
+{
+    // The Touch test above, behind 1,000 samples of latency: a macro at 0.2 all along moving Test Gain and the pan by their
+    // whole travels, held at 0.9 for half a second from a quarter in. What it writes lands where the turn was heard (the
+    // playhead's place, a quarter of a second in: half a beat at 120 BPM, as a device's knob writes), and plays back as the
+    // same points written on Test Gain and the pan themselves do, sample for sample.
+    LateTargets live (120.0, { 1000.0f });
+    live.song.addMidiClip (live.track, 0.0, 16.0);
+    live.draw ({ { phazite::BeatPosition::fromBeats (0.0), 0.2f } }, true);
+    const auto value = live.getMacroValue();
+    auto knob = phazite::getParameter (live.song.context, value);
+    REQUIRE (knob.exists());
+
+    phazite::setAutomationMode (live.song.context, live.track, phazite::AutomationMode::touch);
+    EnginePlayback playback;
+    live.song.run ("transport.playStop");
+    playback.play (0.25);
+    knob.beginGesture();
+    knob.setValue (0.9f);
+    playback.play (0.5);
+    knob.endGesture();
+    playback.play (0.5);
+    live.song.run ("transport.playStop");
+
+    std::vector<phazite::AutomationPoint> written;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            written = phazite::getAutomationPoints (live.song.context, value);
+            return std::any_of (written.begin(), written.end(),
+                                [] (const auto& point) { return std::abs (point.position - 0.9f) < 0.002f; });
+        }));
+
+    const auto first = std::find_if (written.begin(), written.end(), [] (const auto& point) { return point.position > 0.85f; });
+    REQUIRE (first != written.end());
+    CHECK (first->beat.inBeats() > 0.3);
+    CHECK (first->beat.inBeats() < 0.7);
+
+    // Rendered, the macro's line as written, and the same points on what it turns.
+    LateTargets onEach (120.0, { 1000.0f });
+    onEach.draw (written, false);
+    const phazite::test::PlaybackCondition condition { .name = "48 kHz in blocks of 256 at 120 BPM",
+                                                       .sampleRate = 48000,
+                                                       .blockSize = 256,
+                                                       .tempo = 120 };
+    const auto samples = (int) (4.0 * condition.getBeatSamples());
+    const auto heard = onEach.render (condition, samples);
+    CHECK (largestDifference (live.render (condition, samples), heard) < 1.0e-4f);
+    CHECK (std::abs (heard.getSample (1, (int) (0.9 * condition.getBeatSamples()) + 1100)) > 0.5f);
+}
+
 TEST_CASE ("In 6/8 an LFO a bar a cycle goes round once a bar, free or with the transport, and a 1/4 one each quarter note")
 {
     // At 120 BPM a bar of 6/8 is three quarter notes, a second and a half. Saws, each read where it is at moments on the

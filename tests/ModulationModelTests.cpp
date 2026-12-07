@@ -13,7 +13,9 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/modulation/ModulationModel.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/project/ProjectContext.h"
@@ -286,6 +288,75 @@ TEST_CASE ("A macro moves what it modulates as it turns")
     // Its value, not its modulation, is what the parameter is set to.
     CHECK (phazite::getValueSetByHand (*song.song, makeup) == doctest::Approx (-6.0f));
     CHECK (song.valueOf (makeup, false) == doctest::Approx (-6.0f));
+}
+
+TEST_CASE ("A macro's value is automated as a device's parameter is: named for its track's modulators or its container, listed "
+           "among its track's, its points one step each, and its curve gone with it in the step that removes it")
+{
+    Song song;
+    auto& context = song.context;
+    auto& model = *song.song;
+    const auto macro = phazite::addModulator (context, song.a, ModulatorType::macro);
+    auto knob = phazite::getModulatorParameter (context, macro, phazite::getModulatorParameters (context, macro)[0].id);
+    REQUIRE (knob.isValid());
+    const auto value = knob.getRef();
+    REQUIRE (value.isValid());
+    CHECK (value == ParameterRef { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) });
+
+    const auto target = phazite::getAutomationTarget (context, value);
+    REQUIRE (target.has_value());
+    CHECK (target->track == song.a);
+    CHECK (target->deviceName == juce::String ("Modulators"));
+    CHECK (target->name == juce::String ("Macro 1"));
+    const auto isListed = [] (const std::vector<phazite::AutomationTarget>& targets, const ParameterRef& ref)
+    { return std::any_of (targets.begin(), targets.end(), [&ref] (const auto& each) { return each.parameter == ref; }); };
+    CHECK (isListed (phazite::getAutomationTargets (context, song.a), value));
+
+    // Nothing modulates a macro, nor a modulator's parameters, which aren't automated; a device's parameter is both.
+    CHECK_FALSE (phazite::canBeModulated (knob));
+    const auto lfo = phazite::addModulator (context, song.a, ModulatorType::lfo);
+    const auto rate = phazite::getModulatorParameter (context, lfo, phazite::getModulatorParameters (context, lfo)[0].id);
+    REQUIRE (rate.isValid());
+    CHECK_FALSE (rate.getRef().isValid());
+    CHECK_FALSE (phazite::canBeModulated (rate));
+    CHECK (phazite::canBeModulated (phazite::getParameter (context, song.makeup())));
+    CHECK_FALSE (phazite::modulateWithNew (knob, ModulatorType::lfo, 0.5f).isValid());
+    CHECK (phazite::getModulatorsFor (knob).empty());
+
+    // A container's macros are its own: named for it, and listed with its chains in its own menu.
+    const auto container = phazite::groupIntoContainer (context, { song.makeup().device });
+    REQUIRE (container.isValid());
+    const auto containerMacro = phazite::getContainerMacros (model, container).front();
+    const ParameterRef containerValue { phazite::DeviceID::fromRaw (containerMacro.getRaw()), juce::String (containerMacro.getRaw()) };
+    const auto containerTarget = phazite::getAutomationTarget (context, containerValue);
+    REQUIRE (containerTarget.has_value());
+    CHECK (containerTarget->track == song.a);
+    CHECK (containerTarget->deviceName == phazite::getDeviceName (model, container));
+    CHECK (isListed (phazite::getAutomationTargets (context, container), containerValue));
+    CHECK (isListed (phazite::getAutomationTargets (context, song.a), containerValue));
+    CHECK (phazite::showAutomationLane (context, containerValue) == song.a);
+
+    // Automate shows its lane under its track, which is view state; each point one step.
+    phazite::test::UndoCheck undo (model);
+    undo.check ("Automate", [&] { phazite::showAutomationLane (knob); });
+    const auto lanes = phazite::getAutomationLanes (context, song.a);
+    const auto hasLane = [&lanes] (const ParameterRef& ref)
+    { return std::any_of (lanes.begin(), lanes.end(), [&ref] (const auto& lane) { return lane.parameter == ref; }); };
+    CHECK (hasLane (value));
+    CHECK (hasLane (containerValue));
+    undo.check ("Add Automation Point",
+                [&] { phazite::addAutomationPoint (context, value, { phazite::BeatPosition::fromBeats (0.0), 0.2f }); });
+    undo.check ("Add Automation Point",
+                [&] { phazite::addAutomationPoint (context, value, { phazite::BeatPosition::fromBeats (4.0), 0.8f }); });
+    CHECK (phazite::isAutomated (knob));
+    CHECK (song.describeUndo() == juce::String ("Undo Add Automation Point"));
+
+    // Removed, the macro takes its curve along in its step; its Undo brings both back.
+    undo.check ("Remove Macro", [&] { phazite::removeModulator (context, macro); });
+    CHECK (phazite::getAutomationPoints (context, value).empty());
+    undo.stepBackOrForth ("Undo", [&] { phazite::undo (model); });
+    CHECK (phazite::getAutomationPoints (context, value).size() == 2);
+    undo.walkBackAndForth();
 }
 
 TEST_CASE ("A control's modulation: a new modulator for it, its modulators, and dragging the amount")

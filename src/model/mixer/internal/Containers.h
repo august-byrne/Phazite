@@ -115,8 +115,8 @@ void setChainVelocities (Song&, DeviceID chain, NoteRange);
 // of effects; or a track's instrument with any of its effects, into an instrument container in the instrument's place.
 // Grouping puts their elements into the new container's one chain, in their order on the channel, in the first one's
 // place, keeping what they hold, their IDs and what modulates them, with eight macros, "Macro 1" to "Macro 8", each at 0,
-// so that what one modulates doesn't move until it is turned. A device in a container listens to the sound passing through
-// it, so a sidechain that listened to another track is turned off. Returns the container, or none. Joins the caller's step.
+// so that what one modulates doesn't move until it is turned; a device's sidechain kept, as it stays on its channel. Returns
+// the container, or none. Joins the caller's step.
 bool canGroupIntoContainer (const Song&, const std::vector<DeviceID>& devices);
 DeviceID groupIntoContainer (Song&, const std::vector<DeviceID>& devices);
 

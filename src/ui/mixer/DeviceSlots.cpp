@@ -138,8 +138,9 @@ struct DeviceSlots::Slot : public juce::Component
                                              : juce::String ("it whole in the Devices view, under the mixer");
         const auto more =
             owner.kind == Kind::instrument ? juce::String ("replace or remove it") : juce::String ("move, group or remove it");
-        const auto listens =
-            device.sidechain.track.isValid() ? ". Listens to " + device.sidechain.name + " (its sidechain)" : juce::String();
+        const auto listens = ! device.sidechain.track.isValid() ? juce::String()
+                             : device.isContainer ? ". A device in it listens to " + device.sidechain.name + " (its sidechain)"
+                                                  : ". Listens to " + device.sidechain.name + " (its sidechain)";
         const auto moves = owner.kind == Kind::effects ? juce::String ("; drag it up or down to move it") : juce::String();
         nameButton.setTooltip (device.frozen ? "Frozen with its track: unfreeze the track (its snowflake) to change it"
                                              : "Shows " + what + listens + ". Ctrl-click to select it with others; right-click to "
@@ -171,7 +172,8 @@ struct DeviceSlots::Slot : public juce::Component
     // The theme's colours, for a device that crashed or still loads: shown again only as its device changes otherwise.
     void lookAndFeelChanged() override { show (shown); }
 
-    // A selected device, behind its controls; and along its left edge, the colour of the track its sidechain listens to.
+    // A selected device, behind its controls; and along its left edge, the colour of the track its sidechain listens to (a
+    // container's, that of one of its devices).
     void paint (juce::Graphics& g) override
     {
         if (owner.context.getSongSelection().isSelected (shown.id))

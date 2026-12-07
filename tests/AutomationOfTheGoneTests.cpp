@@ -74,8 +74,9 @@ ParameterRef ofModulator (ModulatorID modulator, const juce::String& parameter)
 //   - reverb: a return, its volume;
 //   - bus: a bus holding inBus, its fader (volume and pan) and an EQ (its output);
 //   - folder: a plain folder holding inFolder, its VCA (its volume).
-// A macro's and a modulator's curves only where asked: the UI automates neither, but a song holds such a curve while its
-// owner is in the song, as it does any other (Automation.h: forgetCurvesOfGoneDevices()).
+// A macro's and a modulator's curves only where asked (the UI automates a macro's value, but not a modulator's
+// parameters): a song holds such a curve while its owner is in the song, as it does any other (Automation.h:
+// forgetCurvesOfGoneDevices()).
 struct ModulationCurves
 {
     bool ofLfo = false, ofMacro = false;

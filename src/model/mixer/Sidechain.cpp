@@ -79,10 +79,47 @@ namespace
         return value->place.onMaster ? tracks.master.id : value->place.track;
     }
 
+    // Whether any device of a track's channel, one in a container's chain too (a container holds no container), is one the
+    // predicate is true of, each looked at in the channel's order until one is. A lambda handed in, not a std::function,
+    // which would allocate on libstdc++ for what it holds.
+    template <typename Predicate>
+    bool anyDeviceOf (const SongDevices& devices, TrackID track, Predicate&& predicate)
+    {
+        const auto* list = devices.findList (makeChannelPlace (track, false));
+
+        if (list == nullptr)
+            return false;
+
+        for (const auto id : *list)
+        {
+            const auto* value = devices.find (id);
+
+            if (value == nullptr)
+                continue;
+
+            if (value->form != DeviceValue::Form::container)
+            {
+                if (predicate (*value))
+                    return true;
+
+                continue;
+            }
+
+            if (const auto* chains = devices.chains.find (id.getRaw()))
+                for (const auto chain : *chains)
+                    if (const auto* inside = devices.chainDevices.find (chain.getRaw()))
+                        for (const auto device : *inside)
+                            if (const auto* found = devices.find (device); found != nullptr && predicate (*found))
+                                return true;
+        }
+
+        return false;
+    }
+
     // Whether a track's sound comes from any of these tracks: a folder mixes the tracks inside it, a return takes in what
     // is sent to it, a drum pad's track plays what its sampler's track's sampler plays for it (DrumKit.h), and a device can
-    // listen to a sidechain. Of the song's values given (a song's areas, or a file's elements' read once by the loader:
-    // findSidechainLoopsIn()).
+    // listen to a sidechain, on its channel or in a container there. Of the song's values given (a song's areas, or a file's
+    // elements' read once by the loader: findSidechainLoopsIn()).
     bool isFedBy (const SongTracks& tracks, const SongDevices& devices, const SongSends& sends, const TrackValue& value,
                   const std::vector<TrackID>& feeding)
     {
@@ -114,12 +151,7 @@ namespace
                         if (const auto* found = sends.find (send); found != nullptr && found->to == track)
                             return true;
 
-        if (const auto* list = devices.findList (makeChannelPlace (track, false)))
-            for (const auto id : *list)
-                if (const auto* device = devices.find (id); device != nullptr && contains (feeding, device->sidechain))
-                    return true;
-
-        return false;
+        return anyDeviceOf (devices, track, [&feeding] (const DeviceValue& device) { return contains (feeding, device.sidechain); });
     }
 
     // The tracks whose sound comes from a track's, the track first (getTracksFedBy()), of the song's values given, the tracks
@@ -148,9 +180,9 @@ namespace
     }
 
     // The devices whose sidechains are loops (forgetSidechainLoops()), of the song's values given, one at a time, so that of two
-    // devices listening to each other's tracks only the first lets go: the other's is no loop then. Each device on a track's
-    // channel in the song's order (a device in a container has no sidechain: Containers.h, nor does the master's listen to a
-    // loop), its sidechain taken away in the devices given as it is found.
+    // devices listening to each other's tracks only the first lets go: the other's is no loop then. Each device of a track's
+    // channel, in a container's chain too, in the song's order (the master's listens to no loop), its sidechain taken away in
+    // the devices given as it is found.
     std::vector<DeviceID> findSidechainLoops (const SongTracks& tracks, const std::vector<TrackID>& order, SongDevices devices,
                                               const SongSends& sends)
     {
@@ -158,16 +190,22 @@ namespace
 
         for (const auto track : order)
         {
-            const auto* list = devices.findList (makeChannelPlace (track, false));
+            // Those that listen to a track, gathered first: what is taken away below changes the devices walked.
+            std::vector<DeviceID> listening;
+            anyDeviceOf (devices, track,
+                         [&listening] (const DeviceValue& device)
+                         {
+                             if (device.sidechain.isValid())
+                                 listening.push_back (device.id);
 
-            if (list == nullptr)
-                continue;
+                             return false;
+                         });
 
-            for (const auto id : std::vector<DeviceID> (list->begin(), list->end()))
+            for (const auto id : listening)
             {
                 const auto* device = devices.find (id);
 
-                if (device == nullptr || ! device->sidechain.isValid() || device->place.container.isValid())
+                if (device == nullptr)
                     continue;
 
                 if (! contains (findTracksFedBy (tracks, order, devices, sends, track), device->sidechain))
@@ -320,10 +358,10 @@ std::vector<TrackID> getTracksFedBy (const Song& song, TrackID track)
 
 bool hasSidechain (const Song& song, DeviceID id)
 {
+    // A device of a channel's, or one in a container's chain, alike.
     const auto* value = findDevice (song, id);
 
-    // A container wires only the sound passing through its devices (Containers.h).
-    if (value == nullptr || ! (value->form == DeviceValue::Form::own || value->isPlugin()) || value->place.container.isValid())
+    if (value == nullptr || ! (value->form == DeviceValue::Form::own || value->isPlugin()))
         return false;
 
     if (value->form == DeviceValue::Form::own)

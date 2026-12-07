@@ -251,7 +251,9 @@ r8brain-free-src and Phazite's devices only.
   costs unmuted live; Freeze frees it, and a render leaves out what it can't hear.
 - **Control points.** Automation and modulation move what they move on the song's control points, one every 32
   samples from its start. So a song plays the same at any buffer size
-  ([automation-and-modulation.md](automation-and-modulation.md)).
+  ([automation-and-modulation.md](automation-and-modulation.md)). A macro's automation sets the macro's value on
+  them too (the plan's `Strip::modulatorCurves`), unless a hand writes it; what the macro moves reads its curve as
+  late as it reads its own automation (`ModulatorNode::getValuesLate()`), and its knob shows the song's place.
 - **Delay compensation** lines up every path to the master, the sends' and the sidechains' too. The Low Latency
   switch leaves it off for what is played live ([performance.md](performance.md)).
   A sidechain that comes later than the device's own sound (a kick through a linear-phase EQ keying a compressor on a
@@ -269,7 +271,7 @@ r8brain-free-src and Phazite's devices only.
   A device that sound comes into late (through devices before it, or the strips a bus adds up) is given the song's
   place less that latency, for its automation and for what it counts from the place itself (an LFO in time with the
   song, its grid of control steps, a noise that starts with the song), so that each meets the sound that belongs
-  there; a strip's modulators are not moved so.
+  there; a strip's modulators are not moved so, but an automated macro's curve is, for each target it moves.
 - **Worker threads** help play each block, each strip a task, at the audio thread's priority.
 - **Audio files** are read ahead of where they play by a reading thread, so the audio thread never waits for the
   disk: ahead of where they play, of where playback will start and of the loop's start, a version's bounce compared

@@ -567,6 +567,16 @@ TEST_CASE ("A frozen track unfreezes at the next turn of the message loop when o
     phazite::undo (model);
     CHECK (phazite::getModulatorValue (model, lfo).has_value());
     unfreezes();
+
+    // Its macro's value automated, and its frozen container's macro's: each unfreezes it, as a frozen device's automation
+    // does (its file holds the macros' curves as it holds its devices': Freeze.cpp, getFrozenCurveOwners()).
+    for (const auto automated : { macro, containerMacros[2] })
+    {
+        song.freeze();
+        edit ("Add Automation Point",
+              [&] { phazite::addPoint (model, macroValue (automated), { phazite::BeatPosition::fromBeats (1.0), 0.5f, 0.0f }); });
+        unfreezes();
+    }
 }
 
 TEST_CASE ("A frozen track's fader moved by hand is compared without reading its curves, which are read once one of them "

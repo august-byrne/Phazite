@@ -500,6 +500,12 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | TT7 | On a whole mix, load `Time/Tape Stop/Tape Stop` and switch Engage on, then off; then try `Slow Power Down` and `Quick Spin Down` | The tape winds down to silence, then catches up in time with no echo or doubling; the slow one holds its speed, then drops | |
 | TT8 | Open Time's editor in the default dock; click each tab and drag the dot | Everything fits with no scrolling; Engage is large; each drag is one undo step | |
 | TT9 | Put Time (Half Speed, then Stutter with Every, then Tape Stop) on a vocal with a 2 s gap; play it, then export it; also turn Engage on or off inside the gap. Then put a compressor with Look-Ahead before Time on a held sound and turn Look-Ahead off while it plays | Live and the export sound the same after the gap; with Look-Ahead turned off the sound goes on, never a second of silence | |
+| RT1 | Put a Compressor on a bass, group it (Ctrl+G), choose the kick under Sidechain in its editor | The bass ducks under the kick; the container's slot in the mixer has the kick's colour stripe and says so in its tooltip | |
+| RT2 | Ungroup it, group it again, duplicate the chain; then try to choose the bass's own track or its bus | The sidechain stays each time; the bass's own track and its bus are greyed, with why | |
+| RT3 | Right-click a track's macro knob and choose Automate; draw a ramp in the lane and play | A lane "Modulators: Macro 1" shows; Modulate is greyed for the macro; what the macro moves follows the ramp while the knob turns | |
+| RT4 | The same with a container's macro; then in Touch, turn the macro while it plays and let go | Its lane is named after the container; the hand takes over and is written, and the curve takes over again on release | |
+| RT5 | Freeze the track, then add a point to a macro's lane | The track unfreezes | |
+| RT6 | Put a linear-phase EQ before a filter that a macro turns; draw a sharp step on the macro's lane at a bar line where a drum hits | The filter's step lands on the hit as heard, not before it | |
 
 ## Performance on other machines
 

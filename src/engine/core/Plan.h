@@ -160,6 +160,9 @@ struct Plan
                          // automation follows the song
         std::shared_ptr<const Curve> volume, pan;               // or none
         std::vector<std::shared_ptr<ModulatorNode>> modulators; // its modulators and macros, kept by their IDs
+        // Each modulator's automation (a macro's value), or none; none at all where no macro of it is automated, as most
+        // strips have none (so that a plan makes no list for them).
+        std::shared_ptr<const std::vector<std::shared_ptr<const Curve>>> modulatorCurves;
         std::vector<Route> volumeModulation, panModulation;
         std::vector<Container> containers; // in their order among its devices
 

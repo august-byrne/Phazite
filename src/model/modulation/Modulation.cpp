@@ -245,6 +245,17 @@ std::vector<ModulatorID> getContainerMacros (const Song& song, DeviceID containe
     return ids;
 }
 
+void forEachMacro (const Song& song, TrackID channel, DeviceID container, const std::function<void (ModulatorID)>& visit)
+{
+    const auto owner = container.isValid() ? ModulatorPlace { .container = container } : getChannelPlace (song, channel);
+    const auto modulation = getArea (song);
+
+    if (const auto* list = modulation.findList (owner))
+        for (const auto id : *list)
+            if (const auto* value = modulation.find (id); value != nullptr && value->isMacro())
+                visit (id);
+}
+
 bool hasModulations (const Song& song, TrackID track)
 {
     if (! track.isValid())

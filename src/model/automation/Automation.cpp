@@ -598,8 +598,9 @@ namespace
     }
 
     // The devices whose parameters a track's lanes show, in the order the lanes of their automation come: its channel's
-    // fader (or a plain folder's VCA), its sends, then its devices, a container's chains in its place, each before its
-    // devices (a chain's volume, pan and crossover are its own).
+    // fader (or a plain folder's VCA), its sends, its macros, then its devices, a container's macros and chains in its
+    // place, each chain before its devices (a chain's volume, pan and crossover are its own). A macro's value is a
+    // parameter by the macro's ID (Parameters.h), as getAutomatableParameters() lists it.
     std::vector<DeviceID> getLaneDevices (const Song& song, TrackID track)
     {
         std::vector<DeviceID> ids;
@@ -616,10 +617,18 @@ namespace
         for (const auto& send : getSendValues (song, track))
             ids.push_back (send.id);
 
-        // Its devices, its containers' chains and their devices, in their order (Mixer.h: getDeviceOutline()).
+        // Its macros where they are held, no list made (Modulation.h: forEachMacro()), as each edit's lanes ask.
+        const auto addMacro = [&ids] (ModulatorID macro) { ids.push_back (DeviceID::fromRaw (macro.getRaw())); };
+        forEachMacro (song, track, {}, addMacro);
+
+        // Its devices, its containers' macros and chains and their devices, in their order (Mixer.h: getDeviceOutline()).
         for (const auto& device : getDeviceOutline (song, track))
-            if (device.form != DeviceValue::Form::container)
+        {
+            if (device.form == DeviceValue::Form::container)
+                forEachMacro (song, track, device.id, addMacro);
+            else
                 ids.push_back (device.id);
+        }
 
         return ids;
     }
@@ -748,8 +757,9 @@ TrackID getParameterTrack (const Song& song, const ParameterRef& parameter)
         case ParameterSource::chainPan:
         case ParameterSource::crossover:
             return getDeviceChannel (song, getChainContainer (song, parameter.device)); // its container's
-        case ParameterSource::modulator:
         case ParameterSource::macro:
+            return getModulatorTrack (song, ModulatorID::fromRaw (parameter.device.getRaw())); // a container's macro's: its channel
+        case ParameterSource::modulator:
             break;
     }
 
@@ -775,14 +785,21 @@ std::vector<ParameterRef> getAutomatableParameters (const Song& song, TrackID tr
     for (const auto send : getSends (song, track))
         parameters.push_back ({ send, schema::sendLevelParameter });
 
-    // Each device's, in the channel's order (Mixer.h: getDeviceOutline()): a container's chains after it, each its volume and
-    // pan (and a band's crossover), then its devices'. A device's mix (Mixer.h: getMix()) is its own knob, not one of these;
-    // a container has no parameters of its own.
+    // Its macros' values, each by the macro's ID (Parameters.h), in their order; not its modulators' parameters.
+    const auto addMacro = [&parameters] (ModulatorID macro)
+    { parameters.push_back ({ DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) }); };
+
+    forEachMacro (song, track, {}, addMacro);
+
+    // Each device's, in the channel's order (Mixer.h: getDeviceOutline()): a container's macros at it, its chains after it,
+    // each its volume and pan (and a band's crossover), then its devices'. A device's mix (Mixer.h: getMix()) is its own knob,
+    // not one of these.
     for (const auto& device : getDeviceOutline (song, track))
     {
         switch (device.form)
         {
             case DeviceValue::Form::container:
+                forEachMacro (song, track, device.id, addMacro);
                 break;
 
             case DeviceValue::Form::chain:
@@ -852,7 +869,7 @@ juce::String getParameterName (const Song& song, const ParameterRef& parameter)
         case ParameterSource::device:
         case ParameterSource::plugin:
         case ParameterSource::modulator:
-        case ParameterSource::macro:
+        case ParameterSource::macro: // its name, "Macro 1"
             break;
     }
 
@@ -863,6 +880,13 @@ juce::String getParameterDeviceName (const Song& song, const ParameterRef& param
 {
     if (isMixerControl (song, parameter))
         return "Mixer";
+
+    // A container's macro is its container's; a track's, among its track's modulators, as the mixer shows it.
+    if (const auto found = locateParameter (song, parameter); found.has_value() && found->source == ParameterSource::macro)
+    {
+        const auto container = getModulatorContainer (song, ModulatorID::fromRaw (parameter.device.getRaw()));
+        return container.isValid() ? getDeviceName (song, container) : juce::String ("Modulators");
+    }
 
     // A container's chain's parameters are its container's.
     if (const auto container = getChainContainer (song, parameter.device); container.isValid())
@@ -1769,10 +1793,10 @@ AutomationWatcher::~AutomationWatcher()
 
 void AutomationWatcher::valueSetByHand (const ParameterRef& parameter, float value, bool byPlugin)
 {
-    // A modulator's parameters and a macro's value aren't automated: no touch of theirs is one to automate.
+    // A modulator's parameters aren't automated: no touch of theirs is one to automate. A macro's value is.
     const auto found = locateParameter (*song, parameter);
 
-    if (! found.has_value() || found->source == ParameterSource::modulator || found->source == ParameterSource::macro)
+    if (! found.has_value() || found->source == ParameterSource::modulator)
         return;
 
     // A value set by a control has moved the one point already (setValueSetByHand()); one the plug-in set itself moves it

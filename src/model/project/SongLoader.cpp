@@ -970,11 +970,27 @@ namespace
                 if (loops.empty())
                     return;
 
+                // A track's DEVICEs, and those in its CONTAINERs' CHAINs.
+                const auto forget = [&loops] (NodeRef device)
+                {
+                    if (device.hasType (schema::DEVICE)
+                        && std::find (loops.begin(), loops.end(), readDeviceElementID (view (device))) != loops.end())
+                        device.removeProperty (schema::deviceSidechain);
+                };
+
                 for (const auto& track : listTrackElements (view (song)))
-                    for (auto device : NodeRef (document, track.getIndex()))
-                        if (device.hasType (schema::DEVICE)
-                            && std::find (loops.begin(), loops.end(), readDeviceElementID (view (device))) != loops.end())
-                            device.removeProperty (schema::deviceSidechain);
+                {
+                    for (auto child : NodeRef (document, track.getIndex()))
+                    {
+                        forget (child);
+
+                        if (child.hasType (schema::CONTAINER))
+                            for (auto chain : child)
+                                if (chain.hasType (schema::CHAIN))
+                                    for (auto device : chain)
+                                        forget (device);
+                    }
+                }
             }
 
             //==============================================================================

@@ -445,8 +445,8 @@ TEST_CASE ("Device writers: a container made around three devices and taken apar
     const auto eq = s.addEffect (track, dev::Equalizer::typeID);
     phazite::test::UndoCheck undo (s.context);
 
-    // The three effects grouped: the container in the first's place, its chain holding them as they were but for the
-    // compressor's sidechain, and its eight macros.
+    // The three effects grouped: the container in the first's place, its chain holding them as they were (the
+    // compressor's sidechain too), and its eight macros.
     const auto before = phazite::test::writeSong (song, phazite::test::SongPart::undoable); // the count of IDs aside
     const auto devicesBefore = getWrittenDevices (song, track);
     DeviceID container;
@@ -457,11 +457,10 @@ TEST_CASE ("Device writers: a container made around three devices and taken apar
     CHECK (phazite::getDevices (song, track) == std::vector<DeviceID> { synth, container });
     const auto chain = phazite::getChains (song, container).front();
     CHECK (phazite::getChainDevices (song, chain) == std::vector<DeviceID> { delay, compressor, eq });
-    CHECK_FALSE (phazite::getSidechainSource (song, compressor).isValid());
+    CHECK (phazite::getSidechainSource (song, compressor) == drums);
     {
-        // The chain's devices written as they were on the channel, the compressor without its sidechain.
-        auto expected = std::vector<juce::ValueTree> (devicesBefore.begin() + 1, devicesBefore.end());
-        expected[1].removeProperty (schema::deviceSidechain, nullptr);
+        // The chain's devices written as they were on the channel, the compressor with its sidechain.
+        const auto expected = std::vector<juce::ValueTree> (devicesBefore.begin() + 1, devicesBefore.end());
         const auto inside = getWrittenDevices (song, track)[1].getChildWithName (schema::CHAIN);
         std::vector<juce::ValueTree> now;
 
@@ -486,10 +485,9 @@ TEST_CASE ("Device writers: a container made around three devices and taken apar
     undo.check ("Remove Chain", inStep (song, "Remove Chain", [&] { phazite::removeChain (song, copy); }));
     CHECK (phazite::getChains (song, container) == std::vector<DeviceID> { chain });
 
-    // Taken apart: the devices back in its place, the song as before the grouping but for the sidechain it turned off.
+    // Taken apart: the devices back in its place, the song as before the grouping, the sidechain with it.
     undo.check ("Ungroup Container", inStep (song, "Ungroup Container", [&] { phazite::ungroupContainer (song, container); }));
     CHECK (phazite::getDevices (song, track) == std::vector<DeviceID> { synth, delay, compressor, eq });
-    phazite::setSidechainSource (s.context, compressor, drums);
     CHECK (phazite::test::writeSong (song, phazite::test::SongPart::undoable) == before);
     phazite::test::checkSong (song);
 
@@ -1030,8 +1028,8 @@ TEST_CASE ("Device writers: a track ducked under another, an effect replaced, a 
     undo.walkBackAndForth();
 }
 
-TEST_CASE ("Device writers: the sidechains of a track deleted, and of a device grouped into a container, are forgotten in "
-           "their step, the device as it was but for its sidechain")
+TEST_CASE ("Device writers: the sidechain of a track deleted is forgotten in its step, the device as it was but for its "
+           "sidechain; a device grouped into a container keeps its own")
 {
     phazite::test::TestSong s;
     auto& song = *phazite::findSong (s.context);
@@ -1054,14 +1052,14 @@ TEST_CASE ("Device writers: the sidechains of a track deleted, and of a device g
     CHECK (findHeld (song, first) == expected);
     CHECK (findHeld (song, second).sidechain == bass);
 
-    // The second grouped into a container: a device in a container has no sidechain.
+    // The second grouped into a container: on the same channel, it hears what it heard.
     expected = findHeld (song, second);
-    expected.sidechain = {};
     DeviceID container;
     checkOneStep (undo, song, "Group into Container", [&] { container = phazite::groupIntoContainer (s.context, { second }); });
     REQUIRE (container.isValid());
     expected.place = { .track = track, .container = container, .chain = phazite::getChains (song, container).front() };
     CHECK (findHeld (song, second) == expected);
+    CHECK (findHeld (song, second).sidechain == bass);
     undo.walkBackAndForth();
 }
 

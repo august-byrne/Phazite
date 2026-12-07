@@ -25,6 +25,7 @@ macro knob. Any knob or fader of Phazite's, and any parameter a plug-in lets be 
 | Linked automation (aliases that share a curve) | Declined | Went with automation clips |
 | Six modulators for each track, folder and the master | Built | |
 | Macros on tracks and returns | Built | Containers' macros: [devices.md](devices.md) |
+| A macro's value automated, a track's or a container's | Built | Roadmap S7.4 |
 | Assigning a modulator by menu or by dragging it onto a knob | Built | |
 | The modulation ring on a knob, dragged to set the amount | Built | |
 | A modulator's On switch | Built | |
@@ -272,7 +273,17 @@ added; a click elsewhere, Escape or a click on the chip closes it. It holds:
 - a step sequencer's steps, drawn with the mouse, one undo step per drag;
 - a breakpoint envelope's points, dragged and bent with the mouse.
 
-A macro's chip is its knob. A modulator's right-click menu has **Open Editor**, **Modulates** (with **Stop
+A macro's chip is its knob, which is automated as a device's knob is: its right-click's **Automate** shows its lane
+under the track (a container's macro under the container's track), named "Container: Macro 1" ("Modulators: Macro 1"
+for a track's own), Touch, Latch and Write record its turns, and the lane's parameter button and Automate Last Touched
+Parameter offer it. As the song plays, everything it modulates follows its curve as each follows a curve of its own:
+read as late as the sound comes into it (a device behind 1,000 samples of latency reads it 1,000 samples back, as it
+reads its own automation; a fader, a send or a chain as late as their sound), so that a curve drawn on a macro that
+turns a parameter fully moves it exactly as the same curve drawn on the parameter. The knob shows one value, the
+curve's at the song's place, as a parameter's knob does. Turned by hand while its track writes, the hand takes over,
+and what it moves follows the hand at once. Its
+curve goes with the macro: removed with it, copied with its container or track. A macro is not modulated itself, so
+its menu's Modulate is greyed. A modulator's right-click menu has **Open Editor**, **Modulates** (with **Stop
 Modulating** for each parameter), **On**, and **Remove**, which removes it with what it modulates.
 
 ### On and off

@@ -132,7 +132,7 @@ struct DeviceSlot
 
     // It can listen to another track (a sidechain): the one it hears, if any, with its name and colour (none for Phazite's
     // compressor while it shapes transients, its key kept for when it compresses or ducks: internal/Sidechain.h,
-    // hearsSidechain()).
+    // hearsSidechain()). A container has none of its own: its sidechain is the first that one of its devices hears.
     bool hasSidechain = false;
     SidechainChoice sidechain {};
 

@@ -110,6 +110,8 @@ another track instead of the sound passing through it. You choose what it listen
 - When the source comes later than the device's own track (a kick through a linear-phase EQ), the device's track
   waits for it, so a duck stays on its kick whatever is on the kick's track.
 - In the mixer, a device that listens to a track has a stripe of that track's colour down its left.
+- A device inside a container has a sidechain too, chosen the same way. It keeps what it listens to when you group it,
+  ungroup it, move it to another chain or duplicate its chain, and its container's slot in the mixer shows the stripe.
 
 **Duck Under**, in a track's right-click menu, does "duck the bass under the kick" in one step: choose the track to
 duck under, and Phazite adds its Compressor after the track's effects, listening to it.
@@ -192,6 +194,4 @@ another. Click a device in a chain to show it; the line over it leads back to th
 - A routing view with cables: not planned. Routing is set on the strips.
 - An output to several places at once: not planned; sends do it.
 - Moving or copying a device to another track: not planned yet. A preset, or a copy of the whole track, does it.
-- Sidechains for devices inside containers: planned.
-- Automating a macro: not yet.
 - A/B comparison of a device's settings: planned.
