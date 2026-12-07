@@ -486,6 +486,10 @@ The history is the `Versions` folder beside the project file. Its format is writ
   by the SHA-256 of what it holds, so a version stores only the pieces no version before it has. A clip's notes and a
   curve's points are split into runs, so one note changed in a long clip stores one run. A plug-in's state is a
   piece of its own, in its bytes.
+  The pieces are cut from the song's values as its writers write them, with no tree or text of the whole song between, and
+  a clip that didn't change since the history's last split (a version, a snapshot, the song kept as a version is shown) is
+  given the pieces it was cut into then without being written again. The rest of the song (its tracks, devices, curves
+  and plug-ins' states) is written and named again at every split.
 - **The same song always makes the same pieces:** each value is written in one way, as in the project file.
 - **Packs.** Pieces are kept in packs, written once and never changed. Each piece's entry says when it was written, and
   each pack which computer wrote it; a pack is named by its index and its writer, so two computers' packs never share
@@ -711,8 +715,9 @@ comes back as a branch from that version, showing only what the other DAW change
   `VersionsViewModel.h`: what the Versions view shows, every list, line and word of it, as one plain value it draws.
 - `src/model/versions/internal/VersionHistory.h`: the open song's history, its branches, the merge under way, Local
   History.
-- `src/model/versions/internal/VersionStore.h`, `PieceStore.h`, `SongPieces.h`: the folder, the packs and the pieces;
-  `StoreSweep.h`: the sweep (its letting go off) and each computer's copy (off with it).
+- `src/model/versions/internal/VersionStore.h`, `PieceStore.h`, `SongPieces.h`: the folder, the packs and the pieces,
+  a version's pieces cut from the song's state as it is written (`splitSong()`), what didn't change since the history's
+  last split given again (`SplitMemory`); `StoreSweep.h`: the sweep (its letting go off) and each computer's copy (off with it).
 - `src/model/versions/internal/SongDiff.h`: what differs between two songs, of their states or of their trees;
   `ChangesWorker.h`: the changes of the open song worked out on the history's thread from what changed.
 - `src/model/versions/internal/ApplySong.h`: the song made like another with the fewest edits (`makeSongLike()`,

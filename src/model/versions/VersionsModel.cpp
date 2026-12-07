@@ -95,12 +95,14 @@ namespace
         juce::ValueTree song;
         PluginParameterValues parameters;
         std::vector<MissingPiece> missing;
-        bool idsGivenAnew = false; // it held an ID twice, which the checks gave anew as it was read
+        bool idsGivenAnew = false;              // it held an ID twice, which the checks gave anew as it was read
+        std::shared_ptr<const SongState> state; // the same song as a state, where it was read as one (Kept::asBaseline)
     };
 
     enum class Kept
     {
         asCommit,
+        asBaseline, // a commit's, whole, which becomes the baseline: read as a state too, its IDs never asked of
         asItIs
     };
 
@@ -112,9 +114,21 @@ namespace
                                  {
                                      auto read = std::make_shared<SongRead>();
                                      auto* missing = asMuchAsCan ? &read->missing : nullptr;
-                                     read->song = kept == Kept::asCommit
-                                                      ? readCommitSong (*store, piece, &read->parameters, missing, &read->idsGivenAnew)
-                                                      : store->readSong (piece, &read->parameters, missing, &read->idsGivenAnew);
+                                     if (kept == Kept::asBaseline)
+                                     {
+                                         if (auto state = readCommitState (*store, piece, &read->parameters))
+                                         {
+                                             read->song = writeSongTree (*state);
+                                             read->state = std::make_shared<const SongState> (std::move (*state));
+                                         }
+                                     }
+                                     else
+                                     {
+                                         read->song = kept == Kept::asCommit
+                                                          ? readCommitSong (*store, piece, &read->parameters, missing, &read->idsGivenAnew)
+                                                          : store->readSong (piece, &read->parameters, missing, &read->idsGivenAnew);
+                                     }
+
                                      store->getPieces().closeFiles();
                                      return [read, takeIn] { return takeIn (*read); };
                                  });
@@ -383,7 +397,7 @@ namespace
             return VersionHistory::Taken::refused ("The song changed while the newer versions were read: nothing was taken. Merge "
                                                    "the Newer Versions keeps the song's changes with them.");
 
-        if (! history->takeBaseFrom (versionID, read.song, read.parameters))
+        if (! history->takeBaseFrom (versionID, read.song, read.parameters, read.state))
             return VersionHistory::Taken::refused ("The branch moved on while its newer versions were read: nothing was taken. "
                                                    "Try once more.");
 
@@ -414,9 +428,10 @@ bool takeNewerVersions (ProjectContext& context)
     if (history->mayHaveChanges() || history->findCommonVersion (last->id, history->getBaseVersionID()) != history->getBaseVersionID())
         return startMerge (context, last->id);
 
-    return startSongRead (context, *history, "Reading \"" + getDisplayName (*last) + "\"", last->song, false,
-                          [&context, versionID = last->id, changesThen = history->countSongChanges()] (SongRead& read)
-                          { return takeInNewer (context, versionID, changesThen, read); });
+    return startSongRead (
+        context, *history, "Reading \"" + getDisplayName (*last) + "\"", last->song, false,
+        [&context, versionID = last->id, changesThen = history->countSongChanges()] (SongRead& read)
+        { return takeInNewer (context, versionID, changesThen, read); }, Kept::asBaseline);
 }
 
 juce::String getBaseProblem (const ProjectContext& context)
@@ -734,12 +749,13 @@ bool undoLastCommit (ProjectContext& context)
             const auto* lastNow = reading != nullptr ? reading->findLastVersion() : nullptr;
 
             if (lastNow == nullptr || lastNow->id != undone
-                || ! reading->undoLastCommit (std::move (read.song), std::move (read.parameters)))
+                || ! reading->undoLastCommit (std::move (read.song), std::move (read.parameters), std::move (read.state)))
                 return false;
 
             stopHearingWhatWent (context, *reading);
             return true;
-        });
+        },
+        Kept::asBaseline);
 }
 
 void saveProjectAndVersion (ProjectContext& context, const SaveProjectThen& saveProjectThen, ProgressHost& host)
@@ -1835,16 +1851,18 @@ bool resetToReadable (ProjectContext& context)
         return false;
 
     // That commit's song, which the changes are from then, read on the history's thread first.
-    return startSongRead (context, *history, "Reading \"" + getDisplayName (*readable) + "\"", readable->song, false,
-                          [&context] (SongRead& read) -> VersionHistory::Taken
-                          {
-                              if (! read.song.isValid())
-                                  return VersionHistory::Taken::refused (
-                                      "That version can't be read from the Versions folder any more: nothing was reset.");
+    return startSongRead (
+        context, *history, "Reading \"" + getDisplayName (*readable) + "\"", readable->song, false,
+        [&context] (SongRead& read) -> VersionHistory::Taken
+        {
+            if (! read.song.isValid())
+                return VersionHistory::Taken::refused ("That version can't be read from the Versions folder any more: nothing was reset.");
 
-                              auto* reading = findHistory (context);
-                              return reading != nullptr && reading->resetToReadable (std::move (read.song), std::move (read.parameters));
-                          });
+            auto* reading = findHistory (context);
+            return reading != nullptr
+                   && reading->resetToReadable (std::move (read.song), std::move (read.parameters), std::move (read.state));
+        },
+        Kept::asBaseline);
 }
 
 void cancelMerge (ProjectContext& context)

@@ -134,5 +134,6 @@ template <ElementSink Sink>
 void writeSectionEntries (Sink&, const SectionsValue&);
 extern template void writeSectionEntries (TextSink&, const SectionsValue&);
 extern template void writeSectionEntries (TreeSink&, const SectionsValue&);
+extern template void writeSectionEntries (VirtualSink&, const SectionsValue&);
 extern template void writeSectionEntries (ElementListSink&, const SectionsValue&);
 } // namespace phazite

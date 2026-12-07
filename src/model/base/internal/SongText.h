@@ -13,6 +13,7 @@
 
 #include <array>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -101,6 +102,7 @@ std::optional<juce::MemoryBlock> readBytes (const juce::String&);
 // A value as an XML attribute holds it: & < > and " as entities, a tab and the line ends as character references (so that
 // they come back), the characters XML can't hold left out, and everything else as it is, in UTF-8.
 void writeEscaped (juce::OutputStream&, const juce::String&);
+void appendEscaped (std::string&, const juce::String&); // the same, appended to a text's bytes
 
 // An element's properties as text, in the order of their names (the bytes of their UTF-8, which for Phazite's names is
 // their alphabetical order).

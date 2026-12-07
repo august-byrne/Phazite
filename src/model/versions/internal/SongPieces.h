@@ -5,7 +5,7 @@
 // runs, each a piece, and a property whose value is bytes (a plug-in's state) is a piece of its own, in its bytes
 // (schema::isPieceOfItsOwn(), goesInRuns(), isBytesProperty()). Each piece is the element's text as SongText.h writes it,
 // on one line. The same song always makes the same pieces, and joined again they make the song as it was, its children in
-// their order. Plain functions of trees and bytes, for any thread, of a tree no other thread uses meanwhile.
+// their order. Plain functions of states, trees and bytes, for any thread, of a tree no other thread uses meanwhile.
 #pragma once
 
 #include "model/base/internal/SongState.h"
@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -44,9 +45,45 @@ struct SongPieces
     std::map<juce::String, juce::MemoryBlock> pieces;
 };
 
-// The pieces of a song (Schema.h: PHAZITE), or of any element of one (a track's, say), with its plug-ins' parameters'
-// values if given.
+// What a split of a song keeps for the next split of the same song (one history's: VersionHistory.cpp), so that a clip that
+// didn't change since isn't written again: each clip's pieces by its ID, with the value and notes it was cut from. A clip
+// whose value is equal to that one, each of its beats exactly so, and whose notes are those notes without a look inside
+// (ClipNotes::isSameAs(): an edit elsewhere left them as they were) is given the pieces it was cut into then, unwritten; any
+// other is cut, and kept for the next. What it holds is the last split's clips alone, until the next split replaces them or
+// its owner lets it go (VersionHistory: another branch or version taken, a reset, the last commit undone, another base): for
+// each clip its value, its notes' root, which keeps those notes alive however the song changed them since, its reference's
+// text and its pieces' bytes (shared with nothing else), so about as much as the text of all the song's clips and their
+// notes. One thread at a time.
+class SplitMemory
+{
+public:
+    SplitMemory();
+    ~SplitMemory();
+    SplitMemory (const SplitMemory&) = delete;
+    SplitMemory& operator= (const SplitMemory&) = delete;
+
+    int clipsGiven = 0; // in the split last given it: the clips given from what the split before kept
+
+    struct Kept;
+    std::unique_ptr<Kept> kept;
+};
+
+// The pieces of a song, cut from its state as it is written (WholeState.h: writeSongInto()), with no tree or text of the
+// whole between, with its plug-ins' parameters' values if given, and with what the split before kept if given (which then
+// keeps what this one cut, for the next).
+SongPieces splitSong (const SongState&, const PluginParameterValues& = {}, SplitMemory* = nullptr);
+
+// The pieces of an element as a tree holds it, cut the same: a song (Schema.h: PHAZITE), or any element of one (a track's,
+// say). What a merge cuts, as it works on trees (SongMerge.h).
 SongPieces splitSong (const juce::ValueTree& song, const PluginParameterValues& = {});
+
+// For the tests: a second writer of the pieces (tests/ReferenceSplitter.h), with which every split of a song's state is
+// compared, the state written as a tree and cut by it, every piece's name and bytes (an assertion where any differs). None,
+// the default, compares nothing; tests/TestMain.cpp sets it for every test but the performance gates, the benchmarks and the
+// long run. Any thread.
+using SplitReference = SongPieces (*) (const juce::ValueTree&, const PluginParameterValues&);
+void setSplitReference (SplitReference);
+SplitReference getSplitReference();
 
 // How many whole songs (PHAZITE) were split since the program started, and how many of them on the message thread: what the
 // performance tests count (tests/PerformanceGateTests.cpp), as splitting a song is a costly part of keeping it.

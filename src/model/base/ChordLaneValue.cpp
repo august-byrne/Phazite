@@ -208,5 +208,6 @@ void writeChordLane (const ChordLaneValue& value, juce::ValueTree& lane)
 
 template void writeChordLaneEntries (TextSink&, const ChordLaneValue&);
 template void writeChordLaneEntries (TreeSink&, const ChordLaneValue&);
+template void writeChordLaneEntries (VirtualSink&, const ChordLaneValue&);
 template void writeChordLaneEntries (ElementListSink&, const ChordLaneValue&);
 } // namespace phazite

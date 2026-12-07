@@ -5,6 +5,7 @@
 
 #define DOCTEST_CONFIG_IMPLEMENT
 #include "AudioThreadMonitor.h"
+#include "ReferenceSplitter.h"
 #include "StallReport.h"
 #include "TestHelpers.h"
 #include "model/base/internal/SongValues.h"
@@ -12,6 +13,7 @@
 #include "model/engine/internal/EngineContext.h"
 #include "model/plugins/internal/PluginHost.h"
 #include "model/project/ProjectContents.h"
+#include "model/versions/internal/SongPieces.h"
 #include "services/Library.h"
 
 #include <algorithm>
@@ -570,6 +572,10 @@ struct AssertionNetListener final : public doctest::IReporter
         const auto isGate = std::string (data.m_name).rfind ("Performance gate:", 0) == 0;
         const auto check = ! isGate && suite != "benchmark" && suite != "benchmark-gate" && suite != "long-run";
         phazite::SongValues::setCheckingTrackOrder (check);
+
+        // And each song's state cut into a version's pieces, compared with a second writer's pieces of its tree
+        // (SongPieces.h: setSplitReference(); ReferenceSplitter.h).
+        phazite::setSplitReference (check ? &phazite::test::splitAsReference : nullptr);
     }
 
     // What audio threads noted, taken while the test case can still fail by it: at each check it makes, and as each run

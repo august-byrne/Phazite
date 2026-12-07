@@ -9,6 +9,7 @@
 #include "ChangesWorker.h"
 #include "SongDiff.h"
 #include "SongMerge.h"
+#include "SongPieces.h"
 #include "StoreSweep.h"
 #include "VersionStore.h"
 #include "model/base/BackgroundJobs.h"
@@ -247,7 +248,7 @@ public:
     // song read on the history's thread: false if it can't be. The commit offered.
     juce::String getHeadProblem() const;
     bool canResetToReadable() const;
-    bool resetToReadable (juce::ValueTree then, PluginParameterValues parameters);
+    bool resetToReadable (juce::ValueTree then, PluginParameterValues parameters, std::shared_ptr<const SongState> thenState = {});
     juce::String getReadableCommit() const;
 
     // The Versions view's choices, which the commands act on: the version selected in its history, and the line of the
@@ -426,7 +427,7 @@ public:
     // version stays in the store, so Recover Lost Versions brings it back while no branch holds it. Given the song of the
     // version before, read on the history's thread (startReading(): VersionsModel.cpp), with its plug-ins' values.
     bool canUndoLastCommit() const;
-    bool undoLastCommit (juce::ValueTree before, PluginParameterValues beforeParameters);
+    bool undoLastCommit (juce::ValueTree before, PluginParameterValues beforeParameters, std::shared_ptr<const SongState> beforeState = {});
 
     // What a commit changed: from the commit it follows (its first parent; nothing, for the first) to it, by line, worked
     // out once each (a commit never changes), its two songs read and compared on the history's thread the first time it is
@@ -615,6 +616,7 @@ public:
         bool leftKept = false;
         juce::int64 leftChanges = 0; // the song's count of changes (countSongChanges()) as the copy split was taken
         juce::ValueTree other, last;
+        std::shared_ptr<const SongState> lastState; // last as a state, the baseline's values
         PluginParameterValues lastParameters;
 
         // The version the other's song grew from, whose song last is (its names, where they say that branch and a version
@@ -674,7 +676,8 @@ public:
     // command's undo step makes the song that version's and writes the names into it, so that the names it writes are the
     // history's already; its Undo puts the names back, and the history follows them (followNamesOfSong()). False if the branch
     // isn't ahead of the song any more, or that isn't its last version.
-    bool takeBaseFrom (const juce::String& versionID, const juce::ValueTree& versionSong, PluginParameterValues);
+    bool takeBaseFrom (const juce::String& versionID, const juce::ValueTree& versionSong, PluginParameterValues,
+                       std::shared_ptr<const SongState> versionState = {});
 
     // After a switch, once the project was saved: the song left on the branch entered is let go of (its record no longer
     // names it), as the project file holds the song now. Not if the save failed: both branches stay as they were.
@@ -688,6 +691,10 @@ public:
 
     static Names readNames (const juce::ValueTree& song);
     static Names readNames (const SongStanding&);
+
+    // For tests: how many clips the history's last split gave from what the split before it kept (SongPieces.h:
+    // SplitMemory::clipsGiven). Message thread, once the history's work is done (nothing waits: waitForVersionHistory()).
+    int countClipsGivenAtLastSplit() const;
 
     // For tests: while set, every history's writes wait before they write, as a slow disk would make them.
     static std::atomic<bool> holdWritesForTests;
@@ -735,6 +742,16 @@ private:
     juce::ValueTree baseline;
     std::shared_ptr<const SongState> baselineState;
     PluginParameterValues baselineParameters;
+
+    // What the last split of the song kept for the next (SongPieces.h: SplitMemory), so that a version saved, a snapshot and
+    // the song kept as a version is shown give again what didn't change since: the history's thread's alone, one job at a
+    // time, each job given the one there is as it is asked for.
+    std::shared_ptr<SplitMemory> splitMemory = std::make_shared<SplitMemory>();
+
+    // What the last split kept let go, where the history lets go of the song it split (another branch or version taken, a
+    // reset, the last commit undone, another base): a memory of nothing in its place, which the next job is given, so that
+    // the next split cuts the song whole; a job asked for before goes on with the one it was given, freed when it ends.
+    void forgetSplits();
 
     // The song's counts of the changes its plug-ins said they made (Song::getChangesOutsideHistory()), by device, as they
     // were at the last version: a plug-in whose stored state differs counts as changed since only if its count moved, or a

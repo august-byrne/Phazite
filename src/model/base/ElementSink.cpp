@@ -290,6 +290,13 @@ void ElementListSink::add (const juce::Identifier& name, juce::var value)
 }
 
 //==============================================================================
+std::string_view VirtualSink::textOf (const juce::Identifier& name) noexcept
+{
+    const auto* text = name.getCharPointer().getAddress();
+    return { text, std::strlen (text) };
+}
+
+//==============================================================================
 void DocumentSink::begin (const schema::Element& type)
 {
     const auto* text = type.getCharPointer().getAddress();

@@ -50,6 +50,12 @@ juce::ValueTree copyWholeClip (const Song&, ClipID);
 // what a preset and a copy of a device take of one device. An invalid tree for an ID the state hasn't. Any thread.
 juce::ValueTree writeDeviceTree (const SongState&, DeviceID);
 
+// The song whole of a state into a sink defined above the writers (ElementSink.h: VirtualSink), as writeSongTree() writes it
+// into a tree, but for a clip the sink writes itself from what it kept (VirtualSink::writeKeptClip()): what cuts a version's
+// pieces from a state (model/versions/internal/SongPieces.h: splitSong()). Any thread.
+class VirtualSink;
+void writeSongInto (VirtualSink&, const SongState&);
+
 // How many whole songs were written as trees from a state since the program started (writeSongTree(): a version's, a
 // comparison's, a test's), and how many as a project file's text (writeProjectText(): a save's), each with how many of them
 // on the message thread: what the performance tests count (tests/PerformanceGateTests.cpp), as the song is written on the

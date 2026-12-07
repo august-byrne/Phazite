@@ -37,7 +37,7 @@ juce::var toWholeVar (Int value)
 }
 
 template <typename Sink>
-concept ElementSink = requires (Sink sink, const schema::Element& type, const schema::Name& name, std::string_view text,
+concept ElementSink = requires (Sink& sink, const schema::Element& type, const schema::Name& name, std::string_view text,
                                 const juce::String& string, const juce::var& var, const Held& held) {
     sink.begin (type);
     sink.begin (text); // by its text: an element Phazite doesn't describe, copied from a view
@@ -252,6 +252,57 @@ private:
     std::vector<size_t> open; // the elements begun and not ended, the first entry's place first
 
     void add (const juce::Identifier& name, juce::var value);
+};
+
+//==============================================================================
+// A sink defined above the song's writers (the versions' cutter, which cuts a song into its pieces as it is written:
+// model/versions/SongPieces.cpp), through virtual functions: the writers are instantiated once for it, as for each sink here.
+// Each value comes as TextSink takes it (a switch, a whole number, a number, a text, or a var or a view's value as they
+// are), in the order the writers set it. And what the song's writer offers such a sink before it
+// writes a part itself: a clip whole, by its value and its notes, which the sink may write itself from what it kept of the
+// same values (true) or leave to the writer (false, as a sink that keeps nothing does). WholeState.h: writeSongInto().
+struct ClipValue;
+struct ClipNotes;
+
+class VirtualSink
+{
+public:
+    virtual ~VirtualSink() = default;
+
+    void begin (const schema::Element& type) { beginElement (textOf (type)); }
+    void begin (const juce::Identifier& type) { beginElement (textOf (type)); }
+    void begin (std::string_view type) { beginElement (type); }
+
+    void set (const schema::Name& name, bool value) { setSwitch (textOf (name), value); }
+    template <WholeNumber Int>
+    void set (const schema::Name& name, Int value)
+    {
+        setWhole (textOf (name), (std::int64_t) value);
+    }
+    void set (const schema::Name& name, const char* value) { setText (textOf (name), juce::String (value)); }
+    void set (const schema::Name& name, float value) { setNumber (textOf (name), (double) value); }
+    void set (const schema::Name& name, double value) { setNumber (textOf (name), value); }
+    void set (const schema::Name& name, const juce::String& value) { setText (textOf (name), value); }
+    void set (const schema::Name& name, const juce::var& value) { setVar (textOf (name), value); }
+    void set (const juce::Identifier& name, const juce::var& value) { setVar (textOf (name), value); }
+    void set (std::string_view name, const juce::var& value) { setVar (name, value); }
+    void set (std::string_view name, const Held& value) { setHeld (name, value); }
+
+    void end() { endElement(); }
+
+    virtual bool writeKeptClip (const ClipValue&, const ClipNotes*) { return false; }
+
+protected:
+    static std::string_view textOf (const juce::Identifier&) noexcept;
+
+    virtual void beginElement (std::string_view type) = 0;
+    virtual void setSwitch (std::string_view name, bool) = 0;
+    virtual void setWhole (std::string_view name, std::int64_t) = 0;
+    virtual void setNumber (std::string_view name, double) = 0;
+    virtual void setText (std::string_view name, const juce::String&) = 0;
+    virtual void setVar (std::string_view name, const juce::var&) = 0;
+    virtual void setHeld (std::string_view name, const Held&) = 0;
+    virtual void endElement() = 0;
 };
 
 //==============================================================================

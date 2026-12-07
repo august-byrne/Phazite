@@ -1676,6 +1676,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/PerformanceGateTests.cpp
         tests/PianoRollControlLaneTests.cpp
         tests/PianoRollTests.cpp
+        tests/PiecesAlike.cpp
+        tests/PiecesAlike.h
         tests/PlanCheck.cpp
         tests/PlanCheck.h
         tests/PlanSwitchTests.cpp
@@ -1703,6 +1705,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/ReadmePicture.cpp
         tests/RealTimePlayback.h
         tests/RealtimeAuditTests.cpp
+        tests/ReferenceSplitter.cpp
+        tests/ReferenceSplitter.h
         tests/ReferencesTests.cpp
         tests/RenderHarness.cpp
         tests/RenderHarness.h
@@ -1747,6 +1751,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SongIDs.h
         tests/SongOwnAreasTests.cpp
         tests/SongOwnValueTests.cpp
+        tests/SongPiecesTests.cpp
         tests/SongPlaceTextTests.cpp
         tests/SongStateTests.cpp
         tests/SongTextTests.cpp

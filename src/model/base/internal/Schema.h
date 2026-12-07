@@ -719,10 +719,13 @@ bool namesID (const juce::Identifier& type, const juce::Identifier& property);
 // that go in runs once their parent has many (a clip's notes, a curve's points).
 bool isPieceOfItsOwn (const juce::ValueTree&);
 bool goesInRuns (const juce::ValueTree&);
+bool isPieceOfItsOwn (const juce::Identifier& type); // the same, by an element's type
+bool goesInRuns (const juce::Identifier& type);
 
 // The properties whose values are bytes, written in base 64 (model/base/internal/SongText.h: writeBytes()): a plug-in's
 // state (pluginState). A version's pieces keep each out of line, as a piece of its own.
 bool isBytesProperty (const juce::ValueTree&, const juce::Identifier& property);
+juce::StringArray getBytesProperties (const juce::Identifier& type); // an element type's, in the description's order
 
 // The properties an element's key is made of (getElementKey()), in the order the key joins them; none for an element
 // whose key is its type, or that has none (a curve's points).

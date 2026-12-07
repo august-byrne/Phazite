@@ -318,6 +318,7 @@ juce::ValueTree writeSendElement (const SendValue& send)
 
 template void writeSend (TextSink&, const SendValue&);
 template void writeSend (TreeSink&, const SendValue&);
+template void writeSend (VirtualSink&, const SendValue&);
 template void writeSend (ElementListSink&, const SendValue&);
 
 bool keepSendAsHeld (juce::ValueTree element)

@@ -934,6 +934,26 @@ nothing and to 0.2 ms where they share what the edits didn't touch. The performa
 every ctest run (`tests/PerformanceGateTests.cpp`): the whole song against its version 3,910 elements before, 1,752
 entries after; a note added 270, 66; a plug-in's own change 76, 0.
 
+### Benchmark: a version of a song of 100 tracks saved, and saved again after one small edit
+
+The 100-track benchmark song of 64 beats, `windows-profile` (`Benchmark: a version of a song of 100 tracks saved`),
+2026-12-07, on a loaded machine (other builds ran through most runs; the CPU's load as each started 8 to 70%). The build
+before the change (the song's tree written from its state, then cut) and the build after it (the pieces cut from the state
+as it is written, a clip that didn't change since the last split given its pieces again) in turns: five runs before, three
+after; the median of each run's median of 5, the runs' range in brackets.
+
+| 100 tracks, a version saved | Before | After |
+|---|---|---|
+| The song cut into its pieces, cold (before: its tree written, then cut) | 57.5 ms (51.0 to 62.5) | 24.9 ms (23.5 to 39.3) |
+| ... the tree alone cut, already written | 41.7 ms (37.7 to 45.4) | |
+| ... after one note added (after: what the split before kept given again) | 52.8 ms (49.2 to 60.0) | 3.7 ms (3.1 to 4.7) |
+| Save Version after one note added, to its end | 102.4 ms (90.6 to 117.7) | 66.6 ms (62.5 to 94.5) |
+| A branch switch's split of the 32-track song (`what a branch switch and a merge spend`) | 17.3 ms (15.6 to 27.6) | 8.1 ms (7.7 to 8.4) |
+
+What is left of Save Version after a small edit is the rest of its work: the song's tree still written whole for the audio
+files it names and the version it grows from, its tracks, devices and curves cut and named again (only clips are given again),
+and the pieces written. The switch and the merge as a whole, and a commit's song read, are as they were (their ranges overlap).
+
 ### Benchmark: rendering audio clips stretched and pitched
 
 | A clip of stereo sound | Rendered in | Times as fast as it plays | From |

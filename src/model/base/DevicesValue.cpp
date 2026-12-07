@@ -1286,9 +1286,11 @@ juce::ValueTree writeDeviceElement (const DeviceValue& value)
 
 template void writeDeviceProperties (TextSink&, const DeviceValue&);
 template void writeDeviceProperties (TreeSink&, const DeviceValue&);
+template void writeDeviceProperties (VirtualSink&, const DeviceValue&);
 template void writeDeviceProperties (ElementListSink&, const DeviceValue&);
 template void writeDeviceSounds (TextSink&, const DeviceValue&);
 template void writeDeviceSounds (TreeSink&, const DeviceValue&);
+template void writeDeviceSounds (VirtualSink&, const DeviceValue&);
 template void writeDeviceSounds (ElementListSink&, const DeviceValue&);
 
 bool keepDeviceAsHeld (juce::ValueTree element)

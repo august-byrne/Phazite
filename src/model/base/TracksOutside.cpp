@@ -378,8 +378,10 @@ void writeViewInto (juce::ValueTree& element, const TrackView& view)
 
 template void writeViewProperties (TextSink&, const TrackView&);
 template void writeViewProperties (TreeSink&, const TrackView&);
+template void writeViewProperties (VirtualSink&, const TrackView&);
 template void writeLanes (TextSink&, const TrackView&);
 template void writeLanes (TreeSink&, const TrackView&);
+template void writeLanes (VirtualSink&, const TrackView&);
 
 bool keepViewAsHeld (juce::ValueTree element)
 {

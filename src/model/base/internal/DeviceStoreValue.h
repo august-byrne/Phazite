@@ -238,8 +238,10 @@ template <ElementSink Sink>
 void writeStoreValues (Sink&, const DeviceStore&, DeviceID);
 extern template void writeStoreProperties (TextSink&, const DeviceStore&, DeviceID, bool);
 extern template void writeStoreProperties (TreeSink&, const DeviceStore&, DeviceID, bool);
+extern template void writeStoreProperties (VirtualSink&, const DeviceStore&, DeviceID, bool);
 extern template void writeStoreValues (TextSink&, const DeviceStore&, DeviceID);
 extern template void writeStoreValues (TreeSink&, const DeviceStore&, DeviceID);
+extern template void writeStoreValues (VirtualSink&, const DeviceStore&, DeviceID);
 
 // A plug-in's VALUE children's parameters in the order writeStoreInto() writes them: whether one goes before another. By
 // their text's natural order (juce::String::compareNatural(): the numbers in it as numbers, "2" before "10", "a9" before
@@ -264,6 +266,7 @@ template <ElementSink Sink>
 void writeWindowPlace (Sink&, WindowPlace);
 extern template void writeWindowPlace (TextSink&, WindowPlace);
 extern template void writeWindowPlace (TreeSink&, WindowPlace);
+extern template void writeWindowPlace (VirtualSink&, WindowPlace);
 
 // A DEVICE's or a CHAIN's store and window's place taken out of it (keepStoreAsHeld(), before it writes them back): the
 // store's properties and the window's of a DEVICE and its VALUE children, a CHAIN's mute and

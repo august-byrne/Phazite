@@ -16,6 +16,11 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   version's own message compare the song's state with its version's, the parts no edit touched passed over unread,
   no tree made of either song: the whole song's comparison takes 1.5 ms where it took 65 ms as trees, and 0.2 ms
   against the state its version was saved from.
+- **A version's pieces cut from the song's values** (2026-12-07): a version's pieces are cut from the song's values as
+  its writers write them, with no tree between, a clip unchanged since the history's last split given its pieces again
+  unwritten, and a version's own record written and read as values. The pieces are byte for byte what they were (the
+  first writer is kept in the tests to compare with at every split). A song of 100 tracks is cut in 25 ms where a tree
+  written and cut took 58 ms, and in 3.7 ms after one note added where it took 53 ms.
 - **A4, the rest: the design tokens in files a designer edits, a gallery and a guide** (2026-12-07): every colour, size,
   spacing, corner, text size, line weight and time of the window is in `resources/design/*.tokens.json` (the Design
   Tokens Community Group's format, 2025.10), which the build makes into C++ and refuses with the file, the token and the

@@ -3,7 +3,9 @@
 #include "internal/StoreSweep.h"
 #include "model/base/KeptByAge.h"
 #include "model/base/WholeFile.h"
+#include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SongText.h"
 #include "model/base/internal/XmlReader.h"
 #include "model/versions/VersionsModel.h"
 
@@ -17,6 +19,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <utility>
 
 namespace phazite
 {
@@ -149,78 +152,102 @@ namespace
     }
 } // namespace
 
-juce::ValueTree toElement (const VersionRecord& record)
+juce::MemoryBlock writeVersionRecord (const VersionRecord& record)
 {
-    juce::ValueTree element (versions::VERSION);
-    element.setProperty (versions::versionSong, record.song, nullptr);
+    // As a piece writes a plain record (SongPieces.h: writeElement()): each element's properties in the order of their
+    // names, its children in their order; its files by their paths, the IDs it gave anew by their clips and the IDs they had.
+    PropertyTexts properties { { versions::versionSong.toString(), record.song },
+                               { versions::versionSaved.toString(), juce::String (record.saved) } };
 
-    const auto setIfAny = [&element] (const juce::Identifier& property, const juce::String& value)
-    {
+    const std::pair<const juce::Identifier*, juce::String> texts[] { { &versions::versionParents, record.parents.joinIntoString (" ") },
+                                                                     { &versions::versionName, record.name },
+                                                                     { &versions::versionNote, record.note },
+                                                                     { &versions::versionSummary, record.summary },
+                                                                     { &versions::versionBranch, record.branch },
+                                                                     { &versions::versionPhazite, record.phazite } };
+
+    for (const auto& [name, value] : texts)
         if (value.isNotEmpty())
-            element.setProperty (property, value, nullptr);
-    };
-
-    setIfAny (versions::versionParents, record.parents.joinIntoString (" "));
-    setIfAny (versions::versionName, record.name);
-    setIfAny (versions::versionNote, record.note);
-    setIfAny (versions::versionSummary, record.summary);
-    setIfAny (versions::versionBranch, record.branch);
-    setIfAny (versions::versionPhazite, record.phazite);
-    element.setProperty (versions::versionSaved, record.saved, nullptr);
+            properties.emplace_back (name->toString(), value);
 
     auto files = record.files;
     std::sort (files.begin(), files.end(), [] (const auto& a, const auto& b) { return a.path.compare (b.path) < 0; });
-
-    for (const auto& file : files)
-        element.appendChild (
-            juce::ValueTree (versions::FILE,
-                             { { versions::filePath, file.path }, { versions::fileSize, file.size }, { versions::fileHash, file.sha256 } }),
-            nullptr);
-
     auto renumbered = record.renumbered;
     std::sort (renumbered.begin(), renumbered.end(),
                [] (const auto& a, const auto& b) { return a.clip != b.clip ? a.clip.compare (b.clip) < 0 : a.from < b.from; });
 
-    for (const auto& id : renumbered)
+    juce::MemoryOutputStream out;
+    sortByName (properties);
+    writeStartTag (out, versions::VERSION.toString(), properties);
+
+    if (files.empty() && renumbered.empty())
     {
-        juce::ValueTree entry (versions::RENUMBERED,
-                               { { versions::renumberedFrom, (juce::int64) id.from }, { versions::renumberedTo, (juce::int64) id.to } });
-
-        if (id.clip.isNotEmpty())
-            entry.setProperty (versions::renumberedClip, id.clip, nullptr);
-
-        element.appendChild (entry, nullptr);
+        out << "/>";
+        return { out.getData(), out.getDataSize() };
     }
 
-    return element;
+    out << '>';
+
+    const auto writeChild = [&out] (const juce::Identifier& type, PropertyTexts childProperties)
+    {
+        sortByName (childProperties);
+        writeStartTag (out, type.toString(), childProperties);
+        out << "/>";
+    };
+
+    for (const auto& file : files)
+        writeChild (versions::FILE, { { versions::filePath.toString(), file.path },
+                                      { versions::fileSize.toString(), juce::String (file.size) },
+                                      { versions::fileHash.toString(), file.sha256 } });
+
+    for (const auto& id : renumbered)
+    {
+        PropertyTexts entry { { versions::renumberedFrom.toString(), juce::String ((juce::int64) id.from) },
+                              { versions::renumberedTo.toString(), juce::String ((juce::int64) id.to) } };
+
+        if (id.clip.isNotEmpty())
+            entry.emplace_back (versions::renumberedClip.toString(), id.clip);
+
+        writeChild (versions::RENUMBERED, std::move (entry));
+    }
+
+    out << "</" << versions::VERSION.toString() << '>';
+    return { out.getData(), out.getDataSize() };
 }
 
-std::optional<VersionRecord> toVersionRecord (const juce::ValueTree& element, const juce::String& id)
+std::optional<VersionRecord> readVersionRecord (const juce::MemoryBlock& block, const juce::String& id)
 {
+    if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (block.getData()), (int) block.getSize()))
+        return std::nullopt;
+
+    // Read by Phazite's reader of XML (XmlReader.h), as a piece is.
+    const auto read = xml::read (std::make_shared<const juce::MemoryBlock> (block), schema::getNameTable());
+    const auto element = read.problem == xml::Problem::none ? NodeView::root (read.document) : NodeView();
+
     if (! element.hasType (versions::VERSION))
         return std::nullopt;
 
     VersionRecord record;
     record.id = id;
-    record.song = element[versions::versionSong].toString();
-    record.parents = juce::StringArray::fromTokens (element[versions::versionParents].toString(), " ", {});
+    record.song = element[versions::versionSong].text();
+    record.parents = juce::StringArray::fromTokens (element[versions::versionParents].text(), " ", {});
     record.parents.removeEmptyStrings();
-    record.name = element[versions::versionName].toString();
-    record.note = element[versions::versionNote].toString();
-    record.summary = element[versions::versionSummary].toString();
-    record.branch = element[versions::versionBranch].toString();
-    record.phazite = element[versions::versionPhazite].toString();
-    record.saved = element[versions::versionSaved].toString().getLargeIntValue();
+    record.name = element[versions::versionName].text();
+    record.note = element[versions::versionNote].text();
+    record.summary = element[versions::versionSummary].text();
+    record.branch = element[versions::versionBranch].text();
+    record.phazite = element[versions::versionPhazite].text();
+    record.saved = element[versions::versionSaved].text().getLargeIntValue();
 
-    for (const auto& child : element)
+    for (const auto child : element)
     {
         if (child.hasType (versions::FILE))
-            record.files.push_back ({ child[versions::filePath].toString(), child[versions::fileSize].toString().getLargeIntValue(),
-                                      child[versions::fileHash].toString() });
+            record.files.push_back ({ child[versions::filePath].text(), child[versions::fileSize].text().getLargeIntValue(),
+                                      child[versions::fileHash].text() });
         else if (child.hasType (versions::RENUMBERED))
-            record.renumbered.push_back ({ child[versions::renumberedClip].toString(),
-                                           (std::uint64_t) child[versions::renumberedFrom].toString().getLargeIntValue(),
-                                           (std::uint64_t) child[versions::renumberedTo].toString().getLargeIntValue() });
+            record.renumbered.push_back ({ child[versions::renumberedClip].text(),
+                                           (std::uint64_t) child[versions::renumberedFrom].text().getLargeIntValue(),
+                                           (std::uint64_t) child[versions::renumberedTo].text().getLargeIntValue() });
     }
 
     return record;
@@ -242,7 +269,7 @@ juce::File VersionStore::getLocalFolder() const
 juce::String VersionStore::writeVersion (VersionRecord record, const SongPieces& song, juce::String* problem)
 {
     record.song = song.song;
-    auto block = writeElement (toElement (record));
+    auto block = writeVersionRecord (record);
     auto id = getPieceName (block);
 
     auto all = song.pieces;
@@ -253,7 +280,7 @@ juce::String VersionStore::writeVersion (VersionRecord record, const SongPieces&
 std::optional<VersionRecord> VersionStore::readVersion (const juce::String& id) const
 {
     if (const auto block = pieces.read (id))
-        return toVersionRecord (readElement (*block), id);
+        return readVersionRecord (*block, id);
 
     return std::nullopt;
 }
@@ -296,14 +323,15 @@ juce::ValueTree VersionStore::readSong (const juce::String& songPiece, PluginPar
         idsGivenAnew, as);
 }
 
-std::optional<xml::Document> VersionStore::readSongDocument (const juce::String& songPiece, PluginParameterValues* parameters) const
+std::optional<xml::Document> VersionStore::readSongDocument (const juce::String& songPiece, PluginParameterValues* parameters,
+                                                             std::vector<MissingPiece>* missing) const
 {
     ++songsRead;
 
     if (juce::MessageManager::existsAndIsCurrentThread())
         ++songsReadOnMessageThread;
 
-    return joinSongDocument (songPiece, [this] (const juce::String& name) { return pieces.read (name); }, parameters);
+    return joinSongDocument (songPiece, [this] (const juce::String& name) { return pieces.read (name); }, parameters, missing);
 }
 
 //==============================================================================

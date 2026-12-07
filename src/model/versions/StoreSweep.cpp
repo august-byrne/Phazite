@@ -202,7 +202,7 @@ Named findNamedPieces (VersionStore& store, const juce::ValueTree& openMerging, 
 
         if (startsWith (*bytes, "<VERSION "))
         {
-            if (const auto record = toVersionRecord (readElement (*bytes), id))
+            if (const auto record = readVersionRecord (*bytes, id))
             {
                 name (record->song);
 
@@ -464,7 +464,7 @@ Adopted adoptVersions (VersionStore& store, Adoption& left, const std::function<
 
             if (startsWith (*bytes, "<VERSION "))
             {
-                if (const auto record = toVersionRecord (readElement (*bytes), name))
+                if (const auto record = readVersionRecord (*bytes, name))
                     stack.push_back ({ record->song, false });
             }
             else

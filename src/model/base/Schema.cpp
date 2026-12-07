@@ -706,17 +706,37 @@ namespace schema
 
     bool isPieceOfItsOwn (const juce::ValueTree& element)
     {
-        return isAmong (element.getType(), getPieceTypes());
+        return isPieceOfItsOwn (element.getType());
+    }
+
+    bool isPieceOfItsOwn (const juce::Identifier& type)
+    {
+        return isAmong (type, getPieceTypes());
     }
 
     bool goesInRuns (const juce::ValueTree& element)
     {
-        return isAmong (element.getType(), getRunTypes());
+        return goesInRuns (element.getType());
+    }
+
+    bool goesInRuns (const juce::Identifier& type)
+    {
+        return isAmong (type, getRunTypes());
     }
 
     bool isBytesProperty (const juce::ValueTree& element, const juce::Identifier& property)
     {
         return isAmong (property, getTables().on (element.getType()).bytes);
+    }
+
+    juce::StringArray getBytesProperties (const juce::Identifier& type)
+    {
+        juce::StringArray names;
+
+        for (const auto* property : getTables().on (type).bytes)
+            names.add (property->toString());
+
+        return names;
     }
 
     juce::var describeSongRules()

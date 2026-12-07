@@ -140,8 +140,10 @@ template <ElementSink Sink>
 void writeLanes (Sink&, const TrackView&);
 extern template void writeViewProperties (TextSink&, const TrackView&);
 extern template void writeViewProperties (TreeSink&, const TrackView&);
+extern template void writeViewProperties (VirtualSink&, const TrackView&);
 extern template void writeLanes (TextSink&, const TrackView&);
 extern template void writeLanes (TreeSink&, const TrackView&);
+extern template void writeLanes (VirtualSink&, const TrackView&);
 
 // The element's view made as writeViewInto() writes what readHeldViewOf() reads of it, in place: each view property it
 // holds set where it holds another text, each the writer leaves out taken away; each LANE of its LANES that reads as a lane

@@ -467,8 +467,10 @@ void writeStoreInto (juce::ValueTree& element, const DeviceStore& store, DeviceI
 
 template void writeStoreProperties (TextSink&, const DeviceStore&, DeviceID, bool);
 template void writeStoreProperties (TreeSink&, const DeviceStore&, DeviceID, bool);
+template void writeStoreProperties (VirtualSink&, const DeviceStore&, DeviceID, bool);
 template void writeStoreValues (TextSink&, const DeviceStore&, DeviceID);
 template void writeStoreValues (TreeSink&, const DeviceStore&, DeviceID);
+template void writeStoreValues (VirtualSink&, const DeviceStore&, DeviceID);
 
 template <ElementView View>
 std::optional<WindowPlace> readWindowPlaceOf (const View& device)
@@ -498,6 +500,7 @@ void writeWindowPlaceInto (juce::ValueTree& device, WindowPlace place)
 
 template void writeWindowPlace (TextSink&, WindowPlace);
 template void writeWindowPlace (TreeSink&, WindowPlace);
+template void writeWindowPlace (VirtualSink&, WindowPlace);
 
 namespace
 {

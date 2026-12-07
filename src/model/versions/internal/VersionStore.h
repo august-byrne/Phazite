@@ -155,9 +155,10 @@ public:
                               JoinedAs = JoinedAs::stored) const;
 
     // A song read whole as a Document (SongPieces.h: joinSongDocument()), for the loader to load once (VersionHistory.h:
-    // readCommitState()), with its plug-ins' parameters' values if asked; none if one of its pieces is missing or damaged.
-    // Counted as readSong() is.
-    std::optional<xml::Document> readSongDocument (const juce::String& songPiece, PluginParameterValues* parameters = nullptr) const;
+    // readCommitState()), with its plug-ins' parameters' values if asked; none if one of its pieces is missing or damaged, or,
+    // given somewhere to list what is missing, as much as can be read (SongPieces.h: joinSongDocument()). Counted as readSong() is.
+    std::optional<xml::Document> readSongDocument (const juce::String& songPiece, PluginParameterValues* parameters = nullptr,
+                                                   std::vector<MissingPiece>* missing = nullptr) const;
 
     // How many songs every store read since the program started, and how many of them on the message thread: what the
     // performance tests count (tests/PerformanceGateTests.cpp), as a song read whole is the costly part of a store.
@@ -275,9 +276,12 @@ private:
     JUCE_DECLARE_NON_COPYABLE (VersionStore)
 };
 
-// A version's record as its piece holds it (Schema.h: VERSION), and back: nothing for what isn't one.
-juce::ValueTree toElement (const VersionRecord&);
-std::optional<VersionRecord> toVersionRecord (const juce::ValueTree&, const juce::String& id);
+// A version's record as its piece holds it (Schema.h: VERSION), written from its values as a piece writes a plain element
+// (SongPieces.h: writeElement(): its properties in the order of their names, then its FILEs by their paths and its RENUMBEREDs
+// by their clips and the IDs they had), and read back by Phazite's reader of XML (XmlReader.h), its id given: nothing for
+// what isn't one. No tree between.
+juce::MemoryBlock writeVersionRecord (const VersionRecord&);
+std::optional<VersionRecord> readVersionRecord (const juce::MemoryBlock&, const juce::String& id);
 
 // The paths of the audio files a song plays (its audio clips', and its devices' sound files: Schema.h, getPadSoundFile()
 // and getOscillatorWavetableFile()), each once, in order.

@@ -175,5 +175,6 @@ void writeMidiLinks (const MidiLinksValue& value, juce::ValueTree& midiLinks)
 
 template void writeMidiLinkEntries (TextSink&, const MidiLinksValue&);
 template void writeMidiLinkEntries (TreeSink&, const MidiLinksValue&);
+template void writeMidiLinkEntries (VirtualSink&, const MidiLinksValue&);
 template void writeMidiLinkEntries (ElementListSink&, const MidiLinksValue&);
 } // namespace phazite

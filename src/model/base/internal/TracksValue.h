@@ -240,6 +240,7 @@ template <ElementSink Sink>
 void writeTrackProperties (Sink&, const TrackValue&);
 extern template void writeTrackProperties (TextSink&, const TrackValue&);
 extern template void writeTrackProperties (TreeSink&, const TrackValue&);
+extern template void writeTrackProperties (VirtualSink&, const TrackValue&);
 extern template void writeTrackProperties (PropertySink&, const TrackValue&);
 
 // Every track of a song's tree (PHAZITE), read as readTrackValue() reads one: each TRACK in the track list and, in a folder,

@@ -145,6 +145,7 @@ template <ElementSink Sink>
 void writeSend (Sink&, const SendValue&);
 extern template void writeSend (TextSink&, const SendValue&);
 extern template void writeSend (TreeSink&, const SendValue&);
+extern template void writeSend (VirtualSink&, const SendValue&);
 extern template void writeSend (ElementListSink&, const SendValue&);
 
 // The one rule for a SEND as the song holds it, the loader's (model/project/internal/SongLoader.h: makeDocumentConsistent()) and the

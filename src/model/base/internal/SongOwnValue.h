@@ -178,9 +178,12 @@ template <ElementSink Sink>
 void writeSongOwnElement (Sink&, const juce::Identifier& type, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnProperties (TextSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnProperties (TreeSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
+extern template void writeSongOwnProperties (VirtualSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnProperties (PropertySink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnElement (TextSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 extern template void writeSongOwnElement (TreeSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
+extern template void writeSongOwnElement (VirtualSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&,
+                                          const SongOutside&);
 
 // A song's root as the song holds it, written as Phazite writes that, so that the root read as held and written back is
 // itself: the loader's rule (makeDocumentConsistent(), once each number is within its range, each word one of its words and each

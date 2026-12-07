@@ -211,6 +211,7 @@ juce::ValueTree writeSectionElement (const SectionValue& section)
 
 template void writeSectionEntries (TextSink&, const SectionsValue&);
 template void writeSectionEntries (TreeSink&, const SectionsValue&);
+template void writeSectionEntries (VirtualSink&, const SectionsValue&);
 template void writeSectionEntries (ElementListSink&, const SectionsValue&);
 
 void writeSections (const SectionsValue& value, juce::ValueTree& sectionsCopy)

@@ -116,6 +116,7 @@ template <ElementSink Sink>
 void writeTempoMapEntries (Sink&, const TempoMapValue&);
 extern template void writeTempoMapEntries (TextSink&, const TempoMapValue&);
 extern template void writeTempoMapEntries (TreeSink&, const TempoMapValue&);
+extern template void writeTempoMapEntries (VirtualSink&, const TempoMapValue&);
 extern template void writeTempoMapEntries (ElementListSink&, const TempoMapValue&);
 
 // A tempo map's value with a property of one of its entries given a value as the value would read it from an element that

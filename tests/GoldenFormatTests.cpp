@@ -23,6 +23,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
+#include "model/base/internal/WholeState.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Mixer.h"
@@ -310,7 +311,7 @@ TEST_SUITE ("golden")
             record.name = "Test vectors";
             record.saved = 1793800000000;
             record.phazite = "test";
-            REQUIRE (store.writeVersion (record, phazite::splitSong (phazite::test::copyWholeSong (*song))).isNotEmpty());
+            REQUIRE (store.writeVersion (record, phazite::splitSong (phazite::getSongState (*song))).isNotEmpty());
             checkGoldenText ("format/song.txt", listPieces (store.getPieces()), compareTexts);
         }
 

@@ -2603,7 +2603,7 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
         return VersionHistory::Taken::readAgain (
             [&context, import, fromVersion, nothing, taken = getSongState (*song), store = reading->getStore()]() -> VersionHistory::TakeIn
             {
-                const auto pieces = splitSong (writeSongTree (taken)); // its tree written here, on the history's thread
+                const auto pieces = splitSong (taken); // cut from its state, on the history's thread
                 const auto kept = store->writeSong (pieces);
                 store->getPieces().closeFiles();
 

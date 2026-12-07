@@ -17,6 +17,7 @@
 // number, which make it again.
 #include "ChangesAlike.h"
 #include "Fuzzer.h"
+#include "PiecesAlike.h"
 #include "PlanCheck.h"
 #include "RandomEdits.h"
 #include "SongCheck.h"
@@ -240,6 +241,10 @@ struct Run
         checkChangesAlike (stateBefore, stateAfter);
         checkChangesAlike (stateAfter, stateBefore);
 
+        // Its pieces as a version keeps them, cut from its state with what the split after the last operation kept, and cold:
+        // those a second writer cuts of its tree (PiecesAlike.h).
+        checkPiecesAlike (stateAfter, {}, &splitMemory);
+
         if ((number + 1) % operationsBetweenChecks == 0)
             checkAtInterval();
     }
@@ -285,6 +290,7 @@ struct Run
         // The changes since the last interval, each way, of states that share nothing, as values and as trees: the same.
         checkChangesAlike (phazite::readSongTree (earlier), state);
         checkChangesAlike (state, phazite::readSongTree (earlier));
+        checkPiecesAlike (state, phazite::test::makeParameterValues (state), nullptr, phazite::test::PiecesJoined::too);
 
         {
             const phazite::UndoStep step (now, "Apply Version");
@@ -333,8 +339,9 @@ struct Run
     std::unique_ptr<UndoCheck> undoCheck;
     std::unique_ptr<phazite::SongPlayer> player;
     std::map<phazite::ClipID, juce::String> notes;
-    std::string drawn;       // what the operation in progress was, for a failure to say
-    juce::ValueTree earlier; // the song whole as the last interval left it, which the next makes the song like
+    std::string drawn;                // what the operation in progress was, for a failure to say
+    juce::ValueTree earlier;          // the song whole as the last interval left it, which the next makes the song like
+    phazite::SplitMemory splitMemory; // what the split of the song after the operation before kept
     int segment = 0;
 };
 

@@ -293,5 +293,6 @@ void writeCurves (const SongCurves& curves, juce::ValueTree& automation)
 
 template void writeCurveEntries (TextSink&, const SongCurves&);
 template void writeCurveEntries (TreeSink&, const SongCurves&);
+template void writeCurveEntries (VirtualSink&, const SongCurves&);
 template void writeCurveEntries (ElementListSink&, const SongCurves&);
 } // namespace phazite

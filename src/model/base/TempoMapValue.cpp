@@ -293,6 +293,7 @@ void writeTempoMap (const TempoMapValue& value, juce::ValueTree& tempoMap)
 
 template void writeTempoMapEntries (TextSink&, const TempoMapValue&);
 template void writeTempoMapEntries (TreeSink&, const TempoMapValue&);
+template void writeTempoMapEntries (VirtualSink&, const TempoMapValue&);
 template void writeTempoMapEntries (ElementListSink&, const TempoMapValue&);
 
 bool setTempoMapProperty (TempoMapValue& value, const juce::String& step, const juce::Identifier& property, const juce::var& given)

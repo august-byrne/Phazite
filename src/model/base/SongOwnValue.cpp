@@ -512,9 +512,11 @@ void writeSongOwnElement (Sink& out, const juce::Identifier& type, const SongOwn
 
 template void writeSongOwnProperties (TextSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 template void writeSongOwnProperties (TreeSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
+template void writeSongOwnProperties (VirtualSink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 template void writeSongOwnProperties (PropertySink&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 template void writeSongOwnElement (TextSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 template void writeSongOwnElement (TreeSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
+template void writeSongOwnElement (VirtualSink&, const juce::Identifier&, const SongOwnValue&, const SongStanding&, const SongOutside&);
 
 void writeSongOwnInto (juce::ValueTree& phazite, const SongOwnValue& own, const SongStanding& standing, const SongOutside& outside)
 {

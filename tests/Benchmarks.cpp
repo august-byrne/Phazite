@@ -1519,6 +1519,66 @@ TEST_CASE ("Benchmark: the versions' changes on a song of 100 tracks, the messag
     MESSAGE (report);
 }
 
+TEST_CASE ("Benchmark: a version of a song of 100 tracks saved, and saved again after one small edit" * doctest::test_suite ("benchmark")
+           * doctest::skip())
+{
+    // What a commit spends on the history's thread cutting the song into its pieces (model/versions/internal/SongPieces.h:
+    // splitSong()), cold and after one note added (the split before it kept), and a whole Save Version after one note added,
+    // to its end (its pieces written, its record, the branch's). The median of 5.
+    phazite::test::TestSong s;
+    const auto built = phazite::test::buildBenchmarkSong (s, 100, 64.0);
+    auto& song = *phazite::findSong (s.context);
+    REQUIRE (phazite::test::waitForVersionHistory (s.context));
+
+    const auto commit = [&]
+    {
+        std::optional<juce::Result> result;
+        REQUIRE (phazite::saveVersion (s.context, [&result] (juce::Result r) { result = r; }));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&result] { return result.has_value(); }, phazite::test::versionHistoryTimeout));
+        REQUIRE (result->wasOk());
+        REQUIRE (phazite::test::waitForVersionHistory (s.context));
+    };
+
+    const auto addOneNote = [&] (int i)
+    {
+        phazite::addNote (s.context, built.clips[(size_t) i], 72 + i % 12, phazite::BeatPosition::fromBeats (2.5 + i),
+                          phazite::BeatDuration::fromBeats (0.25), 100);
+        phazite::test::dispatchPendingMessages();
+    };
+
+    std::vector<double> cold, afterEdit, saved;
+    const auto first = phazite::getSongState (song);
+
+    for (int i = 0; i < 5; ++i)
+        cold.push_back (millisecondsOf ([&] { juce::ignoreUnused (phazite::splitSong (first)); }));
+
+    for (int i = 0; i < 5; ++i)
+    {
+        phazite::SplitMemory memory;
+        juce::ignoreUnused (phazite::splitSong (phazite::getSongState (song), {}, &memory));
+        addOneNote (i);
+        const auto edited = phazite::getSongState (song);
+        afterEdit.push_back (millisecondsOf ([&] { juce::ignoreUnused (phazite::splitSong (edited, {}, &memory)); }));
+    }
+
+    commit();
+
+    for (int i = 0; i < 5; ++i)
+    {
+        addOneNote (10 + i);
+        saved.push_back (millisecondsOf (commit));
+    }
+
+    const auto row = [] (const std::vector<double>& times) -> juce::String
+    { return milliseconds (phazite::test::percentileOf (times, 0.5)) + " | " + milliseconds (phazite::test::percentileOf (times, 1.0)); };
+
+    juce::String report ("\n| 100 tracks, a version saved | Median | Most |\n|---|---|---|\n");
+    report << "| The song cut into its pieces, cold | " << row (cold) << " |\n";
+    report << "| ... after one note added, the split before it kept | " << row (afterEdit) << " |\n";
+    report << "| Save Version after one note added, to its end | " << row (saved) << " |\n";
+    MESSAGE (report);
+}
+
 TEST_CASE ("Benchmark: a song of 500 audio clips, its plan and an edit" * doctest::test_suite ("benchmark") * doctest::skip())
 {
     // Known bug 124: 50 tracks of ten audio clips, each clip a file of its own (a song of recordings), half a second long, in
@@ -3486,7 +3546,7 @@ TEST_CASE ("Benchmark: what a branch switch and a merge spend on the message thr
         return juce::Time::getMillisecondCounterHiRes() - start;
     };
 
-    const auto split = time ([&] { juce::ignoreUnused (phazite::splitSong (phazite::test::copyWholeSong (song))); });
+    const auto split = time ([&] { juce::ignoreUnused (phazite::splitSong (phazite::getSongState (song))); }); // as a commit cuts it
     const auto read = time ([&] { juce::ignoreUnused (history->readSong (theirs)); });
     const auto made = time ([&] { juce::ignoreUnused (phazite::makeSong (phazite::test::copyWholeSong (song))); });
 

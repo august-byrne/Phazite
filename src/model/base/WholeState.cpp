@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <type_traits>
 #include <vector>
 
 namespace phazite
@@ -158,7 +159,16 @@ namespace
         if (const auto* clips = state.clips.tracks.find (id))
             for (const auto clip : *clips)
                 if (const auto* value = state.clips.find (clip))
-                    writeClip (out, *value, state.notes.find (clip));
+                {
+                    const auto* notes = state.notes.find (clip);
+
+                    // A clip a cutter kept from the split before (SongPieces.h: SplitMemory) is given whole, unwritten.
+                    if constexpr (std::is_same_v<Sink, VirtualSink>)
+                        if (out.writeKeptClip (*value, notes))
+                            continue;
+
+                    writeClip (out, *value, notes);
+                }
 
         writeDeviceList (out, state, state.devices.findList (makeChannelPlace (track.id, false)));
 
@@ -315,6 +325,11 @@ juce::ValueTree writeSongTree (const SongState& state)
     TreeSink tree;
     writeSong (tree, state);
     return tree.take();
+}
+
+void writeSongInto (VirtualSink& sink, const SongState& state)
+{
+    writeSong (sink, state);
 }
 
 void writeProjectText (juce::OutputStream& out, const SongState& state)

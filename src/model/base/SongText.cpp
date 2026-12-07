@@ -329,6 +329,29 @@ void writeEscaped (juce::OutputStream& out, const juce::String& text)
     }
 }
 
+void appendEscaped (std::string& into, const juce::String& text)
+{
+    // The same characters as writeEscaped() writes, its UTF-8 bytes as they are where nothing is escaped or left out.
+    const auto* bytes = text.toRawUTF8();
+    const auto size = text.getNumBytesAsUTF8();
+    const auto plain = std::all_of (bytes, bytes + size,
+                                    [] (char c)
+                                    {
+                                        const auto byte = (unsigned char) c;
+                                        return byte >= 0x20 && byte < 0x80 && c != '&' && c != '<' && c != '>' && c != '"';
+                                    });
+
+    if (plain)
+    {
+        into.append (bytes, size);
+        return;
+    }
+
+    juce::MemoryOutputStream out;
+    writeEscaped (out, text);
+    into.append (static_cast<const char*> (out.getData()), out.getDataSize());
+}
+
 PropertyTexts getPropertyTexts (const juce::ValueTree& element)
 {
     PropertyTexts properties;
