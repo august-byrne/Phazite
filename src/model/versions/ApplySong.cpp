@@ -3212,8 +3212,8 @@ int removeBrokenReferences (Song& song)
     // and one that two lines' changes make into a loop of sound (Sidechain.h: forgetOutputLoops(), the sidechains' after).
     const auto countOutputs = [&song]
     {
-        const auto& tracks = getTracksValue (song).tracks;
-        return (int) std::count_if (tracks.begin(), tracks.end(), [] (const auto& each) { return each.second.output.isValid(); });
+        const auto& all = getTracksValue (song).tracks;
+        return (int) std::count_if (all.begin(), all.end(), [] (const auto& each) { return each.second.output.isValid(); });
     };
 
     // And returns sending to each other round a loop, which two lines' sends make together too (Sidechain.h: forgetSendLoops(),
