@@ -4,14 +4,23 @@
 // the plug-in picker, Detach, New, Open or Save As): Linux CI has no display.
 #include "AppScreen.h"
 #include "GoldenFiles.h"
+#include "InstrumentFiles.h"
 #include "PaintCheck.h"
 #include "RepresentativeSong.h"
 #include "SandboxedPlugins.h"
 #include "TestClips.h"
 #include "TestPlugin.h"
+#include "UndoCheck.h"
+#include "devices/sampler/Sampler.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/internal/Tracks.h"
 #include "model/commands/CommandRegistry.h"
+#include "model/commands/internal/Undo.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/internal/DeviceHandle.h"
 #include "model/mixer/internal/Freeze.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/project/internal/ProjectContext.h"
 #include "services/Library.h"
 #include "ui/audioclip/AudioClipEditor.h"
@@ -23,6 +32,7 @@
 #include "ui/input/KeyDispatcher.h"
 #include "ui/input/KeyboardLayout.h"
 #include "ui/input/Keymap.h"
+#include "ui/input/LibraryDrag.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/Inspector.h"
@@ -750,6 +760,102 @@ TEST_CASE ("The hint bar shows the guide's next step, which a note on the comput
     CHECK (phazite::test::dispatchMessagesUntil ([&hints] { return hints.getHint().startsWith ("Try this: press Space to play"); }));
 }
 
+TEST_CASE ("While an item from the browser is held over a place that says what a drop does, the hint bar says it; after the drop or "
+           "Escape, nothing of it")
+{
+    Screen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& song = *phazite::findSong (context);
+    const auto typeOf = [&context] (const juce::String& id)
+    {
+        for (const auto& type : phazite::getDeviceTypes (context))
+            if (type.description.fileOrIdentifier == id)
+                return type;
+
+        FAIL ("no such device");
+        return phazite::DeviceType();
+    };
+
+    // A track with a Sampler and an EQ, in the Devices view, beside the browser.
+    const auto track = phazite::addTrackAtEnd (song, false, nullptr);
+    const auto sampler = phazite::addDeviceTo (song, track, typeOf (phazite::devices::Sampler::typeID), nullptr);
+    const auto eq = phazite::addDeviceTo (song, track, typeOf ("phaziteEq"), nullptr);
+    REQUIRE (sampler.isValid());
+    REQUIRE (eq.isValid());
+    auto& devices = screen.showInDevicesView (sampler);
+    auto& browser = screen.showView<phazite::ui::Browser> ("view.browser");
+    REQUIRE (devices.isShowing());
+
+    const auto lineOf = [&devices] (const juce::String& name) -> juce::Component*
+    {
+        for (auto* each : phazite::test::findAll<juce::Component> (devices))
+            if (each->isShowing() && each->getTitle() == name && dynamic_cast<phazite::ui::DropReadout*> (each) != nullptr)
+                return each;
+
+        return nullptr;
+    };
+
+    auto* samplerLine = lineOf ("Sampler");
+    auto* eqLine = lineOf (phazite::getDeviceName (song, eq));
+    REQUIRE (samplerLine != nullptr);
+    REQUIRE (eqLine != nullptr);
+    const auto centreOf = [&screen] (juce::Component& c) { return screen.shell.getLocalPoint (&c, c.getLocalBounds().getCentre()); };
+
+    // The press in the browser (its search), as a row's drag begins, and the drag held from there as a row starts it, its
+    // image in the window under the pointer (a row's drag may leave the window: the same image, on the desktop).
+    auto* search = phazite::test::findAll<juce::TextEditor> (browser).getFirst();
+    REQUIRE (search != nullptr);
+    phazite::LibraryItem item { .kind = phazite::LibraryItem::Kind::instrumentFile,
+                                .name = "Grand",
+                                .file = phazite::test::writeGrand (screen.temp.folder) };
+    phazite::test::Mouse mouse (screen.shell);
+    auto& hints = screen.shell.getHintBar();
+    const auto tick = [] { juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); };
+    const juce::String onlyOnASampler ("An SFZ instrument goes on a Sampler: drop it on a Sampler's line");
+
+    const auto startDrag = [&]
+    {
+        mouse.press (centreOf (*search));
+        mouse.dragTo (centreOf (*search) + juce::Point<int> (8, 0));
+        screen.shell.startDragging (phazite::ui::toDragDescription (item), &browser, juce::ScaledImage(), false); // the button held
+        REQUIRE (screen.shell.isDragAndDropActive());
+    };
+
+    // Over the EQ's line: it goes on a Sampler alone. Over the Sampler's: nothing to say, it takes it.
+    startDrag();
+    mouse.dragTo (centreOf (*eqLine));
+    tick();
+    CHECK (hints.getHint() == onlyOnASampler);
+
+    mouse.dragTo (centreOf (*samplerLine));
+    tick();
+    CHECK (dynamic_cast<phazite::ui::DropReadout*> (samplerLine)->getDropReadout().isEmpty());
+    CHECK (hints.getHint() != onlyOnASampler);
+
+    // Dropped on the EQ's line, which takes nothing: nothing of it said after.
+    mouse.dragTo (centreOf (*eqLine));
+    tick();
+    CHECK (hints.getHint() == onlyOnASampler);
+    mouse.release();
+    tick();
+    CHECK (hints.getHint() != onlyOnASampler);
+    REQUIRE (phazite::test::runTimersUntil ([&screen] { return ! screen.shell.isDragAndDropActive(); })); // its image gone, faded
+
+    // Escape while it is held over the EQ's line: nothing of it, though the button is still down.
+    mouse.pause();
+    startDrag();
+    mouse.dragTo (centreOf (*eqLine));
+    tick();
+    CHECK (hints.getHint() == onlyOnASampler);
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+    CHECK_FALSE (screen.shell.isDragAndDropActive());
+    tick();
+    CHECK (hints.getHint() != onlyOnASampler);
+    mouse.release();
+}
+
 TEST_SUITE ("golden")
 {
     TEST_CASE ("Golden commands: the app registers its commands in the same order, with the same keys")
@@ -955,7 +1061,19 @@ TEST_CASE ("Every control in the window has a name and a role for screen readers
     phazite::test::dispatchPendingMessages();
     auto& context = screen.session.getContext();
     phazite::test::addRepresentativeSong (*screen.session.getProject(), context, screen.temp.folder.getChildFile ("Sounds"));
-    const auto devices = screen.addEveryOwnDevice();
+    auto devices = screen.addEveryOwnDevice();
+
+    // And a sampler playing an SFZ instrument, loaded: its editor's Instrument mode, its map and its lines.
+    const auto grand = phazite::test::writeGrand (screen.temp.folder.getChildFile ("Instruments"));
+    const auto instrumentSampler = phazite::addInstrumentTrack (context, grand, {});
+    REQUIRE (instrumentSampler.isValid());
+    REQUIRE (phazite::test::runTimersUntil (
+        [&]
+        {
+            return phazite::makeDeviceHandle (*phazite::findSong (context), instrumentSampler).getInstrumentInfo().state
+                   == phazite::InstrumentInfo::State::loaded;
+        }));
+    devices.push_back (instrumentSampler);
     phazite::test::dispatchPendingMessages();
 
     // A MIDI clip and an audio clip, for the piano roll and the audio clip editor.
@@ -1011,6 +1129,37 @@ TEST_CASE ("Every control in the window has a name and a role for screen readers
     }
 
     screen.window.setSize (1280, 800);
+}
+
+TEST_CASE ("An SFZ instrument the browser puts into the song, at Enter or a double-click, gets a track of its own named after it, "
+           "its sampler playing it, as one undo step")
+{
+    Screen screen;
+    screen.session.openAtStartup();
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& song = *phazite::findSong (context);
+    const auto grand = phazite::test::writeGrand (screen.temp.folder.getChildFile ("Instruments"));
+    const auto browsers = phazite::test::findAll<phazite::ui::Browser> (screen.shell);
+    REQUIRE (browsers.size() == 1);
+    REQUIRE (browsers[0]->onPlace != nullptr); // what Enter and a double-click on a row call
+
+    phazite::LibraryItem item;
+    item.kind = phazite::LibraryItem::Kind::instrumentFile;
+    item.name = "Grand";
+    item.file = grand;
+    const auto tracksBefore = phazite::getTrackIDs (song).size();
+    phazite::test::UndoCheck (context).check ("an SFZ instrument placed from the browser", [&] { CHECK (browsers[0]->onPlace (item)); });
+    CHECK (phazite::describeUndo (&song) == juce::String ("Undo Add Grand"));
+
+    const auto tracks = phazite::getTrackIDs (song);
+    REQUIRE (tracks.size() == tracksBefore + 1);
+    CHECK (phazite::getTrackName (song, tracks.back()) == juce::String ("Grand"));
+    const auto sampler = phazite::getInstrument (song, tracks.back());
+    REQUIRE (sampler.isValid());
+    CHECK (phazite::makeDeviceHandle (song, sampler).getInstrumentFile() == grand);
+    CHECK (phazite::makeDeviceHandle (song, sampler).getParameter ("mode").getValue()
+           == (float) phazite::devices::Sampler::Mode::instrument);
 }
 
 TEST_CASE ("Switching the theme puts what the window shows already in the new theme's colours")

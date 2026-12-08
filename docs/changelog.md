@@ -86,6 +86,14 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   and begins when they are in; a render says which instrument failed and why instead of playing it silent. Save As
   names an instrument outside the copied folders whole, and Clean Up never offers the recordings an instrument
   names. The model's functions are there; the window's side comes next.
+- **4.10 (part): an SFZ instrument in the window** (2026-12-08): the browser lists `.sfz` files as instruments, under
+  the Instruments filter too (Enter, a double-click or a drag puts one on a new track, on a track that can hold it or
+  on a Sampler; a folder, a return and a track of audio get a new track beside them, and the hint bar says why while
+  it is dragged). The Sampler's editor in Instrument mode has the instrument's menu (Choose an SFZ File, Reload, Show
+  in Explorer, Remove), the load's progress, a map of its regions by key and velocity, what Phazite left out of it
+  and why a load failed; a sound dropped there goes back to the mode before. The Project view lists the instruments
+  the song plays, with Locate for a missing one. A drop's readout now reaches the hint bar during any drag from the
+  browser, which it never did.
 - **A4, the rest: the design tokens in files a designer edits, a gallery and a guide** (2026-12-07): every colour, size,
   spacing, corner, text size, line weight and time of the window is in `resources/design/*.tokens.json` (the Design
   Tokens Community Group's format, 2025.10), which the build makes into C++ and refuses with the file, the token and the

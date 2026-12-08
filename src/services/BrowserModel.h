@@ -129,7 +129,8 @@ public:
     BrowserModel (const Library&, const SoundPack&);
 
     // At the top of the tree: Favorites, Recent, Collections, Sounds (Phazite Sounds, or the row that downloads them),
-    // Instruments, Effects, Track Presets, Other Presets (while it holds any), each of the user's folders, and Add Folder.
+    // Instruments (the devices, then the SFZ instruments of the library's folders), Effects, Track Presets, Other Presets
+    // (while it holds any), each of the user's folders, and Add Folder.
     // With filters set, those that hold sounds with their values, each with how many it holds (the Type filter lists a
     // type's sounds from every library, as Ableton Live's labels and Bitwig's "Drum Hits" do). The presets that come with
     // Phazite and the user's show where they belong (PresetShelf): a device's under the device's row, which opens to them, a
@@ -297,8 +298,10 @@ private:
     std::unique_ptr<Library::FolderListing> listShelf (const PresetShelf&, std::function<void (BrowserContents)> opened, bool check) const;
 
     // Instruments' or Effects' rows: the devices, each with how many presets its row holds, and the containers' row while it
-    // holds some.
+    // holds some. And after Instruments' devices, the SFZ instruments of the library's folders (Phazite Sounds and the user's),
+    // by name, as many as maxListed (and a line saying how many more), from the index; never under Effects.
     void describeDevices (BrowserContents&, bool instruments) const;
+    void addInstrumentFiles (BrowserContents&) const;
     int countForRow (const PresetShelf&) const;             // countPresets(), or while the index doesn't know, -1 (none while it is made)
     bool isIndexFirstMade() const;                          // the index not made yet: none of its roots walked, its walk under way
     bool hasOtherPresets() const;                           // Other Presets' row: what it holds, from the index; or, unknown, shown

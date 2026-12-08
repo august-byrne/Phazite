@@ -323,6 +323,13 @@ DeviceID addDeviceTo (Song&, TrackID, const DeviceType&, Selection*);
 // The same for a device made already (from a preset), joining the caller's step.
 DeviceID placeDevice (Song&, TrackID, MadeDevices device, Selection*);
 
+// Whether an instrument put on a track goes on it, in place of the one it has (placeDevice(), and so an SFZ instrument's
+// addInstrumentTrack()): a track of the playlist's, not a folder, a return or the master, that holds no audio clips, which
+// an instrument would silence. Otherwise it goes on a new track after it. A frozen track takes it and plays live again: the
+// freeze keeper unfreezes it at the next turn of the message loop, as it does after any change to what it froze (Freeze.h).
+// False for a track the song hasn't.
+bool takesInstrument (const Song&, TrackID);
+
 // The device menus' choices (ui/devices/DeviceMenus.h), each one undo step named after the device: an instrument for a
 // track, in place of the one it had ("Add Synth", or "Replace Instrument with Synth"); an effect after a track's
 // effects, or with no track on the master ("Add Reverb"); and a return track holding an effect, with a send to it from

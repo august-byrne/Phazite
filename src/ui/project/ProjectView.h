@@ -2,9 +2,10 @@
 // What the project holds, in the left panel (docs/design.md, section 4: the Project view), laid out as VS Code's side bar lays
 // out a view of several panes (SideBar), each folding under its header:
 // - Notes: the song's notes, typed in place, each burst of typing one undo step, "Change Notes";
-// - Audio Files: each audio file the song plays, with the tracks that play it; a missing one marked so, with its Locate...
-//   under the pointer, which takes a file in its place ("Locate Audio File"); and, while the project's folder has audio files
-//   that nothing plays, how many, with Clean Up..., which runs Clean Up Unused Audio;
+// - Audio Files: each audio file the song plays, then each SFZ instrument its samplers play, with the tracks that play it; a
+//   missing one marked so (and counted in the header's "N missing"), with its Locate... under the pointer, which takes a file
+//   in its place ("Locate Audio File"; another SFZ file for an instrument, "Locate Instrument"); and, while the project's
+//   folder has audio files that nothing plays, how many, with Clean Up..., which runs Clean Up Unused Audio;
 // - Plug-ins: each plug-in the song holds, on its track (or the master), and what is wrong with it, if anything: crashed
 //   (with its Reload under the pointer), not installed here, or off; a click selects it and shows it in the Devices view.
 // - MIDI Links: each MIDI controller linked to a parameter (MIDI learn), "CC 21, Channel 1", and what it turns; a click selects

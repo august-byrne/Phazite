@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "BrowserModel.h"
+#include "model/base/Numbers.h"
 #include "model/presets/PresetModel.h"
 
 #include <algorithm>
@@ -41,17 +42,6 @@ namespace
     }
 
     const auto byName = isListedBefore; // by name, then by path: ties always in the same order
-
-    // A count as the browser writes it: "3,412".
-    juce::String withThousands (int number)
-    {
-        auto text = juce::String (std::abs (number));
-
-        for (auto at = text.length() - 3; at > 0; at -= 3)
-            text = text.substring (0, at) + "," + text.substring (at);
-
-        return number < 0 ? "-" + text : text;
-    }
 
     // Whether a file is within a folder, by their paths: the index's files are found from the folders the places name, so
     // that their paths start with the folders' as written.
@@ -637,6 +627,35 @@ void BrowserModel::describeDevices (BrowserContents& contents, bool instruments)
         contents.places.push_back (containers);
 }
 
+void BrowserModel::addInstrumentFiles (BrowserContents& contents) const
+{
+    // From the index as it is now, on the message thread (one pass over its files, comparing a kind): the browser lists the
+    // place again as the index changes (Library::onIndexChanged), so one found later shows then.
+    const auto index = library.getWholeIndex();
+
+    if (index == nullptr)
+        return;
+
+    std::vector<LibraryItem> instruments;
+
+    for (const auto& file : index->files)
+        if (file.kind == LibraryItem::Kind::instrumentFile)
+            instruments.push_back (file);
+
+    std::sort (instruments.begin(), instruments.end(), byName);
+
+    // Where the list is cut, how many more there are, as a search's list says it (describeSearch()).
+    if (const auto total = instruments.size(); total > (size_t) maxListed)
+    {
+        instruments.resize ((size_t) maxListed);
+        contents.messages.add ("The first " + withThousands (maxListed) + " of " + withThousands ((juce::int64) total)
+                               + ": type more to find fewer");
+    }
+
+    contents.items.insert (contents.items.end(), std::make_move_iterator (instruments.begin()),
+                           std::make_move_iterator (instruments.end()));
+}
+
 BrowserContents BrowserModel::describeShelf (const PresetShelf& shelf, std::optional<std::vector<LibraryItem>> listed)
 {
     BrowserContents contents;
@@ -810,6 +829,10 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
         case Kind::effects:
             describeDevices (contents, place.kind == Kind::instruments);
             contents.offersPlugins = true;
+
+            if (place.kind == Kind::instruments)
+                addInstrumentFiles (contents);
+
             hint = "Your plug-ins show here once Scan for Plug-ins, in the gear's menu at the bottom left, has found them";
             break;
         case Kind::trackPresets: // lists of presets: describeShelf()
@@ -820,12 +843,13 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
             break;
     }
 
-    // Instruments and effects always have the built-in ones; the hint says where the plug-ins are until there are some.
+    // Instruments and effects always have the built-in ones; the hint says where the plug-ins are until there are some (an
+    // SFZ instrument's row isn't one).
     const auto& items = contents.items;
-    const auto showHint =
-        items.empty()
-        || ((place.kind == Kind::instruments || place.kind == Kind::effects)
-            && std::all_of (items.begin(), items.end(), [] (const LibraryItem& i) { return i.device.has_value() && i.device->isBuiltIn; }));
+    const auto showHint = items.empty()
+                          || ((place.kind == Kind::instruments || place.kind == Kind::effects)
+                              && std::none_of (items.begin(), items.end(),
+                                               [] (const LibraryItem& i) { return i.device.has_value() && ! i.device->isBuiltIn; }));
 
     if (showHint && hint.isNotEmpty())
         contents.messages.add (hint);
@@ -960,7 +984,7 @@ BrowserContents BrowserModel::describeSearch (const juce::String& query, const B
 
     // Where the list is cut, how many more there are (known bug 128).
     if (results.total > (int) contents.items.size())
-        contents.messages.add ("The first " + withThousands ((int) contents.items.size()) + " of " + withThousands (results.total)
+        contents.messages.add ("The first " + withThousands ((juce::int64) contents.items.size()) + " of " + withThousands (results.total)
                                + ": type more to find fewer");
 
     if (library.isIndexFull())
@@ -1131,6 +1155,9 @@ juce::String BrowserModel::getDetail (const LibraryItem& item)
         return item.preset->device;
     }
 
+    if (item.kind == LibraryItem::Kind::instrumentFile)
+        return "SFZ";
+
     // A sound's key and tempo: "Am · 120 BPM".
     juce::StringArray detail;
 
@@ -1161,6 +1188,9 @@ juce::String BrowserModel::getTooltip (const LibraryItem& item)
                 return "A track's devices and mix: drag it into the playlist, or press Enter, for a new track with them";
 
             return "A preset: drag it onto a track or a mixer channel, or press Enter to add it to the selected track";
+        case LibraryItem::Kind::instrumentFile:
+            return "An instrument of many recordings: double-click it or press Enter for a new track that plays it, or drag it "
+                   "onto a track or a sampler. It isn't previewed";
         case LibraryItem::Kind::folder:
             break;
     }

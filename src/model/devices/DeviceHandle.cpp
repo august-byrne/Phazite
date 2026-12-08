@@ -243,7 +243,7 @@ int DeviceHandle::getFactorySample() const
     return song != nullptr ? getFactorySampleIndex (*song, impl->id) : -1;
 }
 
-bool DeviceHandle::setSampleFile (const juce::File& file) const
+bool DeviceHandle::setSampleFile (const juce::File& file, std::optional<devices::Sampler::Mode> leaveInstrumentFor) const
 {
     auto* song = songOf (impl);
 
@@ -259,11 +259,11 @@ bool DeviceHandle::setSampleFile (const juce::File& file) const
                                                         "the project, or the sound can't be read.",
                                            .prepare = [file, settings] { *settings = readSampleSettings (file); },
                                            .apply =
-                                               [weak = impl->song, id = impl->id, file, settings]
+                                               [weak = impl->song, id = impl->id, file, settings, leaveInstrumentFor]
                                            {
                                                auto* s = weak.get();
                                                return s != nullptr && settings->has_value()
-                                                      && phazite::setSampleFile (*s, id, file, **settings);
+                                                      && phazite::setSampleFile (*s, id, file, **settings, leaveInstrumentFor);
                                            } });
 }
 
@@ -369,10 +369,31 @@ InstrumentInfo DeviceHandle::getInstrumentInfo() const
     return song != nullptr ? phazite::getInstrumentInfo (*song, impl->id) : InstrumentInfo();
 }
 
+juce::File DeviceHandle::getInstrumentFile() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? findSamplerInstrument (*song, impl->id) : juce::File();
+}
+
+juce::String DeviceHandle::getInstrumentPath() const
+{
+    // The song's own text, shared (a juce::String's copy allocates nothing).
+    auto* song = songOf (impl);
+    const auto* device = song != nullptr ? findDevice (*song, impl->id) : nullptr;
+    return device != nullptr && isSampler (*device) ? getDeviceSound (*device, schema::samplerInstrument) : juce::String();
+}
+
 bool DeviceHandle::setInstrument (const juce::File& file) const
 {
     auto* song = songOf (impl);
     return song != nullptr && setSamplerInstrument (*song, impl->id, file);
+}
+
+bool DeviceHandle::canTakeDroppedFile (const juce::File& file) const
+{
+    auto* song = songOf (impl);
+    const auto kind = getFileKind (file);
+    return song != nullptr && isSampler (*song, impl->id) && (kind == FileKind::instrument || kind == FileKind::audio);
 }
 
 void DeviceHandle::clearInstrument() const

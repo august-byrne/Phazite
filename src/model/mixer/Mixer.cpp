@@ -1048,7 +1048,7 @@ DeviceID placeDevice (Song& song, TrackID track, MadeDevices device, Selection* 
     // folder, a return or none.
     auto target = track;
 
-    if (! canHoldInstrument (song, track) || holdsAudioClips (song, track))
+    if (! takesInstrument (song, track))
     {
         target = insertTrack (song, getTracksValue (song).tracks.find (track.getRaw()) != nullptr ? track : TrackID(), selection);
 
@@ -1063,6 +1063,11 @@ DeviceID placeDevice (Song& song, TrackID track, MadeDevices device, Selection* 
     }
 
     return setInstrument (song, target, std::move (device));
+}
+
+bool takesInstrument (const Song& song, TrackID track)
+{
+    return canHoldInstrument (song, track) && ! holdsAudioClips (song, track);
 }
 
 DeviceID chooseInstrument (Song& song, TrackID track, const DeviceType& type)

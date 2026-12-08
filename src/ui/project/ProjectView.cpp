@@ -2,12 +2,14 @@
 #include "ProjectView.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/SongSelection.h"
+#include "model/devices/Sfz.h"
 #include "model/project/UnusedAudio.h"
 #include "ui/input/CommandUI.h"
 #include "ui/mixer/DeviceSlots.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
+#include <string>
 #include <utility>
 
 namespace phazite::ui
@@ -19,6 +21,7 @@ namespace
     constexpr juce::uint32 typingPause = 1500;            // milliseconds without a key that end a burst of typing
     constexpr int fewestNoteLines = 3, mostNoteLines = 12;
     const juce::String audioFilePattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    const juce::String instrumentFilePattern ("*.sfz");
 
     // A row's parts in its list, which is as wide as the panel (SideBar): its icon where a first level's chevron is, its text
     // after it, and at its end, inside the row's inset, the column of its action, for a row that has one.
@@ -34,6 +37,17 @@ namespace
     {
         row.removeFromRight (Space::s);
         return row.removeFromRight (SideBar::rowActionWidth);
+    }
+
+    // A file's name, or its path, as a row shows it: an SFZ instrument's as everything of an instrument is shown, without
+    // controls, bidirectional or invisible characters, and not too long (sfz::makeShowable()); an audio file's as it is.
+    juce::String showable (const ProjectAudioFile& file, const juce::String& text)
+    {
+        if (! file.instrument)
+            return text;
+
+        const auto shown = sfz::makeShowable (text.toStdString());
+        return juce::String::fromUTF8 (shown.data(), (int) shown.size());
     }
 
     // A row's name and what it says of it, after it in the muted colour; and a word at its end (what is wrong), coloured.
@@ -132,8 +146,9 @@ private:
 };
 
 //==============================================================================
-// The audio files: each with its icon, its name and the tracks that play it; a missing one in the warning colour, so said
-// at its end, with its Locate... under the pointer or selected.
+// The audio files, then the SFZ instruments the samplers play: each with its icon (a sound's or an instrument's), its name
+// and the tracks that play it; a missing one in the warning colour, so said at its end, with its Locate... under the
+// pointer or selected.
 class ProjectView::AudioModel : public juce::ListBoxModel
 {
 public:
@@ -154,8 +169,9 @@ public:
         const auto textColour =
             drawListRow (g, view, juce::Rectangle<int> (width, height).toFloat(), selected, row == view.audioHover->row);
         auto area = juce::Rectangle<int> (width, height);
-        view.soundIcon.draw (g, takeIcon (area).toFloat().withSizeKeepingCentre (History::rowIconSize, History::rowIconSize),
-                             file.missing ? p.warning : p.textMuted);
+        auto& icon = file.instrument ? view.instrumentIcon : view.soundIcon;
+        icon.draw (g, takeIcon (area).toFloat().withSizeKeepingCentre (History::rowIconSize, History::rowIconSize),
+                   file.missing ? p.warning : p.textMuted);
 
         if (file.missing)
         {
@@ -171,7 +187,7 @@ public:
             area.removeFromRight (Space::s);
         }
 
-        drawText (g, area, file.missing ? p.warning : textColour, p.textMuted, file.file.getFileName(),
+        drawText (g, area, file.missing ? p.warning : textColour, p.textMuted, showable (file, file.file.getFileName()),
                   file.channels.joinIntoString (", "));
     }
 
@@ -193,12 +209,15 @@ public:
             return {};
 
         const auto& file = view.audioFiles[(size_t) row];
-        const auto where = file.file.getFullPathName().isNotEmpty() ? file.file.getFullPathName() : file.path;
+        const auto where = showable (file, file.file.getFullPathName().isNotEmpty() ? file.file.getFullPathName() : file.path);
+
+        if (file.missing && file.instrument)
+            return where + ": missing. Locate... (or a double-click) puts another SFZ file in its place, on every sampler that plays it";
 
         if (file.missing)
             return where + ": missing. Locate... (or a double-click) puts a file in its place, in every clip and sound that plays it";
 
-        return where + ": played by " + file.channels.joinIntoString (", ");
+        return where + (file.instrument ? ": an instrument played by " : ": played by ") + file.channels.joinIntoString (", ");
     }
 
 private:
@@ -474,7 +493,8 @@ void ProjectView::refreshTooltips()
     pluginSection.setTooltip ("Folds the song's plug-ins, or shows them again");
     linkSection.setTooltip ("Folds the song's MIDI links, or shows them again");
     notesField->setTooltip ("Notes about the song, kept in it: what it is, ideas, lyrics, what is left to do");
-    audioList.setTooltip ("The audio files the song plays, with the tracks that play them; a missing one says so");
+    audioList.setTooltip ("The audio files and the SFZ instruments the song plays, with the tracks that play them; a missing one "
+                          "says so");
     pluginList.setTooltip ("The plug-ins the song holds, on their tracks, and any that crashed, aren't installed or are off");
     linkList.setTooltip ("The knobs and faders of MIDI controllers linked to the song's parameters, and what each turns");
     cleanUpButton.setTooltip (withShortcut (commands,
@@ -497,7 +517,10 @@ void ProjectView::read (bool look)
 
     // What shows changes only when what the model holds did: at rest, nothing repaints. No disk: which files are missing is
     // what the last check found.
+    // The SFZ instruments the samplers play after the audio files, each found or missing alike.
     auto newFiles = getProjectAudioFiles (context, missingCheck.getMissing());
+    const auto instruments = getProjectInstruments (context, missingCheck.getMissing());
+    newFiles.insert (newFiles.end(), instruments.begin(), instruments.end());
     auto newPlugins = getProjectPlugins (context);
     auto newLinks = getMidiLinks (context);
     const auto changed = newFiles != audioFiles || newPlugins != plugins || newLinks != links;
@@ -621,11 +644,16 @@ void ProjectView::locate (int row)
         return;
 
     const auto& missing = audioFiles[(size_t) row];
-    const auto put = [safeThis = juce::Component::SafePointer<ProjectView> (this), path = missing.path] (const juce::File& found)
+    const auto put = [safeThis = juce::Component::SafePointer<ProjectView> (this), path = missing.path,
+                      instrument = missing.instrument] (const juce::File& found)
     {
         if (safeThis != nullptr && found.existsAsFile())
         {
-            locateAudioFile (safeThis->context, path, found);
+            if (instrument)
+                locateInstrument (safeThis->context, path, found);
+            else
+                locateAudioFile (safeThis->context, path, found);
+
             safeThis->read (true);
         }
     };
@@ -637,7 +665,8 @@ void ProjectView::locate (int row)
     }
 
     chooser =
-        std::make_unique<juce::FileChooser> ("Locate " + missing.file.getFileName(), missing.file.getParentDirectory(), audioFilePattern);
+        std::make_unique<juce::FileChooser> ("Locate " + showable (missing, missing.file.getFileName()), missing.file.getParentDirectory(),
+                                             missing.instrument ? instrumentFilePattern : audioFilePattern);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [put] (const juce::FileChooser& chosen)
                           {
@@ -698,7 +727,8 @@ juce::String ProjectView::describeAudioFile (int row) const
         return {};
 
     const auto& file = audioFiles[(size_t) row];
-    return file.file.getFileName() + (file.missing ? ", missing" : juce::String()) + ": " + file.channels.joinIntoString (", ");
+    return showable (file, file.file.getFileName()) + (file.instrument ? ", an instrument" : "") + (file.missing ? ", missing" : "") + ": "
+           + file.channels.joinIntoString (", ");
 }
 
 juce::String ProjectView::describePlugin (int row) const

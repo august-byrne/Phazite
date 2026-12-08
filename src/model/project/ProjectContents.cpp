@@ -6,9 +6,12 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/BackgroundJobs.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/DeviceFiles.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/plugins/internal/PluginInstances.h"
 
@@ -310,6 +313,92 @@ bool locateAudioFileNow (ProjectContext& context, const juce::String& path, cons
 
     for (const auto& sound : uses)
         setDeviceSound (*song, sound.device, sound.property, newPath);
+
+    return true;
+}
+
+//==============================================================================
+namespace
+{
+    // A sampler that names an instrument: its channel's name, the path the song keeps for it, and the file that names.
+    struct NamedInstrument
+    {
+        DeviceID device;
+        juce::String channel, path;
+        juce::File file;
+    };
+
+    // In the channels' order, top to bottom, each channel's samplers in its outline's order (its containers' chains' too).
+    std::vector<NamedInstrument> getNamedInstruments (const Song& song)
+    {
+        std::vector<NamedInstrument> named;
+
+        for (const auto& channel : getChannels (song))
+            for (const auto& outline : getDeviceOutline (song, channel.id))
+                if (const auto* device = findDevice (song, outline.id))
+                    if (auto path = getDeviceSound (*device, schema::samplerInstrument); path.isNotEmpty())
+                        named.push_back ({ outline.id, channel.name, std::move (path), findSamplerInstrument (song, *device) });
+
+        return named;
+    }
+} // namespace
+
+std::vector<ProjectAudioFile> getProjectInstruments (const ProjectContext& context, const std::set<juce::File>& missing)
+{
+    std::vector<ProjectAudioFile> instruments;
+    const auto* song = findSong (context);
+
+    if (song == nullptr)
+        return instruments;
+
+    std::map<juce::String, size_t> places; // each path's place among the instruments
+
+    for (const auto& named : getNamedInstruments (*song))
+    {
+        auto [place, isNew] = places.try_emplace (named.path, instruments.size());
+
+        if (isNew)
+            instruments.push_back (
+                { .path = named.path, .file = named.file, .missing = missing.count (named.file) > 0, .instrument = true });
+
+        auto& used = instruments[place->second];
+        used.channels.addIfNotAlreadyThere (named.channel);
+        ++used.uses;
+    }
+
+    return instruments;
+}
+
+bool locateInstrument (ProjectContext& context, const juce::String& path, const juce::File& found)
+{
+    auto* song = findSong (context);
+
+    noteProjectDiskQuery(); // the file found: one question, as the user chose it
+
+    if (song == nullptr || path.isEmpty() || ! isInstrumentFile (found) || ! found.existsAsFile())
+        return false;
+
+    // Named where it is, as every instrument is (never copied): by the path the song would keep for it.
+    const auto folder = song->getFile() != juce::File() ? song->getFile().getParentDirectory() : juce::File();
+    const auto newPath = writeInstrumentPath (found, folder);
+
+    if (newPath.isEmpty() || newPath == path || readInstrumentPath (newPath, folder) != found)
+        return false;
+
+    std::vector<DeviceID> samplers;
+
+    for (const auto& named : getNamedInstruments (*song))
+        if (named.path == path)
+            samplers.push_back (named.device);
+
+    if (samplers.empty())
+        return false;
+
+    // Each sampler keeps its mode: one that plays its sample now plays the instrument found once it is in Instrument mode.
+    const UndoStep step (*song, "Locate Instrument");
+
+    for (const auto id : samplers)
+        setDeviceSound (*song, id, schema::samplerInstrument, newPath);
 
     return true;
 }

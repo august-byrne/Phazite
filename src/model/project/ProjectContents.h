@@ -28,7 +28,8 @@ void setProjectNotes (ProjectContext&, const juce::String&);
 //==============================================================================
 // An audio file the song plays: the path the song keeps for it (within the project's folder, "Audio/Kick.wav", or a full
 // one), the file that names, whether it is missing, the channels that play it (their names, each once: a clip's track, or a
-// device's track or the master), and how many clips and devices' sounds play it.
+// device's track or the master), and how many clips and devices' sounds play it. Or an SFZ instrument its samplers name
+// (instrument), as getProjectInstruments() lists them.
 struct ProjectAudioFile
 {
     juce::String path {};
@@ -36,6 +37,7 @@ struct ProjectAudioFile
     bool missing = false;
     juce::StringArray channels {};
     int uses = 0;
+    bool instrument = false;
 
     bool operator== (const ProjectAudioFile&) const = default;
 };
@@ -98,6 +100,18 @@ private:
 // started. locateAudioFileNow(): the change itself, at once, for a file that is the project's own already.
 bool locateAudioFile (ProjectContext&, const juce::String& path, const juce::File& found);
 bool locateAudioFileNow (ProjectContext&, const juce::String& path, const juce::File& found);
+
+// The SFZ instruments the song's samplers name (model/devices/SamplerInstrumentModel.h), each once by the path the song keeps
+// for it (relative to the project's folder, "~/" and the rest, or a full one), in the order of the channels whose samplers
+// name it first, with how many samplers do; missing as the files given say, as for the audio files. Those of samplers in
+// another mode too: they still name it. Never copied, so none of them, nor its recordings, is among the audio files.
+std::vector<ProjectAudioFile> getProjectInstruments (const ProjectContext&, const std::set<juce::File>& missing = {});
+
+// A missing instrument found again, or another SFZ file put in its place: every sampler that names the path names the file
+// found instead, where it is (never copied), as one undo step, "Locate Instrument", each keeping its mode. Whether anything
+// changed: nothing for a path no sampler names, a file that isn't an SFZ file or isn't there, one the song names already, or
+// one it couldn't name (a network path).
+bool locateInstrument (ProjectContext&, const juce::String& path, const juce::File& found);
 
 //==============================================================================
 // How a plug-in plays now (model/plugins/internal/PluginInstances.h).

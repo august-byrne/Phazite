@@ -893,6 +893,49 @@ TEST_CASE ("Search gives what it finds alike in the same order from a kept index
     CHECK (getFoundPaths (library, "kick") == fromKept);
 }
 
+TEST_CASE ("An SFZ file is an instrument in the index, listed and searched alike from the walk, the disk and a kept index")
+{
+    TemporaryFolder temp;
+    const auto sounds = temp.folder.getChildFile ("Sounds"), facts = temp.folder.getChildFile ("Settings/Library facts.txt");
+    writeSound (sounds.getChildFile ("Upright/soft.wav"), 0.1);
+    REQUIRE (sounds.getChildFile ("Upright/Upright.sfz").replaceWithText ("<region> sample=soft.wav\n"));
+    REQUIRE (sounds.getChildFile ("Upright/Upright.txt").replaceWithText ("not an instrument"));
+    phazite::Settings settings;
+    settings.set (phazite::Settings::browserFolders, juce::StringArray { sounds.getFullPathName() });
+
+    const auto check = [&sounds] (const phazite::Library& library, const char* where)
+    {
+        CAPTURE (where);
+        const auto listed = library.listFolder (sounds.getChildFile ("Upright"));
+        REQUIRE (listed.size() == 2);
+        CHECK (listed[0].name == juce::String ("soft"));
+        CHECK (listed[0].kind == phazite::LibraryItem::Kind::sound);
+        CHECK (listed[1].name == juce::String ("Upright"));
+        CHECK (listed[1].kind == phazite::LibraryItem::Kind::instrumentFile);
+        CHECK (listed[1].tags == juce::StringArray { "Instrument" });
+
+        const auto found = library.search ("upright");
+        REQUIRE (found.size() == 3); // the instrument by its name, the sound by its folder's, then the folder
+        CHECK (found[0].kind == phazite::LibraryItem::Kind::instrumentFile);
+
+        // A sound's tags are counted for the filters; an instrument's aren't.
+        CHECK (library.getWholeIndex()->soundTags.count ("Instrument") == 0);
+    };
+
+    {
+        phazite::Library first (phazite::test::getEngineContext(), settings, {}, {}, {}, facts);
+        REQUIRE (phazite::test::runTimersUntil ([&first] { return ! first.isIndexing(); }));
+        check (first, "walked");
+    }
+
+    HeldWalks held (sounds);
+    phazite::Library library (phazite::test::getEngineContext(), settings, {}, {}, {}, facts, held.makeHook());
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return library.getIndex()->size() == 2; }));
+    check (library, "kept");
+    held.state->going = true;
+    REQUIRE (phazite::test::runTimersUntil ([&library] { return ! library.isIndexing(); }));
+}
+
 TEST_CASE ("A preset saved into a folder taken out of the browser since doesn't come back with the next walk")
 {
     TemporaryFolder temp;

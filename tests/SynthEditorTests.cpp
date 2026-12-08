@@ -19,6 +19,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/SynthEditor.h"
+#include "ui/input/LibraryDrag.h"
 
 #include <algorithm>
 #include <cmath>
@@ -760,4 +761,27 @@ TEST_CASE ("The synth's Phase says what its two ways do, before its choices")
     CHECK (phase->getTooltip()
            == "Phase: Reset starts every oscillator at the start of its wave at each note, so that a note sounds the same every "
               "time; Free lets the oscillators run on from where they were. Reset, Free, Reset at first");
+}
+
+TEST_CASE ("A wavetable oscillator's drawing refuses an SFZ instrument, from the browser or Explorer, and takes a sound")
+{
+    // An instrument is a Sampler's (SamplerInstrumentModel.h: isInstrumentFile()); here it would be read as no sound.
+    Screen screen;
+    auto& target = dynamic_cast<juce::DragAndDropTarget&> (screen.editor->getTableView (0));
+    auto& files = dynamic_cast<juce::FileDragAndDropTarget&> (screen.editor->getTableView (0));
+    const auto instrument = screen.temp.folder.getChildFile ("Grand/Grand.sfz");
+    const auto sound = screen.temp.folder.getChildFile ("Choir.wav");
+    const auto dragOf = [] (const juce::File& file, phazite::LibraryItem::Kind kind)
+    {
+        phazite::LibraryItem item;
+        item.kind = kind;
+        item.name = file.getFileNameWithoutExtension();
+        item.file = file;
+        return juce::DragAndDropTarget::SourceDetails { phazite::ui::toDragDescription (item), nullptr, {} };
+    };
+
+    CHECK_FALSE (target.isInterestedInDragSource (dragOf (instrument, phazite::LibraryItem::Kind::instrumentFile)));
+    CHECK_FALSE (files.isInterestedInFileDrag ({ instrument.getFullPathName() }));
+    CHECK (target.isInterestedInDragSource (dragOf (sound, phazite::LibraryItem::Kind::sound)));
+    CHECK (files.isInterestedInFileDrag ({ sound.getFullPathName() }));
 }

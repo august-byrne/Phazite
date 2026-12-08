@@ -3,6 +3,7 @@
 #include "devices/core/Clock.h"
 #include "model/base/Json.h"
 #include "model/base/WholeFile.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/AppInfo.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/EngineContext.h"
@@ -1278,7 +1279,7 @@ struct Library::Indexer
 
                 walk (file, root, inside, files);
             }
-            else if (isSoundFile (file) || isMidiFile (file) || isPresetFile (file)) // a preset's header read once all are listed
+            else if (isSoundFile (file) || isMidiFile (file) || isPresetFile (file) || isInstrumentFile (file)) // a preset's header later
                 files.push_back ({ file, root, entry.getFileSize(), entry.getModificationTime().toMilliseconds() });
         }
 
@@ -2139,6 +2140,15 @@ LibraryItem Library::makeItemOf (const juce::File& file, const juce::File& root,
         return item;
     }
 
+    // An SFZ instrument, which a Sampler plays: tagged as one, nothing read of it here.
+    if (isInstrumentFile (file))
+    {
+        item.kind = LibraryItem::Kind::instrumentFile;
+        item.name = file.getFileNameWithoutExtension();
+        item.tags.add ("Instrument");
+        return item;
+    }
+
     item.kind = file.hasFileExtension (".mid;.midi") ? LibraryItem::Kind::midi : LibraryItem::Kind::sound;
     item.name = file.getFileNameWithoutExtension();
     auto description = describeSound (file, root, known);
@@ -2334,7 +2344,10 @@ Library::KeptIndex Library::writeKeptIndex (const LibraryIndex& index)
         writeText (item.file.getFileName());
         out.writeInt64 (item.size);
         out.writeInt64 (item.modified);
-        out.writeByte ((char) (item.kind == LibraryItem::Kind::preset ? 2 : item.kind == LibraryItem::Kind::midi ? 1 : 0));
+        out.writeByte ((char) (item.kind == LibraryItem::Kind::instrumentFile ? 3
+                               : item.kind == LibraryItem::Kind::preset       ? 2
+                               : item.kind == LibraryItem::Kind::midi         ? 1
+                                                                              : 0));
 
         if (item.preset.has_value())
         {
@@ -2494,7 +2507,7 @@ std::shared_ptr<LibraryIndex> Library::readKeptIndex (const void* data, size_t n
         const auto name = in.readText();
         const auto size = in.readNumber64();
         const auto modified = in.readNumber64();
-        const auto kind = in.readByte (2);
+        const auto kind = in.readByte (3);
         std::optional<PresetInfo> preset;
 
         if (kind == 2)
@@ -2532,9 +2545,10 @@ std::shared_ptr<LibraryIndex> Library::readKeptIndex (const void* data, size_t n
         const auto extension = dot >= 0 ? name.substring (dot).toLowerCase() : juce::String();
         const auto isPreset = extension == presetExtension;
         const auto isMidi = extension == ".mid" || extension == ".midi";
-        const auto isSound = ! isPreset && ! isMidi && audioExtensions.contains (extension);
+        const auto isInstrument = extension == ".sfz";
+        const auto isSound = ! isPreset && ! isMidi && ! isInstrument && audioExtensions.contains (extension);
 
-        if (kind != (isPreset ? 2 : isMidi ? 1 : isSound ? 0 : -1))
+        if (kind != (isInstrument ? 3 : isPreset ? 2 : isMidi ? 1 : isSound ? 0 : -1))
             return nullptr;
 
         // The path made of parts already checked: a root's, folders' names and its own. Once only.
@@ -2544,7 +2558,10 @@ std::shared_ptr<LibraryIndex> Library::readKeptIndex (const void* data, size_t n
             continue;
 
         LibraryItem item;
-        item.kind = kind == 2 ? LibraryItem::Kind::preset : kind == 1 ? LibraryItem::Kind::midi : LibraryItem::Kind::sound;
+        item.kind = kind == 3   ? LibraryItem::Kind::instrumentFile
+                    : kind == 2 ? LibraryItem::Kind::preset
+                    : kind == 1 ? LibraryItem::Kind::midi
+                                : LibraryItem::Kind::sound;
         item.name = dot > 0 ? name.substring (0, dot) : name;
         item.file = juce::File::createFileWithoutCheckingPath (path);
         item.preset = std::move (preset);
@@ -2567,7 +2584,7 @@ std::shared_ptr<LibraryIndex> Library::readKeptIndex (const void* data, size_t n
             item.tags.add (texts[tags[t]]);
             searchKey.text += (t > 0 ? " " : "") + lowercase[(size_t) tags[t]];
 
-            if (item.kind != LibraryItem::Kind::preset)
+            if (item.kind == LibraryItem::Kind::sound || item.kind == LibraryItem::Kind::midi)
                 ++tagCounts[(size_t) tags[t]]; // as LibraryIndex::countTags() counts a sound's and a MIDI file's
         }
 
@@ -2642,7 +2659,7 @@ std::vector<LibraryItem> Library::makeItems (const std::vector<Entry>& entries, 
             folders.push_back (std::move (item));
         }
         else if (audioExtensions.contains (file.getFileExtension().toLowerCase()) || file.hasFileExtension (".mid;.midi")
-                 || isPreset (file))
+                 || isInstrumentFile (file) || isPreset (file))
         {
             // What was read of its loop data, while the file is as it was then.
             const SoundFacts* known = nullptr;
@@ -3450,7 +3467,8 @@ void Library::runRead (const std::shared_ptr<Listings>& shared, const std::share
 
             const auto presetFile = isPresetFile (file);
 
-            if (! presetFile && ! extensions.contains (file.getFileExtension().toLowerCase()) && ! file.hasFileExtension (".mid;.midi"))
+            if (! presetFile && ! extensions.contains (file.getFileExtension().toLowerCase()) && ! file.hasFileExtension (".mid;.midi")
+                && ! isInstrumentFile (file))
                 continue;
 
             // The index's item, while the file is as it was then.

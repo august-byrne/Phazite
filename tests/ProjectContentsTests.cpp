@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the open project holds, as the Project view shows it (src/model/project/ProjectContents.h): its notes, the audio files
 // its song plays and its plug-ins, by the project's context.
+#include "InstrumentFiles.h"
 #include "TestDeviceValues.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
+#include "UndoCheck.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/sampler/Sampler.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/SongGesture.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/Project.h"
@@ -157,6 +162,78 @@ TEST_CASE ("A drum pad's missing file and a sampler's, found again: each device'
 
     locate (drums, padFile, "Audio/Kick.wav", "Found/Kick take 2.wav");
     locate (sampler, sampleFile, "Audio/Pluck.wav", "Found/Pluck take 2.wav");
+}
+
+TEST_CASE (
+    "The project's SFZ instruments: each once with the tracks whose samplers play it, a missing one so marked, and found again where it is")
+{
+    // What the Project view lists after the audio files (ProjectContents.h: getProjectInstruments(), locateInstrument()).
+    phazite::test::TestSong test;
+    phazite::test::TemporaryFolder outside; // instruments are named where they are, never copied
+    auto& song = *findSong (test.context);
+    const auto grand = phazite::test::writeGrand (outside.folder);
+    const auto keys = test.firstTrack;
+    test.rename (keys, "Keys");
+    const auto pads = test.addTrack ("Pads");
+    const auto first = test.setInstrument (keys, phazite::devices::Sampler::typeID);
+    const auto second = test.setInstrument (pads, phazite::devices::Sampler::typeID);
+    REQUIRE (phazite::setSamplerInstrument (song, first, grand));
+    REQUIRE (phazite::setSamplerInstrument (song, second, grand));
+
+    // The second plays its sample again: it still names the instrument, and keeps its mode as it is found.
+    const auto modeOf = [&song] (phazite::DeviceID device)
+    { return phazite::makeDeviceHandle (song, device).getParameter ("mode").getValue(); };
+    test.setParameter (second, "mode", (float) phazite::devices::Sampler::Mode::classic);
+
+    auto instruments = phazite::getProjectInstruments (test.context);
+    REQUIRE (instruments.size() == 1);
+    CHECK (instruments[0].instrument);
+    CHECK (instruments[0].file == grand);
+    CHECK (instruments[0].channels == juce::StringArray { "Keys", "Pads" });
+    CHECK (instruments[0].uses == 2);
+    CHECK_FALSE (instruments[0].missing);
+    CHECK (phazite::getProjectAudioFiles (test.context).empty()); // nor any of its recordings, which aren't the project's
+    const auto path = instruments[0].path;
+    CHECK (phazite::readInstrumentPath (path, song.getFile().getParentDirectory()) == grand);
+
+    // Moved away: missing, as the check of the disk finds it.
+    const auto moved = outside.folder.getChildFile ("Moved");
+    REQUIRE (moved.createDirectory());
+    REQUIRE (grand.getParentDirectory().moveFileTo (moved.getChildFile ("Grand")));
+    phazite::MissingAudioCheck check;
+    check.check ({ grand });
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&check] { return ! check.isChecking(); }));
+    instruments = phazite::getProjectInstruments (test.context, check.getMissing());
+    REQUIRE (instruments.size() == 1);
+    CHECK (instruments[0].missing);
+
+    // Found again where it went: both samplers name it there, as one undo step, each in its own mode.
+    const auto found = moved.getChildFile ("Grand/Grand.sfz");
+    REQUIRE (found.existsAsFile());
+    phazite::test::UndoCheck (test.context)
+        .check ("Locate Instrument", [&] { CHECK (phazite::locateInstrument (test.context, path, found)); });
+    CHECK (phazite::findSamplerInstrument (song, first) == found);
+    CHECK (phazite::findSamplerInstrument (song, second) == found);
+    CHECK (modeOf (first) == (float) phazite::devices::Sampler::Mode::instrument);
+    CHECK (modeOf (second) == (float) phazite::devices::Sampler::Mode::classic);
+    instruments = phazite::getProjectInstruments (test.context, check.getMissing());
+    REQUIRE (instruments.size() == 1);
+    CHECK (instruments[0].file == found);
+    CHECK_FALSE (instruments[0].missing);
+
+    // Undone, both name the old path again.
+    phazite::undo (song);
+    CHECK (phazite::findSamplerInstrument (song, first) == grand);
+    CHECK (phazite::findSamplerInstrument (song, second) == grand);
+
+    // Nothing for a path no sampler names, a file that isn't an SFZ file, one that isn't there, or the same file.
+    const auto steps = song.getHistory().getUndoName();
+    CHECK_FALSE (phazite::locateInstrument (test.context, "Nothing.sfz", found));
+    CHECK_FALSE (phazite::locateInstrument (test.context, path, moved.getChildFile ("Grand/samples/low.wav")));
+    CHECK_FALSE (phazite::locateInstrument (test.context, path, moved.getChildFile ("Gone.sfz")));
+    REQUIRE (phazite::test::writeGrand (outside.folder) == grand); // there again: refused as the same file, not as one gone
+    CHECK_FALSE (phazite::locateInstrument (test.context, path, grand));
+    CHECK (song.getHistory().getUndoName() == steps);
 }
 
 TEST_CASE ("One check of the missing files at a time: those asked for while one is held start one more, the newest")

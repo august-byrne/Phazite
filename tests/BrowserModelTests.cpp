@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the browser shows, without its window (src/services/BrowserModel.h): its places, what each holds, the presets under
 // each device, what search finds, the Phazite Sounds row, and what an item's row says.
+#include "InstrumentFiles.h"
 #include "SoundPackTestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/engine/internal/EngineContext.h"
@@ -326,6 +327,96 @@ TEST_CASE ("An item's row says what it is and what it does, and the line under t
     auto& previewer = *previewerOwner;
     CHECK (phazite::BrowserModel::getPreviewStatus (false, previewer) == juce::String ("Previews are off"));
     CHECK (phazite::BrowserModel::getPreviewStatus (true, previewer) == juce::String ("Click a sound to hear it, drag it into the song"));
+}
+
+TEST_CASE ("An SFZ file in a folder of the user's lists as an instrument, which search and Instruments find, filters and Effects "
+           "don't, and nothing previews")
+{
+    Libraries libraries (true);
+    const auto grand = phazite::test::writeGrand (libraries.userFolder.getChildFile ("Pianos"));
+    libraries.library.refresh();
+    REQUIRE (phazite::test::runTimersUntil ([&libraries] { return ! libraries.library.isIndexing(); }));
+    auto& model = libraries.model;
+
+    // In its folder, beside the folder of its recordings, which stay sounds.
+    const auto pianos = model.getContents (libraries.find (Kind::folder)).items;
+    const auto pianosRow =
+        std::find_if (pianos.begin(), pianos.end(), [] (const phazite::LibraryItem& item) { return item.name == "Pianos"; });
+    REQUIRE (pianosRow != pianos.end());
+    const auto inGrand = model.getContents (model.getContents (*pianosRow).items.at (0)).items;
+    REQUIRE (getNames (inGrand) == juce::StringArray { "samples", "Grand" });
+    const auto& item = inGrand[1];
+    CHECK (item.kind == phazite::LibraryItem::Kind::instrumentFile);
+    CHECK (item.file == grand);
+    CHECK (item.isFile());
+    CHECK (item.tags.contains ("Instrument"));
+    CHECK (getNames (model.getContents (inGrand[0]).items) == juce::StringArray { "high", "low", "mid" });
+    CHECK (model.getContents (inGrand[0]).items.at (0).kind == phazite::LibraryItem::Kind::sound);
+
+    // Found by search; not by a filter, which finds sounds and MIDI files alone.
+    const auto found = model.search ("grand").items;
+    REQUIRE (getNames (found).contains ("Grand"));
+    CHECK (std::any_of (found.begin(), found.end(),
+                        [] (const phazite::LibraryItem& each) { return each.kind == phazite::LibraryItem::Kind::instrumentFile; }));
+    CHECK_FALSE (getNames (model.search ("grand", { .type = "Kick" }).items).contains ("Grand"));
+
+    // Listed under Instruments, after the devices and their presets, as an instrument; never under Effects.
+    const auto instruments = model.getContents (libraries.find (Kind::instruments)).items;
+    const auto listed = std::find_if (instruments.begin(), instruments.end(), [] (const phazite::LibraryItem& each)
+                                      { return each.kind == phazite::LibraryItem::Kind::instrumentFile; });
+    REQUIRE (listed != instruments.end());
+    CHECK (listed->file == grand);
+    CHECK (std::none_of (listed, instruments.end(),
+                         [] (const phazite::LibraryItem& each) { return each.kind != phazite::LibraryItem::Kind::instrumentFile; }));
+    CHECK (std::any_of (instruments.begin(), listed,
+                        [] (const phazite::LibraryItem& each) { return each.kind == phazite::LibraryItem::Kind::instrument; }));
+    const auto effects = model.getContents (libraries.find (Kind::effects)).items;
+    CHECK (std::none_of (effects.begin(), effects.end(),
+                         [] (const phazite::LibraryItem& each) { return each.kind == phazite::LibraryItem::Kind::instrumentFile; }));
+
+    // Placed, never previewed; its row says what it is.
+    CHECK_FALSE (phazite::BrowserModel::canPreview (item));
+    CHECK (phazite::BrowserModel::canPlace (item));
+    CHECK (phazite::BrowserModel::getDetail (item) == juce::String ("SFZ"));
+    CHECK (phazite::BrowserModel::getTooltip (item)
+           == juce::String ("An instrument of many recordings: double-click it or press Enter for a new track that plays it, or drag "
+                            "it onto a track or a sampler. It isn't previewed"));
+
+    // Found by its path, as favorites and recent items find it.
+    const auto byPath = libraries.library.findItem (grand.getFullPathName());
+    REQUIRE (byPath.has_value());
+    CHECK (byPath->kind == phazite::LibraryItem::Kind::instrumentFile);
+}
+
+TEST_CASE ("Where Instruments cut their list of SFZ instruments, they say how many there are in all, as search does")
+{
+    Libraries libraries (false);
+    constexpr auto limit = phazite::BrowserModel::maxListed;
+    const auto many = libraries.userFolder.getChildFile ("Many");
+
+    for (int i = 0; i < limit; ++i)
+        REQUIRE (many.getChildFile ("Keys " + juce::String (i) + ".sfz").create());
+
+    const auto listInstruments = [&libraries]
+    {
+        libraries.library.refresh();
+        REQUIRE (phazite::test::runTimersUntil ([&libraries] { return ! libraries.library.isIndexing(); }));
+        return libraries.model.getContents (libraries.find (Kind::instruments));
+    };
+
+    const auto isInstrument = [] (const phazite::LibraryItem& each) { return each.kind == phazite::LibraryItem::Kind::instrumentFile; };
+
+    // As many as it lists: all of them, and nothing said of a cut.
+    const auto whole = listInstruments();
+    CHECK (std::count_if (whole.items.begin(), whole.items.end(), isInstrument) == limit);
+    const auto said = whole.messages.joinIntoString (" / ");
+    CHECK_FALSE (said.contains ("The first"));
+
+    // One more: as many as before, and a line saying how many there are.
+    REQUIRE (many.getChildFile ("Keys more.sfz").create());
+    const auto cut = listInstruments();
+    CHECK (std::count_if (cut.items.begin(), cut.items.end(), isInstrument) == limit);
+    CHECK (cut.messages.contains ("The first 2,000 of 2,001: type more to find fewer"));
 }
 
 TEST_CASE ("Search keeps equals in the index's order, from one search to the next and as the index grows")

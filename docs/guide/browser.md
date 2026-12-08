@@ -20,7 +20,7 @@ selected sound and the preview's controls.
 | Recent | The last items you put into the song |
 | Collections | Your named sets, then **New Collection...** |
 | Sounds | The free Phazite Sounds, once downloaded, by their folders (Drums, Loops...); until then a row that downloads them |
-| Instruments | Phazite's instruments, and the instrument plug-ins found by scanning, each with its presets; then **Get More Plug-ins...** |
+| Instruments | Phazite's instruments, and the instrument plug-ins found by scanning, each with its presets; then the SFZ instruments in your folders; then **Get More Plug-ins...** |
 | Effects | Phazite's effects, and the effect plug-ins found by scanning, each with its presets; then **Get More Plug-ins...** |
 | Track Presets | Your track presets |
 | Other Presets | Only while there are some: your presets that belong to no device listed |
@@ -102,6 +102,22 @@ bars, or a one-shot; how long it lasts; its sample rate, bits and channels.
 
 **Enter** or a double-click puts a sound on the selected track where playback starts (or on a new track), and a
 device or a preset onto the selected track. **Add to the Song**, in an item's right-click menu, does the same.
+
+**SFZ instruments.** An SFZ file is an instrument of many recordings (a piano sampled key by key, say), which you can
+download from many places. Wherever the browser lists your files it lists an SFZ file as an instrument, with a piano
+icon; the recordings it plays stay listed as sounds beside it. Instruments lists them all too, after Phazite's instruments
+and your plug-ins (Effects never does). An instrument isn't previewed: its hint says so. The filters are for sounds, so
+they don't find instruments: search for one by name instead.
+
+| You | What happens |
+|---|---|
+| Double-click it, or press **Enter** | A new track named after it, with the Sampler playing it (its Instrument mode); one undo step |
+| Drop it below the tracks or on the master | The same |
+| Drop it on a track | The Sampler playing it takes the place of the track's instrument. On an audio track, a folder or a return, which hold no instrument, it goes on a new track below it, as the hint bar says while you drag. A frozen track takes it and plays live again |
+| Drop it on a Sampler's window, or on its slot in the Devices view | That Sampler plays it. On a frozen track's Sampler, the track plays live again, as the hint bar says while you drag. Over another device, the hint bar says why it does nothing there |
+
+The instrument loads in the background: the Sampler's window shows how many of its files are read, then a map of its
+regions over a keyboard. Swap doesn't try instruments.
 
 A track dragged from the playlist into the browser is saved as a track preset, which then shows under Track Presets.
 
@@ -201,5 +217,6 @@ VST is a registered trademark of Steinberg Media Technologies GmbH.
 - Sounds known by listening to them (type, tempo, key), and Show Similar: planned.
 - Loops previewed in the song's key, and tempo found for loops whose names don't give one: planned.
 - Previews through the selected track's devices: planned (Swap does it for a pad or a device).
-- Swap for a plug-in's presets, for wavetables, and for a pad's layers after the first: planned.
+- Swap for a plug-in's presets, for wavetables, and for a pad's layers after the first: planned. Swap for SFZ
+  instruments: not yet.
 - Ratings and sample maps: not planned; favorites and collections cover them.

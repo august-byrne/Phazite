@@ -6,7 +6,9 @@
 #include "devices/core/Clock.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/automation/AutomationModel.h"
+#include "model/devices/DeviceHandle.h"
 #include "model/mixer/ContainerModel.h"
+#include "model/mixer/MixerModel.h"
 #include "model/modulation/ModulationModel.h"
 #include "ui/components/ModulatorDrag.h"
 #include "ui/components/ParameterText.h"
@@ -16,6 +18,7 @@
 #include "ui/devices/DrumSamplerEditor.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/input/CommandBridge.h"
+#include "ui/input/LibraryDrag.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -471,7 +474,9 @@ struct DevicesView::DeviceList : public juce::Component,
 // window (ui/devices/SidechainMenus.h; the owner, 2026-11-10: a button here "takes up space and looks cluttered"). An
 // instrument's has no switch (its track's mutes it): the instrument's icon is where an effect's switch is, so that the names
 // stand in one column and the first line reads as what plays the notes.
-struct DevicesView::Slot : public juce::Component
+struct DevicesView::Slot : public juce::Component,
+                           public juce::DragAndDropTarget,
+                           public DropReadout
 {
     Slot (DevicesView& v, const DeviceSlot& device, DevicePlace p, TrackID channelTrack)
         : view (v),
@@ -611,6 +616,13 @@ struct DevicesView::Slot : public juce::Component
             g.drawRoundedRectangle (line.reduced (0.5f), cornerRadius, 1.0f);
         }
 
+        // An SFZ instrument held over a Sampler's line: dropped, the Sampler plays it.
+        if (instrumentOver)
+        {
+            g.setColour (p.accent);
+            g.drawRoundedRectangle (line.reduced (1.0f), cornerRadius, 2.0f);
+        }
+
         if (! kindIconArea.isEmpty())
             kindIcon.draw (g, kindIconArea.toFloat(), isShownBeside() ? p.textBright : p.textMuted);
     }
@@ -621,6 +633,41 @@ struct DevicesView::Slot : public juce::Component
         if (shown.frozen)
             g.fillAll (getPalette (*this).surface.withAlpha (1.0f - FrozenTint::frozenDevice));
     }
+
+    // An SFZ instrument from the browser, onto a line whose device takes it (the model's answer, takesInstrumentOn(): a
+    // Sampler's, a frozen track's too, which then plays live again): that Sampler plays it, as one undo step
+    // (DeviceHandle::setInstrument()). Held over a line, the hint bar says what a drop there does, or why it does nothing
+    // (getDropReadout(), describeInstrumentDrop()). Every other drag goes on to the list, which this isn't interested in.
+    bool takesInstrument() const { return takesInstrumentOn (view.context, shown.id); }
+
+    bool isInterestedInDragSource (const SourceDetails& details) override { return getDraggedInstrument (details.description).has_value(); }
+
+    void itemDragEnter (const SourceDetails&) override
+    {
+        const auto takes = takesInstrument();
+        instrumentOver = takes;
+        readout = describeInstrumentDrop ({ .kind = InstrumentDropPlace::Kind::deviceLine, .takes = takes, .frozen = shown.frozen });
+        repaint();
+    }
+
+    void itemDragExit (const SourceDetails&) override
+    {
+        instrumentOver = false;
+        readout.clear();
+        repaint();
+    }
+
+    void itemDropped (const SourceDetails& details) override
+    {
+        const auto takes = takesInstrument();
+        itemDragExit (details);
+
+        if (const auto file = getDraggedInstrument (details.description);
+            takes && file.has_value() && getDeviceHandle (view.context, shown.id).setInstrument (*file))
+            markPlaced (details.description);
+    }
+
+    juce::String getDropReadout() const override { return readout; }
 
     void resized() override
     {
@@ -676,6 +723,8 @@ struct DevicesView::Slot : public juce::Component
     std::unique_ptr<MixAttachment> mixAttachment;
     std::unique_ptr<juce::TextButton> presetsButton; // a device's, not a container's
     std::unique_ptr<IconButton> windowButton;        // a plug-in's, or one of Phazite's own that pops out
+    bool instrumentOver = false;                     // an SFZ instrument dragged over a Sampler's line
+    juce::String readout;                            // what a drop of the instrument held over it does, or why it does nothing
 };
 
 //==============================================================================

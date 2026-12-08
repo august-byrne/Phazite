@@ -3,6 +3,7 @@
 #include "GraphDot.h"
 #include "devices/core/Values.h"
 #include "model/base/Numbers.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/notes/NoteValues.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/Icons.h"
@@ -199,8 +200,12 @@ public:
         g.drawFittedText (empty ? getGeneralMidiDrum (pad) : shownName, inside.toNearestInt(), juce::Justification::centred, 2);
     }
 
-    // From the browser: a sound file.
-    bool isInterestedInDragSource (const SourceDetails& details) override { return getDraggedFile (details.description).has_value(); }
+    // From the browser: a sound file (never an SFZ instrument, which a Sampler plays).
+    bool isInterestedInDragSource (const SourceDetails& details) override
+    {
+        const auto file = getDraggedFile (details.description);
+        return file.has_value() && ! isInstrumentFile (*file);
+    }
     void itemDragEnter (const SourceDetails&) override { setDropping (true); }
     void itemDragExit (const SourceDetails&) override { setDropping (false); }
 
@@ -213,7 +218,10 @@ public:
     }
 
     // From Explorer.
-    bool isInterestedInFileDrag (const juce::StringArray& files) override { return files.size() == 1; }
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        return files.size() == 1 && ! isInstrumentFile (juce::File (files[0]));
+    }
     void fileDragEnter (const juce::StringArray&, int, int) override { setDropping (true); }
     void fileDragExit (const juce::StringArray&) override { setDropping (false); }
 
@@ -1015,8 +1023,12 @@ public:
         clearButton.setBounds (getLocalBounds().removeFromTop (size).removeFromRight (size));
     }
 
-    // From the browser: a sound file.
-    bool isInterestedInDragSource (const SourceDetails& details) override { return getDraggedFile (details.description).has_value(); }
+    // From the browser: a sound file (never an SFZ instrument, which a Sampler plays).
+    bool isInterestedInDragSource (const SourceDetails& details) override
+    {
+        const auto file = getDraggedFile (details.description);
+        return file.has_value() && ! isInstrumentFile (*file);
+    }
     void itemDragEnter (const SourceDetails&) override { setDropping (true); }
     void itemDragExit (const SourceDetails&) override { setDropping (false); }
 
@@ -1029,7 +1041,10 @@ public:
     }
 
     // From Explorer.
-    bool isInterestedInFileDrag (const juce::StringArray& files) override { return files.size() == 1; }
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        return files.size() == 1 && ! isInstrumentFile (juce::File (files[0]));
+    }
     void fileDragEnter (const juce::StringArray&, int, int) override { setDropping (true); }
     void fileDragExit (const juce::StringArray&) override { setDropping (false); }
 

@@ -80,6 +80,21 @@ TEST_CASE ("A number that is no finite number, or past an integer's range, is ma
     CHECK (toWhole<std::uint32_t> (juce::var ((juce::int64) -5)) == 0u);
 }
 
+TEST_CASE ("A whole number is written with its thousands apart, as the browser, the settings and a sampler's instrument write a count")
+{
+    CHECK (phazite::withThousands (0) == "0");
+    CHECK (phazite::withThousands (999) == "999");
+    CHECK (phazite::withThousands (1000) == "1,000");
+    CHECK (phazite::withThousands (4096) == "4,096");
+    CHECK (phazite::withThousands (100000) == "100,000");
+    CHECK (phazite::withThousands (1234567) == "1,234,567");
+    CHECK (phazite::withThousands (-7) == "-7");
+    CHECK (phazite::withThousands (-1000) == "-1,000");
+    CHECK (phazite::withThousands (-1234567) == "-1,234,567");
+    CHECK (phazite::withThousands (std::numeric_limits<juce::int64>::lowest()) == "-9,223,372,036,854,775,808");
+    CHECK (phazite::withThousands (std::numeric_limits<juce::int64>::max()) == "9,223,372,036,854,775,807");
+}
+
 TEST_CASE ("A MIDI file timing its notes past any song's end imports them within a song's beats, which bars can count")
 {
     // A file from others: each event as long after the last as MIDI's lengths can say, a hundred times over, a quarter note a

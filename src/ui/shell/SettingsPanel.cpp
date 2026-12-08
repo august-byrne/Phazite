@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SettingsPanel.h"
+#include "model/base/Numbers.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/mixer/MixerModel.h"
 #include "model/transport/TransportModel.h"
@@ -131,17 +132,6 @@ namespace
     const juce::StringArray themeCommands { "options.theme.dark", "options.theme.light", "options.theme.highcontrast",
                                             "options.theme.followsystem" };
     static_assert (std::size (Settings::themeWords) == 4, "a name and a command for each of the theme's words");
-
-    // A whole number as the settings write it, its thousands apart: "100,000".
-    juce::String formatWhole (double number)
-    {
-        auto digits = juce::String (std::abs (juce::roundToInt (number)));
-
-        for (auto at = digits.length() - 3; at > 0; at -= 3)
-            digits = digits.substring (0, at) + "," + digits.substring (at);
-
-        return (number < 0.0 ? "-" : "") + digits;
-    }
 } // namespace
 
 //==============================================================================
@@ -1540,8 +1530,9 @@ void SettingsPanel::addPreferenceRows()
         constexpr auto range = Settings::undoSteps.range;
         auto& row =
             addRow (editing, "Undo Steps",
-                    "How many steps back each project's Undo can go, from " + formatWhole (range.least) + " to "
-                        + formatWhole (range.greatest) + ", for the projects opened from now on. Each step is kept whatever its size.");
+                    "How many steps back each project's Undo can go, from " + withThousands (roundToWhole<juce::int64> (range.least))
+                        + " to " + withThousands (roundToWhole<juce::int64> (range.greatest))
+                        + ", for the projects opened from now on. Each step is kept whatever its size.");
         auto field = std::make_unique<NumberField> ("Undo Steps", range.least, range.greatest, 10.0, Settings::undoSteps.defaultValue);
         field->wheelNeedsFocus = true;
         auto& made = *field;

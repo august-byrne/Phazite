@@ -161,6 +161,17 @@ lit in the playlist and the mixer, also while you have one of its devices or cli
 **Add Instrument or Effect** (**F8**) finds one by name ([The browser](browser.md#the-plug-in-picker)), and devices and
 presets drag in from the browser. An instrument chosen for a track that has one replaces it.
 
+**SFZ instruments.** The Sampler's **Instrument** mode plays an SFZ file: an instrument of many recordings, mapped to
+keys and velocities. Drag one from the browser onto a track, onto the Sampler's slot, or into its editor, or choose
+one with **Choose an SFZ File...** on the button beside the Sampler's modes, whose menu also has **Reload**, **Show in
+Explorer** and **Remove** ([The browser](browser.md#putting-things-into-the-song)). While it loads, the editor shows how
+many of its files are read; then its regions drawn over a keyboard, each from its lowest key to its highest and from
+its softest velocity to its loudest, with the sounds a key's release or the sustain pedal starts along the top, its size,
+and a line of what it left out (settings Phazite doesn't read, regions it can't play, recordings not found), which
+opens the whole list to read or copy. An instrument that can't be read says why, with the file and line, and offers
+**Reload**. Transpose, Fine, the Voice, Filter and LFO parts play on it as on any sound; Root, Reverse and the Amp
+envelope, which the instrument's regions set themselves, show faint.
+
 **Mix.** Every effect has a **Mix**, from 0 % (only the sound coming in) to 100 % (only the effect's), for Phazite's
 effects, plug-ins and containers alike.
 

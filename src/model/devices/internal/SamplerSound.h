@@ -55,8 +55,11 @@ std::optional<SampleSettings> readSampleSettings (const juce::File&);
 // own copy, in its Audio folder (model/arrangement/internal/Import.h), at the root key and fine readSampleSettings() finds,
 // its markers on the whole sound, its loop the file's own (on) or off where it starts, and no slices changed by hand; the
 // mode and everything else as they were. Returns false, changing nothing, for a file that isn't a sound Phazite can read.
+// With leaveInstrumentFor given, a sampler in Instrument mode plays in that mode instead, in the same step, its instrument
+// still named (as a sound dropped on its editor in Instrument mode is played: the mode it was in before, or Classic).
 bool setSampleFile (Song&, DeviceID, const juce::File&);
-bool setSampleFile (Song&, DeviceID, const juce::File&, const SampleSettings&); // with its settings read already
+bool setSampleFile (Song&, DeviceID, const juce::File&, const SampleSettings&, // with its settings read already
+                    std::optional<devices::Sampler::Mode> leaveInstrumentFor = std::nullopt);
 
 // One of its factory sounds, as one undo step named after it, at the sound's root key, its markers on the whole sound, its
 // loop off (or on, over the whole of a sound that is one seamless loop) and no slices changed by hand; nothing if it plays

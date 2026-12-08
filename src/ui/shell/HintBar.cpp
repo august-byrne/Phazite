@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "HintBar.h"
+#include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/timeline/TimelineEditor.h"
 
@@ -10,6 +11,12 @@ HintBar::HintBar()
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle ("Hint bar");
+    juce::Desktop::getInstance().addGlobalMouseListener (&dragWatch);
+}
+
+HintBar::~HintBar()
+{
+    juce::Desktop::getInstance().removeGlobalMouseListener (&dragWatch);
 }
 
 void HintBar::setDefaultHint (std::function<juce::String()> getText)
@@ -78,13 +85,31 @@ void HintBar::mouseUp (const juce::MouseEvent& e)
 void HintBar::tick()
 {
     juce::String text;
-    auto* under = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
+    auto& desktop = juce::Desktop::getInstance();
+    auto* under = desktop.getMainMouseSource().getComponentUnderMouse();
+
+    // While a button is held JUCE keeps as under the pointer the component the press began on, not the one the pointer is over
+    // now (it follows the pointer only while no button is down): a drag from the browser is read where its last move left
+    // the pointer (dragWatch). The image a drag shows takes no clicks, so it is never what is found there.
+    auto* atPointer = dragWatch.held && desktop.getMainMouseSource().isDragging() ? desktop.findComponentAt (dragWatch.at) : under;
 
     // While a drag in an editor moves something, where it is now (TimelineEditor::getDragReadout()), followed more often than
-    // the hints, as the drag goes.
-    for (auto* c = under; c != nullptr && text.isEmpty(); c = c->getParentComponent())
-        if (auto* editor = dynamic_cast<TimelineEditor*> (c))
-            text = editor->getDragReadout();
+    // the hints, as the drag goes: from the editor the press began in (its own drags), or else the one under the pointer (an
+    // item from the browser held over it). Or what a drop would do where an item from the browser is held (DropReadout,
+    // ui/input/LibraryDrag.h).
+    for (auto* start : { under, atPointer })
+    {
+        for (auto* c = start; c != nullptr && text.isEmpty(); c = c->getParentComponent())
+        {
+            if (auto* editor = dynamic_cast<TimelineEditor*> (c))
+                text = editor->getDragReadout();
+            else if (auto* place = dynamic_cast<DropReadout*> (c))
+                text = place->getDropReadout();
+        }
+
+        if (text.isNotEmpty() || atPointer == under)
+            break;
+    }
 
     if (const auto dragging = text.isNotEmpty(); dragging != readingDrag)
     {

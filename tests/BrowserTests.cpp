@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The browser and the plug-in picker, driven as the user would: places and folders, previews, search, favorites, and
 // putting items into the song with Enter, a drop or the picker (roadmap step 1.5).
+#include "EditorScreens.h"
+#include "InstrumentFiles.h"
 #include "SoundPackTestHelpers.h"
 #include "TestDeviceValues.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
+#include "UndoCheck.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/devices/internal/DeviceHandle.h"
 #include "model/engine/Preview.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/Preview.h"
@@ -1746,6 +1751,133 @@ TEST_CASE ("Items from the browser go onto the playlist: dropped on a track or b
     CHECK (std::any_of (clips.begin(), clips.end(), [&startOf] (phazite::ClipID clip) { return std::abs (startOf (clip) - 8.0) < 0.001; }));
 
     setSong (context, nullptr);
+}
+
+TEST_CASE ("An SFZ file in a folder of the user's is a row of its own, beside its recordings, never previewed; Enter and a "
+           "double-click put it into the song")
+{
+    phazite::test::TemporaryFolder mine;
+    const auto folder = mine.folder.getChildFile ("My Sounds");
+    phazite::test::writeTone (folder.getChildFile ("piano.wav"), 261.63, 0.2);
+    const auto piano = phazite::test::writeText (folder.getChildFile ("Piano.sfz"), "<region> sample=piano.wav\n");
+    BrowserScreen screen ({ folder.getFullPathName() });
+    waitForFolders (screen);
+
+    phazite::test::Mouse mouse (screen.browser.getTree());
+    mouse.click (screen.getRow ("My Sounds").getCentre());
+    waitForFolders (screen);
+    const auto rows = screen.getRows();
+    INFO (rows.joinIntoString (" | ").toStdString());
+    CHECK (rows.contains ("Piano, SFZ"));
+    CHECK (rows.contains ("piano")); // its recording, a sound as any
+
+    // Selected, it says what it is and isn't played.
+    mouse.click (screen.getRow ("Piano").getCentre());
+    REQUIRE (screen.browser.getSelectedItem().has_value());
+    CHECK (screen.browser.getSelectedItem()->kind == phazite::LibraryItem::Kind::instrumentFile);
+    CHECK_FALSE (screen.previewer.isPlaying());
+    CHECK (screen.previewer.getFile() != piano);
+
+    // Enter, then a double-click, put it into the song: as AppShell does (AppShellTests.cpp), a track of its own.
+    screen.window.pressKey (returnKey);
+    REQUIRE (screen.placed.size() == 1);
+    CHECK (screen.placed[0].kind == phazite::LibraryItem::Kind::instrumentFile);
+    CHECK (screen.placed[0].file == piano);
+    waitForFolders (screen);                                                     // the recent items, which list it now
+    mouse.doubleClick (screen.getRow ("Piano").getCentre().translated (-40, 0)); // apart from the click, not a third click
+    REQUIRE (screen.placed.size() == 2);
+    CHECK (screen.placed[1].file == piano);
+    CHECK_FALSE (screen.previewer.isPlaying());
+}
+
+TEST_CASE ("An SFZ instrument from the browser goes onto the playlist: on a track in place of its instrument, below the tracks "
+           "on a new one, and below a track of audio, as the hint bar says while it is dragged")
+{
+    phazite::test::PlaylistScreen screen;
+    auto& song = screen.getSong();
+    const auto grand = phazite::test::writeGrand (screen.temp.folder);
+    phazite::LibraryItem item;
+    item.kind = phazite::LibraryItem::Kind::instrumentFile;
+    item.name = "Grand";
+    item.file = grand;
+    juce::DragAndDropTarget& target = screen.playlist;
+    phazite::test::UndoCheck undo (song);
+
+    const auto dragged = [&item] { return phazite::ui::toDragDescription (item); };
+    const auto over = [&screen] (const juce::var& description, juce::Point<int> inLanes)
+    {
+        return juce::DragAndDropTarget::SourceDetails (description, &screen.playlist,
+                                                       screen.playlist.getLocalPoint (screen.lanes, inLanes));
+    };
+
+    // On the first track, which plays notes: it takes the instrument, a sampler playing it.
+    CHECK (phazite::takesInstrumentDropped (screen.context, screen.tracks[0]));
+    const auto onFirst = dragged();
+    REQUIRE (target.isInterestedInDragSource (over (onFirst, screen.at (2.0, 0))));
+    target.itemDragMove (over (onFirst, screen.at (2.0, 0)));
+    CHECK (screen.playlist.getDragReadout().isEmpty());
+    undo.check ("an SFZ instrument dropped on a track", [&] { target.itemDropped (over (onFirst, screen.at (2.0, 0))); });
+    const auto sampler = phazite::getInstrument (song, screen.tracks[0]);
+    REQUIRE (sampler.isValid());
+    CHECK (phazite::makeDeviceHandle (song, sampler).getInstrumentFile() == grand);
+    CHECK (phazite::ui::wasPlaced (onFirst));
+    CHECK (phazite::getTrackIDs (song).size() == 3);
+
+    // A track of audio holds no instrument: the hint bar says so while it is over it, and it goes on a new track below it.
+    screen.addAudioClip (1, 0.0, 1.0);
+    CHECK_FALSE (phazite::takesInstrumentDropped (screen.context, screen.tracks[1]));
+    const auto onAudio = dragged();
+    target.itemDragMove (over (onAudio, screen.at (2.0, 1)));
+    CHECK (screen.playlist.getDragReadout()
+           == "Goes on a new track below " + phazite::getTrackName (song, screen.tracks[1]) + ": a track of audio holds no instrument");
+    undo.check ("an SFZ instrument dropped on a track of audio", [&] { target.itemDropped (over (onAudio, screen.at (2.0, 1))); });
+    CHECK (screen.playlist.getDragReadout().isEmpty());
+    CHECK_FALSE (phazite::getInstrument (song, screen.tracks[1]).isValid());
+    REQUIRE (phazite::getTrackIDs (song).size() == 4);
+
+    // Below the tracks: a new one.
+    const auto below = dragged();
+    const juce::Point<int> underTracks (screen.xOf (2.0), screen.lanes->getHeight() - 4);
+    target.itemDragMove (over (below, underTracks));
+    CHECK (screen.playlist.getDragReadout().isEmpty());
+    undo.check ("an SFZ instrument dropped below the tracks", [&] { target.itemDropped (over (below, underTracks)); });
+    const auto tracks = phazite::getTrackIDs (song);
+    REQUIRE (tracks.size() == 5);
+    CHECK (phazite::makeDeviceHandle (song, phazite::getInstrument (song, tracks.back())).getInstrumentFile() == grand);
+
+    undo.walkBackAndForth();
+}
+
+TEST_CASE ("What the hint bar says of an SFZ instrument held over a track or a device's line, frozen or not, for every kind of place")
+{
+    using phazite::ui::describeInstrumentDrop;
+    using Kind = phazite::ui::InstrumentDropPlace::Kind;
+
+    // A track that takes it: nothing to say, but that a frozen one plays live again.
+    CHECK (describeInstrumentDrop ({ .kind = Kind::track, .trackName = "Keys", .takes = true, .frozen = false }).isEmpty());
+    CHECK (describeInstrumentDrop ({ .kind = Kind::track, .trackName = "Keys", .takes = true, .frozen = true })
+           == juce::String ("Goes on Keys in place of its instrument, and unfreezes it"));
+
+    // A place that takes none: the new track below it, and why, frozen or not (it stays as it is).
+    for (const auto frozen : { false, true })
+    {
+        CAPTURE (frozen);
+        CHECK (describeInstrumentDrop ({ .kind = Kind::track, .trackName = "Drums", .takes = false, .frozen = frozen })
+               == juce::String ("Goes on a new track below Drums: a track of audio holds no instrument"));
+        CHECK (describeInstrumentDrop ({ .kind = Kind::folder, .trackName = "Band", .takes = false, .frozen = frozen })
+               == juce::String ("Goes on a new track below Band: a folder holds no instrument"));
+        CHECK (describeInstrumentDrop ({ .kind = Kind::returnTrack, .trackName = "Reverb", .takes = false, .frozen = frozen })
+               == juce::String ("Goes on a new track below Reverb: a return holds no instrument"));
+
+        // A device's line that isn't a Sampler's.
+        CHECK (describeInstrumentDrop ({ .kind = Kind::deviceLine, .takes = false, .frozen = frozen })
+               == juce::String ("An SFZ instrument goes on a Sampler: drop it on a Sampler's line"));
+    }
+
+    // A Sampler's line: nothing to say, but that a frozen track plays live again.
+    CHECK (describeInstrumentDrop ({ .kind = Kind::deviceLine, .takes = true, .frozen = false }).isEmpty());
+    CHECK (describeInstrumentDrop ({ .kind = Kind::deviceLine, .takes = true, .frozen = true })
+           == juce::String ("Goes on this Sampler, and unfreezes its track"));
 }
 
 TEST_CASE ("Until Phazite Sounds are installed, the browser offers them, and lists them once a click has downloaded them")

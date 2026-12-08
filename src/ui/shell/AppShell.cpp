@@ -3,6 +3,7 @@
 #include "CommandPalette.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/base/Numbers.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
 #include "model/versions/VersionsModel.h"
@@ -326,6 +327,11 @@ bool AppShell::placeItem (const LibraryItem& item)
 
     if (item.kind == LibraryItem::Kind::preset)
         return loadPreset (projectContext, item.file, track);
+
+    // An SFZ instrument on a new track of its own, below the tracks, as the browser's other instruments go where no track
+    // is selected (model/devices/SamplerInstrumentModel.h: addInstrumentTrack()).
+    if (item.kind == LibraryItem::Kind::instrumentFile)
+        return addInstrumentTrack (projectContext, item.file, {}).isValid();
 
     return playlist.placeFile (item.file);
 }

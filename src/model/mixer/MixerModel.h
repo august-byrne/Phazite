@@ -147,6 +147,16 @@ std::optional<DeviceSlot> getInstrument (const ProjectContext&, TrackID);
 std::vector<DeviceSlot> getEffects (const ProjectContext&, TrackID);
 bool canHoldInstrument (const ProjectContext&, TrackID); // a track that isn't a return
 
+// Whether an instrument dropped on a track goes on it, in place of its instrument, by the rule that places it
+// (internal/Mixer.h: takesInstrument()): a track of the playlist's that is neither a folder nor a return and holds no audio
+// clips; a frozen one too, which then plays live again. Otherwise it goes on a new track below it (addDeviceTo(), and an SFZ
+// instrument's addInstrumentTrack()), as the playlist says while one is dragged over it. False without a song.
+bool takesInstrumentDropped (const ProjectContext&, TrackID);
+
+// Whether an SFZ instrument dropped on a device's line in the Devices view goes on that device: a Sampler's, on any track, a
+// frozen one too, which then plays live again, as on the playlist. False for any other device, one gone, or without a song.
+bool takesInstrumentOn (const ProjectContext&, DeviceID);
+
 // A plug-in's key parameters, which the Devices view shows while it shows, its own controls being in its window; none
 // for Phazite's own devices, whose editors show them all, or a container, which shows its macros.
 std::vector<ParameterHandle> getKeyControls (ProjectContext&, DeviceID, int maximum);

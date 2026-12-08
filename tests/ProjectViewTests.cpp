@@ -2,6 +2,7 @@
 // The Project view in the left panel (src/ui/project/ProjectView.h), in the whole window as the app builds it: its icon between
 // the browser's and source control's, the song's notes typed into it, and the song's audio files and plug-ins listed in it.
 #include "AppScreen.h"
+#include "InstrumentFiles.h"
 #include "TestDeviceValues.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
@@ -10,6 +11,8 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/internal/DeviceHandle.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/midi/MidiLinkModel.h"
@@ -265,6 +268,58 @@ TEST_CASE ("The Project view lists the song's audio files, a missing one with it
     REQUIRE (phazite::test::waitForVersionHistory (screen.session.getContext()));
     view.refreshNow();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&view] { return view.getCleanUpButton().isEnabled(); }));
+}
+
+TEST_CASE ("The Project view lists an SFZ instrument after the audio files, a missing one with its Locate, which another SFZ file answers")
+{
+    Screen screen;
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    auto& context = screen.session.getContext();
+    auto& song = screen.getSong();
+    const auto grand = phazite::test::writeGrand (screen.temp.folder.getChildFile ("Instruments"));
+    const auto sampler = phazite::addInstrumentTrack (context, grand, {});
+    REQUIRE (sampler.isValid());
+    const auto trackName = phazite::getTrackName (song, phazite::getDeviceChannel (song, sampler));
+    REQUIRE (phazite::test::runTimersUntil ( // loaded, its files let go of, so that its folder can move
+        [&] { return phazite::makeDeviceHandle (song, sampler).getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded; }));
+
+    auto& view = screen.showView();
+    REQUIRE (view.getNumAudioFiles() == 1);
+    CHECK (view.describeAudioFile (0) == "Grand.sfz, an instrument: " + trackName);
+    CHECK (view.getLocatePosition (0).isEmpty());
+
+    // Moved away: missing, with its Locate under the pointer; the SFZ file chosen is named where it is, on its sampler.
+    const auto moved = screen.temp.folder.getChildFile ("Moved");
+    REQUIRE (moved.createDirectory());
+    REQUIRE (grand.getParentDirectory().moveFileTo (moved.getChildFile ("Grand")));
+    view.refreshNow();
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return view.describeAudioFile (0) == "Grand.sfz, an instrument, missing: " + trackName; }));
+
+    auto& list = view.getAudioList();
+    phazite::test::Mouse mouse (list);
+    mouse.moveTo (list.getRowPosition (0, true).getCentre());
+    const auto locate = view.getLocatePosition (0);
+    REQUIRE_FALSE (locate.isEmpty());
+
+    const auto found = moved.getChildFile ("Grand/Grand.sfz");
+    view.chooseReplacement = [&found] (const phazite::ProjectAudioFile& missing, std::function<void (const juce::File&)> put)
+    {
+        CHECK (missing.instrument);
+        put (found);
+    };
+
+    mouse.click (locate.getCentre());
+    view.refreshNow();
+    CHECK (song.getHistory().getUndoName() == juce::String ("Locate Instrument"));
+    CHECK (phazite::makeDeviceHandle (song, sampler).getInstrumentFile() == found);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            view.refreshNow();
+            return view.describeAudioFile (0) == "Grand.sfz, an instrument: " + trackName;
+        }));
 }
 
 TEST_CASE ("The Project view asks the disk nothing on the message thread, and looks again only once something could have changed")

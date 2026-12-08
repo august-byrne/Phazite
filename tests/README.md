@@ -58,6 +58,7 @@ executable once for each test file. The rules for writing tests are in `CLAUDE.m
 | `SoundPackTestHelpers.h` | A small Phazite Sounds pack and a release that pins it. |
 | `CatalogueTestHelpers.h` | The catalogue's tests' own: the catalogue in the source tree, an entry as JSON to change one field of, zips made byte by byte (`makeZip()`: a name that climbs, a link, a size that lies, as an archive from the network can say), a maker's release of a plug-in and its archive pinned at a local file. |
 | `HeldFile.h` | A file nobody else can read, write, replace or delete while one lives (on Windows held open with no sharing; elsewhere its permissions taken away), for tests of what fails when a file can't be reached. |
+| `InstrumentFiles.h` | SFZ instruments written to a folder for the sampler's Instrument mode: tones as WAV files, a small Grand, an Upright with velocity layers, a release region, a generated sound and two files not found, a Broken one that includes a file that isn't there, and one of many layers; and `HeldLoads`, which holds each instrument's files at their read until the test lets them go. |
 
 ## The nets
 

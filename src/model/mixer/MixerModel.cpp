@@ -14,6 +14,7 @@
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/ParameterHandle.h"
+#include "model/devices/internal/SamplerSound.h"
 #include "model/engine/EngineContext.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/LiveInput.h"
@@ -407,6 +408,20 @@ bool canHoldInstrument (const ProjectContext& context, TrackID id)
 {
     auto* song = findSong (context);
     return song != nullptr && hasSound (*song, id) && ! isReturnTrack (*song, id);
+}
+
+bool takesInstrumentDropped (const ProjectContext& context, TrackID id)
+{
+    // As placeDevice() places one: by its rule (internal/Mixer.h).
+    auto* song = findSong (context);
+    return song != nullptr && takesInstrument (*song, id);
+}
+
+bool takesInstrumentOn (const ProjectContext& context, DeviceID id)
+{
+    // A Sampler, whichever track it is on, a frozen one's too, whose freeze its new instrument then ends (Freeze.h).
+    auto* song = findSong (context);
+    return song != nullptr && isSampler (*song, id);
 }
 
 std::vector<ParameterHandle> getKeyControls (ProjectContext& context, DeviceID id, int maximum)

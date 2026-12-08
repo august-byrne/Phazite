@@ -3,7 +3,8 @@
 // a setting or a division by what can be 0. A cast to an integer of a NaN, an infinity or a number past the integer's range
 // is undefined behaviour in C++, and juce::roundToInt() makes a meaningless number of one (known bug 148). Each of these
 // is the conversion it names for a finite number within the type's range, the type's end for one past it (an infinity
-// too), and `otherwise` for what is no number at all.
+// too), and `otherwise` for what is no number at all. And a whole number written as the window writes a count
+// (withThousands()).
 #pragma once
 
 #include "Json.h"
@@ -102,5 +103,18 @@ int roundToNearestInt (Float value, int otherwise = 0) noexcept
 
     return juce::roundToInt (
         juce::jlimit ((double) std::numeric_limits<int>::lowest(), (double) std::numeric_limits<int>::max(), (double) value));
+}
+
+// A whole number as the window writes a count, its thousands apart: "999", "4,096", "-1,234,567" (the browser's counts, the
+// settings' ranges, a sampler's instrument's).
+inline juce::String withThousands (juce::int64 number)
+{
+    const auto magnitude = number < 0 ? 0 - (juce::uint64) number : (juce::uint64) number; // the lowest too
+    auto text = juce::String (magnitude);
+
+    for (auto at = text.length() - 3; at > 0; at -= 3)
+        text = text.substring (0, at) + "," + text.substring (at);
+
+    return number < 0 ? "-" + text : text;
 }
 } // namespace phazite

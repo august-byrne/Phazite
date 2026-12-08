@@ -332,6 +332,13 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   as `Audio/Link/C4.wav`, and deleting it deletes the recording in use. Only a link someone made by hand inside the
   project's Audio folder shows it. To fix: list without following links (a link is then left alone), or compare the
   real paths of both sides.
+- **273. The Sampler's editor cuts controls at a third of the dock** (2026-12-08, found by the test of the editor's
+  widths as the instrument's view was built; older than it). At 184 px, a third of the default dock, Classic mode's
+  Loop Start, Loop End and Crossfade, every mode's Level and Key Tracking and one untitled control are cut by their
+  parts (`src/ui/devices/SamplerEditor.cpp`); the instrument's own part fits. The test allows there exactly what
+  Classic mode cuts (`tests/SamplerInstrumentEditorTests.cpp`). To fix: a narrower layout for the Pitch, Voice and
+  Filter columns, or one more page at that width, as the other editors have (`DeviceLayout.h`), then drop the
+  allowance.
 
 ## Notes and clips
 

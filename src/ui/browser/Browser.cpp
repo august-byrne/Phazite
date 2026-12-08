@@ -84,6 +84,7 @@ namespace
             case LibraryItem::Kind::midi:
                 return Icon::midi;
             case LibraryItem::Kind::instrument:
+            case LibraryItem::Kind::instrumentFile:
                 return Icon::instrument;
             case LibraryItem::Kind::effect:
                 return Icon::effect;
@@ -2466,7 +2467,8 @@ bool Browser::isSwapping() const
 
 bool Browser::canTryInSwap (const LibraryItem& item) const
 {
-    if (! isSwapping() || ! item.isFile() || item.kind == LibraryItem::Kind::folder)
+    // Not an SFZ instrument: what Swap tries is a pad's sound or a device's preset (backlog: an instrument tried in place).
+    if (! isSwapping() || ! item.isFile() || item.kind == LibraryItem::Kind::folder || item.kind == LibraryItem::Kind::instrumentFile)
         return false;
 
     const auto [known, isNew] = triable.try_emplace (item.file.getFullPathName(), false);

@@ -20,6 +20,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DrumSamplerEditor.h"
+#include "ui/input/LibraryDrag.h"
 
 #include <vector>
 
@@ -386,4 +387,38 @@ TEST_CASE ("A drum pad sounds as it is pressed, harder the higher on it, and at 
     REQUIRE (phazite::test::dispatchMessagesUntil ([sampler] { return sampler->isWaitingToPlay(); }));
     playNext (*sampler);
     CHECK (sampler->getPadMeter (36).take() == doctest::Approx (0.8f));
+}
+
+TEST_CASE ("The drum sampler's pads and layers refuse an SFZ instrument, from the browser or Explorer, and take a sound")
+{
+    // An instrument is a Sampler's (SamplerInstrumentModel.h: isInstrumentFile()); a pad would read it as no sound.
+    phazite::test::TemporaryFolder elsewhere;
+    phazite::test::TestSong song;
+    const auto id = addSampler (song);
+    phazite::ui::DrumSamplerEditor editor (phazite::makeDeviceHandle (*phazite::findSong (song.context), id));
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    const auto instrument = elsewhere.folder.getChildFile ("Grand/Grand.sfz");
+    const auto sound = elsewhere.folder.getChildFile ("Shaker.wav");
+    const auto dragOf = [] (const juce::File& file, phazite::LibraryItem::Kind kind)
+    {
+        phazite::LibraryItem item;
+        item.kind = kind;
+        item.name = file.getFileNameWithoutExtension();
+        item.file = file;
+        return juce::DragAndDropTarget::SourceDetails { phazite::ui::toDragDescription (item), nullptr, {} };
+    };
+
+    for (auto* part :
+         { static_cast<juce::Component*> (&getShownPad (editor, 36)), static_cast<juce::Component*> (&editor.getLayerSlot (1)) })
+    {
+        CAPTURE (part->getTitle().toStdString());
+        auto* target = dynamic_cast<juce::DragAndDropTarget*> (part);
+        auto* files = dynamic_cast<juce::FileDragAndDropTarget*> (part);
+        REQUIRE (target != nullptr);
+        REQUIRE (files != nullptr);
+        CHECK_FALSE (target->isInterestedInDragSource (dragOf (instrument, phazite::LibraryItem::Kind::instrumentFile)));
+        CHECK_FALSE (files->isInterestedInFileDrag ({ instrument.getFullPathName() }));
+        CHECK (target->isInterestedInDragSource (dragOf (sound, phazite::LibraryItem::Kind::sound)));
+        CHECK (files->isInterestedInFileDrag ({ sound.getFullPathName() }));
+    }
 }

@@ -2,10 +2,13 @@
 #include "SamplerEditor.h"
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "SamplerInstrumentView.h"
 #include "devices/core/Values.h"
 #include "devices/sampler/FactorySamples.h"
 #include "devices/sampler/SampleAnalysis.h"
 #include "devices/sampler/Sampler.h"
+#include "model/devices/SamplerInstrumentModel.h"
+#include "ui/components/ValueText.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -26,6 +29,15 @@ namespace
     constexpr double snapSeconds = 0.01; // how far a marker looks for a zero crossing to snap to: half a cycle of a low 808
     constexpr float flagSize = 7.0f;     // a marker's flag at its top
     constexpr float auditionVelocity = 0.8f;
+
+    // The words of Instrument mode's button and menu, together.
+    constexpr const char* chooseInstrumentText = "Choose an SFZ File...";
+    constexpr const char* instrumentButtonTitle = "Instrument Choice";
+    constexpr const char* instrumentButtonTip = "Chooses the instrument the sampler plays in Instrument mode: an SFZ file of many "
+                                                "recordings. Reload, show it in its folder or remove it";
+    constexpr const char* reloadInstrumentText = "Reload";
+    constexpr const char* removeInstrumentText = "Remove";
+    constexpr const char* instrumentChooserTitle = "Choose an SFZ file for the sampler";
 
     juce::String toString (std::string_view text)
     {
@@ -434,8 +446,12 @@ public:
 
     juce::String getTooltip() override { return drag.getTooltip(); }
 
-    // From the browser: a sound file.
-    bool isInterestedInDragSource (const SourceDetails& details) override { return getDraggedFile (details.description).has_value(); }
+    // From the browser: what the sampler takes (DeviceHandle::canTakeDroppedFile()), a sound file or an instrument.
+    bool isInterestedInDragSource (const SourceDetails& details) override
+    {
+        const auto file = getDraggedFile (details.description);
+        return file.has_value() && editor.getDevice().canTakeDroppedFile (*file);
+    }
     void itemDragEnter (const SourceDetails&) override { setDropping (true); }
     void itemDragExit (const SourceDetails&) override { setDropping (false); }
 
@@ -448,7 +464,10 @@ public:
     }
 
     // From Explorer.
-    bool isInterestedInFileDrag (const juce::StringArray& files) override { return files.size() == 1; }
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        return files.size() == 1 && editor.getDevice().canTakeDroppedFile (juce::File (files[0]));
+    }
     void fileDragEnter (const juce::StringArray&, int, int) override { setDropping (true); }
     void fileDragExit (const juce::StringArray&) override { setDropping (false); }
 
@@ -707,18 +726,33 @@ private:
 class SamplerEditor::SamplePart : public juce::Component
 {
 public:
-    // Which of the controls show: Classic's, One-Shot's, then Slice's for each way to slice, in SliceBy's order.
+    // Which of the controls show: Classic's, One-Shot's, then Slice's for each way to slice, in SliceBy's order; none in
+    // Instrument mode (-1), whose instrument takes their place.
     static constexpr int numControls = 6;
 
     static int getShown (Sampler::Mode mode, int sliceBy)
     {
-        return mode == Sampler::Mode::classic ? 0 : (mode == Sampler::Mode::oneShot ? 1 : 2 + std::clamp (sliceBy, 0, 3));
+        switch (mode)
+        {
+            case Sampler::Mode::classic:
+                return 0;
+            case Sampler::Mode::oneShot:
+                return 1;
+            case Sampler::Mode::slice:
+                return 2 + std::clamp (sliceBy, 0, 3);
+            case Sampler::Mode::instrument:
+                break;
+        }
+
+        return -1;
     }
 
-    SamplePart (SamplerEditor& e, ChoiceButtons& m, SampleView& v, ParameterSwitch& r, std::array<ParameterControls*, numControls> c)
+    SamplePart (SamplerEditor& e, ChoiceButtons& m, SampleView& v, SamplerInstrumentView& i, ParameterSwitch& r,
+                std::array<ParameterControls*, numControls> c)
         : editor (e),
           modes (m),
           view (v),
+          instrument (i),
           reverse (r),
           controls (c)
     {
@@ -726,9 +760,23 @@ public:
         soundButton.setTooltip ("Chooses the sound the sampler plays: one that comes with Phazite, or a sound file of yours");
         soundButton.onClick = [this]
         { editor.getSoundMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&soundButton)); };
+
+        // Its menu where it names one; else Choose at once.
+        instrumentButton.setTitle (instrumentButtonTitle);
+        instrumentButton.setTooltip (instrumentButtonTip);
+        instrumentButton.onClick = [this]
+        {
+            if (editor.getDevice().getInstrumentFile() == juce::File())
+                editor.chooseInstrument();
+            else
+                editor.getInstrumentMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&instrumentButton));
+        };
+
         addAndMakeVisible (soundButton);
+        addChildComponent (instrumentButton);
         addAndMakeVisible (modes);
         addAndMakeVisible (view);
+        addChildComponent (instrument);
         addAndMakeVisible (reverse);
 
         for (auto* each : controls)
@@ -762,6 +810,22 @@ public:
             soundButton.setButtonText (name);
     }
 
+    // In Instrument mode: its name's button and its part in place of the sound's and the drawing (with the mode's row).
+    void showInstrumentMode (bool on, const juce::String& name)
+    {
+        if (instrumentButton.getButtonText() != name)
+            instrumentButton.setButtonText (name);
+
+        if (instrument.isVisible() == on)
+            return;
+
+        soundButton.setVisible (! on);
+        view.setVisible (! on);
+        instrumentButton.setVisible (on);
+        instrument.setVisible (on);
+        resized();
+    }
+
     void resized() override
     {
         auto area = getLocalBounds();
@@ -771,7 +835,9 @@ public:
         reverse.setBounds (top.removeFromRight (reverse.getPreferredWidth()));
         top.removeFromRight (Space::s);
         soundButton.setBounds (top);
+        instrumentButton.setBounds (top);
         area.removeFromTop (Space::xs);
+        instrument.setBounds (area);
 
         const auto below = getControlsHeight();
 
@@ -782,12 +848,13 @@ public:
         view.setBounds (area);
     }
 
-    juce::TextButton soundButton;
+    juce::TextButton soundButton, instrumentButton;
 
 private:
     SamplerEditor& editor;
     ChoiceButtons& modes;
     SampleView& view;
+    SamplerInstrumentView& instrument;
     ParameterSwitch& reverse;
     std::array<ParameterControls*, numControls> controls;
 
@@ -871,7 +938,12 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                                              "each slice backward"));
     addControl (Sampler::reverse, reverse);
 
-    auto& part = keep (std::make_unique<SamplePart> (*this, modes, view, reverse, rows));
+    // In Instrument mode, the instrument in the drawing's place.
+    auto& instrument = keep (std::make_unique<SamplerInstrumentView> (
+        device, [this] { chooseInstrument(); }, [this] (const juce::File& file) { return dropFile (file); }));
+    instrumentView = &instrument;
+
+    auto& part = keep (std::make_unique<SamplePart> (*this, modes, view, instrument, reverse, rows));
     samplePart = &part;
     DeviceLayout::Part sample { .title = "Sample",
                                 .content = &part,
@@ -965,6 +1037,9 @@ juce::Button& SamplerEditor::getSoundButton() const
 
 juce::Component& SamplerEditor::getModeControls (int mode) const
 {
+    if (static_cast<Sampler::Mode> (mode) == Sampler::Mode::instrument)
+        return *instrumentView;
+
     const auto sliceBy = devices::choice<int> (getParameterOf (device, Sampler::sliceBy).getValue());
     return samplePart->getControls (SamplePart::getShown (static_cast<Sampler::Mode> (mode), sliceBy));
 }
@@ -1032,11 +1107,86 @@ juce::PopupMenu SamplerEditor::getSoundMenu()
     return menu;
 }
 
+juce::Button& SamplerEditor::getInstrumentButton() const
+{
+    return samplePart->instrumentButton;
+}
+
+SamplerInstrumentView& SamplerEditor::getInstrumentView() const
+{
+    return *instrumentView;
+}
+
+juce::PopupMenu SamplerEditor::getInstrumentMenu()
+{
+    juce::PopupMenu menu;
+    const juce::Component::SafePointer<SamplerEditor> safe (this);
+    const auto file = device.getInstrumentFile();
+    const auto named = file != juce::File();
+
+    menu.addItem (chooseInstrumentText,
+                  [safe]
+                  {
+                      if (safe != nullptr)
+                          safe->chooseInstrument();
+                  });
+    menu.addItem (reloadInstrumentText, named, false,
+                  [safe]
+                  {
+                      if (safe != nullptr)
+                      {
+                          safe->device.reloadInstrument();
+                          safe->refresh();
+                      }
+                  });
+    menu.addItem (getShowInFolderText(), named, false,
+                  [file]
+                  {
+                      if (file.existsAsFile())
+                          file.revealToUser();
+                      else if (file.getParentDirectory().isDirectory())
+                          file.getParentDirectory().revealToUser();
+                  });
+    menu.addItem (removeInstrumentText, named, false,
+                  [safe]
+                  {
+                      if (safe != nullptr)
+                      {
+                          safe->device.clearInstrument();
+                          safe->refresh();
+                      }
+                  });
+    return menu;
+}
+
 bool SamplerEditor::dropFile (const juce::File& file)
 {
-    const auto put = device.setSampleFile (file);
+    // A sound in Instrument mode plays in the mode shown before it (Classic if this editor showed none), as an SFZ file in
+    // any other mode plays in Instrument mode: the same step puts it on and sets the mode, which Undo puts back.
+    const auto put = isInstrumentFile (file) ? device.setInstrument (file) : device.setSampleFile (file, modeBeforeInstrument);
     refresh();
     return put;
+}
+
+void SamplerEditor::chooseInstrument()
+{
+    const auto put = [safe = juce::Component::SafePointer<SamplerEditor> (this)] (const juce::File& chosen)
+    {
+        if (safe != nullptr && chosen != juce::File())
+            safe->dropFile (chosen);
+    };
+
+    if (chooseInstrumentFile != nullptr)
+    {
+        chooseInstrumentFile (put);
+        return;
+    }
+
+    const auto current = device.getInstrumentFile();
+    chooser = std::make_unique<juce::FileChooser> (instrumentChooserTitle,
+                                                   current != juce::File() ? current.getParentDirectory() : juce::File(), "*.sfz");
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [put] (const juce::FileChooser& chosen) { put (chosen.getResult()); });
 }
 
 void SamplerEditor::chooseFile()
@@ -1053,11 +1203,26 @@ void SamplerEditor::chooseFile()
 void SamplerEditor::refresh()
 {
     // The sound's name, the mode's controls, and the parts the mode doesn't use faint: the amp envelope outside Classic, the
-    // root key and the voices' mode and glide in Slice mode, where each slice plays at its own pitch and choke cuts them.
+    // root key and the voices' mode and glide in Slice mode, where each slice plays at its own pitch and choke cuts them; in
+    // Instrument mode, the instrument in the drawing's place, its regions' own keys taking the root's place and Reverse
+    // unused (docs/design/devices/sampler.md).
     const auto playMode = devices::choice<Sampler::Mode> (getParameterOf (device, Sampler::mode).getValue());
+    const auto instrumentMode = playMode == Sampler::Mode::instrument;
+
+    if (! instrumentMode)
+        modeBeforeInstrument = playMode;
+
     samplePart->showSound (device.getSampleName());
     samplePart->show (SamplePart::getShown (playMode, devices::choice<int> (getParameterOf (device, Sampler::sliceBy).getValue())));
-    sampleView->refresh();
+
+    // The instrument's view asks the model only when its load moved on, so its name is read from what it shows.
+    if (instrumentMode)
+        instrumentView->refresh();
+    else
+        sampleView->refresh();
+
+    const auto& instrumentName = instrumentView->getShown().name;
+    samplePart->showInstrumentMode (instrumentMode, instrumentName.isNotEmpty() ? instrumentName : juce::String (chooseInstrumentText));
 
     const auto faintUnless = [] (juce::Component* control, bool used)
     {
@@ -1066,8 +1231,9 @@ void SamplerEditor::refresh()
     };
 
     faintUnless (ampContent, playMode == Sampler::Mode::classic);
-    faintUnless (findControl (Sampler::root), playMode != Sampler::Mode::slice);
+    faintUnless (findControl (Sampler::root), playMode != Sampler::Mode::slice && ! instrumentMode);
     faintUnless (findControl (Sampler::voiceMode), playMode != Sampler::Mode::slice);
     faintUnless (findControl (Sampler::glide), playMode != Sampler::Mode::slice);
+    faintUnless (findControl (Sampler::reverse), ! instrumentMode);
 }
 } // namespace phazite::ui

@@ -59,7 +59,7 @@ The base controls and what the left panel's views share.
 | `Keymap.*` | The keymaps. |
 | `KeymapStore.*` | The user's changes to the keymaps, kept in the settings. |
 | `CommandUI.*` | Menus and tooltips that show commands with their shortcuts. |
-| `LibraryDrag.*` | What a dragged browser item carries, or a track dragged into the browser. |
+| `LibraryDrag.*` | What a dragged browser item carries, or a track dragged into the browser; and `DropReadout`, what a drop target says a drop there does or why it does nothing, which the hint bar shows; `describeInstrumentDrop()`, those words for an SFZ instrument over a track or a device's line, of plain values. |
 | `ComputerKeyboard.*` | The computer keyboard as a MIDI keyboard, by the keys' places. |
 | `WindowKeys.*` | The main window's keys: the computer keyboard is asked before the shortcuts. |
 | `PluginKeys.*` | Lets play, stop and the computer keyboard work over plug-in windows. |
@@ -94,7 +94,8 @@ that follows the mode, and a large Engage button), `TunerEditor` (a dial of the 
 | Editor | What it shows |
 |---|---|
 | `DrumSamplerEditor.*` | Sixteen of the drum sampler's 128 pads beside a map of them all, the selected pad's sound with its envelope's handles, and its controls, which follow the pad selected (with `ParameterControls::showParameters()`). |
-| `SamplerEditor.*` | The sampler's sound drawn with its markers, loop and slices; a sound dropped on it loads. |
+| `SamplerEditor.*` | The sampler's sound drawn with its markers, loop and slices; a sound dropped on it loads, and an SFZ file its instrument. In Instrument mode, the instrument's button and menu and its part in the drawing's place. |
+| `SamplerInstrumentView.*` | The sampler's instrument in Instrument mode: none (a sentence and Choose), loading (a bar of the files read, polled by the loads' count), failed (why, with its file and line, Reload and Choose), or loaded (its regions mapped over a keyboard, kept as a picture, with a summary for screen readers, its size and a line of what it left out that opens a card to copy); an SFZ file dropped on it loads, another file is the sound (which the editor plays in the mode before Instrument), outlined over the map while held over it; and the words for each, its counts with their thousands apart. |
 | `FmEditor.*` | The FM synth's algorithm drawn large with the harmonics its operators make, and the four operators side by side, a group of their controls at a time, with its filter's envelope beside its filter. |
 | `SaturatorEditor.*` | The curve as it plays (lopsided with Colour, in steps with Crush), lit as far as the sound reaches, beside the wave in and out; six shape buttons drawn with their curves; and the Band, switched at its title, over the spectrum in and out with the band lit between its edges, which drag, and Listen. |
 | `AgeEditor.*` | Two tabs, Record and Tape: a record turning off its centre as far as the wow swings it, with a speck where each crackle came, or a tape's two reels turning at the wow's rate, its line breaking where a dropout comes; its pitch over the last seconds, and its band's ends to drag beside the Band's switch; its parts each with a switch at its title. |
@@ -225,7 +226,7 @@ The window's content and everything around the views.
 | `TopBar.*` | The transport bar, its controls in groups, with the playhead's place and time as fields that move it, and A/B, which opens the last version in place of the song, live, and goes back to Now, while there is one to compare with, with what is open or heard beside it. |
 | `TempoStretchPanel.*` | What a tempo change stretches, under the transport bar's tempo field while the tempo changes. |
 | `StatusBar.*` | The status bar: the save state, the plug-ins still loading, the audio output, Low Latency's switch, the CPU, and between them the hint bar. |
-| `HintBar.*` | The hint bar, which shows a drag's readout while one moves something, for a few seconds what a command made that its name doesn't say (copies that didn't fit), and otherwise the guide's next step. |
+| `HintBar.*` | The hint bar, which shows a drag's readout while one moves something (a time-line editor's, or a drop target's `DropReadout`, read where the pointer is while a button is held), for a few seconds what a command made that its name doesn't say (copies that didn't fit), and otherwise the guide's next step. |
 | `Guide.*` | The guide whose next step the hint bar shows. |
 | `Lessons.*` | The lessons of Help > Lessons. |
 | `LessonCard.*` | The card that shows a lesson's step, with a ring around the control it is about. |

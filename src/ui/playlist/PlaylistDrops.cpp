@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What is dropped on the playlist: audio and MIDI files and presets from Explorer, and the browser's sounds, devices and presets.
+// What is dropped on the playlist: audio and MIDI files, presets and SFZ instruments from Explorer, and the browser's sounds,
+// devices, presets and SFZ instruments.
 #include "PlaylistParts.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
 #include "ui/input/LibraryDrag.h"
@@ -26,6 +28,8 @@ void Playlist::importFiles (const juce::StringArray& paths, juce::Point<int> pos
     {
         if (isPresetFile (juce::File (path)))
             loadPreset (context, juce::File (path), track);
+        else if (isInstrumentFile (juce::File (path)))
+            addInstrumentTrack (context, juce::File (path), track);
         else
             sounds.add (path);
     }
@@ -78,12 +82,52 @@ bool Playlist::addFiles (const juce::StringArray& paths, TrackID target, BeatPos
 
 bool Playlist::isInterestedInFileDrag (const juce::StringArray& paths)
 {
-    return std::any_of (paths.begin(), paths.end(), [this] (const juce::String& path)
-                        { return canImport (context, juce::File (path)) || isPresetFile (juce::File (path)); });
+    return std::any_of (
+        paths.begin(), paths.end(), [this] (const juce::String& path)
+        { return canImport (context, juce::File (path)) || isPresetFile (juce::File (path)) || isInstrumentFile (juce::File (path)); });
+}
+
+void Playlist::showInstrumentDrop (juce::Point<int> position)
+{
+    // Where an SFZ instrument would go: on the track under the pointer, in place of its instrument, or on a new track below
+    // it where that holds none, which the hint bar says with why (addInstrumentTrack(), by takesInstrumentDropped()'s rule);
+    // on a frozen track, which then plays live again, as the hint bar says too; below the tracks, or on the master, a new
+    // track at the end.
+    fileDropRow = getRowAt (position.y);
+    fileDropX = std::max (0, position.x);
+    fileDropBeat.reset();
+    fileDropOnNewTrack = false;
+    deviceDropping = true;
+    const auto onRow =
+        juce::isPositiveAndBelow (fileDropRow, (int) rows.size()) && rows[(size_t) fileDropRow].track.kind != TrackType::master;
+
+    if (onRow)
+    {
+        using Kind = InstrumentDropPlace::Kind;
+        const auto& row = rows[(size_t) fileDropRow].track;
+        setDragReadout (describeInstrumentDrop ({ .kind = row.kind == TrackType::returnTrack ? Kind::returnTrack
+                                                          : row.kind == TrackType::folder    ? Kind::folder
+                                                                                             : Kind::track,
+                                                  .trackName = row.name,
+                                                  .takes = takesInstrumentDropped (context, row.id),
+                                                  .frozen = row.frozen }));
+    }
+    else
+    {
+        setDragReadout ({});
+    }
+
+    lanes->repaint();
 }
 
 void Playlist::showFileDrop (const juce::File& first, juce::Point<int> position)
 {
+    if (isInstrumentFile (first))
+    {
+        showInstrumentDrop (position);
+        return;
+    }
+
     // Where importFiles() would put the first file: on the track under the pointer if it suits it, or else on a new track
     // below, which the lanes show and the hint bar says, with why (an audio clip on a track with an instrument went there,
     // silenced by it, until 2026-11-14).
@@ -123,6 +167,7 @@ void Playlist::fileDragExit (const juce::StringArray&)
 {
     fileDropBeat.reset();
     fileDropOnNewTrack = false;
+    deviceDropping = false;
     setDragReadout ({});
     lanes->repaint();
 }
@@ -139,15 +184,22 @@ bool Playlist::isInterestedInDragSource (const SourceDetails& details)
         return false;
 
     if (const auto file = getDraggedFile (details.description))
-        return canImport (context, *file) || isPresetFile (*file);
+        return canImport (context, *file) || isPresetFile (*file) || isInstrumentFile (*file);
 
     return getDraggedDevice (details.description).has_value();
 }
 
 void Playlist::itemDragMove (const SourceDetails& details)
 {
-    // Where it would go, as for files from Explorer: a file at a beat, a device or a preset onto a track.
+    // Where it would go, as for files from Explorer: a file at a beat, a device, a preset or an SFZ instrument onto a track.
     const auto position = lanes->getLocalPoint (this, details.localPosition);
+
+    if (getDraggedInstrument (details.description).has_value())
+    {
+        showInstrumentDrop (position);
+        return;
+    }
+
     deviceDropping = getDraggedDevice (details.description).has_value() || getDraggedPreset (details.description).has_value();
 
     if (const auto file = getDraggedFile (details.description); file.has_value() && ! deviceDropping)
@@ -186,13 +238,16 @@ void Playlist::itemDropped (const SourceDetails& details)
     const auto track = row >= 0 ? rows[(size_t) row].track.id : TrackID();
     auto placed = false;
 
+    const auto onMaster = row >= 0 && rows[(size_t) row].track.kind == TrackType::master;
+
     if (const auto preset = getDraggedPreset (details.description))
-        placed = loadPreset (context, *preset, row >= 0 && rows[(size_t) row].track.kind == TrackType::master ? TrackID() : track);
+        placed = loadPreset (context, *preset, onMaster ? TrackID() : track);
+    else if (const auto instrument = getDraggedInstrument (details.description))
+        placed = addInstrumentTrack (context, *instrument, onMaster ? TrackID() : track).isValid();
     else if (const auto file = getDraggedFile (details.description))
     {
         // Noted as placed once its clip is in the song (onBrowserSoundPlaced), not as it is dropped.
-        addFiles ({ file->getFullPathName() }, row >= 0 && rows[(size_t) row].track.kind == TrackType::master ? TrackID() : track,
-                  getFileDropBeat (std::max (0, position.x)), true);
+        addFiles ({ file->getFullPathName() }, onMaster ? TrackID() : track, getFileDropBeat (std::max (0, position.x)), true);
     }
     else if (const auto device = getDraggedDevice (details.description))
         placed = addDeviceTo (context, track, *device);

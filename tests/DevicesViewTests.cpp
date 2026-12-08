@@ -7,15 +7,19 @@
 #include "AppScreen.h"
 #include "EditorScreens.h"
 #include "EnginePlayback.h"
+#include "InstrumentFiles.h"
 #include "TestClips.h"
 #include "TestPlugin.h"
 #include "UiTestHelpers.h"
 #include "devices/dynamics/Compressor.h"
+#include "devices/sampler/Sampler.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/ContainerModel.h"
@@ -35,6 +39,7 @@
 #include "ui/devices/SidechainMenus.h"
 #include "ui/devices/SynthEditor.h"
 #include "ui/input/CommandBridge.h"
+#include "ui/input/LibraryDrag.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/ContainerEditor.h"
 #include "ui/mixer/DevicesView.h"
@@ -1853,4 +1858,78 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
     setSong (context, nullptr);
     CHECK_FALSE (phazite::getShownChannel (context).has_value());
     setSong (context, screen.song.get());
+}
+
+TEST_CASE ("An SFZ instrument dropped on a Sampler's line in the Devices view puts it on that Sampler; another device's line says it "
+           "takes none, and a sound file is left to the list")
+{
+    Screen screen;
+    auto& context = screen.context;
+    phazite::test::TemporaryFolder outside;
+    const auto grand = phazite::test::writeGrand (outside.folder);
+    REQUIRE (phazite::addDeviceTo (context, screen.track (0), screen.find (phazite::devices::Sampler::typeID)));
+    const auto sampler = phazite::getInstrument (*screen.song, screen.track (0));
+    REQUIRE (sampler.isValid());
+    screen.song->getHistory().clear();
+    phazite::test::dispatchPendingMessages();
+
+    // A device's line in the column, by its device's name: the one that takes drops.
+    const auto lineOf = [&screen] (const juce::String& name) -> juce::DragAndDropTarget*
+    {
+        for (auto* each : phazite::test::findAll<juce::Component> (screen.view))
+            if (each->getTitle() == name)
+                if (auto* target = dynamic_cast<juce::DragAndDropTarget*> (each))
+                    return target;
+
+        return nullptr;
+    };
+
+    phazite::LibraryItem item;
+    item.kind = phazite::LibraryItem::Kind::instrumentFile;
+    item.name = "Grand";
+    item.file = grand;
+    const auto description = phazite::ui::toDragDescription (item);
+    juce::Component source;
+    const juce::DragAndDropTarget::SourceDetails dropped { description, &source, { 4, 4 } };
+
+    auto* line = lineOf ("Sampler");
+    REQUIRE (line != nullptr);
+    REQUIRE (line->isInterestedInDragSource (dropped));
+    phazite::test::UndoCheck (*screen.song).check ("an SFZ instrument dropped on the Sampler's line", [&] { line->itemDropped (dropped); });
+    CHECK (phazite::makeDeviceHandle (*screen.song, sampler).getInstrumentFile() == grand);
+    CHECK (phazite::ui::wasPlaced (description));
+
+    // Over the EQ's line it says, in the hint bar's readout, that it goes on a Sampler only, and dropped there does nothing.
+    const auto effects = phazite::getEffects (context, screen.track (0));
+    REQUIRE_FALSE (effects.empty());
+    auto* eq = lineOf (effects[0].name);
+    REQUIRE (eq != nullptr);
+    const auto readoutOf = [] (juce::DragAndDropTarget* target)
+    {
+        auto* readout = dynamic_cast<phazite::ui::DropReadout*> (target);
+        REQUIRE (readout != nullptr);
+        return readout->getDropReadout();
+    };
+
+    const auto steps = phazite::describeUndo (screen.song.get());
+    const auto refused = phazite::ui::toDragDescription (item);
+    const juce::DragAndDropTarget::SourceDetails refusedDrop { refused, &source, { 4, 4 } };
+    REQUIRE (eq->isInterestedInDragSource (refusedDrop));
+    eq->itemDragEnter (refusedDrop);
+    CHECK (readoutOf (eq) == juce::String ("An SFZ instrument goes on a Sampler: drop it on a Sampler's line"));
+    eq->itemDropped (refusedDrop);
+    CHECK (readoutOf (eq).isEmpty());
+    CHECK (phazite::describeUndo (screen.song.get()) == steps);
+    CHECK_FALSE (phazite::ui::wasPlaced (refused));
+
+    // Over the Sampler's line, none: it takes it.
+    line->itemDragEnter (refusedDrop);
+    CHECK (readoutOf (line).isEmpty());
+    line->itemDragExit (refusedDrop);
+
+    // Nor is the Sampler's line interested in a sound file (the list, which moves effects, takes what is left).
+    phazite::LibraryItem sound;
+    sound.name = "Kick";
+    sound.file = phazite::test::writeSound (outside.folder.getChildFile ("Kick.wav"), 0.1);
+    CHECK_FALSE (line->isInterestedInDragSource ({ phazite::ui::toDragDescription (sound), &source, { 4, 4 } }));
 }

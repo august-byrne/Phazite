@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What the browser shows (docs/design.md, section 11; roadmap step 1.5): sounds (audio and MIDI files) in the library
-// that comes with Phazite and in the user's own folders, and devices (instruments and effects, built in and plug-ins).
+// What the browser shows (docs/design.md, section 11; roadmap step 1.5): sounds (audio and MIDI files) and SFZ
+// instruments in the library that comes with Phazite and in the user's own folders, and devices (instruments and
+// effects, built in and plug-ins).
 // They are found by place or by search, with tags read from their names, folders and loop data, and with favorites,
 // collections and recent items, which Phazite's settings keep.
 #pragma once
@@ -64,19 +65,23 @@ struct LibraryItem
         midi,
         instrument,
         effect,
-        preset // a device's, a container's or a track's (model/presets/PresetModel.h)
+        preset,        // a device's, a container's or a track's (model/presets/PresetModel.h)
+        instrumentFile // an SFZ instrument's file (model/devices/SamplerInstrumentModel.h), which a Sampler plays
     };
 
     Kind kind = Kind::sound;
     juce::String name {};                // a file's name without its extension, or a device's name
-    juce::File file {};                  // folders, sounds, MIDI files and presets
+    juce::File file {};                  // folders, sounds, MIDI files, presets and SFZ instruments
     std::optional<DeviceType> device {}; // instruments and effects
     std::optional<PresetInfo> preset {}; // presets
     juce::StringArray tags {};
     std::optional<SoundKey> key {};      // a sound's or a MIDI file's, as its tags name it
     juce::int64 size = -1, modified = 0; // a file's, as the index or a listing read it: what tells a file changed in place
 
-    bool isFile() const noexcept { return kind == Kind::folder || kind == Kind::sound || kind == Kind::midi || kind == Kind::preset; }
+    bool isFile() const noexcept
+    {
+        return kind == Kind::folder || kind == Kind::sound || kind == Kind::midi || kind == Kind::preset || kind == Kind::instrumentFile;
+    }
 
     // What favorites, collections and recent items keep: a file's full path, or a device's identifier.
     juce::String getKey() const;

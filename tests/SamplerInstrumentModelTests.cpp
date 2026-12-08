@@ -5,6 +5,7 @@
 // of; the sound files it names found by their names in any case, inside its folder, and those left out listed and told
 // once; a reload, which is no undo step; an instrument added on a track of its own; and what the window is told of it.
 #include "EnginePlayback.h"
+#include "InstrumentFiles.h"
 #include "RealPaths.h"
 #include "RenderHarness.h"
 #include "TestClips.h"
@@ -53,61 +54,10 @@ using phazite::InstrumentInfo;
 using phazite::devices::Sampler;
 using phazite::devices::SamplerInstrument;
 
-// A WAV file of a sine, mono, 44.1 kHz, with its smpl chunk's note and loop where given.
-juce::File writeTone (const juce::File& file, double frequency, double seconds, std::optional<int> unityNote = {},
-                      std::optional<std::pair<int, int>> loop = {})
-{
-    constexpr double rate = 44100.0;
-    juce::AudioBuffer<float> buffer (1, (int) (seconds * rate));
-
-    for (int i = 0; i < buffer.getNumSamples(); ++i)
-        buffer.setSample (0, i, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * frequency * i / rate));
-
-    std::unordered_map<juce::String, juce::String> metadata;
-
-    if (unityNote.has_value() || loop.has_value())
-    {
-        metadata["MidiUnityNote"] = juce::String (unityNote.value_or (60));
-        metadata["NumSampleLoops"] = loop.has_value() ? "1" : "0";
-
-        if (loop.has_value())
-        {
-            metadata["Loop0Type"] = "0";
-            metadata["Loop0Start"] = juce::String (loop->first);
-            metadata["Loop0End"] = juce::String (loop->second);
-        }
-    }
-
-    file.getParentDirectory().createDirectory();
-    file.deleteFile();
-    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
-    auto writer = juce::WavAudioFormat().createWriterFor (
-        stream,
-        juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels (1).withBitsPerSample (16).withMetadataValues (metadata));
-    REQUIRE (writer != nullptr);
-    writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
-    return file;
-}
-
-juce::File writeText (const juce::File& file, const juce::String& text)
-{
-    file.getParentDirectory().createDirectory();
-    REQUIRE (file.replaceWithText (text, false, false, "\n"));
-    return file;
-}
-
-// An instrument of three recordings across the keys ("Grand"), in its own folder with its samples in a folder beside it.
-juce::File writeGrand (const juce::File& folder)
-{
-    const auto instrument = folder.getChildFile ("Grand");
-    writeTone (instrument.getChildFile ("samples/low.wav"), 130.81, 0.3);
-    writeTone (instrument.getChildFile ("samples/mid.wav"), 261.63, 0.3);
-    writeTone (instrument.getChildFile ("samples/high.wav"), 523.25, 0.3);
-    return writeText (instrument.getChildFile ("Grand.sfz"), "<group> ampeg_release=0.2 cutoff=800\n"
-                                                             "<region> sample=samples/low.wav lokey=0 hikey=54 pitch_keycenter=48\n"
-                                                             "<region> sample=samples/mid.wav lokey=55 hikey=66 pitch_keycenter=60\n"
-                                                             "<region> sample=samples/high.wav lokey=67 hikey=127 pitch_keycenter=72\n");
-}
+using phazite::test::HeldLoads;
+using phazite::test::writeGrand;
+using phazite::test::writeText;
+using phazite::test::writeTone;
 
 // A sampler on a project's first track, without an undo history.
 struct Screen
@@ -166,31 +116,6 @@ struct Screen
     juce::StringArray notices;           // before the song, which may tell one as it goes
     phazite::test::TestSong song;
     phazite::DeviceID sampler;
-};
-
-// Holds every load before it reads a file, until let go of: what a slow drive does.
-struct HeldLoads
-{
-    HeldLoads()
-    {
-        phazite::setInstrumentReadHook (
-            [this] (const juce::File&)
-            {
-                entered = true;
-                release.wait (phazite::test::hangTimeout);
-            });
-    }
-
-    ~HeldLoads()
-    {
-        letGo();
-        phazite::setInstrumentReadHook (nullptr);
-    }
-
-    void letGo() { release.signal(); }
-
-    std::atomic<bool> entered { false };
-    juce::WaitableEvent release { true };
 };
 
 // Every file loads pass on to be read, held back until let go of (as HeldLoads), and kept in their order.
@@ -1380,4 +1305,73 @@ TEST_CASE ("Save As names an instrument kept in the project's folder, outside wh
 
     // The project itself names it as it did.
     CHECK (screen.getSaved (phazite::schema::samplerInstrument) == juce::String ("Instruments/Grand/Grand.sfz"));
+}
+
+TEST_CASE ("A sampler's handle names its instrument's file and path, none for none, after an undo, for another device or one gone")
+{
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto handle = phazite::makeDeviceHandle (song, screen.sampler);
+    CHECK (handle.getInstrumentFile() == juce::File());
+    CHECK (handle.getInstrumentPath().isEmpty());
+
+    const auto grand = writeGrand (screen.temp.folder);
+    REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, grand));
+    CHECK (handle.getInstrumentFile() == grand);
+    CHECK (handle.getInstrumentPath() == screen.getSaved (phazite::schema::samplerInstrument));
+    CHECK (handle.getInstrumentPath().isNotEmpty());
+
+    phazite::undo (song);
+    CHECK (handle.getInstrumentFile() == juce::File());
+    CHECK (handle.getInstrumentPath().isEmpty());
+    phazite::redo (song);
+    CHECK (handle.getInstrumentFile() == grand);
+
+    // Another device names none, and so does a sampler that is gone.
+    const auto effect = screen.song.addEffect (screen.song.firstTrack, "phaziteDelay");
+    const auto other = phazite::makeDeviceHandle (song, effect);
+    CHECK (other.getInstrumentFile() == juce::File());
+    CHECK (other.getInstrumentPath().isEmpty());
+
+    {
+        const phazite::UndoStep step (song, "Remove Device");
+        phazite::removeDevice (song, screen.sampler);
+    }
+
+    CHECK (handle.getInstrumentFile() == juce::File());
+    CHECK (handle.getInstrumentPath().isEmpty());
+}
+
+TEST_CASE ("A sound put on a sampler playing an instrument plays in the mode asked for, in the same undo step, its instrument "
+           "still named")
+{
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto grand = writeGrand (screen.temp.folder);
+    const auto vox = writeTone (screen.temp.folder.getChildFile ("Vox.wav"), 440.0, 0.3);
+    const auto settings = phazite::readSampleSettings (vox);
+    REQUIRE (settings.has_value());
+    const phazite::ParameterRef mode { screen.sampler, "mode" };
+    const auto modeIs = [&song, &mode] (Sampler::Mode expected)
+    { return juce::roundToInt (phazite::getValueSetByHand (song, mode)) == static_cast<int> (expected); };
+
+    REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, grand));
+    REQUIRE (modeIs (Sampler::Mode::instrument));
+
+    phazite::test::UndoCheck undo (song);
+    undo.check ("sound put on", [&] { REQUIRE (phazite::setSampleFile (song, screen.sampler, vox, *settings, Sampler::Mode::oneShot)); });
+    CHECK (screen.describeUndo() == juce::String ("Undo Put Vox on the Sampler"));
+    CHECK (modeIs (Sampler::Mode::oneShot));
+    CHECK (phazite::findSamplerInstrument (song, screen.sampler) == grand);
+
+    // Undo puts the instrument's mode back with the sound.
+    phazite::undo (song);
+    CHECK (modeIs (Sampler::Mode::instrument));
+
+    // Without a mode asked for, or in another mode than Instrument, the mode stays.
+    REQUIRE (phazite::setSampleFile (song, screen.sampler, vox, *settings));
+    CHECK (modeIs (Sampler::Mode::instrument));
+    phazite::setValueSetByHand (song, mode, (float) static_cast<int> (Sampler::Mode::slice));
+    REQUIRE (phazite::setSampleFile (song, screen.sampler, vox, *settings, Sampler::Mode::classic));
+    CHECK (modeIs (Sampler::Mode::slice));
 }

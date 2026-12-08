@@ -291,6 +291,7 @@ private:
     bool fileDropOnNewTrack = false; // the file doesn't suit fileDropRow's track: it goes on a new track below it
     bool deviceDropping = false;     // a device from the browser is dragged over the playlist, to fileDropRow
     void showFileDrop (const juce::File& first, juce::Point<int> inLanes); // where a file dragged over the lanes would go
+    void showInstrumentDrop (juce::Point<int> inLanes);                    // and an SFZ instrument
     TrackID selectionAnchor;                                               // where Shift-click ranges start
 
     // While tracks are dragged by a header: where they would go, at a row's track (TrackDrop, model/arrangement/PlaylistModel.h);

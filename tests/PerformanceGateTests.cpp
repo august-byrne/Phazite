@@ -14,6 +14,7 @@
 #include "EditorScreens.h"
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
+#include "InstrumentFiles.h"
 #include "PerformanceCounts.h"
 #include "RandomEdits.h"
 #include "SongCheck.h"
@@ -110,6 +111,8 @@
 #include "ui/components/Controls.h"
 #include "ui/devices/DeviceGraph.h"
 #include "ui/devices/EqEditor.h"
+#include "ui/devices/SamplerEditor.h"
+#include "ui/devices/SamplerInstrumentView.h"
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/Inspector.h"
 #include "ui/mixer/MixerView.h"
@@ -6188,4 +6191,81 @@ TEST_CASE ("Performance gate: an instrument that arrives gives the engine no pla
     REQUIRE (phazite::test::runTimersUntil ([&] { return arrived (second); }));
     CHECK (phazite::countInstrumentFilesRead() == read);
     CHECK (plans.take() <= 1);
+}
+
+TEST_CASE ("Performance gate: the sampler's editor in Instrument mode asks for its instrument only as a load moves on, draws its "
+           "map once, and repaints and allocates nothing at rest")
+{
+    // The view polls the loads' count and the path the sampler names at each tick of the displays
+    // (SamplerInstrumentView::refresh()), and keeps its map as a picture (SamplerInstrumentView.cpp: Map). The largest
+    // instrument too: 4,096 regions, every key at 32 velocity layers.
+    struct Case
+    {
+        const char* name;
+        std::function<juce::File (const juce::File&)> write;
+        const char* map;
+    };
+
+    const std::vector<Case> cases {
+        { "Grand", [] (const juce::File& folder) { return phazite::test::writeGrand (folder); }, nullptr },
+        { "Many", [] (const juce::File& folder) { return phazite::test::writeMany (folder, 32); },
+          "4,096 regions on 128 keys in 32 velocity layers" },
+    };
+
+    for (const auto& each : cases)
+    {
+        const std::string caseName = each.name;
+        CAPTURE (caseName);
+        phazite::test::TestSong s;
+        phazite::test::TemporaryFolder outside;
+        const auto sampler = s.setInstrument (s.firstTrack, phazite::devices::Sampler::typeID);
+        phazite::ui::SamplerEditor editor (phazite::makeDeviceHandle (getSong (s), sampler));
+        phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+        auto& view = editor.getInstrumentView();
+        const auto tick = [&]
+        {
+            phazite::getSession (s.context)->update();
+            editor.refresh();
+        };
+
+        REQUIRE (editor.dropFile (each.write (outside.folder)));
+        REQUIRE (phazite::test::runTimersUntil (
+            [&]
+            {
+                tick();
+                return view.getShown().state == phazite::InstrumentInfo::State::loaded;
+            }));
+
+        if (each.map != nullptr)
+            CHECK (view.getMap().getDescription() == juce::String (each.map));
+
+        tick();
+        phazite::test::dispatchPendingMessages();
+        window.paintEverything();
+        window.takeRepaintedArea();
+        const auto asked = view.countAsked(), made = view.countMapsMade();
+        CHECK (made == 1);
+
+        // At rest: a hundred ticks ask nothing, draw nothing and repaint nothing; and the view's own hundred allocate nothing.
+        for (int i = 0; i < 100; ++i)
+            tick();
+
+        const auto allocations = phazite::test::countAllocations (
+            [&view]
+            {
+                for (int i = 0; i < 100; ++i)
+                    view.refresh();
+            });
+
+        phazite::test::dispatchPendingMessages();
+        window.paintEverything();
+        MESSAGE ("Asked " << view.countAsked() - asked << " times and drew the map " << view.countMapsMade() - made
+                          << " times in 200 ticks at rest, allocating " << allocations.value_or (-1) << " times in 100");
+        CHECK (view.countAsked() == asked);
+        CHECK (view.countMapsMade() == made);
+        CHECK (window.takeRepaintedArea().isEmpty());
+
+        if (allocations.has_value())
+            CHECK (*allocations == 0);
+    }
 }

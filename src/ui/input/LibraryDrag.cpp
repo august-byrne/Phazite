@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LibraryDrag.h"
+#include "model/devices/SamplerInstrumentModel.h"
 
 namespace phazite::ui
 {
@@ -34,6 +35,14 @@ std::optional<juce::File> getDraggedFile (const juce::var& description)
 std::optional<juce::File> getDraggedPreset (const juce::var& description)
 {
     if (auto file = getDraggedFile (description); file.has_value() && isPresetFile (*file))
+        return file;
+
+    return std::nullopt;
+}
+
+std::optional<juce::File> getDraggedInstrument (const juce::var& description)
+{
+    if (auto file = getDraggedFile (description); file.has_value() && isInstrumentFile (*file))
         return file;
 
     return std::nullopt;
@@ -82,5 +91,26 @@ std::optional<TrackID> getDraggedTrack (const juce::var& description)
         return std::nullopt;
 
     return TrackID::fromRaw ((std::uint64_t) (juce::int64) raw);
+}
+
+juce::String describeInstrumentDrop (const InstrumentDropPlace& place)
+{
+    // The words (a strings table takes them later).
+    using Kind = InstrumentDropPlace::Kind;
+
+    if (place.kind == Kind::deviceLine)
+        return ! place.takes  ? juce::String ("An SFZ instrument goes on a Sampler: drop it on a Sampler's line")
+               : place.frozen ? juce::String ("Goes on this Sampler, and unfreezes its track")
+                              : juce::String();
+
+    if (! place.takes)
+    {
+        const auto why = place.kind == Kind::returnTrack ? juce::String ("a return holds no instrument")
+                         : place.kind == Kind::folder    ? juce::String ("a folder holds no instrument")
+                                                         : juce::String ("a track of audio holds no instrument");
+        return "Goes on a new track below " + place.trackName + ": " + why;
+    }
+
+    return place.frozen ? "Goes on " + place.trackName + " in place of its instrument, and unfreezes it" : juce::String();
 }
 } // namespace phazite::ui

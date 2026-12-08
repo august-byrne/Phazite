@@ -2,6 +2,7 @@
 // The mixer as the UI reaches it, by IDs and plain values (src/model/mixer/MixerModel.h).
 #include "EnginePlayback.h"
 #include "HostedDevice.h"
+#include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
 #include "TestHelpers.h"
@@ -838,4 +839,88 @@ TEST_CASE ("A bus ducks under a track outside it as a track does; a plain folder
     phazite::setMixedAsBus (context, bus, false);
     CHECK (phazite::getDuckUnderChoices (context, bus).empty());
     CHECK_FALSE (phazite::duckUnder (context, bus, tracks.a).isValid());
+}
+
+TEST_CASE ("An instrument goes on a track of the playlist's with no audio clips, frozen or not, by one rule for a drop and for "
+           "placing it")
+{
+    TwoTracks tracks;
+    auto& song = *tracks.song;
+    const auto folder = phazite::insertFolder (song, tracks.b, nullptr);
+    const auto returnTrack = phazite::insertReturnTrack (song, "Delay", nullptr);
+    REQUIRE (folder.isValid());
+    REQUIRE (returnTrack.isValid());
+
+    // A track takes one; a folder, a return, the master and a track the song hasn't take none.
+    CHECK (phazite::takesInstrument (song, tracks.a));
+    CHECK_FALSE (phazite::takesInstrument (song, folder));
+    CHECK_FALSE (phazite::takesInstrument (song, returnTrack));
+    CHECK_FALSE (phazite::takesInstrument (song, phazite::TrackID()));
+    CHECK_FALSE (phazite::takesInstrument (song, phazite::TrackID::fromRaw (999999)));
+
+    // A track that plays audio clips takes none: audio and notes don't share a track.
+    const auto sound = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Drums.wav");
+    REQUIRE (phazite::test::addAudioClip (song, tracks.b, "Drums", sound, 0.0, 1.0).isValid());
+    CHECK_FALSE (phazite::takesInstrument (song, tracks.b));
+
+    // A frozen track takes one, in place of its instrument; what keeps it frozen then unfreezes it at the next turn of the
+    // message loop, its devices no longer what its file holds (FreezeTests.cpp: a frozen device changed unfreezes its track),
+    // as the playlist's hint says. (Frozen here without a file, which that keeper unfreezes at its next look in any case: the
+    // rule alone is tested.)
+    phazite::setTrackFrozen (song, tracks.a, true);
+    REQUIRE (phazite::isTrackFrozen (song, tracks.a));
+    CHECK (phazite::takesInstrument (song, tracks.a));
+
+    // The drop asks the same rule, and with no song takes nothing.
+    for (const auto& track : { tracks.a, tracks.b, folder, returnTrack, phazite::TrackID() })
+        CHECK (phazite::takesInstrumentDropped (tracks.context, track) == phazite::takesInstrument (song, track));
+
+    phazite::ProjectContext empty { phazite::test::getEngineContext() };
+    CHECK_FALSE (phazite::takesInstrumentDropped (empty, tracks.a));
+
+    // And placing one follows it: on the frozen track, on it; on the track with audio clips, on a new track below it.
+    const auto synth = tracks.find (phazite::devices::Synth::typeID);
+    REQUIRE (phazite::isTrackFrozen (song, tracks.a));
+    const auto onFrozen = phazite::addDeviceTo (song, tracks.a, synth, nullptr);
+    REQUIRE (onFrozen.isValid());
+    CHECK (phazite::getDeviceChannel (song, onFrozen) == tracks.a);
+
+    const auto placed = phazite::addDeviceTo (song, tracks.b, synth, nullptr);
+    REQUIRE (placed.isValid());
+    CHECK (phazite::getDeviceChannel (song, placed) != tracks.b);
+    CHECK (phazite::takesInstrument (song, phazite::getDeviceChannel (song, placed)));
+}
+
+TEST_CASE ("An SFZ instrument dropped on a device's line goes on a Sampler alone, a frozen track's too, by the model's rule")
+{
+    TwoTracks tracks;
+    auto& song = *tracks.song;
+    auto& context = tracks.context;
+    phazite::chooseInstrument (context, tracks.a, tracks.find ("phaziteSampler"));
+    phazite::addEffect (context, tracks.a, tracks.find ("phaziteEq"));
+    phazite::chooseInstrument (context, tracks.b, tracks.find ("phaziteSynth"));
+    REQUIRE (phazite::getInstrument (context, tracks.a).has_value());
+    REQUIRE (phazite::getInstrument (context, tracks.b).has_value());
+    REQUIRE (phazite::getEffects (context, tracks.a).size() == 1);
+    const auto sampler = phazite::getInstrument (context, tracks.a)->id;
+    const auto synth = phazite::getInstrument (context, tracks.b)->id;
+    const auto eq = phazite::getEffects (context, tracks.a).front().id;
+
+    // A Sampler's line takes it; an effect's, another instrument's and none don't.
+    CHECK (phazite::takesInstrumentOn (context, sampler));
+    CHECK_FALSE (phazite::takesInstrumentOn (context, eq));
+    CHECK_FALSE (phazite::takesInstrumentOn (context, synth));
+    CHECK_FALSE (phazite::takesInstrumentOn (context, phazite::DeviceID()));
+
+    // On a frozen track too, which its new instrument then unfreezes, as a drop on the playlist's row does.
+    phazite::setTrackFrozen (song, tracks.a, true);
+    REQUIRE (phazite::isTrackFrozen (song, tracks.a));
+    CHECK (phazite::takesInstrumentOn (context, sampler));
+
+    // A Sampler that is gone, or no song, takes nothing.
+    phazite::removeDevice (context, sampler);
+    CHECK_FALSE (phazite::takesInstrumentOn (context, sampler));
+
+    phazite::ProjectContext empty { phazite::test::getEngineContext() };
+    CHECK_FALSE (phazite::takesInstrumentOn (empty, eq));
 }

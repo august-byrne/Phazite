@@ -83,11 +83,12 @@ public:
     // putting a sound file or one of its factory sounds on it, and finding its root key again, as undo steps; where it is
     // sliced, as parts of the sound's length, and its slices moved, added and taken away by hand (counted from 1), each an
     // undo step; and its slices written as notes into a new clip on its track at the play start, as an undo step.
-    // setSampleFile() returns false for a file that isn't a sound.
+    // setSampleFile() returns false for a file that isn't a sound; with leaveInstrumentFor given, a sampler in Instrument mode
+    // plays the sound in that mode instead, in the same step (internal/SamplerSound.h).
     juce::String getSampleName() const;
     bool hasSampleFile() const;
     int getFactorySample() const;
-    bool setSampleFile (const juce::File&) const;
+    bool setSampleFile (const juce::File&, std::optional<devices::Sampler::Mode> leaveInstrumentFor = std::nullopt) const;
     void setFactorySample (int index) const;
     void findRootKey() const;
     std::shared_ptr<const devices::Sampler::Sound> getSampleSound() const; // for drawing it; nullptr for another device
@@ -110,9 +111,18 @@ public:
 
     // The sampler's instrument (model/devices/SamplerInstrumentModel.h): what it is and how far its load is; putting one on it
     // (which plays it in Instrument mode) or taking it off, each an undo step; and reading its files again, which is none.
-    // setInstrument() returns false for a file that isn't an instrument's, or another device.
+    // setInstrument() returns false for a file that isn't an instrument's, or another device. getInstrumentFile(): the file
+    // the sampler names, none for none (or another device, or one gone), without asking how far its load is.
+    // getInstrumentPath(): the path it names as the song keeps it, none for none, read without making anything (no file, no
+    // allocation): what the editor compares at each tick, asking for the rest only once it, or a load, moved.
+    // canTakeDroppedFile(): whether a file dropped on its editor goes on it, by its name alone, reading nothing (for a drag over
+    // the editor): an instrument (setInstrument()) or a sound file (its sound, setSampleFile()); not a MIDI file, a preset or
+    // anything else, nor any file for another device.
     InstrumentInfo getInstrumentInfo() const;
+    juce::File getInstrumentFile() const;
+    juce::String getInstrumentPath() const;
     bool setInstrument (const juce::File&) const;
+    bool canTakeDroppedFile (const juce::File&) const;
     void clearInstrument() const;
     void reloadInstrument() const;
 

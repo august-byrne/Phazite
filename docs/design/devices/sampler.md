@@ -299,12 +299,42 @@ the frame every editor shares).
   the way it slices, Playback, Fade In, Fade Out, Choke, Through).
 - Then **Pitch** over **Voice**; the **Amp** envelope, drawn, with its points to drag; the **Filter** with its response
   drawn; its **Filter Envelope**; and the **LFO** with its wave drawn.
+- **In Instrument mode** (`src/ui/devices/SamplerInstrumentView.h`), the instrument takes the drawing's and the mode
+  row's place, and the button beside the modes names it (Instrument Choice). Its menu: **Choose an SFZ File...** (a file
+  chooser of `.sfz` files), **Reload**, **Show in Explorer** (Finder, the file manager) and **Remove** (one undo step).
+  An SFZ file dropped anywhere on the Sampler's part, from the browser or the system's file manager, counts as Choose,
+  in any mode: it switches to Instrument mode; any other file dropped is the sound, as before. A sound dropped in
+  Instrument mode switches it back to the mode it was in before Instrument (Classic where the editor didn't see one: it
+  was opened in Instrument mode), with that sound, as one undo step ("Put Vox on the Sampler"), the instrument still
+  named for Instrument again. While a file is held over the instrument's part, an outline goes round it, over the map
+  too, with "Drop it to play this instrument", or for a sound "Drop it to play this sound in place of the instrument".
+  Counts past a thousand are written with their thousands apart ("4,096 regions"), as the browser and the settings
+  write them.
+  - With none: "Choose an SFZ file, or drag one here", and a button that chooses.
+  - Loading: "Loading "Grand"...", a bar of its files read of how many in all (its text first, then each recording),
+    which a screen reader reads as "12 of 96 files read". The rest of the editor works meanwhile.
+  - Failed: why, as a sentence with its file and line ("Broken" couldn't be read: it includes "parts/a.sfz", which
+    isn't there (Broken.sfz, line 2).), with Reload and Choose beside it.
+  - Loaded: a map of its regions over a keyboard, from the C at or below its lowest key to the B at or above its
+    highest: the keys across, the velocities up, each region a see-through block (where they overlap, they darken one
+    another), and what plays as a key comes up, or only with the sustain pedal down or up, in a thin band along the top.
+    A screen reader gets "412 regions on 88 keys in 8 velocity layers, 61 release sounds". The map is drawn into a
+    picture kept until its regions, its size or the theme change. Under it, how large it is ("412 regions, 96
+    recordings, 310 MB") and, where anything was left out, a counted line ("3 settings not read, 12 regions left out, 2
+    files not found") that opens a card over the map listing it by group in plain words (the settings not read, by
+    name; the settings read once as they start; the regions left out, by why; the files not found, the first 100 and
+    how many more). The card's text can be selected and copied (Copy); Escape or Close closes it. No setting's name
+    shows outside the card.
+  - Faint in Instrument mode, as "What applies in Instrument mode" below says: Root, Reverse, the Amp envelope and its
+    Key Time. The voices' mode and Glide stay lit (they play in Instrument mode).
+  - What it shows is asked of the model only when a load moved on somewhere or the Sampler names another file, so at
+    rest nothing is worked out or repainted.
 
 ## Limits
 
-- A song names an instrument and loads it (see "Instruments"), but the window can't choose one yet: the editor's view of
-  an instrument and the browser's listing of them come next (roadmap 4.10). Until then the editor shows a fourth mode
-  button.
+- An instrument's map shows where its regions play; it doesn't light the keys held, and nothing of an instrument can be
+  edited in Phazite (its SFZ file is the instrument).
+- Swap isn't offered for an instrument's SFZ file in the browser (backlog).
 - An instrument's recordings are read whole into memory: ten minutes each at most, and 1 GiB for an instrument.
 - An instrument named anew (another Sampler, another project, the project opened again) is read again where its SFZ
   file or a file it includes changed on the disk; its recordings aren't checked (hundreds of files): one changed plays
@@ -360,14 +390,14 @@ in the Sampler, so this set judges it as it stands.
 - Its Instrument mode plays an instrument of many recordings, as an SFZ player does: regions on keys and velocities
   in layers, round robin, chance, groups that cut each other off, release sounds, the pedal, 64 voices; it reads them
   from tables of sincs with no spur within 94 dB of a tone read three semitones off (measured), at 15 % of a core
-  for 64 stereo voices. A song names an instrument and loads it in the background; the window's way to choose one
-  is roadmap 4.10's next step.
+  for 64 stereo voices. A song names an instrument and loads it in the background; the browser lists SFZ files as
+  instruments, and the editor chooses one, shows its load, its regions' map and what it left out.
 - Against a studio sampler, in its other modes it plays one sound in one zone; no slices that stretch with the tempo,
   no ping-pong loop, no pitch envelope and no settings for each slice (no backlog row).
 - Its pitch and cutoff move in steps of 16 samples, as the FM synth's (no backlog row); one free LFO, a mod wheel that
   does nothing, no aftertouch (backlog: "Modulation and expression in the Synth, the FM synth and the Sampler"); a
   Clean filter only (backlog: "The Filter's Driven character for the FM synth's and the Sampler's filters").
-- **Short of it: a way to choose an instrument in the window, slices that follow the tempo, and a pitch envelope**
+- **Short of it: slices that follow the tempo, and a pitch envelope**
   (by measurement; to be confirmed by ear).
 
 ## Instruments

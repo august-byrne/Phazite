@@ -1113,6 +1113,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/ReverbEditor.h
     src/ui/devices/SamplerEditor.cpp
     src/ui/devices/SamplerEditor.h
+    src/ui/devices/SamplerInstrumentView.cpp
+    src/ui/devices/SamplerInstrumentView.h
     src/ui/devices/SaturatorEditor.cpp
     src/ui/devices/SaturatorEditor.h
     src/ui/devices/SidechainMenus.cpp
@@ -1673,6 +1675,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ImportTests.cpp
         tests/InconsistentProjectTests.cpp
         tests/InspectorTests.cpp
+        tests/InstrumentFiles.h
         tests/JsonTests.cpp
         tests/KeptComponentsTests.cpp
         tests/LibraryTests.cpp
@@ -1768,6 +1771,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ReverbImpulseTests.cpp
         tests/ReverbTests.cpp
         tests/SamplerEditorTests.cpp
+        tests/SamplerInstrumentEditorTests.cpp
         tests/SamplerInstrumentModelTests.cpp
         tests/SamplerInstrumentTests.cpp
         tests/SamplerModelTests.cpp

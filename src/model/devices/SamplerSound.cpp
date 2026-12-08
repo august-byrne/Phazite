@@ -285,7 +285,8 @@ bool setSampleFile (Song& song, DeviceID id, const juce::File& file)
     return settings.has_value() && setSampleFile (song, id, file, *settings);
 }
 
-bool setSampleFile (Song& song, DeviceID id, const juce::File& file, const SampleSettings& settings)
+bool setSampleFile (Song& song, DeviceID id, const juce::File& file, const SampleSettings& settings,
+                    std::optional<devices::Sampler::Mode> leaveInstrumentFor)
 {
     if (! isSampler (song, id) || ! file.existsAsFile() || getFileKind (file) != FileKind::audio)
         return false;
@@ -294,6 +295,14 @@ bool setSampleFile (Song& song, DeviceID id, const juce::File& file, const Sampl
     const UndoStep step (song, "Put " + copy.getFileNameWithoutExtension() + " on the Sampler");
     setDeviceSound (song, id, schema::samplerSampleFile, getProjectPath (song, copy));
     setSoundSettings (song, id, settings.root, settings.fine, settings.loop);
+
+    constexpr auto instrumentPlayMode = devices::Sampler::Mode::instrument;
+    const ParameterRef modeParameter { id, "mode" };
+
+    if (leaveInstrumentFor.has_value() && *leaveInstrumentFor != instrumentPlayMode
+        && juce::roundToInt (getValueSetByHand (song, modeParameter)) == static_cast<int> (instrumentPlayMode))
+        setValueSetByHand (song, modeParameter, (float) static_cast<int> (*leaveInstrumentFor));
+
     return true;
 }
 
