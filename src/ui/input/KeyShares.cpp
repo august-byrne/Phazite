@@ -2,8 +2,12 @@
 #include "KeyShares.h"
 #include "CommandUI.h"
 
+#include <PhaziteText/ui-input.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::input;
+
 juce::Array<const Command*> findOthersWithKey (const CommandBridge& commands, const juce::String& commandID, const juce::KeyPress& key)
 {
     juce::Array<const Command*> others;
@@ -36,7 +40,8 @@ juce::StringArray describeKeyShare (const CommandBridge& commands, const KeyDisp
     if (others.isEmpty())
     {
         juce::StringArray losing;
-        juce::String how;
+        auto asDigit = false; // how the last of them runs: as the digit of its place, or by the character the key types
+        juce::String digitKey;
 
         for (const auto& match : keys.findMatches (pressed))
         {
@@ -44,15 +49,20 @@ juce::StringArray describeKeyShare (const CommandBridge& commands, const KeyDisp
                 continue;
 
             losing.add (match.command->name);
-            how = match.way == KeyDispatcher::Way::asDigit
-                      ? "as " + formatKey (match.shortcut.getTextDescription())
-                      : "by the " + juce::String::charToString (pressed.getTextCharacter()) + " it types";
+            asDigit = match.way == KeyDispatcher::Way::asDigit;
+            digitKey = asDigit ? formatKey (match.shortcut.getTextDescription()) : juce::String();
         }
 
         if (! losing.isEmpty())
-            lines.add ("Now this key runs " + losing.joinIntoString (", ") + ", " + how + "; given to " + command->name + ", it runs "
-                       + command->name + " instead, and " + losing.joinIntoString (", ") + (losing.size() == 1 ? " loses" : " lose")
-                       + " this key.");
+        {
+            const auto losers = losing.joinIntoString (", ");
+
+            if (asDigit)
+                lines.add (words::keyShares::shares::losesAsDigit (losing.size(), losers, digitKey, command->name));
+            else
+                lines.add (words::keyShares::shares::losesByCharacter (
+                    losing.size(), losers, juce::String::charToString (pressed.getTextCharacter()), command->name));
+        }
     }
 
     if (! others.isEmpty())
@@ -62,9 +72,7 @@ juce::StringArray describeKeyShare (const CommandBridge& commands, const KeyDisp
         for (const auto* other : others)
             names.add (other->name);
 
-        lines.add ((others.size() == 1 ? juce::String ("1 other command has this key: ")
-                                       : juce::String (others.size()) + " other commands have this key: ")
-                   + names.joinIntoString (", ") + ".");
+        lines.add (words::keyShares::shares::others (others.size(), names.joinIntoString (", ")));
 
         // Which runs, as KeyDispatcher::findCommandForKey() picks one: the enabled command of the highest priority, and of
         // those with the same, the one registered first.
@@ -74,15 +82,14 @@ juce::StringArray describeKeyShare (const CommandBridge& commands, const KeyDisp
             {
                 const auto* first = other->keyPriority > command->keyPriority ? other : command;
                 const auto* second = first == other ? command : other;
-                lines.add ("Both keep it: " + first->name + " runs whenever it can, " + second->name + " otherwise.");
+                lines.add (words::keyShares::shares::bothKeep (first->name, second->name));
             }
             else
             {
                 const auto otherFirst = registry.indexOf (other->id) < registry.indexOf (commandID);
                 const auto* first = otherFirst ? other : command;
                 const auto* second = otherFirst ? command : other;
-                lines.add ("Neither comes first: where both can run, " + first->name + " runs, and " + second->name + " only where "
-                           + first->name + " can't.");
+                lines.add (words::keyShares::shares::neitherFirst (first->name, second->name));
             }
         }
     }
@@ -100,17 +107,14 @@ juce::StringArray describeKeyShare (const CommandBridge& commands, const KeyDisp
         const auto shiftedText = formatKey (shifted.getTextDescription());
 
         if (const auto* own = keys.findShortcutOf (shifted); own != nullptr && own != command)
-            lines.add ("While the computer keyboard plays notes, " + keyText + " plays a note and " + shiftedText + " runs " + own->name
-                       + ", so " + command->name + " has no key then.");
+            lines.add (words::keyShares::shares::playsNoteShiftedRuns (keyText, shiftedText, own->name, command->name));
         else
-            lines.add ("While the computer keyboard plays notes, " + keyText + " plays a note, and " + shiftedText + " runs what " + keyText
-                       + " runs otherwise.");
+            lines.add (words::keyShares::shares::playsNoteShiftedRunsLetter (keyText, shiftedText));
     }
     else if (onlyShift && keyboard.usesKey (plain))
     {
         if (const auto* letters = keys.findShortcutOf (plain); letters != nullptr && letters != command)
-            lines.add ("While the computer keyboard plays notes, " + keyText + " runs " + command->name + ", not " + letters->name
-                       + " as Shift and a letter do otherwise.");
+            lines.add (words::keyShares::shares::runsNotLetter (keyText, command->name, letters->name));
     }
 
     return lines;

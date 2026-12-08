@@ -9,12 +9,16 @@
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     using devices::Age;
@@ -43,33 +47,26 @@ namespace
     // What a press takes, besides the band's ends (by their parameters): the wow, or nothing.
     constexpr int wowTarget = -1, nothing = -2;
 
-    const juce::String recordAbout ("The record turning at its speed, as far off its centre as its wow swings it, with a speck where each "
-                                    "crackle comes; beside it, the pitch it played over the last three seconds; under them, the band "
-                                    "the player keeps. Drag up or down for the wow and turn the wheel for its rate; drag the band's "
-                                    "ends for its low and high cut.");
-    const juce::String tapeAbout ("The tape's two reels turning at the wow's rate, the tape running between them over the head, its line "
-                                  "breaking where a dropout comes; beside them, the pitch it played over the last three seconds; under "
-                                  "them, the band the machine keeps. Drag up or down for the wow and turn the wheel for its rate; drag "
-                                  "the band's ends for its low and high cut.");
+    const juce::String recordAbout (words::ageEditor::texts::theRecordTurningAt);
+    const juce::String tapeAbout (words::ageEditor::texts::theTapesTwoReels);
 
     // Each medium's page: what the tab says it is.
     const std::vector<juce::String> mediumTips {
-        "Record: a turntable's warp and wow, the groove's distortion of the loud highs, and its surface's hiss and crackle",
-        "Tape: a tape machine's drift and flutter, its saturation and head bump, and its hiss and dropouts",
+        words::ageEditor::texts::recordATurntablesWarp,
+        words::ageEditor::texts::tapeATapeMachines,
     };
 
     // What the hint bar says of what a press takes.
     juce::String describe (int target, bool tape)
     {
         if (target == wowTarget)
-            return tape ? "Drag up or down for the wow: how far the tape's pitch drifts. The wheel turns how fast it drifts."
-                        : "Drag up or down for the wow: how far the record's pitch swings. The wheel turns how fast it swings.";
+            return tape ? words::ageEditor::texts::dragTapeWow : words::ageEditor::texts::dragRecordWow;
 
         if (target == Age::lowCut)
-            return "Drag sideways to move the band's low end, the low cut: nothing below it is kept.";
+            return words::ageEditor::texts::dragLowCut;
 
         if (target == Age::highCut)
-            return "Drag sideways to move the band's high end, the high cut: nothing above it is kept.";
+            return words::ageEditor::texts::dragHighCut;
 
         return tape ? tapeAbout : recordAbout;
     }
@@ -372,7 +369,7 @@ private:
     // Its title and its hint for the medium it draws, and what the hint bar says of what a press takes.
     void showMedium()
     {
-        setTitle (showsTape() ? "Tape" : "Record");
+        setTitle (showsTape() ? words::ageEditor::titles::tape : words::ageEditor::titles::record);
         drag.handlesChanged();
         drag.describeElsewhere (describe (nothing, showsTape()));
     }
@@ -533,7 +530,7 @@ private:
         g.setColour (lit > 0.0f ? tint.interpolatedWith (p.text, 0.5f * lit) : tint);
         g.fillEllipse (circle (stylus, GraphTint::handleRadius));
 
-        graph::paintReadout (g, p, area, juce::String (juce::roundToInt (values[Age::wowRate] * 60.0f)) + " rpm",
+        graph::paintReadout (g, p, area, words::ageEditor::readouts::rpm (juce::roundToInt (values[Age::wowRate] * 60.0f)),
                              juce::Justification::bottomLeft);
     }
 
@@ -631,8 +628,8 @@ private:
         g.setColour (tint);
         g.strokePath (history.makeLine (inner, yFor), juce::PathStrokeType (GraphTint::curveWidth));
 
-        graph::paintReadouts (g, p, area, "Pitch " + formatCents (shownPitch),
-                              juce::String::fromUTF8 ("\xc2\xb1") + formatCents (scale).trimCharactersAtStart ("+"));
+        graph::paintReadouts (g, p, area, words::ageEditor::readouts::pitch (formatCents (shownPitch)),
+                              words::ageEditor::readouts::plusOrMinus (formatCents (scale).trimCharactersAtStart ("+")));
     }
 
     void paintBand (juce::Graphics& g, const Palette& p, juce::Colour tint)
@@ -661,9 +658,10 @@ private:
                 paintLitRing (g, p, end, GraphTint::markCorner);
         }
 
-        graph::paintReadout (g, p, area,
-                             graph::formatFrequency (values[Age::lowCut]) + " to " + graph::formatFrequency (values[Age::highCut]),
-                             juce::Justification::centred);
+        graph::paintReadout (
+            g, p, area,
+            words::deviceGraph::range (graph::formatFrequency (values[Age::lowCut]), graph::formatFrequency (values[Age::highCut])),
+            juce::Justification::centred);
     }
 };
 
@@ -685,30 +683,32 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
     };
 
     // What the two media share: the picture's place, the Wobble and the Stereo, the same components in both.
-    const auto wobblePart = switched (makeControlsPart ("Wobble", { Age::wow, Age::wowRate, Age::flutter }, 3), Age::wobble);
-    const auto stereoPart = switched (makeControlsPart ("Stereo", { Age::width, Age::bassMono }, 2), Age::stereo);
+    const auto wobblePart =
+        switched (makeControlsPart (words::ageEditor::texts::wobble, { Age::wow, Age::wowRate, Age::flutter }, 3), Age::wobble);
+    const auto stereoPart = switched (makeControlsPart (words::ageEditor::texts::stereo, { Age::width, Age::bassMono }, 2), Age::stereo);
 
     // The record: its crackle, and the groove's distortion.
-    const DeviceLayout::Part record { .title = "Record",
+    const DeviceLayout::Part record { .title = words::ageEditor::texts::record,
                                       .content = &shown,
                                       .width = 320,
                                       .height = 196,
                                       .minimumHeight = 136,
                                       .grows = true,
                                       .minimumWidth = GraphTint::minimumWidth };
-    const auto recordNoise = switched (makeControlsPart ("Noise", { Age::hiss, Age::crackle, Age::density }, 3), Age::noise);
-    const auto recordDrive = switched (makeControlsPart ("Drive", { Age::distortion }, 1), Age::drive);
+    const auto recordNoise =
+        switched (makeControlsPart (words::ageEditor::texts::noise, { Age::hiss, Age::crackle, Age::density }, 3), Age::noise);
+    const auto recordDrive = switched (makeControlsPart (words::ageEditor::texts::drive, { Age::distortion }, 1), Age::drive);
 
     // The tape: its dropouts, its saturation and its head bump.
-    const DeviceLayout::Part tape { .title = "Tape",
+    const DeviceLayout::Part tape { .title = words::ageEditor::texts::tape,
                                     .content = &shown,
                                     .width = 320,
                                     .height = 196,
                                     .minimumHeight = 136,
                                     .grows = true,
                                     .minimumWidth = GraphTint::minimumWidth };
-    const auto tapeNoise = switched (makeControlsPart ("Noise", { Age::hiss, Age::dropouts }, 2), Age::noise);
-    const auto tapeDrive = switched (makeControlsPart ("Drive", { Age::distortion, Age::headBump }, 2), Age::drive);
+    const auto tapeNoise = switched (makeControlsPart (words::ageEditor::texts::noise, { Age::hiss, Age::dropouts }, 2), Age::noise);
+    const auto tapeDrive = switched (makeControlsPart (words::ageEditor::texts::drive, { Age::distortion, Age::headBump }, 2), Age::drive);
 
     setModes (Age::medium,
               { { { record }, { wobblePart, recordNoise }, { recordDrive, stereoPart } },

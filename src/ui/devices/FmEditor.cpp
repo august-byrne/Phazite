@@ -5,14 +5,21 @@
 #include "devices/dsp/Envelopes.h"
 #include "devices/fm/FmSynth.h"
 #include "model/base/Utf8.h"
+#include "text/Text.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
+
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
 
 #include <algorithm>
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::FmSynth;
@@ -33,15 +40,11 @@ namespace
     }
 
     // What each algorithm is good for, as the eight say it under their pictures.
-    constexpr const char* algorithmUses[] = {
-        "Each bends the next: one rich, bright tone for basses, leads and growls",
-        "Two bend a stack: deep basses, as the TX81Z's Lately Bass",
-        "A chain and one more bend one: mallets, plucks and clavs",
-        "Three bend one: rich basses and brass",
-        "Two pairs, each a modulator over a carrier: electric pianos and bells",
-        "A stack beside one alone: a growl over a clean sub",
-        "One bends three: brass, strings and organs",
-        "Four heard side by side, none bent: organs and additive tones",
+    constexpr text::Text algorithmUses[] = {
+        words::fmEditor::algorithmUses::chain,         words::fmEditor::algorithmUses::twoBendAStack,
+        words::fmEditor::algorithmUses::chainAndOne,   words::fmEditor::algorithmUses::threeBendOne,
+        words::fmEditor::algorithmUses::twoPairs,      words::fmEditor::algorithmUses::stackBesideOne,
+        words::fmEditor::algorithmUses::oneBendsThree, words::fmEditor::algorithmUses::fourHeard,
     };
 
     static_assert (std::size (algorithmUses) == (size_t) FmSynth::numAlgorithms);
@@ -62,9 +65,9 @@ namespace
     juce::String getTargetsText (int algorithm, int op)
     {
         if (FmSynth::isCarrier (algorithm, op))
-            return "Heard";
+            return words::fmEditor::texts::heard;
 
-        auto text = juce::String::fromUTF8 ("\xe2\x86\x92");
+        auto text = juce::String (words::fmEditor::targets::arrow);
         const auto targets = FmSynth::getTargets (algorithm, op);
 
         for (int target = FmSynth::numOperators - 1; target >= 0; --target)
@@ -85,11 +88,9 @@ namespace
                 numbers.add (juce::String (target + 1));
 
         if (numbers.size() == 1)
-            return "operator " + numbers[0];
+            return words::fmEditor::targets::one (numbers[0]);
 
-        const auto last = numbers[numbers.size() - 1];
-        numbers.remove (numbers.size() - 1);
-        return "operators " + numbers.joinIntoString (", ") + " and " + last;
+        return words::fmEditor::targets::several (text::joinList (numbers));
     }
 
     // Where each operator sits in an algorithm's picture, from 0 to 1 across and up: the carriers along the bottom, the
@@ -479,11 +480,11 @@ namespace
             setTitle (getParameterName (FmSynth::getParameterIndex (op, Field::wave)));
             setFocusContainerType (FocusContainerType::focusContainer);
 
-            static constexpr const char* tooltips[] = {
-                "Sine: the pure tone that FM bends into every other; the DX7 had nothing else",
-                "Triangle: softer and hollow, odd harmonics only, falling away fast",
-                "Saw: every harmonic, bright and buzzing, band-limited so that it doesn't alias",
-                "Square: odd harmonics only, hollow and reedy",
+            static constexpr text::Text tooltips[] = {
+                words::fmEditor::texts::sineThePureTone,
+                words::fmEditor::texts::triangleSofterAndHollow,
+                words::fmEditor::texts::sawEveryHarmonicBright,
+                words::fmEditor::texts::squareOddHarmonicsOnly,
             };
 
             const auto& choices = FmSynth::info.parameters[(size_t) FmSynth::getParameterIndex (op, Field::wave)].choices;
@@ -728,11 +729,8 @@ public:
 
         // What a screen reader reads of it: the algorithm it plays, and what it is good for.
         const auto chosen = getChosen();
-        setDescription ("Algorithm " + juce::String (chosen + 1) + " of 8, " + getAlgorithmName (chosen) + ": " + algorithmUses[chosen]
-                        + ". Click to see all eight, or step through them with the arrow keys.");
-        setTooltip (juce::String (algorithmUses[chosen])
-                    + ". Click for all eight. Under it, the harmonics the operators make together as a note strikes (or as the "
-                      "newest note plays): the more modulation, the more of them and the higher they reach");
+        setDescription (words::fmEditor::algorithm::description (chosen + 1, getAlgorithmName (chosen), algorithmUses[chosen]));
+        setTooltip (words::fmEditor::algorithm::tooltip (algorithmUses[chosen]));
         repaint();
     }
 
@@ -876,11 +874,11 @@ private:
     {
     public:
         explicit StepButton (bool forward)
-            : juce::Button (forward ? "Next algorithm" : "Previous algorithm"),
+            : juce::Button (forward ? words::fmEditor::texts::nextAlgorithm : words::fmEditor::texts::previousAlgorithm),
               right (forward)
         {
             setTitle (getName());
-            setTooltip (forward ? "Plays the next algorithm" : "Plays the algorithm before");
+            setTooltip (forward ? words::fmEditor::tooltips::playsTheNextAlgorithm : words::fmEditor::tooltips::playsTheAlgorithmBefore);
         }
 
         void paintButton (juce::Graphics& g, bool over, bool down) override
@@ -934,8 +932,8 @@ public:
         : editor (&e),
           algorithm (getParameterOf (e.getDevice(), FmSynth::algorithm))
     {
-        setTitle ("Algorithms");
-        setDescription ("The eight algorithms: which operators modulate which, and which are heard. Click one to play it.");
+        setTitle (words::fmEditor::titles::algorithms);
+        setDescription (words::fmEditor::descriptions::theEightAlgorithmsWhich);
 
         for (int op = 0; op < FmSynth::numOperators; ++op)
         {
@@ -1067,7 +1065,7 @@ public:
         };
 
         envelope = &e.keep (std::make_unique<EnvelopeView> (
-            "Operator " + juce::String (op + 1) + " envelope", getParameterOf (handle, FmSynth::getParameterIndex (op, Field::attack)),
+            words::fmEditor::operatorEnvelope (op + 1), getParameterOf (handle, FmSynth::getParameterIndex (op, Field::attack)),
             getParameterOf (handle, FmSynth::getParameterIndex (op, Field::decay)),
             getParameterOf (handle, FmSynth::getParameterIndex (op, Field::sustain)),
             getParameterOf (handle, FmSynth::getParameterIndex (op, Field::release)), shown));
@@ -1076,13 +1074,13 @@ public:
                              getParameterOf (handle, FmSynth::getParameterIndex (op, Field::releaseCurve)));
         content.addAndMakeVisible (*envelope);
 
-        level = &make (Field::level, "Level", ParameterStrip::Look::amount);
+        level = &make (Field::level, words::fmEditor::texts::level, ParameterStrip::Look::amount);
         level->fillColour = [this] { return getRoleColour (*level, FmSynth::isCarrier (std::max (0, shownAlgorithm), op)); };
-        ratio = &make (Field::ratio, "Ratio", ParameterStrip::Look::field);
+        ratio = &make (Field::ratio, words::fmEditor::texts::ratio, ParameterStrip::Look::field);
         fine = &make (Field::fine, {}, ParameterStrip::Look::field);
-        frequency = &make (Field::frequency, "Hz", ParameterStrip::Look::field);
+        frequency = &make (Field::frequency, words::fmEditor::texts::hz, ParameterStrip::Look::field);
         ratio->textFromValueFunction = [] (double value)
-        { return juce::String::fromUTF8 ("\xc3\x97") + juce::String (value, juce::exactlyEqual (value, std::round (value)) ? 0 : 1); };
+        { return juce::String (words::fmEditor::ratio (juce::String (value, juce::exactlyEqual (value, std::round (value)) ? 0 : 1))); };
         fine->textFromValueFunction = [] (double value)
         { return (value > 0.0 ? "+." : ".") + juce::String (juce::roundToInt (value * 100.0)).paddedLeft ('0', 2); };
         frequency->textFromValueFunction = [] (double value)
@@ -1104,22 +1102,24 @@ public:
         feedback = &make (Field::feedback, {}, ParameterStrip::Look::amount);
         feedback->textFromValueFunction = [] (double value)
         {
-            const auto percent = juce::String (juce::roundToInt (std::abs (value) * 100.0)) + "%";
-            return value > 0.005 ? "Saw " + percent : value < -0.005 ? "Square " + percent : juce::String ("No feedback");
+            const auto percent = juce::roundToInt (std::abs (value) * 100.0);
+            namespace said = words::fmEditor::feedback;
+            return value > 0.005    ? juce::String (said::saw (units::percent (percent)))
+                   : value < -0.005 ? juce::String (said::square (units::percent (percent)))
+                                    : juce::String (said::none);
         };
-        startPhase = &make (Field::startPhase, "Phase", ParameterStrip::Look::field);
-        detune = &make (Field::detune, "Detune", ParameterStrip::Look::field);
-        velocity = &make (Field::velocity, "Velocity", ParameterStrip::Look::amount);
-        keyScale = &make (Field::keyScale, "Key", ParameterStrip::Look::amount);
+        startPhase = &make (Field::startPhase, words::fmEditor::texts::phase, ParameterStrip::Look::field);
+        detune = &make (Field::detune, words::fmEditor::texts::detune, ParameterStrip::Look::field);
+        velocity = &make (Field::velocity, words::fmEditor::texts::velocity, ParameterStrip::Look::amount);
+        keyScale = &make (Field::keyScale, words::fmEditor::texts::key, ParameterStrip::Look::amount);
 
         wave = &e.keep (std::make_unique<WaveChoice> (handle, op));
         e.addControl (FmSynth::getParameterIndex (op, Field::wave), *wave);
-        fixedSwitch = &e.keep (std::make_unique<ParameterSwitch> (
-            handle, FmSynth::getParameterIndex (op, Field::fixed), "Fixed",
-            "Plays the operator at a fixed frequency, whatever the note, rather than at a ratio of its pitch: for drums, noise and "
-            "metallic sounds"));
+        fixedSwitch =
+            &e.keep (std::make_unique<ParameterSwitch> (handle, FmSynth::getParameterIndex (op, Field::fixed),
+                                                        words::fmEditor::texts::fixed, words::fmEditor::texts::playsTheOperatorAt));
         e.addControl (FmSynth::getParameterIndex (op, Field::fixed), *fixedSwitch);
-        feedbackCaption = &e.keep (std::make_unique<GroupCaption> ("Feedback"));
+        feedbackCaption = &e.keep (std::make_unique<GroupCaption> (words::fmEditor::texts::feedback));
 
         groups[(size_t) Group::envelope].addAndMakeVisible (*attack);
         groups[(size_t) Group::envelope].addAndMakeVisible (*attackBend);
@@ -1144,7 +1144,7 @@ public:
         }
 
         groupArea.setInterceptsMouseClicks (false, true);
-        setTitle ("Operator " + juce::String (op + 1));
+        setTitle (words::fmEditor::operatorName (op + 1));
     }
 
     // The column's group, under the tabs, which the operators' part places and shows faint with the column.
@@ -1328,51 +1328,33 @@ private:
     // What its controls do in its role, as their tooltips (and the hint bar) say it.
     void describe (int algorithm, bool carrier)
     {
-        const auto number = juce::String (op + 1);
+        namespace tips = words::fmEditor::operatorTips;
+        const auto number = op + 1;
         const auto bends = carrier ? juce::String() : describeTargets (algorithm, op);
-        const auto drag = juce::String (". Drag up or down, or click it and type a value; double-click for where it started, or "
-                                        "right-click to automate or modulate it");
 
-        header.setTooltip (carrier
-                               ? "Operator " + number + " is a carrier: you hear it. Its level is how loud it plays, its ratio its pitch"
-                               : "Operator " + number + " is a modulator: you don't hear it, it bends the wave of " + bends
-                                     + ". Its level is how bright that sounds, its ratio which overtones it adds");
-        level->setTooltip ((carrier ? "How loud operator " + number + " plays"
-                                    : "How strongly operator " + number + " bends " + bends + ": the higher, the brighter")
-                           + drag);
+        // Each control's tooltip: what it does, then how to change it.
+        const auto withDrag = [] (const juce::String& what) { return juce::String (tips::withDrag (what)); };
+
+        header.setTooltip (carrier ? juce::String (tips::carrier (number)) : juce::String (tips::modulator (number, bends)));
+        level->setTooltip (
+            withDrag (carrier ? juce::String (tips::carrierLevel (number)) : juce::String (tips::modulatorLevel (number, bends))));
         ratio->setTooltip (
-            (carrier ? "Operator " + number + "'s pitch, a multiple of the note's: 1 plays the note, 2 an octave up, 0.5 an octave down"
-                     : "Which overtones operator " + number + " adds to " + bends
-                           + ": 1 gives a saw-like tone, 2 a hollow, square-like one, higher ones brighter")
-            + drag);
-        fine->setTooltip ("Moves operator " + number + "'s ratio between its steps, out of tune with the note: bells, metal and chimes"
-                          + drag);
-        frequency->setTooltip ("Operator " + number + "'s fixed frequency, the same for every note" + drag);
-        feedback->setTooltip ("Feeds operator " + number
-                              + "'s wave back into itself: to the right toward a saw (every harmonic), to the left toward a square (odd "
-                                "harmonics only), each brightest at 50 % (the DX7's feedback 6); further, rougher, toward noise at 100 % "
-                                "(its 7)"
-                              + drag);
-        startPhase->setTooltip ("Where in its wave operator " + number
-                                + " starts each note, while Phase (under Voice) is Reset: 180 degrees turns a sine or a triangle upside "
-                                  "down. What the operators make together depends on where each starts against the others"
-                                + drag);
-        detune->setTooltip ("Pulls operator " + number + " a few cents off its ratio: two operators a little apart beat, as a chorus does"
-                            + drag);
-        velocity->setTooltip ("How much a harder note makes operator " + number + (carrier ? " louder" : " bend harder, brighter") + drag);
-        keyScale->setTooltip ("How much operator " + number
-                              + " falls each octave up from middle C (rises below it), so that high notes don't turn harsh; below 0, the "
-                                "other way"
-                              + drag);
-        attack->setTooltip ("How long operator " + number + " takes to reach its peak" + drag);
-        decay->setTooltip ("How long it then takes to fall to its sustain" + drag);
-        sustain->setTooltip ("Where it stays while the key is held" + drag);
-        release->setTooltip ("How long it takes to fall silent after the key is let go" + drag);
+            withDrag (carrier ? juce::String (tips::carrierRatio (number)) : juce::String (tips::modulatorRatio (number, bends))));
+        fine->setTooltip (withDrag (tips::fine (number)));
+        frequency->setTooltip (withDrag (tips::frequency (number)));
+        feedback->setTooltip (withDrag (tips::feedback (number)));
+        startPhase->setTooltip (withDrag (tips::startPhase (number)));
+        detune->setTooltip (withDrag (tips::detune (number)));
+        velocity->setTooltip (
+            withDrag (carrier ? juce::String (tips::carrierVelocity (number)) : juce::String (tips::modulatorVelocity (number))));
+        keyScale->setTooltip (withDrag (tips::keyScale (number)));
+        attack->setTooltip (withDrag (tips::attack (number)));
+        decay->setTooltip (withDrag (tips::decay));
+        sustain->setTooltip (withDrag (tips::sustain));
+        release->setTooltip (withDrag (tips::release));
 
         for (auto* bend : { attackBend, decayBend, releaseBend })
-            bend->setTooltip ("How the stage beside it bends: to the left fast at first, to the right slow at first. The envelope's "
-                              "handles bend it too"
-                              + drag);
+            bend->setTooltip (withDrag (tips::bend));
     }
 };
 
@@ -1544,18 +1526,18 @@ FmEditor::FmEditor (const DeviceHandle& handle)
         column->getGroupArea().addMouseListener (hoverWatcher.get(), true);
     }
 
-    groupTabs = { &keep (std::make_unique<GroupTab> (*this, Group::envelope, "Envelope",
-                                                     "Shows the operators' envelopes: the times, the sustain and how each stage bends")),
-                  &keep (std::make_unique<GroupTab> (*this, Group::tone, "Tone",
-                                                     "Shows the operators' waves, their feedback and where each wave starts a note")),
-                  &keep (std::make_unique<GroupTab> (*this, Group::pitch, "Pitch",
-                                                     "Shows whether the operators play at a fixed frequency, and their detune")),
-                  &keep (std::make_unique<GroupTab> (*this, Group::scaling, "Scaling",
-                                                     "Shows how much velocity and the key change the operators' levels")) };
+    groupTabs = { &keep (std::make_unique<GroupTab> (*this, Group::envelope, words::fmEditor::texts::envelope,
+                                                     words::fmEditor::texts::showsTheOperatorsEnvelopes)),
+                  &keep (std::make_unique<GroupTab> (*this, Group::tone, words::fmEditor::texts::tone,
+                                                     words::fmEditor::texts::showsTheOperatorsWaves)),
+                  &keep (std::make_unique<GroupTab> (*this, Group::pitch, words::fmEditor::texts::pitch,
+                                                     words::fmEditor::texts::showsWhetherTheOperators)),
+                  &keep (std::make_unique<GroupTab> (*this, Group::scaling, words::fmEditor::texts::scaling,
+                                                     words::fmEditor::texts::showsHowMuchVelocity)) };
 
     auto& part = keep (std::make_unique<OperatorsPart> (view, timbre, columns, groupTabs));
     operators = &part;
-    const DeviceLayout::Part operatorsPart { .title = "Operators",
+    const DeviceLayout::Part operatorsPart { .title = words::fmEditor::texts::operators,
                                              .content = &part,
                                              .width = OperatorsPart::getPreferredWidth(),
                                              .height = OperatorsPart::getPreferredHeight(),
@@ -1563,15 +1545,18 @@ FmEditor::FmEditor (const DeviceHandle& handle)
                                              .grows = false };
 
     // How it plays: its pitch envelope and the envelopes' Key Time, then its voices, Phase and Spread.
-    const auto pitch = makeControlsPart (
-        "Pitch", { { FmSynth::pitchAmount, "Amount" }, { FmSynth::pitchDecay, "Decay" }, { FmSynth::keyTime, "Key Time" } }, 3);
-    const auto voice = makeControlsPart ("Voice",
-                                         { { FmSynth::voiceMode, "Mode" },
-                                           { FmSynth::glide, "Glide" },
-                                           { FmSynth::bendRange, "Bend" },
-                                           { FmSynth::phase, "Phase" },
-                                           { FmSynth::spread, "Spread" },
-                                           { FmSynth::outputLevel, "Level" } },
+    const auto pitch = makeControlsPart (words::fmEditor::texts::pitch,
+                                         { { FmSynth::pitchAmount, words::fmEditor::texts::amount },
+                                           { FmSynth::pitchDecay, words::fmEditor::texts::decay },
+                                           { FmSynth::keyTime, words::fmEditor::texts::keyTime } },
+                                         3);
+    const auto voice = makeControlsPart (words::fmEditor::texts::voice,
+                                         { { FmSynth::voiceMode, words::fmEditor::texts::mode },
+                                           { FmSynth::glide, words::fmEditor::texts::glide },
+                                           { FmSynth::bendRange, words::fmEditor::texts::bend },
+                                           { FmSynth::phase, words::fmEditor::texts::phase },
+                                           { FmSynth::spread, words::fmEditor::texts::spread },
+                                           { FmSynth::outputLevel, words::fmEditor::texts::level } },
                                          3);
 
     // The filter and the LFO, each switched on at its title.
@@ -1581,8 +1566,8 @@ FmEditor::FmEditor (const DeviceHandle& handle)
                                               .resonance = FmSynth::resonance,
                                               .keyTracking = FmSynth::keyTracking,
                                               .slope = FmSynth::filterSlope,
-                                              .more = { { FmSynth::filterEnvelope, "Envelope" },
-                                                        { FmSynth::filterVelocity, "Velocity" } } };
+                                              .more = { { FmSynth::filterEnvelope, words::fmEditor::texts::envelope },
+                                                        { FmSynth::filterVelocity, words::fmEditor::texts::velocity } } };
     auto& filterView = makeFilterView (filterParameters, FmSynth::info, FmSynth::getFilterMagnitude,
                                        [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; });
     const auto filter = makeFilterPart (filterParameters, filterView);
@@ -1590,8 +1575,8 @@ FmEditor::FmEditor (const DeviceHandle& handle)
     // The filter's envelope, as the sampler's editor shows its own: its picture, whose points drag and whose stages bend, over
     // its times, sustain and bends. It shows faint with the filter while that is off (refresh()).
     const auto filterEnvelope =
-        makeEnvelopePart ({ .title = "Filter Envelope",
-                            .pictureTitle = "Filter envelope",
+        makeEnvelopePart ({ .title = words::fmEditor::texts::filterEnvelope,
+                            .pictureTitle = words::fmEditor::texts::filterEnvelopePicture,
                             .attack = FmSynth::filterAttack,
                             .decay = FmSynth::filterDecay,
                             .sustain = FmSynth::filterSustain,
@@ -1604,14 +1589,14 @@ FmEditor::FmEditor (const DeviceHandle& handle)
     filterEnvelopePart = filterEnvelope.content;
     filterOn = getParameterOf (device, FmSynth::filterOn);
 
-    const auto lfo = makeLfoPart ({ .title = "LFO",
-                                    .pictureTitle = "LFO wave",
+    const auto lfo = makeLfoPart ({ .title = words::fmEditor::texts::lfo,
+                                    .pictureTitle = words::fmEditor::texts::lfoWave,
                                     .shape = FmSynth::lfoShape,
                                     .rate = FmSynth::lfoRate,
-                                    .controls = { { FmSynth::lfoShape, "Shape" },
-                                                  { FmSynth::lfoRate, "Rate" },
-                                                  { FmSynth::lfoTarget, "Target" },
-                                                  { FmSynth::lfoDepth, "Depth" } },
+                                    .controls = { { FmSynth::lfoShape, words::fmEditor::texts::shape },
+                                                  { FmSynth::lfoRate, words::fmEditor::texts::rate },
+                                                  { FmSynth::lfoTarget, words::fmEditor::texts::target },
+                                                  { FmSynth::lfoDepth, words::fmEditor::texts::depth } },
                                     .columns = 2,
                                     .phase = [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; },
                                     .depth = FmSynth::lfoDepth,

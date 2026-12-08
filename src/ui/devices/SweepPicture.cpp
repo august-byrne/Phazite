@@ -9,8 +9,12 @@
 #include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::Motion;
@@ -149,7 +153,7 @@ juce::String SweepPicture::getRateText() const
         return phazite::toString (name);
     }
 
-    return juce::String (values[Motion::rate], 2) + " Hz";
+    return units::hertz (juce::String (values[Motion::rate], 2));
 }
 
 void SweepPicture::shownAgain()

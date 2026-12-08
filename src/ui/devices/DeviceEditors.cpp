@@ -41,12 +41,16 @@
 #include "model/base/Utf8.h"
 #include "model/mixer/MixerModel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <algorithm>
 #include <string_view>
 #include <vector>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     // The editor of a device without one of its own (createParameterEditor()).
@@ -92,9 +96,9 @@ namespace
                 return toString (device.getInfo()->name);
 
             if (count == 1)
-                return "Parameter " + juce::String (first + 1);
+                return words::deviceEditors::parameter (first + 1);
 
-            return "Parameters " + juce::String (first + 1) + " to " + juce::String (first + count);
+            return words::deviceEditors::parameters (first + 1, first + count);
         }
     };
 

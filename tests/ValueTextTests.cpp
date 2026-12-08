@@ -181,6 +181,11 @@ TEST_CASE ("Tempos read in beats per minute, to a hundredth, and time signatures
     CHECK (phazite::ui::formatTempo (87.25) == "87.25 BPM");
     CHECK (phazite::ui::formatTempo (99.999) == "100 BPM");
 
+    // The number alone, which a range of tempos is written with ("50 to 260 BPM"), not cut from the shown text.
+    CHECK (phazite::ui::formatTempoValue (120.0) == "120");
+    CHECK (phazite::ui::formatTempoValue (128.5) == "128.5");
+    CHECK (phazite::ui::formatTempoValue (99.999) == "100");
+
     CHECK (phazite::ui::parseTempo ("128").value_or (0.0) == doctest::Approx (128.0));
     CHECK (phazite::ui::parseTempo (" 128.5 bpm ").value_or (0.0) == doctest::Approx (128.5));
     CHECK (phazite::ui::parseTempo ("90BPM").value_or (0.0) == doctest::Approx (90.0));

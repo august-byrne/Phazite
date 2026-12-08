@@ -68,7 +68,7 @@ private:
     std::unordered_set<TrackID> selectedChannels, relatedChannels; // as updateSelection() found them, for strips made later
     std::optional<TrackID> shownChannel;                           // whose devices the lower panel shows, likewise
     MasterStrip master;
-    IconButton addReturnButton { "Add Return Track", Icon::plus }; // in a slim column after the returns, left of the master
+    IconButton addReturnButton; // in a slim column after the returns, left of the master
 
     void showProject(); // the open project's channels, or none while no project is open
     void rebuild();     // after tracks were added, deleted or moved

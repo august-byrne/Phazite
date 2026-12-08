@@ -9,10 +9,16 @@
 #include "model/project/ProjectContext.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::Vocoder;
@@ -39,14 +45,12 @@ public:
           device (d),
           formant (getParameterOf (device, Vocoder::formant))
     {
-        setTitle ("Vocoder bands");
-        setDescription ("The voice's level in each band, a column of lights where the carrier plays the band, over a mark where it "
-                        "listens to the voice. Drag sideways to move the carrier's bands up or down (Formant).");
+        setTitle (words::vocoderEditor::titles::vocoderBands);
+        setDescription (words::vocoderEditor::descriptions::theVoicesLevelIn);
 
         // The whole picture moves the carrier's bands: a left-and-right arrow over it, and the hint bar says so.
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
-        setTooltip ("Drag sideways to move the carrier's bands up or down (Formant): a smaller or larger voice; with Shift in fine "
-                    "steps; double-click for its default; right-click for its menu");
+        setTooltip (words::vocoderEditor::tooltips::dragSidewaysToMove);
 
         parameters = getAllParameters (device, Vocoder::info);
         values = getDefaultValues (Vocoder::info);
@@ -77,17 +81,19 @@ public:
         switch (devices::choice<Vocoder::Carrier> (values, Vocoder::carrier, (int) Vocoder::Carrier::track + 1))
         {
             case Vocoder::Carrier::buzz:
-                return "Buzz " + juce::MidiMessage::getMidiNoteName (buzzNote + juce::roundToInt (values[Vocoder::pitch]), true, true, 4);
+                return words::vocoderEditor::carriers::buzz (
+                    juce::MidiMessage::getMidiNoteName (buzzNote + juce::roundToInt (values[Vocoder::pitch]), true, true, 4));
             case Vocoder::Carrier::noise:
-                return "Noise";
+                return words::vocoderEditor::texts::noise;
             case Vocoder::Carrier::voice:
-                return "Voice";
+                return words::vocoderEditor::texts::voice;
             case Vocoder::Carrier::track:
                 break;
         }
 
         const auto source = device.getSidechainSource();
-        return source.track.isValid() ? "Track: " + source.name : juce::String ("Track: pick one by the carrier");
+        return source.track.isValid() ? juce::String (words::vocoderEditor::carriers::track (source.name))
+                                      : juce::String (words::vocoderEditor::carriers::noTrack);
     }
 
     // Under the pointer, or dragged: the lines from the marks to the columns, which a drag leans, light up.
@@ -144,14 +150,16 @@ public:
         }
 
         // What it says, and the carrier, in the warning colour when it needs a track; the consonant light.
-        const auto formantText = std::abs (values[Vocoder::formant]) > 0.05f
-                                     ? "  Formant " + juce::String (values[Vocoder::formant] > 0.0f ? "+" : "")
-                                           + juce::String (values[Vocoder::formant], 1) + " st"
-                                     : juce::String();
-        graph::paintReadout (g, p, area,
-                             juce::String (count) + " bands  " + graph::formatFrequency (values[Vocoder::lowFrequency]) + " to "
-                                 + graph::formatFrequency (values[Vocoder::highFrequency]) + formantText,
-                             juce::Justification::topLeft);
+        namespace readouts = words::vocoderEditor::readouts;
+        const auto low = graph::formatFrequency (values[Vocoder::lowFrequency]);
+        const auto high = graph::formatFrequency (values[Vocoder::highFrequency]);
+        const auto readout =
+            std::abs (values[Vocoder::formant]) > 0.05f
+                ? juce::String (readouts::bandsAndFormant (count, low, high,
+                                                           units::semitones (juce::String (values[Vocoder::formant] > 0.0f ? "+" : "")
+                                                                             + juce::String (values[Vocoder::formant], 1))))
+                : juce::String (readouts::bands (count, low, high));
+        graph::paintReadout (g, p, area, readout, juce::Justification::topLeft);
 
         if (needsTrack())
         {
@@ -181,7 +189,8 @@ public:
         g.fillEllipse (light);
         g.setColour (p.textMuted);
         g.setFont (juce::FontOptions (TextSize::small));
-        g.drawText ("Consonant", light.withRightX (light.getX() - (float) Space::xs).withLeft (area.getX()).expanded (0.0f, 4.0f),
+        g.drawText (words::vocoderEditor::texts::consonant,
+                    light.withRightX (light.getX() - (float) Space::xs).withLeft (area.getX()).expanded (0.0f, 4.0f),
                     juce::Justification::centredRight, true);
     }
 
@@ -288,7 +297,7 @@ public:
 
         if (picker != nullptr)
         {
-            picker->setTitle ("Carrier track");
+            picker->setTitle (words::vocoderEditor::titles::carrierTrack);
             picker->setNoneMeaning ({});
             name.setFont (juce::FontOptions (TextSize::small));
             name.setJustificationType (juce::Justification::centred);
@@ -323,7 +332,7 @@ private:
     DeviceHandle device;
     ProjectContext* const context;
     int shownSongVersion = -1;
-    juce::Label name { {}, "Track" };
+    juce::Label name { {}, words::vocoderEditor::texts::track };
     const int nameHeight = juce::roundToInt (TextSize::small) + Space::xs; // as ParameterControls' names
 
     void tick() override
@@ -343,30 +352,32 @@ VocoderEditor::VocoderEditor (const DeviceHandle& handle, ProjectContext* contex
     auto& shown = keep (std::make_unique<Bands> (device));
     bands = &shown;
 
-    auto& carrierControls =
-        makeControls ({ { Vocoder::carrier, "Carrier" }, { Vocoder::pitch, "Pitch" } }, 2, ParameterControls::Size::compact, "Carrier");
+    auto& carrierControls = makeControls (
+        { { Vocoder::carrier, words::vocoderEditor::texts::carrier }, { Vocoder::pitch, words::vocoderEditor::texts::pitch } }, 2,
+        ParameterControls::Size::compact, words::vocoderEditor::texts::carrier);
     auto& shownCarrier = keep (std::make_unique<CarrierPart> (carrierControls, device, context, id));
     trackPicker = shownCarrier.picker.get();
-    const DeviceLayout::Part carrier { .title = "Carrier",
+    const DeviceLayout::Part carrier { .title = words::vocoderEditor::texts::carrier,
                                        .content = &shownCarrier,
                                        .width = shownCarrier.getPreferredWidth(),
                                        .height = shownCarrier.getPreferredHeight(),
                                        .minimumHeight = shownCarrier.getPreferredHeight() };
-    const auto voice = makeControlsPart ("Voice", { Vocoder::formant, Vocoder::unvoiced }, 2, ParameterControls::Size::large);
-    const auto range = makeControlsPart ("Range",
-                                         { { Vocoder::bands, "Bands" },
-                                           { Vocoder::lowFrequency, "Low" },
-                                           { Vocoder::highFrequency, "High" },
-                                           { Vocoder::bandWidth, "Width" } },
+    const auto voice =
+        makeControlsPart (words::vocoderEditor::texts::voice, { Vocoder::formant, Vocoder::unvoiced }, 2, ParameterControls::Size::large);
+    const auto range = makeControlsPart (words::vocoderEditor::texts::range,
+                                         { { Vocoder::bands, words::vocoderEditor::texts::bands },
+                                           { Vocoder::lowFrequency, words::vocoderEditor::texts::low },
+                                           { Vocoder::highFrequency, words::vocoderEditor::texts::high },
+                                           { Vocoder::bandWidth, words::vocoderEditor::texts::width } },
                                          4);
-    const auto response = makeControlsPart ("Response",
-                                            { { Vocoder::attack, "Attack" },
-                                              { Vocoder::release, "Release" },
-                                              { Vocoder::brightness, "Bright" },
-                                              { Vocoder::stereo, "Stereo" },
-                                              { Vocoder::output, "Output" } },
+    const auto response = makeControlsPart (words::vocoderEditor::texts::response,
+                                            { { Vocoder::attack, words::vocoderEditor::texts::attack },
+                                              { Vocoder::release, words::vocoderEditor::texts::release },
+                                              { Vocoder::brightness, words::vocoderEditor::texts::bright },
+                                              { Vocoder::stereo, words::vocoderEditor::texts::stereo },
+                                              { Vocoder::output, words::vocoderEditor::texts::output } },
                                             5);
-    const DeviceLayout::Part bandsPart { .title = "Bands",
+    const DeviceLayout::Part bandsPart { .title = words::vocoderEditor::texts::bands,
                                          .content = &shown,
                                          .width = 340,
                                          .height = 226,

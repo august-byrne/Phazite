@@ -127,12 +127,12 @@ private:
     CommandBridge& commands;
     const DeviceID container;
     const bool instrument;
-    juce::Label splitLabel { {}, "Split" }, hint;
+    juce::Label splitLabel, hint;
     juce::ComboBox splitChoice;
     juce::Viewport chainsView; // the cards, scrolled sideways and up and down where they are more than it shows
     juce::Component chainsRow; // what it scrolls: the cards
     juce::OwnedArray<ChainCard> cards;
-    juce::TextButton addButton { "+ Chain" };
+    juce::TextButton addButton;
     std::vector<DeviceID> shownChains;
     std::optional<ContainerSplit> shownSplit;
 

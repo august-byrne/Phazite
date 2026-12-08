@@ -8,7 +8,7 @@ namespace phazite::ui
 {
 juce::var describeEffectDrag (DeviceID device)
 {
-    return "phazite-effect:" + juce::String ((juce::int64) device.getRaw());
+    return "phazite-effect:" + juce::String ((juce::int64) device.getRaw()); // not user text: a drag's description
 }
 
 std::optional<DeviceID> getDraggedEffect (const juce::var& description)

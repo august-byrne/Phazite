@@ -2,10 +2,14 @@
 #include "DeviceWindowContent.h"
 #include "DeviceEditors.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <algorithm>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 DeviceWindowContent::DeviceWindowContent (ProjectContext& context, DeviceID id)
     : DeviceWindowContent (createDeviceEditor (context, id))
 {
@@ -19,8 +23,8 @@ DeviceWindowContent::DeviceWindowContent (const DeviceHandle& device)
 DeviceWindowContent::DeviceWindowContent (std::unique_ptr<juce::Component> shownEditor)
     : editor (std::move (shownEditor))
 {
-    setTitle ("Device");
-    view.setTitle ("Controls"); // what a screen reader says as the keys go to it, to scroll it
+    setTitle (words::deviceWindowContent::titles::device);
+    view.setTitle (words::deviceWindowContent::titles::controls); // what a screen reader says as the keys go to it, to scroll it
     view.setScrollBarsShown (true, false);
     view.setViewedComponent (editor.get(), false);
     addAndMakeVisible (view);

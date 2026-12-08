@@ -4,6 +4,8 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <algorithm>
 #include <functional>
 #include <memory>
@@ -12,6 +14,8 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     constexpr int partGap = Space::s, columnGap = Space::m;
@@ -33,13 +37,13 @@ namespace
 
             if (more)
             {
-                setTitle ("More Pages");
-                setTooltip ("More pages: those whose tabs don't fit");
+                setTitle (words::deviceLayout::morePages);
+                setTooltip (words::deviceLayout::tooltips::morePagesThoseWhose);
             }
             else
             {
                 setTitle (name);
-                setTooltip ("Shows " + name);
+                setTooltip (words::deviceLayout::shows (name));
                 setClickingTogglesState (true);
             }
         }
@@ -103,7 +107,7 @@ namespace
               partSwitch (switchOfPart)
         {
             setTitle (name);
-            setTooltip ("Shows " + name);
+            setTooltip (words::deviceLayout::shows (name));
         }
 
         bool isPartOff() const { return partSwitch != nullptr && ! partSwitch->getToggleState(); }
@@ -665,7 +669,8 @@ void DeviceLayout::placePageBar (juce::Rectangle<int> bar)
 
     const auto overflows = pagesInBar < count;
     const auto hiddenShown = overflows && shownPage >= pagesInBar;
-    more->setTitle (hiddenShown ? "More Pages: " + getPageName (shownPage) : juce::String ("More Pages"));
+    more->setTitle (hiddenShown ? juce::String (words::deviceLayout::morePagesShowing (getPageName (shownPage)))
+                                : juce::String (words::deviceLayout::morePages));
     more->setToggleState (hiddenShown, juce::dontSendNotification);
     more->setVisible (overflows);
 
@@ -802,7 +807,7 @@ juce::String DeviceLayout::getPageName (int page) const
                                                          : columns[column].front().title);
 
     names.removeEmptyStrings();
-    return names.joinIntoString (juce::String::fromUTF8 (" \xc2\xb7 "));
+    return names.joinIntoString (juce::String (words::deviceLayout::pageNamesSeparator));
 }
 
 void DeviceLayout::showPage (int page)

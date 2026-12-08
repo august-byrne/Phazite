@@ -39,10 +39,11 @@ public:
 
     // The places' keys as the layout types them, for the help that names them: "A S D F G H J K L ;" for the white keys
     // on the US layout, without a place whose key turns it off.
+    // not user text: the places of the white keys
     juce::String getWhiteKeysText() const { return describe ("asdfghjkl;"); }
     juce::String getBlackKeysText() const { return describe ("wetyuop"); }
-    juce::String getOctaveKeysText() const { return describe ("zx").replace (" ", " and "); }
-    juce::String getVelocityKeysText() const { return describe ("cv").replace (" ", " and "); }
+    juce::String getOctaveKeysText() const;   // "Z and X"
+    juce::String getVelocityKeysText() const; // "C and V"
 
     void setEnabled (bool);
     bool isEnabled() const noexcept { return enabled; }
@@ -100,6 +101,7 @@ private:
     bool isLeft (char place) const; // its key turns the computer keyboard off
     bool isLeft (const juce::KeyPress&) const;
     juce::String describe (const char* places) const;
+    juce::String describeAsList (const char* places) const; // "Z and X"
     static bool isShortcut (juce::ModifierKeys);
     static bool isTyping(); // a text field has the keys
     void changed();

@@ -27,6 +27,7 @@ std::optional<double> parsePan (const juce::String&);
 
 // A tempo, to a hundredth of a beat per minute, without zeros after the point: "120 BPM", "128.5 BPM", "87.25 BPM".
 juce::String formatTempo (double bpm);
+juce::String formatTempoValue (double bpm); // the same without its unit: "120", "128.5"
 
 // Reads a tempo as someone might type it ("128", "128.5 bpm"). Nothing if it isn't a number.
 std::optional<double> parseTempo (const juce::String&);

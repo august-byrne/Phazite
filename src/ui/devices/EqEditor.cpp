@@ -6,7 +6,11 @@
 #include "devices/dsp/Math.h"
 #include "devices/eq/Equalizer.h"
 #include "model/base/Utf8.h"
+#include "text/Text.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
 
 #include <algorithm>
 #include <array>
@@ -20,6 +24,9 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using Eq = devices::Equalizer;
@@ -193,23 +200,23 @@ namespace
         return heard;
     }
 
-    const char* getWayName (Placement placement)
+    text::Text getWayName (Placement placement)
     {
         switch (placement)
         {
             case Placement::stereo:
-                return "Stereo";
+                return words::eqEditor::texts::stereo;
             case Placement::mid:
-                return "Mid";
+                return words::eqEditor::texts::mid;
             case Placement::side:
-                return "Side";
+                return words::eqEditor::texts::side;
             case Placement::left:
-                return "Left";
+                return words::eqEditor::texts::left;
             case Placement::right:
-                return "Right";
+                return words::eqEditor::texts::right;
         }
 
-        return "";
+        return {};
     }
 } // namespace
 
@@ -221,20 +228,18 @@ public:
     explicit Graph (EqEditor& e)
         : editor (e)
     {
-        setTitle ("EQ curve");
-        setDescription ("Drag a band's dot to move its frequency and gain (Shift in fine steps), and a dynamic band's handle to change "
-                        "its Dynamic; the wheel over a dot changes its Q, a double-click puts back its frequency, gain and Q, and a "
-                        "right-click shows its parameters, shape and placement");
+        setTitle (words::eqEditor::titles::eqCurve);
+        setDescription (words::eqEditor::descriptions::dragABandsDot);
 
         for (int band = 0; band < Eq::numBands; ++band)
         {
             const auto handleOf = [this, band] (Eq::Field field, const juce::String& stepName)
             { return getParameterOf (editor.device, indexOf (band, field), stepName); };
-            const auto number = juce::String (band + 1);
-            bandFrequencies[(size_t) band] = handleOf (Eq::frequency, "Move Band " + number);
+            const auto number = band + 1;
+            bandFrequencies[(size_t) band] = handleOf (Eq::frequency, words::eqEditor::bands::move (number));
             gains[(size_t) band] = handleOf (Eq::gain, {});
             qs[(size_t) band] = handleOf (Eq::q, {});
-            dynamics[(size_t) band] = handleOf (Eq::dynamic, "Change Band " + number + " Dynamic");
+            dynamics[(size_t) band] = handleOf (Eq::dynamic, words::eqEditor::bands::changeDynamic (number));
             thresholds[(size_t) band] = handleOf (Eq::threshold, {});
         }
 
@@ -720,7 +725,7 @@ private:
                 });
         };
 
-        menu.addSectionHeader ("Band " + juce::String (band + 1));
+        menu.addSectionHeader (words::eqEditor::bands::name (band + 1));
 
         for (size_t i = 0; i < types.size(); ++i)
             menu.addItem (toString (types[i]), true, (int) i == type, set (Eq::type, (float) i));
@@ -742,18 +747,25 @@ private:
         if (hasGain (type) && ! BandValues (editor.values, band).isDynamic())
         {
             menu.addSeparator();
-            menu.addItem ("Make Dynamic", act ([band] (EqEditor& owner) { owner.makeDynamic (band); }));
+            menu.addItem (words::eqEditor::menu::makeDynamic, act ([band] (EqEditor& owner) { owner.makeDynamic (band); }));
         }
 
         menu.addSeparator();
-        menu.addItem (on ? "Turn Off" : "Turn On", set (Eq::on, on ? 0.0f : 1.0f));
+        menu.addItem (on ? words::eqEditor::menu::turnOff : words::eqEditor::menu::turnOn, set (Eq::on, on ? 0.0f : 1.0f));
     }
 };
 
 //==============================================================================
 EqEditor::EqEditor (const DeviceHandle& handle)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
-      device (handle)
+      device (handle),
+      onButton (juce::String (words::eqEditor::bandOn)),
+      frequencyKnob (words::eqEditor::texts::frequency, 1000.0),
+      gainKnob (words::eqEditor::texts::gain, 0.0),
+      qKnob (words::eqEditor::texts::q, 1.0),
+      dynamicKnob (words::eqEditor::texts::dynamic, 0.0),
+      thresholdKnob (words::eqEditor::texts::threshold, -24.0),
+      outputKnob (words::eqEditor::texts::output, 0.0)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     parameters = getAllParameters (device, Eq::info);
@@ -766,8 +778,8 @@ EqEditor::EqEditor (const DeviceHandle& handle)
     for (int band = 0; band < Eq::numBands; ++band)
     {
         auto* button = bandButtons.add (new juce::TextButton (juce::String (band + 1)));
-        button->setTitle ("Band " + juce::String (band + 1));
-        button->setTooltip ("Band " + juce::String (band + 1) + ": shows its controls below");
+        button->setTitle (words::eqEditor::bands::name (band + 1));
+        button->setTooltip (words::eqEditor::bands::showsControls (band + 1));
         button->setRadioGroupId (bandsGroup);
         button->setClickingTogglesState (true);
         button->setColour (juce::TextButton::buttonOnColourId, getBandColour (band));
@@ -775,17 +787,18 @@ EqEditor::EqEditor (const DeviceHandle& handle)
         addAndMakeVisible (button);
     }
 
-    onButton.setTitle ("Band On");
-    typeBox.setTitle ("Band Shape");
-    slopeBox.setTitle ("Slope");
-    placementBox.setTitle ("Placement");
+    onButton.setTitle (words::eqEditor::titles::bandOn);
+    typeBox.setTitle (words::eqEditor::titles::bandShape);
+    slopeBox.setTitle (words::eqEditor::titles::slope);
+    placementBox.setTitle (words::eqEditor::titles::placement);
 
     for (auto* control : std::initializer_list<juce::Component*> { &onButton, &typeBox, &slopeBox, &placementBox, &frequencyKnob, &gainKnob,
                                                                    &qKnob, &dynamicKnob, &thresholdKnob, &outputKnob })
         addAndMakeVisible (control);
 
     // Each knob's name, then what it is set to, where a click types a value.
-    for (const auto* name : { "Frequency", "Gain", "Q", "Dynamic", "Threshold", "Output" })
+    for (const auto name : { words::eqEditor::texts::frequency, words::eqEditor::texts::gain, words::eqEditor::texts::q,
+                             words::eqEditor::texts::dynamic, words::eqEditor::texts::threshold, words::eqEditor::texts::output })
         addLabel (name);
 
     Knob* const shown[] = { &frequencyKnob, &gainKnob, &qKnob, &dynamicKnob, &thresholdKnob, &outputKnob };
@@ -804,10 +817,9 @@ EqEditor::EqEditor (const DeviceHandle& handle)
     // The Phase, and the latency Linear plays at beside it.
     phaseButtons = std::make_unique<ChoiceButtons> (
         device, Eq::phaseParameter, ChoiceButtons::Direction::across,
-        std::vector<juce::String> { "Minimum phase: no latency; each band turns the phase as an analog filter does",
-                                    "Linear phase: every frequency as late as every other, at a latency; a ring before sharp sounds" });
+        std::vector<juce::String> { words::eqEditor::texts::minimumPhaseNoLatency, words::eqEditor::texts::linearPhaseEveryFrequency });
     addAndMakeVisible (*phaseButtons);
-    latencyLabel.setTitle ("Latency");
+    latencyLabel.setTitle (words::eqEditor::titles::latency);
     latencyLabel.setJustificationType (juce::Justification::centredRight);
     latencyLabel.setFont (juce::FontOptions (TextSize::small));
     setThemeColour (latencyLabel, juce::Label::textColourId, &Palette::textMuted);
@@ -861,7 +873,7 @@ std::optional<juce::Point<float>> EqEditor::getDynamicHandlePosition (int band) 
 void EqEditor::makeDynamic (int band)
 {
     constexpr float madeDynamic = -6.0f;
-    auto dynamic = getParameterOf (device, indexOf (band, Eq::dynamic), "Make Band " + juce::String (band + 1) + " Dynamic");
+    auto dynamic = getParameterOf (device, indexOf (band, Eq::dynamic), words::eqEditor::bands::makeDynamic (band + 1));
     dynamic.setValue (madeDynamic);
     refresh();
 }
@@ -1031,9 +1043,10 @@ void EqEditor::refresh()
                                        juce::dontSendNotification);
 
     // The latency it reports, while it plays Linear.
-    const auto latency = eq != nullptr && eq->isLinear() && eq->getSampleRate() > 0.0
-                             ? juce::String (juce::roundToInt (1000.0 * eq->getLatencySamples() / eq->getSampleRate())) + " ms"
-                             : juce::String();
+    const auto latency =
+        eq != nullptr && eq->isLinear() && eq->getSampleRate() > 0.0
+            ? juce::String (units::milliseconds (juce::roundToInt (1000.0 * eq->getLatencySamples() / eq->getSampleRate())))
+            : juce::String();
     latencyLabel.setText (latency, juce::dontSendNotification);
 
     auto spectraMoved = false;

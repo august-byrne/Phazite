@@ -8,12 +8,14 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <PhaziteText/ui-components.h>
 #include <PhaziteText/units.h>
 
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
 namespace units = ::phazite::text::units;
 
 namespace
@@ -180,14 +182,19 @@ std::optional<double> parsePan (const juce::String& text)
     return {};
 }
 
-juce::String formatTempo (double bpm)
+juce::String formatTempoValue (double bpm)
 {
     auto number = juce::String (bpm, 2);
 
     if (number.containsChar ('.'))
         number = number.trimCharactersAtEnd ("0").trimCharactersAtEnd (".");
 
-    return units::tempo (number);
+    return number;
+}
+
+juce::String formatTempo (double bpm)
+{
+    return units::tempo (formatTempoValue (bpm));
 }
 
 std::optional<double> parseTempo (const juce::String& text)
@@ -278,11 +285,11 @@ juce::String formatSampleRate (double hz)
 juce::String getShowInFolderText()
 {
 #if JUCE_MAC
-    return "Show in Finder";
+    return words::valueText::showInFolder::finder;
 #elif JUCE_WINDOWS
-    return "Show in Explorer";
+    return words::valueText::showInFolder::explorer;
 #else
-    return "Show in File Manager";
+    return words::valueText::showInFolder::fileManager;
 #endif
 }
 } // namespace phazite::ui

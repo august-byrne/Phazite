@@ -7,7 +7,7 @@ namespace phazite::ui
 {
 namespace
 {
-    constexpr const char* keyChangesTag = "PHAZITEKEYCHANGES";
+    constexpr const char* keyChangesTag = "PHAZITEKEYCHANGES"; // not user text: an element saved in the settings
 } // namespace
 
 juce::String getKeyChanges (const CommandBridge& bridge)
@@ -54,6 +54,7 @@ void restoreKeyChanges (CommandBridge& bridge, const juce::String& xml)
 
     auto& mappings = bridge.getKeyMappings();
 
+    // not user text: the saved key changes' elements
     for (auto* change : parsed->getChildWithTagNameIterator ("COMMAND"))
     {
         const auto commandID = bridge.getCommandID (change->getStringAttribute ("id"));
@@ -63,6 +64,7 @@ void restoreKeyChanges (CommandBridge& bridge, const juce::String& xml)
 
         mappings.clearAllKeyPresses (commandID);
 
+        // not user text: the saved key changes' elements
         for (auto* key : change->getChildWithTagNameIterator ("KEY"))
             if (const auto press = juce::KeyPress::createFromDescription (key->getStringAttribute ("key")); press.isValid())
                 mappings.addKeyPress (commandID, press);

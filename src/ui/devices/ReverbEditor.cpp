@@ -9,6 +9,9 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -21,6 +24,9 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::Reverb;
@@ -29,12 +35,9 @@ namespace
     constexpr int rows = 40;                                     // bands of pitch drawn
     constexpr int historyTicks = 6 * DisplayTicker::ticksPerSecond;
 
-    const juce::String about ("How the tail fades: time across, pitch up, each pitch lit until it has faded. Drag the wedge's end, or "
-                              "anywhere in the tail, for the decay; the gap at its start for the pre-delay; its top corner for the "
-                              "damping; its floor for the low cut and its ceiling for the high cut.");
+    const juce::String about (words::reverbEditor::texts::howTheTailFades);
 
-    const juce::String aboutImpulse ("The response the sound plays through: time across, its level up. Drag its end, or anywhere in it, "
-                                     "for the decay; the gap at its start for the pre-delay. Drop a sound file here to play through it.");
+    const juce::String aboutImpulse (words::reverbEditor::texts::theResponseTheSound);
 
     // The blocks of samples a sound's drawing takes its peaks over.
     constexpr int pictureBlock = 64;
@@ -46,19 +49,17 @@ namespace
         {
             case Reverb::decay:
                 if (impulse)
-                    return "Drag sideways for the decay: where the response ends. A sound fades out over its last quarter. A drag "
-                           "anywhere in the response moves its end.";
+                    return words::reverbEditor::texts::dragImpulseDecay;
 
-                return "Drag sideways for the decay: how long the tail takes to fade away. A drag anywhere in the tail moves its "
-                       "end.";
+                return words::reverbEditor::texts::dragDecay;
             case Reverb::predelay:
-                return "Drag sideways for the pre-delay: the gap before the tail starts.";
+                return words::reverbEditor::texts::dragPredelay;
             case Reverb::damping:
-                return "Drag up or down for the damping: the pitch above which the tail fades sooner.";
+                return words::reverbEditor::texts::dragDamping;
             case Reverb::lowCut:
-                return "Drag up or down for the low cut: the tail keeps nothing below it.";
+                return words::reverbEditor::texts::dragLowCut;
             case Reverb::highCut:
-                return "Drag up or down for the high cut: the tail keeps nothing above it.";
+                return words::reverbEditor::texts::dragHighCut;
             default:
                 return impulse ? aboutImpulse : about;
         }
@@ -126,15 +127,15 @@ public:
           device (d),
           hits (historyTicks, 0.0f)
     {
-        setTitle ("Reverb decay");
+        setTitle (words::reverbEditor::titles::reverbDecay);
         setDescription (about);
 
         parameters = getAllParameters (device, Reverb::info);
         values = getDefaultValues (Reverb::info);
 
-        choose.setButtonText ("Choose Sound...");
-        choose.setTitle ("Choose Sound");
-        choose.setTooltip ("Chooses a sound file for the Impulse space to play through: a recording of a room, or any sound");
+        choose.setButtonText (words::reverbEditor::buttons::chooseSound);
+        choose.setTitle (words::reverbEditor::titles::chooseSound);
+        choose.setTooltip (words::reverbEditor::tooltips::choosesASoundFile);
         choose.onClick = [this] { chooseFile(); };
         addChildComponent (choose);
 
@@ -269,7 +270,7 @@ public:
     juce::String describeSoundEnd() const
     {
         const auto end = getSoundEnd();
-        return end.has_value() ? "The sound is " + juce::String (*end, 1) + " s long at this Size: a Decay past that plays it whole."
+        return end.has_value() ? juce::String (words::reverbEditor::readouts::soundEnd (units::seconds (juce::String (*end, 1))))
                                : juce::String();
     }
 
@@ -533,7 +534,7 @@ public:
         {
             g.setColour (p.textMuted);
             g.setFont (juce::FontOptions (TextSize::body));
-            g.drawText ("Drop a sound here", area, juce::Justification::centred, false);
+            g.drawText (words::reverbEditor::texts::dropASoundHere, area, juce::Justification::centred, false);
             return;
         }
 
@@ -577,13 +578,13 @@ public:
     // The decay and the pre-delay; in the Impulse space, where a sound ends before the Decay, the sound's length instead.
     juce::String getReadout() const
     {
-        const auto predelay = "  Pre-delay " + juce::String (juce::roundToInt (values[Reverb::predelay])) + " ms";
+        const juce::String predelay (units::milliseconds (juce::roundToInt (values[Reverb::predelay])));
         const auto end = getSoundEnd();
 
         if (end.has_value() && *end < std::min ((double) values[Reverb::decay], devices::impulse::longestSeconds))
-            return juce::String (*end, 1) + " s, the whole sound" + predelay;
+            return words::reverbEditor::readouts::wholeSound (units::seconds (juce::String (*end, 1)), predelay);
 
-        return juce::String (values[Reverb::decay], 1) + " s" + predelay;
+        return words::reverbEditor::readouts::decay (units::seconds (juce::String (values[Reverb::decay], 1)), predelay);
     }
 
     // The mode, and what a plate holds back: its diffusion where the decay is shorter than its filters would ring, and its
@@ -614,10 +615,12 @@ public:
             const auto size = Reverb::getPlateSize (setting.scale);
 
             if (setting.diffusion < (double) values[Reverb::diffusion] - 0.005)
-                text << "  Diffusion " << juce::roundToInt (setting.diffusion * 100.0) << "%";
+                text << "  "
+                     << juce::String (
+                            words::reverbEditor::readouts::diffusion (units::percent (juce::roundToInt (setting.diffusion * 100.0))));
 
             if (size < (double) values[Reverb::size] - 0.005)
-                text << "  Size " << juce::roundToInt (size * 100.0) << "%";
+                text << "  " << juce::String (words::reverbEditor::readouts::size (units::percent (juce::roundToInt (size * 100.0))));
         }
 
         return text;
@@ -722,8 +725,9 @@ public:
 
     void chooseFile()
     {
-        chooser = std::make_unique<juce::FileChooser> ("Choose a sound for the reverb to play through", juce::File(),
-                                                       "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        // not user text: the chooser's pattern of file names, which no one reads as words
+        const juce::String pattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+        chooser = std::make_unique<juce::FileChooser> (words::reverbEditor::chooseSound, juce::File(), pattern);
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [safe = juce::Component::SafePointer<Graph> (this)] (const juce::FileChooser& chosen)
                               {
@@ -845,17 +849,18 @@ ReverbEditor::ReverbEditor (const DeviceHandle& handle)
     auto& shown = keep (std::make_unique<Graph> (device));
     graph = &shown;
 
-    const auto space = makeControlsPart ("Space", { Reverb::decay, Reverb::size }, 2, ParameterControls::Size::large);
-    const auto shape = makeControlsPart ("Shape", { Reverb::mode, Reverb::source, Reverb::predelay }, 3);
-    const auto tone = makeControlsPart ("Tone",
-                                        { { Reverb::lowCut, "Low Cut" },
-                                          { Reverb::highCut, "High Cut" },
-                                          { Reverb::damping, "Damping" },
-                                          { Reverb::diffusion, "Diffusion" },
-                                          { Reverb::width, "Width" },
-                                          { Reverb::highCutSlope, "Slope" } },
+    const auto space =
+        makeControlsPart (words::reverbEditor::texts::space, { Reverb::decay, Reverb::size }, 2, ParameterControls::Size::large);
+    const auto shape = makeControlsPart (words::reverbEditor::texts::shape, { Reverb::mode, Reverb::source, Reverb::predelay }, 3);
+    const auto tone = makeControlsPart (words::reverbEditor::texts::tone,
+                                        { { Reverb::lowCut, words::reverbEditor::texts::lowCut },
+                                          { Reverb::highCut, words::reverbEditor::texts::highCut },
+                                          { Reverb::damping, words::reverbEditor::texts::damping },
+                                          { Reverb::diffusion, words::reverbEditor::texts::diffusion },
+                                          { Reverb::width, words::reverbEditor::texts::width },
+                                          { Reverb::highCutSlope, words::reverbEditor::texts::slope } },
                                         3);
-    const DeviceLayout::Part decayPart { .title = "Decay",
+    const DeviceLayout::Part decayPart { .title = words::reverbEditor::texts::decay,
                                          .content = &shown,
                                          .width = 300,
                                          .height = 196,

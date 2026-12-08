@@ -8,8 +8,14 @@
 #include "model/project/ProjectContext.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::Compressor;
@@ -31,20 +37,16 @@ namespace
 
     // What each character is for, as its button's tooltip says.
     const std::vector<juce::String> characterTips {
-        "Clean: hears each peak and turns it as the curve says, with no colour of its own",
-        "VCA: hears the average level, so short peaks pass through: punchy, for drums and buses",
-        "FET: hears each peak, and adds odd harmonics the harder it turns down: aggressive, for drums and vocals",
-        "Opto: hears the average and lets go fast at first, then slowly, the longer it held the slower: smooth, for vocals and bass",
-        "Tube: hears the average, and adds even harmonics the harder it turns down: warm glue for a mix",
+        words::compressorEditor::texts::cleanHearsEachPeak,  words::compressorEditor::texts::vcaHearsTheAverage,
+        words::compressorEditor::texts::fetHearsEachPeak,    words::compressorEditor::texts::optoHearsTheAverage,
+        words::compressorEditor::texts::tubeHearsTheAverage,
     };
 
     // What each mode does, as its tab's tooltip says.
     const std::vector<juce::String> modeTips {
-        "Compress: turns the sound down (or up) as its curve says, in its character's colour, by its own level or by the track "
-        "its sidechain listens to",
-        "Duck: turns the sound down while another track plays, the one its sidechain listens to (a kick, for sidechain "
-        "pumping), by its threshold, depth, attack, hold and release",
-        "Transient: turns each hit's attack and what follows it up or down, whatever the level of the sound",
+        words::compressorEditor::texts::compressTurnsTheSound,
+        words::compressorEditor::texts::duckTurnsTheSound,
+        words::compressorEditor::texts::transientTurnsEachHits,
     };
 
     // How far the history shows Transient's gain up and down from its middle, in decibels: as far as it turns.
@@ -61,9 +63,8 @@ public:
         : editor (e),
           curve (e.device, e.values),
           tools (curve),
-          autoMakeup (e.device, Compressor::autoMakeup, "Auto",
-                      "Auto Makeup: turns the sound up after the curve by half what the curve takes off a 0 dB level, so that "
-                      "a curve compresses without getting quieter; Out adds to it")
+          autoMakeup (e.device, Compressor::autoMakeup, words::compressorEditor::texts::autoText,
+                      words::compressorEditor::texts::autoMakeupTurnsThe)
     {
         curve.setCurve (Compressor::points);
         curve.onEdit = [this] { editor.refresh(); };
@@ -114,9 +115,9 @@ public:
         const auto gain = editor.shownBoost > editor.shownReduction ? editor.shownBoost : -editor.shownReduction;
         g.setColour (palette.textMuted);
         g.setFont (juce::FontOptions (TextSize::small));
-        g.drawText (std::abs (gain) >= 0.05f ? (gain > 0.0f ? "+" : "-") + juce::String (std::abs (gain), 1) + " dB"
-                                             : juce::String ("0 dB"),
-                    readout, juce::Justification::centredRight);
+        g.drawText (
+            units::decibels (std::abs (gain) >= 0.05f ? (gain > 0.0f ? "+" : "-") + juce::String (std::abs (gain), 1) : juce::String ("0")),
+            readout, juce::Justification::centredRight);
     }
 
     CompressorEditor& editor;
@@ -142,9 +143,8 @@ public:
         : controls (c),
           picker (std::move (shownPicker))
     {
-        listen.setTitle ("Listen");
-        listen.setTooltip ("Plays what the compressor listens to, through its cuts, instead of the sound, to hear what makes it "
-                           "compress or duck");
+        listen.setTitle (words::compressorEditor::titles::listen);
+        listen.setTooltip (words::compressorEditor::tooltips::playsWhatTheCompressor);
         listen.setClickingTogglesState (true);
         addAndMakeVisible (controls);
         addAndMakeVisible (listen);
@@ -179,7 +179,7 @@ public:
 
     ParameterControls& controls;
     const std::unique_ptr<SidechainButton> picker; // given the project
-    juce::TextButton listen { "Listen" };
+    juce::TextButton listen { words::compressorEditor::texts::listen };
 
 private:
     static constexpr int listenWidth = 64;
@@ -198,9 +198,10 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     ui::readValues (parameters, values);
 
     // What both pages show: its history, scrolling; each mode shows it its own way (modeShown()).
-    auto& shownHistory = keep (std::make_unique<LevelHistoryView> ("Compressor history", historyLowest, meterRange));
+    auto& shownHistory =
+        keep (std::make_unique<LevelHistoryView> (words::compressorEditor::texts::compressorHistory, historyLowest, meterRange));
     history = &shownHistory;
-    const DeviceLayout::Part historyPart { .title = "History",
+    const DeviceLayout::Part historyPart { .title = words::compressorEditor::texts::history,
                                            .content = &shownHistory,
                                            .width = historyWidth,
                                            .height = 260,
@@ -217,19 +218,23 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     characters = &shownCharacters;
     addControl (Compressor::character, shownCharacters);
 
-    const std::vector<ParameterEntry> compressParameters { { Compressor::attack, "Attack" },  { Compressor::release, "Release" },
-                                                           { Compressor::levelHold, "Hold" }, { Compressor::lookahead, "Look-Ahead" },
-                                                           { Compressor::inputGain, "In" },   { Compressor::drive, "Drive" },
-                                                           { Compressor::makeup, "Out" } };
-    auto compressKnobs = makeControlsPart ("Compress", compressParameters, 0);
+    const std::vector<ParameterEntry> compressParameters { { Compressor::attack, words::compressorEditor::texts::attack },
+                                                           { Compressor::release, words::compressorEditor::texts::release },
+                                                           { Compressor::levelHold, words::compressorEditor::texts::hold },
+                                                           { Compressor::lookahead, words::compressorEditor::texts::lookAhead },
+                                                           { Compressor::inputGain, words::compressorEditor::texts::in },
+                                                           { Compressor::drive, words::compressorEditor::texts::drive },
+                                                           { Compressor::makeup, words::compressorEditor::texts::out } };
+    auto compressKnobs = makeControlsPart (words::compressorEditor::texts::compress, compressParameters, 0);
     compressKnobs.minimumWidth = (int) compressParameters.size() * narrowestKnob;
 
     const auto characterWidth = std::max (curveWidth, shownCharacters.getPreferredWidth());
     const auto narrowest = std::max (narrowestCurve, shownCurve.getNarrowestWidth());
 
     // Duck: the key over its cuts and Listen, beside the history over the knobs.
-    auto& cuts = makeControls ({ { Compressor::keyLowCut, "Low Cut" }, { Compressor::keyHighCut, "High Cut" } }, 2,
-                               ParameterControls::Size::compact, sidechainLabel);
+    auto& cuts = makeControls ({ { Compressor::keyLowCut, words::compressorEditor::texts::lowCut },
+                                 { Compressor::keyHighCut, words::compressorEditor::texts::highCut } },
+                               2, ParameterControls::Size::compact, getSidechainLabel());
     auto& shownKey =
         keep (std::make_unique<KeyPart> (cuts, context != nullptr ? std::make_unique<SidechainButton> (*context, id) : nullptr));
     keyPart = &shownKey;
@@ -238,31 +243,32 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
     // What the Attack and the Release say of a gate (their help) is Compress's curve's; Duck takes a millisecond at least to
     // come back, under the Release's floor, which is the gates': its Release says that instead.
     auto duckKnobs = makeControlsPart (
-        "Duck",
-        { { Compressor::threshold, "Threshold" },
-          { Compressor::depth, "Depth" },
-          { Compressor::attack, "Attack", juce::String() },
-          { Compressor::hold, "Hold" },
-          { Compressor::release, "Release",
-            "the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate on Compress's page "
-            "may have, comes back over 1 ms here, so that the whole depth doesn't click back)" },
-          { Compressor::releaseCurve, "Curve" } },
+        words::compressorEditor::texts::duck,
+        { { Compressor::threshold, words::compressorEditor::texts::threshold },
+          { Compressor::depth, words::compressorEditor::texts::depth },
+          { Compressor::attack, words::compressorEditor::texts::attack, juce::String() },
+          { Compressor::hold, words::compressorEditor::texts::hold },
+          { Compressor::release, words::compressorEditor::texts::release, words::compressorEditor::texts::theTimeTheSound },
+          { Compressor::releaseCurve, words::compressorEditor::texts::curve } },
         0);
     duckKnobs.minimumWidth = 6 * narrowestKnob;
 
     // Transient: the history, beside its punch and sustain, large, over its speed, makeup and low cut.
-    const auto punchAndSustain =
-        makeControlsPart ("Transient", { Compressor::punch, Compressor::sustain }, 0, ParameterControls::Size::large);
-    auto transientKnobs = makeControlsPart (
-        "Ear and Out", { { Compressor::speed, "Speed" }, { Compressor::keyLowCut, "Low Cut" }, { Compressor::makeup, "Out" } }, 0);
+    const auto punchAndSustain = makeControlsPart (words::compressorEditor::texts::transient, { Compressor::punch, Compressor::sustain }, 0,
+                                                   ParameterControls::Size::large);
+    auto transientKnobs = makeControlsPart (words::compressorEditor::texts::earAndOut,
+                                            { { Compressor::speed, words::compressorEditor::texts::speed },
+                                              { Compressor::keyLowCut, words::compressorEditor::texts::lowCut },
+                                              { Compressor::makeup, words::compressorEditor::texts::out } },
+                                            0);
 
-    const DeviceLayout::Part charactersPart { .title = "Character",
+    const DeviceLayout::Part charactersPart { .title = words::compressorEditor::texts::character,
                                               .content = &shownCharacters,
                                               .width = characterWidth,
                                               .height = controlHeight,
                                               .minimumHeight = controlHeight,
                                               .minimumWidth = narrowest };
-    const DeviceLayout::Part curveGraph { .title = "Curve",
+    const DeviceLayout::Part curveGraph { .title = words::compressorEditor::texts::curve,
                                           .content = &shownCurve,
                                           .width = characterWidth,
                                           .height = 300,
@@ -270,7 +276,7 @@ CompressorEditor::CompressorEditor (const DeviceHandle& handle, ProjectContext* 
                                           .grows = true,
                                           .minimumWidth = narrowest };
     const auto keyHeight = shownKey.getPreferredHeight();
-    const DeviceLayout::Part sidechainPart { .title = "Sidechain",
+    const DeviceLayout::Part sidechainPart { .title = words::compressorEditor::texts::sidechain,
                                              .content = &shownKey,
                                              .width = shownKey.getPreferredWidth(),
                                              .height = keyHeight,

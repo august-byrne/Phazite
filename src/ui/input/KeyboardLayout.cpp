@@ -30,7 +30,7 @@ namespace
     constexpr const char* usShifted = "!@#$%^&*()_+{}:\"~|<>?";
 
     // The computer keyboard's places, whose characters the fingerprint covers.
-    constexpr const char* keyboardPlaces = "awsedftgyhujkolp;zxcv";
+    constexpr const char* keyboardPlaces = "awsedftgyhujkolp;zxcv"; // not user text: places, as the US layout types them
 
     unsigned int getScanCode (char place)
     {
@@ -381,6 +381,7 @@ const KeyboardLayout& getSystemLayout()
 
 #elif JUCE_LINUX || JUCE_BSD
 // As juce_gui_basics.h includes them (JUCE_GUI_BASICS_INCLUDE_XHEADERS).
+// not user text: a compiler warning's name
 JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE ("-Wvariadic-macros")
  #include <X11/Xlib.h>
 JUCE_END_IGNORE_WARNINGS_GCC_LIKE

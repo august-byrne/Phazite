@@ -7,8 +7,12 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-mixer.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::mixer;
+
 using namespace strip;
 
 //==============================================================================
@@ -16,12 +20,20 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 8.0),
       commands (bridge),
       context (projectContext),
+      busButton (words::channelStrip::bus),
+      instrumentHeading (words::channelStrip::instrument),
+      effectsHeading (words::channelStrip::effects),
+      sendsHeading (words::channelStrip::sends),
       instrument (DeviceSlots::Kind::instrument, projectContext, bridge),
       effects (DeviceSlots::Kind::effects, projectContext, bridge),
+      addSendButton (words::channelStrip::addSend),
+      volume (Fader::Direction::vertical, words::channelStrip::volume, decibelsToFaderPosition (0.0f)),
+      meter (words::channelStrip::level, volume),
+      pan (words::channelStrip::pan, 0.0),
       muteSolo (projectContext),
       arm (projectContext)
 {
-    setTitle ("Channel");
+    setTitle (words::channelStrip::channel);
     arm.onChange = [this]
     {
         shown.input = describeInput (shown.channel);
@@ -41,10 +53,10 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
         label->setInterceptsMouseClicks (false, false);
     }
 
-    outputButton.setTitle ("Output");
+    outputButton.setTitle (words::channelStrip::output);
     outputButton.onClick = [this] { showOutputMenu (context, commands, track, outputButton); };
 
-    busButton.setTitle ("Mix as a bus");
+    busButton.setTitle (words::channelStrip::mixAsABus);
     busButton.onClick = [this]
     {
         const auto& channel = shown.channel;
@@ -57,14 +69,13 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
 
     showAsDecibels (volume);
     showAsPan (pan);
-    volume.setTooltip ("The track's volume. Click it and type a level, or double-click for 0 dB; drag with Shift held for fine steps");
-    pan.setTooltip ("Where the track sits between the left and right speakers. Click it and type a position (30L), or double-click "
-                    "to center it");
+    volume.setTooltip (words::channelStrip::volumeTooltip);
+    pan.setTooltip (words::channelStrip::panTooltip);
 
     addSendButton.setTooltip (describeNewSend());
     addSendButton.onClick = [this] { showSendMenu(); };
 
-    slotView.setTitle ("Devices"); // what a screen reader says as the keys go to it, to scroll it
+    slotView.setTitle (words::channelStrip::devices); // what a screen reader says as the keys go to it, to scroll it
     slotView.setViewedComponent (&slotHolder, false);
     slotView.setScrollBarsShown (true, false);
     slotView.setScrollBarThickness (6);
@@ -219,17 +230,13 @@ void ChannelStrip::show (Shown now)
 void ChannelStrip::showChannel()
 {
     const auto& channel = shown.channel;
-    nameLabel.setText (channel.has_value() ? channel->name : juce::String ("No track"), juce::dontSendNotification);
+    nameLabel.setText (channel.has_value() ? channel->name : juce::String (words::channelStrip::noTrack), juce::dontSendNotification);
     inputLabel.setText (shown.input, juce::dontSendNotification);
     outputButton.setButtonText (strip::describeOutput (channel));
 
     const auto chooses = shown.choosesOutput;
     outputButton.setEnabled (chooses);
-    outputButton.setTooltip (chooses ? "Where the sound goes: to the master, which you hear; into a bus, which the track goes into "
-                                       "as a folder; or into another track, which adds it to its own sound before its effects. A "
-                                       "bus runs its tracks' whole sound through its effects; a return only gets copies, through "
-                                       "sends. Click to choose"
-                                     : "Where the sound goes");
+    outputButton.setTooltip (chooses ? words::channelStrip::outputTooltip : words::channelStrip::outputTooltipFixed);
 }
 
 void ChannelStrip::attachControls()
@@ -254,12 +261,9 @@ void ChannelStrip::attachControls()
     busButton.setVisible (folder);
     busButton.setToggleState (bus, juce::dontSendNotification);
     busButton.setEnabled (! (bus && hasEffects));
-    busButton.setTooltip (! bus ? "Mix as a bus: the folder's tracks then mix together, through its own effects, fader and meter. Now "
-                                  "its fader only scales their volumes"
-                          : hasEffects
-                              ? "A bus: its tracks mix together through its effects. Remove them to make it a plain folder"
-                              : "A bus: its tracks mix together through its fader and meter. Click to make it a plain folder, whose "
-                                "fader only scales their volumes");
+    busButton.setTooltip (! bus        ? words::channelStrip::busTooltips::plainFolder
+                          : hasEffects ? words::channelStrip::busTooltips::busWithEffects
+                                       : words::channelStrip::busTooltips::bus);
 }
 
 void ChannelStrip::showSendMenu()
@@ -279,8 +283,9 @@ juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel)
         case ChannelKind::plainFolder:
             return describeKind (channel->kind);
         case ChannelKind::returnTrack: // a return says which tracks send to it
-            return channel->senders.isEmpty() ? juce::String ("Return: nothing sends to it yet")
-                                              : "Return, from " + channel->senders.joinIntoString (", ");
+            return channel->senders.isEmpty()
+                       ? juce::String (words::channelStrip::input::returnFromNothing)
+                       : juce::String (words::channelStrip::input::returnFrom (channel->senders.joinIntoString (", ")));
         case ChannelKind::track:
             break;
     }
@@ -291,16 +296,16 @@ juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel)
     const auto recordsAudio = input.isNotEmpty() && canRecordAudio (context, track);
 
     if (recordsAudio && isArmed (context, track))
-        return "Armed: " + phazite::describeInput (input);
+        return words::channelStrip::input::armed (phazite::describeInput (input));
 
     if (const auto comingIn = describeComingIn (channel); comingIn.isNotEmpty())
         return comingIn;
 
     if (recordsAudio)
-        return "Input: " + phazite::describeInput (input);
+        return words::channelStrip::input::fromInput (phazite::describeInput (input));
 
     if (canRecordMidi (context, track) && getLiveMidiTrack (context) == track)
-        return isMidiArmed (context, track) ? "Armed: MIDI" : "Input: MIDI";
+        return isMidiArmed (context, track) ? words::channelStrip::input::armedMidi : words::channelStrip::input::midi;
 
     return {};
 }

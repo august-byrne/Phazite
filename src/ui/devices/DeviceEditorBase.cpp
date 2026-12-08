@@ -5,10 +5,14 @@
 #include "ui/components/PowerSwitch.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <algorithm>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 DeviceEditorBase::DeviceEditorBase (const DeviceHandle& d)
     : device (d)
 {
@@ -94,7 +98,7 @@ namespace
               DisplayTicker::Display (static_cast<juce::Component&> (*this)),
               part (&content)
         {
-            setTooltip ("Switches it on or off: off, it does nothing to the sound, and shows faint");
+            setTooltip (words::deviceEditorBase::tooltips::switchesItOnOr);
             attachment.setParameter (getParameterOf (device, parameter));
             attachment.onSwitched = [this] { showState(); }; // as it switches, not at a right-click, which shows its menu
             showState();
@@ -109,7 +113,7 @@ namespace
             if (const auto* info = findParameterInfo (device, parameter))
                 return phazite::toString (info->name);
 
-            return "On";
+            return words::deviceEditorBase::texts::on;
         }
 
         void showState()

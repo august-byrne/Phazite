@@ -2,34 +2,36 @@
 #include "TrackSwitch.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+
 #include <algorithm>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
+
 namespace
 {
     juce::String describeSwitch (const MuteSolo& state)
     {
         if (state.muted && state.soloed)
-            return "Muted and soloed: silent until it is unmuted. Click to unmute it, or right-click to unsolo it";
+            return words::trackSwitch::tooltips::mutedAndSoloed;
 
         if (state.muted)
-            return "Muted. Click to play it again, or right-click to solo it";
+            return words::trackSwitch::tooltips::muted;
 
         if (state.soloed)
-            return "Soloed: only the soloed tracks play. Right-click to unsolo it; Ctrl+right-click another track to solo it too";
+            return words::trackSwitch::tooltips::soloed;
 
         if (state.silencedBySolo)
-            return "Silent while other tracks are soloed. Right-click to solo this track instead, Ctrl+right-click to solo it too, "
-                   "or click to mute it";
+            return words::trackSwitch::tooltips::silencedBySolo;
 
-        return "Playing. Click to mute this track, or right-click to solo it, as in FL Studio (Ctrl+right-click solos it along "
-               "with others)";
+        return words::trackSwitch::tooltips::playing;
     }
 } // namespace
 
 TrackSwitch::TrackSwitch (ProjectContext& projectContext)
-    : juce::Button ("Mute and solo"),
+    : juce::Button (words::trackSwitch::muteAndSolo),
       context (projectContext)
 {
     setMouseClickGrabsKeyboardFocus (false);
@@ -51,7 +53,8 @@ void TrackSwitch::update()
 
     shown = state;
     setEnabled (shown.has_value());
-    setTitle (shown.has_value() ? "Mute and solo: " + getStateText() : juce::String ("Mute and solo")); // what screen readers say
+    setTitle (shown.has_value() ? juce::String (words::trackSwitch::titled (getStateText()))
+                                : juce::String (words::trackSwitch::muteAndSolo)); // what screen readers say
     setTooltip (shown.has_value() ? describeSwitch (*shown) : juce::String());
     repaint();
 }
@@ -62,12 +65,12 @@ juce::String TrackSwitch::getStateText() const
         return {};
 
     if (shown->muted)
-        return shown->soloed ? "Muted and soloed" : "Muted";
+        return shown->soloed ? words::trackSwitch::states::mutedAndSoloed : words::trackSwitch::states::muted;
 
     if (shown->soloed)
-        return "Soloed";
+        return words::trackSwitch::states::soloed;
 
-    return shown->silencedBySolo ? "Silent while other tracks are soloed" : "Playing";
+    return shown->silencedBySolo ? words::trackSwitch::states::silencedBySolo : words::trackSwitch::states::playing;
 }
 
 void TrackSwitch::clicked (const juce::ModifierKeys& mods)

@@ -6,10 +6,16 @@
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-mixer.h>
+#include <PhaziteText/units.h>
+
 #include <utility>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::mixer;
+namespace units = ::phazite::text::units;
+
 namespace strip
 {
     void FlatName::paintButton (juce::Graphics& g, bool, bool)
@@ -31,7 +37,7 @@ namespace strip
     {
         juce::PopupMenu menu;
         auto& projectContext = context;
-        menu.addSectionHeader ("Where the sound goes");
+        menu.addSectionHeader (words::stripParts::outputMenu::whereTheSoundGoes);
         auto tracksShown = false;
 
         // The master, the buses, then under a line the tracks it can play through; one whose sound comes back to it greyed,
@@ -41,13 +47,14 @@ namespace strip
             if (choice.kind == OutputChoice::Kind::track && ! std::exchange (tracksShown, true))
             {
                 menu.addSeparator();
-                menu.addSectionHeader ("Tracks");
+                menu.addSectionHeader (words::stripParts::outputMenu::tracks);
             }
 
-            auto text = choice.kind == OutputChoice::Kind::bus ? choice.name + " (bus)" : choice.name;
-
-            if (choice.whyNot.isNotEmpty())
-                text << " (" << choice.whyNot << ")";
+            namespace outputMenu = words::stripParts::outputMenu;
+            const auto isBus = choice.kind == OutputChoice::Kind::bus;
+            const auto text = choice.whyNot.isNotEmpty() ? juce::String (isBus ? outputMenu::busCant (choice.name, choice.whyNot)
+                                                                               : outputMenu::cant (choice.name, choice.whyNot))
+                                                         : (isBus ? juce::String (outputMenu::bus (choice.name)) : choice.name);
 
             menu.addItem (text, choice.whyNot.isEmpty(), choice.chosen,
                           [&projectContext, track, output = choice.channel] { setOutput (projectContext, track, output); });
@@ -58,7 +65,7 @@ namespace strip
         if (const auto channel = getChannel (context, track); channel.has_value() && channel->kind != ChannelKind::returnTrack)
         {
             menu.addSeparator();
-            menu.addItem ("New Bus from the Selected Tracks",
+            menu.addItem (words::stripParts::outputMenu::newBusFromSelected,
                           [&projectContext, &commands, track]
                           {
                               auto& selection = projectContext.getSongSelection();
@@ -84,9 +91,10 @@ namespace strip
             return {};
 
         if (channel->kind == ChannelKind::plainFolder)
-            return "No sound of its own";
+            return words::stripParts::output::noSoundOfItsOwn;
 
-        return "Out: " + (channel->output.isNotEmpty() ? channel->output : juce::String ("Master"));
+        return channel->output.isNotEmpty() ? juce::String (words::stripParts::output::out (channel->output))
+                                            : juce::String (words::stripParts::output::master);
     }
 
     juce::String describeComingIn (const std::optional<Channel>& channel)
@@ -94,7 +102,7 @@ namespace strip
         if (! channel.has_value() || channel->kind != ChannelKind::track || channel->playingIn.isEmpty())
             return {};
 
-        return "Track, from " + channel->playingIn.joinIntoString (", ");
+        return words::stripParts::comingIn (channel->playingIn.joinIntoString (", "));
     }
 
     bool sendsFrom (const std::optional<Channel>& channel)
@@ -107,32 +115,32 @@ namespace strip
         switch (kind)
         {
             case ChannelKind::bus:
-                return "Bus: mixes its tracks";
+                return words::stripParts::kinds::bus;
             case ChannelKind::plainFolder:
-                return "Folder: scales its tracks";
+                return words::stripParts::kinds::folder;
             case ChannelKind::returnTrack:
-                return "Return: shares its effects";
+                return words::stripParts::kinds::returnTrack;
             case ChannelKind::track:
                 break;
         }
 
-        return "Track";
+        return words::stripParts::kinds::track;
     }
 
     //==============================================================================
     SendControl::SendControl (ProjectContext& projectContext, TrackID from, const SendTarget& target, Style style)
         : context (projectContext),
-          level (style == Style::slot
-                     ? std::unique_ptr<ValueSlider> (std::make_unique<Knob> ("Send level", decibelsToFaderPosition (0.0f)))
-                     : std::make_unique<Fader> (Fader::Direction::horizontal, "Send level", decibelsToFaderPosition (0.0f))),
+          level (
+              style == Style::slot
+                  ? std::unique_ptr<ValueSlider> (std::make_unique<Knob> (words::stripParts::send::level, decibelsToFaderPosition (0.0f)))
+                  : std::make_unique<Fader> (Fader::Direction::horizontal, words::stripParts::send::level, decibelsToFaderPosition (0.0f))),
           attachment (*level)
     {
-        level->setTooltip ("How much of a copy of this track goes to the return: off until you turn it. The track itself still plays "
-                           "through its Out. Click it and type a level, or double-click for 0 dB");
+        level->setTooltip (words::stripParts::send::levelTooltip);
         showAsDecibels (*level);
         attachment.setParameter (getSendLevelTo (context, from, target.returnTrack));
 
-        prePost.setTooltip ("Pre: the send takes the sound before the fader, so the fader doesn't change it. Post: after the fader");
+        prePost.setTooltip (words::stripParts::send::prePostTooltip);
         prePost.onClick = [this]
         {
             if (shown.send.has_value())
@@ -142,8 +150,7 @@ namespace strip
         if (style == Style::slot)
         {
             nameButton = std::make_unique<MenuButton>();
-            nameButton->setTooltip ("Turn the knob to send a copy of this track to this return, whose effect then plays alongside it: "
-                                    "the track itself still goes to its Out. Right-click to remove the send");
+            nameButton->setTooltip (words::stripParts::send::nameTooltip);
             nameButton->onClicked = [this] (bool isMenuClick)
             {
                 if (isMenuClick)
@@ -158,8 +165,8 @@ namespace strip
 
         if (style == Style::row)
         {
-            remove = std::make_unique<juce::TextButton> (juce::String (juce::CharPointer_UTF8 ("\xc3\x97")));
-            remove->setTooltip ("Removes the send");
+            remove = std::make_unique<juce::TextButton> (words::stripParts::send::remove);
+            remove->setTooltip (words::stripParts::send::removeTooltip);
             remove->onClick = [this]
             {
                 if (shown.send.has_value())
@@ -175,8 +182,9 @@ namespace strip
     void SendControl::show (const SendTarget& target)
     {
         shown = target;
-        level->setTitle ("Send to " + target.name);
-        prePost.setButtonText (target.send.has_value() && target.send->preFader ? "Pre" : "Post");
+        level->setTitle (words::stripParts::send::sendTo (target.name));
+        prePost.setButtonText (target.send.has_value() && target.send->preFader ? words::stripParts::send::pre
+                                                                                : words::stripParts::send::post);
 
         // A send that isn't there has nothing to switch or remove.
         prePost.setVisible (target.send.has_value());
@@ -186,8 +194,8 @@ namespace strip
 
         if (nameButton != nullptr)
         {
-            nameButton->setButtonText (juce::String (juce::CharPointer_UTF8 ("\xe2\x86\x92 ")) + target.name);
-            nameButton->setTitle (target.name + " return");
+            nameButton->setButtonText (words::stripParts::send::toReturn (target.name));
+            nameButton->setTitle (words::stripParts::send::returnTitle (target.name));
         }
     }
 
@@ -202,7 +210,8 @@ namespace strip
             return;
 
         juce::PopupMenu menu;
-        menu.addItem ("Remove Send", [&projectContext = context, id = shown.send->id] { removeSend (projectContext, id); });
+        menu.addItem (words::stripParts::send::removeSend,
+                      [&projectContext = context, id = shown.send->id] { removeSend (projectContext, id); });
         menu.showMenuAsync (juce::PopupMenu::Options());
     }
 
@@ -288,31 +297,30 @@ namespace strip
 
     juce::String describeNewSend()
     {
-        return "Makes a return and sends it a copy of this track: the return's effect, such as a reverb, plays alongside the track, "
-               "which still goes to its Out. To run several tracks' whole sound through one effect, put them in a bus instead (Out)";
+        return words::stripParts::newSend::tooltip;
     }
 
     void showNewSendMenu (ProjectContext& context, TrackID from, juce::Component& button)
     {
         juce::PopupMenu menu;
         auto& projectContext = context;
-        menu.addSectionHeader ("A new return track, for an effect that tracks share");
-        menu.addItem ("With an Effect...",
+        menu.addSectionHeader (words::stripParts::newSend::newReturn);
+        menu.addItem (words::stripParts::newSend::withAnEffect,
                       [&projectContext, from, safeButton = juce::Component::SafePointer<juce::Component> (&button)]
                       {
                           if (safeButton != nullptr)
                               showNewReturnMenu (projectContext, from, *safeButton);
                       });
 
-        menu.addItem ("Empty", [&projectContext, from] { addSendToNewReturn (projectContext, from); });
+        menu.addItem (words::stripParts::newSend::empty, [&projectContext, from] { addSendToNewReturn (projectContext, from); });
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&button));
     }
 
     //==============================================================================
     CpuBar::CpuBar()
     {
-        setTitle ("CPU");
-        setTooltip ("How much of the processor's time the track's devices take");
+        setTitle (words::stripParts::cpu::title);
+        setTooltip (words::stripParts::cpu::tooltip);
     }
 
     void CpuBar::setLoad (float newLoad)
@@ -324,8 +332,8 @@ namespace strip
 
         load = newLoad;
         const auto percent = juce::roundToInt (load * 100.0f);
-        setTooltip ("CPU: the track's devices take " + juce::String (percent) + "% of each block's time");
-        setDescription (juce::String (percent) + "%");
+        setTooltip (words::stripParts::cpu::loadTooltip (units::percent (percent)));
+        setDescription (units::percent (percent));
         repaint();
     }
 
@@ -402,19 +410,19 @@ namespace strip
     {
         auto mix = getMix (context, device.id);
         const auto defaultMix = mix.getDefaultValue();
-        auto* knob = knobs.add (new Knob ("Mix", defaultMix));
-        knob->textFromValueFunction = [] (double value) { return juce::String (juce::roundToInt (value * 100.0)) + "% wet"; };
-        juce::String tooltip ("Mix: how much of the sound is the effect. At 100% it is the effect alone; lower lets the sound "
-                              "that comes in through as well. Double-click for ");
-        tooltip << juce::roundToInt (defaultMix * 100.0f) << "%";
+        auto* knob = knobs.add (new Knob (words::stripParts::mix::title, defaultMix));
+        knob->textFromValueFunction = [] (double value) -> juce::String
+        { return words::stripParts::units::wet (juce::roundToInt (value * 100.0)); };
+        const auto starting = units::percent (juce::roundToInt (defaultMix * 100.0f));
 
         // An effect that delays its sound says by how much: the sound that comes in is delayed as much, so the two stay
         // together below 100% too.
         if (device.latencySeconds > 0.0)
-            tooltip << ". This effect delays its sound by " << juce::jmax (1, juce::roundToInt (device.latencySeconds * 1000.0))
-                    << " ms, and what comes in with it";
+            knob->setTooltip (words::stripParts::mix::tooltipDelayed (
+                starting, units::milliseconds (juce::jmax (1, juce::roundToInt (device.latencySeconds * 1000.0)))));
+        else
+            knob->setTooltip (words::stripParts::mix::tooltip (starting));
 
-        knob->setTooltip (tooltip);
         attachment = std::make_unique<MixAttachment> (*knob, std::move (mix));
         parent.addAndMakeVisible (knob);
         return knob;
@@ -425,7 +433,7 @@ namespace strip
         : modulator (m),
           chipText (name)
     {
-        setTitle ("Drag to modulate");
+        setTitle (words::stripParts::dragToModulate);
         setTooltip (tooltip);
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
     }

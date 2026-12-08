@@ -6,10 +6,16 @@
 #include "devices/stereo/Stereo.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::Stereo;
@@ -36,10 +42,8 @@ public:
           lefts ((size_t) maxDots),
           rights ((size_t) maxDots)
     {
-        setTitle ("Stereo image");
-        setDescription ("What it plays, each moment a dot: mono stands straight up, the sides out of step lie flat, and a fan as "
-                        "wide as its width: drag across the disc to open or close it, or turn the wheel. Under it, how alike the "
-                        "two sides are, from -1 to +1; below 0 the mono sum loses sound.");
+        setTitle (words::stereoEditor::titles::stereoImage);
+        setDescription (words::stereoEditor::descriptions::whatItPlaysEach);
         setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
         drag.onCancelled = [this] { repaint(); };
 
@@ -299,7 +303,8 @@ private:
         draw (inputs, p.textMuted.withAlpha (inputAlpha));
         draw (outputs, tint);
 
-        graph::paintReadout (g, p, area, "Width " + juce::String (juce::roundToInt (width.getValue() * 100.0f)) + "%",
+        graph::paintReadout (g, p, area,
+                             words::stereoEditor::readouts::width (units::percent (juce::roundToInt (width.getValue() * 100.0f))),
                              juce::Justification::topLeft);
     }
 
@@ -344,18 +349,22 @@ StereoEditor::StereoEditor (const DeviceHandle& handle)
 
     // In the order the sound goes through them: four side by side are wider than the dock, so Bass under Width and Output
     // under Sides.
-    const auto widthPart = makeControlsPart ("Width", { Stereo::width, Stereo::spread }, 2, ParameterControls::Size::large);
-    auto bass = makeControlsPart ("Bass", { { Stereo::bassMonoFrequency, "Frequency" } }, 1);
+    const auto widthPart =
+        makeControlsPart (words::stereoEditor::texts::width, { Stereo::width, Stereo::spread }, 2, ParameterControls::Size::large);
+    auto bass =
+        makeControlsPart (words::stereoEditor::texts::bass, { { Stereo::bassMonoFrequency, words::stereoEditor::texts::frequency } }, 1);
     bass.titleSwitch = &makePartSwitch (Stereo::bassMono, *bass.content); // Bass Mono switches the part, at its title
-    const auto sides = makeControlsPart ("Sides",
-                                         { { Stereo::balance, "Balance" },
-                                           { Stereo::mono, "Mono" },
-                                           { Stereo::swap, "Swap" },
-                                           { Stereo::invertLeft, "Flip Left" },
-                                           { Stereo::invertRight, "Flip Right" } },
+    const auto sides = makeControlsPart (words::stereoEditor::texts::sides,
+                                         { { Stereo::balance, words::stereoEditor::texts::balance },
+                                           { Stereo::mono, words::stereoEditor::texts::mono },
+                                           { Stereo::swap, words::stereoEditor::texts::swap },
+                                           { Stereo::invertLeft, words::stereoEditor::texts::flipLeft },
+                                           { Stereo::invertRight, words::stereoEditor::texts::flipRight } },
                                          3);
-    const auto output = makeControlsPart ("Output", { { Stereo::dcFilter, "DC Filter" }, { Stereo::gain, "Gain" } }, 2);
-    const DeviceLayout::Part imagePart { .title = "Image",
+    const auto output = makeControlsPart (
+        words::stereoEditor::texts::output,
+        { { Stereo::dcFilter, words::stereoEditor::texts::dcFilter }, { Stereo::gain, words::stereoEditor::texts::gain } }, 2);
+    const DeviceLayout::Part imagePart { .title = words::stereoEditor::texts::image,
                                          .content = &shown,
                                          .width = 240,
                                          .height = 196,

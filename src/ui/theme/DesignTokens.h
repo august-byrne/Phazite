@@ -179,11 +179,16 @@ namespace History
 template <typename Visit>
 void forEachComputedToken (Visit&& visit)
 {
+    // The computed tokens' facts, which only the gallery and the tokens' golden file show, as the token files' own.
+    // not user text: as above
     visit (TokenFacts { "iconLineWeight", "dimension", "px", "How thick an icon's lines are, at whatever size it is drawn." },
            iconLineWeight);
+    // not user text: as above
     visit (TokenFacts { "Shell::transportBarHeight", "dimension", "px", "The transport bar's height: a control's and Space::s." },
            Shell::transportBarHeight);
+    // not user text: as above
     visit (TokenFacts { "History::rowIcon", "dimension", "px", "Where a change's icon is in its row." }, History::rowIcon);
+    // not user text: as above
     visit (TokenFacts { "History::rowText", "dimension", "px", "Where a change's name is in its row." }, History::rowText);
 }
 

@@ -6,10 +6,14 @@
 #include "devices/dsp/Oscillators.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     constexpr float lowestGain = -36.0f, highestGain = 24.0f; // a filter's response, in decibels
@@ -32,9 +36,7 @@ EnvelopeView::EnvelopeView (const juce::String& title, ParameterHandle a, Parame
       level (std::move (newestLevel))
 {
     setTitle (title);
-    setDescription ("The envelope's shape: its attack, decay, sustain and release, with a line at the newest note's level. Drag its "
-                    "points: the peak sideways for the attack, the corner after the decay for the decay and the sustain, the end for "
-                    "the release; a double-click puts a point back where it started.");
+    setDescription (words::synthParts::descriptions::envelopeShape);
 
     drag.onCancelled = [this] { repaint(); };
     drag.makeHandles = [this] { return makeHandles(); };
@@ -46,10 +48,7 @@ void EnvelopeView::setCurves (ParameterHandle a, ParameterHandle d, ParameterHan
     attackCurve = std::move (a);
     decayCurve = std::move (d);
     releaseCurve = std::move (r);
-    setDescription ("The envelope's shape: its attack, decay, sustain and release, with a line at the newest note's level. Drag its "
-                    "points: the peak sideways for the attack, the corner after the decay for the decay and the sustain, the end for "
-                    "the release; a double-click puts a point back where it started. Drag the handle in a stage's middle up or down "
-                    "to bend it; a double-click on a stage puts its curve back.");
+    setDescription (words::synthParts::descriptions::envelopeShapeWithNote);
     drag.handlesChanged();
     repaint();
 }
@@ -370,7 +369,7 @@ LfoView::LfoView (const juce::String& title, std::function<float (float)> shape,
       phase (std::move (now))
 {
     setTitle (title);
-    setDescription ("The LFO's wave, one cycle, with a dot where it is now.");
+    setDescription (words::synthParts::descriptions::theLfosWaveOne);
     drag.onCancelled = [this] { repaint(); };
 
     // All of it: the depth (where it has one), and the wheel its rate, or its note value while in time.
@@ -400,8 +399,7 @@ void LfoView::setControls (ParameterHandle newDepth, ParameterHandle newRate, Pa
     rate = std::move (newRate);
     sync = std::move (newSync);
     division = std::move (newDivision);
-    setDescription (juce::String ("The LFO's wave, one cycle, with a dot where it is now.")
-                    + (depth.exists() ? " Drag up or down for its depth; the wheel turns its rate." : " The wheel turns its rate."));
+    setDescription (depth.exists() ? words::synthParts::lfoPicture::withDepth : words::synthParts::lfoPicture::rateOnly);
     setMouseCursor (depth.exists() ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
     drag.handlesChanged();
 }
@@ -525,8 +523,7 @@ FilterView::FilterView (const juce::String& title, ParameterHandle c, ParameterH
       playing (std::move (nowPlaying))
 {
     setTitle (title);
-    setDescription ("The filter's response, and where the newest note plays it now. Drag anywhere to move the dot: "
-                    "sideways for the cutoff, up or down for the resonance.");
+    setDescription (words::synthParts::descriptions::theFiltersResponseAnd);
 
     // A drag moves the dot, both values as one undo step.
     const auto area = [this] { return getLocalBounds().toFloat().reduced (2.0f); };
@@ -634,7 +631,7 @@ FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, con
     auto read = std::make_shared<Values> (Values { getAllParameters (device, info), getDefaultValues (info) });
 
     return keep (std::make_unique<FilterView> (
-        "Filter response", getParameterOf (device, filter.cutoff), getParameterOf (device, filter.resonance),
+        words::synthParts::texts::filterResponse, getParameterOf (device, filter.cutoff), getParameterOf (device, filter.resonance),
         [read]
         {
             readValues (read->parameters, read->values);
@@ -650,18 +647,18 @@ FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, con
 
 std::vector<ParameterEntry> SynthEditorBase::getFilterControls (const FilterParameters& filter)
 {
-    std::vector<ParameterEntry> shown { { filter.type, "Type" },
-                                        { filter.cutoff, "Cutoff" },
-                                        { filter.resonance, "Resonance" },
-                                        { filter.keyTracking, "Key" },
-                                        { filter.slope, "Slope" } };
+    std::vector<ParameterEntry> shown { { filter.type, words::synthParts::texts::type },
+                                        { filter.cutoff, words::synthParts::texts::cutoff },
+                                        { filter.resonance, words::synthParts::texts::resonance },
+                                        { filter.keyTracking, words::synthParts::texts::key },
+                                        { filter.slope, words::synthParts::texts::slope } };
     shown.insert (shown.end(), filter.more.begin(), filter.more.end());
     return shown;
 }
 
 DeviceLayout::Part SynthEditorBase::makeFilterPart (const FilterParameters& filter, FilterView& view)
 {
-    auto part = makePicturePart ("Filter", view, 70, 40, getFilterControls (filter), 4);
+    auto part = makePicturePart (words::synthParts::texts::filter, view, 70, 40, getFilterControls (filter), 4);
     part.titleSwitch = &makePartSwitch (filter.on, *part.content);
     return part;
 }
@@ -674,10 +671,12 @@ SynthEditorBase::MadeEnvelope SynthEditorBase::makeEnvelopePart (const EnvelopeP
     view.setCurves (getParameterOf (device, envelope.attackCurve), getParameterOf (device, envelope.decayCurve),
                     getParameterOf (device, envelope.releaseCurve));
 
-    std::vector<ParameterEntry> shown { { envelope.attack, "Attack" },       { envelope.decay, "Decay" },
-                                        { envelope.sustain, "Sustain" },     { envelope.release, "Release" },
-                                        { envelope.attackCurve, "A Curve" }, { envelope.decayCurve, "D Curve" },
-                                        { envelope.releaseCurve, "R Curve" } };
+    std::vector<ParameterEntry> shown {
+        { envelope.attack, words::synthParts::texts::attack },      { envelope.decay, words::synthParts::texts::decay },
+        { envelope.sustain, words::synthParts::texts::sustain },    { envelope.release, words::synthParts::texts::release },
+        { envelope.attackCurve, words::synthParts::texts::aCurve }, { envelope.decayCurve, words::synthParts::texts::dCurve },
+        { envelope.releaseCurve, words::synthParts::texts::rCurve }
+    };
     shown.insert (shown.end(), envelope.more.begin(), envelope.more.end());
 
     auto part = makePicturePart (envelope.title, view, envelope.pictureHeight, envelope.pictureMinimumHeight, shown, 4);

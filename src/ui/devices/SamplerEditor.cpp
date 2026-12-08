@@ -9,9 +9,13 @@
 #include "devices/sampler/Sampler.h"
 #include "model/base/Utf8.h"
 #include "model/devices/SamplerInstrumentModel.h"
+#include "text/Text.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +23,9 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::Sampler;
@@ -32,13 +39,12 @@ namespace
     constexpr float auditionVelocity = 0.8f;
 
     // The words of Instrument mode's button and menu, together.
-    constexpr const char* chooseInstrumentText = "Choose an SFZ File...";
-    constexpr const char* instrumentButtonTitle = "Instrument Choice";
-    constexpr const char* instrumentButtonTip = "Chooses the instrument the sampler plays in Instrument mode: an SFZ file of many "
-                                                "recordings. Reload, show it in its folder or remove it";
-    constexpr const char* reloadInstrumentText = "Reload";
-    constexpr const char* removeInstrumentText = "Remove";
-    constexpr const char* instrumentChooserTitle = "Choose an SFZ file for the sampler";
+    constexpr text::Text chooseInstrumentText = words::samplerEditor::texts::chooseAnSfzFile;
+    constexpr text::Text instrumentButtonTitle = words::samplerEditor::texts::instrumentChoice;
+    constexpr text::Text instrumentButtonTip = words::samplerEditor::texts::choosesTheInstrument;
+    constexpr text::Text reloadInstrumentText = words::samplerEditor::texts::reload;
+    constexpr text::Text removeInstrumentText = words::samplerEditor::texts::remove;
+    constexpr text::Text instrumentChooserTitle = words::samplerEditor::texts::instrumentChooserTitle;
 
     // The sounds that come with the sampler in a menu: those made to play across the keys (the 808 bass, the sounds made
     // from their spectra), one by one, then each drum kit's sixteen under the kit's name.
@@ -58,8 +64,9 @@ namespace
         {
             const auto kick = toString (names[(size_t) first]);
             const auto prefix = kick.upToLastOccurrenceOf (" ", false, false);
-            kits.push_back ({ first == firstDrum || prefix == kick ? juce::String ("Default Kit") : prefix + " Kit", first,
-                              std::min (16, (int) names.size() - first) });
+            kits.push_back ({ first == firstDrum || prefix == kick ? juce::String (words::samplerEditor::kits::defaultKit)
+                                                                   : juce::String (words::samplerEditor::kits::kit (prefix)),
+                              first, std::min (16, (int) names.size() - first) });
         }
 
         return kits;
@@ -79,17 +86,13 @@ public:
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
           editor (e)
     {
-        setTitle ("Sound");
-        setDescription ("The sound the sampler plays. Drag its markers to choose what plays and what loops; in Slice mode, click "
-                        "under it to add a slice, drag a slice to move it and double-click one to take it away. Press on it to "
-                        "hear it. Shift drags in fine steps, a double-click puts a marker back and a right-click shows its menu. Drop "
-                        "a sound on it to play that instead.");
+        setTitle (words::samplerEditor::titles::sound);
+        setDescription (words::samplerEditor::descriptions::theSoundTheSampler);
 
         handles = getAllParameters (editor.getDevice(), Sampler::info);
         values = getDefaultValues (Sampler::info);
-        slicesToClip.setButtonText ("Slices to Clip");
-        slicesToClip.setTooltip ("Writes the slices as notes into a new clip on this track, at the play start, so that the clip plays "
-                                 "the sound as it was, in time with the song");
+        slicesToClip.setButtonText (words::samplerEditor::buttons::slicesToClip);
+        slicesToClip.setTooltip (words::samplerEditor::tooltips::writesTheSlicesAs);
         slicesToClip.onClick = [this] { editor.getDevice().writeSliceNotes(); };
         addChildComponent (slicesToClip);
 
@@ -290,16 +293,24 @@ public:
         g.setFont (juce::FontOptions (TextSize::small));
         g.setColour (p.textMuted);
         const auto corner = area.reduced ((float) Space::xs);
-        auto info = juce::String (frames / std::max (1.0, sound->sampleRate), 2) + " s";
+        const auto seconds = frames / std::max (1.0, sound->sampleRate);
+        const auto reversed = devices::isOn (value (Sampler::reverse));
 
-        if (devices::isOn (value (Sampler::reverse)))
-            info = "Reversed  " + info;
+        // Made again only as the length or the direction changes, not at each frame a voice moves.
+        if (cornerText.isEmpty() || ! juce::exactlyEqual (seconds, cornerSeconds) || reversed != cornerReversed)
+        {
+            cornerSeconds = seconds;
+            cornerReversed = reversed;
+            const juce::String length (units::seconds (juce::String (seconds, 2)));
+            cornerText = reversed ? juce::String (words::samplerEditor::reversed (length)) : length;
+        }
 
-        g.drawText (info, corner, juce::Justification::bottomRight, false);
+        g.drawText (cornerText, corner, juce::Justification::bottomRight, false);
 
         if (playMode != Sampler::Mode::slice)
-            g.drawText ("Root " + juce::MidiMessage::getMidiNoteName (juce::roundToInt (value (Sampler::root)), true, true, 4), corner,
-                        juce::Justification::topLeft, false);
+            g.drawText (
+                words::samplerEditor::root (juce::MidiMessage::getMidiNoteName (juce::roundToInt (value (Sampler::root)), true, true, 4)),
+                corner, juce::Justification::topLeft, false);
 
         // What the marker under the pointer, or dragged, is set to.
         graph::paintReadout (g, p, area, drag.getReadout(), juce::Justification::centredTop);
@@ -505,6 +516,9 @@ private:
     std::vector<std::pair<float, float>> peaks; // each column's lowest and highest
     int peaksWidth = 0, soundsShown = 0;
     DrawnNumbers drawn;
+    juce::String cornerText; // its length, and whether it plays backward, as its corner says them
+    double cornerSeconds = -1.0;
+    bool cornerReversed = false;
     juce::TextButton slicesToClip;
     Target target;
     const Sampler::Sound* placedSound = nullptr; // what its handles were made for: the sound,
@@ -712,7 +726,7 @@ private:
         g.setColour (p.surfaceRaised.withAlpha (0.6f));
         g.fillRect (strip);
         g.setColour (p.textMuted);
-        g.drawText ("Click here to add a slice", strip, juce::Justification::centred, false);
+        g.drawText (words::samplerEditor::texts::clickHereToAdd, strip, juce::Justification::centred, false);
     }
 };
 
@@ -752,8 +766,8 @@ public:
           reverse (r),
           controls (c)
     {
-        soundButton.setTitle ("Sound Choice");
-        soundButton.setTooltip ("Chooses the sound the sampler plays: one that comes with Phazite, or a sound file of yours");
+        soundButton.setTitle (words::samplerEditor::titles::soundChoice);
+        soundButton.setTooltip (words::samplerEditor::tooltips::choosesTheSoundThe);
         soundButton.onClick = [this]
         { editor.getSoundMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&soundButton)); };
 
@@ -881,10 +895,8 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
     sampleView = &view;
     auto& modes = keep (std::make_unique<ChoiceButtons> (
         device, Sampler::mode, ChoiceButtons::Direction::across,
-        std::vector<juce::String> { "Plays the sound across the keys, for as long as a note is held, with its loop",
-                                    "Plays the sound to its end at each note, however short the note, as a drum pad does",
-                                    "Cuts the sound into slices, each on a key of its own from C2 up",
-                                    "Plays an instrument of many recordings, each on its own keys and velocities" }));
+        std::vector<juce::String> { words::samplerEditor::texts::playsTheSoundAcross, words::samplerEditor::texts::playsTheSoundTo,
+                                    words::samplerEditor::texts::cutsTheSoundInto, words::samplerEditor::texts::playsAnInstrumentOf }));
     addControl (Sampler::mode, modes);
 
     // Each mode's controls in one row: Classic's markers and loop, One-Shot's markers, playback and fades (each with how far
@@ -893,14 +905,14 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
     const auto row = [this] (const std::vector<ParameterEntry>& parameters) -> ParameterControls&
     { return makeControls (parameters, (int) parameters.size()); };
 
-    const std::vector<ParameterEntry> sliceEnd { { Sampler::playback, "Playback" },
-                                                 { Sampler::fadeIn, "Fade In" },
-                                                 { Sampler::fadeOut, "Fade Out" },
-                                                 { Sampler::choke, "Choke" },
-                                                 { Sampler::playThrough, "Through" } };
+    const std::vector<ParameterEntry> sliceEnd { { Sampler::playback, words::samplerEditor::texts::playback },
+                                                 { Sampler::fadeIn, words::samplerEditor::texts::fadeIn },
+                                                 { Sampler::fadeOut, words::samplerEditor::texts::fadeOut },
+                                                 { Sampler::choke, words::samplerEditor::texts::choke },
+                                                 { Sampler::playThrough, words::samplerEditor::texts::through } };
     const auto sliceRow = [&] (std::optional<ParameterEntry> knob) -> ParameterControls&
     {
-        std::vector<ParameterEntry> parameters { { Sampler::sliceBy, "Slice By" } };
+        std::vector<ParameterEntry> parameters { { Sampler::sliceBy, words::samplerEditor::texts::sliceBy } };
 
         if (knob.has_value())
             parameters.push_back (*knob);
@@ -910,28 +922,27 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
     };
 
     std::array<ParameterControls*, SamplePart::numControls> rows {
-        &row ({ { Sampler::start, "Start" },
-                { Sampler::startRandom, "Random" },
-                { Sampler::end, "End" },
-                { Sampler::loopOn, "Loop" },
-                { Sampler::loopStart, "Loop Start" },
-                { Sampler::loopEnd, "Loop End" },
-                { Sampler::loopCrossfade, "Crossfade" } }),
-        &row ({ { Sampler::start, "Start" },
-                { Sampler::startRandom, "Random" },
-                { Sampler::end, "End" },
-                { Sampler::playback, "Playback" },
-                { Sampler::fadeIn, "Fade In" },
-                { Sampler::fadeOut, "Fade Out" } }),
-        &sliceRow (ParameterEntry { Sampler::sensitivity, "Sensitivity" }),
-        &sliceRow (ParameterEntry { Sampler::sliceDivision, "Division" }),
-        &sliceRow (ParameterEntry { Sampler::sliceCount, "Slices" }),
+        &row ({ { Sampler::start, words::samplerEditor::texts::start },
+                { Sampler::startRandom, words::samplerEditor::texts::random },
+                { Sampler::end, words::samplerEditor::texts::end },
+                { Sampler::loopOn, words::samplerEditor::texts::loop },
+                { Sampler::loopStart, words::samplerEditor::texts::loopStart },
+                { Sampler::loopEnd, words::samplerEditor::texts::loopEnd },
+                { Sampler::loopCrossfade, words::samplerEditor::texts::crossfade } }),
+        &row ({ { Sampler::start, words::samplerEditor::texts::start },
+                { Sampler::startRandom, words::samplerEditor::texts::random },
+                { Sampler::end, words::samplerEditor::texts::end },
+                { Sampler::playback, words::samplerEditor::texts::playback },
+                { Sampler::fadeIn, words::samplerEditor::texts::fadeIn },
+                { Sampler::fadeOut, words::samplerEditor::texts::fadeOut } }),
+        &sliceRow (ParameterEntry { Sampler::sensitivity, words::samplerEditor::texts::sensitivity }),
+        &sliceRow (ParameterEntry { Sampler::sliceDivision, words::samplerEditor::texts::division }),
+        &sliceRow (ParameterEntry { Sampler::sliceCount, words::samplerEditor::texts::slices }),
         &sliceRow (std::nullopt),
     };
 
-    auto& reverse = keep (std::make_unique<ParameterSwitch> (device, Sampler::reverse, "Reverse",
-                                                             "Plays the sound backward, from its end marker to its start; in Slice mode, "
-                                                             "each slice backward"));
+    auto& reverse = keep (std::make_unique<ParameterSwitch> (device, Sampler::reverse, words::samplerEditor::texts::reverse,
+                                                             words::samplerEditor::texts::playsTheSoundBackward));
     addControl (Sampler::reverse, reverse);
 
     // In Instrument mode, the instrument in the drawing's place.
@@ -941,7 +952,7 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
 
     auto& part = keep (std::make_unique<SamplePart> (*this, modes, view, instrument, reverse, rows));
     samplePart = &part;
-    DeviceLayout::Part sample { .title = "Sample",
+    DeviceLayout::Part sample { .title = words::samplerEditor::texts::sample,
                                 .content = &part,
                                 .width = std::max (sampleWidth, part.getPreferredWidth()),
                                 .height = part.getPreferredHeight(),
@@ -950,18 +961,18 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                 .minimumWidth = std::max (smallestSampleWidth, part.getPreferredWidth()) };
 
     // How it plays: its pitch, and its voices.
-    const auto pitch = makeControlsPart ("Pitch", { Sampler::root, Sampler::transpose, Sampler::fine }, 3);
-    const auto voice = makeControlsPart ("Voice",
-                                         { { Sampler::voiceMode, "Mode" },
-                                           { Sampler::glide, "Glide" },
-                                           { Sampler::bendRange, "Bend" },
-                                           { Sampler::velocity, "Velocity" },
-                                           { Sampler::level, "Level" } },
+    const auto pitch = makeControlsPart (words::samplerEditor::texts::pitch, { Sampler::root, Sampler::transpose, Sampler::fine }, 3);
+    const auto voice = makeControlsPart (words::samplerEditor::texts::voice,
+                                         { { Sampler::voiceMode, words::samplerEditor::texts::mode },
+                                           { Sampler::glide, words::samplerEditor::texts::glide },
+                                           { Sampler::bendRange, words::samplerEditor::texts::bend },
+                                           { Sampler::velocity, words::samplerEditor::texts::velocity },
+                                           { Sampler::level, words::samplerEditor::texts::level } },
                                          5);
 
     // The amp envelope, Classic's.
-    const auto amp = makeEnvelopePart ({ .title = "Amp",
-                                         .pictureTitle = "Amp envelope",
+    const auto amp = makeEnvelopePart ({ .title = words::samplerEditor::texts::amp,
+                                         .pictureTitle = words::samplerEditor::texts::ampEnvelope,
                                          .attack = Sampler::attack,
                                          .decay = Sampler::decay,
                                          .sustain = Sampler::sustain,
@@ -970,7 +981,7 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                          .decayCurve = Sampler::decayCurve,
                                          .releaseCurve = Sampler::releaseCurve,
                                          .level = [shown] { return shown() != nullptr ? shown()->amp.get() : 0.0f; },
-                                         .more = { { Sampler::keyTime, "Key Time" } } })
+                                         .more = { { Sampler::keyTime, words::samplerEditor::texts::keyTime } } })
                          .part;
     ampContent = amp.content;
 
@@ -981,14 +992,14 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                               .resonance = Sampler::resonance,
                                               .keyTracking = Sampler::keyTracking,
                                               .slope = Sampler::filterSlope,
-                                              .more = { { Sampler::filterEnvelope, "Envelope" },
-                                                        { Sampler::filterVelocity, "Velocity" } } };
+                                              .more = { { Sampler::filterEnvelope, words::samplerEditor::texts::envelope },
+                                                        { Sampler::filterVelocity, words::samplerEditor::texts::velocity } } };
     auto& filterView = makeFilterView (filterParameters, Sampler::info, Sampler::getFilterMagnitude,
                                        [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; });
     const auto filter = makeFilterPart (filterParameters, filterView);
 
-    const auto filterEnvelope = makeEnvelopePart ({ .title = "Filter Envelope",
-                                                    .pictureTitle = "Filter envelope",
+    const auto filterEnvelope = makeEnvelopePart ({ .title = words::samplerEditor::texts::filterEnvelope,
+                                                    .pictureTitle = words::samplerEditor::texts::filterEnvelopePicture,
                                                     .attack = Sampler::filterAttack,
                                                     .decay = Sampler::filterDecay,
                                                     .sustain = Sampler::filterSustain,
@@ -1000,14 +1011,14 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
                                                     .partSwitch = Sampler::filterEnvelopeOn })
                                     .part;
 
-    const auto lfo = makeLfoPart ({ .title = "LFO",
-                                    .pictureTitle = "LFO wave",
+    const auto lfo = makeLfoPart ({ .title = words::samplerEditor::texts::lfo,
+                                    .pictureTitle = words::samplerEditor::texts::lfoWave,
                                     .shape = Sampler::lfoShape,
                                     .rate = Sampler::lfoRate,
-                                    .controls = { { Sampler::lfoShape, "Shape" },
-                                                  { Sampler::lfoRate, "Rate" },
-                                                  { Sampler::lfoTarget, "Target" },
-                                                  { Sampler::lfoDepth, "Depth" } },
+                                    .controls = { { Sampler::lfoShape, words::samplerEditor::texts::shape },
+                                                  { Sampler::lfoRate, words::samplerEditor::texts::rate },
+                                                  { Sampler::lfoTarget, words::samplerEditor::texts::target },
+                                                  { Sampler::lfoDepth, words::samplerEditor::texts::depth } },
                                     .columns = 2,
                                     .phase = [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; },
                                     .depth = Sampler::lfoDepth,
@@ -1088,13 +1099,13 @@ juce::PopupMenu SamplerEditor::getSoundMenu()
     }
 
     menu.addSeparator();
-    menu.addItem ("Load Sound File...",
+    menu.addItem (words::samplerEditor::menu::loadSoundFile,
                   [safe]
                   {
                       if (safe != nullptr)
                           safe->chooseFile();
                   });
-    menu.addItem ("Find Root Key",
+    menu.addItem (words::samplerEditor::menu::findRootKey,
                   [safe]
                   {
                       if (safe != nullptr)
@@ -1187,7 +1198,9 @@ void SamplerEditor::chooseInstrument()
 
 void SamplerEditor::chooseFile()
 {
-    chooser = std::make_unique<juce::FileChooser> ("Choose a sound for the sampler", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    // not user text: the chooser's pattern of file names, which no one reads as words
+    const juce::String pattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    chooser = std::make_unique<juce::FileChooser> (words::samplerEditor::chooseSound, juce::File(), pattern);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [safe = juce::Component::SafePointer<SamplerEditor> (this)] (const juce::FileChooser& chosen)
                           {

@@ -14,11 +14,15 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-components.h>
+
 #include <cmath>
 #include <vector>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
+
 namespace
 {
     constexpr int knobDragDistance = 200; // pixels from one end of a knob's range to the other
@@ -779,7 +783,7 @@ void FaderScale::paint (juce::Graphics& g)
         mark (decibelsToFaderPosition (decibels), (decibels > 0.0f ? "+" : "") + juce::String (juce::roundToInt (decibels)),
               juce::exactlyEqual (decibels, 0.0f));
 
-    mark (0.0, juce::String::fromUTF8 ("-\xe2\x88\x9e"), false); // silence, at the bottom
+    mark (0.0, words::controls::faderScale::silence, false); // silence, at the bottom
 }
 
 //==============================================================================
@@ -1053,7 +1057,7 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
     const auto canType = typeValue != nullptr;
 
     if (canType)
-        menu.addItem ("Type a Value...",
+        menu.addItem (words::controls::menu::typeAValue,
                       [safeControl, typed = std::move (typeValue)]
                       {
                           if (safeControl != nullptr)
@@ -1070,19 +1074,20 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
     if (canType)
         menu.addSeparator();
 
-    menu.addItem ("Automate", canAutomate, false, act ([] (ParameterHandle& h) { showAutomationLane (h); }));
-    menu.addItem ("Delete Automation", isAutomated (handle), false, act ([] (ParameterHandle& h) { deleteAutomation (h); }));
+    menu.addItem (words::controls::menu::automate, canAutomate, false, act ([] (ParameterHandle& h) { showAutomationLane (h); }));
+    menu.addItem (words::controls::menu::deleteAutomation, isAutomated (handle), false,
+                  act ([] (ParameterHandle& h) { deleteAutomation (h); }));
 
     // MIDI learn (model/midi/MidiLinkModel.h): the next knob or fader moved on a MIDI controller turns it; and its link removed.
     if (canLearnMidi (handle))
     {
         if (isLearningMidi (handle))
-            menu.addItem ("Cancel MIDI Learn", act ([] (ParameterHandle& h) { cancelMidiLearn (h); }));
+            menu.addItem (words::controls::menu::cancelMidiLearn, act ([] (ParameterHandle& h) { cancelMidiLearn (h); }));
         else
-            menu.addItem ("MIDI Learn", act ([] (ParameterHandle& h) { startMidiLearn (h); }));
+            menu.addItem (words::controls::menu::midiLearn, act ([] (ParameterHandle& h) { startMidiLearn (h); }));
 
         if (const auto link = getMidiLink (handle))
-            menu.addItem ("Remove MIDI Link (" + describeMidiController (*link) + ")",
+            menu.addItem (words::controls::menu::removeMidiLink (describeMidiController (*link)),
                           act ([] (ParameterHandle& h) { removeMidiLink (h); }));
     }
 
@@ -1112,10 +1117,10 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
         modulateMenu.addSeparator();
 
     for (const auto type : allModulatorTypes)
-        modulateMenu.addItem ("New " + getModulatorTypeName (type),
+        modulateMenu.addItem (words::controls::menu::newModulator (getModulatorTypeName (type)),
                               act ([type] (ParameterHandle& h) { modulateWithNew (h, type, defaultModulationAmount); }));
 
-    menu.addSubMenu ("Modulate", modulateMenu, canBeModulated (handle));
+    menu.addSubMenu (words::controls::menu::modulate, modulateMenu, canBeModulated (handle));
     return menu;
 }
 
@@ -1353,7 +1358,7 @@ LevelMeter::LevelMeter (const juce::String& title)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)) // the component, not a Display to copy
 {
     setTitle (title);
-    setDescription ("The peak level, from -60 to +6 dB. Red means above 0 dB, where the sound clips.");
+    setDescription (words::controls::levelMeter::description);
     levels.fill ((float) silenceDb);
     peaks.fill ((float) silenceDb);
     shownLevels = levels;

@@ -4,12 +4,16 @@
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-mixer.h>
+
 #include <algorithm>
 #include <memory>
 #include <utility>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::mixer;
+
 namespace
 {
     constexpr int returnsGap = Space::m; // between the tracks' strips and the returns'
@@ -22,18 +26,18 @@ namespace
 MixerView::MixerView (CommandBridge& bridge, ProjectContext& projectContext)
     : commands (bridge),
       context (projectContext),
-      master (bridge, projectContext)
+      master (bridge, projectContext),
+      addReturnButton (words::mixerView::addReturnTrack, Icon::plus)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Mixer");
+    setTitle (words::mixerView::mixer);
     setWantsKeyboardFocus (true); // F9 gives it the keys (and a screen reader its name), and Tab goes on into its strips
     setComponentID ("mixer");     // what lessons point at (Lessons::Step::target)
-    setDescription ("A channel for every track, in the playlist's order, and the return tracks next to the master. Click a channel to "
-                    "select its track: the channels it feeds, those that feed it and those its sidechains link it to get an outline.");
+    setDescription (words::mixerView::description);
 
-    viewport.setTitle ("Channels"); // what screen readers say as the keys go to them, to scroll them
+    viewport.setTitle (words::mixerView::channels); // what screen readers say as the keys go to them, to scroll them
     viewport.onScroll = [this] { layOutStrips(); };
-    verticalView.setTitle ("Channels and master");
+    verticalView.setTitle (words::mixerView::channelsAndMaster);
     viewport.setViewedComponent (&stripHolder, false);
     viewport.setScrollBarsShown (false, true);
     verticalView.setViewedComponent (&content, false);
@@ -64,11 +68,7 @@ void MixerView::showProject()
     channels.clear();
     firstReturn = -1;
     addReturnButton.setEnabled (context.hasProject());
-    addReturnButton.setTooltip (
-        withShortcut (commands,
-                      "Adds a return track, for an effect that several tracks share, such as a reverb: each sends it a copy of "
-                      "its sound, and it plays its effect alongside them",
-                      "track.addReturn"));
+    addReturnButton.setTooltip (withShortcut (commands, words::mixerView::addReturnTooltip, "track.addReturn"));
     rebuild();
     repaint(); // the hint while there are no tracks, or none
 }
@@ -232,10 +232,8 @@ void MixerView::layOutStrips()
         strip.setBounds (getChannelX (channelIndex.at (track)), 0, ChannelStrip::width, height);
 
     // What a screen reader hears of the channels' view: how many there are, and which have strips.
-    const auto shown = channels.empty()
-                           ? juce::String ("No channels")
-                           : "Channels " + juce::String (first + 1) + " to " + juce::String (last + 1) + " of "
-                                 + juce::String (channels.size()) + " show; scroll sideways, or press Tab from the last, for the others";
+    const auto shown = channels.empty() ? juce::String (words::mixerView::noChannels)
+                                        : juce::String (words::mixerView::channelsShown (first + 1, last + 1, channels.size()));
 
     if (viewport.getDescription() != shown)
         viewport.setDescription (shown);
@@ -269,7 +267,7 @@ void MixerView::paint (juce::Graphics& g)
     {
         g.setColour (p.textMuted);
         g.setFont (juce::FontOptions (TextSize::body));
-        g.drawText ("No tracks yet: add one with Add > Track.", verticalView.getBounds().withTrimmedRight (MasterStrip::width),
+        g.drawText (words::mixerView::noTracksYet, verticalView.getBounds().withTrimmedRight (MasterStrip::width),
                     juce::Justification::centred);
     }
 }

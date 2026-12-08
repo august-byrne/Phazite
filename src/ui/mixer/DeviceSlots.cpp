@@ -11,15 +11,47 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-mixer.h>
+
 #include <algorithm>
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::mixer;
+
 using namespace strip;
 
 namespace
 {
+    // A device's slot's tooltip: what a click shows, the sidechain it (or a device in it) listens to, and what its menu does.
+    juce::String describeSlot (const DeviceSlot& device, bool effect)
+    {
+        namespace tips = words::deviceSlots::slotTooltips;
+        const auto& sidechain = device.sidechain.name;
+
+        if (! device.sidechain.track.isValid())
+        {
+            if (device.opensWindow)
+                return effect ? tips::showsWindowEffect : tips::showsWindowInstrument;
+
+            return effect ? tips::showsWholeEffect : tips::showsWholeInstrument;
+        }
+
+        if (device.isContainer)
+        {
+            if (device.opensWindow)
+                return effect ? tips::showsWindowEffectListensInside (sidechain) : tips::showsWindowInstrumentListensInside (sidechain);
+
+            return effect ? tips::showsWholeEffectListensInside (sidechain) : tips::showsWholeInstrumentListensInside (sidechain);
+        }
+
+        if (device.opensWindow)
+            return effect ? tips::showsWindowEffectListens (sidechain) : tips::showsWindowInstrumentListens (sidechain);
+
+        return effect ? tips::showsWholeEffectListens (sidechain) : tips::showsWholeInstrumentListens (sidechain);
+    }
+
     // How far a device turns the sound down now, hanging from the top between its slot's name and switch, as mixers show it beside
     // a compressor (roadmap step 2.17): the device's own reading (devices/core/FallingValue.h), at each tick of the displays'
     // ticker, repainted only when it moves.
@@ -27,7 +59,7 @@ namespace
                             private DisplayTicker::Display
     {
         explicit ReductionMeter (DeviceHandle handle)
-            : ValueMeter ("Gain reduction", 0.0f, reductionMeterRange, Fill::fromTop),
+            : ValueMeter (words::deviceSlots::gainReduction, 0.0f, reductionMeterRange, Fill::fromTop),
               DisplayTicker::Display (static_cast<juce::Component&> (*this)),
               device (std::move (handle))
         {
@@ -78,7 +110,7 @@ struct DeviceSlots::Slot : public juce::Component
                 showDevice (owner.context, owner.commands, shown);
         };
 
-        power.setTooltip ("Turns the device on or off");
+        power.setTooltip (words::deviceSlots::powerTooltip);
         power.onClick = [this] { setDeviceOn (owner.context, shown.id, power.getToggleState()); };
 
         // An effect moves by a drag on its name, up or down among the channel's effects.
@@ -103,10 +135,9 @@ struct DeviceSlots::Slot : public juce::Component
         // A plug-in that crashed says so, and reloads at a click (design section 19).
         if (device.crashed)
         {
-            nameButton.setButtonText (device.name + " - Crashed");
-            nameButton.setTitle (device.name + ", crashed");
-            nameButton.setTooltip ("Crashed (or stopped answering, and was ended): it plays nothing, and an effect lets its sound "
-                                   "through. Click to reload it as it was; right-click for its other actions");
+            nameButton.setButtonText (words::deviceSlots::crashed::name (device.name));
+            nameButton.setTitle (words::deviceSlots::crashed::title (device.name));
+            nameButton.setTooltip (words::deviceSlots::crashed::tooltip);
             nameButton.setColour (juce::TextButton::textColourOffId, getPalette (*this).danger);
             power.setToggleState (device.isOn, juce::dontSendNotification);
             power.setEnabled (true);
@@ -118,10 +149,9 @@ struct DeviceSlots::Slot : public juce::Component
         // One still loading in the background says so (known bug 166): it plays once it has loaded, silent meanwhile.
         if (device.loading)
         {
-            nameButton.setButtonText (device.name + " - Loading");
-            nameButton.setTitle (device.name + ", loading");
-            nameButton.setTooltip ("Loading: it plays once it has loaded, and is silent meanwhile. Click to open its window once "
-                                   "it has; right-click for its other actions");
+            nameButton.setButtonText (words::deviceSlots::loading::name (device.name));
+            nameButton.setTitle (words::deviceSlots::loading::title (device.name));
+            nameButton.setTooltip (words::deviceSlots::loading::tooltip);
             nameButton.setColour (juce::TextButton::textColourOffId, getPalette (*this).textMuted);
             power.setToggleState (device.isOn, juce::dontSendNotification);
             power.setEnabled (! device.frozen);
@@ -134,17 +164,8 @@ struct DeviceSlots::Slot : public juce::Component
         nameButton.setButtonText (device.name);
         nameButton.setTitle (device.name);
 
-        const auto what = device.opensWindow ? juce::String ("it in the Devices view, and its own window")
-                                             : juce::String ("it whole in the Devices view, under the mixer");
-        const auto more =
-            owner.kind == Kind::instrument ? juce::String ("replace or remove it") : juce::String ("move, group or remove it");
-        const auto listens = ! device.sidechain.track.isValid() ? juce::String()
-                             : device.isContainer ? ". A device in it listens to " + device.sidechain.name + " (its sidechain)"
-                                                  : ". Listens to " + device.sidechain.name + " (its sidechain)";
-        const auto moves = owner.kind == Kind::effects ? juce::String ("; drag it up or down to move it") : juce::String();
-        nameButton.setTooltip (device.frozen ? "Frozen with its track: unfreeze the track (its snowflake) to change it"
-                                             : "Shows " + what + listens + ". Ctrl-click to select it with others; right-click to "
-                                                   + (owner.kind == Kind::effects ? "turn it off, " : "") + more + moves);
+        nameButton.setTooltip (device.frozen ? juce::String (words::deviceSlots::slotTooltips::frozen)
+                                             : describeSlot (device, owner.kind == Kind::effects));
         power.setToggleState (device.isOn, juce::dontSendNotification);
 
         // A frozen device's sound is in its track's file: its switch is off until the track is unfrozen.
@@ -218,7 +239,7 @@ DeviceSlots::DeviceSlots (Kind k, ProjectContext& projectContext, CommandBridge&
       context (projectContext),
       commands (bridge)
 {
-    setTitle (kind == Kind::instrument ? "Instrument" : "Effects");
+    setTitle (kind == Kind::instrument ? words::deviceSlots::instrument : words::deviceSlots::effects);
     addButton.onClick = [this] { showAddMenu(); };
     addAndMakeVisible (addButton);
     updateAddButton();
@@ -315,8 +336,8 @@ void DeviceSlots::updateAddButton()
 {
     if (kind == Kind::effects)
     {
-        addButton.setButtonText ("+ Effect");
-        addButton.setTooltip ("Adds an effect, which changes the sound, such as a reverb: built in or a plug-in");
+        addButton.setButtonText (words::deviceSlots::addEffect);
+        addButton.setTooltip (words::deviceSlots::addEffectTooltip);
         addButton.setEnabled (master ? context.hasProject() : track.isValid());
         return;
     }
@@ -331,10 +352,8 @@ void DeviceSlots::updateAddButton()
     {
         shownNeed = need;
         const auto& p = getPalette (*this);
-        addButton.setButtonText (need == 1 ? "Choose instrument" : "+ Instrument");
-        addButton.setTooltip (need == 1 ? "This track has notes, but no instrument to play them, so they make no sound. Choose "
-                                          "one: a synth or a sampler"
-                                        : "Adds an instrument, which plays the track's notes: a synth or a sampler, built in or a plug-in");
+        addButton.setButtonText (need == 1 ? words::deviceSlots::chooseInstrument : words::deviceSlots::addInstrument);
+        addButton.setTooltip (need == 1 ? words::deviceSlots::needsInstrumentTooltip : words::deviceSlots::addInstrumentTooltip);
         addButton.setColour (juce::TextButton::buttonColourId, need == 1 ? p.surfaceRaised.interpolatedWith (p.warning, attentionTint)
                                                                          : juce::Colours::transparentBlack); // clear, as other buttons
     }
@@ -467,25 +486,22 @@ void reloadDevice (ProjectContext& context, DeviceID device, juce::Component& ta
                                if (problem.has_value())
                                    juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                                                      .withIconType (juce::MessageBoxIconType::WarningIcon)
-                                                                     .withTitle ("The plug-in didn't reload")
+                                                                     .withTitle (words::deviceSlots::reload::didntReload)
                                                                      .withMessage (*problem)
-                                                                     .withButton ("OK", 0)
+                                                                     .withButton (words::deviceSlots::reload::ok, 0)
                                                                      .withAssociatedComponent (safeTarget.getComponent()),
                                                                  nullptr);
 
                                // One that crashed again before anything changed since it was reloaded opens from what the project holds, rather
                                // than from the settings it may have crashed for.
                                else if (phazite::wasReloadedFromProject (context, device))
-                                   juce::AlertWindow::showAsync (
-                                       juce::MessageBoxOptions()
-                                           .withIconType (juce::MessageBoxIconType::InfoIcon)
-                                           .withTitle ("The plug-in reloaded from the project")
-                                           .withMessage ("It crashed again a moment after it was reloaded, so it opened with the "
-                                                         "settings the project holds, not with its own last ones, which the "
-                                                         "next Reload tries again.")
-                                           .withButton ("OK", 0)
-                                           .withAssociatedComponent (safeTarget.getComponent()),
-                                       nullptr);
+                                   juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                                                     .withIconType (juce::MessageBoxIconType::InfoIcon)
+                                                                     .withTitle (words::deviceSlots::reload::fromProject)
+                                                                     .withMessage (words::deviceSlots::reload::fromProjectMessage)
+                                                                     .withButton (words::deviceSlots::reload::ok, 0)
+                                                                     .withAssociatedComponent (safeTarget.getComponent()),
+                                                                 nullptr);
                            });
 }
 
@@ -523,7 +539,7 @@ juce::PopupMenu makeDeviceMenu (ProjectContext& context, CommandBridge& commands
 
     if (device.crashed)
     {
-        menu.addItem ("Reload",
+        menu.addItem (words::deviceSlots::menu::reload,
                       [&projectContext, id, safeTarget]
                       {
                           if (safeTarget != nullptr)
@@ -533,10 +549,11 @@ juce::PopupMenu makeDeviceMenu (ProjectContext& context, CommandBridge& commands
     }
 
     if (device.opensWindow)
-        menu.addItem ("Open Window", [&projectContext, id] { showDeviceWindow (projectContext, id); });
+        menu.addItem (words::deviceSlots::menu::openWindow, [&projectContext, id] { showDeviceWindow (projectContext, id); });
 
     if (place != DevicePlace::instrument) // which stays on: its track's switch mutes it
-        menu.addItem ("On", true, device.isOn, act ([&projectContext, id, on = device.isOn] { setDeviceOn (projectContext, id, ! on); }));
+        menu.addItem (words::deviceSlots::menu::on, true, device.isOn,
+                      act ([&projectContext, id, on = device.isOn] { setDeviceOn (projectContext, id, ! on); }));
 
     // Its parameters, each of which shows its automation lane under the track in the playlist (those with automation
     // ticked), those of a group (a drum pad's) in a submenu of their own. A plug-in's own window can't offer this: Automate
@@ -578,30 +595,31 @@ juce::PopupMenu makeDeviceMenu (ProjectContext& context, CommandBridge& commands
     }
 
     addGroup();
-    menu.addSubMenu ("Automate", automate, automate.getNumItems() > 0);
+    menu.addSubMenu (words::deviceSlots::menu::automate, automate, automate.getNumItems() > 0);
 
     menu.addSeparator();
 
     // Replace opens what can take the device's place as a submenu, as Automate does.
     if (place == DevicePlace::instrument)
     {
-        menu.addSubMenu ("Replace", makeInstrumentMenu (projectContext, track, target));
+        menu.addSubMenu (words::deviceSlots::menu::replace, makeInstrumentMenu (projectContext, track, target));
     }
     else if (device.isInstrument)
     {
         // An instrument container's chain's instrument, replaced in its chain; it stays first, before the chain's effects.
-        menu.addSubMenu ("Replace", makeChainInstrumentMenu (projectContext, getChainOf (projectContext, id), target));
+        menu.addSubMenu (words::deviceSlots::menu::replace,
+                         makeChainInstrumentMenu (projectContext, getChainOf (projectContext, id), target));
     }
     else
     {
         // An effect is replaced in its place by another (a container holds devices of its own, which stay its own).
         if (! device.isContainer)
-            menu.addSubMenu ("Replace", makeReplaceEffectMenu (projectContext, id, target));
+            menu.addSubMenu (words::deviceSlots::menu::replace, makeReplaceEffectMenu (projectContext, id, target));
 
         // Effects move among the channel's effects, or the container's devices; the Devices view shows them in a row.
-        menu.addItem (inRow ? "Move Left" : "Move Up", index > 0, false,
+        menu.addItem (inRow ? words::deviceSlots::menu::moveLeft : words::deviceSlots::menu::moveUp, index > 0, false,
                       act ([&projectContext, id] { moveEffect (projectContext, id, -1); }));
-        menu.addItem (inRow ? "Move Right" : "Move Down", index < count - 1, false,
+        menu.addItem (inRow ? words::deviceSlots::menu::moveRight : words::deviceSlots::menu::moveDown, index < count - 1, false,
                       act ([&projectContext, id] { moveEffect (projectContext, id, 1); }));
 
         // Into another chain of its container, after its devices.
@@ -615,7 +633,7 @@ juce::PopupMenu makeDeviceMenu (ProjectContext& context, CommandBridge& commands
                     chains.addItem (chain.name,
                                     act ([&projectContext, id, to = chain.id] { moveEffectToChain (projectContext, id, to, -1); }));
 
-            menu.addSubMenu ("Move to Chain", chains, chains.getNumItems() > 0);
+            menu.addSubMenu (words::deviceSlots::menu::moveToChain, chains, chains.getNumItems() > 0);
         }
     }
 
@@ -628,7 +646,7 @@ juce::PopupMenu makeDeviceMenu (ProjectContext& context, CommandBridge& commands
 
     addCommandItem (menu, commands, "device.savePreset");
     menu.addSeparator();
-    menu.addItem ("Remove", act ([&projectContext, id] { removeDevice (projectContext, id); }));
+    menu.addItem (words::deviceSlots::menu::remove, act ([&projectContext, id] { removeDevice (projectContext, id); }));
     return menu;
 }
 } // namespace phazite::ui

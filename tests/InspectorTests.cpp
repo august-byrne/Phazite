@@ -31,9 +31,13 @@
 #include "ui/mixer/StripParts.h"
 #include "ui/theme/DesignTokens.h"
 
+#include <PhaziteText/ui-mixer.h>
+#include <PhaziteText/units.h>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -553,6 +557,41 @@ TEST_CASE ("In 6/8 a clip's place and length read in bars and eighths, and are t
     step (findField (screen, "Length"), false);
     CHECK (rangeOf().getLength().inBeats() == doctest::Approx (1.0));
     CHECK (screen.shows ("2 beats"));
+}
+
+TEST_CASE ("A clip's length typed back as the inspector writes it is that length again: a bar and many, with beats and without")
+{
+    namespace units = phazite::text::units;
+    Screen screen;
+    const auto clip = phazite::addMidiClipAt (screen.context, screen.track (0), BeatPosition());
+    REQUIRE (clip.isValid());
+    const auto lengthOf = [&screen, clip] { return phazite::getClip (screen.context, clip)->range.getLength().inBeats(); };
+    screen.context.getSongSelection().selectOnly (clip);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.inspector.getShown() == juce::String ("Clip"));
+
+    // What the length shows, made from the tables as the inspector makes it.
+    const juce::String oneBar (units::beats::bars (1)), threeBars (units::beats::bars (3));
+    const juce::String twoBeats (units::beats::decimal (std::string_view ("2")));
+    namespace place = phazite::text::ui::mixer::inspector::place;
+
+    struct Length
+    {
+        juce::String shown;
+        double beats;
+    };
+
+    for (const auto& length :
+         { Length { oneBar, 4.0 }, Length { threeBars, 12.0 }, Length { juce::String (place::barsAndBeats (oneBar, twoBeats)), 6.0 },
+           Length { juce::String (place::barsAndBeats (threeBars, twoBeats)), 14.0 } })
+    {
+        CAPTURE (length.shown);
+        type (findField (screen, "Length"), "1"); // a beat, so that what is typed next changes it
+        REQUIRE (lengthOf() == doctest::Approx (1.0));
+        type (findField (screen, "Length"), length.shown);
+        CHECK (lengthOf() == doctest::Approx (length.beats));
+        CHECK (screen.shows (length.shown));
+    }
 }
 
 TEST_CASE ("The inspector fills its panel, and scrolls up and down when the panel is shorter than what it shows")

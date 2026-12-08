@@ -5,31 +5,43 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-mixer.h>
+#include <PhaziteText/units.h>
+
+#include <limits>
+#include <optional>
+#include <vector>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::mixer;
+namespace units = ::phazite::text::units;
+
 using namespace strip;
 
 MasterStrip::MasterStrip (CommandBridge& bridge, ProjectContext& projectContext)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 5.0),
       context (projectContext),
-      effects (DeviceSlots::Kind::effects, projectContext, bridge)
+      effectsHeading (words::masterStrip::effects),
+      effects (DeviceSlots::Kind::effects, projectContext, bridge),
+      volume (Fader::Direction::vertical, words::masterStrip::masterVolume, decibelsToFaderPosition (0.0f)),
+      meter (words::masterStrip::masterLevel, volume),
+      resetButton (words::masterStrip::reset)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Master");
+    setTitle (words::masterStrip::master);
     showAsDecibels (volume);
-    volume.setTooltip ("The volume of everything Phazite plays. Click it and type a level, or double-click to put it back where it "
-                       "starts");
+    volume.setTooltip (words::masterStrip::volumeTooltip);
 
     loudness.setFont (LookAndFeel::getNumberFont (TextSize::small));
     loudness.setJustificationType (juce::Justification::topLeft);
-    loudness.setTitle ("Loudness");
-    loudness.setTooltip ("Loudness, measured as streaming services do (EBU R128): momentary, over the last 3 seconds, and integrated since "
-                         "the reset, with the true peak. It measures the master's effects, before the master volume");
+    loudness.setTitle (words::masterStrip::loudness);
+    loudness.setTooltip (words::masterStrip::loudnessTooltip);
 
-    resetButton.setTooltip ("Starts the integrated loudness and the true peak again");
+    resetButton.setTooltip (words::masterStrip::resetTooltip);
     resetButton.onClick = [this] { resetLoudness (context); };
 
-    deviceView.setTitle ("Devices"); // what a screen reader says as the keys go to it, to scroll it
+    deviceView.setTitle (words::masterStrip::devices); // what a screen reader says as the keys go to it, to scroll it
     deviceView.setViewedComponent (&effects, false);
     deviceView.setScrollBarsShown (true, false);
     deviceView.setScrollBarThickness (6);
@@ -76,16 +88,31 @@ void MasterStrip::tick()
 {
     volumeAttachment.update();
 
-    // LUFS to one decimal, or a dash until enough has been measured.
+    // LUFS to one decimal, or a dash until enough has been measured; its text made again only when a reading moved (in
+    // silence, or stopped, none does).
+    const auto readings = getLoudness (context);
+    std::vector<float> numbers;
+
+    if (readings.has_value())
+    {
+        const auto number = [] (std::optional<float> value) { return value.has_value() ? *value : std::numeric_limits<float>::lowest(); };
+        numbers = { number (readings->momentary), number (readings->shortTerm), number (readings->integrated),
+                    number (readings->truePeak) };
+    }
+
+    if (! drawnLoudness.changed (std::move (numbers)))
+        return;
+
     juce::String text;
 
-    if (const auto readings = getLoudness (context))
+    if (readings.has_value())
     {
         const auto format = [] (std::optional<float> value) { return value.has_value() ? juce::String (*value, 1) : juce::String ("-"); };
-        text << "M  " << format (readings->momentary) << " LUFS\n"
-             << "S  " << format (readings->shortTerm) << " LUFS\n"
-             << "I  " << format (readings->integrated) << " LUFS\n"
-             << "TP " << format (readings->truePeak) << " dB";
+        namespace readout = words::masterStrip::readout;
+        text << juce::String (readout::momentary (units::loudness (format (readings->momentary)))) << "\n"
+             << juce::String (readout::shortTerm (units::loudness (format (readings->shortTerm)))) << "\n"
+             << juce::String (readout::integrated (units::loudness (format (readings->integrated)))) << "\n"
+             << juce::String (readout::truePeak (units::decibels (format (readings->truePeak))));
     }
 
     loudness.setText (text, juce::dontSendNotification);
@@ -99,7 +126,8 @@ void MasterStrip::paint (juce::Graphics& g)
     g.fillRect (0, 0, 1, getHeight()); // between the tracks' strips and this
     g.setColour (p.text);
     g.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
-    g.drawText ("Master", getLocalBounds().reduced (Space::s).removeFromTop (controlHeight), juce::Justification::centred);
+    g.drawText (words::masterStrip::master, getLocalBounds().reduced (Space::s).removeFromTop (controlHeight),
+                juce::Justification::centred);
 
     // While an effect from the browser is dragged over it.
     if (dropping)

@@ -4,7 +4,10 @@
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContext.h"
+#include "text/Text.h"
 #include "ui/input/CommandBridge.h"
+
+#include <PhaziteText/ui-devices.h>
 
 #include <functional>
 #include <map>
@@ -13,6 +16,8 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     using Chosen = std::function<void (const DeviceType&)>;
@@ -24,9 +29,8 @@ namespace
         return std::make_shared<const std::vector<DeviceType>> (getDeviceTypes (context));
     }
 
-    const juce::String noInstrumentPlugins = "No instrument plug-ins yet: Scan for Plug-ins, in the gear's menu at the bottom left, "
-                                             "finds them";
-    const juce::String noEffectPlugins = "No effect plug-ins yet: Scan for Plug-ins, in the gear's menu at the bottom left, finds them";
+    constexpr text::Text noInstrumentPlugins = words::deviceMenus::noInstrumentPlugins;
+    constexpr text::Text noEffectPlugins = words::deviceMenus::noEffectPlugins;
 
     // The device types of one kind, after what the menu holds already: the built-in ones, then the plug-ins in a submenu for
     // each maker. Each item calls chosen with its type, unless its target has gone (the app closes menus when another project
@@ -54,14 +58,15 @@ namespace
             if (type.isBuiltIn)
                 menu.addItem (std::move (item));
             else
-                plugins[type.description.manufacturerName.isNotEmpty() ? type.description.manufacturerName : juce::String ("Other")]
+                plugins[type.description.manufacturerName.isNotEmpty() ? type.description.manufacturerName
+                                                                       : juce::String (words::deviceMenus::texts::other)]
                     .addItem (std::move (item));
         }
 
-        menu.addSectionHeader ("Plug-ins");
+        menu.addSectionHeader (words::deviceMenus::menu::plugIns);
 
         if (plugins.empty())
-            menu.addItem (instruments ? noInstrumentPlugins : noEffectPlugins, false, false, [] {});
+            menu.addItem (juce::String (instruments ? noInstrumentPlugins : noEffectPlugins), false, false, [] {});
 
         for (auto& [maker, list] : plugins)
             menu.addSubMenu (maker, list);
@@ -77,7 +82,7 @@ namespace
         // while the instrument is one: its chains take more instruments.
         const juce::Component::SafePointer<juce::Component> safeTarget (&target);
         juce::PopupMenu start;
-        start.addItem ("Container", canAddInstrumentContainer (context, track), false,
+        start.addItem (words::deviceMenus::menu::container, canAddInstrumentContainer (context, track), false,
                        [&context, track, safeTarget]
                        {
                            if (safeTarget != nullptr)
@@ -114,7 +119,7 @@ juce::PopupMenu makeEffectMenu (ProjectContext& context, TrackID track, juce::Co
     // An empty container first, as Ableton Live's Audio Effect Rack comes first among its effects, for effects to be added
     // to; the Devices view shows it (grouping effects already there makes one too: "Group into Container").
     juce::PopupMenu start;
-    start.addItem ("Container",
+    start.addItem (words::deviceMenus::menu::container,
                    [&context, track, safeTarget]
                    {
                        if (safeTarget != nullptr)
@@ -132,10 +137,10 @@ juce::PopupMenu makeEffectMenu (ProjectContext& context, TrackID track, juce::Co
     {
         auto effects = std::move (menu);
         menu = juce::PopupMenu();
-        menu.addSectionHeader ("Notes make no sound without an instrument");
-        menu.addSubMenu ("Choose Instrument", makeInstrumentMenuOf (context, types, track, target));
+        menu.addSectionHeader (words::deviceMenus::menu::notesMakeNoSound);
+        menu.addSubMenu (words::deviceMenus::menu::chooseInstrument, makeInstrumentMenuOf (context, types, track, target));
         menu.addSeparator();
-        menu.addSubMenu ("Effects, Which Change the Sound", effects);
+        menu.addSubMenu (words::deviceMenus::menu::effectsWhichChangeThe, effects);
     }
 
     return menu;

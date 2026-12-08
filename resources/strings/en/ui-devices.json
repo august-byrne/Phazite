@@ -1,1 +1,1249 @@
-{}
+{
+  "ageEditor": {
+    "texts": {
+      "theRecordTurningAt": "The record turning at its speed, as far off its centre as its wow swings it, with a speck where each crackle comes; beside it, the pitch it played over the last three seconds; under them, the band the player keeps. Drag up or down for the wow and turn the wheel for its rate; drag the band's ends for its low and high cut.",
+      "theTapesTwoReels": "The tape's two reels turning at the wow's rate, the tape running between them over the head, its line breaking where a dropout comes; beside them, the pitch it played over the last three seconds; under them, the band the machine keeps. Drag up or down for the wow and turn the wheel for its rate; drag the band's ends for its low and high cut.",
+      "recordATurntablesWarp": "Record: a turntable's warp and wow, the groove's distortion of the loud highs, and its surface's hiss and crackle",
+      "tapeATapeMachines": "Tape: a tape machine's drift and flutter, its saturation and head bump, and its hiss and dropouts",
+      "dragTapeWow": "Drag up or down for the wow: how far the tape's pitch drifts. The wheel turns how fast it drifts.",
+      "dragRecordWow": "Drag up or down for the wow: how far the record's pitch swings. The wheel turns how fast it swings.",
+      "dragLowCut": "Drag sideways to move the band's low end, the low cut: nothing below it is kept.",
+      "dragHighCut": "Drag sideways to move the band's high end, the high cut: nothing above it is kept.",
+      "wobble": "Wobble",
+      "stereo": "Stereo",
+      "record": "Record",
+      "noise": "Noise",
+      "drive": "Drive",
+      "tape": "Tape"
+    },
+    "titles": {
+      "tape": "Tape",
+      "record": "Record"
+    },
+    "readouts_note": "The pictures' corners: {{value}} is the turntable's speed in turns a minute (\"33\"), {{cents}} a pitch in cents (\"+3.2 ct\"), {{range}} how far the pitch wavers either way.",
+    "readouts": {
+      "rpm": "{{value}} rpm",
+      "pitch": "Pitch {{cents}}",
+      "plusOrMinus": "±{{range}}"
+    }
+  },
+  "compressorEditor": {
+    "texts": {
+      "cleanHearsEachPeak": "Clean: hears each peak and turns it as the curve says, with no colour of its own",
+      "vcaHearsTheAverage": "VCA: hears the average level, so short peaks pass through: punchy, for drums and buses",
+      "fetHearsEachPeak": "FET: hears each peak, and adds odd harmonics the harder it turns down: aggressive, for drums and vocals",
+      "optoHearsTheAverage": "Opto: hears the average and lets go fast at first, then slowly, the longer it held the slower: smooth, for vocals and bass",
+      "tubeHearsTheAverage": "Tube: hears the average, and adds even harmonics the harder it turns down: warm glue for a mix",
+      "compressTurnsTheSound": "Compress: turns the sound down (or up) as its curve says, in its character's colour, by its own level or by the track its sidechain listens to",
+      "duckTurnsTheSound": "Duck: turns the sound down while another track plays, the one its sidechain listens to (a kick, for sidechain pumping), by its threshold, depth, attack, hold and release",
+      "transientTurnsEachHits": "Transient: turns each hit's attack and what follows it up or down, whatever the level of the sound",
+      "autoText": "Auto",
+      "autoMakeupTurnsThe": "Auto Makeup: turns the sound up after the curve by half what the curve takes off a 0 dB level, so that a curve compresses without getting quieter; Out adds to it",
+      "listen": "Listen",
+      "compressorHistory": "Compressor history",
+      "history": "History",
+      "attack": "Attack",
+      "release": "Release",
+      "hold": "Hold",
+      "lookAhead": "Look-Ahead",
+      "in": "In",
+      "drive": "Drive",
+      "out": "Out",
+      "compress": "Compress",
+      "lowCut": "Low Cut",
+      "highCut": "High Cut",
+      "duck": "Duck",
+      "threshold": "Threshold",
+      "depth": "Depth",
+      "theTimeTheSound": "the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate on Compress's page may have, comes back over 1 ms here, so that the whole depth doesn't click back)",
+      "curve": "Curve",
+      "transient": "Transient",
+      "earAndOut": "Ear and Out",
+      "speed": "Speed",
+      "character": "Character",
+      "sidechain": "Sidechain"
+    },
+    "titles": {
+      "listen": "Listen"
+    },
+    "tooltips": {
+      "playsWhatTheCompressor": "Plays what the compressor listens to, through its cuts, instead of the sound, to hear what makes it compress or duck"
+    }
+  },
+  "delayEditor": {
+    "texts": {
+      "theSoundComingIn": "The sound coming in, then its echoes, fading as the feedback takes them down: with Link off or in ping-pong, the left's above the middle and the right's below. Drag anywhere on them to move the first echo: sideways for the time, up or down for the feedback. Under them, the band the echoes keep: drag its ends.",
+      "dragFirstEcho": "Drag to move the first echo, from where it is: sideways for the time, up or down for the feedback.",
+      "dragRightEcho": "Drag to move the right side's first echo, from where it is: sideways for its time, up or down for the feedback.",
+      "dragLowCut": "Drag sideways to move the band's low end, the low cut: the echoes keep nothing below it.",
+      "dragHighCut": "Drag sideways to move the band's high end, the high cut: the echoes keep nothing above it.",
+      "pingPongLeftAbove": "Ping-pong: left above, right below",
+      "leftAboveRightBelow": "Left above, right below",
+      "time": "Time",
+      "sync": "Sync",
+      "note": "Note",
+      "transition": "Transition",
+      "link": "Link",
+      "noteRight": "Note Right",
+      "timeRight": "Time Right",
+      "feedback": "Feedback",
+      "pingPong": "Ping-Pong",
+      "freeze": "Freeze",
+      "character": "Character",
+      "modRate": "Mod Rate",
+      "modDepth": "Mod Depth",
+      "duck": "Duck",
+      "echoes": "Echoes"
+    },
+    "titles": {
+      "echoes": "Echoes"
+    },
+    "readouts_note": "The echoes' corner: {{time}} a delay in milliseconds (\"250 ms\"), {{note}} its note value while synced (\"1/8\"), {{left}} and {{right}} each side's, {{echoes}} the times so written, {{feedback}} a percentage (\"40%\").",
+    "readouts": {
+      "noteAndTime": "{{note}}  {{time}}",
+      "sides": "L {{left}}  R {{right}}",
+      "times": "{{echoes}}  Feedback {{feedback}}",
+      "timesFrozen": "{{echoes}}  Feedback {{feedback}}  Frozen"
+    }
+  },
+  "deviceEditorBase": {
+    "tooltips": {
+      "switchesItOnOr": "Switches it on or off: off, it does nothing to the sound, and shows faint"
+    },
+    "texts": {
+      "on": "On"
+    }
+  },
+  "deviceEditors": {
+    "parameter_note": "A part of a plug-in's editor that shows some of its parameters, by their numbers from 1: one, or {{first}} to {{last}}.",
+    "parameter": "Parameter {{number}}",
+    "parameters": "Parameters {{first}} to {{last}}"
+  },
+  "deviceGraph": {
+    "range_note": "A range of a picture's values, from the lowest to the highest (\"120 Hz to 8.5 kHz\").",
+    "range": "{{low}} to {{high}}",
+    "labelledValue_note": "One of the values a handle of a picture reads, after the name they share, which leads: {{name}} is the rest of its name (\"Low\"), {{value}} its value with its unit (\"120 Hz\").",
+    "labelledValue": "{{name}} {{value}}",
+    "handleKeys_note": "What the hint bar adds, after what a picture's handle under the pointer is, of the keys and the mouse there, kept short: the bar is one line. {{wheel}} is the name of what the wheel turns.",
+    "handleKeys": {
+      "wheelAlone": "Wheel: {{wheel}} (Shift fine). Right-click: menu",
+      "plain": "Shift: fine. Right-click: menu",
+      "reverts": "Shift: fine. Double-click: default. Right-click: menu",
+      "withWheel": "Shift: fine. Right-click: menu. Wheel: {{wheel}}",
+      "revertsWithWheel": "Shift: fine. Double-click: default. Right-click: menu. Wheel: {{wheel}}"
+    }
+  },
+  "deviceLayout": {
+    "tooltips": {
+      "morePagesThoseWhose": "More pages: those whose tabs don't fit"
+    },
+    "shows_note": "A page's or a part's tab. {{name}} is its name.",
+    "shows": "Shows {{name}}",
+    "morePages_note": "The tab of the pages whose tabs don't fit; while one of those shows, {{page}} is its name.",
+    "morePages": "More Pages",
+    "morePagesShowing": "More Pages: {{page}}",
+    "pageNamesSeparator_note": "Between the names of a page's parts, where the page is named after them (\"Pitch · Voice\").",
+    "pageNamesSeparator": " · "
+  },
+  "deviceMenus": {
+    "texts": {
+      "other": "Other"
+    },
+    "menu": {
+      "plugIns": "Plug-ins",
+      "container": "Container",
+      "notesMakeNoSound": "Notes make no sound without an instrument",
+      "chooseInstrument": "Choose Instrument",
+      "effectsWhichChangeThe": "Effects, Which Change the Sound"
+    },
+    "noInstrumentPlugins": "No instrument plug-ins yet: Scan for Plug-ins, in the gear's menu at the bottom left, finds them",
+    "noEffectPlugins": "No effect plug-ins yet: Scan for Plug-ins, in the gear's menu at the bottom left, finds them"
+  },
+  "deviceWindowContent": {
+    "titles": {
+      "device": "Device",
+      "controls": "Controls"
+    }
+  },
+  "drumSamplerEditor": {
+    "texts": {
+      "thePadsSoundAs": "The pad's sound as it plays, with its envelope over it. Drag sideways to move the start, the attack's end, the hold's end or the decay's end, whichever is nearest the pointer.",
+      "dragStart": "Drag sideways to move where the sound starts.",
+      "dragAttack": "Drag sideways to move the attack's end: how long the sound takes to rise.",
+      "dragHold": "Drag sideways to move the hold's end: how long it stays at its loudest. Dragged to the end, the whole sound plays.",
+      "dragDecay": "Drag sideways to move the decay's end: how long the sound takes to fade away.",
+      "pad": "Pad",
+      "noSoundDropOne": "No sound: drop one on the pad",
+      "reverse": "Reverse",
+      "swap": "Swap",
+      "reset": "Reset",
+      "dropASound": "Drop a sound",
+      "ownTrack": "Own Track",
+      "start": "Start",
+      "attack": "Attack",
+      "hold": "Hold",
+      "decay": "Decay",
+      "mode": "Mode",
+      "pads": "Pads",
+      "sound": "Sound",
+      "level": "Level",
+      "pan": "Pan",
+      "velocity": "Velocity",
+      "choke": "Choke",
+      "cutItself": "Cut Itself",
+      "mute": "Mute",
+      "solo": "Solo",
+      "pitch": "Pitch",
+      "tune": "Tune",
+      "fine": "Fine",
+      "sweep": "Sweep",
+      "sweepTime": "Sweep Time",
+      "filter": "Filter",
+      "type": "Type",
+      "cutoff": "Cutoff",
+      "resonance": "Resonance",
+      "output": "Output",
+      "layer1": "Layer 1",
+      "layer2": "Layer 2",
+      "layer3": "Layer 3",
+      "layer4": "Layer 4",
+      "layers": "Layers"
+    },
+    "tooltips": {
+      "playsThePadAs": "Plays the pad as it is pressed, harder the higher on it, and shows its controls; drop a sound on it to play that instead",
+      "everyPadTheLowest": "Every pad, the lowest at the bottom, those that play a sound filled: click or drag to show others",
+      "playsThePadsSound": "Plays the pad's sound backwards, from its end",
+      "putsTheKitsOwn": "Puts the kit's own sound back on the pad",
+      "swappingThisPadsSound": "Swapping this pad's sound: click to keep the one on it, or press Esc in the browser to put the old one back",
+      "triesTheBrowsersSounds": "Tries the browser's sounds on the pad, in the beat: move to each with the arrow keys; Enter keeps one, Esc puts this one back",
+      "takesThisSoundOff": "Takes this sound off the pad",
+      "thePadPlaysOn": "The pad plays on a track of its own, after this one, with its own effects, sends and fader: click to bring it back here, deleting that track",
+      "givesThePadA": "Gives the pad a track of its own, after this one: a mixer channel with its own effects, sends and fader, which other tracks' sidechains can listen to"
+    },
+    "titles": {
+      "padsShown": "Pads Shown",
+      "sound": "Sound"
+    },
+    "descriptions": {
+      "everyPadTheLowest": "Every pad, the lowest at the bottom: those that play a sound filled. Click or drag to show others."
+    },
+    "pads_note": "A pad by its note: {{number}} is the note's number, {{note}} its name (\"Pad 36 (C2)\"); {{pad}} is a pad's title so written, {{sound}} the name of the sound it plays.",
+    "pads": {
+      "title": "Pad {{number}} ({{note}})",
+      "reverseTitle": "Pad {{number}} Reverse",
+      "ownTrackTitle": "Pad {{number}} on Its Own Track",
+      "withSound": "{{pad}}: {{sound}}",
+      "empty": "Empty",
+      "withMoreLayers_note": "A pad's sound with how many more layers it plays beside it: {{name}} is the sound's name, {{more}} how many more (\"Kick +2\").",
+      "withMoreLayers": "{{name}} +{{more}}"
+    },
+    "layers_note": "A pad's layer by its number from 1.",
+    "layers": {
+      "title": "Layer {{number}}",
+      "clear": "Clear Layer {{number}}"
+    }
+  },
+  "dynamicsCurve": {
+    "titles": {
+      "compressionCurve": "Compression curve"
+    },
+    "descriptions": {
+      "howLoudEachLevel": "How loud each level comes out of the compressor: level in across, level out up, lit up to the level it hears now. Drag a point (Shift keeps it level, Ctrl keeps it where it is across); drag a hollow handle up or down to bend the line before it (Ctrl in fine steps) and right-click it to straighten it; right-click a point for its line's shape, to type its levels or to delete it (Alt+click deletes it too); right-click elsewhere to add a point. From the keyboard, Left and Right choose a point, and with Ctrl the arrows move it a tenth of a decibel in or out, with Shift a decibel."
+    },
+    "texts": {
+      "limit": "Limit",
+      "gate": "Gate",
+      "movePoint": "Move Point",
+      "changeLine": "Change Line",
+      "deletePoint": "Delete Point",
+      "changeCurve": "Change Curve",
+      "addPoint": "Add Point",
+      "out": "OUT",
+      "in": "IN",
+      "straightenLine": "Straighten Line",
+      "bendLine": "Bend Line",
+      "typeValues": "Type Values...",
+      "pasteCurve": "Paste Curve",
+      "flipCurve": "Flip Curve",
+      "smoothCurve": "Smooth Curve"
+    },
+    "tooltips": {
+      "theCurvesMenuShapes": "The curve's menu: shapes to start from, copy and paste, flip, smooth all points, reset",
+      "freezeTheCurveCant": "Freeze: the curve can't be edited while this is on",
+      "snapPointsDraggedNear": "Snap: points dragged near the grid's lines go onto them",
+      "theCurvesMenuCompact": "The curve's menu: shapes to start from, copy and paste, flip, smooth all points, reset, Freeze and Snap"
+    },
+    "menu": {
+      "gatesTheAttackCloses": "Gates: the Attack closes them, the Release opens them",
+      "shapes": "Shapes",
+      "copyCurve": "Copy Curve",
+      "pasteCurve": "Paste Curve",
+      "flipVertically": "Flip Vertically",
+      "smoothAllPoints": "Smooth All Points",
+      "resetCurve": "Reset Curve"
+    },
+    "levels_note": "A point's levels on the curve. {{in}} and {{out}} are levels with their unit (\"-18.0 dB\"), or silence; silence is shown, and typed back (in any case, as are the words of silenceTyped: lower case, a comma after each, read, never shown). {{value}} is an expansion's ratio, out to in (\"1:2.0\").",
+    "levels": {
+      "inAndOut": "In {{in}}, Out {{out}}",
+      "silence": "silence",
+      "silenceTyped": "-inf, inf",
+      "expansion": "1:{{value}}"
+    },
+    "refusals_note": "What a point's typed levels say when they can't be read, in a bubble over the field: {{newLine}} is where its line breaks, {{typed}} what was typed, {{silence}} the word silence as shown.",
+    "refusals": {
+      "levelOutAlone": "Type its level out alone,{{newLine}}in decibels: -3",
+      "levelsInAndOut": "Type its levels in and out,{{newLine}}in decibels: -18, -12",
+      "notALevel": "\"{{typed}}\" isn't a level:{{newLine}}type decibels, or {{silence}}"
+    },
+    "points_note": "A point by its number from 1: its levels' field, and what the hint bar says of the chosen point, {{described}} its levels (levels.inAndOut) and {{ratio}} the ratio of the line after it (\"4.0:1\", \"Limit\").",
+    "points": {
+      "levelsTitle": "Point {{number}} levels",
+      "plain": "Point {{number}}: {{described}}",
+      "withRatio": "Point {{number}}: {{described}}, {{ratio}}"
+    },
+    "gestures_note": "What the curve says of what is under the pointer and what a drag of it does. {{number}} is a point's number from 1; {{reading}} a point's levels (inOut, below), {{in}} and {{out}} each a level in decibels (\"-18.0 dB\") or silence.",
+    "gestures": {
+      "line": "The line before point {{number}}: drag up or down to bend it (Ctrl in fine steps), or right-click it to straighten it",
+      "inOut": "{{in}} in, {{out}} out",
+      "start": "The curve's start ({{reading}}): drag it up or down, as it stays at the curve's end; right-click for the line's shape or to type its level",
+      "end": "The curve's end ({{reading}}): drag it up or down, as it stays at the curve's end; right-click for the line's shape or to type its level",
+      "point": "Point {{number}} ({{reading}}): drag it (Shift keeps it level, Ctrl where it is across); right-click for its line's shape, to type its levels or to delete it, or Alt-click to delete it"
+    },
+    "tools_note": "The curve's tools' buttons, as screen readers name them.",
+    "tools": {
+      "menu": "Curve menu",
+      "freeze": "Freeze",
+      "snap": "Snap"
+    }
+  },
+  "eqEditor": {
+    "texts": {
+      "stereo": "Stereo",
+      "mid": "Mid",
+      "side": "Side",
+      "left": "Left",
+      "right": "Right",
+      "frequency": "Frequency",
+      "gain": "Gain",
+      "q": "Q",
+      "dynamic": "Dynamic",
+      "threshold": "Threshold",
+      "output": "Output",
+      "minimumPhaseNoLatency": "Minimum phase: no latency; each band turns the phase as an analog filter does",
+      "linearPhaseEveryFrequency": "Linear phase: every frequency as late as every other, at a latency; a ring before sharp sounds"
+    },
+    "titles": {
+      "eqCurve": "EQ curve",
+      "bandOn": "Band On",
+      "bandShape": "Band Shape",
+      "slope": "Slope",
+      "placement": "Placement",
+      "latency": "Latency"
+    },
+    "descriptions": {
+      "dragABandsDot": "Drag a band's dot to move its frequency and gain (Shift in fine steps), and a dynamic band's handle to change its Dynamic; the wheel over a dot changes its Q, a double-click puts back its frequency, gain and Q, and a right-click shows its parameters, shape and placement"
+    },
+    "menu": {
+      "makeDynamic": "Make Dynamic",
+      "turnOff": "Turn Off",
+      "turnOn": "Turn On"
+    },
+    "bands_note": "A band by its number from 1: its name, its button's tooltip, and the undo steps of its changes.",
+    "bands": {
+      "name": "Band {{number}}",
+      "showsControls": "Band {{number}}: shows its controls below",
+      "move": "Move Band {{number}}",
+      "changeDynamic": "Change Band {{number}} Dynamic",
+      "makeDynamic": "Make Band {{number}} Dynamic"
+    },
+    "bandOn": "Band On"
+  },
+  "filterEditor": {
+    "titles": {
+      "filterResponse": "Filter response"
+    },
+    "descriptions": {
+      "howTheFilterShapes": "How the filter shapes the sound, over the spectrum of what it plays. Drag anywhere to move the dot: sideways for the cutoff, up or down for the resonance. The wheel turns the drive."
+    },
+    "texts": {
+      "sweep": "Sweep",
+      "cleanTheFilterIs": "Clean: the filter is linear, and the drive saturates what goes into it, giving back the gain it adds",
+      "drivenTheDrivePushes": "Driven: the drive pushes the sound into the filter's loop, where its resonance saturates: louder and thicker as it is driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)",
+      "character": "Character",
+      "quality": "Quality",
+      "response": "Response"
+    },
+    "readouts_note": "The response's corners: {{type}} is the filter's type (\"Low-pass\"), {{cutoff}} a frequency (\"1.2 kHz\"), {{resonance}} and {{mix}} percentages (\"40%\"), {{level}} the drive in decibels (\"+6.0 dB\"); Driven while the drive saturates the filter's loop.",
+    "readouts": {
+      "clean": "{{type}}  {{cutoff}}  Res {{resonance}}",
+      "driven": "{{type}}  Driven  {{cutoff}}  Res {{resonance}}",
+      "cleanWithMix": "{{type}}  {{cutoff}}  Res {{resonance}}  Mix {{mix}}",
+      "drivenWithMix": "{{type}}  Driven  {{cutoff}}  Res {{resonance}}  Mix {{mix}}",
+      "drive": "Drive {{level}}"
+    }
+  },
+  "fmEditor": {
+    "texts": {
+      "heard": "Heard",
+      "sineThePureTone": "Sine: the pure tone that FM bends into every other; the DX7 had nothing else",
+      "triangleSofterAndHollow": "Triangle: softer and hollow, odd harmonics only, falling away fast",
+      "sawEveryHarmonicBright": "Saw: every harmonic, bright and buzzing, band-limited so that it doesn't alias",
+      "squareOddHarmonicsOnly": "Square: odd harmonics only, hollow and reedy",
+      "nextAlgorithm": "Next algorithm",
+      "previousAlgorithm": "Previous algorithm",
+      "level": "Level",
+      "ratio": "Ratio",
+      "hz": "Hz",
+      "phase": "Phase",
+      "detune": "Detune",
+      "velocity": "Velocity",
+      "key": "Key",
+      "fixed": "Fixed",
+      "playsTheOperatorAt": "Plays the operator at a fixed frequency, whatever the note, rather than at a ratio of its pitch: for drums, noise and metallic sounds",
+      "feedback": "Feedback",
+      "envelope": "Envelope",
+      "showsTheOperatorsEnvelopes": "Shows the operators' envelopes: the times, the sustain and how each stage bends",
+      "tone": "Tone",
+      "showsTheOperatorsWaves": "Shows the operators' waves, their feedback and where each wave starts a note",
+      "pitch": "Pitch",
+      "showsWhetherTheOperators": "Shows whether the operators play at a fixed frequency, and their detune",
+      "scaling": "Scaling",
+      "showsHowMuchVelocity": "Shows how much velocity and the key change the operators' levels",
+      "operators": "Operators",
+      "amount": "Amount",
+      "decay": "Decay",
+      "keyTime": "Key Time",
+      "voice": "Voice",
+      "mode": "Mode",
+      "glide": "Glide",
+      "bend": "Bend",
+      "spread": "Spread",
+      "filterEnvelope": "Filter Envelope",
+      "filterEnvelopePicture": "Filter envelope",
+      "lfo": "LFO",
+      "lfoWave": "LFO wave",
+      "shape": "Shape",
+      "rate": "Rate",
+      "target": "Target",
+      "depth": "Depth"
+    },
+    "tooltips": {
+      "playsTheNextAlgorithm": "Plays the next algorithm",
+      "playsTheAlgorithmBefore": "Plays the algorithm before"
+    },
+    "titles": {
+      "algorithms": "Algorithms"
+    },
+    "descriptions": {
+      "theEightAlgorithmsWhich": "The eight algorithms: which operators modulate which, and which are heard. Click one to play it."
+    },
+    "algorithmUses_note": "What each of the eight algorithms is good for, as the algorithm's picture and the list of all eight say it.",
+    "algorithmUses": {
+      "chain": "Each bends the next: one rich, bright tone for basses, leads and growls",
+      "twoBendAStack": "Two bend a stack: deep basses, as the TX81Z's Lately Bass",
+      "chainAndOne": "A chain and one more bend one: mallets, plucks and clavs",
+      "threeBendOne": "Three bend one: rich basses and brass",
+      "twoPairs": "Two pairs, each a modulator over a carrier: electric pianos and bells",
+      "stackBesideOne": "A stack beside one alone: a growl over a clean sub",
+      "oneBendsThree": "One bends three: brass, strings and organs",
+      "fourHeard": "Four heard side by side, none bent: organs and additive tones"
+    },
+    "targets_note": "What an operator modulates: in words, inside the operator's tooltips, or after the arrow beside it (\"→ 3 2 1\"): {{number}} is one operator's number, {{list}} several's, the highest first (\"3, 2 and 1\").",
+    "targets": {
+      "one": "operator {{number}}",
+      "several": "operators {{list}}",
+      "arrow": "→"
+    },
+    "ratio_note": "An operator's ratio as its field shows it: {{value}} is the multiple (\"2\", \"0.5\").",
+    "ratio": "×{{value}}",
+    "algorithm_note": "The algorithm's picture. {{number}} is the algorithm's number from 1, {{name}} its name, {{uses}} what it is good for (one of algorithmUses).",
+    "algorithm": {
+      "description": "Algorithm {{number}} of 8, {{name}}: {{uses}}. Click to see all eight, or step through them with the arrow keys.",
+      "tooltip": "{{uses}}. Click for all eight. Under it, the harmonics the operators make together as a note strikes (or as the newest note plays): the more modulation, the more of them and the higher they reach"
+    },
+    "operatorName_note": "An operator by its number from 1, and its envelope.",
+    "operatorName": "Operator {{number}}",
+    "operatorEnvelope": "Operator {{number}} envelope",
+    "feedback_note": "An operator's feedback as its control shows it. {{amount}} is a percentage (\"40%\").",
+    "feedback": {
+      "saw": "Saw {{amount}}",
+      "square": "Square {{amount}}",
+      "none": "No feedback"
+    },
+    "operatorTips_note": "An operator's controls' tooltips, in its role in the algorithm: a carrier is heard, a modulator bends the operators it names. {{number}} is the operator's number from 1, {{bent}} the operators it bends (one of targets). Each tooltip but the header's ends with withDrag, {{what}} the tooltip before it.",
+    "operatorTips": {
+      "withDrag": "{{what}}. Drag up or down, or click it and type a value; double-click for where it started, or right-click to automate or modulate it",
+      "carrier": "Operator {{number}} is a carrier: you hear it. Its level is how loud it plays, its ratio its pitch",
+      "modulator": "Operator {{number}} is a modulator: you don't hear it, it bends the wave of {{bent}}. Its level is how bright that sounds, its ratio which overtones it adds",
+      "carrierLevel": "How loud operator {{number}} plays",
+      "modulatorLevel": "How strongly operator {{number}} bends {{bent}}: the higher, the brighter",
+      "carrierRatio": "Operator {{number}}'s pitch, a multiple of the note's: 1 plays the note, 2 an octave up, 0.5 an octave down",
+      "modulatorRatio": "Which overtones operator {{number}} adds to {{bent}}: 1 gives a saw-like tone, 2 a hollow, square-like one, higher ones brighter",
+      "fine": "Moves operator {{number}}'s ratio between its steps, out of tune with the note: bells, metal and chimes",
+      "frequency": "Operator {{number}}'s fixed frequency, the same for every note",
+      "feedback": "Feeds operator {{number}}'s wave back into itself: to the right toward a saw (every harmonic), to the left toward a square (odd harmonics only), each brightest at 50 % (the DX7's feedback 6); further, rougher, toward noise at 100 % (its 7)",
+      "startPhase": "Where in its wave operator {{number}} starts each note, while Phase (under Voice) is Reset: 180 degrees turns a sine or a triangle upside down. What the operators make together depends on where each starts against the others",
+      "detune": "Pulls operator {{number}} a few cents off its ratio: two operators a little apart beat, as a chorus does",
+      "carrierVelocity": "How much a harder note makes operator {{number}} louder",
+      "modulatorVelocity": "How much a harder note makes operator {{number}} bend harder, brighter",
+      "keyScale": "How much operator {{number}} falls each octave up from middle C (rises below it), so that high notes don't turn harsh; below 0, the other way",
+      "attack": "How long operator {{number}} takes to reach its peak",
+      "decay": "How long it then takes to fall to its sustain",
+      "sustain": "Where it stays while the key is held",
+      "release": "How long it takes to fall silent after the key is let go",
+      "bend": "How the stage beside it bends: to the left fast at first, to the right slow at first. The envelope's handles bend it too"
+    }
+  },
+  "levelHistoryView": {
+    "lineTooltip_note": "The line a drag moves on the history (a threshold, a ceiling). {{line}} is its name in a sentence (\"ceiling\").",
+    "lineTooltip": "Drag up or down to move the {{line}} (Shift in fine steps); double-click to put it back; right-click for its menu",
+    "descriptions_note": "What a screen reader hears of a level history: what it shows, then, where it has a line to drag, how. {{key}} is the name of what a ducker listens to, {{shown}} one of the three before, {{line}} the line's name in a sentence.",
+    "descriptions": {
+      "ducking": "The last two bars: how loud the sound came in (pale) and went out (over it, each duck a dip under what came in), and {{key}}, what it listens to, as a line in its colour, with a faint line at each beat and a stronger one at each bar.",
+      "turnedUpOrDown": "The last two bars: how loud the sound came in (pale) and went out, and how far it was turned up or down (a line above or below the middle), with a faint line at each beat and a stronger one at each bar.",
+      "turnedDown": "The last two bars: how loud the sound came in (pale) and went out, and how far it was turned down (red, from the top), with a faint line at each beat and a stronger one at each bar.",
+      "withLine": "{{shown}} Drag the {{line}}'s line up or down to move it."
+    },
+    "lineReading_note": "The level a line of the history stands at, beside it: {{line}} is its name as shown (\"Threshold\"), {{level}} its level with its unit (\"-18 dB\").",
+    "lineReading": "{{line}} {{level}}"
+  },
+  "limiterEditor": {
+    "texts": {
+      "limiterHistory": "Limiter history",
+      "ceiling": "Ceiling",
+      "in": "In",
+      "gr": "GR",
+      "out": "Out",
+      "gain": "Gain",
+      "limit": "Limit",
+      "history": "History"
+    },
+    "titles": {
+      "limiter": "Limiter"
+    },
+    "meters_note": "The meters beside the history, as screen readers name them in full; the short names under them are among the texts.",
+    "meters": {
+      "input": "Input",
+      "gainReduction": "Gain Reduction",
+      "output": "Output"
+    }
+  },
+  "modulatorEditor": {
+    "titles": {
+      "output": "Output",
+      "steps": "Steps",
+      "breakpoints": "Breakpoints"
+    },
+    "descriptions": {
+      "clickAStepTo": "Click a step to set it as high as the pointer, or drag across the steps to draw them.",
+      "theEnvelopesPointsOver": "The envelope's points over its cycle. Drag a point, or the handle in a line's middle up or down to bend the line; a double-click straightens it."
+    },
+    "texts": {
+      "changeSteps": "Change Steps",
+      "modulator": "Modulator"
+    },
+    "turnsOnOrOff_note": "A modulator's switch. {{name}} is the modulator's name.",
+    "turnsOnOrOff": "Turns {{name}} on or off, to hear the sound with and without it"
+  },
+  "motionEditor": {
+    "texts": {
+      "chorusCopiesOfThe": "Chorus: copies of the sound a few milliseconds behind it, their delays swept, so that they waver around it as players never quite in tune do",
+      "flangerOneCopyOf": "Flanger: one copy of the sound, its delay swept down from the Delay, so that a comb of notches slides through it, the jet-plane whoosh",
+      "phaserTheSoundThrough": "Phaser: the sound through all-pass filters whose notches the LFO sweeps up and down its spectrum, around the Frequency",
+      "lfo": "LFO",
+      "sync": "Sync",
+      "note": "Note",
+      "rate": "Rate",
+      "shape": "Shape",
+      "stereoAndBass": "Stereo and Bass",
+      "comb": "Comb",
+      "sweep": "Sweep",
+      "voices": "Voices",
+      "phase": "Phase",
+      "spread": "Spread",
+      "shimmer": "Shimmer",
+      "tone": "Tone",
+      "notches": "Notches"
+    },
+    "titles": {
+      "chorusCopies": "Chorus copies",
+      "flangerComb": "Flanger comb",
+      "phaserNotches": "Phaser notches"
+    },
+    "descriptions": {
+      "theCombItsCopies": "The comb its copies make with the sound now, over the spectrum of what it plays, and under it how far each copy lags, in milliseconds. Drag anywhere to move the dot: sideways for the delay, up or down for the depth. The wheel turns the rate.",
+      "itsCombOfNotches": "Its comb of notches now, over the spectrum of what it plays, and under it how far the copy lags each side, in milliseconds. Drag anywhere to move the dot: sideways for the delay, up or down for the feedback. The wheel turns the depth.",
+      "whereItsNotchesAre": "Where its notches are now, over the spectrum of what it plays, and how far the sweep reaches. Drag anywhere to move the dot: sideways for the frequency, up or down for the feedback. The wheel turns the depth."
+    },
+    "readouts_note": "The graphs' corners: {{delay}} is a delay in milliseconds (\"12 ms\"), {{depth}} and {{amount}} percentages (\"40%\"), {{frequency}} a frequency (\"440 Hz\"), {{count}} how many voices or notches.",
+    "readouts": {
+      "delayAndDepth": "{{delay}}  Depth {{depth}}",
+      "voices_one": "{{count}} voice",
+      "voices_other": "{{count}} voices",
+      "feedback": "Feedback {{amount}}",
+      "notches_one": "{{count}} notch  {{frequency}}  Depth {{depth}}",
+      "notches_other": "{{count}} notches  {{frequency}}  Depth {{depth}}"
+    }
+  },
+  "multibandEditor": {
+    "titles": {
+      "monitor": "Monitor",
+      "speed": "Speed",
+      "bands": "Bands",
+      "sidechain": "Sidechain",
+      "listen": "Listen",
+      "band": "Band"
+    },
+    "descriptions": {
+      "theLastSecondsOf": "The last seconds of the selected band: what comes in, what goes out, what its compressor hears (the sidechain, in its track's colour and named, while the band's Sidechain is on) and its gain, scrolling; a click pauses it.",
+      "theLowMidAnd": "The low, mid and high bands across the spectrum, each as high as its level, with the spectrum of what the multiband plays over them: drag a crossover, or the low cut's edge at the left, left or right; drag a band up or down for its level (Shift in fine steps); click a band to show its curve and controls; double-click to put one back where it started; right-click one for its menu. The crossovers' slopes are in its top corners."
+    },
+    "texts": {
+      "paused": "Paused",
+      "traces": "Traces",
+      "speed": "Speed",
+      "listen": "Listen",
+      "sidechain": "Sidechain",
+      "monitor": "Monitor",
+      "lowCut": "Low Cut",
+      "lowFreq": "Low Freq",
+      "highFreq": "High Freq",
+      "lmhDelay": "LMH Delay",
+      "low": "Low",
+      "mid": "Mid",
+      "high": "High",
+      "lmhMix": "LMH Mix",
+      "highCut": "High Cut",
+      "sidechainTheBandsCompressor": "Sidechain: the band's compressor hears the sidechain, through its cuts, in place of the band, so that it ducks under another track (with no track picked, under what comes in)",
+      "theBandIsOn": "The band is on",
+      "theBandsCompressorIs": "The band's compressor is off; its gains, saturation and stereo still work",
+      "theBandIsSilent": "The band is silent",
+      "theBandPassesAs": "The band passes as it comes in",
+      "theBandIsOff": "The band is off: the mid band takes its room",
+      "midDrives": "Mid Drives",
+      "midDrivesMasterThe": "Mid Drives Master: the master's compressor hears the mid band in place of what it plays, the low and high bands' compression off meanwhile, as Maximus's Master Mid mode ducks, gates and de-esses",
+      "solo": "Solo",
+      "soloOnlyTheSoloed": "Solo: only the soloed bands play, and the master band after them",
+      "pre": "Pre",
+      "stereo": "Stereo",
+      "sat": "Sat",
+      "ceiling": "Ceiling",
+      "attack": "Attack",
+      "release": "Release",
+      "sustain": "Sustain",
+      "release2": "Release 2",
+      "curve": "Curve",
+      "relCurve": "Rel Curve",
+      "peakTheCompressorHears": "Peak: the compressor hears each peak, held for the sustain: the fastest",
+      "rmsTheCompressorHears": "RMS: the compressor hears the average over the sustain, so transients pass",
+      "detection": "Detection",
+      "post": "Post",
+      "bands": "Bands",
+      "band": "Band",
+      "noBandHearsIt": "No band hears it yet: turn on a band's Sidechain, under its mode"
+    },
+    "tooltips": {
+      "whichTracesMonitorShows": "Which traces Monitor shows: what comes into the multiband (In), what comes into the selected band after its pre gain (Band In), what it puts out (Out), what its compressor hears (Heard), its gain, every band's gain, and its pre (purple) and post (blue) gains",
+      "howFastMonitorScrolls": "How fast Monitor scrolls: slower to the left, faster to the right",
+      "playsTheSidechainAs": "Plays the sidechain, as the bands whose Sidechain is on hear it through its cuts, instead of the sound, to hear what makes them duck",
+      "showsTheSidechainPart": "Shows the Sidechain part in place of the band: the track the bands whose Sidechain is on hear, its cuts and Listen",
+      "monitorShowsTheBands": "Monitor: shows the band's last seconds in place of its knobs: what comes in, what goes out, what its compressor hears and its gain"
+    },
+    "bands_note": "The four bands' names: as tabs, knobs and readouts show them, and inside a sentence (\"the low band's level\").",
+    "bands": {
+      "low": "Low",
+      "mid": "Mid",
+      "high": "High",
+      "master": "Master",
+      "lowInSentence": "low",
+      "midInSentence": "mid",
+      "highInSentence": "high",
+      "masterInSentence": "master"
+    },
+    "traces_note": "The traces Monitor shows, each switched in its menu.",
+    "traces": {
+      "in": "In",
+      "bandIn": "Band In",
+      "out": "Out",
+      "heard": "Heard",
+      "gain": "Gain",
+      "allGains": "All Gains",
+      "prePost": "Pre/Post"
+    },
+    "gestures_note": "What the bands' graph says of what is under the pointer and what a drag of it does. {{frequency}} is a frequency with its unit (\"120 Hz\"), {{band}} a band's name in a sentence, {{decibels}} a level in decibels (\"+2.0 dB\").",
+    "gestures": {
+      "lowCut": "The low cut, {{frequency}}, under which the multiband takes the sound away: drag its edge left or right; double-click it to put it back; right-click it for its menu",
+      "lowCrossover": "The crossover between the low and mid bands, {{frequency}}: drag it left or right; its slope is in the left corner above; double-click it to put it back; right-click it for its menu",
+      "highCrossover": "The crossover between the mid and high bands, {{frequency}}: drag it left or right; its slope is in the right corner above; double-click it to put it back; right-click it for its menu",
+      "level": "The {{band}} band's level, {{decibels}} (its Post, after its compressor): drag it up or down; click it to show its curve and controls; double-click it for 0 dB; right-click it for its menu"
+    },
+    "readouts_note": "The graph's readout of what is under the pointer, with its value: \"Low/Mid 120 Hz\", \"Mid +2.0 dB\". {{frequency}} and {{decibels}} as in gestures, {{band}} a band's name.",
+    "readouts": {
+      "lowCut": "Low Cut {{frequency}}",
+      "lowCrossover": "Low/Mid {{frequency}}",
+      "highCrossover": "Mid/High {{frequency}}",
+      "level": "{{band}} {{decibels}}"
+    },
+    "tabTips_note": "A band's tab. {{band}} is the band's name as its tab shows it.",
+    "tabTips": {
+      "ofBand": "Shows the {{band}} band's curve and controls",
+      "master": "Shows the master band's curve and controls"
+    },
+    "slopes_note": "The two crossovers' slopes, each a choice of two.",
+    "slopes": {
+      "low12": "The low crossover's slope: 12 dB per octave, gentler",
+      "low24": "The low crossover's slope: 24 dB per octave, the bands kept further apart",
+      "high12": "The high crossover's slope: 12 dB per octave, gentler",
+      "high24": "The high crossover's slope: 24 dB per octave, the bands kept further apart"
+    },
+    "heardBy_note": "Which bands hear the sidechain. {{band}} is a band's name in a sentence, {{names}} several's as a list (\"low, mid and high\").",
+    "heardBy": {
+      "one": "Heard by the {{band}} band, in place of its own sound",
+      "several": "Heard by the {{names}} bands, in place of their own sound"
+    }
+  },
+  "parameterControls": {
+    "ranges_note": "What a control ranges over and where it starts, in its description: {{choices}} its choices' names, joined with commas, {{first}} the one it starts at, {{low}} and {{high}} its lowest and highest values, {{first}} where it starts. The first letter is made a capital where it begins a sentence.",
+    "ranges": {
+      "choicesFirst": "{{choices}}, {{first}} at first",
+      "onAtFirst": "on or off, on at first",
+      "offAtFirst": "on or off, off at first",
+      "number": "from {{low}} to {{high}}, {{first}} at first. Drag up or down, or click it and type a value; double-click for where it started, or right-click to automate or modulate it"
+    },
+    "described_note": "A control's description: {{name}} is its name, {{range}} what it ranges over (ranges), {{does}} what it does.",
+    "described": "{{name}}: {{range}}",
+    "describedWithHelp": "{{name}}: {{does}}. {{range}}",
+    "choiceTitle_note": "A choice's button or tab, as screen readers name it: {{name}} is the control's name, {{choice}} the choice's (\"Mode: Classic\").",
+    "choiceTitle": "{{name}}: {{choice}}"
+  },
+  "reverbEditor": {
+    "texts": {
+      "howTheTailFades": "How the tail fades: time across, pitch up, each pitch lit until it has faded. Drag the wedge's end, or anywhere in the tail, for the decay; the gap at its start for the pre-delay; its top corner for the damping; its floor for the low cut and its ceiling for the high cut.",
+      "theResponseTheSound": "The response the sound plays through: time across, its level up. Drag its end, or anywhere in it, for the decay; the gap at its start for the pre-delay. Drop a sound file here to play through it.",
+      "dragImpulseDecay": "Drag sideways for the decay: where the response ends. A sound fades out over its last quarter. A drag anywhere in the response moves its end.",
+      "dragDecay": "Drag sideways for the decay: how long the tail takes to fade away. A drag anywhere in the tail moves its end.",
+      "dragPredelay": "Drag sideways for the pre-delay: the gap before the tail starts.",
+      "dragDamping": "Drag up or down for the damping: the pitch above which the tail fades sooner.",
+      "dragLowCut": "Drag up or down for the low cut: the tail keeps nothing below it.",
+      "dragHighCut": "Drag up or down for the high cut: the tail keeps nothing above it.",
+      "dropASoundHere": "Drop a sound here",
+      "space": "Space",
+      "shape": "Shape",
+      "tone": "Tone",
+      "lowCut": "Low Cut",
+      "highCut": "High Cut",
+      "damping": "Damping",
+      "diffusion": "Diffusion",
+      "width": "Width",
+      "slope": "Slope",
+      "decay": "Decay"
+    },
+    "titles": {
+      "reverbDecay": "Reverb decay",
+      "chooseSound": "Choose Sound"
+    },
+    "buttons": {
+      "chooseSound": "Choose Sound..."
+    },
+    "tooltips": {
+      "choosesASoundFile": "Chooses a sound file for the Impulse space to play through: a recording of a room, or any sound"
+    },
+    "readouts_note": "The response's corners: {{length}} is a length in seconds (\"2.4 s\"), {{predelay}} the pre-delay in milliseconds (\"20 ms\"), {{amount}} a percentage (\"60%\"); the mode's corner joins its words with two spaces.",
+    "readouts": {
+      "soundEnd": "The sound is {{length}} long at this Size: a Decay past that plays it whole.",
+      "wholeSound": "{{length}}, the whole sound  Pre-delay {{predelay}}",
+      "decay": "{{length}}  Pre-delay {{predelay}}",
+      "diffusion": "Diffusion {{amount}}",
+      "size": "Size {{amount}}"
+    },
+    "chooseSound": "Choose a sound for the reverb to play through"
+  },
+  "samplerEditor": {
+    "texts": {
+      "chooseAnSfzFile": "Choose an SFZ File...",
+      "instrumentChoice": "Instrument Choice",
+      "choosesTheInstrument": "Chooses the instrument the sampler plays in Instrument mode: an SFZ file of many recordings. Reload, show it in its folder or remove it",
+      "reload": "Reload",
+      "remove": "Remove",
+      "instrumentChooserTitle": "Choose an SFZ file for the sampler",
+      "clickHereToAdd": "Click here to add a slice",
+      "playsTheSoundAcross": "Plays the sound across the keys, for as long as a note is held, with its loop",
+      "playsTheSoundTo": "Plays the sound to its end at each note, however short the note, as a drum pad does",
+      "cutsTheSoundInto": "Cuts the sound into slices, each on a key of its own from C2 up",
+      "playsAnInstrumentOf": "Plays an instrument of many recordings, each on its own keys and velocities",
+      "playback": "Playback",
+      "fadeIn": "Fade In",
+      "fadeOut": "Fade Out",
+      "choke": "Choke",
+      "through": "Through",
+      "sliceBy": "Slice By",
+      "start": "Start",
+      "random": "Random",
+      "end": "End",
+      "loop": "Loop",
+      "loopStart": "Loop Start",
+      "loopEnd": "Loop End",
+      "crossfade": "Crossfade",
+      "sensitivity": "Sensitivity",
+      "division": "Division",
+      "slices": "Slices",
+      "reverse": "Reverse",
+      "playsTheSoundBackward": "Plays the sound backward, from its end marker to its start; in Slice mode, each slice backward",
+      "sample": "Sample",
+      "pitch": "Pitch",
+      "voice": "Voice",
+      "mode": "Mode",
+      "glide": "Glide",
+      "bend": "Bend",
+      "velocity": "Velocity",
+      "level": "Level",
+      "amp": "Amp",
+      "ampEnvelope": "Amp envelope",
+      "keyTime": "Key Time",
+      "envelope": "Envelope",
+      "filterEnvelope": "Filter Envelope",
+      "filterEnvelopePicture": "Filter envelope",
+      "lfo": "LFO",
+      "lfoWave": "LFO wave",
+      "shape": "Shape",
+      "rate": "Rate",
+      "target": "Target",
+      "depth": "Depth"
+    },
+    "titles": {
+      "sound": "Sound",
+      "soundChoice": "Sound Choice"
+    },
+    "descriptions": {
+      "theSoundTheSampler": "The sound the sampler plays. Drag its markers to choose what plays and what loops; in Slice mode, click under it to add a slice, drag a slice to move it and double-click one to take it away. Press on it to hear it. Shift drags in fine steps, a double-click puts a marker back and a right-click shows its menu. Drop a sound on it to play that instead."
+    },
+    "buttons": {
+      "slicesToClip": "Slices to Clip"
+    },
+    "tooltips": {
+      "writesTheSlicesAs": "Writes the slices as notes into a new clip on this track, at the play start, so that the clip plays the sound as it was, in time with the song",
+      "choosesTheSoundThe": "Chooses the sound the sampler plays: one that comes with Phazite, or a sound file of yours"
+    },
+    "menu": {
+      "loadSoundFile": "Load Sound File...",
+      "findRootKey": "Find Root Key"
+    },
+    "kits_note": "The drum kits of the sounds that come with the sampler, in its menu. {{name}} is what the kit's sounds' names start with (\"808\").",
+    "kits": {
+      "defaultKit": "Default Kit",
+      "kit": "{{name}} Kit"
+    },
+    "reversed_note": "The sound's corner: {{length}} is its length in seconds (\"1.25 s\"), {{note}} its root key (\"C3\").",
+    "reversed": "Reversed  {{length}}",
+    "root": "Root {{note}}",
+    "chooseSound": "Choose a sound for the sampler"
+  },
+  "samplerInstrumentView": {
+    "texts": {
+      "settingsNotRead": "Settings not read",
+      "theInstrumentGivesThese": "The instrument gives these settings (SFZ opcodes), which Phazite doesn't read: it may sound otherwise than in another player.",
+      "settingsReadAsThey": "Settings read as they start",
+      "theseFollowAController": "These follow a controller, which nothing moves in Phazite but the sustain pedal: each is set once, where its controller starts.",
+      "regionsLeftOut": "Regions left out",
+      "theseRegionsDontPlay": "These regions don't play:",
+      "filesNotFound": "Files not found",
+      "theseRecordingsArentWhere": "These recordings aren't where the instrument says, from its folder:"
+    },
+    "none": "Choose an SFZ file, or drag one here",
+    "choose": "Choose an SFZ File...",
+    "chooseTip": "Chooses an instrument's SFZ file for the sampler to play",
+    "reload": "Reload",
+    "reloadTip": "Reads the instrument's files again, as they are now on the disk",
+    "leftOutTip": "Lists what the instrument says that Phazite leaves out, and why",
+    "copy": "Copy",
+    "copyTip": "Copies the list, to paste into a message or a note",
+    "close": "Close",
+    "closeTip": "Closes the list and shows the instrument's map again",
+    "cardTitle": "What the instrument left out",
+    "cardTip": "What the instrument says that Phazite leaves out, by why; select it to copy a part",
+    "mapTitle": "Instrument map",
+    "loadBarTitle": "Instrument loading",
+    "sizeTitle": "Instrument size",
+    "messageTitle": "Instrument",
+    "dropHint": "Drop it to play this instrument",
+    "soundDropHint": "Drop it to play this sound in place of the instrument",
+    "loading_note": "While an instrument loads. {{name}} is the instrument's name.",
+    "loading": "Loading \"{{name}}\"...",
+    "filesRead_note": "The loading bar's text: {{done}} is how many of the instrument's files were read, {{all}} how many it has, each with thousands' commas (\"1,204\").",
+    "filesRead_one": "{{done}} of {{all}} file read",
+    "filesRead_other": "{{done}} of {{all}} files read",
+    "bytes_note": "How much memory an instrument's recordings take: {{value}} is a number (\"310\", \"0.5\", \"1.2\").",
+    "bytes": {
+      "gigabytes": "{{value}} GB",
+      "megabytes": "{{value}} MB",
+      "kilobytes": "{{value}} KB"
+    },
+    "counts_note": "What an instrument holds, counted. {{number}} is the count with thousands' commas (\"1,204\").",
+    "counts": {
+      "regions_one": "{{number}} region",
+      "regions_other": "{{number}} regions",
+      "recordings_one": "{{number}} recording",
+      "recordings_other": "{{number}} recordings",
+      "keys_one": "{{number}} key",
+      "keys_other": "{{number}} keys",
+      "velocityLayers_one": "{{number}} velocity layer",
+      "velocityLayers_other": "{{number}} velocity layers",
+      "releaseSounds_one": "{{number}} release sound",
+      "releaseSounds_other": "{{number}} release sounds"
+    },
+    "size_note": "The line of how large an instrument is: {{regions}} and {{recordings}} counted (counts), {{memory}} what they take (bytes): \"412 regions, 96 recordings, 310 MB\".",
+    "size": "{{regions}}, {{recordings}}, {{memory}}",
+    "map_note": "What the instrument's map says to a screen reader: {{regions}}, {{keys}} and {{layers}} counted (counts; the most velocity layers any key has), then, if it has any, {{releases}}, the sounds that play as a key comes up, after {{spread}}, the layout before it.",
+    "map": {
+      "layout": "{{regions}} on {{keys}} in {{layers}}",
+      "withReleases": "{{spread}}, {{releases}}"
+    },
+    "leftOut_note": "The line of what an instrument left out, each counted with thousands' commas in {{number}}, joined with commas: \"3 settings not read, 12 regions left out, 2 files not found\".",
+    "leftOut": {
+      "settings_one": "{{number}} setting not read",
+      "settings_other": "{{number}} settings not read",
+      "regions_one": "{{number}} region left out",
+      "regions_other": "{{number}} regions left out",
+      "files_one": "{{number}} file not found",
+      "files_other": "{{number}} files not found"
+    },
+    "card_note": "The card that lists what an instrument left out, in groups: {{heading}} is a group's heading, {{number}} a count with thousands' commas, {{name}} a setting's name.",
+    "card": {
+      "withCount": "{{heading}} ({{number}})",
+      "times": "{{name}}, {{number}} times",
+      "andMore": "and {{number}} more"
+    },
+    "reasons_note": "Why regions were left out, each a plural whose {{number}} is the count of regions with thousands' commas (\"12 name no recording\").",
+    "reasons": {
+      "noSample_one": "{{number}} names no recording",
+      "noSample_other": "{{number}} name no recording",
+      "generated_one": "{{number}} plays a sound another player makes itself (a sine or noise), which Phazite doesn't make",
+      "generated_other": "{{number}} play a sound another player makes itself (a sine or noise), which Phazite doesn't make",
+      "pathRefused_one": "{{number}} names its recording by a path Phazite doesn't follow",
+      "pathRefused_other": "{{number}} name their recordings by a path Phazite doesn't follow",
+      "trigger_one": "{{number}} plays on what Phazite doesn't play it on: the first note of a phrase, a joined note or a controller",
+      "trigger_other": "{{number}} play on what Phazite doesn't play them on: the first note of a phrase, a joined note or a controller",
+      "emptyRange_one": "{{number}} can never play: its keys, velocities or length leave nothing",
+      "emptyRange_other": "{{number}} can never play: their keys, velocities or lengths leave nothing",
+      "keyswitch_one": "{{number}} plays only after a key switch Phazite doesn't play",
+      "keyswitch_other": "{{number}} play only after a key switch Phazite doesn't play",
+      "controller_one": "{{number}} plays only where a controller is set otherwise than it starts",
+      "controller_other": "{{number}} play only where a controller is set otherwise than it starts",
+      "beyondLimits_one": "{{number}} comes past the most regions or recordings an instrument may have",
+      "beyondLimits_other": "{{number}} come past the most regions or recordings an instrument may have",
+      "notFound_one": "{{number}} names a recording that wasn't found",
+      "notFound_other": "{{number}} name recordings that weren't found",
+      "notSound_one": "{{number}} names a file that isn't a sound Phazite reads",
+      "notSound_other": "{{number}} name files that aren't sounds Phazite reads",
+      "tooLarge_one": "{{number}} names a recording too large to hold in memory",
+      "tooLarge_other": "{{number}} name recordings too large to hold in memory",
+      "outsideFolder_one": "{{number}} names a recording outside the instrument's folder",
+      "outsideFolder_other": "{{number}} name recordings outside the instrument's folder",
+      "namesAlike_one": "{{number}} names a recording two files match, their names differing only in capitals",
+      "namesAlike_other": "{{number}} name recordings two files match, their names differing only in capitals",
+      "startPastEnd_one": "{{number}} starts past its recording's end",
+      "startPastEnd_other": "{{number}} start past their recordings' ends"
+    },
+    "why_note": "Why an instrument couldn't be read, the end of a problem's sentence. {{file}} is a file it includes, {{depth}} how deep includes may go.",
+    "why": {
+      "tooLarge": "it's too large to read",
+      "notText": "it isn't text (it may be another kind of file, or text saved as UTF-16)",
+      "includeRefused": "it includes \"{{file}}\", a path Phazite doesn't follow",
+      "aFileRefused": "it includes a file by a path Phazite doesn't follow",
+      "includeMissing": "it includes \"{{file}}\", which isn't there",
+      "fileMissing": "the file isn't there",
+      "includeLoopThrough": "it includes itself, through \"{{file}}\"",
+      "includeLoop": "it includes itself",
+      "includesTooDeep": "its files include each other more than {{depth}} deep",
+      "stopped": "its reading was stopped",
+      "unread": "it couldn't be read"
+    },
+    "problem_note": "An instrument that couldn't be read: {{name}} is its name, {{reason}} why (one of why), {{file}} the file where, {{line}} the line in it with thousands' commas.",
+    "problem": {
+      "atLine": "\"{{name}}\" couldn't be read: {{reason}} ({{file}}, line {{line}}).",
+      "inFile": "\"{{name}}\" couldn't be read: {{reason}} ({{file}}).",
+      "plain": "\"{{name}}\" couldn't be read: {{reason}}."
+    }
+  },
+  "saturatorEditor": {
+    "titles": {
+      "saturation": "Saturation",
+      "shape": "Shape",
+      "band": "Band",
+      "listen": "Listen"
+    },
+    "descriptions": {
+      "theCurveTheSound": "The curve the sound is driven into, lit as far as the sound reaches, and the wave coming in and going out. Drag up or down anywhere on them to turn the drive."
+    },
+    "texts": {
+      "theSpectrumOfWhat": "The spectrum of what comes in, pale, and of what goes out, with the band lit between From and To: only the band goes into the curve. Drag either edge sideways.",
+      "listen": "Listen",
+      "drive": "Drive",
+      "colour": "Colour",
+      "band": "Band",
+      "quality": "Quality",
+      "saturation": "Saturation",
+      "shape": "Shape"
+    },
+    "tooltips": {
+      "playsTheBandAlone": "Plays the band alone, as it goes out, without the rest of the sound, to set it by ear"
+    },
+    "readouts_note": "The curve's corner: {{level}} is the drive in decibels (\"+12.0 dB\").",
+    "readouts": {
+      "drive": "Drive {{level}}"
+    },
+    "shapes_note": "Each shape's button's tooltip: {{name}} is the shape's name (\"Tape\"), then how it sounds.",
+    "shapes": {
+      "tape": "{{name}}: rounds off early and gently, warm and wide",
+      "tube": "{{name}}: lopsided, adding even harmonics: rich",
+      "hard": "{{name}}: clips the tops off: gritty",
+      "fold": "{{name}}: folds the tops back: a synthetic edge",
+      "crush": "{{name}}: rounds the sound to steps, fewer bits the harder it is driven: lo-fi grit",
+      "soft": "{{name}}: rounds the tops off smoothly"
+    }
+  },
+  "sidechainMenus": {
+    "sidechain_note": "The word for what a sidechain listens to, on the label beside its drop-down and as its title: the word every DAW prints on its source picker.",
+    "sidechain": "Sidechain",
+    "none_note": "The sidechain's drop-down, listening to no track: None, or None with what the device hears then ({{meaning}}: \"its own sound\"); {{track}} is the name of the track it listens to, {{choice}} None so written.",
+    "none": "None",
+    "noneMeaning": "None ({{meaning}})",
+    "ownSound": "its own sound",
+    "listensTo": "Listens to {{track}}",
+    "listensToTooltip": "Listens to {{track}} through its sidechain. Click to choose another track, or None",
+    "chooseTooltip": "{{choice}}. Click to choose a track for it to listen to through its sidechain instead",
+    "notLoaded": "Not loaded yet: once it has loaded, choose a track here for it to listen to",
+    "trackUnavailable_note": "A track in the sidechain's or Duck Under's menu that can't be chosen, greyed: {{track}} is its name, {{reason}} why it can't be.",
+    "trackUnavailable": "{{track}} ({{reason}})"
+  },
+  "stereoEditor": {
+    "titles": {
+      "stereoImage": "Stereo image"
+    },
+    "descriptions": {
+      "whatItPlaysEach": "What it plays, each moment a dot: mono stands straight up, the sides out of step lie flat, and a fan as wide as its width: drag across the disc to open or close it, or turn the wheel. Under it, how alike the two sides are, from -1 to +1; below 0 the mono sum loses sound."
+    },
+    "texts": {
+      "width": "Width",
+      "bass": "Bass",
+      "frequency": "Frequency",
+      "sides": "Sides",
+      "balance": "Balance",
+      "mono": "Mono",
+      "swap": "Swap",
+      "flipLeft": "Flip Left",
+      "flipRight": "Flip Right",
+      "output": "Output",
+      "dcFilter": "DC Filter",
+      "gain": "Gain",
+      "image": "Image"
+    },
+    "readouts_note": "The picture's corner: {{amount}} is the width as a percentage (\"120%\").",
+    "readouts": {
+      "width": "Width {{amount}}"
+    }
+  },
+  "synthEditor": {
+    "tooltips": {
+      "dragRightOrUp": "Drag right or up to move through the table, left or down to go back; drop a sound on it to make that the table",
+      "choosesTheTableThis": "Chooses the table this oscillator plays: one that comes with Phazite, or a sound file of yours"
+    },
+    "titles": {
+      "modulationMatrix": "Modulation matrix"
+    },
+    "texts": {
+      "position": "Position",
+      "pitch": "Pitch",
+      "fine": "Fine",
+      "level": "Level",
+      "warp": "Warp",
+      "amount": "Amount",
+      "subAndNoise": "Sub and Noise",
+      "sub": "Sub",
+      "octave": "Octave",
+      "shape": "Shape",
+      "noise": "Noise",
+      "unison": "Unison",
+      "voices": "Voices",
+      "detune": "Detune",
+      "spread": "Spread",
+      "stack": "Stack",
+      "drift": "Drift",
+      "drive": "Drive",
+      "driven": "Driven",
+      "filter": "Filter",
+      "cleanTheFilterIs": "Clean: the filter is linear, and the drive saturates what goes into it, giving back the gain it adds",
+      "drivenTheDrivePushes": "Driven: the drive pushes the sound into the filter's loop, where its resonance saturates: louder and thicker as it is driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)",
+      "rate": "Rate",
+      "sync": "Sync",
+      "division": "Division",
+      "retrigger": "Retrigger",
+      "fadeIn": "Fade In",
+      "matrix": "Matrix",
+      "voice": "Voice",
+      "mode": "Mode",
+      "glide": "Glide",
+      "glideMode": "Glide Mode",
+      "phase": "Phase",
+      "bend": "Bend",
+      "velocity": "Velocity",
+      "quality": "Quality",
+      "modulation": "Modulation"
+    },
+    "menu": {
+      "loadWavetableFile": "Load Wavetable File..."
+    },
+    "oscillators_note": "An oscillator by its number from 1 ({{number}}: \"Osc 2\"), and what is named after it: {{oscillator}} is its name so written.",
+    "oscillators": {
+      "name": "Osc {{number}}",
+      "wavetable": "{{oscillator}} Wavetable",
+      "table": "{{oscillator}} table",
+      "wavetableChoice": "{{oscillator}} Wavetable Choice",
+      "chooseFile": "Choose a wavetable for {{oscillator}}"
+    },
+    "modSlots_note": "A slot of the modulation matrix, by its number from 1.",
+    "modSlots": {
+      "source": "Mod {{number}} Source",
+      "target": "Mod {{number}} Target"
+    },
+    "envelopes_note": "The synth's envelopes, by their numbers from 1; the first is the amp's.",
+    "envelopes": {
+      "amp": "Amp",
+      "name": "Envelope {{number}}"
+    },
+    "lfos_note": "The synth's LFOs, by their numbers from 1.",
+    "lfos": {
+      "name": "LFO {{number}}"
+    }
+  },
+  "synthParts": {
+    "descriptions": {
+      "envelopeShape": "The envelope's shape: its attack, decay, sustain and release, with a line at the newest note's level. Drag its points: the peak sideways for the attack, the corner after the decay for the decay and the sustain, the end for the release; a double-click puts a point back where it started.",
+      "envelopeShapeWithNote": "The envelope's shape: its attack, decay, sustain and release, with a line at the newest note's level. Drag its points: the peak sideways for the attack, the corner after the decay for the decay and the sustain, the end for the release; a double-click puts a point back where it started. Drag the handle in a stage's middle up or down to bend it; a double-click on a stage puts its curve back.",
+      "theLfosWaveOne": "The LFO's wave, one cycle, with a dot where it is now.",
+      "theFiltersResponseAnd": "The filter's response, and where the newest note plays it now. Drag anywhere to move the dot: sideways for the cutoff, up or down for the resonance."
+    },
+    "texts": {
+      "filterResponse": "Filter response",
+      "type": "Type",
+      "cutoff": "Cutoff",
+      "resonance": "Resonance",
+      "key": "Key",
+      "slope": "Slope",
+      "filter": "Filter",
+      "attack": "Attack",
+      "decay": "Decay",
+      "sustain": "Sustain",
+      "release": "Release",
+      "aCurve": "A Curve",
+      "dCurve": "D Curve",
+      "rCurve": "R Curve"
+    },
+    "lfoPicture_note": "What a screen reader hears of an LFO's picture: with a depth of its own to drag, or its rate alone.",
+    "lfoPicture": {
+      "withDepth": "The LFO's wave, one cycle, with a dot where it is now. Drag up or down for its depth; the wheel turns its rate.",
+      "rateOnly": "The LFO's wave, one cycle, with a dot where it is now. The wheel turns its rate."
+    }
+  },
+  "timeEditor": {
+    "texts": {
+      "halfSpeedTheSound": "Half Speed: the sound in loops of a note value, each played from its start at a fraction of its speed, lower as much",
+      "stutterTheSliceThat": "Stutter: the slice that came in as Engage went on, repeated, gated, climbing or falling in pitch",
+      "tapeStopTheSound": "Tape Stop: the sound slowing to a stop as a tape does, and catching up again as Engage goes off",
+      "engage": "Engage",
+      "time": "Time",
+      "loop": "Loop",
+      "slice": "Slice",
+      "tape": "Tape",
+      "sync": "Sync",
+      "note": "Note"
+    },
+    "titles": {
+      "time": "Time",
+      "engage": "Engage"
+    },
+    "descriptions": {
+      "aLoopFromIts": "A loop from its start to its end across, and up, how far into its sound it has read: the sound as it comes faint, and the loop read at its speed. Drag anywhere to move the dot: sideways for Smooth, up or down for the Speed.",
+      "oneRepeatAcrossThe": "One repeat across, the share of it the Gate sounds lit, and the repeats of a stretch as steps up or down to the Pitch. Drag anywhere to move the dot: sideways for the Gate, up or down for the Pitch.",
+      "theTapesSpeedFalling": "The tape's speed, falling over the stop along its curve to nothing, and after it, as Engage goes off, rising past the sound's speed and back over the start. Drag anywhere to move the dot: sideways for the Stop, up or down for the Curve."
+    },
+    "tooltips": {
+      "engageOnItPlays": "Engage: on, it plays its effect; off, the sound passes as it comes"
+    },
+    "readouts_note": "The pictures' corners, each a parameter's name and its value as its control shows it (\"1/8\", \"50%\").",
+    "readouts": {
+      "loopAndSpeed": "Loop {{loop}}  Speed {{speed}}",
+      "smooth": "Smooth {{value}}",
+      "sliceAndEvery": "Slice {{slice}}  Every {{every}}",
+      "gateAndPitch": "Gate {{gate}}  Pitch {{pitch}}",
+      "stopAndCurve": "Stop {{stop}}  Curve {{curve}}",
+      "start": "Start {{value}}"
+    }
+  },
+  "tunerEditor": {
+    "titles": {
+      "tuner": "Tuner"
+    },
+    "descriptions": {
+      "thePitchOfWhat": "The pitch of what comes in: the note in the middle, under it how far it is off, from 50 cents flat to 50 sharp, lit when it is within 3 cents; and the frequency and the cents as numbers. A dash where there is no pitch: silence, noise or a chord."
+    },
+    "texts": {
+      "noPitch": "No pitch",
+      "pitch": "Pitch",
+      "tuning": "Tuning",
+      "reference": "Reference",
+      "mute": "Mute"
+    },
+    "pitch_note": "What the tuner says of the pitch it hears: {{note}} is the note's name with its octave (\"A4\"), {{count}} how many cents it is off; none is the dash it shows where there is no pitch.",
+    "pitch": {
+      "inTune": "{{note}}, in tune",
+      "flat_one": "{{note}}, {{count}} cent flat",
+      "flat_other": "{{note}}, {{count}} cents flat",
+      "sharp_one": "{{note}}, {{count}} cent sharp",
+      "sharp_other": "{{note}}, {{count}} cents sharp",
+      "none": "—"
+    }
+  },
+  "vocoderEditor": {
+    "titles": {
+      "vocoderBands": "Vocoder bands",
+      "carrierTrack": "Carrier track"
+    },
+    "descriptions": {
+      "theVoicesLevelIn": "The voice's level in each band, a column of lights where the carrier plays the band, over a mark where it listens to the voice. Drag sideways to move the carrier's bands up or down (Formant)."
+    },
+    "tooltips": {
+      "dragSidewaysToMove": "Drag sideways to move the carrier's bands up or down (Formant): a smaller or larger voice; with Shift in fine steps; double-click for its default; right-click for its menu"
+    },
+    "texts": {
+      "noise": "Noise",
+      "voice": "Voice",
+      "consonant": "Consonant",
+      "track": "Track",
+      "carrier": "Carrier",
+      "pitch": "Pitch",
+      "range": "Range",
+      "bands": "Bands",
+      "low": "Low",
+      "high": "High",
+      "width": "Width",
+      "response": "Response",
+      "attack": "Attack",
+      "release": "Release",
+      "bright": "Bright",
+      "stereo": "Stereo",
+      "output": "Output"
+    },
+    "carriers_note": "The carrier as the picture names it: {{note}} is the buzz's note (\"C3\"), {{name}} the name of the track it plays.",
+    "carriers": {
+      "buzz": "Buzz {{note}}",
+      "track": "Track: {{name}}",
+      "noTrack": "Track: pick one by the carrier"
+    },
+    "readouts_note": "The bands' corner: {{count}} how many bands, {{low}} and {{high}} the lowest and the highest frequencies (\"120 Hz\"), {{formant}} the formant's shift in semitones (\"+2.0 st\").",
+    "readouts": {
+      "bands": "{{count}} bands  {{low}} to {{high}}",
+      "bandsAndFormant": "{{count}} bands  {{low}} to {{high}}  Formant {{formant}}"
+    }
+  }
+}

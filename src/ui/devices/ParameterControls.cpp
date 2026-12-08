@@ -6,10 +6,14 @@
 #include "ui/components/WheelBurst.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     const auto labelHeight = juce::roundToInt (TextSize::small) + Space::xs;
@@ -84,6 +88,7 @@ juce::String describeParameter (const devices::ParameterInfo& parameter, const P
                                 const std::optional<juce::String>& help)
 {
     // What it ranges over and where it starts.
+    namespace ranges = words::parameterControls::ranges;
     const auto range = [&parameter, &handle]() -> juce::String
     {
         if (parameter.unit == devices::Unit::choice)
@@ -94,17 +99,16 @@ juce::String describeParameter (const devices::ParameterInfo& parameter, const P
                 choices.add (toString (choice));
 
             const auto first = devices::choice<int> (parameter.defaultValue - parameter.minimum);
-            return choices.joinIntoString (", ")
-                   + (juce::isPositiveAndBelow (first, choices.size()) ? ", " + choices[first] + " at first" : juce::String());
+            return juce::isPositiveAndBelow (first, choices.size())
+                       ? juce::String (ranges::choicesFirst (choices.joinIntoString (", "), choices[first]))
+                       : choices.joinIntoString (", ");
         }
 
         if (parameter.unit == devices::Unit::toggle)
-            return juce::String ("on or off, ") + (devices::isOn (parameter.defaultValue) ? "on" : "off") + " at first";
+            return devices::isOn (parameter.defaultValue) ? ranges::onAtFirst : ranges::offAtFirst;
 
-        return "from " + handle.getText (parameter.minimum) + " to " + handle.getText (parameter.maximum) + ", "
-               + handle.getText (parameter.defaultValue)
-               + " at first. Drag up or down, or click it and type a value; double-click for where it started, or right-click to "
-                 "automate or modulate it";
+        return ranges::number (handle.getText (parameter.minimum), handle.getText (parameter.maximum),
+                               handle.getText (parameter.defaultValue));
     }();
 
     // What it does first, where that is said, as its own sentence.
@@ -112,9 +116,10 @@ juce::String describeParameter (const devices::ParameterInfo& parameter, const P
     const auto name = toString (parameter.name);
 
     if (does.isEmpty())
-        return name + ": " + range;
+        return words::parameterControls::described (name, range);
 
-    return name + ": " + does + ". " + range.substring (0, 1).toUpperCase() + range.substring (1);
+    // The range as a sentence of its own, after what it does.
+    return words::parameterControls::describedWithHelp (name, does, range.substring (0, 1).toUpperCase() + range.substring (1));
 }
 
 juce::String getShownName (const juce::String& name, const juce::String& partTitle)
@@ -404,7 +409,7 @@ ChoiceButtons::ChoiceButtons (const DeviceHandle& device, devices::DeviceParamet
         const auto choice = toString (info->choices[(size_t) i]);
         const auto shown = juce::isPositiveAndBelow (i, (int) shownTexts.size()) ? shownTexts[(size_t) i] : choice;
         auto& button = *buttons.add (std::make_unique<juce::TextButton> (shown));
-        button.setTitle (toString (info->name) + ": " + choice);
+        button.setTitle (words::parameterControls::choiceTitle (toString (info->name), choice));
 
         if (juce::isPositiveAndBelow (i, (int) tooltips.size()))
             button.setTooltip (tooltips[(size_t) i]);
@@ -550,7 +555,7 @@ ChoiceTabs::ChoiceTabs (const DeviceHandle& device, devices::DeviceParameter cho
     {
         const auto choice = toString (info->choices[(size_t) i]);
         auto& tab = *tabs.add (std::make_unique<TabPill> (choice));
-        tab.setTitle (toString (info->name) + ": " + choice);
+        tab.setTitle (words::parameterControls::choiceTitle (toString (info->name), choice));
 
         if (juce::isPositiveAndBelow (i, (int) tooltips.size()))
             tab.setTooltip (tooltips[(size_t) i]);

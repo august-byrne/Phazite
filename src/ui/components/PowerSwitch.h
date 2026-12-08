@@ -14,7 +14,8 @@ class PowerSwitch : public juce::Button
 {
 public:
     // Named for screen readers and tooltips ("On", or what it switches: "LFO on").
-    explicit PowerSwitch (const juce::String& name = "On");
+    PowerSwitch();
+    explicit PowerSwitch (const juce::String& name);
 
     void paintButton (juce::Graphics&, bool isHighlighted, bool isDown) override;
 };

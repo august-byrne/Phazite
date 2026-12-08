@@ -14,11 +14,15 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-mixer.h>
+
 #include <algorithm>
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::mixer;
+
 using namespace strip;
 
 namespace
@@ -35,7 +39,7 @@ namespace
     constexpr float silentAlpha = 0.55f;                                       // a chain that isn't heard, muted or soloed out
 
     constexpr devices::ParameterInfo keyInfo { .id = "key",
-                                               .name = "Key",
+                                               .name = words::containerEditor::key,
                                                .minimum = 0.0f,
                                                .maximum = 127.0f,
                                                .defaultValue = 60.0f,
@@ -44,26 +48,24 @@ namespace
     juce::String describeSwitch (const MuteSolo& state)
     {
         if (state.muted && state.soloed)
-            return "Muted and soloed: silent until it is unmuted. Click to unmute it, or right-click to unsolo it";
+            return words::containerEditor::switchTooltips::mutedAndSoloed;
 
         if (state.muted)
-            return "Muted. Click to play it again, or right-click to solo it";
+            return words::containerEditor::switchTooltips::muted;
 
         if (state.soloed)
-            return "Soloed: only the container's soloed chains play. Right-click to unsolo it; Ctrl+right-click another chain to solo "
-                   "it too";
+            return words::containerEditor::switchTooltips::soloed;
 
         if (state.silencedBySolo)
-            return "Silent while other chains are soloed. Right-click to solo this one instead, Ctrl+right-click to solo it too, or "
-                   "click to mute it";
+            return words::containerEditor::switchTooltips::silencedBySolo;
 
-        return "Playing. Click to mute this chain, or right-click to solo it (Ctrl+right-click solos it along with others)";
+        return words::containerEditor::switchTooltips::playing;
     }
 } // namespace
 
 //==============================================================================
 ChainSwitch::ChainSwitch (ProjectContext& projectContext)
-    : juce::Button ("Mute and solo"),
+    : juce::Button (words::containerEditor::muteAndSolo),
       context (projectContext)
 {
     setMouseClickGrabsKeyboardFocus (false);
@@ -89,12 +91,13 @@ void ChainSwitch::update()
     shown = state;
     setEnabled (shown.has_value());
 
+    namespace states = words::containerEditor::states;
     const auto stateText = ! shown.has_value()     ? juce::String()
-                           : shown->muted          ? juce::String (shown->soloed ? "Muted and soloed" : "Muted")
-                           : shown->soloed         ? juce::String ("Soloed")
-                           : shown->silencedBySolo ? juce::String ("Silent while other chains are soloed")
-                                                   : juce::String ("Playing");
-    setTitle ("Mute and solo: " + stateText); // what screen readers say
+                           : shown->muted          ? juce::String (shown->soloed ? states::mutedAndSoloed : states::muted)
+                           : shown->soloed         ? juce::String (states::soloed)
+                           : shown->silencedBySolo ? juce::String (states::silencedBySolo)
+                                                   : juce::String (states::playing);
+    setTitle (words::containerEditor::titled (stateText)); // what screen readers say
     setTooltip (shown.has_value() ? describeSwitch (*shown) : juce::String());
     repaint();
 }
@@ -150,27 +153,29 @@ void showChainMenu (ProjectContext& context, DeviceID chain, juce::Component& ta
 
     juce::PopupMenu menu;
     menu.addSectionHeader (info->name);
-    menu.addItem ("Rename", rename != nullptr, false, rename != nullptr ? rename : [] {});
-    menu.addItem ("Duplicate", canAddChain (context, container), false,
+    menu.addItem (words::containerEditor::chainMenu::rename, rename != nullptr, false, rename != nullptr ? rename : [] {});
+    menu.addItem (words::containerEditor::chainMenu::duplicate, canAddChain (context, container), false,
                   act ([&projectContext, chain] { duplicateChainWithPluginStates (projectContext, chain); }));
 
     // A container split into bands keeps its chains in their bands' order. Side by side, they move left and right.
     if (canMoveChains (context, container))
     {
-        menu.addItem ("Move Left", index > 0, false, act ([&projectContext, chain] { moveChain (projectContext, chain, -1); }));
-        menu.addItem ("Move Right", index < (int) chains.size() - 1, false,
+        menu.addItem (words::containerEditor::chainMenu::moveLeft, index > 0, false,
+                      act ([&projectContext, chain] { moveChain (projectContext, chain, -1); }));
+        menu.addItem (words::containerEditor::chainMenu::moveRight, index < (int) chains.size() - 1, false,
                       act ([&projectContext, chain] { moveChain (projectContext, chain, 1); }));
     }
 
     menu.addSeparator();
-    menu.addItem ("Remove", canRemoveChain (context, chain), false,
+    menu.addItem (words::containerEditor::chainMenu::remove, canRemoveChain (context, chain), false,
                   act ([&projectContext, chain] { removeChain (projectContext, chain); }));
     menu.showMenuAsync (atPointer ? getContextMenuOptions (target) : juce::PopupMenu::Options().withTargetComponent (&target));
 }
 
 //==============================================================================
 RangeBar::RangeBar (ProjectContext& projectContext, DeviceID id, Kind k)
-    : ValueSlider (juce::Slider::TwoValueHorizontal, k == Kind::keys ? "Keys" : "Velocities", 0.0),
+    : ValueSlider (juce::Slider::TwoValueHorizontal,
+                   k == Kind::keys ? words::containerEditor::range::keys : words::containerEditor::range::velocities, 0.0),
       context (projectContext),
       chain (id),
       kind (k)
@@ -180,12 +185,14 @@ RangeBar::RangeBar (ProjectContext& projectContext, DeviceID id, Kind k)
     setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     setMinAndMaxValues (range.low, range.high, juce::dontSendNotification);
     textFromValueFunction = [k] (double value) { return describe (k, (int) std::lround (value)); };
-    setTooltip (kind == Kind::keys ? "The keys this chain plays: drag either end. Notes outside them play in the other chains"
-                                   : "The velocities this chain plays, from the softest notes to the hardest: drag either end");
+    setTooltip (kind == Kind::keys ? words::containerEditor::range::keysTooltip : words::containerEditor::range::velocitiesTooltip);
 
     // A drag is one undo step; a key press, one of its own.
     onDragStart = [this]
-    { gesture = std::make_unique<SongGesture> (context, kind == Kind::keys ? "Change Key Range" : "Change Velocity Range"); };
+    {
+        gesture = std::make_unique<SongGesture> (context, kind == Kind::keys ? words::containerEditor::range::changeKeyRange
+                                                                             : words::containerEditor::range::changeVelocityRange);
+    };
 
     onDragEnd = [this]
     {
@@ -258,8 +265,8 @@ void RangeBar::paint (juce::Graphics& g)
 
     // What it plays: in the bar where it fits, else beside it, where the groove has more room.
     const auto low = (int) std::lround (getMinValue()), high = (int) std::lround (getMaxValue());
-    const auto text =
-        low == high ? describe (kind, low) : describe (kind, low) + juce::String::fromUTF8 (" \xe2\x80\x93 ") + describe (kind, high);
+    const auto text = low == high ? describe (kind, low)
+                                  : juce::String (words::containerEditor::range::between (describe (kind, low), describe (kind, high)));
     const auto font = juce::FontOptions (TextSize::small);
     const auto textWidth = juce::GlyphArrangement::getStringWidth (font, text) + 2.0f * Space::xs;
     g.setFont (font);
@@ -296,7 +303,7 @@ struct ContainerEditor::DeviceLine : public juce::Component
           shown (device)
     {
         setRepaintsOnMouseActivity (true);
-        power.setTooltip ("Turns the device on or off");
+        power.setTooltip (words::containerEditor::powerTooltip);
         power.onClick = [this] { setDeviceOn (editor.context, shown.id, power.getToggleState()); };
 
         name.onClickedWith = [this] (const juce::ModifierKeys& mods)
@@ -340,10 +347,10 @@ struct ContainerEditor::DeviceLine : public juce::Component
         setTitle (device.name);
         name.setButtonText (device.name);
         name.setTitle (device.name);
-        const auto moves = isChainInstrument ? juce::String() : juce::String ("; drag it to move it, into another chain too");
-        name.setTooltip (device.frozen        ? "Frozen with its track: unfreeze the track (its snowflake) to change it"
-                         : device.opensWindow ? "Click to show its key knobs and open its window; right-click for its menu" + moves
-                                              : "Click to show it; right-click for its menu" + moves);
+        namespace tips = words::containerEditor::lineTooltips;
+        name.setTooltip (device.frozen        ? tips::frozen
+                         : device.opensWindow ? (isChainInstrument ? tips::window : tips::windowMoves)
+                                              : (isChainInstrument ? tips::plain : tips::plainMoves));
         power.setToggleState (device.isOn, juce::dontSendNotification);
         power.setEnabled (! device.frozen);
 
@@ -434,13 +441,13 @@ struct ContainerEditor::ChainCard : public juce::Component,
         name.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
         name.setMinimumHorizontalScale (1.0f);
         name.setEditable (false, true, false);
-        name.setTitle ("Name");
-        name.setTooltip ("The chain's name: double-click to rename it, right-click for its menu");
+        name.setTitle (words::containerEditor::card::name);
+        name.setTooltip (words::containerEditor::card::nameTooltip);
         name.onTextChange = [this] { renameChain (context, chain, name.getText()); };
         name.addMouseListener (this, false);
         addAndMakeVisible (name);
 
-        menuButton.setTooltip ("The chain's menu: rename it, duplicate it, move it or remove it");
+        menuButton.setTooltip (words::containerEditor::card::menuTooltip);
         menuButton.onClick = [this] { showMenu (menuButton); };
         addAndMakeVisible (menuButton);
 
@@ -455,7 +462,7 @@ struct ContainerEditor::ChainCard : public juce::Component,
         pan = addParameterKnob (*this, knobs, attachments, getChainPan (context, chain));
 
         if (crossover != nullptr)
-            crossover->setTooltip ("Where this chain's band starts: below it, the sound goes to the chains before it");
+            crossover->setTooltip (words::containerEditor::card::crossoverTooltip);
 
         if (editor.instrument)
         {
@@ -472,15 +479,15 @@ struct ContainerEditor::ChainCard : public juce::Component,
                 addAndMakeVisible (label);
             }
 
-            chooseButton = std::make_unique<juce::TextButton> ("+ Instrument");
-            chooseButton->setTitle ("Add instrument");
-            chooseButton->setTooltip ("Chooses the instrument this chain plays its notes on: a synth or a sampler, built in or a plug-in");
+            chooseButton = std::make_unique<juce::TextButton> (words::containerEditor::card::addInstrumentButton);
+            chooseButton->setTitle (words::containerEditor::card::addInstrument);
+            chooseButton->setTooltip (words::containerEditor::card::addInstrumentTooltip);
             chooseButton->onClick = [this] { showChainInstrumentMenu (context, chain, *chooseButton); };
             addChildComponent (*chooseButton);
         }
 
-        addEffectButton.setTitle ("Add effect");
-        addEffectButton.setTooltip ("Adds an effect to this chain, after its devices");
+        addEffectButton.setTitle (words::containerEditor::card::addEffect);
+        addEffectButton.setTooltip (words::containerEditor::card::addEffectTooltip);
         addEffectButton.onClick = [this] { showChainEffectMenu (context, chain, addEffectButton); };
         addAndMakeVisible (addEffectButton);
 
@@ -595,9 +602,11 @@ struct ContainerEditor::ChainCard : public juce::Component,
         g.setColour (p.textMuted);
 
         for (const auto& [knob, text] :
-             std::initializer_list<std::pair<Knob*, const char*>> { { crossover, "Crossover" }, { volume, "Volume" }, { pan, "Pan" } })
+             std::initializer_list<std::pair<Knob*, text::Text>> { { crossover, words::containerEditor::card::crossover },
+                                                                   { volume, words::containerEditor::card::volume },
+                                                                   { pan, words::containerEditor::card::pan } })
             if (knob != nullptr)
-                g.drawText (text, knob->getBounds().withSizeKeepingCentre (cellWidth, titleHeight).withY (titlesTop),
+                g.drawText (juce::String (text), knob->getBounds().withSizeKeepingCentre (cellWidth, titleHeight).withY (titlesTop),
                             juce::Justification::centred, false);
 
         // The line between its parts and its devices.
@@ -726,17 +735,17 @@ struct ContainerEditor::ChainCard : public juce::Component,
     const DeviceID chain;
     ChainSwitch power;
     juce::Label name, part;
-    IconButton menuButton { "Chain's menu", Icon::moreActions };
+    IconButton menuButton { words::containerEditor::card::menu, Icon::moreActions };
     juce::OwnedArray<Knob> knobs;
     juce::OwnedArray<ParameterAttachment> attachments;
     Knob* crossover = nullptr;
     Knob* volume = nullptr;
     Knob* pan = nullptr;
     std::unique_ptr<RangeBar> keys, velocities; // an instrument container's chain's
-    juce::Label keysLabel { {}, "Keys" }, velocitiesLabel { {}, "Velocity" };
+    juce::Label keysLabel { {}, words::containerEditor::card::keys }, velocitiesLabel { {}, words::containerEditor::card::velocity };
     std::unique_ptr<juce::TextButton> chooseButton; // an instrument container's chain's, while it has no instrument
     DeviceItems<DeviceLine> lines;
-    juce::TextButton addEffectButton { "+ Effect" };
+    juce::TextButton addEffectButton { words::containerEditor::card::addEffectButton };
     const bool showsPart;            // its container splits the sound into parts, which its chains play
     const bool showsCrossoverColumn; // the first band's, in a container split into bands
     bool hasInstrument = false;
@@ -750,9 +759,11 @@ ContainerEditor::ContainerEditor (ProjectContext& projectContext, CommandBridge&
     : context (projectContext),
       commands (bridge),
       container (id),
-      instrument (isInstrumentContainer (projectContext, id))
+      instrument (isInstrumentContainer (projectContext, id)),
+      splitLabel ({}, words::containerEditor::split),
+      addButton (words::containerEditor::addChainButton)
 {
-    setTitle ("Chains");
+    setTitle (words::containerEditor::chains);
 
     // How the chains share what comes in: a container of effects'; an instrument container's play notes.
     if (! instrument)
@@ -760,10 +771,8 @@ ContainerEditor::ContainerEditor (ProjectContext& projectContext, CommandBridge&
         for (const auto split : { ContainerSplit::layers, ContainerSplit::bands, ContainerSplit::midSide, ContainerSplit::leftRight })
             splitChoice.addItem (getSplitName (split), (int) split + 1);
 
-        splitChoice.setTitle ("Split");
-        splitChoice.setTooltip ("What part of the sound coming in each chain plays: all of it (layers, which add up), a band of it, "
-                                "low to high, its middle and its side, or its left and its right. Mid and Side, and Left and Right, "
-                                "are for two chains");
+        splitChoice.setTitle (words::containerEditor::split);
+        splitChoice.setTooltip (words::containerEditor::splitTooltip);
         splitChoice.onChange = [this]
         {
             if (const auto chosen = splitChoice.getSelectedId(); chosen > 0)
@@ -778,20 +787,16 @@ ContainerEditor::ContainerEditor (ProjectContext& projectContext, CommandBridge&
     hint.setFont (juce::FontOptions (TextSize::small));
     hint.setJustificationType (juce::Justification::centredLeft);
     hint.setMinimumHorizontalScale (1.0f);
-    hint.setText (instrument ? "Each chain plays its instrument on the notes in its keys and velocities: + Instrument, in a chain, "
-                               "chooses one."
-                             : "Its chains play side by side and add up: + Effect, in a chain, adds an effect to it.",
-                  juce::dontSendNotification);
+    hint.setText (instrument ? words::containerEditor::instrumentHint : words::containerEditor::effectsHint, juce::dontSendNotification);
     addChildComponent (hint);
 
-    addButton.setTitle ("Add chain");
-    addButton.setTooltip (instrument ? "Adds a chain, for another instrument layered with the others, or played on other keys"
-                                     : "Adds a chain, which plays beside the others, with its own devices, volume, pan, mute and solo");
+    addButton.setTitle (words::containerEditor::addChain);
+    addButton.setTooltip (instrument ? words::containerEditor::addInstrumentChainTooltip : words::containerEditor::addChainTooltip);
     addButton.onClick = [this] { addChain (context, container); };
     addAndMakeVisible (addButton);
 
-    chainsRow.setTitle ("Chains side by side");
-    chainsView.setTitle ("Chains"); // what screen readers say as the keys go to them, to scroll them
+    chainsRow.setTitle (words::containerEditor::chainsSideBySide);
+    chainsView.setTitle (words::containerEditor::chains); // what screen readers say as the keys go to them, to scroll them
     chainsView.setViewedComponent (&chainsRow, false);
     chainsView.setScrollBarsShown (true, true);
     addAndMakeVisible (chainsView);

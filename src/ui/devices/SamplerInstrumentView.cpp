@@ -4,8 +4,11 @@
 #include "DeviceTint.h"
 #include "model/base/Numbers.h"
 #include "model/devices/Sfz.h"
+#include "text/Text.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <PhaziteText/ui-devices.h>
 
 #include <algorithm>
 #include <array>
@@ -16,41 +19,34 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     using Region = InstrumentInfo::Region;
     using devices::SamplerInstrument;
 
     //==========================================================================
-    // The words it shows, together (a strings table takes them later).
-    constexpr const char* noneText = "Choose an SFZ file, or drag one here";
-    constexpr const char* chooseText = "Choose an SFZ File...";
-    constexpr const char* chooseTip = "Chooses an instrument's SFZ file for the sampler to play";
-    constexpr const char* reloadText = "Reload";
-    constexpr const char* reloadTip = "Reads the instrument's files again, as they are now on the disk";
-    constexpr const char* leftOutTip = "Lists what the instrument says that Phazite leaves out, and why";
-    constexpr const char* copyText = "Copy";
-    constexpr const char* copyTip = "Copies the list, to paste into a message or a note";
-    constexpr const char* closeText = "Close";
-    constexpr const char* closeTip = "Closes the list and shows the instrument's map again";
-    constexpr const char* cardTitle = "What the instrument left out";
-    constexpr const char* cardTip = "What the instrument says that Phazite leaves out, by why; select it to copy a part";
-    constexpr const char* mapTitle = "Instrument map";
-    constexpr const char* loadBarTitle = "Instrument loading";
-    constexpr const char* sizeTitle = "Instrument size";
-    constexpr const char* messageTitle = "Instrument";
-    constexpr const char* dropHint = "Drop it to play this instrument";
-    constexpr const char* soundDropHint = "Drop it to play this sound in place of the instrument";
-
-    juce::String counted (int count, const juce::String& one, const juce::String& many)
-    {
-        return withThousands (count) + " " + (count == 1 ? one : many);
-    }
-
-    juce::String quoted (const juce::String& text)
-    {
-        return "\"" + text + "\"";
-    }
+    // The words it shows, together.
+    namespace said = words::samplerInstrumentView;
+    constexpr text::Text noneText = said::none;
+    constexpr text::Text chooseText = said::choose;
+    constexpr text::Text chooseTip = said::chooseTip;
+    constexpr text::Text reloadText = said::reload;
+    constexpr text::Text reloadTip = said::reloadTip;
+    constexpr text::Text leftOutTip = said::leftOutTip;
+    constexpr text::Text copyText = said::copy;
+    constexpr text::Text copyTip = said::copyTip;
+    constexpr text::Text closeText = said::close;
+    constexpr text::Text closeTip = said::closeTip;
+    constexpr text::Text cardTitle = said::cardTitle;
+    constexpr text::Text cardTip = said::cardTip;
+    constexpr text::Text mapTitle = said::mapTitle;
+    constexpr text::Text loadBarTitle = said::loadBarTitle;
+    constexpr text::Text sizeTitle = said::sizeTitle;
+    constexpr text::Text messageTitle = said::messageTitle;
+    constexpr text::Text dropHint = said::dropHint;
+    constexpr text::Text soundDropHint = said::soundDropHint;
 
     // A name from the instrument's files as the window may show it: without controls, bidirectional or invisible characters,
     // and not too long (sfz::makeShowable()). What the model hands over is so already (the instrument's name, the files of a
@@ -72,44 +68,44 @@ namespace
         const auto megabytes = (double) bytes / (1024.0 * 1024.0);
 
         if (megabytes >= 1024.0)
-            return juce::String (megabytes / 1024.0, 1) + " GB";
+            return said::bytes::gigabytes (juce::String (megabytes / 1024.0, 1));
 
         if (megabytes >= 10.0)
-            return juce::String (juce::roundToInt (megabytes)) + " MB";
+            return said::bytes::megabytes (juce::roundToInt (megabytes));
 
         if (megabytes >= 0.1)
-            return juce::String (megabytes, 1) + " MB";
+            return said::bytes::megabytes (juce::String (megabytes, 1));
 
-        return juce::String (juce::roundToInt ((double) bytes / 1024.0)) + " KB";
+        return said::bytes::kilobytes (juce::roundToInt ((double) bytes / 1024.0));
     }
 
     juce::String describeWhy (const InstrumentInfo& info)
     {
         const auto include = info.problemInclude;
 
+        namespace why = said::why;
+
         switch (info.problem)
         {
             case sfz::Problem::tooLarge:
-                return "it's too large to read";
+                return why::tooLarge;
             case sfz::Problem::notText:
-                return "it isn't text (it may be another kind of file, or text saved as UTF-16)";
+                return why::notText;
             case sfz::Problem::includeRefused:
-                return include.isNotEmpty() ? "it includes " + quoted (include) + ", a path Phazite doesn't follow"
-                                            : juce::String ("it includes a file by a path Phazite doesn't follow");
+                return include.isNotEmpty() ? juce::String (why::includeRefused (include)) : juce::String (why::aFileRefused);
             case sfz::Problem::fileMissing:
-                return include.isNotEmpty() ? "it includes " + quoted (include) + ", which isn't there"
-                                            : juce::String ("the file isn't there");
+                return include.isNotEmpty() ? juce::String (why::includeMissing (include)) : juce::String (why::fileMissing);
             case sfz::Problem::includeLoop:
-                return include.isNotEmpty() ? "it includes itself, through " + quoted (include) : juce::String ("it includes itself");
+                return include.isNotEmpty() ? juce::String (why::includeLoopThrough (include)) : juce::String (why::includeLoop);
             case sfz::Problem::includesTooDeep:
-                return "its files include each other more than " + juce::String (sfz::Limits {}.mostIncludeDepth) + " deep";
+                return why::includesTooDeep (sfz::Limits {}.mostIncludeDepth);
             case sfz::Problem::stopped:
-                return "its reading was stopped";
+                return why::stopped;
             case sfz::Problem::none:
                 break;
         }
 
-        return "it couldn't be read";
+        return why::unread;
     }
 
     // A group of the card: its heading with its count, a sentence, and its lines.
@@ -121,7 +117,7 @@ namespace
         if (text.isNotEmpty())
             text << "\n\n";
 
-        text << heading << " (" << withThousands (count) << ")\n" << sentence;
+        text << juce::String (said::card::withCount (heading, withThousands (count))) << "\n" << sentence;
 
         for (const auto& line : lines)
             text << "\n    " << line;
@@ -132,10 +128,11 @@ namespace
         juce::StringArray lines;
 
         for (const auto& name : names)
-            lines.add (showable (name.name) + (name.count > 1 ? ", " + withThousands (name.count) + " times" : juce::String()));
+            lines.add (name.count > 1 ? juce::String (said::card::times (showable (name.name), withThousands (name.count)))
+                                      : showable (name.name));
 
         if (others > 0)
-            lines.add ("and " + withThousands (others) + " more");
+            lines.add (said::card::andMore (withThousands (others)));
 
         return lines;
     }
@@ -144,36 +141,31 @@ namespace
     juce::StringArray listReasons (const InstrumentInfo& info)
     {
         juce::StringArray lines;
-        const auto add = [&lines] (int count, const juce::String& one, const juce::String& many)
+        // Each reason a plural, its count written with thousands' commas.
+        const auto add = [&lines] (int count, text::Built (*reason) (text::Count, text::Part))
         {
             if (count > 0)
-                lines.add (counted (count, one, many));
+                lines.add (reason (count, withThousands (count)));
         };
 
+        namespace reasons = said::reasons;
         const auto& reader = info.leftOut;
-        add (reader.noSample, "names no recording", "name no recording");
-        add (reader.generated, "plays a sound another player makes itself (a sine or noise), which Phazite doesn't make",
-             "play a sound another player makes itself (a sine or noise), which Phazite doesn't make");
-        add (reader.pathRefused, "names its recording by a path Phazite doesn't follow",
-             "name their recordings by a path Phazite doesn't follow");
-        add (reader.trigger, "plays on what Phazite doesn't play it on: the first note of a phrase, a joined note or a controller",
-             "play on what Phazite doesn't play them on: the first note of a phrase, a joined note or a controller");
-        add (reader.emptyRange, "can never play: its keys, velocities or length leave nothing",
-             "can never play: their keys, velocities or lengths leave nothing");
-        add (reader.keyswitch, "plays only after a key switch Phazite doesn't play", "play only after a key switch Phazite doesn't play");
-        add (reader.controller, "plays only where a controller is set otherwise than it starts",
-             "play only where a controller is set otherwise than it starts");
-        add (reader.beyondLimits, "comes past the most regions or recordings an instrument may have",
-             "come past the most regions or recordings an instrument may have");
+        add (reader.noSample, reasons::noSample);
+        add (reader.generated, reasons::generated);
+        add (reader.pathRefused, reasons::pathRefused);
+        add (reader.trigger, reasons::trigger);
+        add (reader.emptyRange, reasons::emptyRange);
+        add (reader.keyswitch, reasons::keyswitch);
+        add (reader.controller, reasons::controller);
+        add (reader.beyondLimits, reasons::beyondLimits);
 
         const auto& loading = info.leftOutLoading;
-        add (loading.notFound, "names a recording that wasn't found", "name recordings that weren't found");
-        add (loading.notSound, "names a file that isn't a sound Phazite reads", "name files that aren't sounds Phazite reads");
-        add (loading.tooLarge, "names a recording too large to hold in memory", "name recordings too large to hold in memory");
-        add (loading.outsideFolder, "names a recording outside the instrument's folder", "name recordings outside the instrument's folder");
-        add (loading.namesAlike, "names a recording two files match, their names differing only in capitals",
-             "name recordings two files match, their names differing only in capitals");
-        add (loading.startPastEnd, "starts past its recording's end", "start past their recordings' ends");
+        add (loading.notFound, reasons::notFound);
+        add (loading.notSound, reasons::notSound);
+        add (loading.tooLarge, reasons::tooLarge);
+        add (loading.outsideFolder, reasons::outsideFolder);
+        add (loading.namesAlike, reasons::namesAlike);
+        add (loading.startPastEnd, reasons::startPastEnd);
         return lines;
     }
 
@@ -200,15 +192,16 @@ juce::String describeInstrumentProblem (const InstrumentInfo& info)
     if (info.state != InstrumentInfo::State::failed)
         return {};
 
-    auto sentence = quoted (info.name) + " couldn't be read: " + describeWhy (info);
+    const auto why = describeWhy (info);
     const auto where = info.problemFile.isNotEmpty() ? info.problemFile : showable (info.file.getFileName());
 
     if (info.problemLine > 0)
-        sentence << " (" << where << ", line " << withThousands (info.problemLine) << ")";
-    else if (info.problemFile.isNotEmpty())
-        sentence << " (" << where << ")";
+        return said::problem::atLine (info.name, why, where, withThousands (info.problemLine));
 
-    return sentence + ".";
+    if (info.problemFile.isNotEmpty())
+        return said::problem::inFile (info.name, why, where);
+
+    return said::problem::plain (info.name, why);
 }
 
 juce::String describeInstrumentLeftOut (const InstrumentInfo& info)
@@ -218,13 +211,13 @@ juce::String describeInstrumentLeftOut (const InstrumentInfo& info)
     const auto regions = info.leftOut.total() + info.leftOutLoading.total();
 
     if (unread > 0)
-        parts.add (counted (unread, "setting", "settings") + " not read");
+        parts.add (said::leftOut::settings (unread, withThousands (unread)));
 
     if (regions > 0)
-        parts.add (counted (regions, "region", "regions") + " left out");
+        parts.add (said::leftOut::regions (regions, withThousands (regions)));
 
     if (info.notFoundCount > 0)
-        parts.add (counted (info.notFoundCount, "file", "files") + " not found");
+        parts.add (said::leftOut::files (info.notFoundCount, withThousands (info.notFoundCount)));
 
     return parts.joinIntoString (", ");
 }
@@ -236,29 +229,28 @@ juce::String describeInstrumentLeftOutCard (const InstrumentInfo& info)
     const auto atStart = (int) info.readAtStart.size() + info.readAtStartOthers;
     const auto regions = info.leftOut.total() + info.leftOutLoading.total();
 
-    addGroup (text, "Settings not read", unread,
-              "The instrument gives these settings (SFZ opcodes), which Phazite doesn't read: it may sound otherwise than in "
-              "another player.",
-              listNames (info.unread, info.unreadOthers));
-    addGroup (text, "Settings read as they start", atStart,
-              "These follow a controller, which nothing moves in Phazite but the sustain pedal: each is set once, where its "
-              "controller starts.",
-              listNames (info.readAtStart, info.readAtStartOthers));
-    addGroup (text, "Regions left out", regions, "These regions don't play:", listReasons (info));
+    addGroup (text, words::samplerInstrumentView::texts::settingsNotRead, unread,
+              words::samplerInstrumentView::texts::theInstrumentGivesThese, listNames (info.unread, info.unreadOthers));
+    addGroup (text, words::samplerInstrumentView::texts::settingsReadAsThey, atStart,
+              words::samplerInstrumentView::texts::theseFollowAController, listNames (info.readAtStart, info.readAtStartOthers));
+    addGroup (text, words::samplerInstrumentView::texts::regionsLeftOut, regions, words::samplerInstrumentView::texts::theseRegionsDontPlay,
+              listReasons (info));
 
     juce::StringArray files (info.notFound.data(), (int) info.notFound.size());
 
     if (info.notFoundCount > (int) info.notFound.size())
-        files.add ("and " + withThousands (info.notFoundCount - (int) info.notFound.size()) + " more");
+        files.add (said::card::andMore (withThousands (info.notFoundCount - (int) info.notFound.size())));
 
-    addGroup (text, "Files not found", info.notFoundCount, "These recordings aren't where the instrument says, from its folder:", files);
+    addGroup (text, words::samplerInstrumentView::texts::filesNotFound, info.notFoundCount,
+              words::samplerInstrumentView::texts::theseRecordingsArentWhere, files);
     return text;
 }
 
 juce::String describeInstrumentSize (const InstrumentInfo& info)
 {
-    return counted ((int) info.regions.size(), "region", "regions") + ", " + counted (info.recordings, "recording", "recordings") + ", "
-           + describeBytes (info.bytes);
+    const auto regions = (int) info.regions.size();
+    return said::size (said::counts::regions (regions, withThousands (regions)),
+                       said::counts::recordings (info.recordings, withThousands (info.recordings)), describeBytes (info.bytes));
 }
 
 juce::String describeInstrumentMap (const InstrumentInfo& info)
@@ -289,13 +281,18 @@ juce::String describeInstrumentMap (const InstrumentInfo& info)
     for (const auto& each : layers)
         most = std::max (most, each.size());
 
-    auto text = counted ((int) info.regions.size(), "region", "regions") + " on " + counted ((int) keys.size(), "key", "keys") + " in "
-                + counted ((int) most, "velocity layer", "velocity layers");
+    namespace counts = said::counts;
+    const auto regions = (int) info.regions.size();
+    const auto keyCount = (int) keys.size();
+    const auto layerCount = (int) most;
+    const juce::String layout (said::map::layout (counts::regions (regions, withThousands (regions)),
+                                                  counts::keys (keyCount, withThousands (keyCount)),
+                                                  counts::velocityLayers (layerCount, withThousands (layerCount))));
 
     if (releases > 0)
-        text << ", " << counted (releases, "release sound", "release sounds");
+        return said::map::withReleases (layout, counts::releaseSounds (releases, withThousands (releases)));
 
-    return text;
+    return layout;
 }
 
 //==============================================================================
@@ -479,7 +476,7 @@ public:
             handler->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
     }
 
-    juce::String getText() const { return withThousands (done) + " of " + counted (all, "file", "files") + " read"; }
+    juce::String getText() const { return said::filesRead (all, withThousands (done), withThousands (all)); }
 
     void paint (juce::Graphics& g) override
     {
@@ -532,7 +529,7 @@ SamplerInstrumentView::SamplerInstrumentView (const DeviceHandle& handle, std::f
 {
     setTitle (messageTitle);
 
-    const auto button = [this] (juce::TextButton& b, const char* text, const char* tip)
+    const auto button = [this] (juce::TextButton& b, const juce::String& text, const juce::String& tip)
     {
         b.setButtonText (text);
         b.setTitle (text);
@@ -542,7 +539,7 @@ SamplerInstrumentView::SamplerInstrumentView (const DeviceHandle& handle, std::f
 
     button (chooseButton, chooseText, chooseTip);
     button (reloadButton, reloadText, reloadTip);
-    button (leftOutButton, "", leftOutTip);
+    button (leftOutButton, {}, leftOutTip);
     button (copyButton, copyText, copyTip);
     button (closeButton, closeText, closeTip);
     chooseButton.onClick = [this]
@@ -615,7 +612,7 @@ void SamplerInstrumentView::show()
         cardOpen = false;
 
     message = state == State::none      ? juce::String (noneText)
-              : state == State::loading ? "Loading " + quoted (shown.name) + "..."
+              : state == State::loading ? juce::String (said::loading (shown.name))
               : state == State::failed  ? describeInstrumentProblem (shown)
                                         : juce::String();
     setDescription (message);

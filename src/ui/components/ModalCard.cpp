@@ -2,10 +2,14 @@
 #include "ModalCard.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
+
 // Behind the card, covering its parent: the window dimmed, the card's shadow, and the card where the opaque part doesn't cover
 // it (the rows its rounded corners cut into, at its top and foot, and its edge down its sides). A press on it outside the card
 // closes the card; a double-click on the card's header rows maximizes it, as one on the rest of the header does.
@@ -88,7 +92,9 @@ private:
 ModalCard::ModalCard (std::unique_ptr<juce::Component> contentToShow, Options optionsToUse)
     : options (std::move (optionsToUse)),
       content (std::move (contentToShow)),
-      titleIcon (options.icon)
+      titleIcon (options.icon),
+      maximizeButton (words::modalCard::maximize, Icon::maximizePanel),
+      closeButton (words::modalCard::close, Icon::close)
 {
     setTitle (options.title);
     setOpaque (true);
@@ -105,7 +111,7 @@ ModalCard::ModalCard (std::unique_ptr<juce::Component> contentToShow, Options op
     }
 
     maximizeButton.onClick = [this] { setMaximized (! maximized); };
-    closeButton.setTooltip ("Close");
+    closeButton.setTooltip (words::modalCard::close);
     closeButton.onClick = [this] { close(); };
     updateMaximizeButton();
 
@@ -176,8 +182,8 @@ void ModalCard::setMaximized (bool shouldBeMaximized)
 void ModalCard::updateMaximizeButton()
 {
     maximizeButton.setIcon (maximized ? Icon::restorePanels : Icon::maximizePanel);
-    maximizeButton.setTitle (maximized ? "Restore" : "Maximize");
-    maximizeButton.setTooltip (maximized ? "Restore" : "Maximize");
+    maximizeButton.setTitle (maximized ? words::modalCard::restore : words::modalCard::maximize);
+    maximizeButton.setTooltip (maximized ? words::modalCard::restore : words::modalCard::maximize);
 }
 
 juce::Rectangle<int> ModalCard::getCardBounds (juce::Rectangle<int> area, int titleBarHeight, bool isMaximized)

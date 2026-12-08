@@ -2,17 +2,21 @@
 #include "TypedField.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+
 #include <cmath>
 #include <utility>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
+
 TypedField::TypedField (juce::Component& c)
     : juce::ComponentMovementWatcher (&c),
       owner (c)
 {
     setTitle (c.getTitle());
-    setDescription ("Type a value and press Enter; Esc leaves it as it was");
+    setDescription (words::typedField::description);
     setMultiLine (false);
     setReturnKeyStartsNewLine (false);
     setScrollbarsShown (false);

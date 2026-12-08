@@ -4,16 +4,20 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-components.h>
+
 #include <algorithm>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
+
 ArmButton::ArmButton (ProjectContext& projectContext)
-    : juce::Button ("Arm"),
+    : juce::Button (words::armButton::arm),
       DisplayTicker::Display (static_cast<juce::Component&> (*this)),
       context (projectContext)
 {
-    setTitle ("Arm");
+    setTitle (words::armButton::arm);
     setComponentID ("track.arm"); // what lessons point at (Lessons::Step::target)
     setMouseClickGrabsKeyboardFocus (false);
 }
@@ -42,17 +46,10 @@ void ArmButton::update()
     setComponentID (midi ? "track.armMidi" : "track.arm");
 
     if (midi)
-        setTooltip (armed ? juce::String ("Arm: records what you play on a MIDI keyboard or the computer keyboard onto this track when "
-                                          "Record is pressed. Click to play it without recording")
-                          : juce::String ("Arm: click to play what you play on a MIDI keyboard or the computer keyboard on this track, "
-                                          "and record it when Record is pressed"));
+        setTooltip (armed ? words::armButton::tooltips::midiArmed : words::armButton::tooltips::midiNotArmed);
     else
-        setTooltip (input.isEmpty()
-                        ? juce::String ("Arm: choose the input this track records from (a microphone, a guitar...); it records it when "
-                                        "Record is pressed")
-                        : "Arm: records " + describeInput (input)
-                              + " onto this track when Record is pressed. Right-click for "
-                                "the input, and when you hear it");
+        setTooltip (input.isEmpty() ? juce::String (words::armButton::tooltips::chooseInput)
+                                    : juce::String (words::armButton::tooltips::recordsInput (describeInput (input))));
 
     if (changed)
     {
@@ -119,11 +116,10 @@ void ArmButton::showMenu (bool atPointer)
     std::stable_partition (inputs.begin(), inputs.end(), [&last] (const AudioInput& input) { return input.id == last; });
 
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Input");
+    menu.addSectionHeader (words::armButton::menu::input);
 
     if (inputs.empty())
-        menu.addItem ("No audio inputs: choose an input device and its channels in the audio settings (the gear at the bottom left)", false,
-                      false, nullptr);
+        menu.addItem (words::armButton::menu::noAudioInputs, false, false, nullptr);
 
     // Choosing an input arms the track, as choosing one in FL Studio's mixer does.
     for (const auto& input : inputs)
@@ -135,20 +131,20 @@ void ArmButton::showMenu (bool atPointer)
                           done();
                       });
 
-    menu.addItem ("No input", true, current.isEmpty(),
+    menu.addItem (words::armButton::menu::noInput, true, current.isEmpty(),
                   [&projectContext, id, done]
                   {
                       setTrackInput (projectContext, id, {});
                       done();
                   });
 
-    menu.addSectionHeader ("Hear the input");
+    menu.addSectionHeader (words::armButton::menu::hearTheInput);
     const auto monitoring = getInputMonitoring (context, track);
 
-    for (const auto& [name, choice] :
-         { std::pair { "While armed", InputMonitoring::whileArmed }, std::pair { "Always", InputMonitoring::always },
-           std::pair { "Never (the audio interface plays it to you)", InputMonitoring::never } })
-        menu.addItem (name, true, monitoring == choice,
+    for (const auto& [name, choice] : { std::pair { words::armButton::menu::whileArmed, InputMonitoring::whileArmed },
+                                        std::pair { words::armButton::menu::always, InputMonitoring::always },
+                                        std::pair { words::armButton::menu::never, InputMonitoring::never } })
+        menu.addItem (juce::String (name), true, monitoring == choice,
                       [&projectContext, id, done, choice]
                       {
                           setInputMonitoring (projectContext, id, choice);
@@ -156,7 +152,7 @@ void ArmButton::showMenu (bool atPointer)
                       });
 
     menu.addSeparator();
-    menu.addItem ("Arm Only This Track", current.isNotEmpty(), false,
+    menu.addItem (words::armButton::menu::armOnlyThisTrack, current.isNotEmpty(), false,
                   [&projectContext, id, done]
                   {
                       armOnly (projectContext, id);
@@ -198,10 +194,10 @@ juce::String describeArmedInput (const ProjectContext& context, TrackID id)
     if (isArmed (context, id))
         source = describeInput (getTrackInput (context, id));
     else if (isMidiArmed (context, id))
-        source = "MIDI";
+        source = words::armButton::armedInput::midi;
     else
         return {};
 
-    return isRecordingOnto (context, id) ? "Recording " + source : source;
+    return isRecordingOnto (context, id) ? juce::String (words::armButton::armedInput::recording (source)) : source;
 }
 } // namespace phazite::ui

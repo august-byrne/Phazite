@@ -23,22 +23,25 @@ class ProjectContext;
 
 namespace phazite::ui
 {
+// What None means for most devices, as a compressor hears it then: its own sound.
+juce::String getOwnSoundMeaning();
+
 // The menus, built when they open: a device's sidechain (None, then the tracks), and the tracks a track can duck under.
 // Choosing an item makes the change; `changed` is called after it. None's item says what the device hears then, as given
-// ("None (its own sound)"); without a meaning, "None" alone.
+// ("None (its own sound)", getOwnSoundMeaning()'s, unless another is given); without a meaning, "None" alone.
 juce::PopupMenu makeSidechainMenu (ProjectContext&, DeviceID, const std::function<void()>& changed = {},
-                                   const juce::String& noneMeaning = "its own sound");
+                                   const juce::String& noneMeaning = getOwnSoundMeaning());
 juce::PopupMenu makeDuckUnderMenu (ProjectContext&, TrackID ducked);
 
 // The word for what a sidechain listens to, on the label beside the drop-down and as its title for screen readers: the word
 // every DAW prints on its source picker (Ableton Live, FL Studio, Logic, Cubase, Studio One). "Key", Pro Tools' word, was
 // Phazite's until 2026-11-12, and read as the song's musical key, which the piano roll, the inspector and the browser name so.
-inline constexpr const char* sidechainLabel = "Sidechain";
+juce::String getSidechainLabel();
 
 // How wide the label is, in small text, with a little room after it.
 int getSidechainLabelWidth();
 
-// The drop-down, titled sidechainLabel, for a device in a container as for one on its channel. Off, saying why, while the
+// The drop-down, titled getSidechainLabel(), for a device in a container as for one on its channel. Off, saying why, while the
 // device hasn't said it has a sidechain (a plug-in still loading, or gone with its helper until it is reloaded).
 class SidechainButton : public juce::Button
 {
@@ -72,6 +75,6 @@ private:
     ProjectContext& context;
     const DeviceID device;
     SidechainChoice source;
-    juce::String noneMeaning { "its own sound" };
+    juce::String noneMeaning { getOwnSoundMeaning() };
 };
 } // namespace phazite::ui

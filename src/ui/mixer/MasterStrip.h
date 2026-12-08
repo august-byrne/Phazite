@@ -39,15 +39,16 @@ private:
     bool dropping = false, shownBelow = false;
 
     void setDropping (bool);
-    StripHeading effectsHeading { "Effects" };
+    StripHeading effectsHeading;
     DeviceSlots effects;
     juce::Viewport deviceView;
-    Fader volume { Fader::Direction::vertical, "Master volume", decibelsToFaderPosition (0.0f) };
-    FaderScale volumeScale { volume };           // the decibels along the fader, left of it
-    LevelMeter meter { "Master level", volume }; // right of the fader, on its scale
+    Fader volume;
+    FaderScale volumeScale { volume }; // the decibels along the fader, left of it
+    LevelMeter meter;                  // right of the fader, on its scale
     ParameterAttachment volumeAttachment { volume };
     juce::Label loudness;
-    juce::TextButton resetButton { "Reset" };
+    DrawnNumbers drawnLoudness; // the readings it shows, so that its text is made again only when one moved
+    juce::TextButton resetButton;
 
     void showProject(); // the open project's master
     void showEffects();

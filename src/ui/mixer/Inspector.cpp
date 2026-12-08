@@ -8,6 +8,7 @@
 #include "model/automation/AutomationModel.h"
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
+#include "model/base/UnitText.h"
 #include "model/chords/ChordModel.h"
 #include "model/commands/SongGesture.h"
 #include "model/mixer/MixerModel.h"
@@ -26,6 +27,9 @@
 #include "ui/playlist/ChordLane.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-mixer.h>
+#include <PhaziteText/units.h>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -34,6 +38,9 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::mixer;
+namespace units = ::phazite::text::units;
+
 using namespace strip;
 
 namespace
@@ -55,10 +62,10 @@ namespace
         const auto intoBar = (place - barStart) / getBeatLength (context, barStart); // in its beats
 
         if (intoBar < 0.001)
-            return "Bar " + juce::String (bar + 1);
+            return words::inspector::place::atBar (bar + 1);
 
-        return "Bar " + juce::String (bar + 1) + ", beat "
-               + juce::String (1.0 + intoBar, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".");
+        return words::inspector::place::atBeat (bar + 1,
+                                                juce::String (1.0 + intoBar, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."));
     }
 
     // "2 bars", "1 bar, 2 beats" or "3 beats", in the time signature where it starts: its bars and its beats.
@@ -69,14 +76,16 @@ namespace
         const auto bars = (int) std::floor (length / bar + 0.0001);
         const auto rest = std::max (0.0, (length - bar * (double) bars) / getBeatLength (context, range.getStart()));
         const auto restText = rest < 0.001 ? juce::String() : juce::String (rest, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".");
-        const auto barsText = bars == 1 ? juce::String ("1 bar") : juce::String (bars) + " bars";
+        const juce::String barsText (units::beats::bars (bars));
 
-        const auto beatsWord = std::abs (rest - 1.0) < 0.001 ? " beat" : " beats";
+        // The beats as the units write a part of one ("1 beat") or a number with decimals ("2 beats", "1.5 beats").
+        const juce::String beatsText (std::abs (rest - 1.0) < 0.001 ? units::beats::partOfOne (restText)
+                                                                    : units::beats::decimal (restText));
 
         if (bars == 0)
-            return restText + beatsWord;
+            return beatsText;
 
-        return restText.isEmpty() ? barsText : barsText + ", " + restText + beatsWord;
+        return restText.isEmpty() ? barsText : juce::String (words::inspector::place::barsAndBeats (barsText, beatsText));
     }
 
     juce::String getModeName (AutomationMode mode)
@@ -84,14 +93,14 @@ namespace
         switch (mode)
         {
             case AutomationMode::touch:
-                return "Touch";
+                return words::inspector::texts::touch;
             case AutomationMode::latch:
-                return "Latch";
+                return words::inspector::texts::latch;
             case AutomationMode::write:
-                return "Write";
+                return words::inspector::texts::write;
             case AutomationMode::read:
             default:
-                return "Read";
+                return words::inspector::texts::read;
         }
     }
 
@@ -214,6 +223,14 @@ namespace
         return std::isfinite (place.inBeats()) ? std::optional (place) : std::nullopt;
     }
 
+    // Whether a length typed (in lower case) names bars, in the words describeLength() writes them in ("1 bar", "2 bars").
+    bool namesBars (const juce::String& lower)
+    {
+        auto endings = getUnitEndings (units::beats::bars_one);
+        endings.addArray (getUnitEndings (units::beats::bars_other));
+        return std::any_of (endings.begin(), endings.end(), [&lower] (const juce::String& ending) { return lower.contains (ending); });
+    }
+
     // A length typed as describeLength() writes it ("1 bar, 2 beats", "3 beats"), as a note value ("1/16", of a whole note
     // of four quarter notes, whatever the time signature), or in beats alone ("0.5"), in the time signature at a place.
     std::optional<BeatDuration> parseLength (const ProjectContext& context, const juce::String& text, BeatPosition at)
@@ -243,7 +260,7 @@ namespace
 
         const auto beat = getBeatLength (context, at);
 
-        if (! lower.contains ("bar"))
+        if (! namesBars (lower))
             return finite (beat * *first);
 
         return finite (getBarLength (context, at) * *first + beat * *second);
@@ -300,7 +317,9 @@ namespace
                     return beingRead;
 
                 const auto text = format (value);
-                return highest - lowest > getStep() / 1000.0 ? text + " to " + format (value + highest - lowest) : text;
+                return highest - lowest > getStep() / 1000.0
+                           ? juce::String (words::inspector::range (text, format (value + highest - lowest)))
+                           : text;
             };
 
             valueFromTextFunction = [this] (const juce::String& text)
@@ -568,11 +587,11 @@ namespace
     struct TrackPage : public Inspector::Page
     {
         TrackPage (CommandBridge& bridge, ProjectContext& c, TrackID id)
-            : Page ("Track", juce::Colours::transparentBlack),
+            : Page (words::inspector::texts::track, juce::Colours::transparentBlack),
               commands (bridge),
               context (c),
               track (id),
-              colourButton ("Color"),
+              colourButton (words::inspector::texts::color),
               muteSolo (c)
         {
             setUpNameEditor (nameEditor,
@@ -581,9 +600,9 @@ namespace
                                  if (const auto row = getTrackRow (context, track); row.has_value() && text != row->name)
                                      renameTrack (context, track, text);
                              });
-            nameEditor.setTitle ("Name");
-            nameEditor.setTooltip ("The track's name: type another and press Enter");
-            colourButton.setTooltip ("The track's color, which its clips and its channel show. Click for another");
+            nameEditor.setTitle (words::inspector::titles::name);
+            nameEditor.setTooltip (words::inspector::tooltips::theTracksNameType);
+            colourButton.setTooltip (words::inspector::tooltips::theTracksColorWhich);
             colourButton.onClick = [this]
             {
                 showColourMenu (colourButton, colourButton.colour, [&projectContext = context, shownTrack = track] (juce::Colour chosen)
@@ -591,14 +610,12 @@ namespace
             };
 
             showAsDecibels (volume);
-            volume.setTooltip ("The track's volume. Click it and type a level, or double-click for 0 dB; drag with Shift held for fine "
-                               "steps");
+            volume.setTooltip (words::inspector::tooltips::theTracksVolumeClick);
             showAsPan (pan);
-            pan.setTooltip ("Where the track sits between the left and right speakers. Click it and type a position (30L), or "
-                            "double-click to center it");
+            pan.setTooltip (words::inspector::tooltips::whereTheTrackSits);
 
             instrumentButton.onClick = [this] { instrumentClicked(); };
-            effectsButton.setTooltip ("Shows the track's effects in the Devices tab, under the playlist, the first one selected");
+            effectsButton.setTooltip (words::inspector::tooltips::showsTheTracksEffects);
             effectsButton.onClick = [this]
             {
                 if (const auto effects = getEffects (context, track); ! effects.empty())
@@ -614,35 +631,33 @@ namespace
             for (const auto mode : { AutomationMode::read, AutomationMode::touch, AutomationMode::latch, AutomationMode::write })
                 modeBox.addItem (getModeName (mode), (int) mode + 1);
 
-            modeBox.setTitle ("Automation mode");
-            modeBox.setTooltip ("How moving the track's controls while the song plays writes their automation: Read plays it, "
-                                "Touch writes while a control is held, Latch from the first move until playback stops, and "
-                                "Write overwrites from when playback starts");
+            modeBox.setTitle (words::inspector::titles::automationMode);
+            modeBox.setTooltip (words::inspector::tooltips::howMovingTheTracks);
             modeBox.onChange = [this] { setAutomationMode (context, track, (AutomationMode) (modeBox.getSelectedId() - 1)); };
-            lanesButton.setTooltip ("Shows the track's automation lanes under it in the playlist, or collapses them");
+            lanesButton.setTooltip (words::inspector::tooltips::showsTheTracksAutomation);
             lanesButton.onClick = [this]
             {
                 context.getSongSelection().selectOnly (track);
                 commands.invoke ("automation.showLanes");
             };
 
-            outputButton.setTitle ("Output");
+            outputButton.setTitle (words::inspector::titles::output);
             outputButton.onClick = [this] { strip::showOutputMenu (context, commands, track, outputButton); };
 
             for (auto* label : { &kindLabel })
                 setUpValueLabel (*label);
 
-            addRow ("Name", &nameEditor);
-            addRow ("Color", &colourButton);
-            addRow ("Kind", &kindLabel);
-            addRow ("Volume", &volume);
-            addRow ("Pan", &pan);
-            addRow ("Mute, solo", &muteSolo);
-            addRow ("Output", &outputButton);
-            addRow ("Instrument", &instrumentButton);
-            addRow ("Effects", &effectsButton);
-            addRow ("Automation", &modeBox);
-            addRow ("Lanes", &lanesButton);
+            addRow (words::inspector::rows::name, &nameEditor);
+            addRow (words::inspector::rows::color, &colourButton);
+            addRow (words::inspector::rows::kind, &kindLabel);
+            addRow (words::inspector::rows::volume, &volume);
+            addRow (words::inspector::rows::pan, &pan);
+            addRow (words::inspector::rows::muteSolo, &muteSolo);
+            addRow (words::inspector::rows::output, &outputButton);
+            addRow (words::inspector::rows::instrument, &instrumentButton);
+            addRow (words::inspector::rows::effects, &effectsButton);
+            addRow (words::inspector::rows::automation, &modeBox);
+            addRow (words::inspector::rows::lanes, &lanesButton);
             sendsHeadingIndex = (int) rows.size();
             showTrack();
         }
@@ -684,26 +699,23 @@ namespace
             // A track others play into says which, as its strip does ("Track, from Lead, Pad").
             const auto comingIn = strip::describeComingIn (channel);
             kindLabel.setText (comingIn.isNotEmpty() ? comingIn : describeKind (channel->kind), juce::dontSendNotification);
-            outputButton.setButtonText (channel->kind == ChannelKind::plainFolder ? juce::String ("No sound of its own")
+            outputButton.setButtonText (channel->kind == ChannelKind::plainFolder ? juce::String (words::inspector::texts::noSoundOfIts)
                                         : channel->output.isNotEmpty()            ? channel->output
-                                                                                  : juce::String ("Master"));
+                                                                                  : juce::String (words::inspector::texts::master));
 
             // A track, a bus or a return chooses where its sound goes; a plain folder has no sound.
             const auto chooses = channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track);
             outputButton.setEnabled (chooses);
-            outputButton.setTooltip (chooses ? "Where the sound goes: to the master, which you hear; into a bus, which the track "
-                                               "goes into as a folder; or into another track, which adds it to its own sound before "
-                                               "its effects. Click to choose"
-                                             : "Where the sound goes");
+            outputButton.setTooltip (chooses ? words::inspector::tooltips::whereTheSoundGoes : words::inspector::texts::whereTheSoundGoes);
 
             // A track's instrument; or a button that asks for one while the track's notes make no sound.
             const auto instrument = getInstrument (context, track);
             instrumentButton.setEnabled (canHoldInstrument (context, track));
             instrumentButton.setButtonText (instrument.has_value()     ? instrument->name
-                                            : channel->needsInstrument ? juce::String ("Choose instrument")
-                                                                       : juce::String ("+ Instrument"));
-            instrumentButton.setTooltip (instrument.has_value() ? "Shows the instrument in the Devices tab"
-                                                                : "Adds an instrument, which plays the track's notes");
+                                            : channel->needsInstrument ? juce::String (words::inspector::texts::chooseInstrument)
+                                                                       : juce::String (words::inspector::texts::instrument));
+            instrumentButton.setTooltip (instrument.has_value() ? words::inspector::tooltips::showsTheInstrumentIn
+                                                                : words::inspector::tooltips::addsAnInstrumentWhich);
 
             const auto effects = getEffects (context, track);
             juce::StringArray names;
@@ -711,14 +723,13 @@ namespace
             for (const auto& effect : effects)
                 names.add (effect.name);
 
-            effectsButton.setButtonText (names.isEmpty() ? juce::String ("No effects") : names.joinIntoString (", "));
+            effectsButton.setButtonText (names.isEmpty() ? juce::String (words::inspector::track::noEffects) : names.joinIntoString (", "));
             effectsButton.setEnabled (! effects.empty());
 
             modeBox.setSelectedId ((int) getAutomationMode (context, track) + 1, juce::dontSendNotification);
             const auto lanes = (int) getAutomationLanes (context, track).size();
-            lanesButton.setButtonText (lanes == 0   ? juce::String ("Show volume lane")
-                                       : lanes == 1 ? juce::String ("1 lane: show or collapse")
-                                                    : juce::String (lanes) + " lanes: show or collapse");
+            lanesButton.setButtonText (lanes == 0 ? juce::String (words::inspector::track::showVolumeLane)
+                                                  : juce::String (words::inspector::track::lanes (lanes)));
 
             refreshSends();
             repaint();
@@ -736,7 +747,8 @@ namespace
             if (! changed && (rows.size() > (size_t) sendsHeadingIndex) == canSend)
             {
                 for (size_t i = 0; i < controls.size(); ++i)
-                    rows[(size_t) sendsHeadingIndex + 1 + i].name->setText ("To " + targets[i].name, juce::dontSendNotification);
+                    rows[(size_t) sendsHeadingIndex + 1 + i].name->setText (words::inspector::track::sendTo (targets[i].name),
+                                                                            juce::dontSendNotification);
 
                 return;
             }
@@ -746,10 +758,10 @@ namespace
 
             if (canSend)
             {
-                addRow ("Sends", nullptr);
+                addRow (words::inspector::rows::sends, nullptr);
 
                 for (size_t i = 0; i < controls.size(); ++i)
-                    addRow ("To " + targets[i].name, controls[i]);
+                    addRow (words::inspector::track::sendTo (targets[i].name), controls[i]);
 
                 addRow ({}, &addSendButton);
             }
@@ -789,11 +801,11 @@ namespace
         ColourButton colourButton;
         juce::Label kindLabel;
         juce::TextButton outputButton;
-        Fader volume { Fader::Direction::horizontal, "Volume", decibelsToFaderPosition (0.0f) };
-        Fader pan { Fader::Direction::horizontal, "Pan", 0.0 };
+        Fader volume { Fader::Direction::horizontal, words::inspector::texts::volume, decibelsToFaderPosition (0.0f) };
+        Fader pan { Fader::Direction::horizontal, words::inspector::texts::pan, 0.0 };
         ParameterAttachment volumeAttachment { volume }, panAttachment { pan };
         SwitchRow muteSolo;
-        juce::TextButton instrumentButton, effectsButton, lanesButton, addSendButton { "+ Send" };
+        juce::TextButton instrumentButton, effectsButton, lanesButton, addSendButton { words::inspector::texts::send };
         juce::ComboBox modeBox;
         SendControls sendRows { SendControl::Style::row }; // one for each return the track can send to
         int sendsHeadingIndex = 0;
@@ -805,7 +817,7 @@ namespace
     struct ClipsPage : public Inspector::Page
     {
         ClipsPage (CommandBridge& bridge, ProjectContext& c, std::vector<ClipID> shown)
-            : Page (shown.size() == 1 ? "Clip" : "Clips", juce::Colours::transparentBlack),
+            : Page (shown.size() == 1 ? words::inspector::texts::clip : words::inspector::texts::clips, juce::Colours::transparentBlack),
               commands (bridge),
               context (c),
               clips (std::move (shown))
@@ -821,7 +833,7 @@ namespace
                 field.set = [this, property] (double value) { setClipsTo (context, clips, property, value); };
             };
 
-            setUp (startField, ClipProperty::start, "Where the clips start: drag, scroll or type a bar and a beat (5.3)");
+            setUp (startField, ClipProperty::start, words::inspector::texts::whereTheClipsStart);
             startField.format = [this] (double beat) { return describePlace (context, BeatPosition::fromBeats (beat)); };
             startField.parse = [this] (const juce::String& text) -> std::optional<double>
             {
@@ -829,7 +841,7 @@ namespace
                 return place.has_value() ? std::optional (place->inBeats()) : std::nullopt;
             };
 
-            setUp (lengthField, ClipProperty::length, "How long the clips are: drag, scroll or type a length (2 bars, 1/4)");
+            setUp (lengthField, ClipProperty::length, words::inspector::texts::howLongTheClips);
             lengthField.format = [this] (double beats) { return describeLength (context, { start, BeatDuration::fromBeats (beats) }); };
             lengthField.parse = [this] (const juce::String& text) -> std::optional<double>
             {
@@ -837,22 +849,21 @@ namespace
                 return length.has_value() ? std::optional (length->inBeats()) : std::nullopt;
             };
 
-            setUp (gainField, ClipProperty::gain, "How loud the clips play: drag, scroll or type decibels");
+            setUp (gainField, ClipProperty::gain, words::inspector::texts::howLoudTheClips);
             gainField.format = [] (double dB) { return formatDecibels (dB); };
             gainField.parse = [] (const juce::String& text) { return parseDecibels (text); };
 
-            setUp (pitchField, ClipProperty::pitch, "How far the clips' audio is pitched up or down, in semitones, keeping its length");
+            setUp (pitchField, ClipProperty::pitch, words::inspector::texts::howFarTheClips);
             pitchField.format = [] (double semitones)
             {
-                return (semitones > 0.0 ? "+" : "") + juce::String (semitones, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".")
-                       + " st";
+                return units::semitones ((semitones > 0.0 ? "+" : "")
+                                         + juce::String (semitones, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."));
             };
 
-            mutedToggle.setTitle ("Muted");
-            mutedToggle.setTooltip ("A muted clip doesn't play");
+            mutedToggle.setTitle (words::inspector::titles::muted);
+            mutedToggle.setTooltip (words::inspector::tooltips::aMutedClipDoesnt);
             mutedToggle.onClick = [this] { toggleClipsMuted (context, clips); };
-            makeUniqueButton.setTooltip ("Makes the clips copies of their own, so that changing them no longer changes the clips "
-                                         "they were aliases of");
+            makeUniqueButton.setTooltip (words::inspector::tooltips::makesTheClipsCopies);
             makeUniqueButton.onClick = [this] { invokeOnClips ("clip.makeUnique"); };
 
             // A name of their own, which the playlist shows over them; none, and each is called after its track.
@@ -862,35 +873,34 @@ namespace
                                  if (text.trim() != shownName)
                                      renameClips (context, clips, text);
                              });
-            nameEditor.setTitle ("Name");
-            nameEditor.setTooltip ("A name the playlist shows over the clips, with their aliases. Leave it empty and each is called "
-                                   "after its track, which shows no name over it");
+            nameEditor.setTitle (words::inspector::titles::name);
+            nameEditor.setTooltip (words::inspector::tooltips::aNameThePlaylist);
 
             // The fade shapes are commands, ticked for the shape the clips have.
             for (int i = 0; i < (int) std::size (fadeShapes); ++i)
                 shapeBox.addItem (fadeShapes[i].name, i + 1);
 
-            shapeBox.setTitle ("Fade shape");
-            shapeBox.setTooltip ("How the clips' fades in and out curve");
+            shapeBox.setTitle (words::inspector::titles::fadeShape);
+            shapeBox.setTooltip (words::inspector::tooltips::howTheClipsFades);
             shapeBox.onChange = [this]
             {
                 if (const auto index = shapeBox.getSelectedId() - 1; juce::isPositiveAndBelow (index, (int) std::size (fadeShapes)))
                     invokeOnClips (fadeShapes[index].command);
             };
 
-            addRow ("Name", &nameEditor);
-            addRow ("Kind", &kindLabel);
-            addRow ("Track", &trackLabel);
-            addRow ("Starts", &startField);
-            addRow ("Length", &lengthField);
-            addRow ("Muted", &mutedToggle);
-            addRow ("Alias", &aliasLabel);
+            addRow (words::inspector::rows::name, &nameEditor);
+            addRow (words::inspector::rows::kind, &kindLabel);
+            addRow (words::inspector::rows::track, &trackLabel);
+            addRow (words::inspector::rows::starts, &startField);
+            addRow (words::inspector::rows::length, &lengthField);
+            addRow (words::inspector::rows::muted, &mutedToggle);
+            addRow (words::inspector::rows::alias, &aliasLabel);
             addRow ({}, &makeUniqueButton);
-            addRow ("Gain", &gainField);
-            addRow ("Pitch", &pitchField);
-            addRow ("Fade in", &fadeInLabel);
-            addRow ("Fade out", &fadeOutLabel);
-            addRow ("Fade shape", &shapeBox);
+            addRow (words::inspector::rows::gain, &gainField);
+            addRow (words::inspector::rows::pitch, &pitchField);
+            addRow (words::inspector::rows::fadeIn, &fadeInLabel);
+            addRow (words::inspector::rows::fadeOut, &fadeOutLabel);
+            addRow (words::inspector::rows::fadeShape, &shapeBox);
             refresh();
         }
 
@@ -900,7 +910,7 @@ namespace
                 return false;
 
             clips = selected.clips;
-            setKind (clips.size() == 1 ? "Clip" : "Clips");
+            setKind (clips.size() == 1 ? words::inspector::texts::clip : words::inspector::texts::clips);
             refresh();
             return true;
         }
@@ -935,14 +945,17 @@ namespace
             const auto& first = infos.front();
             const auto row = getTrackRow (context, first.track);
             colour = row.has_value() ? row->colour : juce::Colours::transparentBlack;
-            title.setText (infos.size() == 1 ? (first.name.isNotEmpty() ? first.name : juce::String ("Clip"))
-                                             : juce::String ((int) infos.size()) + " clips");
+            title.setText (infos.size() == 1 ? (first.name.isNotEmpty() ? first.name : juce::String (words::inspector::clips::clip))
+                                             : juce::String (words::inspector::clips::clipCount (infos.size())));
 
             const auto allAudio =
                 std::all_of (infos.begin(), infos.end(), [] (const ClipInfo& info) { return info.kind == ClipType::audio; });
             const auto allMidi =
                 std::all_of (infos.begin(), infos.end(), [] (const ClipInfo& info) { return info.kind == ClipType::midi; });
-            kindLabel.setText (allMidi ? "MIDI" : allAudio ? "Audio" : "MIDI and audio", juce::dontSendNotification);
+            kindLabel.setText (allMidi    ? words::inspector::clips::midi
+                               : allAudio ? words::inspector::clips::audio
+                                          : words::inspector::clips::midiAndAudio,
+                               juce::dontSendNotification);
             trackLabel.setText (row.has_value() ? row->name : juce::String(), juce::dontSendNotification);
 
             // Each field the range of the clips' values.
@@ -980,7 +993,7 @@ namespace
                                         juce::dontSendNotification);
 
             const auto linked = std::any_of (infos.begin(), infos.end(), [] (const ClipInfo& info) { return info.linked; });
-            aliasLabel.setText (linked ? "Yes: plays what its copies play" : "No", juce::dontSendNotification);
+            aliasLabel.setText (linked ? words::inspector::clips::aliasYes : words::inspector::clips::aliasNo, juce::dontSendNotification);
             setRowVisible (makeUniqueButton, linked);
 
             // Their own name, if they share one; else nothing, over the name each is called after, or "Several names".
@@ -991,15 +1004,17 @@ namespace
             if (! nameEditor.hasKeyboardFocus (true))
             {
                 nameEditor.setText (shownName, juce::dontSendNotification);
-                nameEditor.setTextToShowWhenEmpty (! sameName              ? juce::String ("Several names")
-                                                   : first.namedAfterTrack ? first.name + " (the track's)"
+                nameEditor.setTextToShowWhenEmpty (! sameName              ? juce::String (words::inspector::clips::severalNames)
+                                                   : first.namedAfterTrack ? juce::String (words::inspector::clips::tracksName (first.name))
                                                                            : juce::String(),
                                                    getPalette (*this).textMuted);
             }
 
             // An audio clip's fades, as parts of its length; a MIDI clip has none.
-            fadeInLabel.setText (juce::String (juce::roundToInt (first.fadeIn * 100.0)) + "% of the clip", juce::dontSendNotification);
-            fadeOutLabel.setText (juce::String (juce::roundToInt (first.fadeOut * 100.0)) + "% of the clip", juce::dontSendNotification);
+            fadeInLabel.setText (words::inspector::clips::fadeLength (units::percent (juce::roundToInt (first.fadeIn * 100.0))),
+                                 juce::dontSendNotification);
+            fadeOutLabel.setText (words::inspector::clips::fadeLength (units::percent (juce::roundToInt (first.fadeOut * 100.0))),
+                                  juce::dontSendNotification);
 
             for (auto* fadeRow : std::initializer_list<juce::Component*> { &fadeInLabel, &fadeOutLabel, &shapeBox })
                 setRowVisible (*fadeRow, allAudio);
@@ -1028,26 +1043,30 @@ namespace
 
         struct FadeShape
         {
-            const char* name;
+            text::Text name;
             const char* command;
         };
 
-        static constexpr FadeShape fadeShapes[] = { { "Linear", "clip.fadeLinear" },
-                                                    { "Convex", "clip.fadeConvex" },
-                                                    { "Concave", "clip.fadeConcave" },
-                                                    { "S-curve", "clip.fadeSCurve" } };
+        static constexpr FadeShape fadeShapes[] = { { words::inspector::fadeShapes::linear, "clip.fadeLinear" },
+                                                    { words::inspector::fadeShapes::convex, "clip.fadeConvex" },
+                                                    { words::inspector::fadeShapes::concave, "clip.fadeConcave" },
+                                                    { words::inspector::fadeShapes::sCurve, "clip.fadeSCurve" } };
 
         CommandBridge& commands;
         ProjectContext& context;
         std::vector<ClipID> clips;
         BeatPosition start; // the earliest clip's, where lengths are counted in bars
         juce::Label kindLabel, trackLabel, aliasLabel, fadeInLabel, fadeOutLabel;
-        MultiField startField { context, "Starts", 0.0, 100000.0, 1.0, "Move Clips" };
-        MultiField lengthField { context, "Length", 0.0, 100000.0, 1.0, "Change Clip Length" }; // the model keeps a 64th at least
-        MultiField gainField { context, "Gain", minClipGain, maxClipGain, 0.5, "Change Clip Gain" };
-        MultiField pitchField { context, "Pitch", -maxClipPitch, maxClipPitch, 1.0, "Change Clip Pitch" };
+        MultiField startField { context, words::inspector::texts::starts, 0.0, 100000.0, 1.0, words::inspector::texts::moveClips };
+        MultiField lengthField {
+            context, words::inspector::texts::length, 0.0, 100000.0, 1.0, words::inspector::texts::changeClipLength
+        }; // the model keeps a 64th at least
+        MultiField gainField { context, words::inspector::texts::gain,          minClipGain, maxClipGain,
+                               0.5,     words::inspector::texts::changeClipGain };
+        MultiField pitchField { context, words::inspector::texts::pitch,          -maxClipPitch, maxClipPitch,
+                                1.0,     words::inspector::texts::changeClipPitch };
         juce::ToggleButton mutedToggle;
-        juce::TextButton makeUniqueButton { "Make Unique" };
+        juce::TextButton makeUniqueButton { words::inspector::texts::makeUnique };
         juce::ComboBox shapeBox;
         juce::TextEditor nameEditor;
         juce::String shownName; // what the name field shows: their own name, if they share one, else nothing
@@ -1059,7 +1078,7 @@ namespace
     struct NotesPage : public Inspector::Page
     {
         NotesPage (CommandBridge& bridge, ProjectContext& c, std::vector<NoteRef> shown)
-            : Page (shown.size() == 1 ? "Note" : "Notes", juce::Colours::transparentBlack),
+            : Page (shown.size() == 1 ? words::inspector::texts::note : words::inspector::texts::notes, juce::Colours::transparentBlack),
               commands (bridge),
               context (c),
               notes (std::move (shown))
@@ -1073,7 +1092,7 @@ namespace
                 field.set = [this, property] (double value) { setNotesTo (context, notes, property, value); };
             };
 
-            setUp (startField, NoteProperty::start, "Where the notes start: drag, scroll or type a bar and a beat (5.3)");
+            setUp (startField, NoteProperty::start, words::inspector::texts::whereTheNotesStart);
             startField.format = [this] (double beat) { return describePlace (context, BeatPosition::fromBeats (beat)); };
             startField.parse = [this] (const juce::String& text) -> std::optional<double>
             {
@@ -1081,7 +1100,7 @@ namespace
                 return place.has_value() ? std::optional (place->inBeats()) : std::nullopt;
             };
 
-            setUp (lengthField, NoteProperty::length, "How long the notes are: drag, scroll or type a length (1/16, 2 beats)");
+            setUp (lengthField, NoteProperty::length, words::inspector::texts::howLongTheNotes);
             lengthField.format = [this] (double beats) { return describeLength (context, { start, BeatDuration::fromBeats (beats) }); };
             lengthField.parse = [this] (const juce::String& text) -> std::optional<double>
             {
@@ -1089,28 +1108,27 @@ namespace
                 return length.has_value() ? std::optional (length->inBeats()) : std::nullopt;
             };
 
-            setUp (pitchField, NoteProperty::pitch, "The notes' pitch: drag or scroll to transpose them, or type a note (C4)");
+            setUp (pitchField, NoteProperty::pitch, words::inspector::texts::theNotesPitchDrag);
             pitchField.format = [] (double pitch) { return getPitchName ((int) std::lround (pitch)); };
             pitchField.parse = [] (const juce::String& text) { return parsePitch (text); };
 
-            setUp (velocityField, NoteProperty::velocity, "How hard the notes are played, from 1 to 127");
+            setUp (velocityField, NoteProperty::velocity, words::inspector::texts::howHardTheNotes);
             velocityField.format = [] (double velocity) { return juce::String ((int) std::lround (velocity)); };
 
-            setUp (channelField, NoteProperty::channel,
-                   "The notes' MIDI channel, from 1 to 16: which part of a plug-in with several parts plays them");
+            setUp (channelField, NoteProperty::channel, words::inspector::texts::theNotesMidiChannel);
             channelField.format = [] (double channel) { return juce::String ((int) std::lround (channel)); };
 
-            mutedToggle.setTitle ("Muted");
-            mutedToggle.setTooltip ("A muted note doesn't play");
+            mutedToggle.setTitle (words::inspector::titles::muted);
+            mutedToggle.setTooltip (words::inspector::tooltips::aMutedNoteDoesnt);
             mutedToggle.onClick = [this] { commands.invoke ("edit.mute"); }; // the selected notes, which these are
 
-            addRow ("Starts", &startField);
-            addRow ("Length", &lengthField);
-            addRow ("Pitch", &pitchField);
-            addRow ("Velocity", &velocityField);
-            addRow ("Channel", &channelField);
-            addRow ("Muted", &mutedToggle);
-            addRow ("Clip", &clipLabel);
+            addRow (words::inspector::rows::starts, &startField);
+            addRow (words::inspector::rows::length, &lengthField);
+            addRow (words::inspector::rows::pitch, &pitchField);
+            addRow (words::inspector::rows::velocity, &velocityField);
+            addRow (words::inspector::rows::channel, &channelField);
+            addRow (words::inspector::rows::muted, &mutedToggle);
+            addRow (words::inspector::rows::clip, &clipLabel);
             refresh();
         }
 
@@ -1120,7 +1138,7 @@ namespace
                 return false;
 
             notes = selected.notes;
-            setKind (notes.size() == 1 ? "Note" : "Notes");
+            setKind (notes.size() == 1 ? words::inspector::texts::note : words::inspector::texts::notes);
             refresh();
             return true;
         }
@@ -1164,7 +1182,8 @@ namespace
             mutedToggle.setToggleState (std::all_of (shown.begin(), shown.end(), [] (const NoteData& note) { return note.muted; }),
                                         juce::dontSendNotification);
 
-            title.setText (shown.size() == 1 ? getPitchName (shown.front().pitch) : juce::String ((int) shown.size()) + " notes");
+            title.setText (shown.size() == 1 ? getPitchName (shown.front().pitch)
+                                             : juce::String (words::inspector::notes::noteCount (shown.size())));
 
             // Their clip's (the first's, of several), in its track's color.
             const auto clip = getNoteClip (context, shown.front().clip);
@@ -1177,11 +1196,13 @@ namespace
         ProjectContext& context;
         std::vector<NoteRef> notes;
         BeatPosition start; // the earliest note's, where lengths are counted in bars
-        MultiField startField { context, "Starts", 0.0, 100000.0, 0.25, "Move Notes" };
-        MultiField lengthField { context, "Length", 0.0, 1024.0, 0.25, "Change Note Length" }; // the model keeps a 64th at least
-        MultiField pitchField { context, "Pitch", 0.0, 127.0, 1.0, "Transpose Notes" };
-        MultiField velocityField { context, "Velocity", 1.0, 127.0, 1.0, "Change Velocity" };
-        MultiField channelField { context, "Channel", 1.0, 16.0, 1.0, "Change Channel" };
+        MultiField startField { context, words::inspector::texts::starts, 0.0, 100000.0, 0.25, words::inspector::texts::moveNotes };
+        MultiField lengthField {
+            context, words::inspector::texts::length, 0.0, 1024.0, 0.25, words::inspector::texts::changeNoteLength
+        }; // the model keeps a 64th at least
+        MultiField pitchField { context, words::inspector::texts::pitch, 0.0, 127.0, 1.0, words::inspector::texts::transposeNotes };
+        MultiField velocityField { context, words::inspector::texts::velocity, 1.0, 127.0, 1.0, words::inspector::texts::changeVelocity };
+        MultiField channelField { context, words::inspector::texts::channel, 1.0, 16.0, 1.0, words::inspector::texts::changeChannel };
         juce::ToggleButton mutedToggle;
         juce::Label clipLabel;
     };
@@ -1192,7 +1213,7 @@ namespace
     struct AutomationPage : public Inspector::Page
     {
         AutomationPage (ProjectContext& c, const ParameterRef& ref, std::vector<int> shown)
-            : Page ("Automation", juce::Colours::transparentBlack),
+            : Page (words::inspector::texts::automation, juce::Colours::transparentBlack),
               context (c),
               parameter (ref),
               indices (std::move (shown)),
@@ -1201,7 +1222,7 @@ namespace
         {
             setUpValueLabel (parameterLabel);
 
-            positionField.setTooltip ("Where the points are: drag, scroll or type a bar and a beat (5.3)");
+            positionField.setTooltip (words::inspector::tooltips::whereThePointsAre);
             positionField.format = [this] (double beat) { return describePlace (context, BeatPosition::fromBeats (beat)); };
             positionField.parse = [this] (const juce::String& text) -> std::optional<double>
             {
@@ -1215,7 +1236,7 @@ namespace
 
             // The field holds the points' positions along the control's travel, so that a drag or a scroll moves them evenly
             // along it, as their lane does; it shows and takes them in the parameter's own units.
-            valueField.setTooltip ("The points' value: drag or scroll to move them all, or type one for all of them");
+            valueField.setTooltip (words::inspector::tooltips::thePointsValueDrag);
             // A plug-in's as it writes and reads them, asked of its helper without waiting (known bug 166): the field shows its
             // text again once it has come, and sets a value typed once the plug-in has read it.
             valueField.format = [this] (double position)
@@ -1242,8 +1263,8 @@ namespace
                         { then (value.has_value() ? std::optional ((double) toControlPosition (range, *value)) : std::nullopt); });
                 };
 
-            curveField.setTooltip ("How the line after each point bends: 0% is straight, up to 100% either way");
-            curveField.format = [] (double bend) { return juce::String (juce::roundToInt (bend * 100.0)) + "%"; };
+            curveField.setTooltip (words::inspector::tooltips::howTheLineAfter);
+            curveField.format = [] (double bend) { return juce::String (units::percent (juce::roundToInt (bend * 100.0))); };
             curveField.parse = [] (const juce::String& text) -> std::optional<double>
             {
                 const auto read = text.containsAnyOf ("0123456789") ? readFiniteDouble (text) : std::nullopt;
@@ -1253,10 +1274,10 @@ namespace
             { setAutomationCurves (context, parameter, indices, toFloat (curveField.getValue(), noNumber)); };
             curveField.set = [this] (double value) { setAutomationCurves (context, parameter, indices, toFloat (value, noNumber)); };
 
-            addRow ("Parameter", &parameterLabel);
-            addRow ("Position", &positionField);
-            addRow ("Value", &valueField);
-            addRow ("Curve", &curveField);
+            addRow (words::inspector::rows::parameter, &parameterLabel);
+            addRow (words::inspector::rows::position, &positionField);
+            addRow (words::inspector::rows::value, &valueField);
+            addRow (words::inspector::rows::curve, &curveField);
             refresh();
         }
 
@@ -1313,9 +1334,12 @@ namespace
             const auto [least, most] = range ([] (const AutomationPoint& point) { return (double) point.curve; });
             curveField.show (least, most);
 
-            const auto name = target.has_value() ? target->deviceName + ": " + target->name : handle.getName();
+            const auto name = target.has_value()
+                                  ? juce::String (words::inspector::automation::parameterOfDevice (target->deviceName, target->name))
+                                  : handle.getName();
             parameterLabel.setText (name, juce::dontSendNotification);
-            title.setText (shown.size() == 1 ? juce::String ("Automation point") : juce::String ((int) shown.size()) + " points");
+            title.setText (shown.size() == 1 ? juce::String (words::inspector::automation::point)
+                                             : juce::String (words::inspector::automation::points (shown.size())));
 
             if (const auto row = target.has_value() ? getTrackRow (context, target->track) : std::nullopt)
                 colour = row->colour;
@@ -1330,9 +1354,13 @@ namespace
         const std::optional<AutomationTarget> target;
         double earliest = 0.0; // the earliest point's beat
         juce::Label parameterLabel;
-        MultiField positionField { context, "Position", 0.0, 100000.0, 0.25, "Move Automation Points" };
-        MultiField valueField { context, "Value", 0.0, 1.0, 0.01, "Move Automation Points" }; // along the travel
-        MultiField curveField { context, "Curve", -1.0, 1.0, 0.01, "Bend Automation" };
+        MultiField positionField { context, words::inspector::texts::position,
+                                   0.0,     100000.0,
+                                   0.25,    words::inspector::texts::moveAutomationPoints };
+        MultiField valueField {
+            context, words::inspector::texts::value, 0.0, 1.0, 0.01, words::inspector::texts::moveAutomationPoints
+        }; // along the travel
+        MultiField curveField { context, words::inspector::texts::curve, -1.0, 1.0, 0.01, words::inspector::texts::bendAutomation };
     };
 
     //==============================================================================
@@ -1340,10 +1368,10 @@ namespace
     struct SectionPage : public Inspector::Page
     {
         SectionPage (ProjectContext& c, SectionID id)
-            : Page ("Section", juce::Colours::transparentBlack),
+            : Page (words::inspector::texts::section, juce::Colours::transparentBlack),
               context (c),
               section (id),
-              colourButton ("Color")
+              colourButton (words::inspector::texts::color)
         {
             setUpNameEditor (nameEditor,
                              [this] (const juce::String& text)
@@ -1351,9 +1379,9 @@ namespace
                                  if (const auto shown = getSongSection (context, section); shown.has_value() && text != shown->name)
                                      renameSection (context, section, text);
                              });
-            nameEditor.setTitle ("Name");
-            nameEditor.setTooltip ("The section's name: type another and press Enter");
-            colourButton.setTooltip ("The section's color, behind the tracks. Click for another");
+            nameEditor.setTitle (words::inspector::titles::name);
+            nameEditor.setTooltip (words::inspector::tooltips::theSectionsNameType);
+            colourButton.setTooltip (words::inspector::tooltips::theSectionsColorBehind);
             colourButton.onClick = [this]
             {
                 showColourMenu (colourButton, colourButton.colour, [&projectContext = context, shownSection = section] (juce::Colour chosen)
@@ -1364,12 +1392,12 @@ namespace
                 setUpValueLabel (*label);
 
             tipLabel.setJustificationType (juce::Justification::topLeft);
-            addRow ("Name", &nameEditor);
-            addRow ("Color", &colourButton);
-            addRow ("Starts", &startLabel);
-            addRow ("Length", &lengthLabel);
-            addRow ("Energy", &energyLabel);
-            addRow ("Tip", &tipLabel, tipLines * controlHeight);
+            addRow (words::inspector::rows::name, &nameEditor);
+            addRow (words::inspector::rows::color, &colourButton);
+            addRow (words::inspector::rows::starts, &startLabel);
+            addRow (words::inspector::rows::length, &lengthLabel);
+            addRow (words::inspector::rows::energy, &energyLabel);
+            addRow (words::inspector::rows::tip, &tipLabel, tipLines * controlHeight);
             refresh();
         }
 
@@ -1400,9 +1428,10 @@ namespace
 
             startLabel.setText (describePlace (context, shown->range.getStart()), juce::dontSendNotification);
             lengthLabel.setText (describeLength (context, shown->range), juce::dontSendNotification);
-            energyLabel.setText (juce::String (juce::roundToInt (shown->energy * 100.0f)) + "%: how intense it is",
+            energyLabel.setText (words::inspector::section::energy (units::percent (juce::roundToInt (shown->energy * 100.0f))),
                                  juce::dontSendNotification);
-            tipLabel.setText (shown->tip.isNotEmpty() ? shown->tip : juce::String ("No tip"), juce::dontSendNotification);
+            tipLabel.setText (shown->tip.isNotEmpty() ? shown->tip : juce::String (words::inspector::texts::noTip),
+                              juce::dontSendNotification);
             repaint();
         }
 
@@ -1418,18 +1447,17 @@ namespace
     struct SongPage : public Inspector::Page
     {
         explicit SongPage (ProjectContext& c)
-            : Page ("Song", juce::Colours::transparentBlack),
+            : Page (words::inspector::texts::song, juce::Colours::transparentBlack),
               context (c)
         {
-            title.setText ("Song");
+            title.setText (words::inspector::labels::song);
 
             for (auto* label : { &tempoLabel, &signatureLabel, &lengthLabel, &tracksLabel, &sectionsLabel, &hintLabel })
                 setUpValueLabel (*label);
 
             // The key the chord lane's chords are in, from the song's start (a change of key further on is the lane's).
-            keyButton.setTitle ("Key");
-            keyButton.setTooltip ("The song's key: the chord lane's chords are in it and move with it, and the chord progressions "
-                                  "play in it. Click for another");
+            keyButton.setTitle (words::inspector::titles::key);
+            keyButton.setTooltip (words::inspector::tooltips::theSongsKeyThe);
             keyButton.onClick = [this]
             {
                 auto& projectContext = context;
@@ -1437,15 +1465,14 @@ namespace
                     .showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&keyButton));
             };
 
-            hintLabel.setText ("Select a track, clips, notes, automation points or a section to see and change them here.",
-                               juce::dontSendNotification);
+            hintLabel.setText (words::inspector::labels::selectATrackClips, juce::dontSendNotification);
             hintLabel.setJustificationType (juce::Justification::topLeft);
-            addRow ("Tempo", &tempoLabel);
-            addRow ("Time", &signatureLabel);
-            addRow ("Key", &keyButton);
-            addRow ("Length", &lengthLabel);
-            addRow ("Tracks", &tracksLabel);
-            addRow ("Sections", &sectionsLabel);
+            addRow (words::inspector::rows::tempo, &tempoLabel);
+            addRow (words::inspector::rows::time, &signatureLabel);
+            addRow (words::inspector::rows::key, &keyButton);
+            addRow (words::inspector::rows::length, &lengthLabel);
+            addRow (words::inspector::rows::tracks, &tracksLabel);
+            addRow (words::inspector::rows::sections, &sectionsLabel);
             addRow ({}, &hintLabel, 2 * controlHeight);
             refresh();
         }
@@ -1472,7 +1499,7 @@ namespace
 
             const auto [lowest, highest] = std::minmax_element (tempos.begin(), tempos.end(),
                                                                 [] (const TempoChange& a, const TempoChange& b) { return a.bpm < b.bpm; });
-            return formatTempo (lowest->bpm).upToFirstOccurrenceOf (" ", false, false) + " to " + formatTempo (highest->bpm);
+            return units::tempo (words::inspector::range (formatTempoValue (lowest->bpm), formatTempoValue (highest->bpm)));
         }
 
         ProjectContext& context;
@@ -1488,8 +1515,8 @@ Inspector::Inspector (CommandBridge& bridge, ProjectContext& projectContext)
       context (projectContext)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Inspector");
-    view.setTitle ("Properties"); // what a screen reader says as the keys go to it, to scroll it
+    setTitle (words::inspector::titles::inspector);
+    view.setTitle (words::inspector::titles::properties); // what a screen reader says as the keys go to it, to scroll it
     view.setScrollBarsShown (true, false);
     view.setScrollBarThickness (6);
     addAndMakeVisible (view);

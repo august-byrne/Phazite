@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ComputerKeyboard.h"
+#include "text/Text.h"
 
 #include <algorithm>
 #include <string_view>
@@ -40,6 +41,21 @@ bool ComputerKeyboard::isLeft (char place) const
 juce::String ComputerKeyboard::describe (const char* places) const
 {
     return describePlaces (places, layout, [this] (char place) { return isLeft (place); });
+}
+
+juce::String ComputerKeyboard::describeAsList (const char* places) const
+{
+    return text::joinList (juce::StringArray::fromTokens (describe (places), " ", {}));
+}
+
+juce::String ComputerKeyboard::getOctaveKeysText() const
+{
+    return describeAsList ("zx");
+}
+
+juce::String ComputerKeyboard::getVelocityKeysText() const
+{
+    return describeAsList ("cv");
 }
 
 void ComputerKeyboard::setEnabled (bool shouldBeEnabled)

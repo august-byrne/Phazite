@@ -12,7 +12,7 @@ namespace phazite::ui
 // "F5"). "command" is Ctrl on Windows and Linux and Cmd on macOS. A keymap also says how the playlist's mouse works.
 struct Keymap
 {
-    static constexpr const char* defaultName = "Phazite";
+    static constexpr const char* defaultName = "Phazite"; // not user text: the built-in keymap's name, which finds it
 
     juce::String name, description;
     std::map<juce::String, juce::StringArray> keys;

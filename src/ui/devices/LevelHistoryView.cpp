@@ -3,11 +3,15 @@
 #include "DeviceTint.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <algorithm>
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     constexpr int numberedDips = 3;     // the deepest reductions shown with their decibels
@@ -43,11 +47,7 @@ LevelHistoryView::LevelHistoryView (const juce::String& title, float lowestLevel
                                               .reach = GraphTint::grabDistance * 0.5f,
                                               .cursor = juce::MouseCursor::UpDownResizeCursor,
                                               .tooltip = [this]
-                                              {
-                                                  return "Drag up or down to move the " + lineName.toLowerCase()
-                                                         + " (Shift in fine steps); double-click to put it back; right-click for "
-                                                           "its menu";
-                                              } } };
+                                              { return words::levelHistoryView::lineTooltip (lineName.toLowerCase()); } } };
     };
 
     // The line moved since (its value set by its knob, automated or modulated): its handle with it.
@@ -66,15 +66,11 @@ bool LevelHistoryView::isLineLit() const
 
 void LevelHistoryView::describe()
 {
-    const auto shown =
-        keyName.isNotEmpty() ? "how loud the sound came in (pale) and went out (over it, each duck a dip under what came in), and "
-                                   + keyName + ", what it listens to, as a line in its colour"
-        : gainRange > 0.0f
-            ? juce::String ("how loud the sound came in (pale) and went out, and how far it was turned up or down (a line above or "
-                            "below the middle)")
-            : juce::String ("how loud the sound came in (pale) and went out, and how far it was turned down (red, from the top)");
-    setDescription ("The last two bars: " + shown + ", with a faint line at each beat and a stronger one at each bar."
-                    + (line != nullptr ? " Drag the " + lineName.toLowerCase() + "'s line up or down to move it." : juce::String()));
+    namespace descriptions = words::levelHistoryView::descriptions;
+    const auto shown = keyName.isNotEmpty() ? juce::String (descriptions::ducking (keyName))
+                       : gainRange > 0.0f   ? juce::String (descriptions::turnedUpOrDown)
+                                            : juce::String (descriptions::turnedDown);
+    setDescription (line != nullptr ? juce::String (descriptions::withLine (shown, lineName.toLowerCase())) : shown);
 }
 
 void LevelHistoryView::push (double milliseconds, const SongTime& song, std::span<const Levels> levels)
@@ -430,9 +426,9 @@ void LevelHistoryView::paint (juce::Graphics& g)
         const auto lit = isLineLit();
         g.setColour (p.text.withAlpha (lit ? 1.0f : GraphTint::marker * 1.5f));
         g.drawLine (inner.getX(), y, inner.getRight(), y, lit ? 2.0f : 1.0f);
-        graph::paintReadout (g, p,
-                             juce::Rectangle<float> (inner.getX(), y - TextSize::small - 4.0f, inner.getWidth(), TextSize::small + 4.0f),
-                             lineName + " " + graph::formatDecibels (line->getValue()), juce::Justification::bottomRight);
+        graph::paintReadout (
+            g, p, juce::Rectangle<float> (inner.getX(), y - TextSize::small - 4.0f, inner.getWidth(), TextSize::small + 4.0f),
+            words::levelHistoryView::lineReading (lineName, graph::formatDecibels (line->getValue())), juce::Justification::bottomRight);
     }
 }
 

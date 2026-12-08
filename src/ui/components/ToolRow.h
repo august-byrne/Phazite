@@ -81,7 +81,7 @@ private:
     std::vector<Item> items;
     std::vector<bool> inRow; // each item's, as laid out last
     std::function<void (juce::PopupMenu&)> moreItems;
-    IconButton moreButton { "More", Icon::moreActions };
+    IconButton moreButton;
 
     bool isWanted (size_t index) const;
     void showMoreMenu();

@@ -3,8 +3,12 @@
 #include "model/mixer/MixerModel.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     constexpr float dotSize = 8.0f;
@@ -24,7 +28,8 @@ namespace
     // A track to listen to, with its colour; one that can't be picked, greyed, with why.
     juce::PopupMenu::Item makeTrackItem (const SidechainChoice& choice, bool ticked, std::function<void()> action)
     {
-        juce::PopupMenu::Item item (choice.whyNot.isEmpty() ? choice.name : choice.name + " (" + choice.whyNot + ")");
+        juce::PopupMenu::Item item (
+            choice.whyNot.isEmpty() ? choice.name : juce::String (words::sidechainMenus::trackUnavailable (choice.name, choice.whyNot)));
         item.setImage (makeDot (choice.colour));
         item.setEnabled (choice.whyNot.isEmpty());
         item.setTicked (ticked);
@@ -34,9 +39,19 @@ namespace
 
     juce::String describeNone (const juce::String& meaning)
     {
-        return meaning.isEmpty() ? juce::String ("None") : "None (" + meaning + ")";
+        return meaning.isEmpty() ? juce::String (words::sidechainMenus::none) : juce::String (words::sidechainMenus::noneMeaning (meaning));
     }
 } // namespace
+
+juce::String getOwnSoundMeaning()
+{
+    return words::sidechainMenus::ownSound;
+}
+
+juce::String getSidechainLabel()
+{
+    return words::sidechainMenus::sidechain;
+}
 
 juce::PopupMenu makeSidechainMenu (ProjectContext& context, DeviceID device, const std::function<void()>& changed,
                                    const juce::String& noneMeaning)
@@ -75,11 +90,11 @@ juce::PopupMenu makeDuckUnderMenu (ProjectContext& context, TrackID ducked)
 
 //==============================================================================
 SidechainButton::SidechainButton (ProjectContext& c, DeviceID id)
-    : juce::Button (sidechainLabel),
+    : juce::Button (getSidechainLabel()),
       context (c),
       device (id)
 {
-    setTitle (sidechainLabel);
+    setTitle (getSidechainLabel());
     refresh();
 }
 
@@ -93,17 +108,18 @@ void SidechainButton::show (const SidechainChoice& newSource)
     // nothing to choose until it has.
     const auto canChoose = hasSidechain (context, device);
     setEnabled (canChoose);
-    setButtonText (listens ? source.name : juce::String ("None"));
-    setDescription (listens ? "Listens to " + source.name : none);
-    setTooltip (! canChoose ? juce::String ("Not loaded yet: once it has loaded, choose a track here for it to listen to")
-                : listens   ? "Listens to " + source.name + " through its sidechain. Click to choose another track, or None"
-                            : none + ". Click to choose a track for it to listen to through its sidechain instead");
+    namespace said = words::sidechainMenus;
+    setButtonText (listens ? source.name : juce::String (said::none));
+    setDescription (listens ? juce::String (said::listensTo (source.name)) : none);
+    setTooltip (! canChoose ? juce::String (said::notLoaded)
+                : listens   ? juce::String (said::listensToTooltip (source.name))
+                            : juce::String (said::chooseTooltip (none)));
     repaint();
 }
 
 int getSidechainLabelWidth()
 {
-    return (int) std::ceil (juce::GlyphArrangement::getStringWidth (juce::FontOptions (TextSize::small), sidechainLabel)) + Space::xs;
+    return (int) std::ceil (juce::GlyphArrangement::getStringWidth (juce::FontOptions (TextSize::small), getSidechainLabel())) + Space::xs;
 }
 
 void SidechainButton::refresh()

@@ -212,7 +212,7 @@ public:
 
 private:
     DynamicsCurve& curve;
-    IconButton menuButton { "Curve menu", Icon::menu }, freezeButton { "Freeze", Icon::frozen }, snapButton { "Snap", Icon::magnet };
+    IconButton menuButton, freezeButton, snapButton;
     bool compact = false;
 
     void showMenu();

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ThemeFile.h"
 
+#include <PhaziteText/ui-theme.h>
+
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -10,6 +12,9 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::theme;
+namespace mistakes = words::themeFile::mistakes;
+
 namespace
 {
     const juce::StringArray groupNames { "palette", "family", "change" };
@@ -64,13 +69,13 @@ namespace
             }
 
             if (character == '\'')
-                return ThemeFileMistake { line, "it isn't JSON: a string is in double quotes (\"), not single ones." };
+                return ThemeFileMistake { line, mistakes::singleQuotes };
 
             if (character == '/')
-                return ThemeFileMistake { line, "it isn't JSON: JSON has no comments; say it in a $description." };
+                return ThemeFileMistake { line, mistakes::comment };
 
             if ((character == '}' || character == ']') && lastMark == ',')
-                return ThemeFileMistake { line, "it isn't JSON: no comma after the last member of an object or a list." };
+                return ThemeFileMistake { line, mistakes::trailingComma };
 
             if (character == '"')
                 inString = true;
@@ -120,13 +125,13 @@ namespace
         ThemeFileReading read()
         {
             if ((juce::int64) text.getNumBytesAsUTF8() > maxThemeFileBytes)
-                return failed (0, "it is longer than a theme's file is (1 MiB): is it the right file?");
+                return failed (0, mistakes::tooLong);
 
             juce::var file;
             const auto parsed = juce::JSON::parse (text, file);
 
             if (parsed.failed())
-                return failed (0, "it isn't JSON: " + parsed.getErrorMessage());
+                return failed (0, mistakes::notJson (parsed.getErrorMessage()));
 
             if (const auto notStrict = findWhatOnlyJuceReads (text))
                 return failed (notStrict->line, notStrict->message);
@@ -134,7 +139,7 @@ namespace
             const auto* top = file.getDynamicObject();
 
             if (top == nullptr)
-                return failed (0, "a token file is a JSON object of groups and tokens.");
+                return failed (0, mistakes::notAnObject);
 
             const auto fileType = top->getProperty ("$type").toString();
 
@@ -146,8 +151,7 @@ namespace
                     continue;
 
                 if (! groupNames.contains (name))
-                    return failed (findLine (name, {}),
-                                   name + ": a theme's file holds the groups palette, family and change, and nothing else.");
+                    return failed (findLine (name, {}), mistakes::otherGroup (name));
 
                 if (! readGroup (name, member.value, fileType))
                     return { std::nullopt, mistake };
@@ -156,13 +160,13 @@ namespace
             for (const auto& group : groupNames)
                 for (const auto& name : getNames (group))
                     if (tokens.find (group + "." + name) == tokens.end())
-                        return failed (findLine (group, {}), group + "." + name + ": it is missing: every theme has every colour.");
+                        return failed (findLine (group, {}), mistakes::missing (group + "." + name));
 
             ThemeColours colours;
 
             for (const auto& token : paletteTokens)
             {
-                const auto colour = resolve ("palette." + juce::String (token.name));
+                const auto colour = resolve ("palette." + juce::String (token.name)); // not user text: a token's path
 
                 if (! colour.has_value())
                     return { std::nullopt, mistake };
@@ -172,7 +176,7 @@ namespace
 
             for (const auto& token : familyTokens)
             {
-                const auto colour = resolve ("family." + juce::String (token.name));
+                const auto colour = resolve ("family." + juce::String (token.name)); // not user text: a token's path
 
                 if (! colour.has_value())
                     return { std::nullopt, mistake };
@@ -182,7 +186,7 @@ namespace
 
             for (const auto& token : changeTokens)
             {
-                const auto colour = resolve ("change." + juce::String (token.name));
+                const auto colour = resolve ("change." + juce::String (token.name)); // not user text: a token's path
 
                 if (! colour.has_value())
                     return { std::nullopt, mistake };
@@ -253,7 +257,7 @@ namespace
 
             if (object == nullptr)
             {
-                fail (findLine (group, {}), group + ": a group is an object of tokens.");
+                fail (findLine (group, {}), mistakes::groupNotAnObject (group));
                 return false;
             }
 
@@ -272,7 +276,7 @@ namespace
 
                 if (! names.contains (name))
                 {
-                    fail (line, path + ": Phazite has no such colour; its names are in the theme files it was built with.");
+                    fail (line, mistakes::noSuchColour (path));
                     return false;
                 }
 
@@ -280,7 +284,7 @@ namespace
 
                 if (token == nullptr || ! token->hasProperty ("$value"))
                 {
-                    fail (line, path + ": a token is an object with its $value: { \"$value\": ... }.");
+                    fail (line, mistakes::noValue (path));
                     return false;
                 }
 
@@ -288,8 +292,7 @@ namespace
                 {
                     if (! inner.name.toString().startsWith ("$"))
                     {
-                        fail (line, path + ": a token holds nothing but its own $ properties, and " + inner.name.toString()
-                                        + " is in it: put it beside the token, in its group.");
+                        fail (line, mistakes::notItsOwn (path, inner.name.toString()));
                         return false;
                     }
                 }
@@ -298,13 +301,13 @@ namespace
 
                 if (type.isEmpty())
                 {
-                    fail (line, path + ": it has no $type, and no group around it gives one.");
+                    fail (line, mistakes::noType (path));
                     return false;
                 }
 
                 if (type != "color")
                 {
-                    fail (line, path + ": its $type is " + type + ": a theme's tokens are colours (color).");
+                    fail (line, mistakes::notAColour (path, type));
                     return false;
                 }
 
@@ -332,7 +335,7 @@ namespace
 
                 if (! aliased.startsWith ("{") || ! aliased.endsWith ("}"))
                 {
-                    fail (token.line, current + ": a colour's $value is an object, or an alias of another colour: \"{palette.text}\".");
+                    fail (token.line, mistakes::valueOrAlias (current));
                     return std::nullopt;
                 }
 
@@ -341,13 +344,13 @@ namespace
 
                 if (tokens.find (target) == tokens.end())
                 {
-                    fail (token.line, current + ": its alias, " + aliased + ", names no colour in this file.");
+                    fail (token.line, mistakes::aliasNamesNothing (current, aliased));
                     return std::nullopt;
                 }
 
                 if (seen.count (target) > 0)
                 {
-                    fail (token.line, current + ": its alias, " + aliased + ", goes round to itself.");
+                    fail (token.line, mistakes::aliasGoesRound (current, aliased));
                     return std::nullopt;
                 }
 
@@ -358,9 +361,7 @@ namespace
         std::optional<juce::Colour> readColour (const juce::String& path, const Token& token)
         {
             const auto& value = token.value;
-            const auto shape =
-                path
-                + ": a colour's $value is an object: { \"colorSpace\": \"srgb\", \"components\": [r, g, b], \"alpha\": a, \"hex\": \"#rrggbb\" }.";
+            const juce::String shape (mistakes::colourValue (path));
 
             if (value.getDynamicObject() == nullptr)
             {
@@ -370,7 +371,7 @@ namespace
 
             if (value["colorSpace"].toString() != "srgb")
             {
-                fail (token.line, path + ": its colorSpace is srgb: Phazite draws in sRGB.");
+                fail (token.line, mistakes::notSrgb (path));
                 return std::nullopt;
             }
 
@@ -386,7 +387,7 @@ namespace
             {
                 if (! isFraction (component))
                 {
-                    fail (token.line, path + ": a colour's components are numbers from 0 to 1.");
+                    fail (token.line, mistakes::components (path));
                     return std::nullopt;
                 }
             }
@@ -397,7 +398,7 @@ namespace
             {
                 if (! isFraction (value["alpha"]))
                 {
-                    fail (token.line, path + ": a colour's alpha is a number from 0 (clear) to 1 (opaque).");
+                    fail (token.line, mistakes::alpha (path));
                     return std::nullopt;
                 }
 
@@ -414,8 +415,7 @@ namespace
 
                 if (hex != given)
                 {
-                    fail (token.line, path + ": its hex, " + hex + ", isn't the colour its components give, " + given
-                                          + ": change both, or leave hex out.");
+                    fail (token.line, mistakes::hexDiffers (path, hex, given));
                     return std::nullopt;
                 }
             }

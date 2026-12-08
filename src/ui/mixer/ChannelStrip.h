@@ -96,20 +96,20 @@ private:
     bool refreshDue = false, needDue = false; // the song changed: shown at the next tick (refresh(), refreshNeed())
     int refreshes = 0;
 
-    juce::Label nameLabel, inputLabel;    // the name, and what the channel is and what feeds it
-    juce::TextButton outputButton;        // where its sound goes: a menu of the master, the buses and the tracks
-    juce::TextButton busButton { "Bus" }; // a folder's: whether it mixes its tracks, or only scales them
-    StripHeading instrumentHeading { "Instrument" }, effectsHeading { "Effects" }, sendsHeading { "Sends" };
+    juce::Label nameLabel, inputLabel; // the name, and what the channel is and what feeds it
+    juce::TextButton outputButton;     // where its sound goes: a menu of the master, the buses and the tracks
+    juce::TextButton busButton;        // a folder's: whether it mixes its tracks, or only scales them
+    StripHeading instrumentHeading, effectsHeading, sendsHeading;
     DeviceSlots instrument, effects;
     strip::SendControls sendSlots { strip::SendControl::Style::slot }; // one for each return the channel can send to
-    juce::TextButton addSendButton { "+ Send" };
+    juce::TextButton addSendButton;
     juce::Component slotHolder; // the instrument, effects and sends, scrolling when they don't fit
     juce::Viewport slotView;
 
-    Fader volume { Fader::Direction::vertical, "Volume", decibelsToFaderPosition (0.0f) };
-    FaderScale volumeScale { volume };    // the decibels along the fader, left of it
-    LevelMeter meter { "Level", volume }; // right of the fader, on its scale
-    Knob pan { "Pan", 0.0 };
+    Fader volume;
+    FaderScale volumeScale { volume }; // the decibels along the fader, left of it
+    LevelMeter meter;                  // right of the fader, on its scale
+    Knob pan;
     TrackSwitch muteSolo; // mute (a click) and solo (a right-click)
     ArmButton arm;        // a track's that records audio
     strip::CpuBar cpuBar;

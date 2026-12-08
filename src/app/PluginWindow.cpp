@@ -934,7 +934,7 @@ struct PluginWindowHeader::Parts
 
     ProjectContext& context;
     juce::MenuBarComponent bar;
-    juce::Label keyLabel { {}, ui::sidechainLabel };
+    juce::Label keyLabel { {}, ui::getSidechainLabel() };
     std::unique_ptr<ui::SidechainButton> key; // a plug-in's with a sidechain
     int shownSongVersion = -1;
 };

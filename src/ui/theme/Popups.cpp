@@ -82,6 +82,7 @@ bool isTransparencyReducedBySystem()
 {
 #if JUCE_WINDOWS
     return juce::WindowsRegistry::getValue (
+               // not user text: a registry value's path
                "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\\EnableTransparency", "1")
                .getIntValue()
            == 0;

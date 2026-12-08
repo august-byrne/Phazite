@@ -42,9 +42,7 @@ public:
 private:
     ParameterHandle ceiling;
     LevelHistoryView history;
-    ValueMeter inputMeter { "Input", -48.0f, 0.0f, ValueMeter::Fill::fromBottom },
-        reductionMeter { "Gain Reduction", 0.0f, 24.0f, ValueMeter::Fill::fromTop },
-        outputMeter { "Output", -48.0f, 0.0f, ValueMeter::Fill::fromBottom };
+    ValueMeter inputMeter, reductionMeter, outputMeter;
     juce::OwnedArray<juce::Label> meterNames;
 };
 

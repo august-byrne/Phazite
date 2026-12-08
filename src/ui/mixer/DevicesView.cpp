@@ -22,6 +22,8 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-mixer.h>
+
 #include <functional>
 #include <limits>
 #include <utility>
@@ -29,6 +31,8 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::mixer;
+
 using namespace strip;
 
 //==============================================================================
@@ -90,7 +94,7 @@ namespace
     {
     public:
         PluginWindowButton (ProjectContext& c, DeviceID d)
-            : IconButton ("Open its window", Icon::detach),
+            : IconButton (words::devicesView::texts::openItsWindow, Icon::detach),
               DisplayTicker::Display (static_cast<juce::Component&> (*this), openingChecksPerSecond),
               context (c),
               id (d)
@@ -118,10 +122,9 @@ namespace
 
             const auto slow = opening && devices::Clock::getMilliseconds() - openingSince > slowOpeningMilliseconds;
             setToggleState (opening, juce::dontSendNotification);
-            setTooltip (! opening ? "Opens the plug-in's own window, with all its controls"
-                        : slow    ? "Still opening. Click to stop waiting."
-                                  : "Opening the plug-in's own window: it shows once the plug-in has loaded and made it. Click to "
-                                    "stop waiting.");
+            setTooltip (! opening ? words::devicesView::tooltips::opensThePlugIns
+                        : slow    ? words::devicesView::tooltips::stillOpeningClickTo
+                                  : words::devicesView::tooltips::openingThePlugIns);
         }
 
         double openingSince = 0.0; // as it began to open (devices::Clock::getMilliseconds()), or 0
@@ -150,7 +153,7 @@ namespace
                 key->show (device.sidechain);
                 addAndMakeVisible (*key);
 
-                keyLabel.setText (sidechainLabel, juce::dontSendNotification);
+                keyLabel.setText (getSidechainLabel(), juce::dontSendNotification);
                 keyLabel.setFont (juce::FontOptions (TextSize::small));
                 keyLabel.setInterceptsMouseClicks (false, false);
                 addAndMakeVisible (keyLabel);
@@ -281,18 +284,16 @@ namespace
             : context (c),
               id (info.id),
               knob (info.name, 0.0),
-              grip (info.id, info.name,
-                    "Drag onto a knob of this container's devices: the macro then turns it too. The knobs it can turn light up")
+              grip (info.id, info.name, words::devicesView::texts::dragOntoAKnob)
         {
             if (const auto parameters = getModulatorParameters (context, id); ! parameters.empty())
                 attachment.setParameter (getModulatorParameter (context, id, parameters.front().id));
 
-            knob.setTooltip ("Turns what it modulates in the container: drag its grip onto a knob of the container's devices, or "
-                             "right-click a knob > Modulate");
+            knob.setTooltip (words::devicesView::tooltips::turnsWhatItModulates);
             label.setJustificationType (juce::Justification::centred);
             label.setFont (juce::FontOptions (TextSize::small));
             label.setEditable (false, true, false);
-            label.setTooltip ("Double-click to rename it");
+            label.setTooltip (words::devicesView::tooltips::doubleClickToRename);
             label.onTextChange = [this] { renameMacro (context, id, label.getText()); };
             show (info.name);
 
@@ -463,7 +464,7 @@ struct DevicesView::DeviceList : public juce::Component,
     const TrackID track;
     DeviceItems<Slot> slots;
     bool refreshed = false; // once: then a device that appears is one just added, and shows
-    juce::TextButton addButton { "+ Effect" };
+    juce::TextButton addButton { words::devicesView::texts::effect };
     int dropIndex = -1;
 };
 
@@ -486,7 +487,7 @@ struct DevicesView::Slot : public juce::Component,
     {
         setTitle (device.name);
         setRepaintsOnMouseActivity (true);
-        power.setTooltip ("Turns the device on or off");
+        power.setTooltip (words::devicesView::tooltips::turnsTheDeviceOn);
         power.onClick = [this] { setDeviceOn (view.context, shown.id, power.getToggleState()); };
 
         nameButton.onClickedWith = [this] (const juce::ModifierKeys& mods)
@@ -516,10 +517,9 @@ struct DevicesView::Slot : public juce::Component,
         // Its presets, Phazite's and the user's, and Save Preset... (a container's load as new ones, from the browser).
         if (! device.isContainer)
         {
-            presetsButton = std::make_unique<juce::TextButton> ("Presets");
-            presetsButton->setTitle ("Presets");
-            presetsButton->setTooltip ("Phazite's presets for it, by kind of sound, and yours: the one you pick takes the place of its "
-                                       "settings. And Save Preset...");
+            presetsButton = std::make_unique<juce::TextButton> (words::devicesView::texts::presets);
+            presetsButton->setTitle (words::devicesView::titles::presets);
+            presetsButton->setTooltip (words::devicesView::tooltips::phazitesPresetsForIt);
             presetsButton->onClick = [this]
             {
                 if (view.onShowPresets != nullptr)
@@ -534,7 +534,7 @@ struct DevicesView::Slot : public juce::Component,
             windowButton = std::make_unique<PluginWindowButton> (view.context, device.id);
         else if (device.popsOut)
         {
-            windowButton = std::make_unique<IconButton> ("Open in a window", Icon::detach);
+            windowButton = std::make_unique<IconButton> (words::devicesView::texts::openInAWindow, Icon::detach);
             windowButton->setClickingTogglesState (false);
             windowButton->onClick = [this] { view.popOut (shown); };
         }
@@ -553,17 +553,18 @@ struct DevicesView::Slot : public juce::Component,
         setTitle (device.name);
         nameButton.setButtonText (device.name);
         nameButton.setTitle (device.name);
-        const auto moves = place == DevicePlace::instrument ? juce::String() : juce::String ("; drag it to move it");
-        nameButton.setTooltip (device.frozen        ? "Frozen with its track: unfreeze the track (its snowflake) to change it"
-                               : device.opensWindow ? "Click to show its key knobs and open its window; right-click for its menu" + moves
-                                                    : "Click to show it; right-click for its menu" + moves);
+        namespace tips = words::devicesView::nameTooltips;
+        const auto instrument = place == DevicePlace::instrument;
+        nameButton.setTooltip (device.frozen        ? tips::frozen
+                               : device.opensWindow ? (instrument ? tips::window : tips::windowMoves)
+                                                    : (instrument ? tips::plain : tips::plainMoves));
         power.setToggleState (device.isOn, juce::dontSendNotification);
 
         if (windowButton != nullptr && device.popsOut)
         {
             windowButton->setToggleState (device.windowOpen, juce::dontSendNotification);
-            windowButton->setTooltip (device.windowOpen ? "It is in its own window: click to bring the window to the front"
-                                                        : "Shows it in a window of its own, out of the dock");
+            windowButton->setTooltip (device.windowOpen ? words::devicesView::tooltips::itIsInIts
+                                                        : words::devicesView::tooltips::showsItInA);
         }
 
         // A frozen device's sound is in its track's file: its controls are off until the track is unfrozen.
@@ -732,10 +733,10 @@ DevicesView::DeviceList::DeviceList (DevicesView& v, TrackID channelTrack)
     : view (v),
       track (channelTrack)
 {
-    setTitle ("Effects");
+    setTitle (words::devicesView::titles::effects);
     addButton.onClick = [this] { showEffectMenu (view.context, track, addButton); };
-    addButton.setTitle ("Add effect");
-    addButton.setTooltip ("Adds an effect, which changes the sound, such as a reverb: built in or a plug-in");
+    addButton.setTitle (words::devicesView::titles::addEffect);
+    addButton.setTooltip (words::devicesView::tooltips::addsAnEffectWhich);
     addAndMakeVisible (addButton);
     refresh();
 }
@@ -856,7 +857,7 @@ struct DevicesView::Column : public juce::Component
         : view (v),
           modulators (v.context)
     {
-        setTitle ("Devices and modulators");
+        setTitle (words::devicesView::titles::devicesAndModulators);
 
         instrumentButton.onClick = [this]
         {
@@ -973,7 +974,7 @@ struct DevicesView::Column : public juce::Component
     std::unique_ptr<Slot> instrument;    // a track's
     std::unique_ptr<DeviceList> effects; // the channel's effects, under it
     juce::TextButton instrumentButton;   // in the instrument's place, on a track without one
-    StripHeading modulatorsHeading { "Modulators" };
+    StripHeading modulatorsHeading { words::devicesView::texts::modulators };
     ModulatorSlots modulators;
     int dividerY = 0; // where the line over the modulators is, as laid out last
 };
@@ -995,7 +996,7 @@ struct DevicesView::ContainerFrame : public juce::Component,
           device (std::move (shownDevice)),
           inner (std::move (shownInside))
     {
-        setTitle (device.has_value() ? "Device in a container" : "Container");
+        setTitle (device.has_value() ? words::devicesView::titles::deviceInAContainer : words::devicesView::titles::container);
         name.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
         name.setMinimumHorizontalScale (1.0f);
 
@@ -1004,7 +1005,7 @@ struct DevicesView::ContainerFrame : public juce::Component,
         else
         {
             name.setEditable (false, true, false);
-            name.setTooltip ("The container's name: double-click to rename it");
+            name.setTooltip (words::devicesView::tooltips::theContainersNameDouble);
             name.onTextChange = [this] { renameContainer (context, container, name.getText()); };
         }
 
@@ -1046,7 +1047,7 @@ struct DevicesView::ContainerFrame : public juce::Component,
 
         for (auto* separator : { &firstSeparator, &secondSeparator })
         {
-            separator->setText (juce::String::fromUTF8 ("\xe2\x80\xba"), juce::dontSendNotification); // ›
+            separator->setText (words::devicesView::crumbs::separator, juce::dontSendNotification); // ›
             separator->setJustificationType (juce::Justification::centred);
             separator->setInterceptsMouseClicks (false, false);
             separator->setAccessible (false);
@@ -1057,10 +1058,9 @@ struct DevicesView::ContainerFrame : public juce::Component,
         // Its presets and its window, at the path's end.
         if (! device->isContainer)
         {
-            presetsButton = std::make_unique<juce::TextButton> ("Presets");
-            presetsButton->setTitle ("Presets");
-            presetsButton->setTooltip ("Phazite's presets for it, by kind of sound, and yours: the one you pick takes the place of its "
-                                       "settings. And Save Preset...");
+            presetsButton = std::make_unique<juce::TextButton> (words::devicesView::texts::presets);
+            presetsButton->setTitle (words::devicesView::titles::presets);
+            presetsButton->setTooltip (words::devicesView::tooltips::phazitesPresetsForIt);
             presetsButton->onClick = [this]
             {
                 if (view.onShowPresets != nullptr)
@@ -1073,11 +1073,11 @@ struct DevicesView::ContainerFrame : public juce::Component,
             windowButton = std::make_unique<PluginWindowButton> (context, device->id);
         else if (device->popsOut)
         {
-            windowButton = std::make_unique<IconButton> ("Open in a window", Icon::detach);
+            windowButton = std::make_unique<IconButton> (words::devicesView::texts::openInAWindow, Icon::detach);
             windowButton->setClickingTogglesState (false);
             windowButton->setToggleState (device->windowOpen, juce::dontSendNotification);
-            windowButton->setTooltip (device->windowOpen ? "It is in its own window: click to bring the window to the front"
-                                                         : "Shows it in a window of its own, out of the dock");
+            windowButton->setTooltip (device->windowOpen ? words::devicesView::tooltips::itIsInIts
+                                                         : words::devicesView::tooltips::showsItInA);
             windowButton->onClick = [this]
             {
                 // In its window, its editor here gives way to a word, and this frame to another.
@@ -1100,13 +1100,13 @@ struct DevicesView::ContainerFrame : public juce::Component,
         {
             const auto chain = getChain (context, getChainOf (context, device->id));
             containerCrumb.setButtonText (containerName);
-            containerCrumb.setTitle ("Back to " + containerName);
-            containerCrumb.setTooltip ("The container it is in: click to show its chains");
+            containerCrumb.setTitle (words::devicesView::crumbs::backTo (containerName));
+            containerCrumb.setTooltip (words::devicesView::crumbs::containerTooltip);
             chainCrumb.setButtonText (chain.has_value() ? chain->name : juce::String());
-            chainCrumb.setTitle (chain.has_value() ? "Back to " + chain->name : juce::String());
-            chainCrumb.setTooltip ("The chain it is in"
-                                   + (chain.has_value() && chain->part.isNotEmpty() ? " (" + chain->part + ")" : juce::String())
-                                   + ": click to show the container's chains");
+            chainCrumb.setTitle (chain.has_value() ? juce::String (words::devicesView::crumbs::backTo (chain->name)) : juce::String());
+            chainCrumb.setTooltip (chain.has_value() && chain->part.isNotEmpty()
+                                       ? juce::String (words::devicesView::crumbs::chainOfPartTooltip (chain->part))
+                                       : juce::String (words::devicesView::crumbs::chainTooltip));
             name.setText (device->name, juce::dontSendNotification);
             name.setTitle (device->name);
         }
@@ -1320,14 +1320,15 @@ DevicesView::DevicesView (CommandBridge& bridge, ProjectContext& projectContext)
       context (projectContext)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
-    setTitle ("Devices");
+    setTitle (words::devicesView::titles::devices);
     setWantsKeyboardFocus (true); // F6 gives it the keys (and a screen reader its name), and Tab its controls
 
     column = std::make_unique<Column> (*this);
-    columnView.setTitle ("Devices and modulators in the column"); // what screen readers say as the keys go to them, to scroll them
+    columnView.setTitle (
+        words::devicesView::titles::devicesAndModulatorsInColumn); // what screen readers say as the keys go to them, to scroll them
     columnView.setViewedComponent (column.get(), false);
     columnView.setScrollBarsShown (true, false);
-    bodyView.setTitle ("Controls");
+    bodyView.setTitle (words::devicesView::titles::controls);
     bodyView.setScrollBarsShown (true, false);
 
     for (auto* c : std::initializer_list<juce::Component*> { &columnView, &bodyView })
@@ -1557,10 +1558,8 @@ void DevicesView::showInstrumentButton()
     const auto needs = trackChannel.has_value() && trackChannel->needsInstrument;
     const auto& p = getPalette (*this);
     button.setVisible (needsButton);
-    button.setButtonText (needs ? "Choose instrument" : "+ Instrument");
-    button.setTooltip (needs ? "This track has notes, but no instrument to play them, so they make no sound. Choose one: a synth or a "
-                               "sampler"
-                             : "Adds an instrument, which plays the track's notes: a synth or a sampler, built in or a plug-in");
+    button.setButtonText (needs ? words::devicesView::buttons::chooseInstrument : words::devicesView::buttons::instrument);
+    button.setTooltip (needs ? words::devicesView::tooltips::thisTrackHasNotes : words::devicesView::tooltips::addsAnInstrumentWhich);
     button.setColour (juce::TextButton::buttonColourId, needs ? p.surfaceRaised.interpolatedWith (p.warning, attentionTint)
                                                               : juce::Colours::transparentBlack); // clear, as other buttons
 }
@@ -1675,8 +1674,7 @@ void DevicesView::showBody()
         }
         else if (device->windowOpen)
         {
-            shown = std::make_unique<WordBody> ("It shows in a window of its own: its button brings the window to the front.",
-                                                getPalette (*this));
+            shown = std::make_unique<WordBody> (words::devicesView::texts::itShowsInA, getPalette (*this));
         }
         else if (! device->opensWindow)
         {
@@ -1716,12 +1714,8 @@ void DevicesView::showBody()
     const auto lacksInstrument =
         channel.has_value() && channel->isValid() && column->instrument == nullptr && canHoldInstrument (context, *channel);
     const auto why = body != nullptr || ! channel.has_value() ? juce::String()
-                     : lacksInstrument
-                         ? juce::String ("An instrument plays the track's notes: a synth or a sampler, built in or a plug-in. Choose one "
-                                         "at the left. Effects change its sound, as a reverb or a compressor does: add one with + "
-                                         "Effect. A click on a device's name shows it here.")
-                         : juce::String ("Effects change the sound, as a reverb or a compressor does: add one with + Effect, at the "
-                                         "left. A click on a device's name shows it here.");
+                     : lacksInstrument                        ? juce::String (words::devicesView::texts::anInstrumentPlaysThe)
+                                                              : juce::String (words::devicesView::texts::effectsChangeTheSound);
     hint.setText (why, juce::dontSendNotification);
     hint.setVisible (why.isNotEmpty());
     layOutBody();
@@ -1759,8 +1753,8 @@ void DevicesView::describeChannel()
     // The view shows no name of the channel (the tracks light it): a screen reader hears whose devices these are here.
     const auto shown = channel.has_value() && channel->isValid() ? phazite::getChannel (context, *channel) : std::nullopt;
     setDescription (! channel.has_value()  ? juce::String()
-                    : ! channel->isValid() ? juce::String ("The master's devices")
-                    : shown.has_value()    ? "The devices of " + shown->name
+                    : ! channel->isValid() ? juce::String (words::devicesView::mastersDevices)
+                    : shown.has_value()    ? juce::String (words::devicesView::devicesOf (shown->name))
                                            : juce::String());
 }
 

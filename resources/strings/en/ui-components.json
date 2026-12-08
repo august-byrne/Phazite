@@ -1,1 +1,103 @@
-{}
+{
+  "armButton": {
+    "arm": "Arm",
+    "tooltips_note": "The arm switch's tooltips. {{input}} is an audio input's name as the arm switch describes it (\"In 1\", \"In 1+2\").",
+    "tooltips": {
+      "midiArmed": "Arm: records what you play on a MIDI keyboard or the computer keyboard onto this track when Record is pressed. Click to play it without recording",
+      "midiNotArmed": "Arm: click to play what you play on a MIDI keyboard or the computer keyboard on this track, and record it when Record is pressed",
+      "chooseInput": "Arm: choose the input this track records from (a microphone, a guitar...); it records it when Record is pressed",
+      "recordsInput": "Arm: records {{input}} onto this track when Record is pressed. Right-click for the input, and when you hear it"
+    },
+    "menu": {
+      "input": "Input",
+      "noAudioInputs": "No audio inputs: choose an input device and its channels in the audio settings (the gear at the bottom left)",
+      "noInput": "No input",
+      "hearTheInput": "Hear the input",
+      "whileArmed": "While armed",
+      "always": "Always",
+      "never": "Never (the audio interface plays it to you)",
+      "armOnlyThisTrack": "Arm Only This Track"
+    },
+    "armedInput_note": "What an armed track records from, where the track shows it. {{source}} is an audio input's name or \"MIDI\".",
+    "armedInput": {
+      "midi": "MIDI",
+      "recording": "Recording {{source}}"
+    }
+  },
+  "controls": {
+    "faderScale_note": "The marks beside a fader, in decibels.",
+    "faderScale": {
+      "silence_note": "The mark at the bottom of the fader, where the sound is silent: minus infinity decibels.",
+      "silence": "-∞"
+    },
+    "menu_note": "A control's menu (right-click on a knob or a fader). {{controller}} is a MIDI controller as Phazite names it (\"CC 74, Channel 1\"), {{modulator}} a modulator's kind (\"LFO\").",
+    "menu": {
+      "typeAValue": "Type a Value...",
+      "automate": "Automate",
+      "deleteAutomation": "Delete Automation",
+      "cancelMidiLearn": "Cancel MIDI Learn",
+      "midiLearn": "MIDI Learn",
+      "removeMidiLink": "Remove MIDI Link ({{controller}})",
+      "newModulator": "New {{modulator}}",
+      "modulate": "Modulate"
+    },
+    "levelMeter": {
+      "description": "The peak level, from -60 to +6 dB. Red means above 0 dB, where the sound clips."
+    }
+  },
+  "modalCard": {
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"
+  },
+  "parameterText": {
+    "waitingForPlugin": "Waiting for the plug-in to read the value. Press Esc to stop waiting."
+  },
+  "peakBar": {
+    "title": "Output level",
+    "readout_note": "What screen readers read of the peak bar: the level now. {{level}} is a level in decibels as Phazite writes it (\"-6.0 dB\") or Silent.",
+    "readout": {
+      "noSoundOfItsOwn": "No sound of its own",
+      "silent": "Silent",
+      "clipped": "{{level}}, clipped"
+    }
+  },
+  "powerSwitch": {
+    "on_note": "A power switch's name where nothing more is said of what it switches.",
+    "on": "On"
+  },
+  "toolRow": {
+    "more": "More",
+    "moreTooltip": "More: what doesn't fit in this row"
+  },
+  "trackSwitch": {
+    "muteAndSolo": "Mute and solo",
+    "titled_note": "The switch's title as screen readers read it, with its state: {{state}} is one of the states below.",
+    "titled": "Mute and solo: {{state}}",
+    "states": {
+      "mutedAndSoloed": "Muted and soloed",
+      "muted": "Muted",
+      "soloed": "Soloed",
+      "silencedBySolo": "Silent while other tracks are soloed",
+      "playing": "Playing"
+    },
+    "tooltips": {
+      "mutedAndSoloed": "Muted and soloed: silent until it is unmuted. Click to unmute it, or right-click to unsolo it",
+      "muted": "Muted. Click to play it again, or right-click to solo it",
+      "soloed": "Soloed: only the soloed tracks play. Right-click to unsolo it; Ctrl+right-click another track to solo it too",
+      "silencedBySolo": "Silent while other tracks are soloed. Right-click to solo this track instead, Ctrl+right-click to solo it too, or click to mute it",
+      "playing": "Playing. Click to mute this track, or right-click to solo it, as in FL Studio (Ctrl+right-click solos it along with others)"
+    }
+  },
+  "typedField": {
+    "description": "Type a value and press Enter; Esc leaves it as it was"
+  },
+  "valueText": {
+    "showInFolder_note": "The command that shows a file in the system's file browser, named as each system names its own.",
+    "showInFolder": {
+      "finder": "Show in Finder",
+      "explorer": "Show in Explorer",
+      "fileManager": "Show in File Manager"
+    }
+  }
+}

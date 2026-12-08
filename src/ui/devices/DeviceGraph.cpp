@@ -7,12 +7,18 @@
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
 namespace phazite::ui::graph
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 float FrequencyAxis::xFor (double frequency) const
 {
     const auto proportion = std::log (std::max (frequency, 1.0) / low) / std::log (high / low);
@@ -144,15 +150,16 @@ void paintReadouts (juce::Graphics& g, const Palette& p, juce::Rectangle<float> 
 juce::String formatFrequency (double hertz)
 {
     if (hertz >= 1000.0)
-        return juce::String (hertz / 1000.0, hertz >= 10000.0 ? 1 : 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + " kHz";
+        return units::kilohertz (
+            juce::String (hertz / 1000.0, hertz >= 10000.0 ? 1 : 2).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."));
 
-    return juce::String (juce::roundToInt (hertz)) + " Hz";
+    return units::hertz (juce::roundToInt (hertz));
 }
 
 juce::String formatDecibels (float decibels)
 {
     const auto rounded = std::abs (decibels) < 10.0f ? juce::String (decibels, 1) : juce::String (juce::roundToInt (decibels));
-    return (decibels > 0.0f ? "+" : "") + rounded + " dB";
+    return units::decibels ((decibels > 0.0f ? "+" : "") + rounded);
 }
 
 //==============================================================================
@@ -572,7 +579,8 @@ juce::String describe (const std::vector<ParameterHandle*>& parameters)
         parts.add (common.trimEnd());
 
     for (const auto* parameter : shown)
-        parts.add (parameter->getName().substring (common.length()) + " " + describeValue (*parameter, parameter->getBaseValue()));
+        parts.add (words::deviceGraph::labelledValue (parameter->getName().substring (common.length()),
+                                                      describeValue (*parameter, parameter->getBaseValue())));
 
     return parts.joinIntoString ("  ");
 }
@@ -942,15 +950,17 @@ juce::String HandleDrag::getTooltip() const
     if (text.isNotEmpty())
         text << " ";
 
-    if (names.isEmpty())
-        return turns ? text + "Wheel: " + handle->wheel->getName() + " (Shift fine). Right-click: menu" : juce::String();
+    namespace keys = words::deviceGraph::handleKeys;
 
-    text << "Shift: fine. " << (handle->revertsOnDoubleClick ? "Double-click: default. " : "") << "Right-click: menu";
+    if (names.isEmpty())
+        return turns ? text + juce::String (keys::wheelAlone (handle->wheel->getName())) : juce::String();
 
     if (turns)
-        text << ". Wheel: " << handle->wheel->getName();
+        return text
+               + juce::String (handle->revertsOnDoubleClick ? keys::revertsWithWheel (handle->wheel->getName())
+                                                            : keys::withWheel (handle->wheel->getName()));
 
-    return text;
+    return text + juce::String (handle->revertsOnDoubleClick ? keys::reverts : keys::plain);
 }
 
 void HandleDrag::pointAt (std::optional<juce::Point<float>> position)

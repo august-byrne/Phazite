@@ -6,12 +6,17 @@
 #include "devices/core/Values.h"
 #include "devices/saturation/Saturator.h"
 #include "model/base/Utf8.h"
+#include "text/Text.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <PhaziteText/ui-devices.h>
 
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     using devices::Saturator;
@@ -55,9 +60,8 @@ public:
           lefts ((size_t) scopeLength),
           rights ((size_t) scopeLength)
     {
-        setTitle ("Saturation");
-        setDescription ("The curve the sound is driven into, lit as far as the sound reaches, and the wave coming in and going out. "
-                        "Drag up or down anywhere on them to turn the drive.");
+        setTitle (words::saturatorEditor::titles::saturation);
+        setDescription (words::saturatorEditor::descriptions::theCurveTheSound);
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
         drag.onCancelled = [this] { repaint(); };
 
@@ -210,7 +214,8 @@ private:
             g.restoreState();
         }
 
-        graph::paintReadout (g, p, area, "Drive " + graph::formatDecibels (drive.getValue()), juce::Justification::topLeft);
+        graph::paintReadout (g, p, area, words::saturatorEditor::readouts::drive (graph::formatDecibels (drive.getValue())),
+                             juce::Justification::topLeft);
     }
 
     void paintWave (juce::Graphics& g, const Palette& p, juce::Colour tint)
@@ -277,7 +282,7 @@ public:
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
           shape (getParameterOf (device, Saturator::shape))
     {
-        setTitle ("Shape");
+        setTitle (words::saturatorEditor::titles::shape);
         const auto& choices = getInfo (Saturator::shape).choices;
 
         for (size_t i = 0; i < choices.size(); ++i)
@@ -337,7 +342,7 @@ private:
               curve (s)
         {
             setTitle (name);
-            setTooltip (name + ": " + describe (s));
+            setTooltip (describe (s, name));
         }
 
         static constexpr float labelInset = 4.0f; // between its edges and its curve and name
@@ -349,25 +354,28 @@ private:
             return getLocalBounds().toFloat().reduced (labelInset).removeFromBottom (TextSize::small);
         }
 
-        static juce::String describe (Saturator::Shape s)
+        // The shape's name and how it sounds.
+        static juce::String describe (Saturator::Shape s, const juce::String& name)
         {
+            namespace shapes = words::saturatorEditor::shapes;
+
             switch (s)
             {
                 case Saturator::Shape::tape:
-                    return "rounds off early and gently, warm and wide";
+                    return shapes::tape (name);
                 case Saturator::Shape::tube:
-                    return "lopsided, adding even harmonics: rich";
+                    return shapes::tube (name);
                 case Saturator::Shape::hard:
-                    return "clips the tops off: gritty";
+                    return shapes::hard (name);
                 case Saturator::Shape::fold:
-                    return "folds the tops back: a synthetic edge";
+                    return shapes::fold (name);
                 case Saturator::Shape::crush:
-                    return "rounds the sound to steps, fewer bits the harder it is driven: lo-fi grit";
+                    return shapes::crush (name);
                 case Saturator::Shape::soft:
                     break;
             }
 
-            return "rounds the tops off smoothly";
+            return shapes::soft (name);
         }
 
         void paintButton (juce::Graphics& g, bool highlighted, bool down) override
@@ -424,7 +432,7 @@ public:
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
           device (d)
     {
-        setTitle ("Band");
+        setTitle (words::saturatorEditor::titles::band);
         setDescription (about);
 
         parameters = getAllParameters (device, Saturator::info);
@@ -501,7 +509,7 @@ public:
         }
 
         const auto band = Saturator::getBand (values);
-        graph::paintReadout (g, p, area, graph::formatFrequency (band.from) + " to " + graph::formatFrequency (band.to),
+        graph::paintReadout (g, p, area, words::deviceGraph::range (graph::formatFrequency (band.from), graph::formatFrequency (band.to)),
                              juce::Justification::centredTop);
     }
 
@@ -581,8 +589,7 @@ public:
 
 private:
     static constexpr float edgeWidth = 4.0f;
-    static constexpr const char* about = "The spectrum of what comes in, pale, and of what goes out, with the band lit between From "
-                                         "and To: only the band goes into the curve. Drag either edge sideways.";
+    static constexpr text::Text about = words::saturatorEditor::texts::theSpectrumOfWhat;
 
     DeviceHandle device;
     std::vector<ParameterHandle> parameters; // every parameter, in the saturator's order
@@ -654,8 +661,8 @@ public:
         : picture (view),
           controls (c)
     {
-        listen.setTitle ("Listen");
-        listen.setTooltip ("Plays the band alone, as it goes out, without the rest of the sound, to set it by ear");
+        listen.setTitle (words::saturatorEditor::titles::listen);
+        listen.setTooltip (words::saturatorEditor::tooltips::playsTheBandAlone);
         listen.setClickingTogglesState (true);
         addAndMakeVisible (picture);
         addAndMakeVisible (controls);
@@ -678,7 +685,7 @@ public:
 
     BandView& picture;
     ParameterControls& controls;
-    juce::TextButton listen { "Listen" };
+    juce::TextButton listen { words::saturatorEditor::texts::listen };
 
     static constexpr int pictureWidth = 260, listenWidth = 64;
 };
@@ -694,8 +701,10 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
     shapes = &buttons;
     addControl (Saturator::shape, buttons);
 
-    const auto driveControl = makeControlsPart ("Drive", { Saturator::drive }, 1, ParameterControls::Size::large);
-    const auto colour = makeControlsPart ("Colour", { Saturator::colour, Saturator::tone, Saturator::autoGain, Saturator::output }, 4);
+    const auto driveControl =
+        makeControlsPart (words::saturatorEditor::texts::drive, { Saturator::drive }, 1, ParameterControls::Size::large);
+    const auto colour = makeControlsPart (words::saturatorEditor::texts::colour,
+                                          { Saturator::colour, Saturator::tone, Saturator::autoGain, Saturator::output }, 4);
     constexpr int displayWidth = 300;
 
     // The Band, switched at its title's right end, faint while it is off.
@@ -706,7 +715,7 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
     auto& part = keep (std::make_unique<BandPart> (view, edges));
     bandPart = &part;
     constexpr int pictureHeight = 90, pictureLeast = 48;
-    DeviceLayout::Part band { .title = "Band",
+    DeviceLayout::Part band { .title = words::saturatorEditor::texts::band,
                               .content = &part,
                               .width = part.getPreferredWidth(),
                               .height = pictureHeight + Space::xs + part.getControlsHeight(),
@@ -714,9 +723,9 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
                               .grows = true };
     band.titleSwitch = &makePartSwitch (Saturator::band, part);
 
-    const auto quality = makeControlsPart ("Quality", { Saturator::quality }, 1);
+    const auto quality = makeControlsPart (words::saturatorEditor::texts::quality, { Saturator::quality }, 1);
 
-    const DeviceLayout::Part saturationPart { .title = "Saturation",
+    const DeviceLayout::Part saturationPart { .title = words::saturatorEditor::texts::saturation,
                                               .content = &shown,
                                               .width = displayWidth,
                                               .height = 140,
@@ -724,7 +733,7 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
                                               .grows = true,
                                               .minimumWidth = GraphTint::minimumWidth };
     // Its buttons share its width: it narrows with the curve, but never so far that a shape's name is cut off.
-    const DeviceLayout::Part shapePart { .title = "Shape",
+    const DeviceLayout::Part shapePart { .title = words::saturatorEditor::texts::shape,
                                          .content = &buttons,
                                          .width = displayWidth,
                                          .height = 48,

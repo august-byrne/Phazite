@@ -10,12 +10,16 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     using devices::Time;
@@ -26,9 +30,9 @@ namespace
     constexpr int curvePoints = 64;         // along a curve drawn
 
     const std::vector<juce::String> modeTips {
-        "Half Speed: the sound in loops of a note value, each played from its start at a fraction of its speed, lower as much",
-        "Stutter: the slice that came in as Engage went on, repeated, gated, climbing or falling in pitch",
-        "Tape Stop: the sound slowing to a stop as a tape does, and catching up again as Engage goes off",
+        words::timeEditor::texts::halfSpeedTheSound,
+        words::timeEditor::texts::stutterTheSliceThat,
+        words::timeEditor::texts::tapeStopTheSound,
     };
 
     juce::String getChoiceText (const ParameterHandle& handle)
@@ -98,7 +102,7 @@ public:
           start (getParameterOf (device, Time::start)),
           curve (getParameterOf (device, Time::curve))
     {
-        setTitle ("Time");
+        setTitle (words::timeEditor::titles::time);
         setOpaque (true);
         showMode (0);
     }
@@ -115,9 +119,7 @@ public:
         switch (mode)
         {
             case Time::Mode::halfSpeed:
-                setDescription ("A loop from its start to its end across, and up, how far into its sound it has read: the sound as "
-                                "it comes faint, and the loop read at its speed. Drag anywhere to move the dot: sideways for "
-                                "Smooth, up or down for the Speed.");
+                setDescription (words::timeEditor::descriptions::aLoopFromIts);
                 dot.setDrag ({ &smooth, [this] (float value) { return xForShare (value); }, [this] (float x) { return shareAt (x); } },
                              { &speed, [this] (float value) { return yForSpeed (getRatio (value)); },
                                [this] (float y) { return getNearestSpeedChoice (speedAt (y)); } },
@@ -125,8 +127,7 @@ public:
                 break;
 
             case Time::Mode::stutter:
-                setDescription ("One repeat across, the share of it the Gate sounds lit, and the repeats of a stretch as steps up or "
-                                "down to the Pitch. Drag anywhere to move the dot: sideways for the Gate, up or down for the Pitch.");
+                setDescription (words::timeEditor::descriptions::oneRepeatAcrossThe);
                 dot.setDrag (
                     { &gate, [this] (float value) { return xForShare (value); }, [this] (float x) { return shareAt (x); } },
                     { &pitch, [this] (float value) { return yForSemitones (value); }, [this] (float y) { return semitonesAt (y); } },
@@ -279,9 +280,7 @@ private:
     void setStopDrag()
     {
         synced = devices::isOn (stopSync.getValue());
-        setDescription ("The tape's speed, falling over the stop along its curve to nothing, and after it, as Engage goes off, rising "
-                        "past the sound's speed and back over the start. Drag anywhere to move the dot: sideways for the Stop, up or "
-                        "down for the Curve.");
+        setDescription (words::timeEditor::descriptions::theTapesSpeedFalling);
         dot.setDrag ({ synced ? &stopNote : &stop, [this] (float) { return getStopLeft() + 0.5f * (getStopEnd() - getStopLeft()); },
                        [this] (float x) { return stopValueAt (x); } },
                      { &curve, [this] (float value) { return yForSpeed (getHalfwaySpeed (value)); },
@@ -317,8 +316,8 @@ private:
         g.setColour (tint);
         g.drawLine (area.getX(), area.getBottom(), area.getRight(), yForSpeed (ratio), GraphTint::curveWidth);
 
-        graph::paintReadouts (g, p, area, "Loop " + getChoiceText (loop) + "  Speed " + getChoiceText (speed),
-                              "Smooth " + smooth.getText (smooth.getValue()));
+        graph::paintReadouts (g, p, area, words::timeEditor::readouts::loopAndSpeed (getChoiceText (loop), getChoiceText (speed)),
+                              words::timeEditor::readouts::smooth (smooth.getText (smooth.getValue())));
     }
 
     void paintStutter (juce::Graphics& g, const Palette& p, juce::Colour tint, juce::Rectangle<float> area) const
@@ -356,8 +355,8 @@ private:
                                                 std::max (1.0f, stepWidth * gate.getValue() - 2.0f), GraphTint::barThickness));
         }
 
-        graph::paintReadouts (g, p, area, "Slice " + getChoiceText (slice) + "  Every " + getChoiceText (every),
-                              "Gate " + gate.getText (gate.getValue()) + "  Pitch " + pitch.getText (pitch.getValue()));
+        graph::paintReadouts (g, p, area, words::timeEditor::readouts::sliceAndEvery (getChoiceText (slice), getChoiceText (every)),
+                              words::timeEditor::readouts::gateAndPitch (gate.getText (gate.getValue()), pitch.getText (pitch.getValue())));
     }
 
     void paintTapeStop (juce::Graphics& g, const Palette& p, juce::Colour tint, juce::Rectangle<float> area) const
@@ -397,8 +396,8 @@ private:
         g.strokePath (startCurve, juce::PathStrokeType (GraphTint::curveWidth));
 
         const auto stopText = devices::isOn (stopSync.getValue()) ? getChoiceText (stopNote) : stop.getText (stop.getValue());
-        graph::paintReadouts (g, p, area, "Stop " + stopText + "  Curve " + curve.getText (curve.getValue()),
-                              "Start " + start.getText (start.getValue()));
+        graph::paintReadouts (g, p, area, words::timeEditor::readouts::stopAndCurve (stopText, curve.getText (curve.getValue())),
+                              words::timeEditor::readouts::start (start.getText (start.getValue())));
     }
 
     // What it draws now, against what it drew: true where it moved.
@@ -436,28 +435,37 @@ TimeEditor::TimeEditor (const DeviceHandle& handle)
     picture = &keep (std::make_unique<Picture> (device));
 
     // Engage, large, in every mode.
-    auto& engageButton = keep (std::make_unique<juce::TextButton> ("Engage"));
+    auto& engageButton = keep (std::make_unique<juce::TextButton> (words::timeEditor::texts::engage));
     engageButton.setClickingTogglesState (true);
-    engageButton.setTitle ("Engage");
-    engageButton.setTooltip ("Engage: on, it plays its effect; off, the sound passes as it comes");
+    engageButton.setTitle (words::timeEditor::titles::engage);
+    engageButton.setTooltip (words::timeEditor::tooltips::engageOnItPlays);
     engageAttachment = std::make_unique<ToggleAttachment> (engageButton);
     engageAttachment->setParameter (getParameterOf (device, Time::engage));
     addControl (Time::engage, engageButton);
     engage = &engageButton;
 
-    const DeviceLayout::Part picturePart { .title = "Time",
+    const DeviceLayout::Part picturePart { .title = words::timeEditor::texts::time,
                                            .content = picture,
                                            .width = 300,
                                            .height = 200,
                                            .minimumHeight = 120,
                                            .grows = true,
                                            .minimumWidth = GraphTint::minimumWidth };
-    const DeviceLayout::Part engagePart { .title = "Engage", .content = &engageButton, .width = 156, .height = 2 * controlHeight };
+    const DeviceLayout::Part engagePart { .title = words::timeEditor::texts::engage,
+                                          .content = &engageButton,
+                                          .width = 156,
+                                          .height = 2 * controlHeight };
 
-    const auto halfSpeed = makeControlsPart ("Loop", { Time::loop, Time::speed, Time::smooth }, 3);
-    const auto stutter = makeControlsPart ("Slice", { Time::slice, Time::every, Time::gate, Time::pitch, Time::smooth }, 3);
-    const auto tapeStop =
-        makeControlsPart ("Tape", { { Time::stopSync, "Sync" }, { Time::stopNote, "Note" }, Time::stop, Time::start, Time::curve }, 3);
+    const auto halfSpeed = makeControlsPart (words::timeEditor::texts::loop, { Time::loop, Time::speed, Time::smooth }, 3);
+    const auto stutter =
+        makeControlsPart (words::timeEditor::texts::slice, { Time::slice, Time::every, Time::gate, Time::pitch, Time::smooth }, 3);
+    const auto tapeStop = makeControlsPart (words::timeEditor::texts::tape,
+                                            { { Time::stopSync, words::timeEditor::texts::sync },
+                                              { Time::stopNote, words::timeEditor::texts::note },
+                                              Time::stop,
+                                              Time::start,
+                                              Time::curve },
+                                            3);
 
     setModes (Time::mode,
               { { { picturePart }, { engagePart, halfSpeed } },

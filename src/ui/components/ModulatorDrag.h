@@ -13,7 +13,7 @@ namespace phazite::ui
 {
 inline juce::var makeModulatorDrag (ModulatorID modulator)
 {
-    return "phazite-modulator:" + juce::String ((juce::int64) modulator.getRaw());
+    return "phazite-modulator:" + juce::String ((juce::int64) modulator.getRaw()); // not user text: a drag's description
 }
 
 inline std::optional<ModulatorID> readModulatorDrag (const juce::var& description)

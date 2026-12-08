@@ -10,6 +10,8 @@
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -20,6 +22,8 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     using devices::Synth;
@@ -29,7 +33,7 @@ namespace
 
     juce::String getOscillatorName (int osc)
     {
-        return "Osc " + juce::String (osc + 1);
+        return words::synthEditor::oscillators::name (osc + 1);
     }
 
     // The filter's part: its response over its controls, two rows of four, the second with its slope and its Drive, then, in
@@ -92,8 +96,8 @@ public:
           osc (index),
           position (std::move (positionHandle))
     {
-        setTitle (getOscillatorName (osc) + " Wavetable");
-        setTooltip ("Drag right or up to move through the table, left or down to go back; drop a sound on it to make that the table");
+        setTitle (words::synthEditor::oscillators::wavetable (getOscillatorName (osc)));
+        setTooltip (words::synthEditor::tooltips::dragRightOrUp);
         setMouseCursor (juce::MouseCursor::DraggingHandCursor);
         drag.onCancelled = [this] { repaint(); };
 
@@ -369,9 +373,9 @@ public:
     Oscillator (SynthEditor& editor, int osc)
         : view (editor, osc, getParameterOf (editor.getDevice(), Synth::getParameter (osc, Synth::oscPosition)))
     {
-        setTitle (getOscillatorName (osc) + " table");
-        button.setTitle (getOscillatorName (osc) + " Wavetable Choice");
-        button.setTooltip ("Chooses the table this oscillator plays: one that comes with Phazite, or a sound file of yours");
+        setTitle (words::synthEditor::oscillators::table (getOscillatorName (osc)));
+        button.setTitle (words::synthEditor::oscillators::wavetableChoice (getOscillatorName (osc)));
+        button.setTooltip (words::synthEditor::tooltips::choosesTheTableThis);
         button.onClick = [&editor, osc, this]
         { editor.getTableMenu (osc).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&button)); };
         addAndMakeVisible (button);
@@ -399,15 +403,15 @@ public:
     explicit Matrix (const DeviceHandle& device)
         : DisplayTicker::Display (static_cast<juce::Component&> (*this))
     {
-        setTitle ("Modulation matrix");
+        setTitle (words::synthEditor::titles::modulationMatrix);
 
         for (int slot = 0; slot < Synth::numModSlots; ++slot)
         {
             auto& row = rows.emplace_back (std::make_unique<Row>());
             const auto& amount = Synth::info.parameters[(size_t) Synth::getModParameter (slot, Synth::modAmount)];
 
-            row->source.setTitle ("Mod " + juce::String (slot + 1) + " Source");
-            row->target.setTitle ("Mod " + juce::String (slot + 1) + " Target");
+            row->source.setTitle (words::synthEditor::modSlots::source (slot + 1));
+            row->target.setTitle (words::synthEditor::modSlots::target (slot + 1));
             row->sourceAttachment.setParameter (getParameterOf (device, Synth::getModParameter (slot, Synth::modSource)));
             row->targetAttachment.setParameter (getParameterOf (device, Synth::getModParameter (slot, Synth::modTarget)));
 
@@ -515,30 +519,33 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
 
         // Its switch at its title's right end, as every part that switches on and off has.
         auto part = makePicturePart (getOscillatorName (osc), picture, WavetableTint::height, WavetableTint::minimumHeight,
-                                     { { field (Synth::oscPosition), "Position" },
-                                       { field (Synth::oscPitch), "Pitch" },
-                                       { field (Synth::oscFine), "Fine" },
-                                       { field (Synth::oscLevel), "Level" },
-                                       { field (Synth::oscWarp), "Warp" },
-                                       { field (Synth::oscWarpAmount), "Amount" } },
+                                     { { field (Synth::oscPosition), words::synthEditor::texts::position },
+                                       { field (Synth::oscPitch), words::synthEditor::texts::pitch },
+                                       { field (Synth::oscFine), words::synthEditor::texts::fine },
+                                       { field (Synth::oscLevel), words::synthEditor::texts::level },
+                                       { field (Synth::oscWarp), words::synthEditor::texts::warp },
+                                       { field (Synth::oscWarpAmount), words::synthEditor::texts::amount } },
                                      3);
         part.titleSwitch = &makePartSwitch (field (Synth::oscOn), *part.content);
         oscillatorParts.push_back (part);
     }
 
-    const auto subAndNoise = makeControlsPart (
-        "Sub and Noise",
-        { { Synth::subLevel, "Sub" }, { Synth::subOctave, "Octave" }, { Synth::subShape, "Shape" }, { Synth::noiseLevel, "Noise" } }, 4);
+    const auto subAndNoise = makeControlsPart (words::synthEditor::texts::subAndNoise,
+                                               { { Synth::subLevel, words::synthEditor::texts::sub },
+                                                 { Synth::subOctave, words::synthEditor::texts::octave },
+                                                 { Synth::subShape, words::synthEditor::texts::shape },
+                                                 { Synth::noiseLevel, words::synthEditor::texts::noise } },
+                                               4);
 
     // The unison: how many copies, how far apart in pitch and across the stereo field; then where they stack, how far each
     // wanders, and how far apart in the table: the two lists one under the other.
-    const auto unison = makeControlsPart ("Unison",
-                                          { { Synth::unisonVoices, "Voices" },
-                                            { Synth::unisonDetune, "Detune" },
-                                            { Synth::unisonSpread, "Spread" },
-                                            { Synth::unisonStack, "Stack" },
-                                            { Synth::unisonDrift, "Drift" },
-                                            { Synth::unisonPosition, "Position" } },
+    const auto unison = makeControlsPart (words::synthEditor::texts::unison,
+                                          { { Synth::unisonVoices, words::synthEditor::texts::voices },
+                                            { Synth::unisonDetune, words::synthEditor::texts::detune },
+                                            { Synth::unisonSpread, words::synthEditor::texts::spread },
+                                            { Synth::unisonStack, words::synthEditor::texts::stack },
+                                            { Synth::unisonDrift, words::synthEditor::texts::drift },
+                                            { Synth::unisonPosition, words::synthEditor::texts::position } },
                                           3);
 
     // The filter: its response, then its controls.
@@ -548,26 +555,27 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
                                               .resonance = Synth::resonance,
                                               .keyTracking = Synth::keyTracking,
                                               .slope = Synth::filterSlope,
-                                              .more = { { Synth::drive, "Drive" } } };
+                                              .more = { { Synth::drive, words::synthEditor::texts::drive } } };
     auto& filterView = makeFilterView (filterParameters, Synth::info, Synth::getFilterMagnitude,
                                        [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; });
     filter = &filterView;
     filterView.setReadoutWord (
         [] (const std::vector<float>& values)
-        { return values.size() > (size_t) Synth::quality && Synth::isDriven (values) ? juce::String ("Driven") : juce::String(); });
+        {
+            return values.size() > (size_t) Synth::quality && Synth::isDriven (values) ? juce::String (words::synthEditor::texts::driven)
+                                                                                       : juce::String();
+        });
 
     // Its controls, the key's tracking with the cutoff and resonance it moves, then the slope and the drive, and after the
     // drive its Character.
-    auto& filterControls = makeControls (getFilterControls (filterParameters), 4, ParameterControls::Size::compact, "Filter");
+    auto& filterControls =
+        makeControls (getFilterControls (filterParameters), 4, ParameterControls::Size::compact, words::synthEditor::texts::filter);
     auto& characters = keep (std::make_unique<ChoiceButtons> (
         device, Synth::filterCharacter, ChoiceButtons::Direction::across,
-        std::vector<juce::String> {
-            "Clean: the filter is linear, and the drive saturates what goes into it, giving back the gain it adds",
-            "Driven: the drive pushes the sound into the filter's loop, where its resonance saturates: louder and thicker as it is "
-            "driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)" }));
+        std::vector<juce::String> { words::synthEditor::texts::cleanTheFilterIs, words::synthEditor::texts::drivenTheDrivePushes }));
     addControl (Synth::filterCharacter, characters);
     auto& shownFilter = keep (std::make_unique<FilterPart> (filterView, filterControls, characters));
-    DeviceLayout::Part filterPart { .title = "Filter",
+    DeviceLayout::Part filterPart { .title = words::synthEditor::texts::filter,
                                     .content = &shownFilter,
                                     .width = shownFilter.getPreferredWidth(),
                                     .height = 80 + shownFilter.getBelowPicture(),
@@ -582,8 +590,9 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
     {
         const auto field = [envelope] (Synth::EnvelopeField f) { return Synth::getEnvelopeParameter (envelope, f); };
         const auto made = makeEnvelopePart (
-            { .title = envelope == 0 ? juce::String ("Amp") : "Envelope " + juce::String (envelope + 1),
-              .pictureTitle = "Envelope " + juce::String (envelope + 1),
+            { .title = envelope == 0 ? juce::String (words::synthEditor::envelopes::amp)
+                                     : juce::String (words::synthEditor::envelopes::name (envelope + 1)),
+              .pictureTitle = words::synthEditor::envelopes::name (envelope + 1),
               .attack = field (Synth::envAttack),
               .decay = field (Synth::envDecay),
               .sustain = field (Synth::envSustain),
@@ -603,16 +612,16 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
         // The wheel for its rate, or its note value while synced; it has no depth of its own (the matrix's slots have).
         const auto field = [lfo] (Synth::LfoField f) { return Synth::getLfoParameter (lfo, f); };
         modulation.push_back (
-            makeLfoPart ({ .title = "LFO " + juce::String (lfo + 1),
-                           .pictureTitle = "LFO " + juce::String (lfo + 1),
+            makeLfoPart ({ .title = words::synthEditor::lfos::name (lfo + 1),
+                           .pictureTitle = words::synthEditor::lfos::name (lfo + 1),
                            .shape = field (Synth::lfoShape),
                            .rate = field (Synth::lfoRate),
-                           .controls = { { field (Synth::lfoShape), "Shape" },
-                                         { field (Synth::lfoRate), "Rate" },
-                                         { field (Synth::lfoSync), "Sync" },
-                                         { field (Synth::lfoDivision), "Division" },
-                                         { field (Synth::lfoRetrigger), "Retrigger" },
-                                         { field (Synth::lfoFadeIn), "Fade In" } },
+                           .controls = { { field (Synth::lfoShape), words::synthEditor::texts::shape },
+                                         { field (Synth::lfoRate), words::synthEditor::texts::rate },
+                                         { field (Synth::lfoSync), words::synthEditor::texts::sync },
+                                         { field (Synth::lfoDivision), words::synthEditor::texts::division },
+                                         { field (Synth::lfoRetrigger), words::synthEditor::texts::retrigger },
+                                         { field (Synth::lfoFadeIn), words::synthEditor::texts::fadeIn } },
                            .columns = 3,
                            .phase = [shown, lfo] { return shown() != nullptr ? shown()->lfoPhases[(size_t) lfo].get() : -1.0f; },
                            .sync = field (Synth::lfoSync),
@@ -628,20 +637,20 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
             if (auto* control = matrix.findControl (Synth::getModParameter (slot, field)))
                 addControl (Synth::getModParameter (slot, field), *control);
 
-    modulation.push_back ({ .title = "Matrix",
+    modulation.push_back ({ .title = words::synthEditor::texts::matrix,
                             .content = &matrix,
                             .width = Matrix::getPreferredWidth(),
                             .height = Matrix::getPreferredHeight(),
                             .minimumHeight = Matrix::getPreferredHeight() });
-    modulation.push_back (makeControlsPart ("Voice",
-                                            { { Synth::voiceMode, "Mode" },
-                                              { Synth::glide, "Glide" },
-                                              { Synth::glideMode, "Glide Mode" },
-                                              { Synth::phase, "Phase" },
-                                              { Synth::bendRange, "Bend" },
-                                              { Synth::velocity, "Velocity" },
-                                              { Synth::quality, "Quality" },
-                                              { Synth::level, "Level" } },
+    modulation.push_back (makeControlsPart (words::synthEditor::texts::voice,
+                                            { { Synth::voiceMode, words::synthEditor::texts::mode },
+                                              { Synth::glide, words::synthEditor::texts::glide },
+                                              { Synth::glideMode, words::synthEditor::texts::glideMode },
+                                              { Synth::phase, words::synthEditor::texts::phase },
+                                              { Synth::bendRange, words::synthEditor::texts::bend },
+                                              { Synth::velocity, words::synthEditor::texts::velocity },
+                                              { Synth::quality, words::synthEditor::texts::quality },
+                                              { Synth::level, words::synthEditor::texts::level } },
                                             8));
 
     // A part to a column, as tall as the dock is short, so that only the list has tabs: in the dock, side by side on each
@@ -650,7 +659,7 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
     const auto amp = modulation.front(), voice = modulation.back();
     const std::vector<DeviceLayout::Part> rest (modulation.begin() + 1, modulation.end() - 1);
     setParts ({ { oscillatorParts[0] }, { oscillatorParts[1] }, { filterPart }, { amp }, { subAndNoise, voice }, { unison }, rest }, { 6 });
-    getLayout().setColumnName (6, "Modulation");
+    getLayout().setColumnName (6, words::synthEditor::texts::modulation);
     refresh();
 }
 
@@ -697,7 +706,7 @@ juce::PopupMenu SynthEditor::getTableMenu (int osc)
     }
 
     menu.addSeparator();
-    menu.addItem ("Load Wavetable File...",
+    menu.addItem (words::synthEditor::menu::loadWavetableFile,
                   [safe, osc]
                   {
                       if (safe != nullptr)
@@ -715,8 +724,10 @@ bool SynthEditor::dropFile (int osc, const juce::File& file)
 
 void SynthEditor::chooseFile (int osc)
 {
-    chooser = std::make_unique<juce::FileChooser> ("Choose a wavetable for " + getOscillatorName (osc), juce::File(),
-                                                   "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    // not user text: the chooser's pattern of file names, which no one reads as words
+    const juce::String pattern ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    chooser = std::make_unique<juce::FileChooser> (juce::String (words::synthEditor::oscillators::chooseFile (getOscillatorName (osc))),
+                                                   juce::File(), pattern);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [safe = juce::Component::SafePointer<SynthEditor> (this), osc] (const juce::FileChooser& chosen)
                           {

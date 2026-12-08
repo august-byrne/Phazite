@@ -101,7 +101,7 @@ private:
     std::unique_ptr<juce::Component> content;
     std::unique_ptr<Backdrop> backdrop;
     TintedIcon titleIcon;
-    IconButton maximizeButton { "Maximize", Icon::maximizePanel }, closeButton { "Close", Icon::close };
+    IconButton maximizeButton, closeButton;
     juce::Component::SafePointer<juce::Component> focusBefore;
     juce::Image shadow; // the shadow of a card just big enough for its corners and a pixel between them, drawn once
     bool maximized = false;

@@ -107,10 +107,9 @@ private:
 
     std::unique_ptr<Graph> graph;
     juce::OwnedArray<juce::TextButton> bandButtons;
-    PowerSwitch onButton { "Band On" }; // the selected band's
+    PowerSwitch onButton; // the selected band's
     juce::ComboBox typeBox, slopeBox, placementBox;
-    Knob frequencyKnob { "Frequency", 1000.0 }, gainKnob { "Gain", 0.0 }, qKnob { "Q", 1.0 }, dynamicKnob { "Dynamic", 0.0 },
-        thresholdKnob { "Threshold", -24.0 }, outputKnob { "Output", 0.0 };
+    Knob frequencyKnob, gainKnob, qKnob, dynamicKnob, thresholdKnob, outputKnob;
     juce::OwnedArray<juce::Label> labels;
     std::unique_ptr<ChoiceButtons> phaseButtons;
     juce::Label latencyLabel;

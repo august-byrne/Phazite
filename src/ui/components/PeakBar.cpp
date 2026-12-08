@@ -3,8 +3,12 @@
 #include "ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
+
 namespace
 {
     constexpr float fallDbPerTick = 20.0f / (0.5f * (float) DisplayTicker::ticksPerSecond); // 20 dB in half a second
@@ -15,7 +19,7 @@ namespace
 PeakBar::PeakBar()
     : DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
-    setTitle ("Output level");
+    setTitle (words::peakBar::title);
     setInterceptsMouseClicks (false, false);
 }
 
@@ -94,10 +98,10 @@ void PeakBar::paint (juce::Graphics& g)
 juce::String PeakBar::getLevelText() const
 {
     if (! measuring)
-        return "No sound of its own";
+        return words::peakBar::readout::noSoundOfItsOwn;
 
-    const auto text = shown > minDb ? formatDecibels (shown) : juce::String ("Silent");
-    return clipTicks > 0 ? text + ", clipped" : text;
+    const auto text = shown > minDb ? formatDecibels (shown) : juce::String (words::peakBar::readout::silent);
+    return clipTicks > 0 ? juce::String (words::peakBar::readout::clipped (text)) : text;
 }
 
 std::unique_ptr<juce::AccessibilityHandler> PeakBar::createAccessibilityHandler()

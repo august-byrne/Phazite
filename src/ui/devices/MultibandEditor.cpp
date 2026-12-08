@@ -5,7 +5,10 @@
 #include "SidechainMenus.h"
 #include "devices/core/Values.h"
 #include "devices/dynamics/Multiband.h"
+#include "text/Text.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <PhaziteText/ui-devices.h>
 
 #include <array>
 #include <cmath>
@@ -13,11 +16,16 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     using devices::Multiband;
 
-    constexpr const char* bandNames[] = { "Low", "Mid", "High", "Master" };
+    namespace bandWords = words::multibandEditor::bands;
+    constexpr text::Text bandNames[] = { bandWords::low, bandWords::mid, bandWords::high, bandWords::master };
+    constexpr text::Text bandNamesInSentence[] = { bandWords::lowInSentence, bandWords::midInSentence, bandWords::highInSentence,
+                                                   bandWords::masterInSentence };
     constexpr int historySize = 1024; // the monitor's columns, at most
 
     // Its layout puts all of it on one page in the default dock's 552 by 268 pixels (the owner, 2026-11-10): the bands' part
@@ -90,10 +98,8 @@ public:
     explicit Analysis (MultibandEditor& e)
         : editor (e)
     {
-        setTitle ("Monitor");
-        setDescription ("The last seconds of the selected band: what comes in, what goes out, what its compressor hears (the "
-                        "sidechain, in its track's colour and named, while the band's Sidechain is on) and its gain, scrolling; a "
-                        "click pauses it.");
+        setTitle (words::multibandEditor::titles::monitor);
+        setDescription (words::multibandEditor::descriptions::theLastSecondsOf);
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
 
         // Silence at first, so that a history that stays silent is the same all along and needn't repaint.
@@ -381,7 +387,7 @@ private:
         {
             g.setColour (p.textMuted);
             g.setFont (juce::FontOptions (TextSize::small));
-            g.drawText ("Paused", area.reduced (Space::s).toNearestInt(), juce::Justification::topLeft);
+            g.drawText (words::multibandEditor::texts::paused, area.reduced (Space::s).toNearestInt(), juce::Justification::topLeft);
         }
     }
 };
@@ -390,7 +396,9 @@ private:
 namespace
 {
     // The traces Monitor shows, each switched in its menu, in Analysis::Trace's order.
-    constexpr const char* traceNames[] = { "In", "Band In", "Out", "Heard", "Gain", "All Gains", "Pre/Post" };
+    namespace traceWords = words::multibandEditor::traces;
+    constexpr text::Text traceNames[] = { traceWords::in,   traceWords::bandIn,   traceWords::out,    traceWords::heard,
+                                          traceWords::gain, traceWords::allGains, traceWords::prePost };
 } // namespace
 
 // Monitor, over its tools: the menu of its traces, and its speed.
@@ -400,12 +408,10 @@ public:
     explicit MonitorPart (MultibandEditor& e)
         : editor (e)
     {
-        setTitle ("Monitor");
+        setTitle (words::multibandEditor::titles::monitor);
         addAndMakeVisible (*editor.analysis);
 
-        tracesButton.setTooltip ("Which traces Monitor shows: what comes into the multiband (In), what comes into the selected "
-                                 "band after its pre gain (Band In), what it puts out (Out), what its compressor hears (Heard), "
-                                 "its gain, every band's gain, and its pre (purple) and post (blue) gains");
+        tracesButton.setTooltip (words::multibandEditor::tooltips::whichTracesMonitorShows);
         tracesButton.onClick = [this]
         { editor.getTracesMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&tracesButton)); };
         addAndMakeVisible (tracesButton);
@@ -414,8 +420,8 @@ public:
         speed.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         speed.setRange (0.0, 1.0);
         speed.setValue (editor.analysis->speed, juce::dontSendNotification);
-        speed.setTitle ("Speed");
-        speed.setTooltip ("How fast Monitor scrolls: slower to the left, faster to the right");
+        speed.setTitle (words::multibandEditor::titles::speed);
+        speed.setTooltip (words::multibandEditor::tooltips::howFastMonitorScrolls);
         speed.onValueChange = [this] { editor.analysis->speed = (float) speed.getValue(); };
         addAndMakeVisible (speed);
         speedName.setFont (juce::FontOptions (TextSize::small));
@@ -448,9 +454,9 @@ private:
     static constexpr int tracesWidth = 72, minimumSpeedWidth = 48;
 
     MultibandEditor& editor;
-    juce::TextButton tracesButton { "Traces" };
+    juce::TextButton tracesButton { words::multibandEditor::texts::traces };
     juce::Slider speed;
-    juce::Label speedName { {}, "Speed" };
+    juce::Label speedName { {}, words::multibandEditor::texts::speed };
 };
 
 //==============================================================================
@@ -469,11 +475,8 @@ public:
           lowSlope (low),
           highSlope (high)
     {
-        setTitle ("Bands");
-        setDescription ("The low, mid and high bands across the spectrum, each as high as its level, with the spectrum of what the "
-                        "multiband plays over them: drag a crossover, or the low cut's edge at the left, left or right; drag a band up "
-                        "or down for its level (Shift in fine steps); click a band to show its curve and controls; double-click to put "
-                        "one back where it started; right-click one for its menu. The crossovers' slopes are in its top corners.");
+        setTitle (words::multibandEditor::titles::bands);
+        setDescription (words::multibandEditor::descriptions::theLowMidAnd);
         addAndMakeVisible (lowSlope);
         addAndMakeVisible (highSlope);
 
@@ -820,22 +823,17 @@ private:
         switch (target.kind)
         {
             case Target::Kind::lowCut:
-                return "The low cut, " + graph::formatFrequency (value)
-                       + ", under which the multiband takes the sound away: drag its edge left or right; double-click it to put it back; right-click it for its menu";
+                return words::multibandEditor::gestures::lowCut (graph::formatFrequency (value));
 
             case Target::Kind::crossover:
-                return juce::String ("The crossover between the ") + (target.index == 0 ? "low and mid" : "mid and high") + " bands, "
-                       + graph::formatFrequency (value) + ": drag it left or right; its slope is in the "
-                       + (target.index == 0 ? "left" : "right")
-                       + " corner above; double-click it to put it back; right-click it for its menu";
+                return target.index == 0 ? words::multibandEditor::gestures::lowCrossover (graph::formatFrequency (value))
+                                         : words::multibandEditor::gestures::highCrossover (graph::formatFrequency (value));
 
             case Target::Kind::level:
                 break;
         }
 
-        return "The " + juce::String (bandNames[target.index]).toLowerCase() + " band's level, " + graph::formatDecibels (value)
-               + " (its Post, after its compressor): drag it up or down; click it to show its curve and controls; double-click it for "
-                 "0 dB; right-click it for its menu";
+        return words::multibandEditor::gestures::level (bandNamesInSentence[target.index], graph::formatDecibels (value));
     }
 
     // What the pointer is over, with its value: "Low/Mid 120 Hz", "Mid +2.0 dB".
@@ -846,16 +844,17 @@ private:
         switch (target.kind)
         {
             case Target::Kind::lowCut:
-                return "Low Cut " + graph::formatFrequency (value);
+                return words::multibandEditor::readouts::lowCut (graph::formatFrequency (value));
 
             case Target::Kind::crossover:
-                return juce::String (target.index == 0 ? "Low/Mid " : "Mid/High ") + graph::formatFrequency (value);
+                return target.index == 0 ? words::multibandEditor::readouts::lowCrossover (graph::formatFrequency (value))
+                                         : words::multibandEditor::readouts::highCrossover (graph::formatFrequency (value));
 
             case Target::Kind::level:
                 break;
         }
 
-        return juce::String (bandNames[target.index]) + " " + graph::formatDecibels (value);
+        return words::multibandEditor::readouts::level (bandNames[target.index], graph::formatDecibels (value));
     }
 };
 
@@ -895,7 +894,7 @@ public:
     SidechainPart (MultibandEditor& editor, ParameterControls& c, ProjectContext* context, DeviceID id)
         : cuts (c)
     {
-        setTitle ("Sidechain");
+        setTitle (words::multibandEditor::titles::sidechain);
 
         if (context != nullptr && id.isValid())
         {
@@ -904,9 +903,8 @@ public:
             addAndMakeVisible (*picker);
         }
 
-        listen.setTitle ("Listen");
-        listen.setTooltip ("Plays the sidechain, as the bands whose Sidechain is on hear it through its cuts, instead of the sound, "
-                           "to hear what makes them duck");
+        listen.setTitle (words::multibandEditor::titles::listen);
+        listen.setTooltip (words::multibandEditor::tooltips::playsTheSidechainAs);
         listen.setClickingTogglesState (true);
         addAndMakeVisible (cuts);
         addAndMakeVisible (listen);
@@ -958,7 +956,7 @@ public:
     }
 
     std::unique_ptr<SidechainButton> picker;
-    juce::TextButton listen { "Listen" };
+    juce::TextButton listen { words::multibandEditor::texts::listen };
 
 private:
     ParameterControls& cuts;
@@ -1010,7 +1008,7 @@ public:
           monitor (m),
           sidechain (s)
     {
-        setTitle ("Band");
+        setTitle (words::multibandEditor::titles::band);
 
         for (int band = 0; band < Multiband::numBands; ++band)
         {
@@ -1020,23 +1018,20 @@ public:
             tab.setColour (juce::TextButton::buttonOnColourId, getBandColour (band).withAlpha (0.6f));
             tab.setConnectedEdges ((band > 0 ? juce::Button::ConnectedOnLeft : 0)
                                    | (band + 1 < Multiband::numBands ? juce::Button::ConnectedOnRight : 0));
-            tab.setTooltip (juce::String ("Shows the ")
-                            + (band == Multiband::master ? "master band's" : bandNames[band] + juce::String (" band's"))
-                            + " curve and controls");
+            tab.setTooltip (band == Multiband::master ? juce::String (words::multibandEditor::tabTips::master)
+                                                      : juce::String (words::multibandEditor::tabTips::ofBand (bandNames[band])));
             tab.onClick = [this, band] { editor.selectBand (band); };
             addAndMakeVisible (tab);
         }
 
         sidechainTab.setClickingTogglesState (true);
         sidechainTab.setRadioGroupId (tabGroup);
-        sidechainTab.setTooltip ("Shows the Sidechain part in place of the band: the track the bands whose Sidechain is on hear, its "
-                                 "cuts and Listen");
+        sidechainTab.setTooltip (words::multibandEditor::tooltips::showsTheSidechainPart);
         sidechainTab.onClick = [this] { showSidechain (true); };
         addChildComponent (sidechainTab);
 
         monitorButton.setClickingTogglesState (true);
-        monitorButton.setTooltip ("Monitor: shows the band's last seconds in place of its knobs: what comes in, what goes out, what its "
-                                  "compressor hears and its gain");
+        monitorButton.setTooltip (words::multibandEditor::tooltips::monitorShowsTheBands);
         monitorButton.onClick = [this] { showMonitor (monitorButton.getToggleState()); };
         addChildComponent (monitorButton);
 
@@ -1188,7 +1183,7 @@ public:
     }
 
     juce::OwnedArray<juce::TextButton> tabs;
-    juce::TextButton sidechainTab { "Sidechain" }, monitorButton { "Monitor" };
+    juce::TextButton sidechainTab { words::multibandEditor::texts::sidechain }, monitorButton { words::multibandEditor::texts::monitor };
 
 private:
     static constexpr int tabGroup = 1;
@@ -1273,33 +1268,36 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
 
     // The bands' part: the graph, the crossovers' slopes in its top corners, over its knobs: the low cut, the crossovers and
     // LMH Delay; the bands' levels and LMH Mix.
-    const auto makeSlope = [this] (Multiband::Global slopeParameter, const juce::String& which) -> ChoiceButtons&
+    const auto makeSlope = [this] (Multiband::Global slopeParameter, const juce::String& gentler,
+                                   const juce::String& steeper) -> ChoiceButtons&
     {
-        auto& slope = keep (std::make_unique<ChoiceButtons> (
-            device, slopeParameter, ChoiceButtons::Direction::across,
-            std::vector<juce::String> { "The " + which + " crossover's slope: 12 dB per octave, gentler",
-                                        "The " + which + " crossover's slope: 24 dB per octave, the bands kept further apart" },
-            std::vector<juce::String> { "12", "24" }));
+        auto& slope = keep (std::make_unique<ChoiceButtons> (device, slopeParameter, ChoiceButtons::Direction::across,
+                                                             std::vector<juce::String> { gentler, steeper },
+                                                             std::vector<juce::String> { "12", "24" }));
         addControl (slopeParameter, slope);
         return slope;
     };
 
-    auto& shownGraph =
-        keep (std::make_unique<BandsGraph> (*this, makeSlope (Multiband::lowSlope, "low"), makeSlope (Multiband::highSlope, "high")));
+    auto& shownGraph = keep (std::make_unique<BandsGraph> (
+        *this, makeSlope (Multiband::lowSlope, words::multibandEditor::slopes::low12, words::multibandEditor::slopes::low24),
+        makeSlope (Multiband::highSlope, words::multibandEditor::slopes::high12, words::multibandEditor::slopes::high24)));
     bandsGraph = &shownGraph;
-    auto& bandKnobs = makeControls ({ { Multiband::lowCut, "Low Cut" },
-                                      { Multiband::lowFrequency, "Low Freq" },
-                                      { Multiband::highFrequency, "High Freq" },
-                                      { Multiband::lmhDelay, "LMH Delay" },
-                                      { Multiband::getBandParameter (Multiband::low, Multiband::post), "Low" },
-                                      { Multiband::getBandParameter (Multiband::mid, Multiband::post), "Mid" },
-                                      { Multiband::getBandParameter (Multiband::high, Multiband::post), "High" },
-                                      { Multiband::lmhMix, "LMH Mix" } },
-                                    4);
+    auto& bandKnobs =
+        makeControls ({ { Multiband::lowCut, words::multibandEditor::texts::lowCut },
+                        { Multiband::lowFrequency, words::multibandEditor::texts::lowFreq },
+                        { Multiband::highFrequency, words::multibandEditor::texts::highFreq },
+                        { Multiband::lmhDelay, words::multibandEditor::texts::lmhDelay },
+                        { Multiband::getBandParameter (Multiband::low, Multiband::post), words::multibandEditor::texts::low },
+                        { Multiband::getBandParameter (Multiband::mid, Multiband::post), words::multibandEditor::texts::mid },
+                        { Multiband::getBandParameter (Multiband::high, Multiband::post), words::multibandEditor::texts::high },
+                        { Multiband::lmhMix, words::multibandEditor::texts::lmhMix } },
+                      4);
     auto& bandsPart = keep (std::make_unique<BandsPart> (shownGraph, bandKnobs));
 
     // The Sidechain part.
-    auto& cuts = makeControls ({ { Multiband::keyLowCut, "Low Cut" }, { Multiband::keyHighCut, "High Cut" } }, 2, compact, sidechainLabel);
+    auto& cuts = makeControls ({ { Multiband::keyLowCut, words::multibandEditor::texts::lowCut },
+                                 { Multiband::keyHighCut, words::multibandEditor::texts::highCut } },
+                               2, compact, getSidechainLabel());
     sidechain = &keep (std::make_unique<SidechainPart> (*this, cuts, context, id));
 
     // The band's part, and each band's controls in it, by their parameters, named as Maximus names them.
@@ -1314,8 +1312,7 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         return made;
     };
 
-    const juce::String keyTip ("Sidechain: the band's compressor hears the sidechain, through its cuts, in place of the band, so "
-                               "that it ducks under another track (with no track picked, under what comes in)");
+    const juce::String keyTip (words::multibandEditor::texts::sidechainTheBandsCompressor);
 
     for (int band = 0; band < Multiband::numBands; ++band)
     {
@@ -1323,47 +1320,47 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         const auto field = [band] (Multiband::BandField f) { return Multiband::getBandParameter (band, f); };
         auto& mode = keep (std::make_unique<ChoiceButtons> (device, field (Multiband::mode), ChoiceButtons::Direction::twoAcross,
                                                             std::vector<juce::String> {
-                                                                "The band is on",
-                                                                "The band's compressor is off; its gains, saturation and stereo still work",
-                                                                "The band is silent",
+                                                                words::multibandEditor::texts::theBandIsOn,
+                                                                words::multibandEditor::texts::theBandsCompressorIs,
+                                                                words::multibandEditor::texts::theBandIsSilent,
                                                                 band == Multiband::mid || band == Multiband::master
-                                                                    ? "The band passes as it comes in"
-                                                                    : "The band is off: the mid band takes its room",
+                                                                    ? words::multibandEditor::texts::theBandPassesAs
+                                                                    : words::multibandEditor::texts::theBandIsOff,
                                                             }));
         addControl (field (Multiband::mode), mode);
         shown.mode = &mode;
 
         if (band == Multiband::master)
-            shown.switches = { &makeSwitch (field (Multiband::key), sidechainLabel, keyTip),
-                               &makeSwitch (Multiband::midDrivesMaster, "Mid Drives",
-                                            "Mid Drives Master: the master's compressor hears the mid band in place of what it "
-                                            "plays, the low and high bands' compression off meanwhile, as Maximus's Master Mid "
-                                            "mode ducks, gates and de-esses") };
+            shown.switches = { &makeSwitch (field (Multiband::key), getSidechainLabel(), keyTip),
+                               &makeSwitch (Multiband::midDrivesMaster, words::multibandEditor::texts::midDrives,
+                                            words::multibandEditor::texts::midDrivesMasterThe) };
         else
-            shown.switches = { &makeSwitch (Multiband::getSoloParameter (band), "Solo",
-                                            "Solo: only the soloed bands play, and the master band after them"),
-                               &makeSwitch (field (Multiband::key), sidechainLabel, keyTip) };
+            shown.switches = { &makeSwitch (Multiband::getSoloParameter (band), words::multibandEditor::texts::solo,
+                                            words::multibandEditor::texts::soloOnlyTheSoloed),
+                               &makeSwitch (field (Multiband::key), getSidechainLabel(), keyTip) };
 
-        shown.knobs = &makeControls ({ { field (Multiband::pre), "Pre" },
-                                       { field (Multiband::stereo), "Stereo" },
-                                       { field (Multiband::saturation), "Sat" },
-                                       { field (Multiband::ceiling), "Ceiling" },
-                                       { field (Multiband::attack), "Attack" },
-                                       { field (Multiband::release), "Release" },
-                                       { field (Multiband::sustain), "Sustain" },
-                                       { field (Multiband::release2), "Release 2" } },
+        shown.knobs = &makeControls ({ { field (Multiband::pre), words::multibandEditor::texts::pre },
+                                       { field (Multiband::stereo), words::multibandEditor::texts::stereo },
+                                       { field (Multiband::saturation), words::multibandEditor::texts::sat },
+                                       { field (Multiband::ceiling), words::multibandEditor::texts::ceiling },
+                                       { field (Multiband::attack), words::multibandEditor::texts::attack },
+                                       { field (Multiband::release), words::multibandEditor::texts::release },
+                                       { field (Multiband::sustain), words::multibandEditor::texts::sustain },
+                                       { field (Multiband::release2), words::multibandEditor::texts::release2 } },
                                      4);
-        shown.boxes = &makeControls ({ { field (Multiband::curve), "Curve" }, { field (Multiband::releaseCurve), "Rel Curve" } }, 2);
+        shown.boxes = &makeControls ({ { field (Multiband::curve), words::multibandEditor::texts::curve },
+                                       { field (Multiband::releaseCurve), words::multibandEditor::texts::relCurve } },
+                                     2);
 
-        auto& detection = keep (std::make_unique<ChoiceButtons> (
-            device, field (Multiband::detection), ChoiceButtons::Direction::down,
-            std::vector<juce::String> { "Peak: the compressor hears each peak, held for the sustain: the fastest",
-                                        "RMS: the compressor hears the average over the sustain, so transients pass" }));
+        auto& detection =
+            keep (std::make_unique<ChoiceButtons> (device, field (Multiband::detection), ChoiceButtons::Direction::down,
+                                                   std::vector<juce::String> { words::multibandEditor::texts::peakTheCompressorHears,
+                                                                               words::multibandEditor::texts::rmsTheCompressorHears }));
         addControl (field (Multiband::detection), detection);
-        shown.detection = &keep (std::make_unique<NamedControl> (detection, "Detection"));
+        shown.detection = &keep (std::make_unique<NamedControl> (detection, words::multibandEditor::texts::detection));
 
         if (band == Multiband::master)
-            shown.post = &makeControls ({ { field (Multiband::post), "Post" } }, 1);
+            shown.post = &makeControls ({ { field (Multiband::post), words::multibandEditor::texts::post } }, 1);
 
         panel.addBand (band, shown);
     }
@@ -1371,14 +1368,14 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
     // The two parts side by side, each whole: in the default dock as narrow as they go, the bands' graph 200 pixels wide and
     // the band's curve 116; wider, the graph and the curve grow, and Monitor and the Sidechain part come beside the band.
     const auto knobsHeight = bandKnobs.getPreferredHeight();
-    const DeviceLayout::Part bands { .title = "Bands",
+    const DeviceLayout::Part bands { .title = words::multibandEditor::texts::bands,
                                      .content = &bandsPart,
                                      .width = bandsWidth,
                                      .height = bandsGraphHeight + Space::xs + knobsHeight,
                                      .minimumHeight = bandsGraphLeast + Space::xs + knobsHeight,
                                      .grows = true,
                                      .minimumWidth = gridLeast };
-    const DeviceLayout::Part band { .title = "Band",
+    const DeviceLayout::Part band { .title = words::multibandEditor::texts::band,
                                     .content = &panel,
                                     .width = BandPanel::preferredWidth,
                                     .height = BandPanel::getPreferredHeight(),
@@ -1533,18 +1530,15 @@ juce::String MultibandEditor::describeListeners() const
 
     for (int band = 0; band < Multiband::numBands; ++band)
         if (devices::isOn (values, Multiband::getBandParameter (band, Multiband::key)))
-            bands.add (juce::String (bandNames[band]).toLowerCase());
+            bands.add (bandNamesInSentence[band]);
 
     if (bands.isEmpty())
-        return "No band hears it yet: turn on a band's Sidechain, under its mode";
+        return words::multibandEditor::texts::noBandHearsIt;
 
-    const auto last = bands[bands.size() - 1];
-    bands.remove (bands.size() - 1);
+    if (bands.size() == 1)
+        return words::multibandEditor::heardBy::one (bands[0]);
 
-    if (bands.isEmpty())
-        return "Heard by the " + last + " band, in place of its own sound";
-
-    return "Heard by the " + bands.joinIntoString (", ") + " and " + last + " bands, in place of their own sound";
+    return words::multibandEditor::heardBy::several (text::joinList (bands));
 }
 
 void MultibandEditor::refresh()

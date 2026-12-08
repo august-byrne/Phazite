@@ -2,10 +2,15 @@
 #include "LimiterEditor.h"
 #include "devices/dsp/Math.h"
 #include "devices/dynamics/Limiter.h"
+#include "text/Text.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <PhaziteText/ui-devices.h>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     using devices::Limiter;
@@ -18,14 +23,19 @@ namespace
 
 LimiterDisplay::LimiterDisplay (ParameterHandle c)
     : ceiling (std::move (c)),
-      history ("Limiter history", historyLowest, historyReduction)
+      history (words::limiterEditor::texts::limiterHistory, historyLowest, historyReduction),
+      inputMeter (words::limiterEditor::meters::input, -48.0f, 0.0f, ValueMeter::Fill::fromBottom),
+      reductionMeter (words::limiterEditor::meters::gainReduction, 0.0f, 24.0f, ValueMeter::Fill::fromTop),
+      outputMeter (words::limiterEditor::meters::output, -48.0f, 0.0f, ValueMeter::Fill::fromBottom)
 {
-    setTitle ("Limiter");
-    history.setLine (&ceiling, "Ceiling");
+    setTitle (words::limiterEditor::titles::limiter);
+    history.setLine (&ceiling, words::limiterEditor::texts::ceiling);
     addAndMakeVisible (history);
 
     // Short names under the meters, whose titles say them in full.
-    const std::pair<ValueMeter*, const char*> meters[] = { { &inputMeter, "In" }, { &reductionMeter, "GR" }, { &outputMeter, "Out" } };
+    const std::pair<ValueMeter*, text::Text> meters[] = { { &inputMeter, words::limiterEditor::texts::in },
+                                                          { &reductionMeter, words::limiterEditor::texts::gr },
+                                                          { &outputMeter, words::limiterEditor::texts::out } };
 
     for (const auto& [meter, name] : meters)
     {
@@ -82,9 +92,9 @@ LimiterEditor::LimiterEditor (const DeviceHandle& handle)
     shownAgain();
     refresh();
 
-    const auto gain = makeControlsPart ("Gain", { Limiter::gain }, 1, ParameterControls::Size::large);
-    const auto limit = makeControlsPart ("Limit", { Limiter::release, Limiter::ceiling }, 2);
-    const DeviceLayout::Part historyPart { .title = "History",
+    const auto gain = makeControlsPart (words::limiterEditor::texts::gain, { Limiter::gain }, 1, ParameterControls::Size::large);
+    const auto limit = makeControlsPart (words::limiterEditor::texts::limit, { Limiter::release, Limiter::ceiling }, 2);
+    const DeviceLayout::Part historyPart { .title = words::limiterEditor::texts::history,
                                            .content = &shown,
                                            .width = 280 + LimiterDisplay::getMetersWidth(),
                                            .height = 200,

@@ -197,6 +197,7 @@ namespace
                     return nullptr;
 
                 if (filled)
+                    // not user text: an icon's SVG markup
                     text = text.replace ("fill=\"none\"", "fill=\"#000000\"");
 
                 read = juce::Drawable::createFromSVGString (text);

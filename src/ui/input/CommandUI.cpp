@@ -3,13 +3,24 @@
 #include "model/arrangement/TrackColours.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-input.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::input;
+
 juce::String withShortcut (const CommandBridge& commands, const juce::String& text, const juce::String& commandID)
 {
     // Up to two keys, such as a tool's letter and its digit.
     const auto keys = commands.getShortcutDescriptions (commandID);
-    return keys.isEmpty() ? text : text + " (" + showKeyCharacters (keys.joinIntoString (" or ", 0, 2)) + ")";
+
+    if (keys.isEmpty())
+        return text;
+
+    if (keys.size() == 1)
+        return words::commandUI::withOneKey (text, showKeyCharacters (keys[0]));
+
+    return words::commandUI::withTwoKeys (text, showKeyCharacters (keys[0]), showKeyCharacters (keys[1]));
 }
 
 juce::String formatKey (const juce::String& description)
@@ -28,8 +39,9 @@ juce::String formatKey (const juce::String& description)
     for (auto& part : parts)
     {
         if (part == "spacebar")
-            part = "Space";
+            part = words::commandUI::keys::space;
         else if (part.startsWith ("cursor "))
+            // not user text: the word JUCE's description puts before an arrow key's name, taken off
             part = part.fromFirstOccurrenceOf ("cursor ", false, false);
 
         part = part.substring (0, 1).toUpperCase() + part.substring (1);

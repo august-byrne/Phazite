@@ -99,6 +99,13 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   and why a load failed; a sound dropped there goes back to the mode before. The Project view lists the instruments
   the song plays, with Locate for a missing one. A drop's readout now reaches the hint bar during any drag from the
   browser, which it never did.
+- **A4 (part): the device editors', the mixer's and the controls' text in the table** (2026-12-08): every text a user
+  reads in `src/ui/devices`, `src/ui/mixer`, `src/ui/components`, `src/ui/theme` and `src/ui/input` is in the strings
+  table (`ui-devices.json`, `ui-mixer.json`, `ui-components.json`, `ui-theme.json`, `ui-input.json`), and the rule
+  counts none left there (`user-text` 5165 to 3446). Nothing a user reads changed. What was typed back by comparing
+  with a shown word reads it from the table now: the compressor curve's levels and "silence", a clip's length in bars
+  in the inspector, the tempo the inspector shows. The master strip's loudness readout builds its text only when a
+  reading changed.
 - **A4 (part): the strings table, with the devices' and the commands' text in it** (2026-12-08): the text a user
   reads is data, `resources/strings/en/<area>.json` (i18next's JSON conventions: nested keys, `{{parts}}`, plural
   forms), made into a header an area at build time (`cmake/Strings.cmake`) and read through a new bottom layer,

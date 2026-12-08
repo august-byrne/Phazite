@@ -5,12 +5,18 @@
 #include "devices/motion/Motion.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 #include <array>
 #include <cmath>
 #include <span>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::Chorus;
@@ -29,12 +35,12 @@ namespace
 
     juce::String toPercent (float value)
     {
-        return juce::String (juce::roundToInt (value * 100.0f)) + "%";
+        return units::percent (juce::roundToInt (value * 100.0f));
     }
 
     juce::String formatMilliseconds (double milliseconds)
     {
-        return juce::String (milliseconds, milliseconds < 10.0 ? 1 : 0) + " ms";
+        return units::milliseconds (juce::String (milliseconds, milliseconds < 10.0 ? 1 : 0));
     }
 
     // Milliseconds along a strip, on a log scale between the shortest and the longest shown.
@@ -46,11 +52,9 @@ namespace
 
     // Each mode's page: what the tab says it is.
     const std::vector<juce::String> modeTips {
-        "Chorus: copies of the sound a few milliseconds behind it, their delays swept, so that they waver around it as players "
-        "never quite in tune do",
-        "Flanger: one copy of the sound, its delay swept down from the Delay, so that a comb of notches slides through it, the "
-        "jet-plane whoosh",
-        "Phaser: the sound through all-pass filters whose notches the LFO sweeps up and down its spectrum, around the Frequency",
+        words::motionEditor::texts::chorusCopiesOfThe,
+        words::motionEditor::texts::flangerOneCopyOf,
+        words::motionEditor::texts::phaserTheSoundThrough,
     };
 
     // A value a dot moves by its height on a picture's response, its range from the bottom to the top: the chorus's depth,
@@ -98,10 +102,8 @@ public:
           division (getParameterOf (device, Motion::division)),
           rate (getParameterOf (device, Motion::rate))
     {
-        setTitle ("Chorus copies");
-        setDescription ("The comb its copies make with the sound now, over the spectrum of what it plays, and under it how far each "
-                        "copy lags, in milliseconds. Drag anywhere to move the dot: sideways for the delay, up or down "
-                        "for the depth. The wheel turns the rate.");
+        setTitle (words::motionEditor::titles::chorusCopies);
+        setDescription (words::motionEditor::descriptions::theCombItsCopies);
 
         // A drag moves the dot, as one undo step.
         dot.setDrag (
@@ -205,8 +207,10 @@ protected:
         // The dot: the delay's frequency, as high as the depth.
         dot.paint (g, p, tint);
 
-        graph::paintReadouts (g, p, area, formatMilliseconds (values[Motion::delay]) + "  Depth " + toPercent (values[Motion::depth]),
-                              juce::String (numVoices) + (numVoices == 1 ? " voice" : " voices"));
+        graph::paintReadouts (
+            g, p, area,
+            words::motionEditor::readouts::delayAndDepth (formatMilliseconds (values[Motion::delay]), toPercent (values[Motion::depth])),
+            words::motionEditor::readouts::voices (numVoices));
 
         paintTape (g, p, tint);
     }
@@ -313,10 +317,8 @@ public:
           feedback (getParameterOf (device, Motion::feedback)),
           depth (getParameterOf (device, Motion::depth))
     {
-        setTitle ("Flanger comb");
-        setDescription ("Its comb of notches now, over the spectrum of what it plays, and under it how far the copy lags each side, "
-                        "in milliseconds. Drag anywhere to move the dot: sideways for the delay, up or down for the "
-                        "feedback. The wheel turns the depth.");
+        setTitle (words::motionEditor::titles::flangerComb);
+        setDescription (words::motionEditor::descriptions::itsCombOfNotches);
 
         // A drag moves the dot, as one undo step.
         dot.setDrag ({ &delay, [this] (float milliseconds) { return getFrequencies().xFor (1000.0 / (double) milliseconds); },
@@ -404,8 +406,10 @@ protected:
         // The dot: the longest delay's frequency, as high as the feedback.
         dot.paint (g, p, tint);
 
-        graph::paintReadouts (g, p, area, formatMilliseconds (values[Motion::delay]) + "  Depth " + toPercent (values[Motion::depth]),
-                              "Feedback " + toPercent (values[Motion::feedback]));
+        graph::paintReadouts (
+            g, p, area,
+            words::motionEditor::readouts::delayAndDepth (formatMilliseconds (values[Motion::delay]), toPercent (values[Motion::depth])),
+            words::motionEditor::readouts::feedback (toPercent (values[Motion::feedback])));
 
         paintTape (g, p, tint);
     }
@@ -476,10 +480,8 @@ public:
           feedback (getParameterOf (device, Motion::feedback)),
           depth (getParameterOf (device, Motion::depth))
     {
-        setTitle ("Phaser notches");
-        setDescription ("Where its notches are now, over the spectrum of what it plays, and how far the sweep reaches. Drag "
-                        "anywhere to move the dot: sideways for the frequency, up or down for the feedback. The wheel turns the "
-                        "depth.");
+        setTitle (words::motionEditor::titles::phaserNotches);
+        setDescription (words::motionEditor::descriptions::whereItsNotchesAre);
 
         // A drag moves the dot, the frequency with it sideways and the feedback up and down, as one undo step.
         dot.setDrag ({ &frequency, [this] (float hertz) { return getFrequencies().xFor (hertz); },
@@ -567,9 +569,9 @@ protected:
 
         const auto notches = devices::choice<int> (values, Motion::notches) + 1;
         graph::paintReadouts (g, p, area,
-                              juce::String (notches) + (notches == 1 ? " notch  " : " notches  ")
-                                  + graph::formatFrequency (values[Motion::frequency]) + "  Depth " + toPercent (values[Motion::depth]),
-                              "Feedback " + toPercent (values[Motion::feedback]));
+                              words::motionEditor::readouts::notches (notches, graph::formatFrequency (values[Motion::frequency]),
+                                                                      toPercent (values[Motion::depth])),
+                              words::motionEditor::readouts::feedback (toPercent (values[Motion::feedback])));
     }
 
     float readPhase() const override
@@ -596,44 +598,53 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
     phaser = &keep (std::make_unique<PhaserPicture> (device));
 
     // What the three modes share: the LFO, and the Stereo and Bass part, the same controls in each.
-    const auto lfo = makeControlsPart (
-        "LFO", { { Motion::sync, "Sync" }, { Motion::division, "Note" }, { Motion::rate, "Rate" }, { Motion::shape, "Shape" } }, 4);
-    const auto space = makeControlsPart ("Stereo and Bass", { Motion::stereo, Motion::safeBass }, 2);
+    const auto lfo = makeControlsPart (words::motionEditor::texts::lfo,
+                                       { { Motion::sync, words::motionEditor::texts::sync },
+                                         { Motion::division, words::motionEditor::texts::note },
+                                         { Motion::rate, words::motionEditor::texts::rate },
+                                         { Motion::shape, words::motionEditor::texts::shape } },
+                                       4);
+    const auto space = makeControlsPart (words::motionEditor::texts::stereoAndBass, { Motion::stereo, Motion::safeBass }, 2);
 
     // Chorus: its copies, swept by its delay and depth, its voices, its tone.
-    const DeviceLayout::Part chorusPart { .title = "Comb",
+    const DeviceLayout::Part chorusPart { .title = words::motionEditor::texts::comb,
                                           .content = chorus,
                                           .width = 320,
                                           .height = 252,
                                           .minimumHeight = 166,
                                           .grows = true,
                                           .minimumWidth = GraphTint::minimumWidth };
-    const auto delaySweep = makeControlsPart ("Sweep", { Motion::delay, Motion::depth }, 2, ParameterControls::Size::large);
-    const auto voices = makeControlsPart (
-        "Voices",
-        { { Motion::voices, "Voices" }, { Motion::voicePhase, "Phase" }, { Motion::spread, "Spread" }, { Motion::shimmer, "Shimmer" } }, 4);
-    const auto chorusTone = makeControlsPart ("Tone", { Motion::feedback, Motion::highCut }, 2);
+    const auto delaySweep =
+        makeControlsPart (words::motionEditor::texts::sweep, { Motion::delay, Motion::depth }, 2, ParameterControls::Size::large);
+    const auto voices = makeControlsPart (words::motionEditor::texts::voices,
+                                          { { Motion::voices, words::motionEditor::texts::voices },
+                                            { Motion::voicePhase, words::motionEditor::texts::phase },
+                                            { Motion::spread, words::motionEditor::texts::spread },
+                                            { Motion::shimmer, words::motionEditor::texts::shimmer } },
+                                          4);
+    const auto chorusTone = makeControlsPart (words::motionEditor::texts::tone, { Motion::feedback, Motion::highCut }, 2);
 
     // Flanger: its comb, swept by its delay and depth, its feedback.
-    const DeviceLayout::Part flangerPart { .title = "Comb",
+    const DeviceLayout::Part flangerPart { .title = words::motionEditor::texts::comb,
                                            .content = flanger,
                                            .width = 320,
                                            .height = 252,
                                            .minimumHeight = 166,
                                            .grows = true,
                                            .minimumWidth = GraphTint::minimumWidth };
-    const auto flangerTone = makeControlsPart ("Tone", { Motion::feedback }, 1);
+    const auto flangerTone = makeControlsPart (words::motionEditor::texts::tone, { Motion::feedback }, 1);
 
     // Phaser: its notches, swept around its frequency by its depth, their number, feedback and spacing.
-    const DeviceLayout::Part phaserPart { .title = "Notches",
+    const DeviceLayout::Part phaserPart { .title = words::motionEditor::texts::notches,
                                           .content = phaser,
                                           .width = 320,
                                           .height = 226,
                                           .minimumHeight = 140,
                                           .grows = true,
                                           .minimumWidth = GraphTint::minimumWidth };
-    const auto frequencySweep = makeControlsPart ("Sweep", { Motion::frequency, Motion::depth }, 2, ParameterControls::Size::large);
-    const auto phaserTone = makeControlsPart ("Tone", { Motion::notches, Motion::feedback, Motion::spacing }, 3);
+    const auto frequencySweep =
+        makeControlsPart (words::motionEditor::texts::sweep, { Motion::frequency, Motion::depth }, 2, ParameterControls::Size::large);
+    const auto phaserTone = makeControlsPart (words::motionEditor::texts::tone, { Motion::notches, Motion::feedback, Motion::spacing }, 3);
 
     setModes (Motion::mode,
               { { { chorusPart }, { delaySweep, lfo }, { voices, chorusTone, space } },

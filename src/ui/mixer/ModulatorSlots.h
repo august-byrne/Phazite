@@ -50,7 +50,7 @@ private:
     ProjectContext& context;
     TrackID track;
     juce::OwnedArray<Slot> slots;
-    juce::TextButton addButton { "+ Modulator" };
+    juce::TextButton addButton;
     std::vector<ModulatorID> shown;
     juce::Component::SafePointer<juce::CallOutBox> openBox; // the editor's, while it shows
     ModulatorID openModulator;                              // whose it is

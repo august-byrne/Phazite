@@ -2,8 +2,12 @@
 #include "LibraryDrag.h"
 #include "model/devices/SamplerInstrumentModel.h"
 
+#include <PhaziteText/ui-input.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::input;
+
 juce::var toDragDescription (const LibraryItem& item)
 {
     auto* object = new juce::DynamicObject();
@@ -95,22 +99,17 @@ std::optional<TrackID> getDraggedTrack (const juce::var& description)
 
 juce::String describeInstrumentDrop (const InstrumentDropPlace& place)
 {
-    // The words (a strings table takes them later).
     using Kind = InstrumentDropPlace::Kind;
+    namespace drop = words::libraryDrag::instrumentDrop;
 
     if (place.kind == Kind::deviceLine)
-        return ! place.takes  ? juce::String ("An SFZ instrument goes on a Sampler: drop it on a Sampler's line")
-               : place.frozen ? juce::String ("Goes on this Sampler, and unfreezes its track")
-                              : juce::String();
+        return ! place.takes ? juce::String (drop::onlyOnSampler) : place.frozen ? juce::String (drop::unfreezesSampler) : juce::String();
 
     if (! place.takes)
-    {
-        const auto why = place.kind == Kind::returnTrack ? juce::String ("a return holds no instrument")
-                         : place.kind == Kind::folder    ? juce::String ("a folder holds no instrument")
-                                                         : juce::String ("a track of audio holds no instrument");
-        return "Goes on a new track below " + place.trackName + ": " + why;
-    }
+        return place.kind == Kind::returnTrack ? juce::String (drop::belowReturn (place.trackName))
+               : place.kind == Kind::folder    ? juce::String (drop::belowFolder (place.trackName))
+                                               : juce::String (drop::belowAudio (place.trackName));
 
-    return place.frozen ? "Goes on " + place.trackName + " in place of its instrument, and unfreezes it" : juce::String();
+    return place.frozen ? juce::String (drop::replacesAndUnfreezes (place.trackName)) : juce::String();
 }
 } // namespace phazite::ui

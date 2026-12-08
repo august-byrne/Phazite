@@ -7,8 +7,12 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-mixer.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::mixer;
+
 using namespace strip;
 
 namespace
@@ -21,7 +25,7 @@ namespace
     {
         Meter()
         {
-            setTitle ("Output");
+            setTitle (words::modulatorSlots::output);
             setInterceptsMouseClicks (false, false);
         }
 
@@ -61,8 +65,7 @@ struct ModulatorSlots::Slot : public juce::Component
     Slot (ModulatorSlots& o, const ModulatorInfo& info)
         : owner (o),
           shown (info),
-          grip (info.id, info.name,
-                "Drag onto a knob of this track's devices, or its volume, pan or sends, to modulate it: the knobs it can modulate light up")
+          grip (info.id, info.name, words::modulatorSlots::gripTooltip)
     {
         nameButton.onClicked = [this] (bool isMenuClick)
         {
@@ -74,8 +77,8 @@ struct ModulatorSlots::Slot : public juce::Component
 
         nameButton.setButtonText (info.name);
         nameButton.setTitle (info.name);
-        nameButton.setTooltip ("Opens " + info.name + "'s editor. Right-click to "
-                               + (info.type == ModulatorType::macro ? "remove it" : "switch it off or remove it"));
+        nameButton.setTooltip (info.type == ModulatorType::macro ? words::modulatorSlots::opensMacro (info.name)
+                                                                 : words::modulatorSlots::opensModulator (info.name));
         addAndMakeVisible (grip);
         addAndMakeVisible (nameButton);
 
@@ -142,12 +145,11 @@ struct ModulatorSlots::Slot : public juce::Component
 
 //==============================================================================
 ModulatorSlots::ModulatorSlots (ProjectContext& projectContext)
-    : context (projectContext)
+    : context (projectContext),
+      addButton (words::modulatorSlots::addModulator)
 {
-    setTitle ("Modulators");
-    addButton.setTooltip ("Adds a modulator, which moves the parameters you drag it onto as the song plays (an LFO, an envelope "
-                          "follower, a step sequencer, a random source, a breakpoint envelope or a note follower), or a macro, "
-                          "a knob that moves several at once");
+    setTitle (words::modulatorSlots::modulators);
+    addButton.setTooltip (words::modulatorSlots::addTooltip);
     addButton.onClick = [this] { showAddMenu(); };
     addAndMakeVisible (addButton);
 }
@@ -338,7 +340,7 @@ void ModulatorSlots::showSlotMenu (const ModulatorInfo& modulator)
     auto& projectContext = context;
     const auto id = modulator.id;
     juce::PopupMenu menu;
-    menu.addItem ("Open Editor", [this, id] { openEditor (id); });
+    menu.addItem (words::modulatorSlots::menu::openEditor, [this, id] { openEditor (id); });
 
     // What it modulates, each of which a click stops modulating.
     juce::PopupMenu modulates;
@@ -346,22 +348,25 @@ void ModulatorSlots::showSlotMenu (const ModulatorInfo& modulator)
     for (const auto& modulation : getModulations (context, id))
     {
         const auto target = getAutomationTarget (context, modulation.parameter);
-        const auto name = target.has_value() ? (target->deviceName == "Mixer" ? target->name : target->deviceName + ": " + target->name)
-                                             : juce::String ("Parameter");
-        modulates.addItem ("Stop Modulating " + name,
+        const auto name = target.has_value()
+                              ? (target->deviceName == "Mixer"
+                                     ? target->name
+                                     : juce::String (words::modulatorSlots::menu::parameterOfDevice (target->deviceName, target->name)))
+                              : juce::String (words::modulatorSlots::menu::parameter);
+        modulates.addItem (words::modulatorSlots::menu::stopModulating (name),
                            [&projectContext, id, parameter = modulation.parameter] { removeModulation (projectContext, id, parameter); });
     }
 
-    menu.addSubMenu ("Modulates", modulates, modulates.getNumItems() > 0);
+    menu.addSubMenu (words::modulatorSlots::menu::modulates, modulates, modulates.getNumItems() > 0);
 
     if (modulator.type != ModulatorType::macro)
     {
         const auto on = isModulatorOn (context, id);
-        menu.addItem ("On", true, on, [&projectContext, id, on] { setModulatorOn (projectContext, id, ! on); });
+        menu.addItem (words::modulatorSlots::menu::on, true, on, [&projectContext, id, on] { setModulatorOn (projectContext, id, ! on); });
     }
 
     menu.addSeparator();
-    menu.addItem ("Remove", [&projectContext, id] { removeModulator (projectContext, id); });
+    menu.addItem (words::modulatorSlots::menu::remove, [&projectContext, id] { removeModulator (projectContext, id); });
     menu.showMenuAsync (juce::PopupMenu::Options());
 }
 } // namespace phazite::ui

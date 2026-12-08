@@ -2,8 +2,17 @@
 #include "PowerSwitch.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
+
+PowerSwitch::PowerSwitch()
+    : PowerSwitch (juce::String (words::powerSwitch::on))
+{
+}
+
 PowerSwitch::PowerSwitch (const juce::String& name)
     : juce::Button (name)
 {

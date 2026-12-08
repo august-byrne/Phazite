@@ -26,10 +26,15 @@
 #include "model/transport/internal/Tempo.h"
 #include "ui/devices/CompressorEditor.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/DeviceGraph.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
+#include <string_view>
 #include <vector>
 
 namespace
@@ -919,6 +924,15 @@ TEST_CASE ("The compressor's curve reads its bottom as the compressor plays it, 
     CHECK (out (1) == juce::String ("silence"));
     CHECK (song.valueOf ("point2Y") == 0.0f);
 
+    // Silence is read in any case, and as -inf or inf, as it was before its word came from the strings table.
+    for (const auto* typed : { "-30, -inf", "-30, inf", "-30, SILENCE", "-30, -INF" })
+    {
+        CAPTURE (typed);
+        REQUIRE (curve.setPointLevels (1, "-30, -30"));
+        REQUIRE (curve.setPointLevels (1, typed));
+        CHECK (song.valueOf ("point2Y") == 0.0f);
+    }
+
     // Typed at the curve's start: -60 and -59.9 as typed; silence leaves it at the bottom, which the compressor plays as -60
     // dB where the line rises from it, and the corner says so.
     REQUIRE (curve.setPointLevels (1, "-18, -18"));
@@ -1008,6 +1022,65 @@ TEST_CASE ("Type Values reads a decimal comma where it can't be mistaken, and sa
     CHECK (decibelsOf ("point2X") == doctest::Approx (-21.0f).epsilon (1.0e-4));
     REQUIRE (curve.setPointLevels (1, "-18, -18"));
     CHECK (curve.getRefusal().isEmpty());
+}
+
+TEST_CASE ("Every level the compressor's curve shows types back into Type Values as the same level, its unit as shown")
+{
+    namespace levels = phazite::text::ui::devices::dynamicsCurve::levels;
+    namespace units = phazite::text::units;
+    Song song;
+    phazite::ui::CompressorEditor editor ((song.getDevice()));
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& curve = editor.getCurve();
+    const auto decibelsOf = [&song] (const char* id) { return juce::Decibels::gainToDecibels (curves::fromAxis (song.valueOf (id))); };
+    const auto last = curve.getCount() - 1;
+    REQUIRE (last == 2);
+
+    // The corner's levels (describePoint()): each a number to a tenth and the unit, or silence; typed back, in the case shown
+    // and in lower case, they are the levels again.
+    struct Levels
+    {
+        const char *in, *out;
+        float inDecibels, outDecibels;
+    };
+
+    for (const auto& typed : { Levels { "-21.0", "-15.0", -21.0f, -15.0f }, Levels { "-3.5", "-0.5", -3.5f, -0.5f },
+                               Levels { "-40.0", "-59.9", -40.0f, -59.9f } })
+    {
+        CAPTURE (typed.in);
+        REQUIRE (curve.setPointLevels (1, juce::String (typed.in) + ", " + typed.out));
+        const juce::String shownIn (units::decibels (std::string_view (typed.in)));
+        const juce::String shownOut (units::decibels (std::string_view (typed.out)));
+        REQUIRE (curve.describePoint (1) == juce::String (levels::inAndOut (shownIn, shownOut)));
+
+        for (const auto& back : { shownIn + ", " + shownOut, (shownIn + ", " + shownOut).toLowerCase() })
+        {
+            CAPTURE (back);
+            REQUIRE (curve.setPointLevels (1, "-30, -30"));
+            REQUIRE (curve.setPointLevels (1, back));
+            CHECK (decibelsOf ("point2X") == doctest::Approx (typed.inDecibels).epsilon (1.0e-3));
+            CHECK (decibelsOf ("point2Y") == doctest::Approx (typed.outDecibels).epsilon (1.0e-3));
+        }
+    }
+
+    // Silence out, as the corner shows it.
+    REQUIRE (curve.setPointLevels (1, "-30, silence"));
+    const juce::String silence (levels::silence);
+    const juce::String shownIn (units::decibels (std::string_view ("-30.0")));
+    REQUIRE (curve.describePoint (1) == juce::String (levels::inAndOut (shownIn, silence)));
+    REQUIRE (curve.setPointLevels (1, "-30, -30"));
+    REQUIRE (curve.setPointLevels (1, shownIn + ", " + silence));
+    CHECK (song.valueOf ("point2Y") == 0.0f);
+
+    // The levels a handle's tooltip shows (graph::formatDecibels(), "+3.0 dB", "-18 dB"), typed at the curve's end.
+    for (const auto decibels : { -18.0f, -3.5f, 0.0f })
+    {
+        CAPTURE (decibels);
+        const auto shown = phazite::ui::graph::formatDecibels (decibels);
+        REQUIRE (curve.setPointLevels (last, "-30"));
+        REQUIRE (curve.setPointLevels (last, shown));
+        CHECK (decibelsOf ("point3Y") == doctest::Approx (decibels).epsilon (1.0e-3));
+    }
 }
 
 TEST_CASE ("The Attack and the Release say what they do: on Compress's page to a gate, which closes at one and opens at the other")

@@ -8,11 +8,17 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 #include <cmath>
 #include <vector>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::Tuner;
@@ -40,13 +46,13 @@ namespace
 
     juce::String formatHertz (double hertz)
     {
-        return juce::String (hertz, hertz < 100.0 ? 2 : (hertz < 1000.0 ? 1 : 0)) + " Hz";
+        return units::hertz (juce::String (hertz, hertz < 100.0 ? 2 : (hertz < 1000.0 ? 1 : 0)));
     }
 
     juce::String formatCents (double cents)
     {
         const auto whole = (int) std::lround (cents);
-        return (whole > 0 ? "+" : "") + juce::String (whole) + " ct";
+        return units::cents ((whole > 0 ? "+" : "") + juce::String (whole));
     }
 } // namespace
 
@@ -61,10 +67,8 @@ public:
           lefts ((size_t) pulled),
           rights ((size_t) pulled)
     {
-        setTitle ("Tuner");
-        setDescription ("The pitch of what comes in: the note in the middle, under it how far it is off, from 50 cents flat to 50 "
-                        "sharp, lit when it is within 3 cents; and the frequency and the cents as numbers. A dash where there is "
-                        "no pitch: silence, noise or a chord.");
+        setTitle (words::tunerEditor::titles::tuner);
+        setDescription (words::tunerEditor::descriptions::thePitchOfWhat);
     }
 
     ~Dial() override
@@ -78,16 +82,16 @@ public:
     juce::String getValueText() const
     {
         if (! shown.hasPitch)
-            return "No pitch";
+            return words::tunerEditor::texts::noPitch;
 
         const auto cents = (int) std::lround (shown.cents);
         const auto name = getNoteName (shown.note) + getOctave (shown.note);
 
         if (std::abs (shown.cents) <= TunerEditor::inTuneCents)
-            return name + ", in tune";
+            return words::tunerEditor::pitch::inTune (name);
 
-        return name + ", " + juce::String (std::abs (cents)) + (std::abs (cents) == 1 ? " cent " : " cents ")
-               + (cents < 0 ? "flat" : "sharp");
+        return cents < 0 ? words::tunerEditor::pitch::flat (std::abs (cents), name)
+                         : words::tunerEditor::pitch::sharp (std::abs (cents), name);
     }
 
     void paint (juce::Graphics& g) override
@@ -269,7 +273,7 @@ private:
         {
             g.setColour (p.textMuted);
             g.setFont (noteFont);
-            g.drawText (juce::String::fromUTF8 ("\xe2\x80\x94"), area, juce::Justification::centred, false); // an em dash
+            g.drawText (words::tunerEditor::pitch::none, area, juce::Justification::centred, false);
             return;
         }
 
@@ -327,14 +331,16 @@ TunerEditor::TunerEditor (const DeviceHandle& handle)
     auto& shownDial = keep (std::make_unique<Dial> (device));
     dial = &shownDial;
 
-    const DeviceLayout::Part dialPart { .title = "Pitch",
+    const DeviceLayout::Part dialPart { .title = words::tunerEditor::texts::pitch,
                                         .content = &shownDial,
                                         .width = 300,
                                         .height = 196,
                                         .minimumHeight = 150,
                                         .grows = true,
                                         .minimumWidth = GraphTint::minimumWidth };
-    const auto tuning = makeControlsPart ("Tuning", { { Tuner::reference, "Reference" }, { Tuner::mute, "Mute" } }, 1);
+    const auto tuning = makeControlsPart (
+        words::tunerEditor::texts::tuning,
+        { { Tuner::reference, words::tunerEditor::texts::reference }, { Tuner::mute, words::tunerEditor::texts::mute } }, 1);
     setParts ({ { dialPart }, { tuning } });
 }
 

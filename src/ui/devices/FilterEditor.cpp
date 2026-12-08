@@ -8,11 +8,17 @@
 #include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 #include <algorithm>
 #include <vector>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::FilterEffect;
@@ -38,9 +44,8 @@ public:
           resonance (getParameterOf (device, FilterEffect::resonance)),
           drive (getParameterOf (device, FilterEffect::drive))
     {
-        setTitle ("Filter response");
-        setDescription ("How the filter shapes the sound, over the spectrum of what it plays. Drag anywhere to move the dot: "
-                        "sideways for the cutoff, up or down for the resonance. The wheel turns the drive.");
+        setTitle (words::filterEditor::titles::filterResponse);
+        setDescription (words::filterEditor::descriptions::howTheFilterShapes);
 
         parameters = getAllParameters (device, FilterEffect::info);
         values = getDefaultValues (FilterEffect::info);
@@ -104,7 +109,8 @@ public:
         dot.paint (g, p, tint);
 
         graph::paintReadouts (g, p, area, getReadout(),
-                              values[FilterEffect::drive] > 0.05f ? "Drive " + graph::formatDecibels (values[FilterEffect::drive])
+                              values[FilterEffect::drive] > 0.05f ? juce::String (words::filterEditor::readouts::drive (
+                                                                        graph::formatDecibels (values[FilterEffect::drive])))
                                                                   : juce::String());
     }
 
@@ -125,9 +131,19 @@ public:
             phazite::toString (getInfo (FilterEffect::filterType).choices[devices::choice<size_t> (values, FilterEffect::filterType)]);
         const auto mix = values[FilterEffect::mix];
         const auto showsMix = mix < 0.995f && ! FilterEffect::getResponse (values, 1000.0, getSampleRate()).has_value();
-        return type + (FilterEffect::isDriven (values) ? "  Driven  " : "  ") + graph::formatFrequency (values[FilterEffect::cutoff])
-               + "  Res " + juce::String (juce::roundToInt (values[FilterEffect::resonance] * 100.0f)) + "%"
-               + (showsMix ? "  Mix " + juce::String (juce::roundToInt (mix * 100.0f)) + "%" : juce::String());
+        namespace readouts = words::filterEditor::readouts;
+        const auto cutoffText = graph::formatFrequency (values[FilterEffect::cutoff]);
+        const juce::String resonanceText (units::percent (juce::roundToInt (values[FilterEffect::resonance] * 100.0f)));
+        const auto driven = FilterEffect::isDriven (values);
+
+        if (showsMix)
+        {
+            const juce::String mixed (units::percent (juce::roundToInt (mix * 100.0f)));
+            return driven ? readouts::drivenWithMix (type, cutoffText, resonanceText, mixed)
+                          : readouts::cleanWithMix (type, cutoffText, resonanceText, mixed);
+        }
+
+        return driven ? readouts::driven (type, cutoffText, resonanceText) : readouts::clean (type, cutoffText, resonanceText);
     }
 
     juce::String getTooltip() override { return dot.getDrag().getTooltip(); }
@@ -234,24 +250,22 @@ FilterEditor::FilterEditor (const DeviceHandle& handle)
     auto& shown = keep (std::make_unique<Graph> (device));
     graph = &shown;
 
-    const auto sweep = makeControlsPart ("Sweep", { FilterEffect::cutoff, FilterEffect::resonance }, 2, ParameterControls::Size::large);
+    const auto sweep = makeControlsPart (words::filterEditor::texts::sweep, { FilterEffect::cutoff, FilterEffect::resonance }, 2,
+                                         ParameterControls::Size::large);
 
     auto& characters = keep (std::make_unique<ChoiceButtons> (
         device, FilterEffect::character, ChoiceButtons::Direction::across,
-        std::vector<juce::String> {
-            "Clean: the filter is linear, and the drive saturates what goes into it, giving back the gain it adds",
-            "Driven: the drive pushes the sound into the filter's loop, where its resonance saturates: louder and thicker as it is "
-            "driven, and singing on its own at the top of the Resonance (low-pass, high-pass, band-pass and notch)" }));
+        std::vector<juce::String> { words::filterEditor::texts::cleanTheFilterIs, words::filterEditor::texts::drivenTheDrivePushes }));
     addControl (FilterEffect::character, characters);
     auto& knobs = makeControls ({ FilterEffect::filterType, FilterEffect::filterSlope, FilterEffect::drive }, 3);
     auto& shownCharacter = keep (std::make_unique<CharacterPart> (characters, knobs));
-    const DeviceLayout::Part character { .title = "Character",
+    const DeviceLayout::Part character { .title = words::filterEditor::texts::character,
                                          .content = &shownCharacter,
                                          .width = shownCharacter.getPreferredWidth(),
                                          .height = shownCharacter.getPreferredHeight(),
                                          .minimumHeight = shownCharacter.getPreferredHeight() };
-    const auto quality = makeControlsPart ("Quality", { FilterEffect::quality }, 1);
-    const DeviceLayout::Part responsePart { .title = "Response",
+    const auto quality = makeControlsPart (words::filterEditor::texts::quality, { FilterEffect::quality }, 1);
+    const DeviceLayout::Part responsePart { .title = words::filterEditor::texts::response,
                                             .content = &shown,
                                             .width = 320,
                                             .height = 196,

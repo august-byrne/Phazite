@@ -4,15 +4,24 @@
 #include "DeviceTint.h"
 #include "ParameterControls.h"
 #include "devices/core/Values.h"
+#include "model/base/UnitText.h"
 #include "model/base/Utf8.h"
+#include "text/Text.h"
 #include "ui/components/TypedField.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     namespace curves = devices::curves;
@@ -61,11 +70,10 @@ namespace
         // Anything else is no level: "1e3" isn't 13 dB, nor "abc5" 5.
         text = text.trim().toLowerCase();
 
-        if (text == "silence" || text == "-inf" || text == "inf")
+        if (isTypedWord (text, words::dynamicsCurve::levels::silence, words::dynamicsCurve::levels::silenceTyped))
             return 0.0f;
 
-        if (text.endsWith ("db"))
-            text = text.dropLastCharacters (2);
+        dropUnit (text, units::decibels_text); // its unit as the curve shows it, in any case: "-18 dB"
 
         const auto digits = text.trimCharactersAtStart ("+-");
 
@@ -100,7 +108,7 @@ namespace
         parts.removeEmptyStrings();
 
         for (int i = parts.size(); --i >= 0;)
-            if (parts[i].equalsIgnoreCase ("dB"))
+            if (isTypedWord (parts[i].toLowerCase(), units::decibels_text))
                 parts.remove (i);
 
         return parts;
@@ -134,13 +142,8 @@ DynamicsCurve::DynamicsCurve (const DeviceHandle& handle, const std::vector<floa
     : device (handle),
       values (editorValues)
 {
-    setTitle ("Compression curve");
-    setDescription ("How loud each level comes out of the compressor: level in across, level out up, lit up to the level it hears "
-                    "now. Drag a point (Shift keeps it level, Ctrl keeps it where it is across); drag a hollow handle up or down "
-                    "to bend the line before it (Ctrl in fine steps) and right-click it to straighten it; right-click a point for "
-                    "its line's shape, to type its levels or to delete it (Alt+click deletes it too); right-click elsewhere to add "
-                    "a point. From the keyboard, Left and Right choose a point, and with Ctrl the arrows move it a tenth of a "
-                    "decibel in or out, with Shift a decibel.");
+    setTitle (words::dynamicsCurve::titles::compressionCurve);
+    setDescription (words::dynamicsCurve::descriptions::howLoudEachLevel);
     // A Tab stop, for its points by numbers; but a click on it leaves the keys where they were, as on every graph.
     setWantsKeyboardFocus (true);
     setMouseClickGrabsKeyboardFocus (false);
@@ -216,8 +219,10 @@ juce::String DynamicsCurve::describePoint (int point) const
     if (! juce::isPositiveAndBelow (point, getCount()))
         return {};
 
-    return "In " + formatLevel (getValue (point, curves::pointX)) + " dB, Out "
-           + (isOutSilent (point) ? juce::String ("silence") : formatLevel (getValue (point, curves::pointY)) + " dB");
+    const juce::String in (units::decibels (formatLevel (getValue (point, curves::pointX))));
+    const auto out = isOutSilent (point) ? juce::String (words::dynamicsCurve::levels::silence)
+                                         : juce::String (units::decibels (formatLevel (getValue (point, curves::pointY))));
+    return words::dynamicsCurve::levels::inAndOut (in, out);
 }
 
 juce::String DynamicsCurve::describeRatio (int point) const
@@ -243,15 +248,15 @@ juce::String DynamicsCurve::describeRatio (int point) const
     const auto in = toX - fromX, out = toY - fromY;
 
     if (out <= 0.0f || in / out >= limitRatio)
-        return "Limit";
+        return words::dynamicsCurve::texts::limit;
 
     if (const auto ratio = in / out; ratio >= 1.0f)
-        return juce::String (ratio, 1) + ":1";
+        return units::ratio (juce::String (ratio, 1));
 
     if (const auto expansion = out / in; expansion <= gateRatio)
-        return "1:" + juce::String (expansion, 1);
+        return words::dynamicsCurve::levels::expansion (juce::String (expansion, 1));
 
-    return "Gate";
+    return words::dynamicsCurve::texts::gate;
 }
 
 std::optional<int> DynamicsCurve::getShownPoint() const
@@ -289,6 +294,8 @@ bool DynamicsCurve::setPointLevels (int point, const juce::String& text)
 
     const auto parts = splitLevels (text);
     const auto isEnd = point == 0 || point == getCount() - 1;
+    // Where a refusal breaks its line, in the bubble it shows in.
+    constexpr std::string_view newLine { "\n" };
     const auto refuse = [this] (const juce::String& why)
     {
         refusal = why;
@@ -299,11 +306,12 @@ bool DynamicsCurve::setPointLevels (int point, const juce::String& text)
 
     // The curve's ends stay at its ends: their level out alone. A point between: its level in and its level out.
     if (isEnd ? parts.size() != 1 : parts.size() != 2)
-        return refuse (isEnd ? "Type its level out alone,\nin decibels: -3" : "Type its levels in and out,\nin decibels: -18, -12");
+        return refuse (isEnd ? words::dynamicsCurve::refusals::levelOutAlone (newLine)
+                             : words::dynamicsCurve::refusals::levelsInAndOut (newLine));
 
     for (const auto& part : parts)
         if (! readLevel (part, curves::pointX).has_value())
-            return refuse ("\"" + part + "\" isn't a level:\ntype decibels, or silence");
+            return refuse (words::dynamicsCurve::refusals::notALevel (part, newLine, words::dynamicsCurve::levels::silence));
 
     auto out = readLevel (parts[parts.size() - 1], curves::pointY);
 
@@ -320,8 +328,8 @@ bool DynamicsCurve::setPointLevels (int point, const juce::String& text)
     endKeyRun();
 
     // One step, named as a drag's: the place across holding it, the place up joining it.
-    auto across = getParameterOf (device, getParameter (point, curves::pointX), "Move Point");
-    auto up = getParameterOf (device, getParameter (point, curves::pointY), "Move Point");
+    auto across = getParameterOf (device, getParameter (point, curves::pointX), words::dynamicsCurve::texts::movePoint);
+    auto up = getParameterOf (device, getParameter (point, curves::pointY), words::dynamicsCurve::texts::movePoint);
     across.beginGesture();
 
     if (! isEnd)
@@ -346,10 +354,15 @@ void DynamicsCurve::typeValues (int point)
     const auto isEnd = point == 0 || point == getCount() - 1;
     const auto centre = getPointPosition (point).roundToInt();
     valuesField = std::make_unique<TypedField> (*this);
-    valuesField->setTitle ("Point " + juce::String (point + 1) + " levels");
+    valuesField->setTitle (words::dynamicsCurve::points::levelsTitle (point + 1));
     valuesField->getTarget = [this, centre] (const juce::Component& in)
     { return in.getLocalArea (this, juce::Rectangle<int> (TypedField::getMinimumWidth(), controlHeight).withCentre (centre)); };
-    valuesField->getTexts = [] { return juce::StringArray { "-120.0, -120.0", "silence, silence" }; };
+    valuesField->getTexts = []
+    {
+        // As wide as the widest levels it shows: two numbers, or silence twice.
+        const juce::String silence (words::dynamicsCurve::levels::silence);
+        return juce::StringArray { "-120.0, -120.0", silence + ", " + silence };
+    };
     valuesField->onApply = [this, point] (const juce::String& text) { setPointLevels (point, text); };
     valuesField->onFinished = [safeThis = juce::Component::SafePointer<DynamicsCurve> (this)]
     {
@@ -362,7 +375,8 @@ void DynamicsCurve::typeValues (int point)
     };
 
     parent->addAndMakeVisible (*valuesField);
-    const auto outText = isOutSilent (point) ? juce::String ("silence") : formatLevel (getValue (point, curves::pointY));
+    const auto outText =
+        isOutSilent (point) ? juce::String (words::dynamicsCurve::levels::silence) : formatLevel (getValue (point, curves::pointY));
     valuesField->show (isEnd ? outText : formatLevel (getValue (point, curves::pointX)) + ", " + outText);
 }
 
@@ -423,7 +437,7 @@ void DynamicsCurve::movePointBy (int point, float inDecibels, float outDecibels)
     if (keyedPoint != point || ! keyedAcross.isInGesture())
     {
         endKeyRun();
-        keyedAcross = getParameterOf (device, getParameter (point, curves::pointX), "Move Point");
+        keyedAcross = getParameterOf (device, getParameter (point, curves::pointX), words::dynamicsCurve::texts::movePoint);
         keyedUp = getParameterOf (device, getParameter (point, curves::pointY));
         keyedAcross.beginGesture();
         keyedPoint = point;
@@ -504,8 +518,9 @@ std::unique_ptr<juce::AccessibilityHandler> DynamicsCurve::createAccessibilityHa
                 return {};
 
             const auto ratio = curve.describeRatio (curve.chosen);
-            return "Point " + juce::String (curve.chosen + 1) + ": " + curve.describePoint (curve.chosen)
-                   + (ratio.isNotEmpty() ? ", " + ratio : juce::String());
+            namespace points = words::dynamicsCurve::points;
+            return ratio.isNotEmpty() ? juce::String (points::withRatio (curve.chosen + 1, curve.describePoint (curve.chosen), ratio))
+                                      : juce::String (points::plain (curve.chosen + 1, curve.describePoint (curve.chosen)));
         }
 
         void setValueAsString (const juce::String&) override {}
@@ -556,20 +571,20 @@ juce::String DynamicsCurve::describeGesture (Target target) const
     const auto i = target.index;
 
     if (! target.point)
-        return "The line before point " + juce::String (i + 1)
-               + ": drag up or down to bend it (Ctrl in fine steps), or right-click it to straighten it";
+        return words::dynamicsCurve::gestures::line (i + 1);
 
     const auto level = [] (float place) { return graph::formatDecibels (curves::decibelsForAxis (place)); };
-    const auto levels = level (getValue (i, curves::pointX)) + " in, "
-                        + (isOutSilent (i) ? juce::String ("silence") : level (getValue (i, curves::pointY))) + " out";
+    const juce::String levels (words::dynamicsCurve::gestures::inOut (level (getValue (i, curves::pointX)),
+                                                                      isOutSilent (i) ? juce::String (words::dynamicsCurve::levels::silence)
+                                                                                      : level (getValue (i, curves::pointY))));
 
-    if (i == 0 || i == getCount() - 1)
-        return "The curve's " + juce::String (i == 0 ? "start" : "end") + " (" + levels
-               + "): drag it up or down, as it stays at the curve's end; right-click for the line's shape or to type its level";
+    if (i == 0)
+        return words::dynamicsCurve::gestures::start (levels);
 
-    return "Point " + juce::String (i + 1) + " (" + levels
-           + "): drag it (Shift keeps it level, Ctrl where it is across); right-click for its line's shape, to type its "
-             "levels or to delete it, or Alt-click to delete it";
+    if (i == getCount() - 1)
+        return words::dynamicsCurve::gestures::end (levels);
+
+    return words::dynamicsCurve::gestures::point (i + 1, levels);
 }
 
 juce::Rectangle<float> DynamicsCurve::getArea() const
@@ -701,7 +716,7 @@ void DynamicsCurve::setValue (int point, curves::PointField field, float value, 
 void DynamicsCurve::setPointType (int point, int type)
 {
     if (point > 0 && point < getCount())
-        setValue (point, curves::pointType, (float) type, "Change Line");
+        setValue (point, curves::pointType, (float) type, words::dynamicsCurve::texts::changeLine);
 }
 
 void DynamicsCurve::deletePoint (int point)
@@ -712,14 +727,14 @@ void DynamicsCurve::deletePoint (int point)
         return;
 
     points.erase (points.begin() + point);
-    setPoints (points, "Delete Point");
+    setPoints (points, words::dynamicsCurve::texts::deletePoint);
 }
 
 bool DynamicsCurve::applyShape (std::string_view shapeID)
 {
     if (const auto* shape = curves::findShape (shapeID))
     {
-        setPoints (shape->points, "Change Curve");
+        setPoints (shape->points, words::dynamicsCurve::texts::changeCurve);
         return true;
     }
 
@@ -740,7 +755,7 @@ void DynamicsCurve::addPoint (juce::Point<float> position)
         ++at;
 
     points.insert (at, curves::makePoint (across, upAt (position.y)));
-    setPoints (points, "Add Point");
+    setPoints (points, words::dynamicsCurve::texts::addPoint);
 }
 
 //==============================================================================
@@ -781,8 +796,8 @@ void DynamicsCurve::paint (juce::Graphics& g)
     g.setColour (p.text.withAlpha (GraphTint::zeroLine));
     g.drawLine ({ getPosition (0.0f, 0.0f), getPosition (1.0f, 1.0f) });
     g.setColour (p.textMuted);
-    g.drawText ("OUT", area.reduced (Space::xs).toNearestInt(), juce::Justification::topLeft);
-    g.drawText ("IN", area.reduced (Space::xs).toNearestInt(), juce::Justification::bottomRight);
+    g.drawText (words::dynamicsCurve::texts::out, area.reduced (Space::xs).toNearestInt(), juce::Justification::topLeft);
+    g.drawText (words::dynamicsCurve::texts::in, area.reduced (Space::xs).toNearestInt(), juce::Justification::bottomRight);
 
     // The curve, over a wash of the area under it, lit up to the level its compressor hears now.
     const auto line = getLine();
@@ -910,7 +925,7 @@ void DynamicsCurve::mouseDown (const juce::MouseEvent& e)
         else if (target->point)
             showPointMenu (target->index, e.getScreenPosition());
         else
-            setValue (target->index, curves::pointTension, 0.0f, "Straighten Line");
+            setValue (target->index, curves::pointTension, 0.0f, words::dynamicsCurve::texts::straightenLine);
 
         return;
     }
@@ -928,13 +943,13 @@ void DynamicsCurve::mouseDown (const juce::MouseEvent& e)
     // holds the step, and up; or its line's tension.
     if (target->point)
     {
-        firstDragged = getParameterOf (device, getParameter (target->index, curves::pointX), "Move Point");
+        firstDragged = getParameterOf (device, getParameter (target->index, curves::pointX), words::dynamicsCurve::texts::movePoint);
         secondDragged = getParameterOf (device, getParameter (target->index, curves::pointY));
         drag.take ({ &firstDragged, &secondDragged }, getID (*target));
     }
     else
     {
-        firstDragged = getParameterOf (device, getParameter (target->index, curves::pointTension), "Bend Line");
+        firstDragged = getParameterOf (device, getParameter (target->index, curves::pointTension), words::dynamicsCurve::texts::bendLine);
         drag.take ({ &firstDragged }, getID (*target));
     }
 }
@@ -1001,7 +1016,7 @@ void DynamicsCurve::showPointMenu (int point, juce::Point<int> at)
     const auto current = devices::choice<int> (getValue (point, curves::pointType));
 
     // Its levels typed, first, as an automation point's value is.
-    menu.addItem (juce::PopupMenu::Item ("Type Values...").setID (typeValuesItem));
+    menu.addItem (juce::PopupMenu::Item (words::dynamicsCurve::texts::typeValues).setID (typeValuesItem));
     menu.addSeparator();
 
     for (int type = 0; type < (int) std::size (curves::pointTypeNames); ++type)
@@ -1014,7 +1029,9 @@ void DynamicsCurve::showPointMenu (int point, juce::Point<int> at)
     }
 
     menu.addSeparator();
-    menu.addItem (juce::PopupMenu::Item ("Delete Point").setID (deleteItem).setEnabled (point > 0 && point < getCount() - 1));
+    menu.addItem (juce::PopupMenu::Item (words::dynamicsCurve::texts::deletePoint)
+                      .setID (deleteItem)
+                      .setEnabled (point > 0 && point < getCount() - 1));
 
     // At the click, where the pointer is (as withMousePosition() puts a menu, but from the click itself, which a test's mouse
     // makes too: withMousePosition() reads the system's pointer); in the window the curve is in (ui::LookAndFeel finds it by
@@ -1037,16 +1054,19 @@ void DynamicsCurve::showPointMenu (int point, juce::Point<int> at)
 
 //==============================================================================
 DynamicsCurveTools::DynamicsCurveTools (DynamicsCurve& c)
-    : curve (c)
+    : curve (c),
+      menuButton (words::dynamicsCurve::tools::menu, Icon::menu),
+      freezeButton (words::dynamicsCurve::tools::freeze, Icon::frozen),
+      snapButton (words::dynamicsCurve::tools::snap, Icon::magnet)
 {
-    menuButton.setTooltip ("The curve's menu: shapes to start from, copy and paste, flip, smooth all points, reset");
+    menuButton.setTooltip (words::dynamicsCurve::tooltips::theCurvesMenuShapes);
     menuButton.onClick = [this] { showMenu(); };
     freezeButton.setClickingTogglesState (true);
-    freezeButton.setTooltip ("Freeze: the curve can't be edited while this is on");
+    freezeButton.setTooltip (words::dynamicsCurve::tooltips::freezeTheCurveCant);
     freezeButton.onClick = [this] { curve.setFrozen (freezeButton.getToggleState()); };
     snapButton.setClickingTogglesState (true);
     snapButton.setToggleState (curve.snaps, juce::dontSendNotification);
-    snapButton.setTooltip ("Snap: points dragged near the grid's lines go onto them");
+    snapButton.setTooltip (words::dynamicsCurve::tooltips::snapPointsDraggedNear);
     snapButton.onClick = [this] { curve.snaps = snapButton.getToggleState(); };
 
     for (auto* button : { &menuButton, &freezeButton, &snapButton })
@@ -1064,9 +1084,8 @@ void DynamicsCurveTools::setCompact (bool shouldBeCompact)
         return;
 
     compact = shouldBeCompact;
-    menuButton.setTooltip (compact ? "The curve's menu: shapes to start from, copy and paste, flip, smooth all points, reset, Freeze "
-                                     "and Snap"
-                                   : "The curve's menu: shapes to start from, copy and paste, flip, smooth all points, reset");
+    menuButton.setTooltip (compact ? words::dynamicsCurve::tooltips::theCurvesMenuCompact
+                                   : words::dynamicsCurve::tooltips::theCurvesMenuShapes);
     resized();
 }
 
@@ -1106,7 +1125,7 @@ juce::PopupMenu DynamicsCurveTools::getMenu()
             shapes.addSeparator();
 
             if (inGates)
-                shapes.addSectionHeader ("Gates: the Attack closes them, the Release opens them");
+                shapes.addSectionHeader (words::dynamicsCurve::menu::gatesTheAttackCloses);
         }
 
         shapes.addItem (phazite::toString (shape.name),
@@ -1118,7 +1137,7 @@ juce::PopupMenu DynamicsCurveTools::getMenu()
     }
 
     // Each a change of the points the curve has, in the menu's name.
-    const auto change = [safe] (const char* undoName, auto transform)
+    const auto change = [safe] (text::Text undoName, auto transform)
     {
         return [safe, undoName, transform]
         {
@@ -1135,25 +1154,26 @@ juce::PopupMenu DynamicsCurveTools::getMenu()
     };
 
     juce::PopupMenu menu;
-    menu.addSubMenu ("Shapes", shapes);
+    menu.addSubMenu (words::dynamicsCurve::menu::shapes, shapes);
     menu.addSeparator();
-    menu.addItem ("Copy Curve",
+    menu.addItem (words::dynamicsCurve::menu::copyCurve,
                   [safe]
                   {
                       if (safe != nullptr)
                           getCopiedCurve() = safe->curve.getPoints();
                   });
-    menu.addItem ("Paste Curve", getCopiedCurve().has_value(), false,
+    menu.addItem (words::dynamicsCurve::menu::pasteCurve, getCopiedCurve().has_value(), false,
                   [safe]
                   {
                       if (safe != nullptr && getCopiedCurve().has_value())
-                          safe->curve.setPoints (*getCopiedCurve(), "Paste Curve");
+                          safe->curve.setPoints (*getCopiedCurve(), words::dynamicsCurve::texts::pasteCurve);
                   });
-    menu.addItem ("Flip Vertically",
-                  change ("Flip Curve", [] (curves::Point& point) { point[curves::pointY] = 1.0f - point[curves::pointY]; }));
-    menu.addItem ("Smooth All Points", change ("Smooth Curve", [] (curves::Point& point)
-                                               { point[curves::pointType] = (float) curves::PointType::singleCurve; }));
-    menu.addItem ("Reset Curve",
+    menu.addItem (words::dynamicsCurve::menu::flipVertically, change (words::dynamicsCurve::texts::flipCurve, [] (curves::Point& point)
+                                                                      { point[curves::pointY] = 1.0f - point[curves::pointY]; }));
+    menu.addItem (words::dynamicsCurve::menu::smoothAllPoints,
+                  change (words::dynamicsCurve::texts::smoothCurve,
+                          [] (curves::Point& point) { point[curves::pointType] = (float) curves::PointType::singleCurve; }));
+    menu.addItem (words::dynamicsCurve::menu::resetCurve,
                   [safe]
                   {
                       if (safe != nullptr)

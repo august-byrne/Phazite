@@ -2,12 +2,16 @@
 #include "ToolRow.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-components.h>
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
+
 RowMenuButton::RowMenuButton (const juce::String& title)
     : juce::Button (title),
       arrow (createIcon (Icon::expanded))
@@ -105,12 +109,13 @@ void RowMenuButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isD
 
 //==============================================================================
 ToolRow::ToolRow()
+    : moreButton (words::toolRow::more, Icon::moreActions)
 {
     // Clicks between the controls go to what is behind the row: its area's tab bar.
     setInterceptsMouseClicks (false, true);
 
     moreButton.setQuiet (true);
-    moreButton.setTooltip ("More: what doesn't fit in this row");
+    moreButton.setTooltip (words::toolRow::moreTooltip);
     moreButton.setMouseClickGrabsKeyboardFocus (false);
     moreButton.onClick = [this] { showMoreMenu(); };
     addChildComponent (moreButton);

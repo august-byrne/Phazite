@@ -1,1 +1,41 @@
-{}
+{
+  "commandUI": {
+    "withOneKey_note": "A menu item's or a button's name with the key that runs it: \"Undo (Ctrl+Z)\".",
+    "withOneKey": "{{name}} ({{key}})",
+    "withTwoKeys_note": "The same with two keys, such as a tool's letter and its digit: \"Draw (D or 2)\".",
+    "withTwoKeys": "{{name}} ({{first}} or {{second}})",
+    "keys_note": "A key's name where Phazite names it itself; JUCE's names (Ctrl, Shift, the letters) are written as JUCE gives them.",
+    "keys": {
+      "space": "Space"
+    }
+  },
+  "keyShares": {
+    "shares_note": "The shortcuts editor's lines on what a key would do given to a command. {{command}} is that command's name, {{key}} and {{shifted}} keys as Phazite writes them (\"Ctrl+1\", \"Shift+A\"), {{commands}} names joined by commas.",
+    "shares": {
+      "losesAsDigit_one": "Now this key runs {{commands}}, as {{key}}; given to {{command}}, it runs {{command}} instead, and {{commands}} loses this key.",
+      "losesAsDigit_other": "Now this key runs {{commands}}, as {{key}}; given to {{command}}, it runs {{command}} instead, and {{commands}} lose this key.",
+      "losesByCharacter_note": "{{character}} is the character the key types (\"1\").",
+      "losesByCharacter_one": "Now this key runs {{commands}}, by the {{character}} it types; given to {{command}}, it runs {{command}} instead, and {{commands}} loses this key.",
+      "losesByCharacter_other": "Now this key runs {{commands}}, by the {{character}} it types; given to {{command}}, it runs {{command}} instead, and {{commands}} lose this key.",
+      "others_one": "{{count}} other command has this key: {{commands}}.",
+      "others_other": "{{count}} other commands have this key: {{commands}}.",
+      "bothKeep": "Both keep it: {{first}} runs whenever it can, {{second}} otherwise.",
+      "neitherFirst": "Neither comes first: where both can run, {{first}} runs, and {{second}} only where {{first}} can't.",
+      "playsNoteShiftedRuns": "While the computer keyboard plays notes, {{key}} plays a note and {{shifted}} runs {{own}}, so {{command}} has no key then.",
+      "playsNoteShiftedRunsLetter": "While the computer keyboard plays notes, {{key}} plays a note, and {{shifted}} runs what {{key}} runs otherwise.",
+      "runsNotLetter_note": "{{letter}} is the name of the command the key's letter alone runs.",
+      "runsNotLetter": "While the computer keyboard plays notes, {{key}} runs {{command}}, not {{letter}} as Shift and a letter do otherwise."
+    }
+  },
+  "libraryDrag": {
+    "instrumentDrop_note": "What dropping an SFZ instrument from the browser does where the mouse is. {{track}} is a track's name.",
+    "instrumentDrop": {
+      "onlyOnSampler": "An SFZ instrument goes on a Sampler: drop it on a Sampler's line",
+      "unfreezesSampler": "Goes on this Sampler, and unfreezes its track",
+      "belowReturn": "Goes on a new track below {{track}}: a return holds no instrument",
+      "belowFolder": "Goes on a new track below {{track}}: a folder holds no instrument",
+      "belowAudio": "Goes on a new track below {{track}}: a track of audio holds no instrument",
+      "replacesAndUnfreezes": "Goes on {{track}} in place of its instrument, and unfreezes it"
+    }
+  }
+}

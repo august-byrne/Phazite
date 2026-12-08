@@ -4,11 +4,15 @@
 #include "WindowServices.h"
 #include "model/mixer/MixerModel.h"
 
+#include <PhaziteText/ui-components.h>
+
 #include <memory>
 #include <utility>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::components;
+
 std::optional<devices::ParameterInfo> getInfoForText (const ParameterHandle& handle)
 {
     // A plug-in's switch is described as Phazite's own are, so that the same controls show it; its texts are the plug-in's.
@@ -109,7 +113,7 @@ void readTypedValue (const juce::Component& typedInto, const ParameterHandle& ha
     wait->then = std::move (then);
 
     if (const auto& holdFor = findWindowServices (typedInto).holdForTypedValue; holdFor != nullptr)
-        wait->hold = holdFor ("Waiting for the plug-in to read the value. Press Esc to stop waiting.",
+        wait->hold = holdFor (words::parameterText::waitingForPlugin,
                               [weak = std::weak_ptr<Wait> (wait)] (const juce::String&)
                               {
                                   if (const auto waiting = weak.lock())

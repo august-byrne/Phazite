@@ -6,12 +6,16 @@
 #include "model/commands/SongGesture.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+
 #include <algorithm>
 #include <array>
 #include <optional>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+
 namespace
 {
     constexpr int titleHeight = 24, graphHeight = 64, nameHeight = 16;
@@ -33,7 +37,7 @@ struct ModulatorEditor::Scope : public juce::Component
         : context (c),
           modulator (m)
     {
-        setTitle ("Output");
+        setTitle (words::modulatorEditor::titles::output);
         setInterceptsMouseClicks (false, false);
     }
 
@@ -97,8 +101,8 @@ struct ModulatorEditor::Steps : public juce::Component
         : context (c),
           modulator (m)
     {
-        setTitle ("Steps");
-        setDescription ("Click a step to set it as high as the pointer, or drag across the steps to draw them.");
+        setTitle (words::modulatorEditor::titles::steps);
+        setDescription (words::modulatorEditor::descriptions::clickAStepTo);
         setMouseCursor (juce::MouseCursor::CrosshairCursor);
 
         // Escape: the steps as they were, nothing to redo.
@@ -192,7 +196,7 @@ struct ModulatorEditor::Steps : public juce::Component
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        gesture = std::make_unique<SongGesture> (context, "Change Steps");
+        gesture = std::make_unique<SongGesture> (context, words::modulatorEditor::texts::changeSteps);
         drag.take (std::vector<ParameterHandle*>()); // for Escape, which takes the gesture back
         setAt (e.position);
     }
@@ -229,20 +233,23 @@ struct ModulatorEditor::Breakpoints : public juce::Component
         : context (c),
           modulator (m)
     {
-        setTitle ("Breakpoints");
-        setDescription ("The envelope's points over its cycle. Drag a point, or the handle in a line's middle up or down to bend "
-                        "the line; a double-click straightens it.");
+        setTitle (words::modulatorEditor::titles::breakpoints);
+        setDescription (words::modulatorEditor::descriptions::theEnvelopesPointsOver);
 
+        // not user text: the stages' parameters' IDs ("stageOneValue"), by their numbers in words
         static constexpr const char* stages[] = { "Zero", "One", "Two", "Three", "Four" };
 
         for (int i = 0; i <= maxPoints; ++i)
         {
             const auto stage = juce::String ("stage") + stages[i];
+            // not user text: as above
             levels[(size_t) i] = getModulatorParameter (context, modulator, stage + "Value");
 
             if (i > 0)
             {
+                // not user text: as above
                 times[(size_t) i] = getModulatorParameter (context, modulator, stage + "Time");
+                // not user text: as above
                 curves[(size_t) i] = getModulatorParameter (context, modulator, stage + "Curve");
             }
         }
@@ -511,7 +518,7 @@ ModulatorEditor::ModulatorEditor (ProjectContext& projectContext, ModulatorID id
 {
     // Clear, over the frosted glass of the pop-up it shows in, as the window's other pop-ups are.
     const auto info = phazite::getModulator (context, modulator);
-    const auto name = info.has_value() ? info->name : juce::String ("Modulator");
+    const auto name = info.has_value() ? info->name : juce::String (words::modulatorEditor::texts::modulator);
     setTitle (name);
     title.setText (name, juce::dontSendNotification);
     title.setFont (juce::FontOptions (TextSize::title));
@@ -520,7 +527,7 @@ ModulatorEditor::ModulatorEditor (ProjectContext& projectContext, ModulatorID id
     // Its switch: off, it moves nothing, to hear the sound without it. A macro has none.
     if (info.has_value() && info->type != ModulatorType::macro)
     {
-        power.setTooltip ("Turns " + name + " on or off, to hear the sound with and without it");
+        power.setTooltip (words::modulatorEditor::turnsOnOrOff (name));
         power.setToggleState (info->isOn, juce::dontSendNotification);
         power.onClick = [this] { setModulatorOn (context, modulator, power.getToggleState()); };
         addAndMakeVisible (power);

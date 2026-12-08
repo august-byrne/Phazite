@@ -8,11 +8,17 @@
 #include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-devices.h>
+#include <PhaziteText/units.h>
+
 #include <array>
 #include <cmath>
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::devices;
+namespace units = ::phazite::text::units;
+
 namespace
 {
     using devices::Delay;
@@ -23,25 +29,22 @@ namespace
     constexpr int historyTicks = 4 * DisplayTicker::ticksPerSecond; // what came in, for the echoes' light
     constexpr int firstEcho = -1, firstEchoRight = -3;              // what a press takes, besides the band's ends (by their parameters)
 
-    const juce::String about ("The sound coming in, then its echoes, fading as the feedback takes them down: with Link off or in "
-                              "ping-pong, the left's above the middle and the right's below. Drag anywhere on them to move the first "
-                              "echo: sideways for the time, up or down for the feedback. Under them, the band the echoes keep: drag "
-                              "its ends.");
+    const juce::String about (words::delayEditor::texts::theSoundComingIn);
 
     // What the hint bar says of what a press takes.
     juce::String describe (int target)
     {
         if (target == firstEcho)
-            return "Drag to move the first echo, from where it is: sideways for the time, up or down for the feedback.";
+            return words::delayEditor::texts::dragFirstEcho;
 
         if (target == firstEchoRight)
-            return "Drag to move the right side's first echo, from where it is: sideways for its time, up or down for the feedback.";
+            return words::delayEditor::texts::dragRightEcho;
 
         if (target == Delay::lowCut)
-            return "Drag sideways to move the band's low end, the low cut: the echoes keep nothing below it.";
+            return words::delayEditor::texts::dragLowCut;
 
         if (target == Delay::highCut)
-            return "Drag sideways to move the band's high end, the high cut: the echoes keep nothing above it.";
+            return words::delayEditor::texts::dragHighCut;
 
         return about;
     }
@@ -79,7 +82,7 @@ public:
           device (d),
           history (historyTicks, 0.0f)
     {
-        setTitle ("Echoes");
+        setTitle (words::delayEditor::titles::echoes);
         setDescription (about);
 
         parameters = getAllParameters (device, Delay::info);
@@ -148,22 +151,23 @@ public:
     {
         const auto timeOf = [this] (int side)
         {
-            auto text = juce::String (juce::roundToInt (getSeconds (side) * 1000.0)) + " ms";
+            const juce::String timeText (units::milliseconds (juce::roundToInt (getSeconds (side) * 1000.0)));
 
             if (isSynced())
             {
                 const auto index = side == 0 ? Delay::note : Delay::noteRight;
                 const auto& choices = getInfo (index).choices;
                 const auto chosen = devices::choice<int> (parameters[(size_t) index].getValue(), (int) choices.size());
-                text = phazite::toString (choices[(size_t) chosen]) + "  " + text;
+                return juce::String (words::delayEditor::readouts::noteAndTime (phazite::toString (choices[(size_t) chosen]), timeText));
             }
 
-            return text;
+            return timeText;
         };
 
-        const auto times = isLinked() ? timeOf (0) : "L " + timeOf (0) + "  R " + timeOf (1);
-        const auto feedback = juce::roundToInt (parameters[Delay::feedback].getValue() * 100.0f);
-        return times + "  Feedback " + juce::String (feedback) + "%" + (isFrozen() ? "  Frozen" : "");
+        namespace readouts = words::delayEditor::readouts;
+        const auto times = isLinked() ? timeOf (0) : juce::String (readouts::sides (timeOf (0), timeOf (1)));
+        const auto feedback = units::percent (juce::roundToInt (parameters[Delay::feedback].getValue() * 100.0f));
+        return isFrozen() ? readouts::timesFrozen (times, feedback) : readouts::times (times, feedback);
     }
 
     void paint (juce::Graphics& g) override
@@ -567,7 +571,9 @@ private:
 
         // The times, in note values or milliseconds, the feedback, and Frozen.
         graph::paintReadouts (g, p, area, getReadout(),
-                              bounces() ? "Ping-pong: left above, right below" : (split ? "Left above, right below" : ""));
+                              bounces() ? juce::String (words::delayEditor::texts::pingPongLeftAbove)
+                              : split   ? juce::String (words::delayEditor::texts::leftAboveRightBelow)
+                                        : juce::String());
     }
 
     void paintBand (juce::Graphics& g, const Palette& p, juce::Colour tint)
@@ -595,8 +601,8 @@ private:
         }
 
         graph::paintReadout (g, p, area,
-                             graph::formatFrequency (parameters[Delay::lowCut].getValue()) + " to "
-                                 + graph::formatFrequency (parameters[Delay::highCut].getValue()),
+                             words::deviceGraph::range (graph::formatFrequency (parameters[Delay::lowCut].getValue()),
+                                                        graph::formatFrequency (parameters[Delay::highCut].getValue())),
                              juce::Justification::centred);
     }
 
@@ -615,22 +621,27 @@ DelayEditor::DelayEditor (const DeviceHandle& handle)
 
     // The left's note and time, then Link, which the right's beside it under them follow; its names as given, as the part's
     // title would take "Time" off them.
-    const auto time = makeControlsPart ("Time",
-                                        { { Delay::sync, "Sync" },
-                                          { Delay::note, "Note" },
-                                          { Delay::time, "Time" },
-                                          { Delay::transition, "Transition" },
-                                          { Delay::link, "Link" },
-                                          { Delay::noteRight, "Note Right" },
-                                          { Delay::timeRight, "Time Right" } },
+    const auto time = makeControlsPart (words::delayEditor::texts::time,
+                                        { { Delay::sync, words::delayEditor::texts::sync },
+                                          { Delay::note, words::delayEditor::texts::note },
+                                          { Delay::time, words::delayEditor::texts::time },
+                                          { Delay::transition, words::delayEditor::texts::transition },
+                                          { Delay::link, words::delayEditor::texts::link },
+                                          { Delay::noteRight, words::delayEditor::texts::noteRight },
+                                          { Delay::timeRight, words::delayEditor::texts::timeRight } },
                                         4);
-    const auto feedback =
-        makeControlsPart ("Feedback", { { Delay::feedback, "Feedback" }, { Delay::pingPong, "Ping-Pong" }, { Delay::freeze, "Freeze" } }, 3,
-                          ParameterControls::Size::large);
-    const auto character = makeControlsPart (
-        "Character", { { Delay::character, "Character" }, { Delay::modRate, "Mod Rate" }, { Delay::modDepth, "Mod Depth" } }, 3);
-    const auto duck = makeControlsPart ("Duck", { { Delay::duck, "Duck" } }, 1);
-    const DeviceLayout::Part echoesPart { .title = "Echoes",
+    const auto feedback = makeControlsPart (words::delayEditor::texts::feedback,
+                                            { { Delay::feedback, words::delayEditor::texts::feedback },
+                                              { Delay::pingPong, words::delayEditor::texts::pingPong },
+                                              { Delay::freeze, words::delayEditor::texts::freeze } },
+                                            3, ParameterControls::Size::large);
+    const auto character = makeControlsPart (words::delayEditor::texts::character,
+                                             { { Delay::character, words::delayEditor::texts::character },
+                                               { Delay::modRate, words::delayEditor::texts::modRate },
+                                               { Delay::modDepth, words::delayEditor::texts::modDepth } },
+                                             3);
+    const auto duck = makeControlsPart (words::delayEditor::texts::duck, { { Delay::duck, words::delayEditor::texts::duck } }, 1);
+    const DeviceLayout::Part echoesPart { .title = words::delayEditor::texts::echoes,
                                           .content = &shown,
                                           .width = 300,
                                           .height = 196,
