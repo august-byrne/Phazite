@@ -9,10 +9,13 @@
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/plugins/internal/PluginHost.h"
 
+#include <PhaziteText/model-engine.h>
 #include <juce_events/juce_events.h>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::engine;
+
 struct EngineContext::Impl
 {
     explicit Impl (int numThreads)
@@ -190,10 +193,10 @@ namespace
             return {};
 
         if (error.isEmpty())
-            error = "The device didn't open.";
+            error = words::audioDevices::didntOpen;
 
         if (wasOpen && (devices.setAudioDeviceSetup (previous, false).isNotEmpty() || ! isOpen (devices)))
-            error += " And the device that played before didn't open again.";
+            error = words::audioDevices::previousDidntOpen (error);
 
         return error;
     }
@@ -255,7 +258,7 @@ juce::String EngineContext::chooseAudioDriver (const juce::String& driver)
 
     devices.setCurrentAudioDeviceType (previousDriver, true);
     devices.setAudioDeviceSetup (previous, true);
-    return "No device of " + driver + " opened.";
+    return words::audioDevices::noDeviceOfDriver (driver);
 }
 
 juce::String EngineContext::chooseAudioOutput (const juce::String& device)
@@ -311,13 +314,13 @@ juce::String EngineContext::setChannelPairOn (bool input, int pair, bool on)
     channels.setRange (pair * 2, 2, on);
 
     if (! input && channels.isZero())
-        return "At least one output must be on.";
+        return words::audioDevices::oneOutputOn;
 
     // An input's channels are the input device's: under a driver whose devices are both (ASIO), the output's.
     if (input && setup.inputDeviceName.isEmpty())
     {
         if (auto* type = devices.getCurrentDeviceTypeObject(); type == nullptr || type->hasSeparateInputsAndOutputs())
-            return "Choose an input device first.";
+            return words::audioDevices::chooseInputFirst;
 
         setup.inputDeviceName = setup.outputDeviceName;
     }

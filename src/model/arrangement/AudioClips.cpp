@@ -29,7 +29,7 @@ namespace phazite
 namespace
 {
     // Bumped whenever renders would come out differently, so that a project's old ones aren't played.
-    constexpr const char* renderVersion = "rubberband-4.0-r3-1";
+    constexpr const char* renderVersion = "rubberband-4.0-r3-1"; // not user text: a render's version, which a render file holds
 
     stretch::Settings getSettings (const ClipSound& sound, double songTempo)
     {

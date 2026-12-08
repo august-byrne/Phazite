@@ -1,1 +1,23 @@
-{}
+{
+  "audioDevices_note": "Why an audio device, a driver or a channel couldn't be chosen in the audio settings.",
+  "audioDevices": {
+    "didntOpen": "The device didn't open.",
+    "previousDidntOpen": "{{why}} And the device that played before didn't open again.",
+    "previousDidntOpen_note": "{{why}} is why the device chosen didn't open: the driver's own words, or didntOpen's.",
+    "noDeviceOfDriver": "No device of {{driver}} opened.",
+    "oneOutputOn": "At least one output must be on.",
+    "chooseInputFirst": "Choose an input device first.",
+    "anotherDriver": "The audio settings use another driver now than {{driver}}."
+  },
+  "keys_note": "A sound's key, as the browser shows it: {{note}} is its root's name (\"C\", \"F#\").",
+  "keys": {
+    "inMajor": "{{note}} major",
+    "inMinor": "{{note}} minor"
+  },
+  "scans_note": "What a list of plug-ins found by an earlier scan left out as it was read: {{missing}} of {{told}}.",
+  "scans": {
+    "leftOut": "{{missing}} of the {{told}} plug-ins it holds left out",
+    "leftOutPastMost": "{{missing}} of the {{told}} plug-ins it holds left out (Phazite takes {{most}} from a file at most)",
+    "leftOutUnreadable": "{{missing}} of the {{told}} plug-ins it holds left out ({{unreadable}} described in a way Phazite can't read)"
+  }
+}

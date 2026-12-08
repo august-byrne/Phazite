@@ -15,5 +15,14 @@
   "steps": {
     "removeMidiLink": "Remove MIDI Link",
     "linkMidiController": "Link MIDI Controller"
+  },
+  "controllers_note": "A MIDI controller, by its number and its channel, as the menus and the Project view name it.",
+  "controllers": {
+    "named": "CC {{number}}, Channel {{channel}}"
+  },
+  "links_note": "What a notice says when a controller was linked to a parameter that another controller turned before: {{parameter}} is the parameter it turns now, {{before}} what it turned before.",
+  "links": {
+    "made": "CC {{number}} on channel {{channel}} now turns {{parameter}}.",
+    "moved": "CC {{number}} on channel {{channel}} now turns {{parameter}}, instead of {{before}}."
   }
 }

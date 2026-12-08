@@ -748,6 +748,10 @@ TEST_CASE ("Automation's menus list a drum sampler's parameters under their pads
     CHECK (groupOf (all, "output")->group.isEmpty());
     CHECK_FALSE (groupOf (all, "pad60Level").has_value());
 
+    // None named with nothing: a pad's parameter keeps its whole name where it doesn't start with its pad's.
+    for (const auto& target : all)
+        CHECK_FALSE (target.name.isEmpty());
+
     // An empty pad's parameter with automation is listed too.
     song.addAutomation ({ drums, "pad60Cutoff" }, { { phazite::BeatPosition(), 1000.0f } });
     all = targets();

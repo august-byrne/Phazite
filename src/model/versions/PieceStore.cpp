@@ -3,6 +3,7 @@
 #include "internal/SongPieces.h"
 #include "model/base/WholeFile.h"
 
+#include <PhaziteText/model-versions.h>
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <algorithm>
@@ -16,9 +17,11 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::versions::store;
+
 namespace
 {
-    constexpr const char* mark = "PZPK";
+    constexpr const char* mark = "PZPK"; // not user text: the mark a pack's file starts with
     constexpr int markSize = 4;
     constexpr int nameSize = 32;                           // a SHA-256
     constexpr int entrySize = nameSize + 8 + 4 + 4 + 8;    // its name, where it starts, its sizes, when it was written
@@ -596,7 +599,7 @@ bool PieceStore::write (const std::map<juce::String, juce::MemoryBlock>& pieces,
     const auto file = folder.getChildFile (makePackName (entries.getData(), entries.getDataSize(), writer.getData()) + ".pack");
 
     if (const auto made = folder.createDirectory(); made.failed())
-        return fail ("Phazite couldn't make the Versions folder's pieces folder: " + made.getErrorMessage());
+        return fail (words::couldntMakeFolder (made.getErrorMessage()));
 
     // Written whole beside it, flushed to the disk, then given its name (model/base/WholeFile.h): a pack is never seen half
     // written. Written only if every piece is found in it as it is read back.
@@ -636,15 +639,13 @@ bool PieceStore::write (const std::map<juce::String, juce::MemoryBlock>& pieces,
     // One of its name there already, damaged, is replaced; another program that holds it (a sync program, a virus scanner)
     // keeps that from happening, which is said.
     if (const auto written = writeWholeFile (file, pack.getData(), pack.getDataSize()); written.failed())
-        return fail ("Phazite couldn't write the pack " + file.getFileName() + " into the Versions folder: " + written.getErrorMessage()
-                     + (file.existsAsFile() ? " Another program (a sync program or a virus scanner) may hold the damaged pack of that "
-                                              "name, which it replaces: try again once it lets go of it."
-                                            : juce::String()));
+        return fail (file.existsAsFile() ? words::couldntWritePackHeld (file.getFileName(), written.getErrorMessage())
+                                         : words::couldntWritePack (file.getFileName(), written.getErrorMessage()));
 
     const juce::ScopedLock sl (lock);
     readIndex (file);
     countAgain();
-    return holdsThem() || fail ("Phazite wrote the pack " + file.getFileName() + " but couldn't read it back whole.");
+    return holdsThem() || fail (words::packNotWhole (file.getFileName()));
 }
 
 juce::StringArray PieceStore::getNames() const

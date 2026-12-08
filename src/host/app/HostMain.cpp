@@ -5,12 +5,16 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <PhaziteText/host.h>
+
 namespace phazite::host
 {
+namespace words = ::phazite::text::host;
+
 class HostApplication final : public juce::JUCEApplication
 {
 public:
-    const juce::String getApplicationName() override { return "Phazite Plug-in Host"; }
+    const juce::String getApplicationName() override { return words::applicationName; }
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
     bool moreThanOneInstanceAllowed() override { return true; }
 

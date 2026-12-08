@@ -484,7 +484,7 @@ juce::String getTrackName (const Song& song, TrackID id)
 juce::String getTrackName (const Song& song, const TrackValue& track)
 {
     if (track.isMaster())
-        return "Master";
+        return words::names::master;
 
     if (const auto name = track.getOwnName(); name.isNotEmpty() || track.isFolder())
         return name;
@@ -492,7 +492,7 @@ juce::String getTrackName (const Song& song, const TrackValue& track)
     // Its number among the tracks that aren't folders, as the song's order keeps it: every track the song holds has one.
     const auto number = getTrackOrder (song).getPlace (track.id).number;
     jassert (number > 0);
-    return number > 0 ? "Track " + juce::String (number) : juce::String ("Track");
+    return number > 0 ? juce::String (words::names::trackNumbered (number)) : juce::String (words::names::track);
 }
 
 TrackID getParentFolder (const Song& song, TrackID id)
@@ -871,7 +871,7 @@ std::vector<TrackID> ensureTracks (Song& song, int count)
 TrackID insertFolder (Song& song, TrackID after, Selection* selection)
 {
     auto value = makeTrack (song, TrackValue::Kind::folder, getNextColour (song, after));
-    value.name = juce::String ("Folder");
+    value.name = juce::String (words::names::folder);
     value.bus = true; // a bus from the start (design question 11): its fader its own (Buses.h: mixAsBus())
     const auto index = placeAfter (song, value, after);
     const auto folder = setTrack (song, value, index) ? value.id : TrackID();
@@ -894,7 +894,7 @@ TrackID groupIntoFolder (Song& song, const std::vector<TrackID>& tracks, Selecti
     const auto all = getTrackIDs (song);
     const auto row = (int) (std::find (all.begin(), all.end(), tracks.front()) - all.begin());
     auto value = makeTrack (song, TrackValue::Kind::folder, getTrackColour (song, tracks.front(), row));
-    value.name = juce::String ("Folder");
+    value.name = juce::String (words::names::folder);
     value.bus = true;
     value.parent = first->parent;
 

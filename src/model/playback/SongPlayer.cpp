@@ -2269,8 +2269,8 @@ void SongPlayer::addFaderAutomation (engine::Plan::Strip& strip, const TrackValu
     // The fader's volume and pan, by its parameters' IDs (the master's are its own).
     const auto fader = channelState.fader.getRaw();
     faders[fader] = strip.id;
-    strip.volume = findCurve (fader, isMaster ? "master volume" : "volume");
-    strip.pan = findCurve (fader, isMaster ? "master pan" : "pan");
+    strip.volume = findCurve (fader, isMaster ? "master volume" : "volume"); // not user text: the parameters' saved IDs
+    strip.pan = findCurve (fader, isMaster ? "master pan" : "pan");          // not user text: the parameters' saved IDs
 }
 
 void SongPlayer::loadSounds (engine::DeviceNode& node, const DeviceValue& deviceState)

@@ -22,6 +22,8 @@
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongPieces.h"
 
+#include <PhaziteText/model-automation.h>
+#include <PhaziteText/model-mixer.h>
 #include <algorithm>
 #include <cstdint>
 #include <limits>
@@ -32,6 +34,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::automation;
+namespace mixerWords = ::phazite::text::model::mixer;
+
 namespace
 {
     // A position along a control's travel (AutomationValues.h).
@@ -852,20 +857,21 @@ juce::String getParameterName (const Song& song, const ParameterRef& parameter)
         case ParameterSource::send:
         {
             const auto target = getSendTarget (song, parameter.device);
-            return "Send to " + (hasTrack (song, target) ? getTrackName (song, target) : juce::String ("Return"));
+            return hasTrack (song, target) ? juce::String (mixerWords::sendTo (getTrackName (song, target)))
+                                           : juce::String (words::parameters::sendToReturn);
         }
 
         case ParameterSource::volume:
-            return "Volume"; // a folder's too, which is a VCA
+            return words::parameters::volume; // a folder's too, which is a VCA
 
         case ParameterSource::pan:
-            return "Pan";
+            return words::parameters::pan;
 
         // A chain's, by its name: "Chain 2 Volume".
         case ParameterSource::chainVolume:
         case ParameterSource::chainPan:
         case ParameterSource::crossover:
-            return getChainName (song, parameter.device) + " " + describeParameter (song, *found).name;
+            return words::parameters::ofChain (getChainName (song, parameter.device), describeParameter (song, *found).name);
 
         case ParameterSource::device:
         case ParameterSource::plugin:
@@ -880,13 +886,13 @@ juce::String getParameterName (const Song& song, const ParameterRef& parameter)
 juce::String getParameterDeviceName (const Song& song, const ParameterRef& parameter)
 {
     if (isMixerControl (song, parameter))
-        return "Mixer";
+        return words::owners::mixer;
 
     // A container's macro is its container's; a track's, among its track's modulators, as the mixer shows it.
     if (const auto found = locateParameter (song, parameter); found.has_value() && found->source == ParameterSource::macro)
     {
         const auto container = getModulatorContainer (song, ModulatorID::fromRaw (parameter.device.getRaw()));
-        return container.isValid() ? getDeviceName (song, container) : juce::String ("Modulators");
+        return container.isValid() ? getDeviceName (song, container) : juce::String (words::owners::modulators);
     }
 
     // A container's chain's parameters are its container's.

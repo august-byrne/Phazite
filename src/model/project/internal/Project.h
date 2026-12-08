@@ -258,7 +258,7 @@ public:
     };
 
     void setVersionsCopier (VersionsCopier copier) { versionsCopier = std::move (copier); }
-    static constexpr const char* copyMarkerName = ".phazite-saving";
+    static constexpr const char* copyMarkerName = ".phazite-saving"; // not user text: a file's name
 
     // For tests: the time backups are made and thinned by, in milliseconds since 1970, which a test moves through days and
     // weeks without waiting (with each saved version's time, its file's modification time, set as it goes); 0: the

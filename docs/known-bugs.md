@@ -185,6 +185,18 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   roots, which come from the settings. A user would meet it, at worst, as a few bytes of other memory written into a
   file, or a crash. To fix: one function for a text's bytes as it holds them (`std::string_view (text.toRawUTF8())`,
   as the tests' `getBytes()` in `tests/Fuzzer.cpp`) in `src/model/base/`, used at each of those places.
+- **278. A track of the user's own named "X (bounce)" beside a track named "X" is left out when a DAWproject from
+  Phazite's export is imported** (2026-12-08): as a new song its notes, its audio and its channel don't arrive, and
+  as a branch from its version the song's track stays as it was, without what the other DAW changed of it; nothing
+  says so. Why: the export marks a bounce only by its name (`bounceSuffix`) and its id
+  ("t12b" beside "t12"), and the import (`ReadTracks::isBounce()`, `src/model/project/DawProject.cpp`) can't take an
+  id that pairs with none as a sign that a track is the song's, as another DAW that saved the file again may have
+  made ids of its own; so in a file from the export (by its application's name, or its comment naming a version)
+  the name decides. A file from anywhere else keeps every track. To fix: where the file kept the export's ids (every
+  track's is "t" and a number, or that and "b"), let the id decide both ways, so that a track with a plain id is
+  never a bounce, and let the names decide only where another DAW gave ids of its own; or give a bounce a mark of
+  its own in the file (the comment listing the bounces' ids, say), written by `writeTrack()` and read by
+  `isBounce()`. No test has the id rule decide alone yet (a file whose ids are kept and whose bounce is renamed).
 
 ## Versions
 

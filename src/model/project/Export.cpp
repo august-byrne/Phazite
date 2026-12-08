@@ -17,6 +17,7 @@
 #include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-project.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
@@ -27,6 +28,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::project;
+
 namespace
 {
     constexpr int flacQuality = 5;            // JUCE's "5 (Default)", the FLAC tools' own default
@@ -70,7 +73,7 @@ namespace
 
         if (reader == nullptr || reader->sampleRate <= 0.0)
         {
-            report.result = juce::Result::fail ("Phazite couldn't read the exported file back.");
+            report.result = juce::Result::fail (words::exports::couldntReadBack);
             return report;
         }
 
@@ -98,14 +101,14 @@ namespace
     juce::Result checkExport (const Song& song, const ExportSettings& settings)
     {
         if (! isValid (settings))
-            return juce::Result::fail ("Phazite can't export with these settings.");
+            return juce::Result::fail (words::exports::badSettings);
 
         if (! canExport (song))
-            return juce::Result::fail (isRecording (song) ? "Stop recording first."
-                                                          : "The song has no clips yet, so there is nothing to export.");
+            return juce::Result::fail (isRecording (song) ? juce::String (words::exports::stopRecording)
+                                                          : juce::String (words::exports::noClips));
 
         if (settings.stems && getStemChannels (song).empty())
-            return juce::Result::fail ("No channel plays anything, so there are no stems to export.");
+            return juce::Result::fail (words::exports::noStems);
 
         return juce::Result::ok();
     }
@@ -185,7 +188,7 @@ namespace
             gain = juce::jlimit (0.0f, 100.0f, juce::Decibels::decibelsToGain ((float) gainDb));
         }
 
-        const auto failed = juce::Result::fail ("Phazite couldn't write " + file.getFileName() + ".");
+        const auto failed = juce::Result::fail (words::exports::couldntWrite (file.getFileName()));
         juce::WavAudioFormat wav;
         const auto reader = makeAudioReader (wav, std::make_unique<juce::FileInputStream> (floats));
         auto writer = makeWriter (file, settings.sampleRate, &settings);
@@ -201,7 +204,7 @@ namespace
         for (juce::int64 position = 0; position < reader->lengthInSamples; position += renderPart)
         {
             if (render.isCancelled())
-                return juce::Result::fail ("Cancelled.");
+                return juce::Result::fail (words::exports::cancelled);
 
             const auto length = (int) std::min<juce::int64> (renderPart, reader->lengthInSamples - position);
             reader->read (&part, 0, length, position, true, true);
@@ -288,7 +291,8 @@ std::vector<TrackID> getStemChannels (const Song& song)
 juce::String getStemFileName (int index, const juce::String& channelName, const juce::String& suffix)
 {
     const auto name = makeUsableFileName (channelName.trim());
-    return juce::String (index + 1).paddedLeft ('0', 2) + " " + (name.isNotEmpty() ? name : juce::String ("Track")) + suffix;
+    return juce::String (index + 1).paddedLeft ('0', 2) + " " + (name.isNotEmpty() ? name : juce::String (words::exports::unnamedStem))
+           + suffix;
 }
 
 //==============================================================================
@@ -391,8 +395,7 @@ namespace
             renderer = nullptr; // the project plays its plug-ins again
 
             if (report.result.wasOk() && ! temporary.overwriteTargetFileWithTemporary())
-                report.result =
-                    juce::Result::fail ("Phazite couldn't replace " + report.file.getFileName() + ". Is it open in another app?");
+                report.result = juce::Result::fail (words::exports::couldntReplace (report.file.getFileName()));
 
             if (const auto callback = onFinished; callback != nullptr)
                 callback (report); // last: it may delete this
@@ -443,8 +446,7 @@ namespace
             {
                 deliverTo (
                     std::weak_ptr<StemsRender*> (alive),
-                    { juce::Result::fail ("Phazite couldn't make a folder in " + folder.getParentDirectory().getFullPathName() + "."),
-                      folder });
+                    { juce::Result::fail (words::exports::couldntMakeFolder (folder.getParentDirectory().getFullPathName())), folder });
                 return;
             }
 
@@ -514,10 +516,9 @@ namespace
             {
                 // The folder replaced goes to the recycle bin, or, on a system without one, away.
                 if (folder.exists() && ! folder.moveToTrash() && ! folder.deleteRecursively())
-                    report.result = juce::Result::fail ("Phazite couldn't move the old " + folder.getFileName()
-                                                        + " to the recycle bin. Is a file in it open in another app?");
+                    report.result = juce::Result::fail (words::exports::couldntTrashOld (folder.getFileName()));
                 else if (! temporaryFolder.moveFileTo (folder))
-                    report.result = juce::Result::fail ("Phazite couldn't name the stems' folder " + folder.getFileName() + ".");
+                    report.result = juce::Result::fail (words::exports::couldntNameStems (folder.getFileName()));
                 else
                     report.stems = stems;
             }

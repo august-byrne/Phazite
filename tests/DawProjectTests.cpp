@@ -1913,6 +1913,107 @@ TEST_CASE ("A DAWproject shaped as Studio One writes one: one copy of a recordin
     phazite::test::checkSessionIdle (session);
 }
 
+TEST_CASE ("A track another DAW's DAWproject names as Phazite names a bounce opens as a track, alone or beside one of its name")
+{
+    // Phazite leaves out only the bounces its own export added, each beside the track it plays (the test of a DAWproject that
+    // opens as a new song): a track of another DAW's file is the song's, whatever its name.
+    TemporaryFolder folder;
+    const auto vox = writeSound (folder.folder.getChildFile ("Vox.wav"), 2.0);
+
+    const auto importNames = [&folder, &vox] (const juce::String& fileName, const juce::String& projectXml)
+    {
+        const auto file = writeArchive (folder.folder.getChildFile (fileName), projectXml, { { "Audio/Vox.wav", vox } });
+        const auto read = phazite::readDawProject (file);
+        REQUIRE (read.project != nullptr);
+        TestSong into;
+        const auto& imported = *phazite::findSong (into.context);
+        phazite::takeDawProject (*phazite::findSong (into.context), read);
+        juce::StringArray names;
+
+        for (const auto track : phazite::getTrackIDs (imported))
+            names.add (phazite::getTrackName (imported, track));
+
+        return names;
+    };
+
+    const auto alone = importNames ("Alone.dawproject", getStudioOneProject().replace ("name=\"Vocals\"", "name=\"Vocals (bounce)\""));
+    INFO (alone.joinIntoString (", ").toStdString());
+    CHECK (alone.contains ("Vocals (bounce)"));
+    CHECK (alone.contains ("Reverb"));
+
+    const auto beside = importNames ("Beside.dawproject", getStudioOneProject().replace ("name=\"Reverb\"", "name=\"Vocals (bounce)\""));
+    INFO (beside.joinIntoString (", ").toStdString());
+    CHECK (beside.contains ("Vocals"));
+    CHECK (beside.contains ("Vocals (bounce)"));
+}
+
+TEST_CASE ("A version's DAWproject saved again by another DAW comes back without the bounces Phazite added, its ids kept or not")
+{
+    // The other DAW names itself as the application that wrote the file, and keeps the comment that names the version; one
+    // makes its elements' ids its own too. Either way the bounce beside Lead is Phazite's, never a track of the song's: as a
+    // new song and as a branch from its version, the song's tracks come back, none twice.
+    for (const auto idsOfItsOwn : { false, true })
+    {
+        INFO ("the other DAW's own ids: " << idsOfItsOwn);
+        TestSong s;
+        const auto bass = s.addTrack ("Bass"), lead = s.addTrack ("Lead");
+        s.addNote (s.addMidiClip (bass, 0.0, 4.0), 36, 0.0, 1.0);
+        s.setInstrument (lead, phazite::devices::Synth::typeID); // which another DAW can't play: bounced
+        s.addNote (s.addMidiClip (lead, 0.0, 4.0), 60, 0.0, 2.0);
+        const auto first = keepVersion (s.context, "First");
+
+        const auto namesOf = [] (const phazite::Song& song)
+        {
+            juce::StringArray names;
+
+            for (const auto track : phazite::getTrackIDs (song))
+                names.add (phazite::getTrackName (song, track));
+
+            return names;
+        };
+
+        auto& exported = *phazite::findSong (s.context);
+        const auto written = namesOf (exported);
+        exported.storeDeviceStates();
+        auto content = phazite::describeDawProject (exported, "Test", "Exported by Phazite from the version \"First\" (" + first + ").");
+        content.bounces.clear(); // what another DAW would play of Lead, not rendered here
+        REQUIRE (find (*content.project, "Track", "name", "Lead (bounce)") != nullptr);
+        auto* application = content.project->getChildByName ("Application");
+        REQUIRE (application != nullptr);
+        application->setAttribute ("name", "Another DAW");
+
+        if (idsOfItsOwn)
+            saveAsAnotherDaw (*content.project);
+
+        TemporaryFolder folder;
+        const auto file = folder.folder.getChildFile ("Back.dawproject");
+        REQUIRE (phazite::writeDawProject (content, {}, file).wasOk());
+        const auto read = std::make_shared<phazite::DawProjectFile> (phazite::readDawProject (file));
+        REQUIRE (read->project != nullptr);
+        REQUIRE (read->fromVersion == first);
+
+        // As a new song: the song's tracks, no bounce among them.
+        {
+            TestSong into;
+            phazite::takeDawProject (*phazite::findSong (into.context), *read);
+            const auto names = namesOf (*phazite::findSong (into.context));
+            INFO (names.joinIntoString (", ").toStdString());
+            CHECK (names == written);
+        }
+
+        // As a branch from its version: the same tracks, none added, so nothing plays twice.
+        std::optional<bool> imported;
+        const auto told = [&imported] (bool done, const juce::StringArray&) { imported = done; };
+        REQUIRE (phazite::test::finished (s.context, [&] { return phazite::importDawProjectAsBranch (s.context, read, s.save, told); }));
+        REQUIRE (imported.has_value());
+        CHECK (*imported);
+        CHECK (phazite::getCurrentBranch (s.context)->name != "main");
+        const auto names = namesOf (*phazite::findSong (s.context));
+        INFO (names.joinIntoString (", ").toStdString());
+        CHECK (names == written);
+    }
+}
+
 TEST_CASE ("A DAWproject with a note a million beats along, or audio from past where a file can end, opens within a song's ranges")
 {
     TemporaryFolder folder;

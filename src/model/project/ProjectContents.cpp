@@ -15,6 +15,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/plugins/internal/PluginInstances.h"
 
+#include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-project.h>
 #include <juce_events/juce_events.h>
 
@@ -28,6 +29,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::project;
+namespace arrangement = ::phazite::text::model::arrangement;
 
 namespace
 {
@@ -48,7 +50,7 @@ namespace
             channels.push_back ({ id, getTrackName (song, id) });
 
         if (const auto master = getMasterID (song); hasTrack (song, master))
-            channels.push_back ({ master, "Master" });
+            channels.push_back ({ master, arrangement::names::master });
 
         return channels;
     }
@@ -222,7 +224,7 @@ void MissingAudioCheck::start (const juce::Array<juce::File>& files)
         --checksUnderWay;
     };
 
-    if (! runLeftBehind ("Phazite missing files", std::move (checkFiles)))
+    if (! runLeftBehind ("Phazite missing files", std::move (checkFiles))) // not user text: a thread's name
     {
         --checksUnderWay;
         running = nullptr;
@@ -271,10 +273,8 @@ bool locateAudioFile (ProjectContext& context, const juce::String& path, const j
 
     // Copied into the project in the background, as an import copies a file (known bug 123); the path replaced once it is.
     return bringFilesIntoProject (*song, { .files = { found },
-                                           .title = "Copying " + found.getFileName(),
-                                           .problem = found.getFileName()
-                                                      + " didn't take the missing file's place: the project changed while it "
-                                                        "was copied in.",
+                                           .title = words::locating::copying (found.getFileName()),
+                                           .problem = words::locating::projectChanged (found.getFileName()),
                                            .apply = [&context, path, found] { return locateAudioFileNow (context, path, found); } });
 }
 
@@ -399,7 +399,7 @@ bool locateInstrument (ProjectContext& context, const juce::String& path, const 
         return false;
 
     // Each sampler keeps its mode: one that plays its sample now plays the instrument found once it is in Instrument mode.
-    const UndoStep step (*song, "Locate Instrument");
+    const UndoStep step (*song, words::steps::locateInstrument);
 
     for (const auto id : samplers)
         setDeviceSound (*song, id, schema::samplerInstrument, newPath);

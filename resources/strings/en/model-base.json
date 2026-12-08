@@ -1,1 +1,35 @@
-{}
+{
+  "copies_note": "Why a file couldn't be copied, put after the file's name in a notice: {{why}} is what the operating system said, {{held}}, {{total}}, {{read}} and {{now}} are counts of bytes.",
+  "copies": {
+    "couldntBeRead": "it couldn't be read ({{why}})",
+    "copyNotMade": "its copy couldn't be made ({{why}})",
+    "cancelled": "the copy was cancelled",
+    "notReadToEnd": "it couldn't be read to its end ({{why}})",
+    "copyNotWritten": "its copy couldn't be written ({{why}})",
+    "copyHolds": "its copy holds {{held}} bytes of {{total}}",
+    "changedWhileCopied": "it changed while it was copied ({{read}} bytes read, {{now}} there now)",
+    "timeNotSet": "its copy's time of change couldn't be set"
+  },
+  "writes_note": "Why a file couldn't be written whole.",
+  "writes": {
+    "notAllWritten": "Not all of it could be written.",
+    "notEnoughSpace": "There is not enough space on the disk.",
+    "notReplaced": "The file couldn't be replaced."
+  },
+  "songFiles_note": "Why a song's file couldn't be read, put after its name in a notice; {{line}} is the line of the file where it went wrong, {{what}} one of the other texts.",
+  "songFiles": {
+    "nothingWrong": "nothing wrong",
+    "tooLarge": "the file is larger than a song's file can be (2 GB)",
+    "tooLargeHere": "there isn't the memory to read the file on this computer now: close other programs and open it again",
+    "tooDeep": "its elements are nested more than 256 deep, which no song is",
+    "tooManyAttributes": "an element has more than 65,535 attributes, which no song's has",
+    "noElement": "it holds no XML element: it isn't a song's file",
+    "malformedTag": "a tag isn't written as XML writes one (a value without its quotes, a space after '<', a name missing)",
+    "unclosed": "the file ends before what it began is closed: it was cut short. Open a backup, an autosave or a version from its History",
+    "mismatchedEnd": "an end tag closes another element than the one open",
+    "unknownEntity": "an entity other than &amp;, &lt;, &gt;, &quot; and &apos;, which XML doesn't define",
+    "badCharacterReference": "a character reference (&#...;) without its digits or its ';'",
+    "afterTheRoot": "something follows the song's element: two files may have been joined",
+    "onLine": "line {{line}}: {{what}}"
+  }
+}

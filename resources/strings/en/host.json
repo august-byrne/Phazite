@@ -1,1 +1,10 @@
-{}
+{
+  "applicationName": "Phazite Plug-in Host",
+  "applicationName_note": "The name of the helper program that hosts plug-ins, as the operating system may show it.",
+  "refusals_note": "Why the helper program couldn't open a plug-in, which the plug-in's device says where it didn't load.",
+  "refusals": {
+    "descriptionCut": "The plug-in's description didn't come whole.",
+    "channelNotOpened": "The helper couldn't open the plug-in's channel.",
+    "notLoaded": "The plug-in didn't load."
+  }
+}

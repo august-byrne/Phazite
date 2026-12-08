@@ -33,6 +33,7 @@ namespace
         if (getPathsHeldHere().count (folder.getFullPathName()) > 0)
             return {};
 
+        // not user text: the lock's name
         auto lock = std::make_unique<juce::InterProcessLock> ("Phazite unsaved "
                                                               + juce::String::toHexString (folder.getFullPathName().hashCode64()));
 
@@ -55,7 +56,7 @@ namespace
     // What marks a folder of these as discarded (Don't Save, or a project closed with nothing to keep) as its project goes:
     // if it can't be deleted yet (a read given up still writing there as Phazite quits), the next start deletes it rather
     // than offering its project back.
-    constexpr const char* discardedMarker = "Discarded";
+    constexpr const char* discardedMarker = "Discarded"; // not user text: a file's name
 
     // Whether a file in a project's Audio folder is no audio to recover: empty (a name kept for a copy that never came) or a
     // copy's temporary file (juce::TemporaryFile's "<name>_temp<hex>", which writeWholeFile() writes into and a quit left).
@@ -106,7 +107,7 @@ namespace
         if (Project::hasNewerAutosave (projectFile))
             last = Project::getAutosaveFile (projectFile).getLastModificationTime();
 
-        for (const auto* name : { "Audio", "Generated", "Renders" })
+        for (const auto* name : { "Audio", "Generated", "Renders" }) // not user text: folders' names
             for (const auto& file : projectFile.getSiblingFile (name).findChildFiles (juce::File::findFiles, true))
                 if (const auto time = file.getLastModificationTime(); ! last.has_value() || time > *last)
                     last = time;

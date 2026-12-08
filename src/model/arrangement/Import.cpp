@@ -533,19 +533,19 @@ std::optional<juce::Colour> getColourForName (const juce::String& name)
 {
     struct Family
     {
-        const char* colourName; // in getTrackColours()
+        const char* colourName; // its key in getTrackColours()
         juce::StringArray words;
     };
 
     // The first family with a word in the name wins, so the more specific words come first.
     static const Family families[] = {
-        { "Blue", { "bass", "808", "sub" } },
-        { "Vermilion",
+        { trackColourKeys::blue, { "bass", "808", "sub" } },
+        { trackColourKeys::vermilion,
           { "kick", "snare", "clap", "hihat", "hi-hat", "hat", "perc", "drum", "cymbal", "crash", "shaker", "conga", "bongo" } },
-        { "Reddish purple", { "vocal", "vox", "voice", "choir", "acapella", "adlib" } },
-        { "Yellow", { "fx", "riser", "impact", "sweep", "noise", "uplifter", "downlifter", "whoosh" } },
-        { "Bluish green", { "guitar", "gtr", "string", "violin", "cello", "brass", "horn", "flute" } },
-        { "Sky blue", { "synth", "lead", "pad", "chord", "keys", "piano", "pluck", "arp", "bell", "organ" } },
+        { trackColourKeys::reddishPurple, { "vocal", "vox", "voice", "choir", "acapella", "adlib" } },
+        { trackColourKeys::yellow, { "fx", "riser", "impact", "sweep", "noise", "uplifter", "downlifter", "whoosh" } },
+        { trackColourKeys::bluishGreen, { "guitar", "gtr", "string", "violin", "cello", "brass", "horn", "flute" } },
+        { trackColourKeys::skyBlue, { "synth", "lead", "pad", "chord", "keys", "piano", "pluck", "arp", "bell", "organ" } },
     };
 
     const auto lower = name.toLowerCase();
@@ -749,7 +749,8 @@ namespace
 
         juce::String getTitle() const override
         {
-            return "Importing " + (paths.size() == 1 ? juce::File (paths[0]).getFileName() : juce::String (paths.size()) + " files");
+            return paths.size() == 1 ? juce::String (words::audioWork::importingFile (juce::File (paths[0]).getFileName()))
+                                     : juce::String (words::audioWork::importingFiles (paths.size()));
         }
 
         juce::File getFolder() const override { return projectFile.getParentDirectory(); }
@@ -779,17 +780,16 @@ namespace
 
             // Copied into another folder's Audio: the project moved meanwhile (a first save), and its clips would play from
             // the folder it left.
-            const auto why = song.getFile() != projectFile ? juce::String ("The project moved to another folder while Phazite copied ")
-                                                                 + describeFiles() + " into it."
+            const auto why = song.getFile() != projectFile
+                                 ? describeWhy (words::audioWork::movedWhileCopyingFile, words::audioWork::movedWhileCopyingFiles)
                              : target.isValid() && ! hasTrack (song, target)
-                                 ? "The track " + describeFiles() + (paths.size() == 1 ? " was" : " were") + " dropped on went before "
-                                       + (paths.size() == 1 ? "it was" : "they were") + " read."
+                                 ? describeWhy (words::audioWork::trackGoneFile, words::audioWork::trackGoneFiles)
                                  : juce::String();
 
             if (why.isNotEmpty())
             {
                 discard (context);
-                reportProblem (context, "Nothing was imported", why + " Drop " + (paths.size() == 1 ? "it" : "them") + " again.");
+                reportProblem (context, words::audioWork::nothingImported, why);
                 return;
             }
 
@@ -821,7 +821,11 @@ namespace
         std::vector<ImportedFile> files; // as read, on the work's thread, then on the message thread
         CopiesMade copies;               // the copies it wrote, as its read's thread writes them
 
-        juce::String describeFiles() const { return paths.size() == 1 ? juce::File (paths[0]).getFileName() : "the files"; }
+        // Why nothing was imported, of the one file by its name, or of the files.
+        juce::String describeWhy (text::Built (*ofOne) (text::Part), text::Text ofMany) const
+        {
+            return paths.size() == 1 ? juce::String (ofOne (juce::File (paths[0]).getFileName())) : juce::String (ofMany);
+        }
     };
 
     // Files brought into the project for a change that names them (bringFilesIntoProject()).
@@ -887,7 +891,7 @@ namespace
             }
 
             discard (context);
-            reportProblem (context, "Nothing was changed", bring.problem);
+            reportProblem (context, words::audioWork::nothingChanged, bring.problem);
         }
 
         void discard (ProjectContext& context) override

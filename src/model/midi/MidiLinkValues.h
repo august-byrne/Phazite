@@ -19,14 +19,6 @@ struct MidiController
     auto operator<=> (const MidiController&) const = default;
 };
 
-// "CC 21, Channel 1", as the menus and the Project view name it; and "CC 21 on channel 1", as a sentence says it.
-inline juce::String describeMidiController (MidiController controller)
-{
-    return "CC " + juce::String (controller.number) + ", Channel " + juce::String (controller.channel);
-}
-
-inline juce::String describeMidiControllerInText (MidiController controller)
-{
-    return "CC " + juce::String (controller.number) + " on channel " + juce::String (controller.channel);
-}
+// "CC 21, Channel 1", as the menus and the Project view name it (MidiLinkModel.cpp).
+juce::String describeMidiController (MidiController controller);
 } // namespace phazite

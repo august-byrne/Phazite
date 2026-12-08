@@ -22,12 +22,15 @@
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-arrangement.h>
 #include <algorithm>
 #include <numeric>
 #include <optional>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+
 namespace
 {
     SongSection makeSongSection (const Section& section)
@@ -60,7 +63,7 @@ namespace
 
         if (track->isMaster())
         {
-            row.name = "Master";
+            row.name = words::names::master;
             row.colour = getTrackColours().back().colour;
             row.kind = TrackType::master;
             return row;
@@ -345,10 +348,10 @@ juce::String whyClipsCantGo (const ProjectContext& context, TrackID id, const st
     if (! holdsClips (*song, id))
     {
         const auto kind = getTrackKind (*song, id);
-        return kind == TrackValue::Kind::master        ? "The master holds no clips"
-               : kind == TrackValue::Kind::returnTrack ? "A return holds no clips"
-               : kind == TrackValue::Kind::folder      ? "A folder holds no clips"
-                                                       : "This row holds no clips";
+        return kind == TrackValue::Kind::master        ? words::noClips::onMaster
+               : kind == TrackValue::Kind::returnTrack ? words::noClips::onReturn
+               : kind == TrackValue::Kind::folder      ? words::noClips::onFolder
+                                                       : words::noClips::onRow;
     }
 
     auto anyMidi = false, anyAudio = false;
@@ -360,14 +363,13 @@ juce::String whyClipsCantGo (const ProjectContext& context, TrackID id, const st
     }
 
     if (anyMidi && anyAudio)
-        return "Audio and note clips can't share a track";
+        return words::noClips::audioAndNotes;
 
     if (anyMidi && ! canTrackHold (*song, id, true, leaving))
-        return "A note clip can't go on a track of audio";
+        return words::noClips::notesOnAudio;
 
     if (anyAudio && ! canTrackHold (*song, id, false, leaving))
-        return hasInstrument (*song, id) ? "An audio clip can't go on a track with an instrument"
-                                         : "An audio clip can't go on a track of notes";
+        return hasInstrument (*song, id) ? words::noClips::audioWithInstrument : words::noClips::audioOnNotes;
 
     return {};
 }

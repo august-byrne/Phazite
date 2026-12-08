@@ -1,1 +1,7 @@
-{}
+{
+  "parameters_note": "The names of the parameters Phazite's engine plays itself, which menus, lanes and controls show.",
+  "parameters": {
+    "crossover": "Crossover",
+    "crossover_note": "Where a container's chain's band of frequencies starts."
+  }
+}

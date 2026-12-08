@@ -1,10 +1,20 @@
 {
-  "renders_note": "Why a render doesn't start: {{names}} lists what is still loading, the count how many.",
+  "renders_note": "Why a render doesn't start, or what went wrong as it played: {{names}} lists what is still loading, the count how many; {{plugin}} is a plug-in's name and {{file}} a file's.",
   "renders": {
     "pluginsLoading_one": "{{names}} is still loading. Render again once the project's plug-ins have loaded.",
     "pluginsLoading_other": "{{names}} are still loading. Render again once the project's plug-ins have loaded.",
     "instrumentsLoading_one": "{{names}} is still loading. Render again once the project's instruments have loaded.",
-    "instrumentsLoading_other": "{{names}} are still loading. Render again once the project's instruments have loaded."
+    "instrumentsLoading_other": "{{names}} are still loading. Render again once the project's instruments have loaded.",
+    "busy": "Playback is busy. Try again in a moment.",
+    "couldntWrite": "Phazite couldn't write {{file}}.",
+    "pluginCrashed": "{{plugin}} has crashed. Reload the plug-in, then render again.",
+    "pluginCrashedRendering": "{{plugin}} crashed while Phazite rendered. Reload the plug-in, then render again.",
+    "cancelled": "Cancelled."
+  },
+  "deviceStarted_note": "Why recording stopped when the audio device started again: {{now}} and {{recordedAt}} are sample rates with their unit (\"48 kHz\").",
+  "deviceStarted": {
+    "again": "The audio device started again (its buffer or its delays may have changed), so Phazite stopped recording and kept what it had recorded until then.",
+    "atAnotherRate": "The audio device started again at {{now}}, not at the {{recordedAt}} the recording was made at, so Phazite stopped recording and kept what it had recorded until then."
   },
   "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
   "steps": {

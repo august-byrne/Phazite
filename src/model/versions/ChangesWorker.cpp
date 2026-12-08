@@ -7,6 +7,9 @@
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/TracksValue.h"
 
+#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-versions.h>
+
 #include <algorithm>
 #include <atomic>
 #include <set>
@@ -15,6 +18,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::versions::names;
+namespace trackNames = ::phazite::text::model::arrangement::names;
+
 namespace
 {
     std::atomic<juce::int64> tracksCompared { 0 };
@@ -88,7 +94,7 @@ struct ChangesWorker::State
             automatableBefore[ChangesWorker::masterKey] = getMasterAutomatableIDs (*reference);
 
         referenceOrder = makeTrackOrder (reference->tracks);
-        songLine.name = "Song";
+        songLine.name = words::song;
 
         // The song as it was given: what it is now, until a round says otherwise.
         if (knownTheSame)
@@ -389,7 +395,7 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
             addLine (id.getRaw(), getTrackNameIn (reference.tracks, s.referenceOrder, id), false);
 
     if (reference.tracks.master.id.isValid() && taken.tracks.master.id.isValid())
-        addLine (masterKey, "Master", true);
+        addLine (masterKey, trackNames::master, true);
 
     if (! s.songLine.what.isEmpty())
         result.changes.push_back (s.songLine);

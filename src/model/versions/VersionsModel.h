@@ -269,6 +269,8 @@ bool canSwitchBranch (const ProjectContext&);
 // import can't be made: "Create Branch first" while the song's branch isn't in the folder (VersionHistory.h: missingBranch),
 // whose way out is Create Branch from the song as it is. None while it can.
 juce::String whyNotSwitchBranch (const ProjectContext&);
+// The start of whyNotSwitchBranch(), up to its colon, as the branch picker shows it beside the branches: what to do first.
+juce::String whyNotSwitchBranchInShort (const ProjectContext&);
 bool canMakeBranch (const ProjectContext&);
 
 // A branch named anew, as toBranchName() makes the name: false for an empty one, or one another branch has (in any case).
@@ -403,10 +405,11 @@ juce::String getBounceProblem (const ProjectContext&);
 // versions (ui/versions/VersionsView.h). Each restored as one undo step, the song as it is taken first.
 struct SnapshotInfo
 {
-    juce::int64 time = 0;  // when it was taken, which names it
-    juce::String branch;   // the name of the branch the song was on, none for one deleted since
-    juce::String reason;   // why it was taken, as the view says it: "Auto-saved", "Before Restore"
-    juce::String branchID; // that branch, whose line the history shows it on: none for one deleted since
+    juce::int64 time = 0;   // when it was taken, which names it
+    juce::String branch;    // the name of the branch the song was on, none for one deleted since
+    juce::String reason;    // why it was taken, as the view says it: "Auto-saved", "Before Restore"
+    juce::String branchID;  // that branch, whose line the history shows it on: none for one deleted since
+    bool automatic = false; // taken as the song changed ("Auto-saved"), not before a command or as the project opened
 
     bool operator== (const SnapshotInfo&) const = default;
 };

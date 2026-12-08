@@ -140,5 +140,51 @@
     "removeTempoChanges": "Remove Tempo Changes",
     "changeTimeSignature": "Change Time Signature",
     "changeTimeSignatures": "Change Time Signatures"
+  },
+  "recording_note": "What recording tells: a notice's title, then its text. {{inputs}} lists inputs (\"In 1/2 and In 3/4\"), {{place}} is a place in the song (songPlaces), {{tracks}} the tracks with what was lost on each, one after another.",
+  "recording": {
+    "stopped": "Recording stopped",
+    "cantRecordInput": "Phazite can't record an input",
+    "noFileFor": "Phazite couldn't make a file in the project's Audio folder for {{inputs}}, so it isn't recorded. Check that the drive is there and has room.",
+    "noFileForGoingOn": "Phazite couldn't make a file in the project's Audio folder for {{inputs}}, so it isn't recorded from where the playhead was moved, and what was recorded before is kept. Check that the drive is there and has room.",
+    "littleRoom": "Little room left to record",
+    "roomFor": "The drive the project records onto has room for {{room}} of recording. Phazite stops recording, keeping what it wrote, if the drive fills up.",
+    "roomFor_note": "{{room}} is how long a recording the drive has room for (rooms).",
+    "partLost": "Part of the recording was lost",
+    "writeFailed": "Phazite couldn't write the recording to the drive (it may be full, or gone), so it stopped recording and kept what it wrote, to {{place}}. Make room on the drive, or save the project elsewhere, before recording again.",
+    "lost": "The drive didn't keep up while recording, so Phazite kept the take in time with silence where sound was lost: {{tracks}}.",
+    "lostOnTrack": "{{track}} at {{places}}",
+    "lostOnTrack_note": "A track and the places where sound was lost on it (\"Vocal at bar 5 (2.0 s) and bar 9 (350 ms)\").",
+    "lostAt": "{{place}} ({{duration}})",
+    "lostAt_note": "Where sound was lost, and for how long."
+  },
+  "rooms_note": "How long a recording the drive has room for, in whole minutes.",
+  "rooms": {
+    "minutes_one": "about a minute",
+    "minutes_other": "about {{count}} minutes",
+    "lessThanAMinute": "less than a minute"
+  },
+  "songPlaces_note": "A place in the song as a notice says it: bars and beats counted from 1, and in a looped range that recording went round, the take it is in.",
+  "songPlaces": {
+    "atBar": "bar {{bar}}",
+    "atBarAndBeat": "bar {{bar}}, beat {{beat}}",
+    "ofTake": "{{place}} of take {{take}}"
+  },
+  "inputNames_note": "A track's input, as the record targets and the input menus name it: {{input}} is the input's channels (\"1/2\").",
+  "inputNames": {
+    "none": "No input",
+    "named": "In {{input}}",
+    "midi": "MIDI"
+  },
+  "recordTarget": "{{track}} ({{input}})",
+  "recordTarget_note": "A track that records, and what it records from: \"Vocal (In 1/2)\", \"Keys (MIDI)\".",
+  "newAudioTrack": "Audio",
+  "newAudioTrack_note": "The name of a track added for an input.",
+  "newAudioTrackNumbered": "Audio {{number}}",
+  "newAudioTrackNumbered_note": "A track added for an input, when a track named Audio is there already: the first number from 2 that no track has.",
+  "takeFiles_note": "The name of a recording's file in the project's Audio folder: the track's name, or the word for a recording where the track has none, and the take's number from 1.",
+  "takeFiles": {
+    "unnamed": "Recording",
+    "numbered": "{{name}} Take {{take}}"
   }
 }

@@ -203,7 +203,7 @@ namespace
         }
 
         const auto made = replaceNotes (*song, {}, notes);
-        tellNotesMade (*song, describePaste (clipboard), "Paste", notes.size(), made.size());
+        tellNotesMade (*song, describePaste (clipboard), NotesMadeBy::paste, notes.size(), made.size());
         context.getSongSelection().selectNotes (made);
     }
 

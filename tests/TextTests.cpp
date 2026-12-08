@@ -12,6 +12,7 @@
 #include "text/Text.h"
 #include "ui/components/ValueText.h"
 #include <PhaziteText/lists.h>
+#include <PhaziteText/model-versions.h>
 #include <PhaziteText/tests.h>
 #include <PhaziteText/units.h>
 
@@ -173,6 +174,33 @@ TEST_CASE ("A list is joined with the table's words, whatever holds its items")
 
     // The words are the table's: the list's patterns, as a translator would change them.
     CHECK (std::string_view (phazite::text::lists::two_text) == "{{first}} and {{second}}");
+}
+
+TEST_CASE ("A list of any length reads as a sentence lists it, and a version's age counts its minutes, hours and days in words")
+{
+    juce::StringArray some;
+    const auto listed = [&some] { return asString (joinList (some)); };
+
+    CHECK (listed() == "");
+    some.add ("Bass");
+    CHECK (listed() == "Bass");
+    some.add ("Drums, Left");
+    CHECK (listed() == "Bass and Drums, Left");
+    some.add ("Keys");
+    CHECK (listed() == "Bass, Drums, Left and Keys");
+    some.add ("Lead");
+    CHECK (listed() == "Bass, Drums, Left, Keys and Lead");
+
+    namespace ago = phazite::text::model::versions::ago;
+    CHECK (juce::String (ago::justNow) == "just now");
+    CHECK (juce::String (ago::minutes (1)) == "1 minute ago");
+    CHECK (juce::String (ago::minutes (2)) == "2 minutes ago");
+    CHECK (juce::String (ago::minutes (59)) == "59 minutes ago");
+    CHECK (juce::String (ago::hours (1)) == "1 hour ago");
+    CHECK (juce::String (ago::hours (23)) == "23 hours ago");
+    CHECK (juce::String (ago::days (1)) == "1 day ago");
+    CHECK (juce::String (ago::days (29)) == "29 days ago");
+    CHECK (juce::String (ago::onDay (std::string_view ("12 Oct 2026"))) == "on 12 Oct 2026");
 }
 
 TEST_CASE ("A unit typed back is read in the table's words: the unit as shown, in any case, and its typed list")

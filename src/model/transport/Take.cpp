@@ -27,10 +27,12 @@
 #include <utility>
 #include <vector>
 
+#include <PhaziteText/model-transport.h>
 #include <PhaziteText/units.h>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::transport;
 namespace units = ::phazite::text::units;
 
 namespace
@@ -69,22 +71,13 @@ namespace
     {
         const auto bar = bars.getBarAt (place);
         const auto beat = (int) std::floor ((place - bars.getBarStart (bar)).inBeats() + 1.0e-6);
-        return "bar " + juce::String (bar + 1) + (beat > 0 ? ", beat " + juce::String (beat + 1) : juce::String());
+        return beat > 0 ? words::songPlaces::atBarAndBeat (bar + 1, beat + 1) : words::songPlaces::atBar (bar + 1);
     }
 
     // So long, as the user reads it: "2.0 s", or "350 ms" under a second.
     juce::String describeDuration (double seconds)
     {
         return seconds < 0.95 ? units::milliseconds (juce::roundToInt (seconds * 1000.0)) : units::seconds (juce::String (seconds, 1));
-    }
-
-    // "A", "A and B", "A, B and C".
-    juce::String joinAsWords (const juce::StringArray& parts)
-    {
-        if (parts.size() < 2)
-            return parts.joinIntoString ({});
-
-        return parts.joinIntoString (", ", 0, parts.size() - 1) + " and " + parts[parts.size() - 1];
     }
 
     // MIDI's controller numbers, and the pitch bend's middle.
@@ -174,12 +167,8 @@ std::optional<juce::String> describeLittleSpace (std::int64_t bytesFree, double 
 
     const auto seconds = std::max (0.0, (double) bytesFree / bytesPerSecond);
     const auto minutes = (int) std::floor (seconds / 60.0);
-    const auto room = minutes >= 2   ? "about " + juce::String (minutes) + " minutes"
-                      : minutes == 1 ? juce::String ("about a minute")
-                                     : "less than a minute";
-
-    return "The drive the project records onto has room for " + room
-           + " of recording. Phazite stops recording, keeping what it wrote, if the drive fills up.";
+    const auto room = minutes > 0 ? juce::String (words::rooms::minutes (minutes)) : juce::String (words::rooms::lessThanAMinute);
+    return juce::String (words::recording::roomFor (room));
 }
 
 // The file an input is written into, written straight through to the drive (not buffered), so that a write that fails is
@@ -534,16 +523,13 @@ std::unique_ptr<Take> Take::start (PlaybackSession& session, Take* goesOnFrom)
     if (session.onProblem != nullptr)
     {
         if (! notMade.isEmpty())
-            session.onProblem ("Phazite can't record an input",
-                               "Phazite couldn't make a file in the project's Audio folder for " + joinAsWords (notMade)
-                                   + (goesOnFrom != nullptr ? ", so it isn't recorded from where the playhead was moved, and what was "
-                                                              "recorded before is kept."
-                                                            : ", so it isn't recorded.")
-                                   + " Check that the drive is there and has room.");
+            session.onProblem (words::recording::cantRecordInput,
+                               goesOnFrom != nullptr ? juce::String (words::recording::noFileForGoingOn (text::joinList (notMade)))
+                                                     : juce::String (words::recording::noFileFor (text::joinList (notMade))));
 
         if (goesOnFrom == nullptr && ! take->audio.empty())
             if (const auto little = describeLittleSpace (take->audio.front()->file.getBytesFreeOnVolume(), (double) bytesPerFrame * rate))
-                session.onProblem ("Little room left to record", *little);
+                session.onProblem (words::recording::littleRoom, *little);
     }
 
     if (! take->midiTrack.isValid() && take->audio.empty())
@@ -702,10 +688,10 @@ void Take::place()
     }
 
     if (const auto lost = describeLost (startSample); lost.isNotEmpty() && session.onProblem != nullptr)
-        session.onProblem ("Part of the recording was lost", lost);
+        session.onProblem (words::recording::partLost, lost);
 
     if (const auto failed = describeFailedWrite (startSample); failed.isNotEmpty() && session.onProblem != nullptr)
-        session.onProblem ("Recording stopped", failed);
+        session.onProblem (words::recording::stopped, failed);
 }
 
 juce::String Take::describeFailedWrite (std::int64_t startSample) const
@@ -721,10 +707,7 @@ juce::String Take::describeFailedWrite (std::int64_t startSample) const
         shortest = std::min (shortest, std::max<std::int64_t> (0, take->written - std::max<std::int64_t> (0, take->lead)));
 
     const auto end = shortest == std::numeric_limits<std::int64_t>::max() ? startSample : startSample - audioShift + shortest;
-    return "Phazite couldn't write the recording to the drive (it may be full, or gone), so it stopped recording and kept what "
-           "it wrote, to "
-           + describeSample (looped.has_value() ? looped->fold (end) : end) + ". Make room on the drive, or save the project "
-           + "elsewhere, before recording again.";
+    return words::recording::writeFailed (describeSample (looped.has_value() ? looped->fold (end) : end));
 }
 
 juce::String Take::describeSample (std::int64_t sample) const
@@ -765,21 +748,20 @@ juce::String Take::describeLost (std::int64_t startSample) const
                 auto place = describePlace (bars, toBeat (looped.has_value() ? looped->fold (from) : from));
 
                 if (wentRound && from >= looped->start)
-                    place << " of take " << (looped->getRound (from) + 1);
+                    place = words::songPlaces::ofTake (place, (int) looped->getRound (from) + 1);
 
-                places.add (place + " (" + describeDuration ((double) (end - from) / rate) + ")");
+                places.add (words::recording::lostAt (place, describeDuration ((double) (end - from) / rate)));
             }
         }
 
         if (! places.isEmpty())
-            tracks.add (getTrackName (song, take->track) + " at " + joinAsWords (places));
+            tracks.add (words::recording::lostOnTrack (getTrackName (song, take->track), text::joinList (places)));
     }
 
     if (tracks.isEmpty())
         return {};
 
-    return "The drive didn't keep up while recording, so Phazite kept the take in time with silence where sound was lost: "
-           + tracks.joinIntoString ("; ") + ".";
+    return words::recording::lost (tracks.joinIntoString ("; "));
 }
 
 //==============================================================================

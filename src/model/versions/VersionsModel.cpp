@@ -32,7 +32,9 @@
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Recording.h"
 
+#include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-project.h>
 #include <PhaziteText/model-versions.h>
 #include <algorithm>
 #include <cmath>
@@ -48,6 +50,22 @@ namespace phazite
 {
 namespace words = ::phazite::text::model::versions;
 namespace categories = ::phazite::text::model::commands::categories;
+namespace trackNames = ::phazite::text::model::arrangement::names;
+namespace projectWords = ::phazite::text::model::project;
+
+namespace
+{
+    // Items joined as these notices always joined them, each after the one before by the table's words: "A and B and C".
+    juce::String joinEach (const juce::StringArray& items, text::Built (*join) (text::Part, text::Part))
+    {
+        auto joined = items[0];
+
+        for (int i = 1; i < items.size(); ++i)
+            joined = join (joined, items[i]);
+
+        return joined;
+    }
+} // namespace
 
 namespace
 {
@@ -166,23 +184,22 @@ namespace
         const auto* session = getSession (context);
 
         if (song != nullptr && song->isShowingOther() && ! showing)
-            return "A version was opened while the song was read: " + what + " Go Back to Now first.";
+            return words::refusals::openedWhileRead (what);
 
         if (song != nullptr && isRecording (*song))
-            return "The song started recording while it was read: " + what + " Stop recording first.";
+            return words::refusals::recordingWhileRead (what);
 
         if (session != nullptr && session->isLentToRender())
-            return "A render started while the song was read: " + what + " Let it finish first.";
+            return words::refusals::renderWhileRead (what);
 
-        return canChangeSongNow (context) ? juce::String() : "The project's versions are busy: " + what;
+        return canChangeSongNow (context) ? juce::String() : juce::String (words::refusals::versionsBusy (what));
     }
 
     // Why a restore of a commit that held an ID twice takes nothing: given anew as it was read, an item would come in as new,
     // beside the song's own, unseen (as a merge refuses such a commit).
     juce::String idsTwiceRefusal()
     {
-        return "Nothing was restored: that version holds an ID twice, or IDs too large to count on from, which no Phazite writes "
-               "(another tool wrote it), so what it holds can't be told from what the song has.";
+        return words::refusals::idsTwice;
     }
 
     // Why a version's song numbered otherwise than the song isn't matched with it by ID, for a line's restore and a merge to
@@ -190,18 +207,14 @@ namespace
     // Version) matches nothing that way, and takes it.
     juce::String otherNumberingRefusal (const juce::String& version)
     {
-        return "Nothing was restored: " + describeNumberedOtherwise (version)
-               + " Open the version to hear it, or restore the whole version (Restore This Version).";
+        return words::refusals::numberedOtherwise (describeNumberedOtherwise (version));
     }
 
     // Why a line's restore or discard takes nothing where it would give a track an ID the song holds now for something else
     // (ApplySong.h: givesTrackIDsHeldElsewhere()), after what it is (what: "Couldn't restore ..."), with what does work.
     juce::String idsElsewhereRefusal (const juce::String& what, const juce::String& whatWorks)
     {
-        return what
-               + ": it would give a track a number the song now gives something else (a branch made on another computer can "
-                 "number its items as this one does), so Phazite can't tell the two apart. "
-               + whatWorks;
+        return words::refusals::idsElsewhere (what, whatWorks);
     }
 
     // A merge's refusal for the same reason, with what does work: on another branch, going on from it there; on the song's
@@ -211,14 +224,12 @@ namespace
     {
         const auto* version = history.findVersion (versionID);
         const auto* branch = history.findCurrentBranch();
-        const auto name = version != nullptr ? "\"" + getDisplayName (*version) + "\"" : juce::String ("that version");
+        const auto name =
+            version != nullptr ? juce::String (words::names::quoted (getDisplayName (*version))) : juce::String (words::names::thatVersion);
         const auto ownBranch = version != nullptr && branch != nullptr && version->branch == branch->id;
+        const auto why = describeNumberedOtherwise (words::refusals::orTheBase (name));
 
-        return "Nothing was merged: " + describeNumberedOtherwise (name + " (or the version both lines have)")
-               + (ownBranch
-                      ? " To go on from the newer versions: Cancel Merge if its list is open, then Discard All Changes, then Take the "
-                        "Newer Versions (an automatic save keeps the song as it is now)."
-                      : " Switch to its branch to go on from it, or open it to hear it.");
+        return ownBranch ? words::refusals::mergeNumberedOtherwiseOwn (why) : words::refusals::mergeNumberedOtherwise (why);
     }
 
     // Restore from This Commit, once the commit's song is read.
@@ -231,7 +242,7 @@ namespace
         if (song == nullptr || version == nullptr)
             return false;
 
-        if (const auto why = whyNotChangeSongNow (context, "nothing was restored."); why.isNotEmpty())
+        if (const auto why = whyNotChangeSongNow (context, words::outcomes::nothingRestored); why.isNotEmpty())
             return VersionHistory::Taken::refused (why);
 
         if (read.idsGivenAnew)
@@ -359,18 +370,13 @@ juce::String describeNewerVersions (const ProjectContext& context)
         return {};
 
     // Said plainly, with what to do: one press, which the button beside it is.
-    const auto said = "'" + branch->name + "' has " + juce::String (newer) + (newer == 1 ? " newer version" : " newer versions")
-                      + " than the song grew from (saved on another computer, or since this project file was saved). ";
+    const auto said = juce::String (words::newer::has (newer, branch->name)) + " ";
 
     if (isMerging (context))
-        return said + "Save a version once the merge waiting has taken them in, or Cancel Merge first.";
+        return said + juce::String (words::newer::saveOnceMerged);
 
-    return said
-           + (history->mayHaveChanges() ? "Merge the Newer Versions merges them with the song's changes; save a version then to keep both."
-                                        : "Take the Newer Versions makes the song the branch's last version.")
-           + (history->canSaveOnBranch() ? " A version saved first goes its own way beside them, to merge later."
-                                         : " No version can be saved over them until then; Create Branch goes on from the version "
-                                           "the song grew from.");
+    return said + juce::String (history->mayHaveChanges() ? words::newer::mergeKeepsBoth : words::newer::takeMakesLast) + " "
+           + juce::String (history->canSaveOnBranch() ? words::newer::savedFirstGoesOwnWay : words::newer::noneSavedOver);
 }
 
 bool canTakeNewerVersions (const ProjectContext& context)
@@ -400,20 +406,17 @@ namespace
             return false;
 
         if (read.state == nullptr)
-            return VersionHistory::Taken::refused ("The branch's last version can't be read from the Versions folder: a piece of it is "
-                                                   "damaged or missing. Nothing was taken. Verify History says what is damaged.");
+            return VersionHistory::Taken::refused (words::refusals::lastUnreadable);
 
-        if (const auto why = whyNotChangeSongNow (context, "nothing was taken."); why.isNotEmpty())
+        if (const auto why = whyNotChangeSongNow (context, words::outcomes::nothingTaken); why.isNotEmpty())
             return VersionHistory::Taken::refused (why);
 
         // Changed meanwhile, the song has changes of its own: they would go. Merge the Newer Versions keeps them.
         if (history->countSongChanges() != changesThen || history->mayHaveChanges())
-            return VersionHistory::Taken::refused ("The song changed while the newer versions were read: nothing was taken. Merge "
-                                                   "the Newer Versions keeps the song's changes with them.");
+            return VersionHistory::Taken::refused (words::refusals::changedWhileNewerRead);
 
         if (! history->takeBaseFrom (versionID, read.state, read.parameters))
-            return VersionHistory::Taken::refused ("The branch moved on while its newer versions were read: nothing was taken. "
-                                                   "Try once more.");
+            return VersionHistory::Taken::refused (words::refusals::movedWhileNewerRead);
 
         // A change of its own, one undo step: the song made that version's, and its names moved with it, in the step.
         const UndoStep step (*song, words::steps::takeTheNewerVersions);
@@ -443,7 +446,7 @@ bool takeNewerVersions (ProjectContext& context)
         return startMerge (context, last->id);
 
     return startSongRead (
-        context, *history, "Reading \"" + getDisplayName (*last) + "\"", last->song, false,
+        context, *history, words::reads::ofVersion (getDisplayName (*last)), last->song, false,
         [&context, versionID = last->id, changesThen = history->countSongChanges()] (SongRead& read)
         { return takeInNewer (context, versionID, changesThen, read); }, Kept::asBaseline);
 }
@@ -648,7 +651,7 @@ bool saveVersion (ProjectContext& context, std::function<void (juce::Result)> do
     if (! backToNow (context))
     {
         if (done != nullptr)
-            done (juce::Result::fail ("Go Back to Now first: a render has the version open."));
+            done (juce::Result::fail (words::refusals::renderHasVersion));
 
         return false;
     }
@@ -658,7 +661,7 @@ bool saveVersion (ProjectContext& context, std::function<void (juce::Result)> do
     if (history == nullptr)
     {
         if (done != nullptr)
-            done (juce::Result::fail ("This song isn't a project's, so it keeps no versions."));
+            done (juce::Result::fail (words::refusals::noVersionsKept));
 
         return false;
     }
@@ -756,14 +759,13 @@ bool undoLastCommit (ProjectContext& context)
 
     // The commit before's song, which the changes are from then, read on the history's thread.
     return startSongRead (
-        context, *history, "Reading \"" + getDisplayName (*before) + "\"", before->song, false,
+        context, *history, words::reads::ofVersion (getDisplayName (*before)), before->song, false,
         [&context, undone = last->id] (SongRead& read) -> VersionHistory::Taken
         {
             auto* reading = findHistory (context);
 
             if (read.state == nullptr)
-                return VersionHistory::Taken::refused (
-                    "The version before can't be read from the Versions folder: a piece of it is damaged or missing. Verify History says what is damaged.");
+                return VersionHistory::Taken::refused (words::refusals::beforeUnreadable);
 
             const auto* lastNow = reading != nullptr ? reading->findLastVersion() : nullptr;
 
@@ -812,7 +814,7 @@ bool bringBackVersion (ProjectContext& context, const juce::String& versionID)
 
     // As much of it as can be read, on the history's thread: what a damaged piece held stays as it is now, and is told
     // (getRestoreProblem()).
-    return startSongRead (context, *history, "Reading \"" + getDisplayName (*version) + "\"", version->song, true,
+    return startSongRead (context, *history, words::reads::ofVersion (getDisplayName (*version)), version->song, true,
                           [&context, versionID] (SongRead& read) { return takeInBringBack (context, versionID, read); });
 }
 
@@ -840,7 +842,7 @@ bool compareWithVersion (ProjectContext& context, const juce::String& versionID)
         return true;
 
     return startSongRead (
-        context, *history, "Reading \"" + getDisplayName (*version) + "\"", version->song, false,
+        context, *history, words::reads::ofVersion (getDisplayName (*version)), version->song, false,
         [&context, versionID] (SongRead& read) -> VersionHistory::Taken
         {
             auto* reading = findHistory (context);
@@ -851,8 +853,7 @@ bool compareWithVersion (ProjectContext& context, const juce::String& versionID)
             reading->compareWith (versionID, read.state, std::move (read.parameters));
 
             if (read.state == nullptr)
-                return VersionHistory::Taken::refused ("That version can't be read from the Versions folder: a piece of it is "
-                                                       "damaged or missing. Verify History says what is damaged.");
+                return VersionHistory::Taken::refused (words::refusals::versionUnreadable);
 
             return true;
         },
@@ -893,11 +894,10 @@ bool takeBack (ProjectContext& context, const VersionChange& line)
     // song's IDs were given anew as it opened.
     if (! areNumberedAlike (*song, then))
     {
-        history->restoreRefused = compared != nullptr
-                                      ? otherNumberingRefusal ("\"" + getDisplayName (*compared) + "\"")
-                                      : "Nothing was discarded: " + describeNumberedOtherwise ("the last version")
-                                            + " Discard All Changes makes the whole song the last version again; or save a version "
-                                              "first, and a line's changes can be discarded from then on.";
+        history->restoreRefused =
+            compared != nullptr
+                ? otherNumberingRefusal (words::names::quoted (getDisplayName (*compared)))
+                : juce::String (words::refusals::nothingDiscarded (describeNumberedOtherwise (words::refusals::theLastVersion)));
         history->tellNow();
         return false;
     }
@@ -912,10 +912,10 @@ bool takeBack (ProjectContext& context, const VersionChange& line)
     if (! line.isSong && givesTrackIDsHeldElsewhere (*song, line.isMaster ? getMasterID (*song) : line.track, then))
     {
         history->restoreRefused =
-            compared != nullptr ? idsElsewhereRefusal ("Couldn't restore " + line.name + " from \"" + getDisplayName (*compared) + "\"",
-                                                       "Restore This Version takes the whole version.")
-                                : idsElsewhereRefusal ("Couldn't discard the changes in " + line.name,
-                                                       "Discard All Changes makes the whole song the last version again.");
+            compared != nullptr
+                ? idsElsewhereRefusal (words::refusals::couldntRestoreFrom (line.name, getDisplayName (*compared)),
+                                       words::refusals::restoreTakesWhole)
+                : idsElsewhereRefusal (words::refusals::couldntDiscardIn (line.name), words::refusals::discardAllTakesWhole);
         history->tellNow();
         return false;
     }
@@ -961,7 +961,7 @@ namespace
         if (song == nullptr || version == nullptr)
             return false;
 
-        if (const auto why = whyNotChangeSongNow (context, "nothing was restored."); why.isNotEmpty())
+        if (const auto why = whyNotChangeSongNow (context, words::outcomes::nothingRestored); why.isNotEmpty())
             return VersionHistory::Taken::refused (why);
 
         if (read.idsGivenAnew)
@@ -1048,10 +1048,10 @@ namespace
             if (! there && ! line.isMaster && holder.has_value())
             {
                 const auto id = TrackID::fromRaw (*holder);
-                const auto name = hasTrack (*song, id) ? "\"" + getTrackName (*song, id) + "\"" : juce::String ("a track gone since");
+                const auto name = hasTrack (*song, id) ? juce::String (words::names::quoted (getTrackName (*song, id)))
+                                                       : juce::String (words::refusals::trackGone);
                 history->restoreMissing.clear();
-                history->restoreRefused = "Couldn't restore " + line.name + " from \"" + getDisplayName (*version)
-                                          + "\": the version's piece of " + name + ", which may hold it, can't be read.";
+                history->restoreRefused = words::refusals::pieceUnreadable (line.name, getDisplayName (*version), name);
                 history->tellNow();
                 return false;
             }
@@ -1061,8 +1061,8 @@ namespace
         if (! line.isSong && givesTrackIDsHeldElsewhere (*song, line.isMaster ? getMasterID (*song) : line.track, then, read.standIns))
         {
             history->restoreMissing.clear();
-            history->restoreRefused = idsElsewhereRefusal ("Couldn't restore " + line.name + " from \"" + getDisplayName (*version) + "\"",
-                                                           "Restore This Version takes the whole version.");
+            history->restoreRefused = idsElsewhereRefusal (words::refusals::couldntRestoreFrom (line.name, getDisplayName (*version)),
+                                                           words::refusals::restoreTakesWhole);
             history->tellNow();
             return false;
         }
@@ -1093,7 +1093,7 @@ bool restoreFromVersion (ProjectContext& context, const juce::String& versionID,
         return false;
 
     // Read on the history's thread first.
-    return startSongRead (context, *history, "Reading \"" + getDisplayName (*version) + "\"", version->song, true,
+    return startSongRead (context, *history, words::reads::ofVersion (getDisplayName (*version)), version->song, true,
                           [&context, versionID, line] (SongRead& read) { return takeInRestoreLine (context, versionID, line, read); });
 }
 
@@ -1274,9 +1274,14 @@ juce::String whyNotSwitchBranch (const ProjectContext& context)
 {
     const auto* history = findHistory (context);
     return history != nullptr && history->isBranchMissing()
-               ? juce::String ("Create Branch first: the song's branch isn't in this folder, so a switch, a merge, Undo Last Version "
-                               "or a reset would leave the song on, or move, another branch.")
+               ? juce::String (words::refusals::branchMissingWhy (words::refusals::branchMissing))
                : juce::String();
+}
+
+juce::String whyNotSwitchBranchInShort (const ProjectContext& context)
+{
+    const auto* history = findHistory (context);
+    return history != nullptr && history->isBranchMissing() ? juce::String (words::refusals::branchMissing) : juce::String();
 }
 
 // What takes a switch's reads in: the song made the other's in place (switchSongInPlace()), as one; unless the song
@@ -1289,7 +1294,7 @@ VersionHistory::TakeIn takeInSwitch (ProjectContext& context, VersionHistory::Sw
     return [&context, plan, read, rounds]() mutable -> VersionHistory::Taken
     {
         auto* reading = findHistory (context);
-        const auto nothing = juce::String ("nothing was switched, the song and the branch as they were.");
+        const auto nothing = juce::String (words::outcomes::nothingSwitched);
 
         if (reading == nullptr)
             return false;
@@ -1355,9 +1360,9 @@ namespace
     {
         for (const auto& branch : history.getBranches())
             if (branch.id == branchID)
-                return "Reading branch '" + branch.name + "'";
+                return words::reads::ofBranch (branch.name);
 
-        return "Reading the branch";
+        return words::reads::theBranch;
     }
 } // namespace
 
@@ -1426,24 +1431,24 @@ juce::String describeBranchDeletion (const ProjectContext& context, const juce::
     const auto only = history->countVersionsOnlyOn (branchID);
 
     if (only > 0)
-        parts.add (juce::String (only) + (only == 1 ? " version" : " versions") + " that no other branch has");
+        parts.add (words::deletion::onlyOn (only));
 
     // Whether it has any is found out on the history's thread the first time it is asked for (canDeleteBranch() asks, as the
     // picker lists it): until it is known, said as maybe.
     using LeftSong = VersionHistory::LeftSong;
 
     if (const auto left = history->hasChangesLeftOn (branchID); ! left.has_value())
-        parts.add ("the changes left on it, if it has any");
+        parts.add (words::deletion::changesLeftMaybe);
     else if (*left == LeftSong::changed)
-        parts.add ("the changes left on it");
+        parts.add (words::deletion::changesLeft);
     else if (*left == LeftSong::unreadable)
-        parts.add ("what was left on it, which can't be read from the Versions folder to tell what it holds");
+        parts.add (words::deletion::leftUnreadable);
 
     if (parts.isEmpty())
         return {};
 
-    return "This also deletes " + parts.joinIntoString (", and ") + ". Recover Lost Versions brings "
-           + (parts.size() == 1 && only == 1 ? "it" : "them") + " back for 30 days.";
+    const auto listed = joinEach (parts, words::joins::eachCommaAnd);
+    return parts.size() == 1 && only == 1 ? words::deletion::alsoDeletesIt (listed) : words::deletion::alsoDeletesThem (listed);
 }
 
 bool deleteBranch (ProjectContext& context, const juce::String& branchID)
@@ -1724,24 +1729,20 @@ namespace
             auto* song = findSong (context);
             const auto* last = history != nullptr ? history->findBaseVersion() : nullptr;
             const auto* version = history != nullptr ? history->findVersion (start.version) : nullptr;
-            const auto name = version != nullptr ? "\"" + getDisplayName (*version) + "\"" : juce::String ("that version");
+            const auto name = version != nullptr ? juce::String (words::names::quoted (getDisplayName (*version)))
+                                                 : juce::String (words::names::thatVersion);
 
             if (song == nullptr || history == nullptr)
                 return false;
 
-            if (const auto why = whyNotChangeSongNow (context, "nothing was merged."); song->isShowingOther())
+            if (const auto why = whyNotChangeSongNow (context, words::outcomes::nothingMerged); song->isShowingOther())
                 return VersionHistory::Taken::refused (why);
 
             if (! worked->baseRead.has_value() || ! worked->theirsRead.has_value())
-                return VersionHistory::Taken::refused ("Nothing was merged: " + name
-                                                       + " or the version both lines have can't be read from the Versions folder. "
-                                                         "Verify History says what is damaged.");
+                return VersionHistory::Taken::refused (words::refusals::mergeUnreadable (name));
 
             if (worked->idsGivenAnew)
-                return VersionHistory::Taken::refused ("Nothing was merged: " + name
-                                                       + " or the version both lines have holds an ID twice, or IDs too large to count "
-                                                         "on from, which no Phazite writes (another tool wrote it), so what the two "
-                                                         "lines share can't be told apart.");
+                return VersionHistory::Taken::refused (words::refusals::mergeIdsTwice (name));
 
             // Numbered otherwise than the song as it was read against, or than the song now, made another whole meanwhile.
             if (worked->numberedOtherwise || getSongOwn (*song).idNumbering != start.ours.songOwn.idNumbering)
@@ -1749,7 +1750,7 @@ namespace
 
             if (last == nullptr || last->id != start.head || version == nullptr || history->getMerging().has_value()
                 || history->preview.has_value())
-                return VersionHistory::Taken::refused ("Nothing was merged: the branch moved on while " + name + " was read. Merge again.");
+                return VersionHistory::Taken::refused (words::refusals::mergeMovedOn (name));
 
             if (history->countSongChanges() != start.changesAtCopy)
             {
@@ -1775,11 +1776,7 @@ namespace
             }
 
             if (worked->heldTwice)
-                return VersionHistory::Taken::refused (
-                    "Nothing was merged: matched by the IDs earlier merges of these lines gave anew, " + name
-                    + " or the version both lines have would hold one ID for two different things, which a merge would make one "
-                      "(a history these lines' merges made that Phazite can't follow yet, or records another tool wrote). "
-                      "To bring over what you need from it, open that version and use Restore on its tracks.");
+                return VersionHistory::Taken::refused (words::refusals::mergeHeldTwice (name));
 
             if (worked->next > findNextID (*song) && ! worked->preview.renumbered.empty())
             {
@@ -1840,7 +1837,7 @@ bool startMerge (ProjectContext& context, const juce::String& versionID)
     start.ourParameters = history->readPluginParameters();
     start.changesAtCopy = history->countSongChanges();
 
-    return startCommandRead (context, *history, "Reading \"" + getDisplayName (*version) + "\" to merge it",
+    return startCommandRead (context, *history, words::reads::ofVersionToMerge (getDisplayName (*version)),
                              [&context, start, store = history->getStore()]() -> VersionHistory::TakeIn
                              {
                                  auto worked = std::make_shared<MergeWorked> (readMerge (*store, start));
@@ -1914,11 +1911,11 @@ bool resetToReadable (ProjectContext& context)
 
     // That commit's song, which the changes are from then, read on the history's thread first.
     return startSongRead (
-        context, *history, "Reading \"" + getDisplayName (*readable) + "\"", readable->song, false,
+        context, *history, words::reads::ofVersion (getDisplayName (*readable)), readable->song, false,
         [&context] (SongRead& read) -> VersionHistory::Taken
         {
             if (read.state == nullptr)
-                return VersionHistory::Taken::refused ("That version can't be read from the Versions folder any more: nothing was reset.");
+                return VersionHistory::Taken::refused (words::refusals::resetUnreadable);
 
             auto* reading = findHistory (context);
             return reading != nullptr && reading->resetToReadable (std::move (read.state), std::move (read.parameters));
@@ -2052,9 +2049,7 @@ namespace
 
         if (! record.has_value())
         {
-            history->mergeFailure = "Nothing was merged: Phazite couldn't write the song as it is into the project's Versions folder, "
-                                    "which Cancel Merge would need. Make room on the drive, or check that the folder can be written "
-                                    "to, then Merge again.";
+            history->mergeFailure = words::refusals::mergeNotKept;
             history->tellNow();
             return false;
         }
@@ -2094,7 +2089,7 @@ bool finishMerge (ProjectContext& context)
     // says why, as a commit's refusal does.
     if (history->isCopyingFolder())
     {
-        history->mergeFailure = "Nothing was merged: Phazite is saving the project into its folder. Merge again once it is saved.";
+        history->mergeFailure = words::refusals::mergeWhileSaving;
         history->tellNow();
         return false;
     }
@@ -2118,7 +2113,7 @@ bool finishMerge (ProjectContext& context)
     merge.beforeState.reset();
     merge.beforePiece.clear();
     return startCommandRead (
-        context, *history, "Keeping the song as it is, for Cancel Merge",
+        context, *history, words::reads::keepingForCancel,
         [&context, merge, taken = getSongState (*song), store = history->getStore()]() mutable -> VersionHistory::TakeIn
         {
             merge.beforeState = taken;
@@ -2132,10 +2127,7 @@ bool finishMerge (ProjectContext& context)
             {
                 if (merge.beforePiece.isEmpty())
                 {
-                    const auto why =
-                        juce::String ("Nothing was merged: Phazite couldn't write the song as it is into the project's Versions "
-                                      "folder, which Cancel Merge would need. Make room on the drive, or check that the folder can be "
-                                      "written to, then Merge again.");
+                    const auto why = juce::String (words::refusals::mergeNotKept);
 
                     if (auto* found = findHistory (context))
                         found->mergeFailure = why; // said where a merge says its problems, its list kept
@@ -2178,13 +2170,14 @@ std::vector<ClashInfo> getClashes (const ProjectContext& context)
             const juce::var* values[] = { &clash.base, &clash.ours, &clash.theirs };
 
             for (int v = 0; v < 3; ++v)
-                info.values[v] = values[v]->isVoid() ? juce::String ("none") : values[v]->toString();
+                info.values[v] = values[v]->isVoid() ? juce::String (words::clashes::none) : values[v]->toString();
         }
         else
         {
-            info.values[0] = clash.baseElement.isValid() ? "as in the base" : "none";
-            info.values[1] = clash.oursElement.isValid() ? "as on this branch" : "none";
-            info.values[2] = clash.theirsElement.isValid() ? "as on " + merging.otherBranch : "none";
+            info.values[0] = clash.baseElement.isValid() ? words::clashes::asInBase : words::clashes::none;
+            info.values[1] = clash.oursElement.isValid() ? words::clashes::asOnThisBranch : words::clashes::none;
+            info.values[2] = clash.theirsElement.isValid() ? juce::String (words::clashes::asOn (merging.otherBranch))
+                                                           : juce::String (words::clashes::none);
         }
 
         infos.push_back (std::move (info));
@@ -2298,7 +2291,7 @@ bool chooseClash (ProjectContext& context, int index, int value)
 
 juce::String getClashChoiceName (int value)
 {
-    return value == 0 ? "Take What Was Before" : value == 1 ? "Keep This Branch's" : "Take the Other Branch's";
+    return value == 0 ? words::clashes::takeBefore : value == 1 ? words::clashes::keepThisBranch : words::clashes::takeOtherBranch;
 }
 
 void mergeSelectedVersion (ProjectContext& context)
@@ -2395,7 +2388,7 @@ namespace
         VersionBounce (ProjectContext& c, juce::String id, const juce::String& name)
             : context (c),
               versionID (std::move (id)),
-              title ("Bouncing \"" + name + "\"")
+              title (words::bounces::bouncing (name))
         {
         }
 
@@ -2488,9 +2481,10 @@ namespace
             const auto* version = history != nullptr ? history->findVersion (versionID) : nullptr;
 
             if (open == nullptr || version == nullptr)
-                return juce::Result::fail ("That version isn't there any more.");
+                return juce::Result::fail (words::bounces::versionGone);
 
-            title = "Bouncing \"" + getDisplayName (*version) + "\"";
+            shownName = getDisplayName (*version);
+            title = words::bounces::bouncing (shownName);
 
             // Its song read on the history's thread (known bug 126), then rendered.
             history->readCommitInBackground (versionID,
@@ -2510,20 +2504,20 @@ namespace
             const auto* version = history != nullptr ? history->findVersion (versionID) : nullptr;
 
             if (open == nullptr || version == nullptr)
-                return juce::Result::fail ("That version isn't there any more.");
+                return juce::Result::fail (words::bounces::versionGone);
 
             song = state.has_value() ? makeSong (*state, open->getFile(), open->getCacheFolder()) : nullptr;
 
             if (song == nullptr)
-                return juce::Result::fail ("Phazite couldn't read \"" + getDisplayName (*version) + "\".");
+                return juce::Result::fail (words::bounces::couldntRead (getDisplayName (*version)));
 
             if (getSongEnd (*song) <= BeatPosition())
-                return juce::Result::fail ("\"" + getDisplayName (*version) + "\" has no clips, so there is nothing to bounce.");
+                return juce::Result::fail (words::bounces::noClips (getDisplayName (*version)));
 
             const auto file = history->getBounceFile (versionID);
 
             if (! file.getParentDirectory().createDirectory())
-                return juce::Result::fail ("Phazite couldn't write into the project's Versions folder.");
+                return juce::Result::fail (words::bounces::couldntWrite);
 
             exporting = startBackgroundExport (*song, getPluginHost (getEngineContext (context)), file, getBounceSettings (context),
                                                [this] (const ExportReport& report) { finished (report.result); });
@@ -2536,6 +2530,7 @@ namespace
     private:
         ProjectContext& context;
         const juce::String versionID;
+        juce::String shownName; // the version's, as its title and its problem name it
         juce::String title;
         Song::Ptr song;                                              // the version's, alone
         std::unique_ptr<SongExport> exporting;                       // goes before the song it renders
@@ -2549,7 +2544,7 @@ namespace
                 return;
 
             history->bounceProblem =
-                result.wasOk() ? juce::String() : title.replace ("Bouncing", "Couldn't bounce") + ": " + result.getErrorMessage();
+                result.wasOk() ? juce::String() : juce::String (words::bounces::couldntBounce (shownName, result.getErrorMessage()));
             history->bouncingVersion.clear();
             const auto self = std::move (history->backgroundBounce); // this: it goes as this returns
             history->readBounces();
@@ -2628,16 +2623,11 @@ juce::String getBounceProblem (const ProjectContext& context)
 //==============================================================================
 namespace
 {
-    juce::String count (size_t number, const char* one, const char* many)
-    {
-        return juce::String ((juce::int64) number) + " " + (number == 1 ? one : many);
-    }
-
     // A piece of a commit that couldn't be read, in words, by the track it was in as the song names it now: "Bass: a clip".
     juce::String describeMissing (const Song& song, const MissingPiece& missing)
     {
         if (missing.path.isEmpty())
-            return "the whole song";
+            return words::missing::wholeSong;
 
         juce::String track;
 
@@ -2647,32 +2637,40 @@ namespace
             const auto key = step.fromFirstOccurrenceOf (":", false, false);
 
             if (type == schema::MASTER.toString())
-                track = "Master";
+                track = trackNames::master;
             else if (type == schema::TRACK.toString())
                 track = hasTrack (song, TrackID::fromRaw ((std::uint64_t) key.getLargeIntValue()))
                             ? getTrackName (song, TrackID::fromRaw ((std::uint64_t) key.getLargeIntValue()))
-                            : juce::String ("a track gone since");
+                            : juce::String (words::refusals::trackGone);
         }
 
         const auto last = missing.path[missing.path.size() - 1].upToFirstOccurrenceOf (":", false, false);
-        const auto what = last == schema::CLIP.toString()              ? "a clip"
-                          : last == schema::DEVICE.toString()          ? "a device"
-                          : last == schema::CONTAINER.toString()       ? "a container"
-                          : last == schema::CURVE.toString()           ? "automation"
-                          : last == schema::TRACK.toString()           ? "the whole track"
-                          : last == schema::MASTER.toString()          ? "the whole master"
-                          : last == schema::versions::RUN.toString()   ? "notes"
-                          : last == schema::versions::BYTES.toString() ? "a plug-in's settings"
-                          : last == schema::PHAZITE.toString()         ? "the song's own"
-                                                                       : "a part";
+        namespace pieces = words::missing;
+        const auto what = last == schema::CLIP.toString()              ? pieces::aClip
+                          : last == schema::DEVICE.toString()          ? pieces::aDevice
+                          : last == schema::CONTAINER.toString()       ? pieces::aContainer
+                          : last == schema::CURVE.toString()           ? pieces::automation
+                          : last == schema::TRACK.toString()           ? pieces::wholeTrack
+                          : last == schema::MASTER.toString()          ? pieces::wholeMaster
+                          : last == schema::versions::RUN.toString()   ? pieces::notes
+                          : last == schema::versions::BYTES.toString() ? pieces::pluginSettings
+                          : last == schema::PHAZITE.toString()         ? pieces::songOwn
+                                                                       : pieces::aPart;
 
-        return (track.isNotEmpty() ? track : juce::String ("Song")) + ": " + what;
+        return pieces::inTrack (track.isNotEmpty() ? track : juce::String (words::names::song), what);
+    }
+
+    // The first piece of a song that couldn't be read, and how many more: "Bass: a clip and 2 more".
+    juce::String describeMissingAndMore (const Song& song, const std::vector<MissingPiece>& missing)
+    {
+        const auto first = describeMissing (song, missing.front());
+        return missing.size() > 1 ? juce::String (words::check::missingAndMore (first, missing.size() - 1)) : first;
     }
 
     juce::String describeVersion (const VersionHistory& history, const juce::String& id)
     {
         const auto* version = history.findVersion (id);
-        return "\"" + (version != nullptr ? getDisplayName (*version) : id.substring (0, 7)) + "\"";
+        return words::names::quoted (version != nullptr ? getDisplayName (*version) : id.substring (0, 7));
     }
 } // namespace
 
@@ -2681,14 +2679,15 @@ namespace
     // What a snapshot's reason is called in the view.
     juce::String describeReason (const juce::String& reason)
     {
-        return reason == "open"      ? "As opened"
-               : reason == "auto"    ? "Auto-saved"
-               : reason == "restore" ? "Before Restore"
-               : reason == "discard" ? "Before Discard All Changes"
-               : reason == "merge"   ? "Before Merge"
-               : reason == "history" ? "Before Restoring an Automatic Save"
-               : reason == "abort"   ? "Before Cancel Merge"
-               : reason == "look"    ? "Before Opening a Version"
+        namespace reasons = words::snapshotReasons;
+        return reason == "open"      ? juce::String (reasons::asOpened)
+               : reason == "auto"    ? juce::String (reasons::autoSaved)
+               : reason == "restore" ? juce::String (reasons::beforeRestore)
+               : reason == "discard" ? juce::String (reasons::beforeDiscard)
+               : reason == "merge"   ? juce::String (reasons::beforeMerge)
+               : reason == "history" ? juce::String (reasons::beforeRestoringSnapshot)
+               : reason == "abort"   ? juce::String (reasons::beforeCancelMerge)
+               : reason == "look"    ? juce::String (reasons::beforeOpening)
                                      : reason;
     }
 
@@ -2721,7 +2720,7 @@ std::vector<SnapshotInfo> getSnapshots (const ProjectContext& context)
             const auto branch =
                 std::find_if (branches.begin(), branches.end(), [&snapshot] (const auto& b) { return b.id == snapshot.branch; });
             infos.push_back ({ snapshot.time, branch != branches.end() ? branch->name : juce::String(), describeReason (snapshot.reason),
-                               branch != branches.end() ? branch->id : juce::String() });
+                               branch != branches.end() ? branch->id : juce::String(), snapshot.reason == "auto" });
         }
     }
 
@@ -2751,7 +2750,7 @@ bool restoreSnapshot (ProjectContext& context, juce::int64 time)
         return false;
 
     return startSongRead (
-        context, *history, "Reading the automatic save of " + describeSnapshotTime (time), snapshot->song, false,
+        context, *history, words::reads::ofSnapshot (describeSnapshotTime (time)), snapshot->song, false,
         [&context, time] (SongRead& read) { return takeInSnapshot (context, time, read); }, Kept::asItIs);
 }
 
@@ -2766,11 +2765,9 @@ namespace
             return false;
 
         if (read.state == nullptr)
-            return VersionHistory::Taken::refused (
-                "That automatic save can't be read from the Versions folder: a piece of it is damaged or missing. Nothing was "
-                "restored.");
+            return VersionHistory::Taken::refused (words::refusals::snapshotUnreadable);
 
-        if (const auto why = whyNotChangeSongNow (context, "nothing was restored."); why.isNotEmpty())
+        if (const auto why = whyNotChangeSongNow (context, words::outcomes::nothingRestored); why.isNotEmpty())
             return VersionHistory::Taken::refused (why);
 
         // The song as it is kept first; then a change of its own, one undo step, as VS Code's Local History restores a file's save.
@@ -2866,13 +2863,13 @@ juce::String describeHistoryCheck (const ProjectContext& context)
         return {};
 
     if (history->isChecking())
-        return "Verifying the history... " + juce::String (juce::roundToInt (history->getCheckProgress() * 100.0f)) + "%";
+        return words::check::verifying (juce::roundToInt (history->getCheckProgress() * 100.0f));
 
     // What the sweep as the history opened couldn't be sure of, first.
     juce::StringArray parts;
 
     if (const auto& unsure = history->getSweepProblem(); unsure.isNotEmpty())
-        parts.add ("Phazite is keeping everything in the Versions folder, because " + unsure + ". Verify History says what is damaged.");
+        parts.add (words::check::keepingEverything (unsure));
 
     if (const auto& uncopied = history->getAdoptionProblem(); uncopied.isNotEmpty())
         parts.add (uncopied + ".");
@@ -2884,16 +2881,15 @@ juce::String describeHistoryCheck (const ProjectContext& context)
 
     if (check->stopped)
     {
-        parts.add ("Verify History was stopped before it was done.");
+        parts.add (words::check::stopped);
         return parts.joinIntoString (" ");
     }
 
     if (check->damagedPieces.isEmpty() && check->damaged.empty() && check->audio.empty() && check->damagedSongs.empty()
         && check->unreadableParents.empty() && check->unreadPacks.isEmpty())
-        parts.add ("Verified " + count ((size_t) check->numVersions, "version", "versions") + ", "
-                   + count ((size_t) check->numSongs, "song kept without a version", "songs kept without a version") + ", "
-                   + count ((size_t) check->numPieces, "piece", "pieces") + " and "
-                   + count ((size_t) check->numAudioFiles, "audio file", "audio files") + ": all whole.");
+        parts.add (words::check::allWhole (words::check::versionCount (check->numVersions), words::check::songCount (check->numSongs),
+                                           words::check::pieceCount (check->numPieces),
+                                           words::check::audioFileCount (check->numAudioFiles)));
 
     if (! check->unreadPacks.isEmpty())
     {
@@ -2902,23 +2898,20 @@ juce::String describeHistoryCheck (const ProjectContext& context)
         for (const auto& pack : check->unreadPacks)
             names.add (pack.substring (0, 7));
 
-        parts.add (count ((size_t) check->unreadPacks.size(), "pack", "packs") + " of the Versions folder can't be read ("
-                   + names.joinIntoString (", ") + "): damaged, held by another program, or written by another build of Phazite.");
+        parts.add (words::check::packsUnread (check->unreadPacks.size(), names.joinIntoString (", ")));
     }
 
     if (! check->damagedPieces.isEmpty())
-        parts.add (count ((size_t) check->damagedPieces.size(), "piece is", "pieces are") + " damaged.");
+        parts.add (words::check::piecesDamaged (check->damagedPieces.size()));
 
     if (! check->damaged.empty())
     {
         juce::StringArray names;
 
         for (const auto& [id, missing] : check->damaged)
-            names.add (describeVersion (*history, id) + " (" + describeMissing (*song, missing.front())
-                       + (missing.size() > 1 ? " and " + juce::String ((juce::int64) missing.size() - 1) + " more" : juce::String()) + ")");
+            names.add (words::check::versionWith (describeVersion (*history, id), describeMissingAndMore (*song, missing)));
 
-        parts.add (count (check->damaged.size(), "version can't", "versions can't") + " be read whole: " + names.joinIntoString (", ")
-                   + ". Restore This Version takes what can be.");
+        parts.add (words::check::versionsUnreadable (check->damaged.size(), names.joinIntoString (", ")));
     }
 
     // The audio a version plays that isn't as it recorded it, by version: "Verse 2" (Audio/Kick.wav missing).
@@ -2931,18 +2924,15 @@ juce::String describeHistoryCheck (const ProjectContext& context)
             juce::StringArray files;
 
             for (const auto& problem : problems)
-                files.add (problem.path
-                           + (problem.kind == VersionHistory::AudioProblem::Kind::missing      ? " missing"
-                              : problem.kind == VersionHistory::AudioProblem::Kind::unreadable ? " can't be read"
-                              : problem.kind == VersionHistory::AudioProblem::Kind::otherSize  ? " changed: another size"
-                                                                                               : " changed since"));
+                files.add (problem.kind == VersionHistory::AudioProblem::Kind::missing      ? words::check::audioMissing (problem.path)
+                           : problem.kind == VersionHistory::AudioProblem::Kind::unreadable ? words::check::audioUnreadable (problem.path)
+                           : problem.kind == VersionHistory::AudioProblem::Kind::otherSize  ? words::check::audioOtherSize (problem.path)
+                                                                                            : words::check::audioChanged (problem.path));
 
-            names.add (describeVersion (*history, id) + " (" + files.joinIntoString ("; ") + ")");
+            names.add (words::check::versionWith (describeVersion (*history, id), files.joinIntoString ("; ")));
         }
 
-        parts.add (count (check->audio.size(), "version can't play its audio as it was saved",
-                          "versions can't play their audio as they were saved")
-                   + ": " + names.joinIntoString (", ") + ".");
+        parts.add (words::check::audioWrong (check->audio.size(), names.joinIntoString (", ")));
     }
 
     // Versions whose earlier versions can't be read, which the history and Restore need.
@@ -2953,8 +2943,7 @@ juce::String describeHistoryCheck (const ProjectContext& context)
         for (const auto& parent : parents)
             earlier.add (parent.substring (0, 7));
 
-        parts.add (describeVersion (*history, id) + " follows a version that can't be read from the Versions folder ("
-                   + earlier.joinIntoString (", ") + "): damaged, or not arrived from another computer.");
+        parts.add (words::check::parentUnreadable (describeVersion (*history, id), earlier.joinIntoString (", ")));
     }
 
     // The songs kept without a version that can't be read whole: Local History's, those left on branches.
@@ -2967,20 +2956,19 @@ juce::String describeHistoryCheck (const ProjectContext& context)
                 branchName = branch.name;
 
         const auto mine = damaged.song.computer == makeUsableFileName (getThisComputer());
+        const auto leftOn =
+            branchName.isNotEmpty() ? juce::String (words::check::branchQuoted (branchName)) : juce::String (words::check::aBranch);
+        const auto when = describeSnapshotTime (damaged.song.time);
         const auto what = damaged.song.kind == KeptSong::Kind::snapshot
-                              ? "The automatic save of " + describeSnapshotTime (damaged.song.time) + (mine ? "" : " on another computer")
-                              : "The song " + juce::String (mine ? "" : "another computer ")
-                                    + (damaged.song.kind == KeptSong::Kind::deleted
-                                           ? "left on a deleted branch"
-                                           : "left on " + (branchName.isNotEmpty() ? "'" + branchName + "'" : juce::String ("a branch")));
-        parts.add (
-            what + " can't be read whole (" + describeMissing (*song, damaged.missing.front())
-            + (damaged.missing.size() > 1 ? " and " + juce::String ((juce::int64) damaged.missing.size() - 1) + " more" : juce::String())
-            + ").");
+                              ? juce::String (mine ? words::check::snapshotHere (when) : words::check::snapshotElsewhere (when))
+                          : damaged.song.kind == KeptSong::Kind::deleted
+                              ? juce::String (mine ? words::check::leftOnDeletedHere : words::check::leftOnDeletedElsewhere)
+                              : juce::String (mine ? words::check::leftOnHere (leftOn) : words::check::leftOnElsewhere (leftOn));
+        parts.add (words::check::songUnreadable (what, describeMissingAndMore (*song, damaged.missing)));
     }
 
     if (! check->lost.empty())
-        parts.add (count (check->lost.size(), "version", "versions") + " no branch holds: Recover Lost Versions lists them.");
+        parts.add (words::check::lost (check->lost.size()));
 
     return parts.joinIntoString (" ");
 }
@@ -3035,14 +3023,14 @@ juce::String getRestoreProblem (const ProjectContext& context)
     const auto& missing = history->restoreMissing;
 
     if (missing.size() == 1 && missing.front().path.isEmpty())
-        return "That version can't be read: Verify History says what is damaged.";
+        return words::restoreProblems::versionUnreadable;
 
     juce::StringArray what;
 
     for (const auto& piece : missing)
         what.addIfNotAlreadyThere (describeMissing (*song, piece));
 
-    return "Restored but for what the version's damaged pieces held, which stayed as it was: " + what.joinIntoString (", ") + ".";
+    return words::restoreProblems::restoredButFor (what.joinIntoString (", "));
 }
 
 juce::StringArray getDivergentVersions (const ProjectContext& context)
@@ -3065,8 +3053,7 @@ juce::String describeDivergence (const ProjectContext& context)
     for (const auto& id : branch->divergent)
         names.add (describeVersion (*history, id));
 
-    return branch->name + " went another way on another computer too, to " + names.joinIntoString (" and ") + ": Merge into '"
-           + branch->name + "' in its menu joins the lines.";
+    return words::divergence (branch->name, joinEach (names, words::joins::eachAnd));
 }
 
 void bounceVersion (ProjectContext& context, const juce::String& versionID, ProgressHost& host)
@@ -3076,13 +3063,12 @@ void bounceVersion (ProjectContext& context, const juce::String& versionID, Prog
 
     auto* history = findHistory (context);
     const auto* version = history != nullptr ? history->findVersion (versionID) : nullptr;
-    const auto title = "Bouncing \"" + (version != nullptr ? getDisplayName (*version) : juce::String ("the version")) + "\"";
+    const auto title =
+        juce::String (words::bounces::bouncing (version != nullptr ? getDisplayName (*version) : juce::String (words::names::theVersion)));
 
     if (! canBounce (context, versionID))
     {
-        host.progressFinished (nullptr, title,
-                               juce::Result::fail ("It can't be bounced now: it has a bounce already, or the song is being bounced, "
-                                                   "exported or recorded."));
+        host.progressFinished (nullptr, title, juce::Result::fail (words::bounces::cantNow));
         return;
     }
 
@@ -3106,7 +3092,7 @@ void bounceVersion (ProjectContext& context, const juce::String& versionID, Prog
     }
     else
     {
-        host.progressFinished (nullptr, title, juce::Result::fail ("Phazite couldn't start rendering."));
+        host.progressFinished (nullptr, title, juce::Result::fail (words::bounces::couldntStart));
     }
 }
 
@@ -3201,7 +3187,7 @@ juce::String describeHearing (const ProjectContext& context)
 {
     const auto* history = findHistory (context);
     const auto* version = history != nullptr ? history->findVersion (getHeardVersion (context)) : nullptr;
-    return version != nullptr ? "Hearing: " + getDisplayName (*version) : juce::String();
+    return version != nullptr ? juce::String (words::hearing (getDisplayName (*version))) : juce::String();
 }
 
 //==============================================================================
@@ -3212,22 +3198,20 @@ namespace
     juce::String describeAgo (juce::Time saved, juce::Time now)
     {
         const auto minutes = (now - saved).inMinutes();
-        const auto count = [] (juce::int64 number, const char* unit)
-        { return juce::String (number) + " " + unit + (number == 1 ? "" : "s") + " ago"; };
 
         if (minutes < 1.0)
-            return "just now";
+            return words::ago::justNow;
 
         if (minutes < 60.0)
-            return count ((juce::int64) minutes, "minute");
+            return words::ago::minutes ((juce::int64) minutes);
 
         if (minutes < 24.0 * 60.0)
-            return count ((juce::int64) (minutes / 60.0), "hour");
+            return words::ago::hours ((juce::int64) (minutes / 60.0));
 
         if (minutes < 30.0 * 24.0 * 60.0)
-            return count ((juce::int64) (minutes / (24.0 * 60.0)), "day");
+            return words::ago::days ((juce::int64) (minutes / (24.0 * 60.0)));
 
-        return "on " + saved.formatted ("%d %b %Y");
+        return words::ago::onDay (saved.formatted ("%d %b %Y"));
     }
 
     // Why a version open can't go back to Now yet, put back by anything (Back to Now, a save, a close): none when it can.
@@ -3240,13 +3224,13 @@ namespace
         const auto* session = getSession (context);
 
         if (session != nullptr && session->isLentToRender())
-            return "Not while a render has the song: what it renders lands in the version open. Let it finish first.";
+            return words::openVersion::renderHasSong;
 
         if (history.shown.has_value() && history.shown->branchWaits)
-            return "Not now: the branch your change makes is being written. A moment.";
+            return words::openVersion::branchBeingWritten;
 
         if (session != nullptr && session->getWriter().isPassUnderWay())
-            return "Stop first: automation is being written.";
+            return words::openVersion::automationBeingWritten;
 
         return {};
     }
@@ -3311,7 +3295,9 @@ namespace
     // "Undo twice", "Undo 3 times": how to take so many steps back, in the notice's words.
     juce::String describeUndos (int steps)
     {
-        return steps == 1 ? juce::String ("Undo") : steps == 2 ? juce::String ("Undo twice") : "Undo " + juce::String (steps) + " times";
+        return steps == 1   ? juce::String (words::undos::once)
+               : steps == 2 ? juce::String (words::undos::twice)
+                            : juce::String (words::undos::times (steps));
     }
 
     // Why an edit's branch wasn't made: the history busy, a record or Now's piece that couldn't be written, or its wait for
@@ -3359,13 +3345,17 @@ namespace
         if (made.isEmpty())
         {
             // Lossless still: the version is a step on Now's history, the edit after it, which Undo takes back.
-            const auto why = problem == NoBranch::write ? juce::String ("Phazite couldn't write into the project's Versions folder, so ")
-                             : problem == NoBranch::stopped ? juce::String ("Making the branch was stopped, so ")
-                                                            : juce::String ("The project's versions were busy, so ");
-            history->noticeTitle = mustBranch ? "Recording didn't start" : "No branch could be made";
+            namespace notices = words::editBranch;
+            const auto said = problem == NoBranch::write ? juce::String (mustBranch ? notices::notMadeWrite (versionName, leftName)
+                                                                                    : notices::notMadeWriteEdited (versionName, leftName))
+                              : problem == NoBranch::stopped
+                                  ? juce::String (mustBranch ? notices::notMadeStopped (versionName, leftName)
+                                                             : notices::notMadeStoppedEdited (versionName, leftName))
+                                  : juce::String (mustBranch ? notices::notMadeBusy (versionName, leftName)
+                                                             : notices::notMadeBusyEdited (versionName, leftName));
+            history->noticeTitle = mustBranch ? notices::recordingDidntStart : notices::noBranchMade;
             history->noticeText =
-                why + versionName + " is now the song on '" + leftName + "'" + (mustBranch ? "." : ", with your change.")
-                + (undosBack > 0 ? " " + describeUndos (undosBack) + " takes it back to the song as it was." : juce::String());
+                said + (undosBack > 0 ? " " + juce::String (notices::undoTakesBack (describeUndos (undosBack))) : juce::String());
             history->noticeBranch.clear();
             history->tellNow();
             return false;
@@ -3376,9 +3366,8 @@ namespace
         history->shownLast.clear();
 
         const auto* branch = history->findCurrentBranch();
-        history->noticeTitle = "A new branch";
-        history->noticeText = "You changed " + versionName + ", so this is now the branch "
-                              + (branch != nullptr ? branch->name : juce::String()) + ". '" + leftName + "' keeps the song as you left it.";
+        history->noticeTitle = words::editBranch::newBranch;
+        history->noticeText = words::editBranch::nowOnBranch (versionName, branch != nullptr ? branch->name : juce::String(), leftName);
         history->noticeBranch = leftID;
         history->tellNow();
 
@@ -3420,9 +3409,8 @@ namespace
 
         if (mustBranch && (shown.branchWaits || busy || ! pieceIn))
         {
-            history->noticeTitle = "Recording didn't start";
-            history->noticeText = "No branch could be made from " + versionName
-                                  + " yet: its versions are busy. Try again in a moment, or go Back to Now to record there.";
+            history->noticeTitle = words::editBranch::recordingDidntStart;
+            history->noticeText = words::editBranch::busyRecording (versionName);
             history->noticeBranch.clear();
             history->tellNow();
             return false;
@@ -3447,8 +3435,8 @@ namespace
                 makeEditBranch (context, saveProjectThen, false, cannot);
             };
 
-            const std::shared_ptr<ProjectContext::WorkHold> hold =
-                context.holdForWork ("Making a branch from " + versionName, [finish] (const juce::String&) { finish (NoBranch::stopped); });
+            const std::shared_ptr<ProjectContext::WorkHold> hold = context.holdForWork (
+                words::editBranch::makingBranch (versionName), [finish] (const juce::String&) { finish (NoBranch::stopped); });
             shown.branchWaits = true;
             shown.whenNowIn = [finish, hold] (bool written)
             { finish (written ? std::nullopt : std::optional<NoBranch> (NoBranch::write)); };
@@ -3529,17 +3517,17 @@ juce::String whyNotOpenVersion (const ProjectContext& context, const juce::Strin
     const auto* version = history != nullptr ? history->findVersion (versionID) : nullptr;
 
     if (history == nullptr || song == nullptr || version == nullptr)
-        return "Select a version first.";
+        return words::openVersion::selectFirst;
 
     if (history->shown.has_value() && history->shown->version == versionID)
-        return "It is open now.";
+        return words::openVersion::openNow;
 
     // The version Now is, while another is open: Back to Now.
     if (! history->shown.has_value() && isSongNow (*history, versionID))
-        return "The song is " + describeVersion (*history, versionID) + " already, with no changes since.";
+        return words::openVersion::alreadyNow (describeVersion (*history, versionID));
 
     if (isRecording (*song))
-        return "Not while the song records.";
+        return words::openVersion::recording;
 
     // What keeps an open one where it is (a render, a branch being made, automation being written) keeps it from another;
     // and automation being written on Now is Now's: it waits for Stop too.
@@ -3547,13 +3535,13 @@ juce::String whyNotOpenVersion (const ProjectContext& context, const juce::Strin
         return why;
 
     if (Trial::isTrialOnHeld (*song))
-        return "Finish swapping first.";
+        return words::openVersion::finishSwapping;
 
     if (Trial::isStepOpenOnHeld (*song))
-        return "Not during a drag.";
+        return words::openVersion::duringDrag;
 
     if (history->isReadingForCommand() || ! canChangeSongNow (context))
-        return "Not now: the versions are busy, or a render has the song's plug-ins.";
+        return words::openVersion::versionsBusy;
 
     return {};
 }
@@ -3578,7 +3566,7 @@ bool openVersion (ProjectContext& context, const juce::String& versionID, const 
     // Read on the history's thread first, whole (a damaged version can't be opened: Restore This Version takes what it can),
     // then shown.
     const auto* version = history->findVersion (versionID);
-    return startSongRead (context, *history, "Reading \"" + getDisplayName (*version) + "\"", version->song, false,
+    return startSongRead (context, *history, words::reads::ofVersion (getDisplayName (*version)), version->song, false,
                           [&context, versionID, saveProjectThen] (SongRead& read) -> VersionHistory::Taken
                           {
                               auto* reading = findHistory (context);
@@ -3588,15 +3576,12 @@ bool openVersion (ProjectContext& context, const juce::String& versionID, const 
 
                               if (read.state == nullptr)
                                   return VersionHistory::Taken::refused (
-                                      describeVersion (*reading, versionID)
-                                      + " can't be opened: a piece of it is damaged or missing in the Versions folder. Verify "
-                                        "History says what; Restore This Version takes what can be read.");
+                                      words::refusals::openUnreadable (describeVersion (*reading, versionID)));
 
                               if (read.idsGivenAnew)
-                                  return VersionHistory::Taken::refused (
-                                      idsTwiceRefusal().replace ("Nothing was restored", "It wasn't opened"));
+                                  return VersionHistory::Taken::refused (words::refusals::idsTwiceNotOpened);
 
-                              if (const auto why = whyNotChangeSongNow (context, "it wasn't opened.", true); why.isNotEmpty())
+                              if (const auto why = whyNotChangeSongNow (context, words::outcomes::notOpened, true); why.isNotEmpty())
                                   return VersionHistory::Taken::refused (why);
 
                               reading->keepShownSong ({ versionID, read.state, std::move (read.parameters) });
@@ -3630,17 +3615,17 @@ juce::String whyNotBackToNow (const ProjectContext& context)
     const auto* history = findHistory (context);
 
     if (getOpenVersion (context).isEmpty() || song == nullptr || history == nullptr)
-        return "No version is open.";
+        return words::openVersion::noneOpen;
 
     if (const auto why = whyStaysOpen (context, *history); why.isNotEmpty())
         return why;
 
     // A save goes back all the same, putting back what is tried (Trial::putBackHeld()); the button says what to do first.
     if (Trial::isTrialOnHeld (*song))
-        return "Finish swapping first.";
+        return words::openVersion::finishSwapping;
 
     if (Trial::isStepOpenOnHeld (*song))
-        return "Not during a drag.";
+        return words::openVersion::duringDrag;
 
     return {};
 }
@@ -3659,8 +3644,8 @@ juce::String describeOpenVersion (const ProjectContext& context)
     if (version == nullptr)
         return {};
 
-    return "Looking at \"" + getDisplayName (*version) + "\" (" + describeAgo (juce::Time (version->saved), juce::Time::getCurrentTime())
-           + ")";
+    return words::openVersion::lookingAt (getDisplayName (*version),
+                                          describeAgo (juce::Time (version->saved), juce::Time::getCurrentTime()));
 }
 
 juce::StringArray getOpenVersionMissingPlugins (const ProjectContext& context)
@@ -3701,7 +3686,7 @@ std::optional<VersionsNotice> takeVersionsNotice (ProjectContext& context)
 
     for (const auto& each : history->getBranches())
         if (each.id == notice.branch)
-            notice.actionName = "Back to " + each.name;
+            notice.actionName = words::editBranch::backTo (each.name);
 
     if (notice.actionName.isEmpty())
         notice.branch.clear();
@@ -3788,25 +3773,25 @@ juce::String describeCompare (const ProjectContext& context)
     const auto* version = history != nullptr ? history->findVersion (compared) : nullptr;
 
     if (version == nullptr)
-        return "A/B: there is no version yet to hear the song against";
+        return words::compare::noVersion;
 
-    const auto name = "\"" + getDisplayName (*version) + "\"";
+    const auto name = juce::String (words::names::quoted (getDisplayName (*version)));
 
     if (history->hearingBounce)
-        return "A/B: hearing " + name + "'s bounce (B) in place of the song. Press to hear the song (A) again";
+        return words::compare::hearingBounce (name);
 
     if (history->shown.has_value())
     {
         if (const auto why = whyNotBackToNow (context); why.isNotEmpty())
-            return "A/B: " + name + " (B) is open in place of the song. " + why.trimCharactersAtEnd (".");
+            return words::compare::openWhy (name, why.trimCharactersAtEnd ("."));
 
-        return "A/B: " + name + " (B) is open in place of the song. Press to go back to Now (A), at the same beat";
+        return words::compare::openPress (name);
     }
 
     if (! history->shown.has_value() && isSongNow (*history, compared))
-        return "A/B: nothing to compare. The song is " + name + ", with no changes since";
+        return words::compare::nothingToCompare (name);
 
-    return "A/B: open " + name + " (B) in place of the song (A), live, at the same beat; press again to go back to Now";
+    return words::compare::openLive (name);
 }
 
 void hearSelectedVersion (ProjectContext& context)
@@ -3930,15 +3915,20 @@ void exportDawProject (ProjectContext& context, ProgressHost& host)
 
     const auto* version = findVersionToExport (context);
     const auto project = open->getFile().getFileNameWithoutExtension();
-    const auto title = version != nullptr ? "\"" + getDisplayName (*version) + "\"" : project;
+    const auto title = version != nullptr ? juce::String (words::names::quoted (getDisplayName (*version))) : project;
     const auto file = open->getFile().getSiblingFile ("Renders").getChildFile (
         makeUsableFileName (version != nullptr ? project + " - " + getDisplayName (*version) : project) + ".dawproject");
 
-    // The version it came from, by which importing it again finds it (step D2).
-    const auto comment = "Exported by " + juce::String (appName) + " " + getVersionString()
-                         + (version != nullptr ? " from the version \"" + getDisplayName (*version) + "\" (" + version->id + ")."
-                                               : juce::String (" from the song as it was."));
-    const auto heading = "Exporting " + title + " as DAWproject";
+    // The version it came from, by which importing it again finds it (step D2): its ID in brackets after the text, never in
+    // it, which the import reads back (readDawProject()).
+    // not user text: the version's ID, which importing the file reads back
+    const auto versionID = version != nullptr ? " (" + version->id + ")." : juce::String();
+    const auto comment = version != nullptr
+                             ? juce::String (words::dawProject::commentFromVersion (std::string_view (appName), getVersionString(),
+                                                                                    getDisplayName (*version)))
+                                   + versionID
+                             : juce::String (words::dawProject::commentFromSong (std::string_view (appName), getVersionString()));
+    const auto heading = juce::String (projectWords::dawProject::exporting (title));
 
     // What the host holds names itself as it ends: the export, or an old version's read and export (VersionExport), known
     // once it is made, before it calls back (a message later).
@@ -3961,7 +3951,7 @@ void exportDawProject (ProjectContext& context, ProgressHost& host)
 
     // Its window shows at once, the commit's song read on the history's thread meanwhile; its Cancel stops waiting for it.
     // The host takes it first: a read that can't begin answers at once, which ends it there.
-    auto exporting = std::make_unique<VersionExport> ("Reading " + title);
+    auto exporting = std::make_unique<VersionExport> (words::dawProject::reading (title));
     auto* reading = exporting.get();
     *shown = reading;
     host.runProgress (std::move (exporting));
@@ -3978,7 +3968,7 @@ void exportDawProject (ProjectContext& context, ProgressHost& host)
 
             if (song == nullptr)
             {
-                finished (juce::Result::fail ("Phazite couldn't read " + title + ".")); // which deletes the render
+                finished (juce::Result::fail (words::dawProject::couldntRead (title))); // which deletes the render
                 return;
             }
 

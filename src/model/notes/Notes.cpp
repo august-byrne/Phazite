@@ -53,21 +53,21 @@ namespace
     {
         Scale scale;
         const char* name;
-        const char* shownName;
+        text::Text shownName;
         std::array<int, 7> steps;
     };
 
     // clang-format off
     constexpr SavedScale savedScales[] = {
-        { Scale::major,         "major",         "Major",          { 0, 2, 4, 5, 7, 9, 11 } },
-        { Scale::minor,         "minor",         "Minor",          { 0, 2, 3, 5, 7, 8, 10 } },
-        { Scale::dorian,        "dorian",        "Dorian",         { 0, 2, 3, 5, 7, 9, 10 } },
-        { Scale::phrygian,      "phrygian",      "Phrygian",       { 0, 1, 3, 5, 7, 8, 10 } },
-        { Scale::lydian,        "lydian",        "Lydian",         { 0, 2, 4, 6, 7, 9, 11 } },
-        { Scale::mixolydian,    "mixolydian",    "Mixolydian",     { 0, 2, 4, 5, 7, 9, 10 } },
-        { Scale::locrian,       "locrian",       "Locrian",        { 0, 1, 3, 5, 6, 8, 10 } },
-        { Scale::harmonicMinor, "harmonicMinor", "Harmonic Minor", { 0, 2, 3, 5, 7, 8, 11 } },
-        { Scale::melodicMinor,  "melodicMinor",  "Melodic Minor",  { 0, 2, 3, 5, 7, 9, 11 } }
+        { Scale::major,         "major",         words::scales::majorScale,    { 0, 2, 4, 5, 7, 9, 11 } },
+        { Scale::minor,         "minor",         words::scales::minorScale,    { 0, 2, 3, 5, 7, 8, 10 } },
+        { Scale::dorian,        "dorian",        words::scales::dorian,        { 0, 2, 3, 5, 7, 9, 10 } },
+        { Scale::phrygian,      "phrygian",      words::scales::phrygian,      { 0, 1, 3, 5, 7, 8, 10 } },
+        { Scale::lydian,        "lydian",        words::scales::lydian,        { 0, 2, 4, 6, 7, 9, 11 } },
+        { Scale::mixolydian,    "mixolydian",    words::scales::mixolydian,    { 0, 2, 4, 5, 7, 9, 10 } },
+        { Scale::locrian,       "locrian",       words::scales::locrian,       { 0, 1, 3, 5, 6, 8, 10 } },
+        { Scale::harmonicMinor, "harmonicMinor", words::scales::harmonicMinor, { 0, 2, 3, 5, 7, 8, 11 } },
+        { Scale::melodicMinor,  "melodicMinor",  words::scales::melodicMinor,  { 0, 2, 3, 5, 7, 9, 11 } }
     };
     // clang-format on
 
@@ -85,27 +85,29 @@ namespace
     {
         ChordType type;
         std::vector<int> intervals;
-        const char* name;
+        text::Text name;
     };
 
+    namespace stamps = words::chordStamps;
+
     // clang-format off
-    const ChordStamp chords[] = { { ChordType::major,                 { 0, 4, 7 },          "Major" },
-                                  { ChordType::minor,                 { 0, 3, 7 },          "Minor" },
-                                  { ChordType::dominantSeventh,       { 0, 4, 7, 10 },      "7" },
-                                  { ChordType::majorSeventh,          { 0, 4, 7, 11 },      "Maj7" },
-                                  { ChordType::minorSeventh,          { 0, 3, 7, 10 },      "m7" },
-                                  { ChordType::suspendedSecond,       { 0, 2, 7 },          "Sus2" },
-                                  { ChordType::suspendedFourth,       { 0, 5, 7 },          "Sus4" },
-                                  { ChordType::diminished,            { 0, 3, 6 },          "Dim" },
-                                  { ChordType::augmented,             { 0, 4, 8 },          "Aug" },
-                                  { ChordType::majorSixth,            { 0, 4, 7, 9 },       "6" },
-                                  { ChordType::minorSixth,            { 0, 3, 7, 9 },       "m6" },
-                                  { ChordType::dominantNinth,         { 0, 4, 7, 10, 14 },  "9" },
-                                  { ChordType::majorNinth,            { 0, 4, 7, 11, 14 },  "Maj9" },
-                                  { ChordType::power,                 { 0, 7 },             "Power" },
-                                  { ChordType::halfDiminishedSeventh, { 0, 3, 6, 10 },      "m7b5" },
-                                  { ChordType::diminishedSeventh,     { 0, 3, 6, 9 },       "Dim7" },
-                                  { ChordType::minorNinth,            { 0, 3, 7, 10, 14 },  "m9" } };
+    const ChordStamp chords[] = { { ChordType::major,                 { 0, 4, 7 },          stamps::majorTriad },
+                                  { ChordType::minor,                 { 0, 3, 7 },          stamps::minorTriad },
+                                  { ChordType::dominantSeventh,       { 0, 4, 7, 10 },      stamps::dominantSeventh },
+                                  { ChordType::majorSeventh,          { 0, 4, 7, 11 },      stamps::majorSeventh },
+                                  { ChordType::minorSeventh,          { 0, 3, 7, 10 },      stamps::minorSeventh },
+                                  { ChordType::suspendedSecond,       { 0, 2, 7 },          stamps::suspendedSecond },
+                                  { ChordType::suspendedFourth,       { 0, 5, 7 },          stamps::suspendedFourth },
+                                  { ChordType::diminished,            { 0, 3, 6 },          stamps::diminished },
+                                  { ChordType::augmented,             { 0, 4, 8 },          stamps::augmented },
+                                  { ChordType::majorSixth,            { 0, 4, 7, 9 },       stamps::majorSixth },
+                                  { ChordType::minorSixth,            { 0, 3, 7, 9 },       stamps::minorSixth },
+                                  { ChordType::dominantNinth,         { 0, 4, 7, 10, 14 },  stamps::dominantNinth },
+                                  { ChordType::majorNinth,            { 0, 4, 7, 11, 14 },  stamps::majorNinth },
+                                  { ChordType::power,                 { 0, 7 },             stamps::power },
+                                  { ChordType::halfDiminishedSeventh, { 0, 3, 6, 10 },      stamps::halfDiminishedSeventh },
+                                  { ChordType::diminishedSeventh,     { 0, 3, 6, 9 },       stamps::diminishedSeventh },
+                                  { ChordType::minorNinth,            { 0, 3, 7, 10, 14 },  stamps::minorNinth } };
     // clang-format on
 
     // The key set last (LASTKEY in the song's Phazite state, model/base/internal/Schema.h), as the song's standing holds it
@@ -836,17 +838,17 @@ juce::String getControllerName (int number)
     switch (number)
     {
         case 1:
-            return "Mod Wheel";
+            return words::lanes::modWheel;
         case 7:
-            return "Volume";
+            return words::lanes::volume;
         case 10:
-            return "Pan";
+            return words::lanes::pan;
         case 11:
-            return "Expression";
+            return words::lanes::expression;
         case 64:
-            return "Sustain Pedal";
+            return words::lanes::sustainPedal;
         case 66:
-            return "Sostenuto Pedal";
+            return words::lanes::sostenutoPedal;
         default:
             break;
     }
@@ -858,10 +860,13 @@ juce::String getControllerName (int number)
     if (text == nullptr)
         return {};
 
+    // Shown, but JUCE's English controller names (MidiMessage::getControllerName()) as they come, only tidied: until the
+    // table names the controllers itself, they read in English in every language.
+    // not user text: JUCE's English controller names
     auto name = juce::String (text).replace (" (coarse)", {}).replace (" (on/off)", {}).replace (" (fine)", " Fine");
 
     if (name.startsWith ("Sound ") && ! name.startsWith ("Sound Control"))
-        name = name.fromFirstOccurrenceOf ("Sound ", false, false);
+        name = name.fromFirstOccurrenceOf ("Sound ", false, false); // not user text: JUCE's English controller names, as above
 
     return name;
 }
@@ -873,16 +878,16 @@ juce::String ControlLane::getShortName() const
         case ControlKind::controller:
         {
             const auto name = getControllerName (number);
-            return name.isNotEmpty() ? name : "CC " + juce::String (number);
+            return name.isNotEmpty() ? name : juce::String (words::lanes::controllerNumbered (number));
         }
         case ControlKind::pitchWheel:
-            return "Pitch Bend";
+            return words::lanes::pitchBend;
         case ControlKind::channelPressure:
-            return "Channel Pressure";
+            return words::lanes::channelPressure;
         case ControlKind::aftertouch:
-            return "Note Pressure";
+            return words::lanes::notePressure;
         case ControlKind::programChange:
-            return "Program Change";
+            return words::lanes::programChange;
     }
 
     return {};
@@ -893,10 +898,10 @@ juce::String ControlLane::getName() const
     auto name = getShortName();
 
     if (kind == ControlKind::controller && getControllerName (number).isNotEmpty())
-        name << " (CC " << number << ")";
+        name = words::lanes::withNumber (name, number);
 
     if (channel != 1)
-        name << ", Channel " << channel;
+        name = words::lanes::onChannel (name, channel);
 
     return name;
 }
@@ -923,16 +928,17 @@ juce::String ControlLane::describeValue (int value) const
     switch (kind)
     {
         case ControlKind::pitchWheel:
-            return getShortName() + " " + juce::String (juce::jlimit (-100, 100, juce::roundToInt ((value - 8192) * 100.0 / 8192.0))) + "%";
+            return words::lanes::reading (getShortName(),
+                                          units::percent (juce::jlimit (-100, 100, juce::roundToInt ((value - 8192) * 100.0 / 8192.0))));
         case ControlKind::programChange:
-            return "Program " + juce::String (value + 1);
+            return words::lanes::program (value + 1);
         case ControlKind::controller:
         case ControlKind::channelPressure:
         case ControlKind::aftertouch:
             break;
     }
 
-    return getShortName() + " " + juce::String (value);
+    return words::lanes::reading (getShortName(), value);
 }
 
 bool operator< (const ControlLane& a, const ControlLane& b) noexcept
@@ -1804,23 +1810,17 @@ std::vector<NoteRef> duplicateNotes (Song& song, const std::vector<NoteRef>& not
         copy.start = copy.start + (end - start);
 
     auto made = replaceNotes (song, {}, copies);
-    tellNotesMade (song, stepName, "Duplicate", copies.size(), made.size());
+    tellNotesMade (song, stepName, NotesMadeBy::duplicate, copies.size(), made.size());
     return made;
 }
 
-void tellNotesMade (Song& song, const juce::String& asked, const juce::String& verb, size_t wanted, size_t made)
+void tellNotesMade (Song& song, const juce::String& asked, NotesMadeBy madeBy, size_t wanted, size_t made)
 {
     if (made >= wanted)
         return;
 
-    const auto count = [] (size_t n) { return n == 1 ? juce::String ("1 note") : juce::String ((int) n) + " notes"; };
-    const auto name = made == 1 ? verb + " Note" : verb + " " + juce::String ((int) made) + " Notes";
-    const auto left = wanted - made;
-
-    UndoStep::tellOutcome (song, asked, name,
-                           count (left) + " of " + juce::String ((int) wanted) + (left == 1 ? " wasn't" : " weren't")
-                               + " made: " + (left == 1 ? "it" : "they")
-                               + " would land past the clip's end, where the next clip on its track keeps it from growing.");
+    const auto name = madeBy == NotesMadeBy::paste ? words::notesMade::pasted ((int) made) : words::notesMade::duplicated ((int) made);
+    UndoStep::tellOutcome (song, asked, name, words::notesMade::notMade ((int) (wanted - made), (int) wanted));
 }
 
 void setClipNotes (Song& song, ClipID clip, const std::vector<NoteData>& notes)
@@ -2249,6 +2249,10 @@ int getParentMajor (const Key& key)
 
 namespace
 {
+    // Shown, as the letters of the notes' names, but the same English letters as JUCE's note names
+    // (MidiMessage::getMidiNoteName(), which every other note name comes from) and as typed notes are read by: they move
+    // into the table with those, never alone.
+    // not user text: JUCE's English note letters
     constexpr const char* letterNames = "CDEFGAB";
     constexpr int letterPitches[] = { 0, 2, 4, 5, 7, 9, 11 };
 } // namespace
@@ -2405,7 +2409,7 @@ const std::vector<ChordShape>& getChordShapes()
         std::vector<ChordShape> all;
 
         for (const auto& chord : chords)
-            all.push_back ({ chord.name, chord.type });
+            all.push_back ({ juce::String (chord.name), chord.type });
 
         return all;
     }();
@@ -2440,12 +2444,13 @@ juce::String getDrumName (int note)
     struct Name
     {
         int note;
-        const char* name;
+        text::Text name;
     };
 
-    static constexpr Name shortNames[] = { { 35, "Kick 2" },   { 36, "Kick" },    { 37, "Rim" },        { 38, "Snare" },
-                                           { 39, "Clap" },     { 40, "Snare 2" }, { 42, "Closed Hat" }, { 44, "Pedal Hat" },
-                                           { 46, "Open Hat" }, { 49, "Crash" },   { 51, "Ride" } };
+    static constexpr Name shortNames[] = { { 35, words::drums::kick2 },     { 36, words::drums::kick },     { 37, words::drums::rim },
+                                           { 38, words::drums::snare },     { 39, words::drums::clap },     { 40, words::drums::snare2 },
+                                           { 42, words::drums::closedHat }, { 44, words::drums::pedalHat }, { 46, words::drums::openHat },
+                                           { 49, words::drums::crash },     { 51, words::drums::ride } };
 
     for (const auto& entry : shortNames)
         if (entry.note == note)

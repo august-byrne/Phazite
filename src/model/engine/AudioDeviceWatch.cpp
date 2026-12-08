@@ -2,12 +2,15 @@
 #include "AudioDeviceWatch.h"
 #include "AudioDevices.h"
 
+#include <PhaziteText/model-engine.h>
 #include <algorithm>
 #include <juce_events/juce_events.h>
 #include <utility>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::engine;
+
 AudioDeviceWatch::AudioDeviceWatch (juce::AudioDeviceManager& manager)
     : devices (manager),
       driver (manager.getCurrentAudioDeviceType()),
@@ -84,7 +87,7 @@ juce::String switchToAudioDevice (juce::AudioDeviceManager& devices, const Audio
     auto* type = devices.getCurrentDeviceTypeObject();
 
     if (type == nullptr || type->getTypeName() != device.type)
-        return "The audio settings use another driver now than " + device.type + ".";
+        return words::audioDevices::anotherDriver (device.type);
 
     // As the audio settings' lists of devices switch (JUCE's AudioDeviceSelectorComponent): the side chosen anew on its
     // default channels, a device of a driver without inputs of their own on both sides.

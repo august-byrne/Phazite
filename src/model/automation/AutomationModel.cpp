@@ -16,6 +16,7 @@
 
 #include <PhaziteText/model-automation.h>
 #include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-devices.h>
 #include <cmath>
 #include <numeric>
 
@@ -23,6 +24,7 @@ namespace phazite
 {
 namespace words = ::phazite::text::model::automation;
 namespace categories = ::phazite::text::model::commands::categories;
+namespace pads = ::phazite::text::model::devices::pads;
 
 namespace
 {
@@ -55,7 +57,8 @@ namespace
         return index >= 0 && index < DrumSampler::outputParameter ? index / DrumSampler::fieldsPerPad : -1;
     }
 
-    // A drum pad's parameter in its pad's group, "Pad 36: Kick", named without its pad: "Level".
+    // A drum pad's parameter in its pad's group, "Pad 36: Kick", named without its pad where its name starts with it:
+    // "Level". A name that doesn't is shown whole.
     void addDrumPadGroup (const Song& song, AutomationTarget& target)
     {
         const auto pad = getDrumPad (song, target.parameter);
@@ -63,10 +66,12 @@ namespace
         if (pad < 0)
             return;
 
-        const auto padName = "Pad " + juce::String (pad);
+        const auto padName = juce::String (pads::ofPad (pad));
         const auto sound = getPadName (song, target.parameter.device, pad);
-        target.group = sound.isNotEmpty() ? padName + ": " + sound : padName;
-        target.name = target.name.fromFirstOccurrenceOf (padName + " ", false, false);
+        target.group = sound.isNotEmpty() ? juce::String (words::padGroup (padName, sound)) : padName;
+
+        if (const auto prefix = padName + " "; target.name.startsWith (prefix) && target.name.length() > prefix.length())
+            target.name = target.name.substring (prefix.length());
     }
 
     AutomationTarget makeTarget (const Song& song, const ParameterRef& parameter, TrackID track)
@@ -78,6 +83,7 @@ namespace
         target.name = getParameterName (song, parameter);
         target.kind = getKind (song, parameter);
         target.automated = hasPoints (song, parameter);
+        target.mixerControl = isMixerControl (song, parameter);
         addDrumPadGroup (song, target);
         return target;
     }

@@ -113,9 +113,10 @@ namespace
                             });
     }
 
-    juce::String describeClips (const std::vector<ClipTaken>& clips)
+    // A job's title: of its one clip by its file's name, or of its clips by their count.
+    juce::String describeJob (const std::vector<ClipTaken>& clips, text::Built (*ofOne) (text::Part), text::Built (*ofMany) (text::Count))
     {
-        return clips.size() == 1 ? clips.front().file.getFileNameWithoutExtension() : juce::String ((int) clips.size()) + " clips";
+        return clips.size() == 1 ? ofOne (clips.front().file.getFileNameWithoutExtension()) : ofMany (clips.size());
     }
 
     // Normalize's job: each clip's peak, read in the background, then its gain, as one undo step (normalizeClips()).
@@ -128,7 +129,10 @@ namespace
         {
         }
 
-        juce::String getTitle() const override { return "Normalizing " + describeClips (clips); }
+        juce::String getTitle() const override
+        {
+            return describeJob (clips, words::audioWork::normalizingClip, words::audioWork::normalizingClips);
+        }
 
         void read (const BackgroundJobs::ShouldStop& shouldStop, std::atomic<float>& progress) override
         {
@@ -148,11 +152,8 @@ namespace
         {
             if (! stillPlay (context, clips, true))
             {
-                reportProblem (
-                    context, "Nothing was normalized",
-                    (clips.size() == 1 ? juce::String ("The clip") : juce::String ("A clip"))
-                        + " went, was trimmed or had its gain changed while Phazite read its audio, so the peak it found no longer fits. "
-                          "Normalize again.");
+                reportProblem (context, words::audioWork::nothingNormalized,
+                               clips.size() == 1 ? words::audioWork::clipChangedNormalizing : words::audioWork::aClipChangedNormalizing);
                 return;
             }
 
@@ -194,7 +195,10 @@ namespace
                 known.push_back (finder.lookUp (clip.file));
         }
 
-        juce::String getTitle() const override { return "Quantizing " + describeClips (clips); }
+        juce::String getTitle() const override
+        {
+            return describeJob (clips, words::audioWork::quantizingClip, words::audioWork::quantizingClips);
+        }
 
         void read (const BackgroundJobs::ShouldStop& shouldStop, std::atomic<float>& progress) override
         {
@@ -221,9 +225,8 @@ namespace
         {
             if (! stillPlay (context, clips, false) || hits.size() != clips.size())
             {
-                reportProblem (context, "Nothing was quantized",
-                               (clips.size() == 1 ? juce::String ("The clip") : juce::String ("A clip"))
-                                   + " went, or plays another file now, since Phazite began to find its hits. Quantize again.");
+                reportProblem (context, words::audioWork::nothingQuantized,
+                               clips.size() == 1 ? words::audioWork::clipChangedQuantizing : words::audioWork::aClipChangedQuantizing);
                 return;
             }
 
@@ -248,10 +251,8 @@ namespace
 
             if (! longer.isEmpty())
                 reportProblem (
-                    context, "Quantize Audio quantized the first " + juce::String ((int) (Transients::longestSeconds / 60.0)) + " minutes",
-                    longer.joinIntoString (", ") + (longer.size() == 1 ? " is" : " are") + " longer than "
-                        + juce::String ((int) (Transients::longestSeconds / 60.0))
-                        + " minutes: the hits after that weren't looked for, and play as they did.");
+                    context, words::audioWork::quantizedFirstMinutes ((int) (Transients::longestSeconds / 60.0)),
+                    words::audioWork::longerThan (longer.size(), longer.joinIntoString (", "), (int) (Transients::longestSeconds / 60.0)));
         }
 
     private:

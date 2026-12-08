@@ -8,6 +8,9 @@
 #include "model/base/internal/SongValues.h"
 #include "model/mixer/internal/Mixer.h"
 
+#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-versions.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -18,6 +21,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::versions;
+namespace trackNames = ::phazite::text::model::arrangement::names;
+
 namespace
 {
     std::atomic<MergeReference> mergeReference { nullptr };
@@ -162,7 +168,7 @@ namespace
     juce::String getTrackNameIn (const ElementTree& song, const ElementTree& track)
     {
         if (track.hasType (schema::MASTER))
-            return "Master";
+            return trackNames::master;
 
         const auto isFolder = [] (const ElementTree& t) { return t.getValue (schema::trackKind).toString() == schema::trackIsFolder; };
 
@@ -170,7 +176,7 @@ namespace
             return name;
 
         if (isFolder (track))
-            return "Folder";
+            return trackNames::folder;
 
         auto number = 1;
 
@@ -183,7 +189,7 @@ namespace
                 ++number;
         }
 
-        return "Track " + juce::String (number);
+        return trackNames::trackNumbered (number);
     }
 
     void addAutomatableIDs (const ElementTree& element, std::set<std::uint64_t>& ids)
@@ -378,8 +384,9 @@ namespace
     // A clip's notes' group, by which their IDs given anew are kept: its alias group's, or its own.
     juce::String getNoteGroup (const ElementTree& clip)
     {
+        // not user text: the group's key, never shown
         return clip.hasProperty (schema::clipLink) ? "link " + clip.getValue (schema::clipLink).toString()
-                                                   : "clip " + clip.getValue (schema::clipID).toString();
+                                                   : "clip " + clip.getValue (schema::clipID).toString(); // not user text: as above
     }
 
     void collectIDs (const ElementTree& tree, std::set<std::uint64_t>& ids)
@@ -547,16 +554,17 @@ namespace
     //==============================================================================
     juce::String describeTrackProperty (const juce::Identifier& property)
     {
-        return property == schema::trackName                                           ? "name"
-               : property == schema::trackColour                                       ? "color"
-               : property == schema::trackMute                                         ? "mute"
-               : property == schema::trackSolo                                         ? "solo"
-               : property == schema::channelVolume                                     ? "volume"
-               : property == schema::channelPan                                        ? "pan"
-               : property == schema::trackAutomationMode                               ? "automation mode"
-               : property == schema::keyRoot || property == schema::keyScale           ? "key"
-               : property == schema::trackInput || property == schema::trackMonitoring ? "input"
-               : property == schema::trackPadDevice || property == schema::trackPad    ? "pad"
+        namespace changes = words::changes;
+        return property == schema::trackName                                           ? juce::String (changes::name)
+               : property == schema::trackColour                                       ? juce::String (changes::color)
+               : property == schema::trackMute                                         ? juce::String (changes::mute)
+               : property == schema::trackSolo                                         ? juce::String (changes::solo)
+               : property == schema::channelVolume                                     ? juce::String (changes::volume)
+               : property == schema::channelPan                                        ? juce::String (changes::pan)
+               : property == schema::trackAutomationMode                               ? juce::String (changes::automationMode)
+               : property == schema::keyRoot || property == schema::keyScale           ? juce::String (changes::key)
+               : property == schema::trackInput || property == schema::trackMonitoring ? juce::String (changes::input)
+               : property == schema::trackPadDevice || property == schema::trackPad    ? juce::String (changes::pad)
                                                                                        : property.toString();
     }
 
@@ -567,13 +575,14 @@ namespace
         { return property.isValid() ? thing + ": " + property.toString() : thing; };
 
         if (element.hasType (schema::TRACK) || element.hasType (schema::MASTER))
-            return property.isValid() ? describeTrackProperty (property) : juce::String ("the track");
+            return property.isValid() ? describeTrackProperty (property) : juce::String (words::merging::theTrack);
 
         if (element.hasType (schema::VALUES))
             return withProperty (getDeviceName (element.getParent()));
 
         if (element.hasType (schema::DEVICE) || element.hasType (schema::CONTAINER))
-            return property == schema::pluginState ? getDeviceName (element) + " settings" : withProperty (getDeviceName (element));
+            return property == schema::pluginState ? juce::String (words::merging::deviceSettings (getDeviceName (element)))
+                                                   : withProperty (getDeviceName (element));
 
         // A container's chain, by its container's name and its own ("Container: Chain 2").
         if (element.hasType (schema::CHAIN))
@@ -583,42 +592,44 @@ namespace
             return getDeviceName (element.getParent()) + ": " + element.getValue (schema::valueParameter).toString();
 
         if (element.hasType (schema::SEND))
-            return property == schema::sendLevel ? juce::String ("send level") : withProperty ("send");
+            return property == schema::sendLevel ? juce::String (words::merging::sendLevel) : withProperty (words::merging::send);
 
         if (element.hasType (schema::CLIP))
         {
             // A clip without a name of its own is called after its track.
             auto name = element.getValue (schema::clipName).toString();
             name = name.isNotEmpty() ? name : element.getParent().getValue (schema::trackName).toString();
-            return withProperty (name.isNotEmpty() ? "clip \"" + name + "\"" : juce::String ("a clip"));
+            return withProperty (name.isNotEmpty() ? juce::String (words::merging::namedClip (name))
+                                                   : juce::String (words::merging::aClip));
         }
 
         if (element.hasType (schema::NOTE))
-            return property.isValid() ? "a note's " + property.toString() : juce::String ("a note");
+            return property.isValid() ? juce::String (words::merging::notesProperty (property.toString()))
+                                      : juce::String (words::merging::aNote);
 
         if (element.hasType (schema::CURVE))
-            return "automation of " + element.getValue (schema::curveParameter).toString();
+            return words::merging::automationOf (element.getValue (schema::curveParameter).toString());
 
         if (element.hasType (schema::CHORDLANE))
-            return "chords";
+            return words::changes::chords;
 
         if (element.hasType (schema::LASTKEY))
-            return "key";
+            return words::changes::key;
 
         if (element.hasType (schema::TEMPO))
-            return "tempo";
+            return words::changes::tempo;
 
         if (element.hasType (schema::TIMESIGNATURE))
-            return "time signature";
+            return words::changes::timeSignature;
 
         if (element.hasType (schema::SECTION))
-            return withProperty ("section \"" + element.getValue (schema::sectionName).toString() + "\"");
+            return withProperty (words::merging::section (element.getValue (schema::sectionName).toString()));
 
         if (element.hasType (schema::MODULATOR) || element.hasType (schema::MACRO) || element.hasType (schema::MODULATES))
-            return "modulation";
+            return words::changes::modulation;
 
         if (element.hasType (schema::MIDILINK))
-            return "MIDI link of CC " + element.getValue (schema::midiLinkNumber).toString();
+            return words::merging::midiLink (element.getValue (schema::midiLinkNumber).toString());
 
         return property.isValid() ? property.toString() : element.getType().toString().toLowerCase();
     }
@@ -736,7 +747,7 @@ namespace
                     // Moved there into what this copy is, and taken away here: back, where the other side moved it.
                     if (const auto was = canMove (child) ? findItem (baseItems, keyOf (child)) : ElementTree();
                         was.isValid() && keyOf (copy) != keyOf (was.getParent()) && ! findItem (ourItems, keyOf (child)).isValid())
-                        note (describeClash (child, {}) + " taken away here and moved there: kept");
+                        note (words::merging::takenHereMovedThere (describeClash (child, {})));
 
                     takeOurs (child);
                     continue;
@@ -753,7 +764,7 @@ namespace
                 else
                 {
                     if (was.isValid() && keyOf (copy) != keyOf (was.getParent()))
-                        note (describeClash (mine, {}) + " moved on both sides: this side's place kept");
+                        note (words::merging::movedOnBoth (describeClash (mine, {})));
 
                     --i;
                 }
@@ -1015,7 +1026,7 @@ namespace
                         }
                         else
                         {
-                            note (describeClash (mine, {}) + " moved on both sides: this side's place kept");
+                            note (words::merging::movedOnBoth (describeClash (mine, {})));
                         }
 
                         merge (was, mine, theirs);
@@ -1027,7 +1038,7 @@ namespace
                         // Or moved here there from where the base has it, and taken away here: back, as a removal on one
                         // side and a change on the other always is, with a note.
                         if (was.isValid() && ! findItem (ourItems, name).isValid())
-                            note (describeClash (theirs, {}) + " taken away here and moved there: kept");
+                            note (words::merging::takenHereMovedThere (describeClash (theirs, {})));
                     }
 
                     continue;
@@ -1059,7 +1070,7 @@ namespace
                     }
                     else if (! movedThere)
                     {
-                        note (describeClash (ours, {}) + " changed here and taken away there: kept");
+                        note (words::merging::changedHereTakenThere (describeClash (ours, {})));
                     }
                 }
                 else if (auto mine = theirs.isValid() ? findOurs (theirs) : ElementTree(); mine.isValid())
@@ -1072,12 +1083,12 @@ namespace
                 {
                     // Taken away here, changed there: back, as it changed.
                     keyed[name] = addTheirs (r, theirs, keyed);
-                    note (describeClash (theirs, {}) + " taken away here and changed there: kept");
+                    note (words::merging::takenHereChangedThere (describeClash (theirs, {})));
                 }
                 else if (! theirs.isValid() && canMove (inBase) && findOurs (inBase).isValid() && ! findItem (theirItems, name).isValid())
                 {
                     // Moved somewhere else here, and taken away there: it stays where this side moved it, with a note.
-                    note (describeClash (inBase, {}) + " moved here and taken away there: kept");
+                    note (words::merging::movedHereTakenThere (describeClash (inBase, {})));
                 }
             }
 
@@ -1101,7 +1112,7 @@ namespace
                 }
                 else
                 {
-                    note (type.toLowerCase() + " changed on both sides: this side's kept");
+                    note (words::merging::changedOnBoth (type.toLowerCase()));
                 }
             }
 
@@ -1329,8 +1340,8 @@ namespace
         for (const auto& a : changedRanges (ours))
             for (const auto& b : changedRanges (theirs))
                 if (const auto both = a.getIntersectionWith (b); ! both.isEmpty())
-                    return "both sides changed its clips from beat " + juce::String (both.getStart() + 1.0, 0) + " to "
-                           + juce::String (both.getEnd() + 1.0, 0) + ": listen to them together";
+                    return words::merging::clipsChangedOnBoth (juce::String (both.getStart() + 1.0, 0),
+                                                               juce::String (both.getEnd() + 1.0, 0));
 
         return {};
     }
@@ -1549,7 +1560,7 @@ namespace
                 if (holdTheSameOwn (b, mine.isValid() ? mine : o))
                     removeTrackOwn (o);
                 else
-                    merger.note ("changed here and taken away there: kept");
+                    merger.note (words::merging::trackChangedHereTakenThere);
             }
             else if (b.isValid() && t.isValid() && o.isValid())
             {
@@ -1563,7 +1574,7 @@ namespace
                 // Taken away here, changed there: back, where it is there, without the tracks in it that this side has somewhere
                 // (a folder ungrouped here), and without what this side moved out of it, which stays where this side put it.
                 merger.takeOurs (addTrackCopy (result.song, t));
-                merger.note ("taken away here and changed there: kept");
+                merger.note (words::merging::trackTakenHereChangedThere);
             }
 
             mergeCurves (base, result.song, other, devices, merger);
@@ -1571,7 +1582,7 @@ namespace
 
         if (songOwn)
         {
-            Merger merger { result, "Song", 0, baseItems, theirItems, ourItems };
+            Merger merger { result, words::names::song, 0, baseItems, theirItems, ourItems };
             merger.mergeProperties (base, result.song, other);
 
             // Its tempo map's tempos and time signatures, its sections, its chord lane, the key set last and its MIDI links, by
@@ -1880,8 +1891,10 @@ Translation findTranslation (const ElementTree& base, const ElementTree& theirs,
 
         for (const auto& [id, clip] : clips)
         {
-            const auto group = clip.hasProperty (schema::clipLink) ? "link " + translated (clip.getValue (schema::clipLink))
-                                                                   : "clip " + translated (clip.getValue (schema::clipID));
+            // not user text: the group's key, as getNoteGroup() makes it
+            const auto group = clip.hasProperty (schema::clipLink)
+                                   ? "link " + translated (clip.getValue (schema::clipLink)) // not user text: as above
+                                   : "clip " + translated (clip.getValue (schema::clipID));  // not user text: as above
 
             for (const auto& note : clip)
                 if (note.hasType (schema::NOTE))

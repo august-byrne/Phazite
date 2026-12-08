@@ -60,8 +60,10 @@ namespace
     // How a moved controller's link is told: "CC 21 on channel 1 now turns Cutoff, instead of Volume."
     juce::String describeLinkMade (MidiController controller, const juce::String& turns, const juce::String& before)
     {
-        return describeMidiControllerInText (controller) + " now turns " + turns + (before.isNotEmpty() ? ", instead of " + before : "")
-               + ".";
+        if (before.isEmpty())
+            return words::links::made (controller.number, controller.channel, turns);
+
+        return words::links::moved (controller.number, controller.channel, turns, before);
     }
 
     // Every linker, for findMidiLinker(). Message thread only.

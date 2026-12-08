@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "VersionsViewModel.h"
 
+#include <PhaziteText/model-versions.h>
+
 #include <algorithm>
 #include <limits>
 #include <map>
@@ -8,6 +10,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::versions;
+
 namespace
 {
     using Description = VersionsViewDescription;
@@ -97,12 +101,10 @@ namespace
     {
         juce::String notice;
 
-        for (const auto& text : { savingProject ? juce::String ("Saving the project: saving a version, merging and switching wait until it "
-                                                                "is saved.")
-                                                : juce::String(),
-                                  getSaveProblem (context), getReadingProblem (context), getHeadProblem (context), getBaseProblem (context),
-                                  getBounceProblem (context), getRestoreProblem (context), getMergeProblem (context),
-                                  describeHistoryCheck (context), describeDivergence (context) })
+        for (const auto& text :
+             { savingProject ? juce::String (words::view::savingProject) : juce::String(), getSaveProblem (context),
+               getReadingProblem (context), getHeadProblem (context), getBaseProblem (context), getBounceProblem (context),
+               getRestoreProblem (context), getMergeProblem (context), describeHistoryCheck (context), describeDivergence (context) })
             if (notice.isEmpty())
                 notice = text;
 
@@ -110,8 +112,7 @@ namespace
             return notice;
 
         const auto room = getVersionsRoom (context);
-        return "Versions take " + juce::File::descriptionOfSizeInBytes (room.songs) + ", bounces "
-               + juce::File::descriptionOfSizeInBytes (room.bounces);
+        return words::view::room (juce::File::descriptionOfSizeInBytes (room.songs), juce::File::descriptionOfSizeInBytes (room.bounces));
     }
 
     // The heading of the list of changes, and what there is to say while it lists nothing, and while a merge waits for its
@@ -129,10 +130,11 @@ namespace
                 comparedName = version.name;
 
         d.changesHeading = d.lines == Description::Lines::merge
-                               ? Description::Heading { "Merge", "\"" + merged + "\" into " + branchName, count }
-                           : d.lines == Description::Lines::clashes ? Description::Heading { "Merge Changes", {}, count }
-                           : compared.isNotEmpty() ? Description::Heading { "Compare with", "\"" + comparedName + "\"", count }
-                                                   : Description::Heading { "Changes", {}, count };
+                               ? Description::Heading { words::view::merge, words::view::mergeInto (merged, branchName), count }
+                           : d.lines == Description::Lines::clashes ? Description::Heading { words::view::mergeChanges, {}, count }
+                           : compared.isNotEmpty()
+                               ? Description::Heading { words::view::compareWith, words::names::quoted (comparedName), count }
+                               : Description::Heading { words::view::changes, {}, count };
 
         d.merging = isMerging (context);
         d.changesActions = d.lines == Description::Lines::changes && compared.isEmpty();
@@ -140,16 +142,16 @@ namespace
         d.showsMerge = d.lines == Description::Lines::merge;
         d.showsCancel = d.lines == Description::Lines::merge || d.merging; // a merge waiting for its version can be cancelled too
 
-        auto said = ! d.keepsVersions                     ? juce::String ("Versions start once the project has a file.")
-                    : isReadingVersions (context)         ? juce::String ("Reading the versions...")
-                    : d.lastVersion.isEmpty()             ? juce::String ("No versions yet.")
-                    : count == 0 && compared.isNotEmpty() ? juce::String ("The song is as that version was.")
-                    : count == 0                          ? juce::String ("No changes since the last version.")
+        auto said = ! d.keepsVersions                     ? juce::String (words::view::startOnceFile)
+                    : isReadingVersions (context)         ? juce::String (words::view::readingVersions)
+                    : d.lastVersion.isEmpty()             ? juce::String (words::view::noVersionsYet)
+                    : count == 0 && compared.isNotEmpty() ? juce::String (words::view::asThatVersion)
+                    : count == 0                          ? juce::String (words::view::noChangesSince)
                                                           : juce::String();
 
         if (d.merging)
         {
-            said = "Merging \"" + merged + "\": save a version to finish." + (said.isNotEmpty() ? " " + said : juce::String());
+            said = juce::String (words::view::merging (merged)) + (said.isNotEmpty() ? " " + said : juce::String());
 
             for (const auto& note : getMergeNotes (context))
                 said << "\n" << note;
@@ -163,14 +165,15 @@ namespace
     juce::String describeFieldPrompt (const ProjectContext& context, const Description& d, const juce::String& saveKey)
     {
         if (canResetToReadable (context))
-            return "Reset Branch to Last Readable Version to save a version";
+            return words::view::resetToSave;
 
         if (d.keepsVersions && ! canSaveOnBranch (context))
-            return (d.offersTakeNewer ? d.takeNewerName : juce::String ("Create Branch")) + " to save a version";
+            return words::view::commandToSave (d.offersTakeNewer ? d.takeNewerName
+                                                                 : juce::String (words::commands::version::newBranch::name));
 
         const auto next = describeNextCommit (context);
-        const auto onBranch = d.branch.has_value() ? " on '" + d.branch->name + "'" : juce::String();
-        return (next.isNotEmpty() ? next : juce::String ("Name this version")) + " (" + saveKey + " to save it" + onBranch + ")";
+        const auto name = next.isNotEmpty() ? next : juce::String (words::view::nameThisVersion);
+        return d.branch.has_value() ? words::view::promptOnBranch (name, saveKey, d.branch->name) : words::view::prompt (name, saveKey);
     }
 } // namespace
 
@@ -235,10 +238,10 @@ VersionsViewDescription describeVersionsView (const ProjectContext& context, con
     d.fieldPrompt = describeFieldPrompt (context, d, state.saveKey);
 
     d.canSave = canSaveVersion (context);
-    d.saveText = savingProject                    ? "Saving the project..."
-                 : isSavingVersion (context)      ? "Saving the version..."
-                 : getBounceWithVersion (context) ? "Save Version and Bounce"
-                                                  : "Save Version";
+    d.saveText = savingProject                    ? words::view::savingTheProject
+                 : isSavingVersion (context)      ? words::view::savingTheVersion
+                 : getBounceWithVersion (context) ? words::view::saveAndBounce
+                                                  : words::commands::version::save::name;
 
     d.selectedVersion = getSelectedVersion (context);
     d.selectedVersionChange = getSelectedVersionChange (context);
@@ -267,10 +270,11 @@ VersionsViewDescription::OpenBar describeOpenVersionBar (const ProjectContext& c
     if (text.isNotEmpty())
     {
         if (! missing.isEmpty())
-            text << ". " << missing.joinIntoString (", ") << (missing.size() == 1 ? " isn't" : " aren't")
-                 << " installed here, so it plays nothing" << (hasBounce ? "; its bounce has the whole song." : ".");
+            text << ". "
+                 << juce::String (hasBounce ? words::view::notInstalledWithBounce (missing.size(), missing.joinIntoString (", "))
+                                            : words::view::notInstalled (missing.size(), missing.joinIntoString (", ")));
 
-        text << "\nThe changes below are the song's own (Now).";
+        text << "\n" << juce::String (words::view::changesAreNow);
     }
 
     bar.text = text;

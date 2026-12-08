@@ -23,7 +23,7 @@ namespace words = ::phazite::text::model::arrangement;
 
 namespace
 {
-    constexpr const char* outlineFileSuffix = ".outline.json";
+    constexpr const char* outlineFileSuffix = ".outline.json"; // not user text: the end of an outline file's name
 } // namespace
 
 int Outline::getLengthInBars() const
@@ -56,7 +56,7 @@ std::optional<Outline> Outline::fromJSON (const juce::String& text)
             section.name = entry["name"].toString();
             section.role = entry["role"].toString();
             section.tip = entry["tip"].toString();
-            section.bars = static_cast<int> (entry["bars"]);
+            section.bars = static_cast<int> (entry["bars"]); // not user text: a key of the outline's file
             section.energy = juce::jlimit (0.0f, 1.0f, (float) static_cast<double> (entry.getProperty ("energy", 0.5)));
             section.colour = findTrackColour (entry["colour"].toString());
 
@@ -154,7 +154,7 @@ bool isOutlineApplied (const Song& song, const juce::String& outlineID)
 
 juce::String getOutlineCommandID (const juce::String& outlineID)
 {
-    return "section.outline." + outlineID;
+    return "section.outline." + outlineID; // not user text: a command's ID
 }
 
 //==============================================================================

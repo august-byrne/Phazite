@@ -206,8 +206,8 @@ namespace
         juce::PluginDescription description;
         description.name = getOwnName (info);
         description.pluginFormatName = schema::ownDeviceFormat;
-        description.category = instrument ? "Synth" : "Effect";
-        description.manufacturerName = "Phazite";
+        description.category = instrument ? "Synth" : "Effect"; // not user text: a plug-in format's category word, as VST3 writes it
+        description.manufacturerName = "Phazite";               // not user text: the product's name
         description.fileOrIdentifier = phazite::toString (info.typeID);
         description.isInstrument = instrument;
         return makeDeviceType (description);
@@ -1263,7 +1263,7 @@ TrackID addReturnTrack (Song& song, const juce::String& name, Selection* selecti
 
 TrackID addNewReturnTrack (Song& song, Selection* selection)
 {
-    return addReturnTrack (song, "Return " + juce::String ((int) getReturnTracks (song).size() + 1), selection);
+    return addReturnTrack (song, words::names::returnNumbered ((int) getReturnTracks (song).size() + 1), selection);
 }
 
 TrackID addReturnWithEffect (Song& song, TrackID sender, MadeDevices effect)
@@ -1618,8 +1618,8 @@ void addMixerCommands (CommandRegistry& registry, Selection& selection)
 //==============================================================================
 DeviceType makeDeviceType (const juce::PluginDescription& description)
 {
-    return { description.name, description.isInstrument ? "Instrument" : "Effect", description, description.isInstrument,
-             description.pluginFormatName == schema::ownDeviceFormat };
+    return { description.name, description.isInstrument ? words::deviceKinds::instrument : words::deviceKinds::effect, description,
+             description.isInstrument, description.pluginFormatName == schema::ownDeviceFormat };
 }
 
 std::vector<DeviceType> getDeviceTypes (const PluginHost& host)

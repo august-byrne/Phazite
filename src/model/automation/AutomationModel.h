@@ -39,7 +39,8 @@ struct AutomationTarget
     juce::String name {};       // "Cutoff"
     juce::String group {};      // the part of the device menus show it in: a drum pad's, "Pad 36: Kick"; none for most
     ParameterKind kind = ParameterKind::other;
-    bool automated = false; // it has automation points
+    bool automated = false;    // it has automation points
+    bool mixerControl = false; // the track's own volume, pan or a send's level, which deviceName names as the mixer
 };
 
 // The parameters of a track's devices that can be automated, in the mixer's order: its volume and pan, its sends'

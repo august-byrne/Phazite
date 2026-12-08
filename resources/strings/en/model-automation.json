@@ -65,5 +65,21 @@
     "deleteAutomationPoints": "Delete Automation Points",
     "drawAutomation": "Draw Automation",
     "changeParameter": "Change {{parameter}}"
-  }
+  },
+  "parameters_note": "The names of the mixer's parameters, and of a container's chain's, as lanes, menus and undo steps show them.",
+  "parameters": {
+    "sendToReturn": "Send to Return",
+    "sendToReturn_note": "A send whose return track isn't there.",
+    "volume": "Volume",
+    "pan": "Pan",
+    "ofChain": "{{chain}} {{parameter}}",
+    "ofChain_note": "A container's chain's parameter, after the chain's name: \"Chain 2 Volume\"."
+  },
+  "owners_note": "What a parameter is of, as lanes show it before its name: the mixer for a track's own volume, pan and sends, and a track's modulators for its macros.",
+  "owners": {
+    "mixer": "Mixer",
+    "modulators": "Modulators"
+  },
+  "padGroup": "{{pad}}: {{sound}}",
+  "padGroup_note": "A drum pad's parameters' group in menus, after the sound the pad plays: \"Pad 36: Kick\"."
 }

@@ -20,6 +20,8 @@
 #include "model/base/internal/TempoMapValue.h"
 #include "model/mixer/internal/Mixer.h"
 
+#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-versions.h>
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
@@ -34,6 +36,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::versions::changes;
+namespace trackNames = ::phazite::text::model::arrangement::names;
+
 namespace
 {
     // Whether any knob of a plug-in moved between its values then and now (both known).
@@ -63,42 +68,37 @@ namespace
     // The entries compared (countElementsCompared()).
     std::atomic<juce::int64> elementsCompared { 0 }, elementsComparedOnMessageThread { 0 };
 
-    juce::String count (int number, const char* one, const char* many)
-    {
-        return juce::String (number) + " " + (number == 1 ? one : many);
-    }
-
     // The word for a track's (or the master's) own property that changed, and for one of the song's own (one Phazite knows:
     // SongOwnValue.h, isKnownRootProperty()).
-    const char* getTrackWord (const juce::Identifier& property)
+    text::Text getTrackWord (const juce::Identifier& property)
     {
-        return property == schema::trackName                                                                         ? "name"
-               : property == schema::trackColour                                                                     ? "color"
-               : property == schema::trackMute                                                                       ? "mute"
-               : property == schema::trackSolo                                                                       ? "solo"
-               : property == schema::channelVolume                                                                   ? "volume"
-               : property == schema::channelPan                                                                      ? "pan"
-               : property == schema::trackAutomationMode                                                             ? "automation mode"
-               : property == schema::keyRoot || property == schema::keyScale                                         ? "key"
-               : property == schema::trackInput || property == schema::trackMonitoring                               ? "input"
-               : property == schema::trackFrozen                                                                     ? "freeze"
-               : property == schema::trackPadDevice || property == schema::trackPad                                  ? "pad"
-               : property == schema::trackOutput                                                                     ? "output"
-               : property == schema::folderBus || property == schema::channelFader || property == schema::channelVCA ? "bus"
-                                                                                                                     : "settings";
+        return property == schema::trackName                                                                         ? words::name
+               : property == schema::trackColour                                                                     ? words::color
+               : property == schema::trackMute                                                                       ? words::mute
+               : property == schema::trackSolo                                                                       ? words::solo
+               : property == schema::channelVolume                                                                   ? words::volume
+               : property == schema::channelPan                                                                      ? words::pan
+               : property == schema::trackAutomationMode                                                             ? words::automationMode
+               : property == schema::keyRoot || property == schema::keyScale                                         ? words::key
+               : property == schema::trackInput || property == schema::trackMonitoring                               ? words::input
+               : property == schema::trackFrozen                                                                     ? words::freeze
+               : property == schema::trackPadDevice || property == schema::trackPad                                  ? words::pad
+               : property == schema::trackOutput                                                                     ? words::output
+               : property == schema::folderBus || property == schema::channelFader || property == schema::channelVCA ? words::bus
+                                                                                                                     : words::settings;
     }
 
-    const char* getSongWord (const juce::Identifier& property)
+    text::Text getSongWord (const juce::Identifier& property)
     {
-        return property == schema::outline                  ? "song outline"
-               : property == schema::patternsKeepTheirSpeed ? "pattern speed"
-               : property == schema::idNumbering            ? "items numbered anew"
-                                                            : "settings";
+        return property == schema::outline                  ? words::songOutline
+               : property == schema::patternsKeepTheirSpeed ? words::patternSpeed
+               : property == schema::idNumbering            ? words::numberedAnew
+                                                            : words::settings;
     }
 
     juce::String describeValue (float value)
     {
-        return juce::String (roundToNearestInt (value * 100.0f)) + "%"; // a plug-in's value, which may be no number
+        return words::percent (roundToNearestInt (value * 100.0f)); // a plug-in's value, which may be no number
     }
 
     // The knobs of a plug-in that moved, by their names: "Cutoff 40% → 55%", and how many more; nothing for none, or
@@ -122,13 +122,12 @@ namespace
 
         for (const auto& parameter : after->second)
             if (const auto found = then.find (parameter.id); found != then.end() && std::abs (found->second - parameter.value) > 0.0005f)
-                moved.add (parameter.name + " " + describeValue (found->second) + juce::String::fromUTF8 (" \xe2\x86\x92 ")
-                           + describeValue (parameter.value));
+                moved.add (words::moved (parameter.name, describeValue (found->second), describeValue (parameter.value)));
 
         if (moved.size() <= 1)
             return moved.joinIntoString ({});
 
-        return moved[0] + " and " + juce::String (moved.size() - 1) + " more";
+        return words::andMore (moved[0], moved.size() - 1);
     }
 } // namespace
 
@@ -144,16 +143,14 @@ juce::int64 countElementsComparedOnMessageThread()
 
 juce::String describeNumberedOtherwise (const juce::String& version)
 {
-    return version
-           + " and the song number their tracks and clips differently (one of them is from before the song's items were "
-             "numbered anew as it opened), so Phazite can't tell which track is which.";
+    return words::numberedOtherwise (version);
 }
 
 SongChange makeNumberedOtherwiseLine()
 {
     SongChange line;
-    line.name = "Song";
-    line.what.add (describeNumberedOtherwise ("The version"));
+    line.name = ::phazite::text::model::versions::names::song;
+    line.what.add (describeNumberedOtherwise (words::theVersion));
     return line;
 }
 
@@ -171,7 +168,7 @@ juce::String summarise (const std::vector<SongChange>& changes)
     for (const auto& change : changes)
     {
         if (isNumberedOtherwiseLine (change))
-            updated.add ("items numbered anew");
+            updated.add (words::numberedAnew);
         else if (change.where == SongChange::Where::song)
             updated.addArray (change.what); // "tempo", "sections"
         else
@@ -182,7 +179,7 @@ juce::String summarise (const std::vector<SongChange>& changes)
     }
 
     if (added.isEmpty() && updated.isEmpty() && removed.isEmpty())
-        return "No changes";
+        return words::noChanges;
 
     // At most a few, then how many more; the last after "and".
     const auto list = [] (juce::StringArray names)
@@ -193,24 +190,22 @@ juce::String summarise (const std::vector<SongChange>& changes)
         {
             const auto more = names.size() - mostShown;
             names.removeRange (mostShown, more);
-            names.add (juce::String (more) + " more");
+            names.add (words::howManyMore (more));
         }
 
-        const auto last = names[names.size() - 1];
-        names.remove (names.size() - 1);
-        return names.isEmpty() ? last : names.joinIntoString (", ") + " and " + last;
+        return juce::String (text::joinList (names));
     };
 
     juce::StringArray parts;
 
     if (! added.isEmpty())
-        parts.add ("add " + list (added));
+        parts.add (words::add (list (added)));
 
     if (! updated.isEmpty())
-        parts.add ("update " + list (updated));
+        parts.add (words::update (list (updated)));
 
     if (! removed.isEmpty())
-        parts.add ("remove " + list (removed));
+        parts.add (words::remove (list (removed)));
 
     const auto message = parts.joinIntoString ("; ");
     return message.substring (0, 1).toUpperCase() + message.substring (1);
@@ -648,7 +643,7 @@ namespace
             const auto versionNow = getPluginVersion (pair.after, device);
 
             if (versionThen.isNotEmpty() && versionNow.isNotEmpty() && versionThen != versionNow)
-                details.add ("updated " + versionThen + juce::String::fromUTF8 (" \xe2\x86\x92 ") + versionNow);
+                details.add (words::updatedPlugin (versionThen, versionNow));
 
             if (moved.isNotEmpty())
                 details.add (moved);
@@ -661,7 +656,7 @@ namespace
                 what.add ("- " + getDeviceName (*then.find (item.second)));
 
         if (! itemsThen.empty() && ! itemsNow.empty() && itemsThen.size() == itemsNow.size() && itemsThen != itemsNow)
-            what.add ("device order");
+            what.add (words::deviceOrder);
     }
 
     // A track's sends, in their order, each the same.
@@ -822,19 +817,19 @@ namespace
         }
 
         if (added > 0)
-            what.add (count (added, "clip added", "clips added"));
+            what.add (words::clipsAdded (added));
 
         if (removed > 0)
-            what.add (count (removed, "clip removed", "clips removed"));
+            what.add (words::clipsRemoved (removed));
 
         if (changedClips > 0)
-            what.add (count (changedClips, "clip changed", "clips changed"));
+            what.add (words::clipsChanged (changedClips));
 
         if (notes > 0)
-            what.add (count (notes, "note", "notes"));
+            what.add (words::noteCount (notes));
 
         if (controls)
-            what.add ("controller events");
+            what.add (words::controllerEvents);
     }
 
     // A track's line or the master's, unnamed: added, removed, or what changed of it (its own properties, its devices, its
@@ -861,10 +856,10 @@ namespace
         describeChannelDevices (pair, makeChannelPlace (id, master), what);
 
         if (! master && ! holdSameSends (pair, id))
-            what.add ("sends");
+            what.add (words::sends);
 
         if (! holdSameOwned (pair, { .track = master ? TrackID() : id, .onMaster = master }))
-            what.add ("modulation");
+            what.add (words::modulation);
 
         if (! master)
             describeChannelClips (pair, id, what);
@@ -1009,7 +1004,7 @@ namespace
     SongChange describeSong (Pair& pair)
     {
         SongChange change;
-        change.name = "Song";
+        change.name = ::phazite::text::model::versions::names::song;
         auto& what = change.what;
         const auto& then = pair.before;
         const auto& now = pair.after;
@@ -1043,10 +1038,10 @@ namespace
             };
 
             if (! holdSameKeyed (pair, then.tempoMap.tempos, now.tempoMap.tempos, byBeat, writeTempo, false))
-                what.add ("tempo");
+                what.add (words::tempo);
 
             if (! holdSameKeyed (pair, then.tempoMap.signatures, now.tempoMap.signatures, byBeat, writeSignature, false))
-                what.add ("time signature");
+                what.add (words::timeSignature);
         }
 
         // The sections by their IDs, the chord lane's chords and keys by their starts' keys, the MIDI links by their
@@ -1061,7 +1056,7 @@ namespace
         if (! holdSameKeyed (
                 pair, then.sections.sections, now.sections.sections, [] (const SectionValue& section) { return section.id.getRaw(); },
                 writeSection, true))
-            what.add ("sections");
+            what.add (words::sections);
 
         const auto byStart = [] (const auto& entry) { return schema::getBeatKey (entry.start.inBeats()); };
         const auto writeChord = [] (ElementListSink& sink, const ChordEntry& chord)
@@ -1079,7 +1074,7 @@ namespace
 
         if (! holdSameKeyed (pair, then.chordLane.chords, now.chordLane.chords, byStart, writeChord, true)
             || ! holdSameKeyed (pair, then.chordLane.keys, now.chordLane.keys, byStart, writeKey, true))
-            what.add ("chords");
+            what.add (words::chords);
 
         const auto writeLink = [] (ElementListSink& sink, const MidiLinkEntry& link)
         {
@@ -1091,7 +1086,7 @@ namespace
         if (! holdSameKeyed (
                 pair, then.midiLinks.links, now.midiLinks.links,
                 [] (const MidiLinkEntry& link) { return std::pair (link.channel, link.number); }, writeLink, true))
-            what.add ("MIDI links");
+            what.add (words::midiLinks);
 
         // The order of the tracks both have: each one's folder and place, top to bottom.
         if (then.tracks.lists.identity() != now.tracks.lists.identity() || then.tracks.tracks.identity() != now.tracks.tracks.identity())
@@ -1110,7 +1105,7 @@ namespace
             std::erase_if (orderNow, [&inThen] (const auto& entry) { return inThen.count (entry.second) == 0; });
 
             if (orderThen != orderNow)
-                what.add ("track order");
+                what.add (words::trackOrder);
         }
 
         return change;
@@ -1155,7 +1150,7 @@ std::vector<SongChange> findChanges (const SongState& before, const SongState& a
     const auto add = [&changes, &touchesAutomation] (SongChange change, TrackID id, bool master)
     {
         if (change.kind == SongChange::Kind::changed && touchesAutomation (id, master))
-            change.what.add ("automation");
+            change.what.add (words::automation);
 
         if (change.kind != SongChange::Kind::changed || ! change.what.isEmpty())
             changes.push_back (std::move (change));
@@ -1188,7 +1183,7 @@ std::vector<SongChange> findChanges (const SongState& before, const SongState& a
     if (before.tracks.master.id.isValid() && after.tracks.master.id.isValid())
     {
         auto change = compareChannel (pair, {}, true);
-        change.name = "Master";
+        change.name = trackNames::master;
         add (std::move (change), {}, true);
     }
 
@@ -1276,14 +1271,14 @@ juce::String getTrackNameIn (const SongTracks& tracks, const TrackOrder& order, 
     const auto* track = tracks.tracks.find (id.getRaw());
 
     if (track == nullptr)
-        return id.isValid() && id == tracks.master.id ? juce::String ("Master") : juce::String();
+        return id.isValid() && id == tracks.master.id ? juce::String (trackNames::master) : juce::String();
 
     if (const auto name = track->getOwnName(); name.isNotEmpty())
         return name;
 
     if (track->isFolder())
-        return "Folder";
+        return trackNames::folder;
 
-    return "Track " + juce::String (order.getPlace (id).number);
+    return trackNames::trackNumbered (order.getPlace (id).number);
 }
 } // namespace phazite

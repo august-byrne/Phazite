@@ -20,6 +20,7 @@
 #include "model/transport/internal/Playback.h"
 
 #include <PhaziteText/model-devices.h>
+#include <PhaziteText/model-presets.h>
 #include <algorithm>
 #include <cstdint>
 #include <juce_events/juce_events.h>
@@ -30,6 +31,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::devices;
+namespace presets = ::phazite::text::model::presets;
 
 namespace
 {
@@ -134,7 +136,8 @@ struct Swap::Impl : private juce::Timer
     juce::String getStepName() const
     {
         const auto triedName = tried.getFileNameWithoutExtension();
-        return pad >= 0 ? "Put " + triedName + " on Pad " + juce::String (pad) : "Load Preset " + triedName;
+        return pad >= 0 ? juce::String (words::steps::putSoundOn (triedName, words::pads::ofPad (pad)))
+                        : juce::String (presets::steps::loadPreset (triedName));
     }
 
     // Names what it tried by the copies brought in for it (Swap::keep()), and keeps the step under its name.
@@ -178,9 +181,8 @@ struct Swap::Impl : private juce::Timer
             return;
 
         bringFilesIntoProject (*s, { .files = outside,
-                                     .title = "Copying " + tried.getFileName(),
-                                     .problem = "What the swap kept plays its sounds from where they are: its device went before they "
-                                                "were copied into the project.",
+                                     .title = words::copies::copying (tried.getFileName()),
+                                     .problem = words::copies::swapKeptOutside,
                                      .apply = [weak = song, id = device, outside]
                                      {
                                          auto* kept = weak.get();
@@ -324,7 +326,7 @@ int Swap::getPad() const
 juce::String Swap::getTargetName() const
 {
     if (impl->pad >= 0)
-        return "Pad " + juce::String (impl->pad);
+        return words::pads::ofPad (impl->pad);
 
     auto* song = impl->song.get();
     return song != nullptr ? getDeviceName (*song, impl->device) : juce::String();
@@ -388,8 +390,8 @@ bool Swap::keep (std::function<void()> afterwards)
     impl->brought = outside;
     impl->keeping = true;
     bringFilesIntoProject (song, { .files = outside,
-                                   .title = "Copying " + impl->tried.getFileName(),
-                                   .problem = "What the swap tried wasn't kept.",
+                                   .title = words::copies::copying (impl->tried.getFileName()),
+                                   .problem = words::copies::swapNotKept,
                                    .apply =
                                        [kept = impl]
                                    {

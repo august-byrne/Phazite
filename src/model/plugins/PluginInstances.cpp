@@ -9,6 +9,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "sandbox/core/Vst3State.h"
 
+#include <PhaziteText/model-plugins.h>
 #include <algorithm>
 #include <atomic>
 #include <juce_events/juce_events.h>
@@ -16,6 +17,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::plugins;
+
 namespace
 {
     std::function<void()> betweenAskAndLook; // the tests' (PluginInstances::setBetweenAskAndLook()); message thread
@@ -208,7 +211,7 @@ PluginInstances::Entry* PluginInstances::open (DeviceID id, const PluginIdentity
     if (! host.loadsPlugins())
     {
         entry.unloaded = Status::off;
-        entry.error = "Plug-ins are off after Phazite closed unexpectedly.";
+        entry.error = words::loading::offAfterCrash;
         tellReloaded (then, false, entry.error);
         return &entry;
     }
@@ -216,7 +219,7 @@ PluginInstances::Entry* PluginInstances::open (DeviceID id, const PluginIdentity
     if (! known.has_value())
     {
         entry.unloaded = Status::missing;
-        entry.error = plugin.name + " isn't installed on this computer.";
+        entry.error = words::loading::notInstalled (plugin.name);
         tellReloaded (then, false, entry.error);
         return &entry;
     }
@@ -347,7 +350,7 @@ void PluginInstances::finishReloading (DeviceID id, Entry& entry)
 
         entry.reloadedFromSong = false;
         entry.ownState.reset();
-        tellReloaded (opening->then, false, error.isNotEmpty() ? error : juce::String ("It didn't load."));
+        tellReloaded (opening->then, false, error.isNotEmpty() ? error : juce::String (words::loading::didntLoad));
         return;
     }
 

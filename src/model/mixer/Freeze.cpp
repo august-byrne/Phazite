@@ -52,7 +52,7 @@ namespace categories = ::phazite::text::model::commands::categories;
 
 namespace
 {
-    constexpr const char* frozenFilePrefix = "Frozen ";
+    constexpr const char* frozenFilePrefix = "Frozen "; // not user text: frozen files are found again by their names
 
     // A track that can be frozen or bounced: one of the playlist's with sound of its own, not a folder or a return (nor the
     // master), by its kind (model/arrangement/internal/Tracks.h).
@@ -77,34 +77,42 @@ namespace
                                });
     }
 
-    // Why a track can't be rendered on its own, frozen or bounced (what it would be, and what is done to it); empty if it
-    // can.
-    juce::String getWhyNotRender (const Song* song, TrackID track, const juce::String& verb, const juce::String& done)
+    // What a render of a track on its own makes of it.
+    enum class TrackRender
+    {
+        freeze,
+        bounce
+    };
+
+    // Why a track can't be rendered on its own, frozen or bounced; empty if it can.
+    juce::String getWhyNotRender (const Song* song, TrackID track, TrackRender render)
     {
         const auto kind = song != nullptr ? getTrackKind (*song, track) : std::nullopt;
+        const auto isFreeze = render == TrackRender::freeze;
 
         if (! kind.has_value() || *kind == TrackValue::Kind::master)
-            return "Select a track to " + verb + ".";
+            return isFreeze ? words::freezing::selectTrackToFreeze : words::freezing::selectTrackToBounce;
 
         if (*kind == TrackValue::Kind::folder)
-            return "Folders and buses can't be " + done + ": their sound is their tracks'.";
+            return isFreeze ? words::freezing::foldersCantBeFrozen : words::freezing::foldersCantBeBounced;
 
         if (*kind == TrackValue::Kind::returnTrack)
-            return "Returns can't be " + done + ": their sound comes from the tracks that send to them.";
+            return isFreeze ? words::freezing::returnsCantBeFrozen : words::freezing::returnsCantBeBounced;
 
         if (isRecording (*song))
-            return "Stop recording first.";
+            return words::freezing::stopRecordingFirst;
 
         // A drum sampler's pads on tracks of their own leave its track, so its render would leave them out.
         if (hasPadsOnOwnTracks (*song, track))
-            return getTrackName (*song, track) + " has pads on tracks of their own: bring them back to it first.";
+            return words::freezing::padsOnOwnTracks (getTrackName (*song, track));
 
         // Nor what other channels play into it (Schema.h: trackOutput), whose sound its render would hold or leave out, as a bus's.
         if (const auto into = getChannelsPlayingInto (*song, track); ! into.empty())
             return words::renders::playingInto (into.size(), getTrackName (*song, track), getTrackName (*song, into.front()));
 
         if (! hasClips (*song, track))
-            return getTrackName (*song, track) + " has nothing to " + verb + ": it has no clips.";
+            return isFreeze ? words::freezing::nothingToFreeze (getTrackName (*song, track))
+                            : words::freezing::nothingToBounce (getTrackName (*song, track));
 
         return {};
     }
@@ -1047,7 +1055,7 @@ namespace
                 if (canRender (*song, track) && rendered.existsAsFile())
                     result = use (rendered);
                 else
-                    result = juce::Result::fail ("The track is gone, or Phazite couldn't render it.");
+                    result = juce::Result::fail (words::freezing::trackGoneOrNotRendered);
             }
 
             // What use() didn't take.
@@ -1069,7 +1077,7 @@ namespace
     {
     public:
         FreezeRender (ProjectContext& c, Song& s, TrackID t, std::function<void (const juce::Result&)> callback)
-            : RenderOfTrack (c, s, t, "Freezing " + getTrackName (s, t), std::move (callback))
+            : RenderOfTrack (c, s, t, words::freezing::freezingTrack (getTrackName (s, t)), std::move (callback))
         {
             const auto frozenFile = getFrozenFile (s, t);
             rendered =
@@ -1087,7 +1095,7 @@ namespace
         juce::Result use (const juce::File& file) override
         {
             freezeFromFile (*song, track, file);
-            return isTrackFrozen (*song, track) ? juce::Result::ok() : juce::Result::fail ("Phazite couldn't keep the frozen file.");
+            return isTrackFrozen (*song, track) ? juce::Result::ok() : juce::Result::fail (words::freezing::couldntKeepFrozenFile);
         }
     };
 
@@ -1098,8 +1106,8 @@ namespace
     {
     public:
         BounceRender (ProjectContext& c, Song& s, TrackID t, std::function<void (const juce::Result&)> callback)
-            : RenderOfTrack (c, s, t, "Bouncing " + getTrackName (s, t), std::move (callback)),
-              name (getTrackName (s, t) + " (Bounce)")
+            : RenderOfTrack (c, s, t, words::freezing::bouncingTrack (getTrackName (s, t)), std::move (callback)),
+              name (words::freezing::bounced (getTrackName (s, t)))
         {
             target = getRecordingsFolder (s).getNonexistentChildFile (makeUsableFileName (name), ".wav", false);
             rendered = target.getSiblingFile (target.getFileNameWithoutExtension() + " (rendering).wav").getNonexistentSibling (false);
@@ -1119,12 +1127,12 @@ namespace
         juce::Result use (const juce::File& file) override
         {
             if (! file.moveFileTo (target))
-                return juce::Result::fail ("Phazite couldn't write " + target.getFullPathName() + ".");
+                return juce::Result::fail (words::freezing::couldntWrite (target.getFullPathName()));
 
             const auto length = getFileSeconds (target);
 
             if (length <= 0.0)
-                return juce::Result::fail ("Phazite couldn't read the bounced file back.");
+                return juce::Result::fail (words::freezing::couldntReadBounce);
 
             // One undo step: the new track under the original, with the original's color and mixer settings, and the
             // original muted.
@@ -1133,7 +1141,7 @@ namespace
             const auto bounced = insertPlainTrack (bouncedSong, track);
 
             if (! bounced.isValid())
-                return juce::Result::fail ("Phazite couldn't add a track for the bounce.");
+                return juce::Result::fail (words::freezing::couldntAddBounceTrack);
 
             const auto tracks = getTrackIDs (bouncedSong);
             const auto row = (int) std::distance (tracks.begin(), std::find (tracks.begin(), tracks.end(), track));
@@ -1179,7 +1187,7 @@ namespace
             bouncedClip.track = bounced;
 
             if (! addClip (bouncedSong, bouncedClip).isValid())
-                return juce::Result::fail ("Phazite couldn't put the bounced file on its track.");
+                return juce::Result::fail (words::freezing::couldntPutBounce);
 
             // Muted in the step, and shown as it was: collapsing it, view state, would be outside the step, and Undo would
             // leave it collapsed (as Live, Logic Pro and REAPER mute the original and leave its look alone). A muted track
@@ -1254,7 +1262,7 @@ namespace
                     continue;
 
                 // "Bass (Consolidated).wav", or the first "Bass (Consolidated) 2.wav"... that no file, nor another part, has.
-                const auto name = makeUsableFileName (getTrackName (*song, part.track) + " (Consolidated)");
+                const auto name = makeUsableFileName (words::freezing::consolidated (getTrackName (*song, part.track)));
                 auto target = folder.getChildFile (name + ".wav");
 
                 for (int number = 2; target.exists() || taken.contains (target.getFullPathName()); ++number)
@@ -1306,7 +1314,7 @@ namespace
         }
 
         float getProgress() const override { return render != nullptr ? render->getProgress() : 0.0f; }
-        juce::String getTitle() const override { return "Consolidating"; }
+        juce::String getTitle() const override { return words::freezing::consolidating; }
         std::optional<RenderWait> getWait() const override { return render != nullptr ? render->findWait() : std::nullopt; }
         bool hasStarted() const noexcept { return render != nullptr; }
 
@@ -1349,7 +1357,7 @@ namespace
         {
             for (const auto& file : files)
                 if (! file.rendered.moveFileTo (file.target))
-                    return juce::Result::fail ("Phazite couldn't write " + file.target.getFullPathName() + ".");
+                    return juce::Result::fail (words::freezing::couldntWrite (file.target.getFullPathName()));
 
             joinParts (context, *song, parts,
                        [this] (TrackID track)
@@ -1379,12 +1387,16 @@ namespace
     }
 
     // What a render of a track is called before it starts: "Freezing Bass", or "Freezing the track" without one.
-    juce::String getRenderTitle (const ProjectContext& context, TrackID track, const juce::String& doing)
+    juce::String getRenderTitle (const ProjectContext& context, TrackID track, TrackRender render)
     {
         auto* song = findSong (context);
         const auto kind = song != nullptr ? getTrackKind (*song, track) : std::nullopt;
-        const auto isTrack = kind.has_value() && *kind != TrackValue::Kind::master;
-        return doing + " " + (isTrack ? getTrackName (*song, track) : juce::String ("the track"));
+
+        if (! kind.has_value() || *kind == TrackValue::Kind::master)
+            return render == TrackRender::freeze ? words::freezing::freezingTheTrack : words::freezing::bouncingTheTrack;
+
+        const auto name = getTrackName (*song, track);
+        return render == TrackRender::freeze ? words::freezing::freezingTrack (name) : words::freezing::bouncingTrack (name);
     }
 
     // Starts a render in the host, or tells the host why it can't.
@@ -1405,7 +1417,7 @@ namespace
         if (render != nullptr)
             host.runProgress (std::move (render));
         else
-            host.progressFinished (nullptr, title, juce::Result::fail ("Phazite couldn't start rendering."));
+            host.progressFinished (nullptr, title, juce::Result::fail (words::freezing::couldntStartRendering));
     }
 } // namespace
 
@@ -1427,14 +1439,14 @@ juce::String getWhyNotFreeze (const ProjectContext& context, TrackID id)
     auto* song = findSong (context);
 
     if (isFrozen (context, id))
-        return getTrackName (*song, id) + " is frozen already.";
+        return words::freezing::frozenAlready (getTrackName (*song, id));
 
-    return getWhyNotRender (song, id, "freeze", "frozen");
+    return getWhyNotRender (song, id, TrackRender::freeze);
 }
 
 juce::String getWhyNotBounce (const ProjectContext& context, TrackID id)
 {
-    return getWhyNotRender (findSong (context), id, "bounce", "bounced");
+    return getWhyNotRender (findSong (context), id, TrackRender::bounce);
 }
 
 std::unique_ptr<ProgressItem> startFreeze (ProjectContext& context, TrackID id, std::function<void (const juce::Result&)> onFinished)
@@ -1470,13 +1482,13 @@ juce::String getWhyNotConsolidate (const ProjectContext& context)
     auto* song = findSong (context);
 
     if (song == nullptr)
-        return "Open a project first.";
+        return words::freezing::openAProjectFirst;
 
     if (isRecording (*song))
-        return "Stop recording first.";
+        return words::freezing::stopRecordingFirst;
 
     if (getPartsToConsolidate (context).empty())
-        return "Select the clips to join, or a time range across tracks.";
+        return words::freezing::selectClipsToJoin;
 
     return {};
 }
@@ -1509,7 +1521,7 @@ void toggleFreeze (ProjectContext& context, ProgressHost& host)
         return;
     }
 
-    runOrExplain (host, getRenderTitle (context, id, "Freezing"), getWhyNotFreeze (context, id),
+    runOrExplain (host, getRenderTitle (context, id, TrackRender::freeze), getWhyNotFreeze (context, id),
                   [&context, id] (std::function<void (const juce::Result&)> done) { return startFreeze (context, id, std::move (done)); });
 }
 
@@ -1535,7 +1547,7 @@ juce::String getFreezeCommandName (const ProjectContext& context)
 void bounceSelectedTrack (ProjectContext& context, ProgressHost& host)
 {
     const auto id = getSelectedTrackID (context);
-    runOrExplain (host, getRenderTitle (context, id, "Bouncing"), getWhyNotBounce (context, id),
+    runOrExplain (host, getRenderTitle (context, id, TrackRender::bounce), getWhyNotBounce (context, id),
                   [&context, id] (std::function<void (const juce::Result&)> done)
                   { return startBounceInPlace (context, id, std::move (done)); });
 }
@@ -1547,7 +1559,7 @@ bool canBounceSelectedTrack (const ProjectContext& context)
 
 void consolidateSelection (ProjectContext& context, ProgressHost& host)
 {
-    const auto title = juce::String ("Consolidating");
+    const auto title = juce::String (words::freezing::consolidating);
 
     if (const auto whyNot = getWhyNotConsolidate (context); whyNot.isNotEmpty())
     {

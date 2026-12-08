@@ -11,6 +11,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackSession.h"
 
+#include <PhaziteText/model-devices.h>
 #include <algorithm>
 #include <iterator>
 #include <map>
@@ -21,13 +22,15 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::devices;
+
 namespace
 {
     using devices::Synth;
 
     juce::String getStepName (const juce::String& table, int osc)
     {
-        return "Put " + table + " on Osc " + juce::String (osc + 1);
+        return words::steps::putTableOnOsc (table, osc + 1);
     }
 
     // A synth's sounds in the song (none while nothing was ever set: its defaults), if the device is one and the

@@ -47,12 +47,12 @@ juce::AudioProcessor::BusesProperties SandboxedInstance::getBuses (const sandbox
     BusesProperties buses;
 
     if (info.numInputChannels > 0)
-        buses = buses.withInput ("Input", juce::AudioChannelSet::stereo(), true);
+        buses = buses.withInput ("Input", juce::AudioChannelSet::stereo(), true); // not user text: a bus's name in JUCE
 
     if (info.hasSidechain)
-        buses = buses.withInput ("Sidechain", juce::AudioChannelSet::stereo(), true);
+        buses = buses.withInput ("Sidechain", juce::AudioChannelSet::stereo(), true); // not user text: a bus's name in JUCE
 
-    return buses.withOutput ("Output", juce::AudioChannelSet::stereo(), true);
+    return buses.withOutput ("Output", juce::AudioChannelSet::stereo(), true); // not user text: a bus's name in JUCE
 }
 
 // A parameter of the plug-in's, by its own ID: a value set from the message thread goes to the helper at once (unless

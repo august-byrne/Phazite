@@ -3,12 +3,15 @@
 #include "engine/nodes/DeviceRunner.h"
 #include "sandbox/client/Helper.h"
 
+#include <PhaziteText/model-plugins.h>
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::plugins;
+
 namespace
 {
     constexpr int startMilliseconds = 20000; // how long a helper may take to start and answer
@@ -218,7 +221,7 @@ std::shared_ptr<PluginHost::Running> PluginHost::getHelper (const juce::String& 
 
         if (stopping)
         {
-            error = "Phazite is closing.";
+            error = words::loading::closing;
             return nullptr;
         }
 
@@ -269,8 +272,8 @@ std::shared_ptr<PluginHost::Running> PluginHost::getHelper (const juce::String& 
 
     if (! running->started)
     {
-        error = helperProgram.existsAsFile() ? "Phazite's plug-in host didn't start."
-                                             : "Phazite's plug-in host (" + helperProgram.getFileName() + ") is missing.";
+        error = helperProgram.existsAsFile() ? juce::String (words::loading::hostDidntStart)
+                                             : juce::String (words::loading::hostMissing (helperProgram.getFileName()));
         return nullptr;
     }
 
@@ -285,7 +288,7 @@ std::shared_ptr<PluginHost::Running> PluginHost::getHelper (const juce::String& 
         if (! again)
             return getHelper (key, error, true);
 
-        error = "Phazite's plug-in host stopped as it started.";
+        error = words::loading::hostStopped;
         return nullptr;
     }
 
@@ -317,7 +320,7 @@ void PluginHost::keepOffAfterCrash (const juce::PluginDescription& description, 
         crashedWhileLoading.addIfNotAlreadyThere (description.createIdentifierString());
     }
 
-    error = "It crashed as it loaded, and stays off until it is reloaded.";
+    error = words::loading::crashedLoading;
     sendChangeMessage();
 }
 
@@ -350,13 +353,13 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
 
         opened.remote = nullptr; // closed in its helper, if it opened
         opened.running = nullptr;
-        opened.error = "It wasn't wanted any more.";
+        opened.error = words::loading::notWanted;
         return true;
     };
 
     if (hasCrashedWhileLoading (description))
     {
-        opened.error = "It crashed as it loaded before, and stays off until it is reloaded.";
+        opened.error = words::loading::crashedBefore;
         return opened;
     }
 

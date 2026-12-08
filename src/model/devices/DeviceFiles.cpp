@@ -6,10 +6,13 @@
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 
+#include <PhaziteText/model-devices.h>
 #include <vector>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::devices;
+
 namespace
 {
     juce::File getProjectFolder (const Song& song)
@@ -55,20 +58,20 @@ juce::String getWhySoundNotTaken (const juce::String& path)
     // "\\?\UNC\...", or one whose steps lead there, "C:/..//server/share"); only a full path, or one from the home folder,
     // of a file whose name says it is audio; and one that is there.
     if (path.length() >= 2 && (path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/'))
-        return "on a network share";
+        return words::soundsNotTaken::onNetworkShare;
 
     if (! juce::File::isAbsolutePath (path) && ! isHomePath (path))
-        return "not beside the preset";
+        return words::soundsNotTaken::notBesideThePreset;
 
     const auto file = readSongPath (path);
 
     if (file == juce::File())
-        return "not beside the preset";
+        return words::soundsNotTaken::notBesideThePreset;
 
     if (getFileKind (file) != FileKind::audio)
-        return "not a sound file";
+        return words::soundsNotTaken::notASoundFile;
 
-    return file.existsAsFile() ? juce::String() : juce::String ("not found");
+    return file.existsAsFile() ? juce::String() : juce::String (words::soundsNotTaken::notFound);
 }
 
 juce::File findSoundFileToTake (const juce::String& path)

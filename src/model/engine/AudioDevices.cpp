@@ -71,7 +71,7 @@ namespace
         if (FAILED (endpoint.GetId (&id)))
             return false;
 
-        const auto path = "SWD\\MMDEVAPI\\" + juce::String (id);
+        const auto path = "SWD\\MMDEVAPI\\" + juce::String (id); // not user text: a device's path in Windows' tree
         CoTaskMemFree (id);
 
         DEVINST node = 0, parent = 0;

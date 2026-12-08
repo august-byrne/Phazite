@@ -4,6 +4,7 @@
 #include "sandbox/client/Helper.h"
 #include "sandbox/core/PluginInfo.h"
 
+#include <PhaziteText/model-engine.h>
 #include <algorithm>
 #include <atomic>
 #include <memory>
@@ -12,6 +13,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::engine;
+
 namespace
 {
     class Scanner : public juce::KnownPluginList::CustomScanner
@@ -241,12 +244,12 @@ juce::OwnedArray<juce::PluginDescription> readScannedPlugins (int numFound, cons
 
         if (const auto missing = told - found.size(); missing > 0)
         {
-            *leftOut = juce::String (missing) + " of the " + juce::String (told) + " plug-ins it holds left out";
-
             if (told > maxScannedPlugins)
-                *leftOut << " (Phazite takes " << maxScannedPlugins << " from a file at most)";
+                *leftOut = words::scans::leftOutPastMost (missing, told, maxScannedPlugins);
             else if (unreadable > 0)
-                *leftOut << " (" << unreadable << " described in a way Phazite can't read)";
+                *leftOut = words::scans::leftOutUnreadable (missing, told, unreadable);
+            else
+                *leftOut = words::scans::leftOut (missing, told);
         }
     }
 

@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Container.h"
 
+#include <PhaziteText/engine.h>
 #include <algorithm>
 #include <cmath>
 
 namespace phazite::engine
 {
+namespace words = ::phazite::text::engine;
+
+constinit const devices::ParameterInfo crossoverInfo { .id = "crossover",
+                                                       .name = words::parameters::crossover,
+                                                       .minimum = 20.0f,
+                                                       .maximum = 20000.0f,
+                                                       .defaultValue = 1000.0f,
+                                                       .unit = devices::Unit::hertz,
+                                                       .scale = devices::Scale::logarithmic };
+
 ContainerState::ContainerState (int maximumBlockSize, int samples)
     : latency (std::max (0, samples)),
       dry (2, std::max (1, maximumBlockSize)),

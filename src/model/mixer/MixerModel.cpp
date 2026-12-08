@@ -25,6 +25,7 @@
 #include "model/project/internal/ProjectContext.h"
 
 #include <PhaziteText/model-mixer.h>
+#include <PhaziteText/model-plugins.h>
 #include <algorithm>
 #include <optional>
 #include <vector>
@@ -32,6 +33,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::mixer;
+namespace plugins = ::phazite::text::model::plugins;
 
 namespace
 {
@@ -533,7 +535,8 @@ void reloadDevice (ProjectContext& context, DeviceID id, std::function<void (std
                   [then = std::move (then)] (bool reloaded, const juce::String& error)
                   {
                       if (then != nullptr)
-                          then (reloaded ? std::nullopt : std::optional (error.isNotEmpty() ? error : juce::String ("It didn't load.")));
+                          then (reloaded ? std::nullopt
+                                         : std::optional (error.isNotEmpty() ? error : juce::String (plugins::loading::didntLoad)));
                   });
 }
 
@@ -704,9 +707,10 @@ ParameterHandle getSendLevelTo (ProjectContext& context, TrackID from, TrackID r
     // The send goes after the fader, as every new send does.
     const auto locate = [from, returnTrack] (const Song& in) { return findSendTo (in, from, returnTrack); };
     const auto create = [from, returnTrack] (Song& in) { return addSend (in, from, returnTrack, false); };
+    // not user text: what tells the handle from others, never shown
     const auto identity = "send " + juce::String (from.getRaw()) + " " + juce::String (returnTrack.getRaw());
     return makeCreatingHandle (*song, locate, create, identity, schema::sendLevelParameter, { 0.0f, 1.0f },
-                               "Send to " + getTrackName (*song, returnTrack), {});
+                               words::sendTo (getTrackName (*song, returnTrack)), {});
 }
 
 //==============================================================================
@@ -939,9 +943,10 @@ DelayCompensation getDelayCompensation (const ProjectContext& context)
     for (const auto channel : channels)
         for (const auto device : getDevices (*song, channel))
             if (const auto latency = getLatencySeconds (*song, device, host); latency > 0.0)
-                compensation.devices.push_back ({ getDeviceName (*song, device) + " on "
-                                                      + (channel.isValid() ? getTrackName (*song, channel) : juce::String ("Master")),
-                                                  latency });
+                compensation.devices.push_back (
+                    { words::latencyOn (getDeviceName (*song, device),
+                                        channel.isValid() ? getTrackName (*song, channel) : juce::String (words::outputs::master)),
+                      latency });
 
     std::stable_sort (compensation.devices.begin(), compensation.devices.end(),
                       [] (const auto& a, const auto& b) { return a.second > b.second; });

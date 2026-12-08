@@ -1,1 +1,91 @@
-{}
+{
+  "exodus_note": "An example song that Help > Example Songs and the welcome window open: its name, the untitled project's until it is saved, and what it shows, for menus, the command search and the welcome window. Then what it names: its sections with their tips, its tracks, its samples and its project's notes.",
+  "exodus": {
+    "name": "Exodus",
+    "description": "Dark synthwave at 114 BPM: Exodus by XCALIBUR (CC BY 4.0), its notes on presets made after its sounds, its tempo speeding up and slowing down in the tempo lane: an arpeggio in four layers over a rolling bass and a sub, two buses that pump deep under the kick, each drum on a track of its own, plates, and the master's filters sweeping in automation lanes.",
+    "notes_note": "The project's notes, a paragraph each: the song's credit, which its licence asks for, stays with what is made from it.",
+    "notes": {
+      "credit": "Exodus, by XCALIBUR: https://soundcloud.com/xc4libur/exodus",
+      "licence": "From its LMMS project, which XCALIBUR shared on the LMMS Sharing Platform (https://lmms.io/lsp/?action=show&file=12900) under the Creative Commons Attribution 4.0 license (CC BY 4.0: https://creativecommons.org/licenses/by/4.0/).",
+      "howPlayed": "Phazite plays its notes as its recording plays them: with its tempo, its first theme 24 bars long, every pitched part a fourth higher than the project's, and the drums in the intro. The sounds are Phazite's own presets and effects, made after the original's and mixed as it is mixed; its drum samples are synthesized drums here. If you share something made from it, credit XCALIBUR."
+    },
+    "sections": {
+      "intro": { "name": "Intro", "tip": "Everything plays from the start, through the master's low-pass and high-pass, which open bar by bar" },
+      "theme": { "name": "Theme", "tip": "The arpeggio's four layers over the rolling bass and the sub, all pumping under the kick" },
+      "breakdown": { "name": "Breakdown", "tip": "No drums, so no pump: the tempo spins up while the master's filters close in" },
+      "buildUp": { "name": "Build-up", "tip": "The drums come back, and the pump with the kick, as the tempo climbs; the high-pass sweeps into the theme" },
+      "theme2": { "name": "Theme 2", "tip": "The theme again; the master's low-pass shuts and opens over its last eight bars" },
+      "breakdown2": { "name": "Breakdown 2", "tip": "The breakdown again" },
+      "buildUp2": { "name": "Build-up 2", "tip": "The build-up again, into a slower theme" },
+      "theme3": { "name": "Theme 3", "tip": "The chords change every two bars now" },
+      "outro": { "name": "Outro", "tip": "The master's low-pass closes over the last bars" }
+    },
+    "tracks": {
+      "kick": "Kick",
+      "snare": "Snare",
+      "clap": "Clap",
+      "openHat": "Open Hat",
+      "perc": "Perc",
+      "drums": "Drums",
+      "rollingBass": "Rolling Bass",
+      "sub": "Sub",
+      "sparkle": "Sparkle",
+      "bassAndSparkle": "Bass + Sparkle",
+      "square": "Square",
+      "wideSaw": "Wide Saw",
+      "supersaw": "Supersaw",
+      "arp": "Arp"
+    }
+  },
+  "loFiBeat": {
+    "name": "Lo-fi Beat",
+    "description": "A lo-fi beat at 82 BPM: a lazy, swung kit with fills, shaker, vinyl and rain samples, ninth chords on a wobbling e-piano through a container with macros, an LFO that pans them, a walking bass, automation and a dub delay.",
+    "tracks": {
+      "beat": "Beat",
+      "shaker": "Shaker",
+      "drums": "Drums",
+      "vinyl": "Vinyl",
+      "rain": "Rain",
+      "keys": "Keys",
+      "bass": "Bass",
+      "melody": "Melody"
+    },
+    "samples": {
+      "shaker": "Shaker 82 BPM",
+      "vinyl": "Vinyl 82 BPM",
+      "rain": "Rain 82 BPM"
+    },
+    "container": "Tape",
+    "macros": {
+      "muffle": "Muffle",
+      "drive": "Drive"
+    }
+  },
+  "houseGroove": {
+    "name": "House Groove",
+    "description": "House at 124 BPM with a breakdown and two drops: drums in a bus, samples in the playlist, a bass and chords that pump under the kick through sidechains, a pad, automation, an LFO, risers and sends to a reverb and a delay.",
+    "sections": {
+      "intro": { "name": "Intro", "tip": "The kick, hats and a shaker loop, for a DJ to mix in over" },
+      "buildUp": { "name": "Build-up", "tip": "Claps join, a snare roll and a noise riser lift it, and the chords' filter opens (its lane)" },
+      "drop": { "name": "Drop", "tip": "Everything plays; the bass and the chords duck under the kick" },
+      "breakdown": { "name": "Breakdown", "tip": "No kick: a pad under the chords, whose filter closes and opens again, and a riser into the second drop" },
+      "drop2": { "name": "Drop 2", "tip": "The drop again, with a ride, and the lead an octave up" },
+      "outro": { "name": "Outro", "tip": "Back to the kick, the hats and the shaker" }
+    },
+    "tracks": {
+      "beat": "Beat",
+      "topLoop": "Top Loop",
+      "crash": "Crash",
+      "drums": "Drums",
+      "bass": "Bass",
+      "chords": "Chords",
+      "pad": "Pad",
+      "lead": "Lead",
+      "riser": "Riser"
+    },
+    "samples": {
+      "topLoop": "Top Loop 124 BPM",
+      "crash": "Crash"
+    }
+  }
+}

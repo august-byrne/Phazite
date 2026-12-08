@@ -2,6 +2,7 @@
 #include "internal/SandboxedProcessor.h"
 #include "engine/nodes/DeviceRunner.h"
 
+#include <PhaziteText/model-plugins.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -12,6 +13,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::plugins;
+
 namespace
 {
     // A note event as a MIDI message on its channel; 0 bytes for one that has none. All notes off is every channel's, which
@@ -125,7 +128,7 @@ SandboxedProcessor::SandboxedProcessor (std::shared_ptr<SandboxedInstance> sandb
         parameters.push_back ({ .id = ids[i], .name = names[i], .defaultValue = juce::jlimit (0.0f, 1.0f, own[i].defaultValue) });
 
     if (info.kind == devices::DeviceKind::effect)
-        parameters.push_back ({ .id = devices::mixParameterID, .name = "Mix", .defaultValue = 1.0f });
+        parameters.push_back ({ .id = devices::mixParameterID, .name = words::parameters::mix, .defaultValue = 1.0f });
 
     info.parameters = parameters;
     waiting.allocate (maximumWaiting);
@@ -666,7 +669,7 @@ double SandboxedProcessor::getTailSeconds() const
 LoadingPlugin::LoadingPlugin (bool isInstrument)
 {
     info.typeID = "pluginLoading";
-    info.name = "Loading";
+    info.name = words::loadingDevice;
     info.kind = isInstrument ? devices::DeviceKind::instrument : devices::DeviceKind::effect;
     info.family = devices::DeviceFamily::instrument;
 }

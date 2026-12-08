@@ -44,6 +44,7 @@
 #include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-project.h>
 #include <juce_cryptography/juce_cryptography.h>
 #include <juce_events/juce_events.h>
 
@@ -68,6 +69,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::project;
+
 bool isLinkElsewhere (const juce::File& entry, bool isSymbolicLink, const juce::File& linkedTarget)
 {
     // A reparse point that leads to itself (a folder or a file the cloud keeps, on Windows) isn't a link. JUCE workaround
@@ -105,7 +108,7 @@ namespace
 
         if (safeName.isEmpty())
         {
-            error = "The project needs a name.";
+            error = words::files::needsName;
             return {};
         }
 
@@ -113,7 +116,7 @@ namespace
 
         if (folder.exists())
         {
-            error = "There is already a folder called \"" + safeName + "\" in " + parentFolder.getFullPathName() + ".";
+            error = words::files::folderThere (safeName, parentFolder.getFullPathName());
             return {};
         }
 
@@ -130,7 +133,7 @@ namespace
 
         if (const auto result = folder.createDirectory(); result.failed())
         {
-            error = "Phazite couldn't create the project folder: " + result.getErrorMessage();
+            error = words::files::couldntCreateFolder (result.getErrorMessage());
             return {};
         }
 
@@ -140,7 +143,7 @@ namespace
     //==============================================================================
     // What a copy of a project takes along: the files it plays and made, its frozen tracks' and renders' (Cache), and its
     // versions (model/versions/), if it keeps any: a copy of a project is a copy with its past. Its backups don't come.
-    constexpr const char* foldersCopied[] = { "Audio", "Generated", "Renders", "Cache", "Versions" };
+    constexpr const char* foldersCopied[] = { "Audio", "Generated", "Renders", "Cache", "Versions" }; // not user text: folders' names
 
     // Those folders' folders and files, each file with its size and time of change as listed, and how many bytes the files
     // hold, listed before any is copied.
@@ -405,12 +408,12 @@ namespace
     {
         for (const auto& folder : list.folders)
             if (! to.getChildFile (folder.getRelativePathFrom (from)).createDirectory())
-                return juce::Result::fail ("Phazite couldn't make the folder " + folder.getRelativePathFrom (from) + " of the copy.");
+                return juce::Result::fail (words::files::couldntMakeCopyFolder (folder.getRelativePathFrom (from)));
 
         for (const auto& listed : list.files)
         {
             if (shouldStop())
-                return juce::Result::fail ("The copy was cancelled.");
+                return juce::Result::fail (words::files::copyCancelled);
 
             const auto& file = listed.file;
             const auto target = to.getChildFile (file.getRelativePathFrom (from));
@@ -423,20 +426,20 @@ namespace
                 continue;
 
             if (shouldStop())
-                return juce::Result::fail ("The copy was cancelled.");
+                return juce::Result::fail (words::files::copyCancelled);
 
             // A clip's render or a commit's bounce that went or changed while the copy ran is left behind, as if it hadn't been
             // made yet.
             if (mayLeaveBehind (listed, from))
                 continue;
 
-            return juce::Result::fail ("Phazite couldn't copy " + file.getRelativePathFrom (from).replaceCharacter ('\\', '/')
-                                       + " into the project's new folder: " + copiedFile.getErrorMessage() + ".");
+            return juce::Result::fail (
+                words::files::couldntCopyFile (file.getRelativePathFrom (from).replaceCharacter ('\\', '/'), copiedFile.getErrorMessage()));
         }
 
-        for (const auto* name : { "Audio", "Generated", "Renders", "Cache", "Backups" })
+        for (const auto* name : { "Audio", "Generated", "Renders", "Cache", "Backups" }) // not user text: folders' names
             if (! to.getChildFile (name).createDirectory())
-                return juce::Result::fail ("Phazite couldn't make the project's " + juce::String (name) + " folder.");
+                return juce::Result::fail (words::files::couldntMakeSubfolder (juce::String (name)));
 
         return juce::Result::ok();
     }
@@ -498,14 +501,14 @@ namespace
 
         if (const auto result = copy.createDirectory(); result.failed())
         {
-            error = "Phazite couldn't create the project folder: " + result.getErrorMessage();
+            error = words::files::couldntCreateFolder (result.getErrorMessage());
             return {};
         }
 
         if (! copy.getChildFile (Project::copyMarkerName).create())
         {
             copy.deleteRecursively();
-            error = "Phazite couldn't write into the project folder's parent, " + folder.getParentDirectory().getFullPathName() + ".";
+            error = words::files::couldntWriteParent (folder.getParentDirectory().getFullPathName());
             return {};
         }
 
@@ -516,11 +519,10 @@ namespace
     juce::Result putInPlace (const juce::File& copy, const juce::File& folder)
     {
         if (folder.exists())
-            return juce::Result::fail ("There is already a folder called \"" + folder.getFileName() + "\" in "
-                                       + folder.getParentDirectory().getFullPathName() + ".");
+            return juce::Result::fail (words::files::folderThere (folder.getFileName(), folder.getParentDirectory().getFullPathName()));
 
         if (! copy.moveFileTo (folder))
-            return juce::Result::fail ("Phazite couldn't name the project's folder \"" + folder.getFileName() + "\".");
+            return juce::Result::fail (words::files::couldntNameFolder (folder.getFileName()));
 
         // A project's folder now, the user's: its marker goes, tried again while another program (an antivirus, the indexer)
         // holds it a moment. One that stays does no harm: a folder with a project file in it is never taken for a leftover.
@@ -697,7 +699,7 @@ std::unique_ptr<Project> Project::open (const juce::File& projectFile, bool rest
 
     if (! projectFile.existsAsFile())
     {
-        error = "The project file " + projectFile.getFullPathName() + " doesn't exist.";
+        error = words::files::fileMissing (projectFile.getFullPathName());
         return {};
     }
 
@@ -709,15 +711,14 @@ std::unique_ptr<Project> Project::open (const juce::File& projectFile, bool rest
     const auto useAutosave = state.has_value();
 
     if (restoreAutosave && autosaveFile.existsAsFile() && ! useAutosave && notRestored != nullptr)
-        *notRestored = "The changes Phazite saved automatically couldn't be read, so \"" + projectFile.getFileNameWithoutExtension()
-                       + "\" opened as it was last saved.";
+        *notRestored = words::files::autosaveUnreadable (projectFile.getFileNameWithoutExtension());
 
     if (! useAutosave)
         state = readSongFile (projectFile, whyNot);
 
     if (! state.has_value())
     {
-        error = "Phazite couldn't read the project file " + projectFile.getFullPathName() + " (" + whyNot + ").";
+        error = words::files::couldntRead (projectFile.getFullPathName(), whyNot);
         return {};
     }
 
@@ -885,9 +886,7 @@ private:
 namespace
 {
     // Why nothing writes the song while a version is open in its place that can't go yet (VersionsModel.h: backToNow()).
-    const char* const notWhileShowing = "A version is open in the song's place and can't go back to Now yet (a render has it, "
-                                        "automation is being written, or the branch a change makes is being written): let that "
-                                        "finish, then save.";
+    constexpr auto notWhileShowing = words::files::versionOpen;
 
     // The song's names of where it stands in its versions (Schema.h: versionsBranch, versionsBase), as it holds them now
     // (SongOwnValue.h: getSongStanding()), given to the values kept with a copy of it as it was saved (WholeState.h:
@@ -1041,7 +1040,7 @@ juce::Result Project::save()
         copy = getSongState (*song);
 
         if (const auto written = writeProjectFile (copy, file); written.failed())
-            return juce::Result::fail ("Phazite couldn't save the project to " + file.getFullPathName() + ": " + written.getErrorMessage());
+            return juce::Result::fail (words::files::couldntSave (file.getFullPathName(), written.getErrorMessage()));
     }
 
     changedSinceSave = false;
@@ -1077,8 +1076,7 @@ juce::Result Project::autosave()
         compareStoredStates(); // which the project file doesn't hold
 
         if (const auto written = writeProjectFile (getSongState (*song), target); written.failed())
-            return juce::Result::fail ("Phazite couldn't write the autosave " + target.getFullPathName() + ": "
-                                       + written.getErrorMessage());
+            return juce::Result::fail (words::files::couldntWriteAutosave (target.getFullPathName(), written.getErrorMessage()));
     }
 
     changedSinceAutosave = false;
@@ -1259,8 +1257,7 @@ juce::Result Project::finishCopyAs (const juce::File& copy, const juce::File& fo
         written.failed())
     {
         folder.deleteRecursively(); // so that the name can be tried again
-        return juce::Result::fail ("Phazite couldn't write the project file " + newFile.getFullPathName() + ": "
-                                   + written.getErrorMessage());
+        return juce::Result::fail (words::files::couldntWriteFile (newFile.getFullPathName(), written.getErrorMessage()));
     }
 
     return juce::Result::ok();
@@ -1324,7 +1321,7 @@ public:
         return bytes > 0 ? juce::jlimit (0.0f, 1.0f, (float) ((double) state->copied.load() / (double) bytes)) : 1.0f;
     }
 
-    juce::String getTitle() const override { return "Saving " + folder.getFileName(); }
+    juce::String getTitle() const override { return words::files::saving (folder.getFileName()); }
 
 private:
     // What the versions' copy on another thread shares with this, which may go first.
@@ -1370,7 +1367,7 @@ private:
                 state->running = true;
                 const auto stopped = [&state, &shouldStop] { return state->stop.load() || shouldStop(); };
                 const auto copied =
-                    stopped() ? juce::Result::fail ("The copy was cancelled.") : copyVersions (from, to, stopped, state->copied);
+                    stopped() ? juce::Result::fail (words::files::copyCancelled) : copyVersions (from, to, stopped, state->copied);
                 state->running = false;
                 state->finished.signal();
                 return copied;
@@ -1499,8 +1496,7 @@ void Project::tellBackupOutcome()
             break;
         case BackupOutcome::failed:
             if (! std::exchange (backupFailed, true) && onBackupFailed != nullptr)
-                onBackupFailed ("Phazite couldn't copy the project's last saved version into " + getBackupsFolder().getFullPathName()
-                                + ". It saved the project without a backup; check that that folder can be written to.");
+                onBackupFailed (words::files::backupFailed (getBackupsFolder().getFullPathName()));
             break;
     }
 }
@@ -1712,8 +1708,7 @@ bool Project::takeNamesWritten()
 void Project::tellNamesFailed()
 {
     if (! std::exchange (namesFailed, true) && onVersionsNamesFailed != nullptr)
-        onVersionsNamesFailed ("Phazite couldn't write which version the song grew from into " + file.getFullPathName()
-                               + ". The next save writes it; until then, the project file may open against an older version.");
+        onVersionsNamesFailed (words::files::versionNamesFailed (file.getFullPathName()));
 }
 
 void Project::timerCallback()

@@ -1,1 +1,8 @@
-{}
+{
+  "opening_note": "Why a plug-in didn't open in its helper program, which the plug-in's device says where it didn't load.",
+  "opening": {
+    "channelNotMade": "Phazite couldn't make the plug-in's channel.",
+    "tookTooLong": "The plug-in took too long to load.",
+    "helperGone": "The plug-in's helper has gone."
+  }
+}

@@ -3,6 +3,7 @@
 
 #include <juce_events/juce_events.h>
 
+#include <PhaziteText/host.h>
 #include <algorithm>
 #include <type_traits>
 #include <vector>
@@ -12,6 +13,7 @@ namespace phazite::host
 using sandbox::MessageReader;
 using sandbox::MessageType;
 namespace messages = sandbox::messages;
+namespace words = ::phazite::text::host;
 
 namespace
 {
@@ -203,18 +205,18 @@ messages::OpenInstance::Reply Host::openInstance (const messages::OpenInstance& 
     juce::PluginDescription description;
 
     if (const auto xml = juce::parseXML (asked.description); xml == nullptr || ! description.loadFromXml (*xml))
-        return refuse ("The plug-in's description didn't come whole.");
+        return refuse (words::refusals::descriptionCut);
 
     auto channel = isPlayable (asked.sampleRate) ? sandbox::BlockChannel::open (asked.channel.toStdString(), asked.limits) : nullptr;
 
     if (channel == nullptr)
-        return refuse ("The helper couldn't open the plug-in's channel.");
+        return refuse (words::refusals::channelNotOpened);
 
     juce::String error;
     auto plugin = formats.createPluginInstance (description, asked.sampleRate, asked.limits.maxSamples, error);
 
     if (plugin == nullptr)
-        return refuse (error.isNotEmpty() ? error : "The plug-in didn't load.");
+        return refuse (error.isNotEmpty() ? error : juce::String (words::refusals::notLoaded));
 
     // Its settings as the song keeps them, before it plays.
     if (! asked.state.get().isEmpty())

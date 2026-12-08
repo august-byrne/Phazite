@@ -38,6 +38,7 @@
 #include "model/versions/internal/VersionHistory.h"
 #include "sandbox/core/Vst3State.h"
 
+#include <PhaziteText/model-project.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
@@ -58,11 +59,17 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::project;
+
 namespace
 {
     constexpr double bounceRate = 48000.0;
     constexpr int bounceBlockSize = 512;
     constexpr int minimumTempoPieces = 16; // straight pieces a bent tempo line is written as, at least
+
+    // What a bounce's track is named with after the track it plays (writeTrack()), by which its import knows it again
+    // (ReadTracks::isBounce()).
+    constexpr const char* bounceSuffix = " (bounce)"; // not user text: the export's mark of a bounce, which its import reads back
 
     // A number as DAWproject's files write them: as many decimals as it needs, up to nine.
     juce::String number (double value)
@@ -104,7 +111,7 @@ namespace
 
     void addVolume (juce::XmlElement& channel, const juce::String& id, double linear)
     {
-        auto* volume = addParameter (channel, "Volume", id, "Volume");
+        auto* volume = addParameter (channel, "Volume", id, "Volume"); // not user text: DAWproject's names
         volume->setAttribute ("unit", "linear");
         volume->setAttribute ("min", "0");
         volume->setAttribute ("max", "2");
@@ -113,7 +120,7 @@ namespace
 
     void addPan (juce::XmlElement& channel, const juce::String& id, double pan)
     {
-        auto* element = addParameter (channel, "Pan", id, "Pan");
+        auto* element = addParameter (channel, "Pan", id, "Pan"); // not user text: DAWproject's names
         element->setAttribute ("unit", "normalized");
         element->setAttribute ("min", "0");
         element->setAttribute ("max", "1");
@@ -146,7 +153,7 @@ namespace
             if (clip.isAudio()
                 && (! juce::approximatelyEqual (clip.gain, 0.0f) || clip.sound.tempo > 0.0
                     || ! juce::approximatelyEqual (clip.sound.pitch, 0.0f) || clip.sound.reversed || clip.takes != 0))
-                return "audio clips";
+                return "audio clips"; // not user text: never shown, only whether there is one
 
         return {};
     }
@@ -177,7 +184,7 @@ namespace
 
         void write (const juce::String& title, const juce::String& comment)
         {
-            auto& project = *(content.project = std::make_unique<juce::XmlElement> ("Project"));
+            auto& project = *(content.project = std::make_unique<juce::XmlElement> ("Project")); // not user text: DAWproject's names
             project.setAttribute ("version", "1.0");
             auto* application = project.createNewChildElement ("Application");
             application->setAttribute ("name", appName);
@@ -196,12 +203,12 @@ namespace
             writeMarkers (arrangement);
             writeTempoChanges (arrangement);
 
-            auto& metadata = *(content.metadata = std::make_unique<juce::XmlElement> ("MetaData"));
+            auto& metadata = *(content.metadata = std::make_unique<juce::XmlElement> ("MetaData")); // not user text: DAWproject's names
             metadata.createNewChildElement ("Title")->addTextElement (title);
             auto note = comment;
 
             if (! leftOut.isEmpty())
-                note << (note.isNotEmpty() ? "\n" : "") << "Left out: " << leftOut.joinIntoString ("; ") << ".";
+                note << (note.isNotEmpty() ? "\n" : "") << juce::String (words::dawProject::leftOut (leftOut.joinIntoString ("; ")));
 
             if (note.isNotEmpty())
                 metadata.createNewChildElement ("Comment")->addTextElement (note);
@@ -214,7 +221,7 @@ namespace
         {
             const auto tempos = getTempoChanges (song);
             const auto signatures = getTimeSignatureChanges (song);
-            auto* bpm = addParameter (transport, "Tempo", "tempo", "Tempo");
+            auto* bpm = addParameter (transport, "Tempo", "tempo", "Tempo"); // not user text: DAWproject's names
             bpm->setAttribute ("unit", "bpm");
             bpm->setAttribute ("min", "20");
             bpm->setAttribute ("max", "999");
@@ -367,7 +374,7 @@ namespace
                 bounced->setAttribute ("contentType", "audio");
                 bounced->setAttribute ("loaded", "true");
                 bounced->setAttribute ("id", "t" + bounceID);
-                bounced->setAttribute ("name", name + " (bounce)");
+                bounced->setAttribute ("name", name + bounceSuffix);
                 bounced->setAttribute ("color", toColourText (colour));
                 writeChannelOf (*bounced, track, "c" + bounceID, "regular", false, false); // an effect channel holds no clips
 
@@ -423,7 +430,7 @@ namespace
             if (withDevices)
                 writeDevices (*channel, track.id, getTrackName (song, track.id));
 
-            auto* mute = addParameter (*channel, "Mute", id + "m", "Mute");
+            auto* mute = addParameter (*channel, "Mute", id + "m", "Mute"); // not user text: DAWproject's names
             mute->setAttribute ("value", muted || isTrackMuted (song, track.id, false) ? "true" : "false");
             addPan (*channel, id + "p", readAsWritten (track.pan));
             writeSends (*channel, track.id, id);
@@ -461,7 +468,7 @@ namespace
 
                 if (! isVst3 (device))
                 {
-                    leftOut.addIfNotAlreadyThere (where + "'s " + getDeviceName (song, device.id));
+                    leftOut.addIfNotAlreadyThere (words::dawProject::devicePlayed (where, getDeviceName (song, device.id)));
                     continue;
                 }
 
@@ -501,6 +508,7 @@ namespace
                 if (parameters == nullptr)
                     parameters = plugin->createNewChildElement ("Parameters");
 
+                // not user text: DAWproject's names
                 auto* parameter = addParameter (*parameters, "RealParameter", elementID + "p" + curve.parameter, curve.parameter);
                 parameter->setAttribute ("parameterID", curve.parameter.getIntValue());
                 parameter->setAttribute ("unit", "normalized");
@@ -508,16 +516,16 @@ namespace
                 parameter->setAttribute ("max", "1");
             }
 
-            auto* enabled = addParameter (*plugin, "Enabled", elementID + "e", "On/Off");
+            auto* enabled = addParameter (*plugin, "Enabled", elementID + "e", "On/Off"); // not user text: DAWproject's names
             enabled->setAttribute ("value", (bool) device.getValue (schema::deviceOff) ? "false" : "true");
 
             if (preset.isEmpty())
             {
-                leftOut.addIfNotAlreadyThere (device.getValue (schema::pluginName).toString() + "'s settings (it didn't load)");
+                leftOut.addIfNotAlreadyThere (words::dawProject::pluginSettings (device.getValue (schema::pluginName).toString()));
                 return;
             }
 
-            const auto path = "plugins/" + elementID + ".vstpreset";
+            const auto path = "plugins/" + elementID + ".vstpreset"; // not user text: DAWproject's names
             plugin->createNewChildElement ("State")->setAttribute ("path", path);
             content.blobs.emplace_back (path, preset);
         }
@@ -547,8 +555,8 @@ namespace
             channel->setAttribute ("role", "master");
             channel->setAttribute ("solo", "false");
             channel->setAttribute ("id", channelID (0));
-            writeDevices (*channel, master.id, "the master");
-            addParameter (*channel, "Mute", "cmasterm", "Mute")->setAttribute ("value", "false");
+            writeDevices (*channel, master.id, words::dawProject::theMaster);
+            addParameter (*channel, "Mute", "cmasterm", "Mute")->setAttribute ("value", "false"); // not user text: DAWproject's names
             addPan (*channel, "cmasterp", readAsWritten (master.pan));
             addVolume (*channel, "cmasterv", toLinear (master.volume));
 
@@ -604,7 +612,7 @@ namespace
             for (const auto& note : getClipNotes (song, clipID))
             {
                 if (note.muted || note.slide || note.portamento)
-                    leftOut.addIfNotAlreadyThere ("notes' mute, slide and glide");
+                    leftOut.addIfNotAlreadyThere (words::dawProject::notesMuteSlideGlide);
 
                 if (note.muted || note.slide)
                     continue;
@@ -618,7 +626,7 @@ namespace
             }
 
             if (! getClipControls (song, clipID).empty())
-                leftOut.addIfNotAlreadyThere ("clips' controller events");
+                leftOut.addIfNotAlreadyThere (words::dawProject::clipsControllerEvents);
         }
 
         void writeAudioClip (juce::XmlElement& clips, const ClipValue& clip)
@@ -631,7 +639,7 @@ namespace
 
             if (reader == nullptr)
             {
-                leftOut.addIfNotAlreadyThere (file.getFileName() + ", which is missing");
+                leftOut.addIfNotAlreadyThere (words::dawProject::fileMissing (file.getFileName()));
                 return;
             }
 
@@ -670,10 +678,11 @@ namespace
             if (const auto found = audioFiles.find (file.getFullPathName()); found != audioFiles.end())
                 return found->second;
 
-            auto path = "audio/" + file.getFileName();
+            auto path = "audio/" + file.getFileName(); // not user text: DAWproject's names
 
             for (int n = 2;
                  std::any_of (audioFiles.begin(), audioFiles.end(), [&path] (const auto& entry) { return entry.second == path; }); ++n)
+                // not user text: DAWproject's names
                 path = "audio/" + file.getFileNameWithoutExtension() + " " + juce::String (n) + file.getFileExtension();
 
             audioFiles[file.getFullPathName()] = path;
@@ -1033,7 +1042,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
         const auto reader = makeAudioReader (wav, std::make_unique<juce::FileInputStream> (bounce));
 
         if (reader == nullptr)
-            return juce::Result::fail ("Phazite couldn't read the bounce of a track.");
+            return juce::Result::fail (words::dawProject::couldntReadBounce);
 
         const auto seconds = (double) reader->lengthInSamples / reader->sampleRate;
         clip->setAttribute ("duration", number (content.tempo.toBeats (seconds)));
@@ -1042,7 +1051,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
         if (auto* audio = clip->getChildByName ("Audio"))
             audio->setAttribute ("duration", number (seconds));
 
-        content.files.emplace_back ("bounces/" + bounce.getFileName(), bounce);
+        content.files.emplace_back ("bounces/" + bounce.getFileName(), bounce); // not user text: DAWproject's names
     }
 
     // project.xml and metadata.xml, the files (stored: audio barely compresses) and the presets; refused at once if the archive
@@ -1067,7 +1076,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
         return fits;
 
     // Into a temporary file next to it, which takes its place once complete, and goes if it never does.
-    const auto failed = juce::Result::fail ("Phazite couldn't write " + file.getFileName() + ".");
+    const auto failed = juce::Result::fail (words::exports::couldntWrite (file.getFileName()));
     file.getParentDirectory().createDirectory();
     juce::TemporaryFile temporary (file);
 
@@ -1090,15 +1099,15 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
             written = archive.addPacked (content.blobs[i].first, content.blobs[i].second.getData(), content.blobs[i].second.getSize(), now);
 
         if (! written || ! archive.finish())
-            return archive.isStopped() ? juce::Result::fail ("Cancelled.") : failed;
+            return archive.isStopped() ? juce::Result::fail (words::exports::cancelled) : failed;
     }
 
     // A file that grew while it was packed could still take it past: never one that says it worked.
     if (temporary.getFile().getSize() > maxArchiveBytes)
-        return checkArchiveFits ({ { "the archive", temporary.getFile().getSize(), false } });
+        return checkArchiveFits ({ { "the archive", temporary.getFile().getSize(), false } }); // not user text: a size's entry, never shown
 
     if (! temporary.overwriteTargetFileWithTemporary())
-        return juce::Result::fail ("Phazite couldn't replace " + file.getFileName() + ". Is it open in another app?");
+        return juce::Result::fail (words::exports::couldntReplace (file.getFileName()));
 
     return juce::Result::ok();
 }
@@ -1121,7 +1130,8 @@ juce::Result checkDawProjectFits (const DawProjectContent& content, double bounc
     const auto bounceBytes = (juce::int64) 4096 + (juce::int64) std::ceil (std::max (0.0, bounceSeconds) * bounceRate) * 2 * 4;
 
     for (const auto& [track, clip] : content.bounces)
-        entries.push_back ({ "bounces/" + juce::String ((juce::int64) track.getRaw()) + ".wav", bounceBytes, false });
+        entries.push_back (
+            { "bounces/" + juce::String ((juce::int64) track.getRaw()) + ".wav", bounceBytes, false }); // not user text: DAWproject's names
 
     return checkArchiveFits (entries);
 }
@@ -1140,19 +1150,12 @@ juce::Result checkArchiveFits (const std::vector<ArchiveEntry>& entries)
         total += 30 + 46 + 2 * (juce::int64) entry.path.getNumBytesAsUTF8() + held;
     }
 
-    const auto gigabytes = [] (juce::int64 bytes) { return juce::String ((double) bytes / (1024.0 * 1024.0 * 1024.0), 1) + " GB"; };
-    const auto instead = juce::String (" Export the song's audio beside it instead (Export Song, its stems), or export a version "
-                                       "with fewer tracks or shorter audio.");
-
     if ((int) entries.size() > maxArchiveEntries)
-        return juce::Result::fail ("The DAWproject would hold " + juce::String ((int) entries.size()) + " files, more than the "
-                                   + juce::String (maxArchiveEntries) + " Phazite can write into one." + instead);
+        return juce::Result::fail (words::dawProject::tooManyFiles (juce::String ((int) entries.size()), juce::String (maxArchiveEntries)));
 
     if (total > maxArchiveBytes)
-        return juce::Result::fail ("The DAWproject would be " + gigabytes (total)
-                                   + ", more than the 4 GB Phazite can write into one "
-                                     "for now."
-                                   + instead);
+        return juce::Result::fail (
+            words::dawProject::tooLarge (words::dawProject::gigabytes (juce::String ((double) total / (1024.0 * 1024.0 * 1024.0), 1))));
 
     return juce::Result::ok();
 }
@@ -1288,7 +1291,7 @@ namespace
         }
 
         float getProgress() const override { return render != nullptr ? render->getProgress() : 0.0f; }
-        juce::String getTitle() const override { return "Exporting " + title + " as DAWproject"; }
+        juce::String getTitle() const override { return words::dawProject::exporting (title); }
         std::optional<RenderWait> getWait() const override { return render != nullptr ? render->findWait() : std::nullopt; }
 
     private:
@@ -1562,7 +1565,7 @@ namespace
 
         for (std::uint32_t i = 0; i < project.getNumNodes(); ++i)
             if (const NodeView element (project, i); element.getTypeName() == "Audio")
-                if (const auto file = childOfType (element, "File"); file.isValid())
+                if (const auto file = childOfType (element, "File"); file.isValid()) // not user text: DAWproject's names
                     paths.addIfNotAlreadyThere (attributeText (file, "path"));
 
         paths.removeEmptyStrings();
@@ -1623,7 +1626,7 @@ DawProjectFile readDawProject (const juce::File& file)
 
     if (read.project == nullptr || NodeView::root (*read.project).getTypeName() != "Project")
     {
-        read.error = file.getFileName() + " isn't a DAWproject Phazite can read.";
+        read.error = words::dawProject::cantRead (file.getFileName());
         read.project = nullptr;
         return read;
     }
@@ -1632,6 +1635,7 @@ DawProjectFile readDawProject (const juce::File& file)
     // is text between tags, read where it can be, as it says nothing else Phazite takes.
     if (const auto metadata = readEntry ("metadata.xml", xml::Text::kept))
     {
+        // not user text: DAWproject's names
         if (const auto comment = childOfType (NodeView::root (*metadata), "Comment"); comment.isValid())
         {
             const auto text = metadata->getText (comment.getIndex());
@@ -1670,16 +1674,22 @@ namespace
     {
         std::vector<View> tracks, groups;
         std::map<juce::String, View> byID, lanes;
+        std::set<juce::String> bounces; // the bounces' ids
         View master;
+        bool fromExport = false; // whether Phazite's export wrote the file, whoever saved it last (isBounce())
 
-        explicit ReadTracks (const View& project)
+        // Of a file whose comment names a version of Phazite's (DawProjectFile::fromVersion), or not.
+        ReadTracks (const View& project, bool namesAVersion)
         {
-            if (const auto structure = childOfType (project, "Structure"); structure.isValid())
+            // not user text: DAWproject's names
+            fromExport = namesAVersion || attributeText (childOfType (project, "Application"), "name") == appName;
+
+            if (const auto structure = childOfType (project, "Structure"); structure.isValid()) // not user text: DAWproject's names
                 collect (structure);
 
-            if (const auto arrangement = childOfType (project, "Arrangement"); arrangement.isValid())
-                if (const auto all = childOfType (arrangement, "Lanes"); all.isValid())
-                    for (const auto& lane : childrenOfType (all, "Lanes"))
+            if (const auto arrangement = childOfType (project, "Arrangement"); arrangement.isValid()) // not user text: DAWproject's names
+                if (const auto all = childOfType (arrangement, "Lanes"); all.isValid())               // not user text: DAWproject's names
+                    for (const auto& lane : childrenOfType (all, "Lanes"))                            // not user text: DAWproject's names
                         lanes[attributeText (lane, "track")] = lane;
         }
 
@@ -1694,7 +1704,7 @@ namespace
             };
 
             std::vector<Level> levels;
-            levels.push_back ({ childrenOfType (parent, "Track"), 0 });
+            levels.push_back ({ childrenOfType (parent, "Track"), 0 }); // not user text: DAWproject's names
 
             while (! levels.empty())
             {
@@ -1713,7 +1723,7 @@ namespace
                 }
 
                 const auto track = levels.back().tracks[levels.back().next];
-                const auto channel = childOfType (track, "Channel");
+                const auto channel = childOfType (track, "Channel"); // not user text: DAWproject's names
 
                 if (channel.isValid() && attributeText (channel, "role") == "master")
                 {
@@ -1722,10 +1732,14 @@ namespace
                 else if (attributeText (track, "contentType").contains ("tracks"))
                 {
                     groups.push_back (track);
-                    levels.push_back ({ childrenOfType (track, "Track"), 0 });
+                    levels.push_back ({ childrenOfType (track, "Track"), 0 }); // not user text: DAWproject's names
                     continue;
                 }
-                else if (! isBounce (track))
+                else if (isBounce (track, levels.back().tracks))
+                {
+                    bounces.insert (attributeText (track, "id"));
+                }
+                else
                 {
                     tracks.push_back (track);
                 }
@@ -1735,7 +1749,42 @@ namespace
             }
         }
 
-        static bool isBounce (const View& track) { return attributeText (track, "name").endsWith (" (bounce)"); }
+        // Whether a track is a bounce Phazite's export added beside a track another DAW can't play whole (writeTrack()). Only
+        // in a file that export wrote, whoever saved it last: one that says Phazite wrote it, or whose comment names a version
+        // of Phazite's, as one another DAW saved again keeps. There, the ids the export gives the two ("t12" and "t12b")
+        // settle it where the file kept both; where it didn't (a DAW that makes ids of its own), the names do: the track's
+        // beside it with the bounce's mark after. In any other file every track is the song's, whatever its name.
+        bool isBounce (const View& track, const std::vector<View>& beside) const
+        {
+            if (! fromExport)
+                return false;
+
+            const auto id = attributeText (track, "id"), name = attributeText (track, "name");
+            const auto pairedID = isBounceID (id) ? id.dropLastCharacters (1) : juce::String();
+            const auto twin =
+                name.endsWith (bounceSuffix) ? name.dropLastCharacters ((int) std::string_view (bounceSuffix).size()) : juce::String();
+
+            if (pairedID.isEmpty() && twin.isEmpty())
+                return false;
+
+            return std::any_of (beside.begin(), beside.end(),
+                                [&id, &pairedID, &twin] (const View& other)
+                                {
+                                    const auto otherID = attributeText (other, "id");
+                                    return otherID != id
+                                           && ((pairedID.isNotEmpty() && otherID == pairedID)
+                                               || (twin.isNotEmpty() && attributeText (other, "name") == twin));
+                                });
+        }
+
+        // Whether an id is as the export writes a bounce's: "t", its track's number, "b" (writeTrack()).
+        static bool isBounceID (const juce::String& id)
+        {
+            return id.length() > 2 && id.startsWithChar ('t') && id.endsWithChar ('b')
+                   && id.substring (1, id.length() - 1).containsOnly ("-0123456789");
+        }
+
+        bool isBounce (const View& track) const { return bounces.count (attributeText (track, "id")) > 0; }
 
         // A lane's clips, in order: those with notes, or those that play audio (findAudio()).
         std::vector<View> getClips (const View& track, bool withNotes) const
@@ -1743,8 +1792,9 @@ namespace
             std::vector<View> clips;
 
             if (const auto lane = findLane (track); lane.isValid())
-                for (const auto& group : childrenOfType (lane, "Clips"))
-                    for (const auto& clip : childrenOfType (group, "Clip"))
+                for (const auto& group : childrenOfType (lane, "Clips"))    // not user text: DAWproject's names
+                    for (const auto& clip : childrenOfType (group, "Clip")) // not user text: DAWproject's names
+                        // not user text: DAWproject's names
                         if (childOfType (clip, "Notes").isValid() == withNotes && (withNotes || findAudio (clip).audio.isValid()))
                             clips.push_back (clip);
 
@@ -1768,15 +1818,17 @@ namespace
 
         static AudioEvent findAudio (const View& clip, int depth = 0)
         {
-            if (const auto audio = childOfType (clip, "Audio"); audio.isValid())
+            if (const auto audio = childOfType (clip, "Audio"); audio.isValid()) // not user text: DAWproject's names
                 return { audio, clip, {}, 0.0 };
 
-            if (const auto warps = childOfType (clip, "Warps"); warps.isValid() && childOfType (warps, "Audio").isValid())
-                return { childOfType (warps, "Audio"), clip, warps, 0.0 };
+            // not user text: DAWproject's names
+            if (const auto warps = childOfType (clip, "Warps");
+                warps.isValid() && childOfType (warps, "Audio").isValid()) // not user text: DAWproject's names
+                return { childOfType (warps, "Audio"), clip, warps, 0.0 }; // not user text: DAWproject's names
 
-            if (const auto inner = childOfType (clip, "Clips"); inner.isValid() && depth < 4)
+            if (const auto inner = childOfType (clip, "Clips"); inner.isValid() && depth < 4) // not user text: DAWproject's names
             {
-                for (const auto& event : childrenOfType (inner, "Clip"))
+                for (const auto& event : childrenOfType (inner, "Clip")) // not user text: DAWproject's names
                 {
                     if (auto found = findAudio (event, depth + 1); found.audio.isValid())
                     {
@@ -1792,7 +1844,7 @@ namespace
 
         static int countAudioEvents (const View& clip)
         {
-            const auto inner = childOfType (clip, "Clips");
+            const auto inner = childOfType (clip, "Clips"); // not user text: DAWproject's names
             return inner.isValid() ? inner.getNumChildren() : 1;
         }
     };
@@ -1811,7 +1863,7 @@ namespace
     template <typename View>
     bool readMute (const View& channel)
     {
-        const auto element = childOfType (channel, "Mute");
+        const auto element = childOfType (channel, "Mute"); // not user text: DAWproject's names
         return element.isValid() && attributeText (element, "value") == "true";
     }
 
@@ -1833,8 +1885,11 @@ namespace
             // The song as it is written into one (describeDawProject()), which what the file says is compared with, read by the
             // same readers as the file, from the elements as they are written.
             const auto written = describeDawProject (song, {}, {});
-            const FileTracks theirs (NodeView::root (*in.project));
-            const ReadTracks<WrittenView> ours (WrittenView (written.project.get()));
+            // Their file's bounces by the rule of every file's (ReadTracks::isBounce()): from Phazite's export if it says Phazite
+            // wrote it or its comment names a version, which is also the only way importing it as a branch knows its version.
+            // Ours are the export's own.
+            const FileTracks theirs (NodeView::root (*in.project), in.fromVersion.isNotEmpty());
+            const ReadTracks<WrittenView> ours (WrittenView (written.project.get()), true);
             const auto isNew = getTrackIDs (song).size() <= 1 && getClipCount() == 0;
             std::set<std::uint32_t> matched; // their tracks', by their elements
             std::vector<TrackID> gone;
@@ -1856,7 +1911,7 @@ namespace
                 }
 
                 if (const auto byID = theirs.byID.find (attributeText (track, "id"));
-                    byID != theirs.byID.end() && ! FileTracks::isBounce (byID->second))
+                    byID != theirs.byID.end() && ! theirs.isBounce (byID->second))
                     found = byID->second;
 
                 for (const auto& other : theirs.tracks)
@@ -1885,13 +1940,15 @@ namespace
 
             // The master's fader.
             if (theirs.master.isValid() && ours.master.isValid())
-                takeFader ({}, childOfType (theirs.master, "Channel"), childOfType (ours.master, "Channel"));
+                // not user text: DAWproject's names
+                takeFader ({}, childOfType (theirs.master, "Channel"),
+                           childOfType (ours.master, "Channel")); // not user text: DAWproject's names
 
             // What a new song has no place for: the groups (their tracks came in on their own), and the master's devices.
             if (isNew)
             {
                 for (const auto& group : theirs.groups)
-                    notTaken.add (getName (group) + ": a group, whose tracks came in on their own, without its channel");
+                    notTaken.add (words::dawProject::groupNotTaken (getName (group)));
 
                 if (theirs.master.isValid())
                     tellChannel (theirs.master, theirs);
@@ -1901,16 +1958,16 @@ namespace
         static juce::String getName (const NodeView& track)
         {
             const auto name = attributeText (track, "name").trim();
-            return name.isNotEmpty() ? name : juce::String ("A track");
+            return name.isNotEmpty() ? name : juce::String (words::dawProject::aTrack);
         }
 
         // What a track's channel holds that isn't taken: its devices, each by its name, its sends, and its automation.
         void tellChannel (const NodeView& track, const FileTracks& theirs)
         {
-            const auto channel = childOfType (track, "Channel");
+            const auto channel = childOfType (track, "Channel"); // not user text: DAWproject's names
             const auto name = getName (track);
 
-            if (const auto devices = childOfType (channel, "Devices"); devices.hasChildren())
+            if (const auto devices = childOfType (channel, "Devices"); devices.hasChildren()) // not user text: DAWproject's names
             {
                 juce::StringArray names;
 
@@ -1921,14 +1978,14 @@ namespace
                                               attributeText (device, "name", juce::String::fromUTF8 (type.data(), (int) type.size()))));
                 }
 
-                notTaken.add (name + ": its devices (" + names.joinIntoString (", ") + ")");
+                notTaken.add (words::dawProject::devicesNotTaken (name, names.joinIntoString (", ")));
             }
 
-            if (childOfType (channel, "Sends").hasChildren())
-                notTaken.add (name + ": its sends");
+            if (childOfType (channel, "Sends").hasChildren()) // not user text: DAWproject's names
+                notTaken.add (words::dawProject::sendsNotTaken (name));
 
             if (const auto lane = theirs.findLane (track); lane.isValid() && hasAutomation (lane))
-                notTaken.add (name + ": its automation");
+                notTaken.add (words::dawProject::automationNotTaken (name));
         }
 
         // Whether a lane, or a lane in it however deep, holds points: walked without calling itself.
@@ -1958,17 +2015,21 @@ namespace
 
         void takeFader (TrackID id, const NodeView& theirs, const WrittenView& ours)
         {
-            if (const auto volume = readValue (theirs, "Volume", 1.0); ! isClose (volume, readValue (ours, "Volume", 1.0)))
+            // not user text: DAWproject's names
+            if (const auto volume = readValue (theirs, "Volume", 1.0);
+                ! isClose (volume, readValue (ours, "Volume", 1.0))) // not user text: DAWproject's names
                 setChannelVolume (song, id, toDecibels (volume));
 
-            if (const auto pan = readValue (theirs, "Pan", 0.5); ! isClose (pan, readValue (ours, "Pan", 0.5)))
+            // not user text: DAWproject's names
+            if (const auto pan = readValue (theirs, "Pan", 0.5);
+                ! isClose (pan, readValue (ours, "Pan", 0.5))) // not user text: DAWproject's names
                 setChannelPan (song, id, (float) juce::jlimit (-1.0, 1.0, pan * 2.0 - 1.0));
         }
 
         void takeChannel (TrackID id, const NodeView& theirs, const WrittenView& ours)
         {
-            const auto theirChannel = childOfType (theirs, "Channel");
-            const auto ourChannel = childOfType (ours, "Channel");
+            const auto theirChannel = childOfType (theirs, "Channel"); // not user text: DAWproject's names
+            const auto ourChannel = childOfType (ours, "Channel");     // not user text: DAWproject's names
             takeFader (id, theirChannel, ourChannel);
 
             if (const auto mute = readMute (theirChannel); mute != readMute (ourChannel))
@@ -1986,7 +2047,7 @@ namespace
                     ourClips.push_back (clip.id);
 
             if (ourClips.size() != clips.size())
-                notTaken.addIfNotAlreadyThere (getTrackName (song, id) + ": its clips added or taken away");
+                notTaken.addIfNotAlreadyThere (words::dawProject::clipsAddedOrTaken (getTrackName (song, id)));
 
             for (size_t i = 0; i < std::min (ourClips.size(), clips.size()); ++i)
             {
@@ -2000,7 +2061,7 @@ namespace
 
                 std::vector<NodeView> added;
 
-                for (const auto& note : childrenOfType (childOfType (clips[i], "Notes"), "Note"))
+                for (const auto& note : childrenOfType (childOfType (clips[i], "Notes"), "Note")) // not user text: DAWproject's names
                 {
                     const auto same = std::find_if (
                         unused.begin(), unused.end(),
@@ -2076,9 +2137,11 @@ namespace
                 holdsAttribute (track, "color") && ! colour.isTransparent())
                 setTrackColour (song, id, colour);
 
-            const auto channel = childOfType (track, "Channel");
-            setChannelVolume (song, id, toDecibels (readValue (channel, "Volume", 1.0)));
-            setChannelPan (song, id, (float) juce::jlimit (-1.0, 1.0, readValue (channel, "Pan", 0.5) * 2.0 - 1.0));
+            const auto channel = childOfType (track, "Channel");                          // not user text: DAWproject's names
+            setChannelVolume (song, id, toDecibels (readValue (channel, "Volume", 1.0))); // not user text: DAWproject's names
+            setChannelPan (
+                song, id,
+                (float) juce::jlimit (-1.0, 1.0, readValue (channel, "Pan", 0.5) * 2.0 - 1.0)); // not user text: DAWproject's names
             setTrackMuted (song, id, readMute (channel));
             tellChannel (track, theirs);
 
@@ -2101,7 +2164,7 @@ namespace
                 const auto contentStart = getContentStart (song, clipID);
                 std::vector<NoteData> notes;
 
-                for (const auto& note : childrenOfType (childOfType (clip, "Notes"), "Note"))
+                for (const auto& note : childrenOfType (childOfType (clip, "Notes"), "Note")) // not user text: DAWproject's names
                     notes.push_back (readNote (clipID, contentStart, note));
 
                 addNotes (song, notes);
@@ -2115,7 +2178,7 @@ namespace
                     audioNotTaken.addIfNotAlreadyThere (why);
 
             for (const auto& why : audioNotTaken)
-                notTaken.add (getName (track) + ": " + why);
+                notTaken.add (words::dawProject::trackNotTaken (getName (track), why));
         }
 
         // An audio clip: its file copied out of the zip into the song's Audio folder, once for all the clips that play it, the
@@ -2124,12 +2187,12 @@ namespace
         juce::String addAudioClip (TrackID track, const NodeView& clip)
         {
             const auto found = FileTracks::findAudio (clip);
-            const auto file = childOfType (found.audio, "File");
+            const auto file = childOfType (found.audio, "File"); // not user text: DAWproject's names
             const auto& warps = found.warps;
             const auto& event = found.event;
 
             if (! file.isValid())
-                return "audio clips without a file";
+                return words::dawProject::audioWithoutFile;
 
             // Where it is in the file is in seconds: as the clip's content says, or as its warps map it.
             struct Warp
@@ -2140,8 +2203,8 @@ namespace
             std::vector<Warp> points;
 
             if (warps.isValid() && attributeText (warps, "contentTimeUnit") == "seconds"
-                && attributeText (warps, "timeUnit", "beats") == "beats")
-                for (const auto& warp : childrenOfType (warps, "Warp"))
+                && attributeText (warps, "timeUnit", "beats") == "beats") // not user text: DAWproject's names
+                for (const auto& warp : childrenOfType (warps, "Warp"))   // not user text: DAWproject's names
                     points.push_back ({ readNumber (warp, "time", 0.0, -maxSongBeats, maxSongBeats),
                                         readNumber (warp, "contentTime", 0.0, 0.0, maxSeconds) });
 
@@ -2149,13 +2212,13 @@ namespace
             const auto warped =
                 points.size() >= 2 && points.back().time > points.front().time && points.back().contentTime > points.front().contentTime;
 
-            if (! warped && attributeText (event, "contentTimeUnit", "beats") != "seconds")
-                return "audio clips timed in beats without warps";
+            if (! warped && attributeText (event, "contentTimeUnit", "beats") != "seconds") // not user text: DAWproject's names
+                return words::dawProject::audioTimedInBeats;
 
             const auto copied = copyOut (attributeText (file, "path"));
 
             if (copied == juce::File())
-                return "audio clips whose files aren't in it";
+                return words::dawProject::audioFilesNotIn;
 
             const auto start = readNumber (clip, "time", 0.0, 0.0, maxSongBeats) + found.offset + (warped ? points.front().time : 0.0);
             const auto from =
@@ -2186,10 +2249,10 @@ namespace
             }
 
             if (points.size() > 2)
-                return "the warps inside its audio clips (each plays straight from its first to its last)";
+                return words::dawProject::warpsInside;
 
             if (FileTracks::countAudioEvents (clip) > 1)
-                return "the audio events after the first in its audio clips";
+                return words::dawProject::eventsAfterFirst;
 
             return {};
         }
@@ -2225,23 +2288,24 @@ namespace
         void takeTransport()
         {
             const auto project = NodeView::root (*in.project);
-            const auto transport = childOfType (project, "Transport");
+            const auto transport = childOfType (project, "Transport"); // not user text: DAWproject's names
 
-            if (const auto tempo = childOfType (transport, "Tempo"); tempo.isValid())
+            if (const auto tempo = childOfType (transport, "Tempo"); tempo.isValid()) // not user text: DAWproject's names
                 setTempo (song, readNumber (tempo, "value", 120.0, minTempo, maxTempo));
 
-            const auto arrangement = childOfType (project, "Arrangement");
-            const auto lanes = childOfType (arrangement, "Lanes");
+            const auto arrangement = childOfType (project, "Arrangement"); // not user text: DAWproject's names
+            const auto lanes = childOfType (arrangement, "Lanes");         // not user text: DAWproject's names
 
+            // not user text: DAWproject's names
             if (const auto automation = childOfType (arrangement, "TempoAutomation"); automation.isValid())
                 takeTempoAutomation (automation, attributeText (automation, "timeUnit", attributeText (lanes, "timeUnit")) == "seconds");
 
             // After the tempo's changes, which place a time signature given in seconds.
-            const auto signatures = childOfType (arrangement, "TimeSignatureAutomation");
-            takeTimeSignatures (childOfType (transport, "TimeSignature"), signatures,
+            const auto signatures = childOfType (arrangement, "TimeSignatureAutomation"); // not user text: DAWproject's names
+            takeTimeSignatures (childOfType (transport, "TimeSignature"), signatures,     // not user text: DAWproject's names
                                 attributeText (signatures, "timeUnit", attributeText (lanes, "timeUnit")) == "seconds");
 
-            const auto all = childrenOfType (childOfType (arrangement, "Markers"), "Marker");
+            const auto all = childrenOfType (childOfType (arrangement, "Markers"), "Marker"); // not user text: DAWproject's names
 
             // Each a section, up to the next.
             for (size_t i = 0; i < all.size(); ++i)
@@ -2267,7 +2331,7 @@ namespace
 
             std::vector<Point> points;
 
-            for (const auto& point : childrenOfType (automation, "RealPoint"))
+            for (const auto& point : childrenOfType (automation, "RealPoint")) // not user text: DAWproject's names
                 points.push_back ({ readNumber (point, "time", 0.0, -maxSongBeats, maxSongBeats),
                                     readNumber (point, "value", 120.0, minTempo, maxTempo),
                                     attributeText (point, "interpolation") == "linear" });
@@ -2444,25 +2508,18 @@ namespace
             if (! cantHold.isEmpty())
             {
                 if (moreCantHold)
-                    cantHold.add ("others");
+                    cantHold.add (words::dawProject::others);
 
-                const auto last = cantHold[cantHold.size() - 1];
-                cantHold.remove (cantHold.size() - 1);
-                notTaken.add ((cantHold.isEmpty() ? "The song: the time signature " + last
-                                                  : "The song: the time signatures " + cantHold.joinIntoString (", ") + " and " + last)
-                              + ", which Phazite can't hold");
+                notTaken.add (words::dawProject::signaturesCantHold (cantHold.size(), text::joinList (cantHold)));
             }
 
             if (moved > 0)
-                notTaken.add ("The song: where " + juce::String (moved)
-                              + (moved == 1 ? " time-signature change stood, moved to the start of its bar"
-                                            : " time-signature changes stood, each moved to the start of its bar"));
+                notTaken.add (words::dawProject::signaturesMoved (moved));
 
             static_assert (maxTimeSignatureChanges == 1000, "the line below says the cap");
 
             if (pastCap > 0)
-                notTaken.add ("The song: " + juce::String (pastCap) + (pastCap == 1 ? " time-signature change" : " time-signature changes")
-                              + " past the 1,000 a song takes from a file");
+                notTaken.add (words::dawProject::signaturesPastCap (pastCap));
         }
     };
 } // namespace
@@ -2571,7 +2628,7 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
     };
 
     if (open == nullptr || version == nullptr || in == nullptr || in->project == nullptr)
-        return refuse ("It wasn't exported from a version of this project.");
+        return refuse (words::dawProject::notFromVersion);
 
     // Now left on its branch, never a version open in its place (docs/design/versions.md: A version open).
     if (! backToNow (context))
@@ -2581,7 +2638,7 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
         return refuse (whyNot);
 
     if (! canSwitchBranch (context))
-        return refuse ("Not while the song records, renders, or a version is being saved.");
+        return refuse (words::dawProject::notWhileBusy);
 
     // In steps, the window held from the first to the last (known bug 126): the version's song read on the history's thread;
     // made a song of its own here, with what came back taken in (its audio copied into the project); split and kept on the
@@ -2603,9 +2660,8 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
 
     auto import = std::make_shared<Import>();
     const auto fromVersion = version->id;
-    const auto nothing = juce::String ("Nothing was imported.");
 
-    const auto takeInSong = [&context, in, import, fromVersion, nothing] (std::optional<SongState> state) -> VersionHistory::Taken
+    const auto takeInSong = [&context, in, import, fromVersion] (std::optional<SongState> state) -> VersionHistory::Taken
     {
         auto* reading = getVersionHistory (context);
         auto* songNow = findSong (context);
@@ -2614,19 +2670,19 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
                               : nullptr;
 
         if (reading == nullptr || song == nullptr)
-            return VersionHistory::Taken::refused ("Phazite couldn't read the version it came from. " + nothing);
+            return VersionHistory::Taken::refused (words::dawProject::versionUnreadable);
 
         countIDsFrom (*song, std::max (findNextID (*song), findNextID (*songNow)));
         import->said = takeDawProject (*song, *in, import->audio); // unpacked already: nothing more on this thread
 
         return VersionHistory::Taken::readAgain (
-            [&context, import, fromVersion, nothing, taken = getSongState (*song), store = reading->getStore()]() -> VersionHistory::TakeIn
+            [&context, import, fromVersion, taken = getSongState (*song), store = reading->getStore()]() -> VersionHistory::TakeIn
             {
                 const auto pieces = splitSong (taken); // cut from its state, on the history's thread
                 const auto kept = store->writeSong (pieces);
                 store->getPieces().closeFiles();
 
-                return [&context, import, fromVersion, nothing, kept, piece = pieces.song]() -> VersionHistory::Taken
+                return [&context, import, fromVersion, kept, piece = pieces.song]() -> VersionHistory::Taken
                 {
                     auto* making = getVersionHistory (context);
 
@@ -2637,7 +2693,7 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
                     auto plan = making->prepareSwitch (import->branch, true);
 
                     if (! plan.has_value())
-                        return VersionHistory::Taken::refused ("Phazite couldn't make a branch for it. " + nothing);
+                        return VersionHistory::Taken::refused (words::dawProject::noBranch);
 
                     return VersionHistory::Taken::readAgain (
                         [&context, plan = *plan, store = making->getStore()]() -> VersionHistory::TakeIn
@@ -2653,7 +2709,7 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
     const auto progress = std::make_shared<std::atomic<float>> (-1.0f);
 
     return startCommandRead (
-        context, *history, "Reading \"" + getDisplayName (*version) + "\" to import " + in->file.getFileName(),
+        context, *history, words::dawProject::reading (getDisplayName (*version), in->file.getFileName()),
         [store = history->getStore(), piece = version->song, takeInSong, import, in, audioFolder = open->getFile().getSiblingFile ("Audio"),
          progress = progress]() -> VersionHistory::TakeIn
         {
@@ -2721,8 +2777,7 @@ bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const Da
                         }
                         else
                         {
-                            making->readingProblem = "The branch the import made couldn't be taken away again, as a version was being "
-                                                     "written: it stays, with the audio it plays. Delete it from the branch picker.";
+                            making->readingProblem = words::dawProject::branchStays;
                             making->tellNow();
                         }
                     });

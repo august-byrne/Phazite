@@ -265,7 +265,7 @@ enum class ChordType
 
 struct ChordShape
 {
-    const char* name; // "Major", "m7"
+    juce::String name; // "Major", "m7", from the strings table
     ChordType type;
 };
 

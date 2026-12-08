@@ -23,6 +23,7 @@
 #include "model/mixer/internal/Sidechain.h"
 #include "model/project/internal/Project.h"
 
+#include <PhaziteText/model-project.h>
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <algorithm>
@@ -39,6 +40,8 @@
 
 namespace phazite
 {
+namespace projectWords = ::phazite::text::model::project;
+
 namespace
 {
     std::atomic<int> loaderRuns { 0 }; // countLoaderRuns()
@@ -1247,6 +1250,7 @@ namespace
                     return;
 
                 const auto name = path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false);
+                // not user text: a path in the project's folder
                 element.setPropertyAt (place, "Audio/" + (! name.containsOnly (". ") ? name : juce::String ("missing")));
             }
 
@@ -1509,7 +1513,7 @@ std::optional<SongState> readSongText (std::shared_ptr<const juce::MemoryBlock> 
     auto state = loadSong (read.document, projectFolder);
 
     if (! state.has_value())
-        whyNot = "it holds no song";
+        whyNot = projectWords::songFiles::holdsNoSong;
 
     return state;
 }
@@ -1520,7 +1524,7 @@ std::optional<SongState> readSongFile (const juce::File& file, juce::String& why
 
     if (! file.loadFileAsData (*bytes))
     {
-        whyNot = "it can't be read";
+        whyNot = projectWords::songFiles::cantBeRead;
         return std::nullopt;
     }
 

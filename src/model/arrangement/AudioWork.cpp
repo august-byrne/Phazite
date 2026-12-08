@@ -5,6 +5,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-arrangement.h>
 #include <algorithm>
 #include <juce_events/juce_events.h>
 #include <map>
@@ -14,6 +15,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+
 namespace
 {
     // The work of each song open in a context (message thread).
@@ -202,8 +205,7 @@ void AudioWork::songChanged (Song* newSong)
 
     // Every job of the project before given up at once, none waited for (a read may be stuck in the system for ever):
     // nothing of theirs changes the song, and what they made goes.
-    giveUpAll (newSong != nullptr ? juce::String ("Another project was opened before it was done, so nothing was changed.")
-                                  : juce::String());
+    giveUpAll (newSong != nullptr ? juce::String (words::audioWork::anotherProjectOpened) : juce::String());
 }
 
 void AudioWork::giveUpAll (const juce::String& why)
@@ -229,7 +231,7 @@ void AudioWork::giveUpAll (const juce::String& why)
     hold (false);
 
     if (why.isNotEmpty())
-        reportProblem (context, stopped.front().state->title + " stopped", why);
+        reportProblem (context, words::audioWork::stopped (stopped.front().state->title), why);
 }
 
 bool AudioWork::cancelFirst()

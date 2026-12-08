@@ -69,7 +69,7 @@ std::vector<AudioInput> getAudioInputs (const ProjectContext& context)
 
 juce::String describeInput (const juce::String& inputID)
 {
-    return getInputChannels (inputID).empty() ? juce::String ("No input") : "In " + inputID;
+    return getInputChannels (inputID).empty() ? juce::String (words::inputNames::none) : juce::String (words::inputNames::named (inputID));
 }
 
 bool canRecordAudio (const ProjectContext& context, TrackID id)
@@ -320,14 +320,12 @@ juce::String describeRecordTargets (const ProjectContext& context)
 
     if (auto* song = findSong (context))
         for (const auto& target : getRecordTargets (context))
-            parts.add (getTrackName (*song, target.track) + " ("
-                       + (target.source == RecordSource::midi ? juce::String ("MIDI") : describeInput (target.input)) + ")");
+            parts.add (words::recordTarget (getTrackName (*song, target.track), target.source == RecordSource::midi
+                                                                                    ? juce::String (words::inputNames::midi)
+                                                                                    : describeInput (target.input)));
 
     // "A", "A and B", "A, B and C".
-    if (parts.size() < 2)
-        return parts.joinIntoString ({});
-
-    return parts.joinIntoString (", ", 0, parts.size() - 1) + " and " + parts[parts.size() - 1];
+    return text::joinList (parts);
 }
 
 bool isRecordingOnto (const ProjectContext& context, TrackID id)
@@ -369,10 +367,10 @@ TrackID addTrackForInput (ProjectContext& context, const juce::String& inputID)
         for (const auto other : getTrackIDs (*song))
             names.add (getTrackName (*song, other));
 
-        auto name = juce::String ("Audio");
+        auto name = juce::String (words::newAudioTrack);
 
         for (int number = 2; names.contains (name); ++number)
-            name = "Audio " + juce::String (number);
+            name = words::newAudioTrackNumbered (number);
 
         setTrackFields (*song, track,
                         [&name, &inputID] (TrackValue& value)

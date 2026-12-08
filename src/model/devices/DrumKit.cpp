@@ -287,7 +287,7 @@ TrackID givePadItsOwnTrack (Song& song, DeviceID id, int pad)
         return {};
 
     const auto sound = getPadName (song, id, pad);
-    const auto name = sound.isNotEmpty() ? sound : "Pad " + juce::String (pad);
+    const auto name = sound.isNotEmpty() ? sound : juce::String (words::pads::ofPad (pad));
     const auto colour = drumTrack->colour;
 
     setTrackFields (song, track,

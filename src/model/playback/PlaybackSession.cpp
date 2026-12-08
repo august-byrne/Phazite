@@ -12,6 +12,7 @@
 #include "model/transport/internal/Take.h"
 
 #include <PhaziteText/model-playback.h>
+#include <PhaziteText/model-transport.h>
 #include <PhaziteText/units.h>
 #include <algorithm>
 #include <cstdint>
@@ -523,12 +524,10 @@ void PlaybackSession::tellDeviceStarted (double recordedAt)
     };
     const auto now = getEngine().getSampleRate();
 
-    onProblem ("Recording stopped",
+    onProblem (::phazite::text::model::transport::recording::stopped,
                juce::exactlyEqual (recordedAt, now)
-                   ? juce::String ("The audio device started again (its buffer or its delays may have changed), so Phazite stopped "
-                                   "recording and kept what it had recorded until then.")
-                   : "The audio device started again at " + kilohertz (now) + ", not at the " + kilohertz (recordedAt)
-                         + " the recording was made at, so Phazite stopped recording and kept what it had recorded until then.");
+                   ? juce::String (words::deviceStarted::again)
+                   : juce::String (words::deviceStarted::atAnotherRate (kilohertz (now), kilohertz (recordedAt))));
 }
 
 void PlaybackSession::timerCallback()

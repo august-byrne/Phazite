@@ -1013,10 +1013,10 @@ namespace
     juce::String findDifference (const SongPieces& cut, const SongPieces& reference)
     {
         if (cut.song != reference.song)
-            return "the song's piece";
+            return "the song's piece"; // not user text: what an assertion is told, in the tests alone
 
         if (cut.pieces.size() != reference.pieces.size())
-            return "the number of pieces";
+            return "the number of pieces"; // not user text: as above
 
         for (const auto& [name, bytes] : cut.pieces)
             if (const auto found = reference.pieces.find (name); found == reference.pieces.end() || found->second != bytes)

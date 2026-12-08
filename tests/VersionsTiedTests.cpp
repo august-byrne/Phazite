@@ -793,6 +793,7 @@ TEST_CASE ("A song whose branch isn't in the folder yet keeps growing from its o
         // Nor a switch, which would leave the song on main as main's, nor Create Branch from a version (a switch to it): said.
         CHECK_FALSE (phazite::canSwitchBranch (s.context));
         CHECK (phazite::whyNotSwitchBranch (s.context).startsWith ("Create Branch first"));
+        CHECK (phazite::whyNotSwitchBranchInShort (s.context) == "Create Branch first"); // the picker's, a fact of its own
         CHECK_FALSE (phazite::switchBranch (s.context, other, s.save));
         phazite::selectVersion (s.context, first);
         CHECK_FALSE (phazite::newBranch (s.context, first, s.save));
@@ -817,6 +818,7 @@ TEST_CASE ("A song whose branch isn't in the folder yet keeps growing from its o
 
         // Everything works from there: to the other branch and back, the song as it was, growing from its own version.
         CHECK (phazite::canSwitchBranch (s.context));
+        CHECK (phazite::whyNotSwitchBranchInShort (s.context).isEmpty());
         REQUIRE (finished (s.context, [&] { return phazite::switchBranch (s.context, other, s.save); }));
         REQUIRE (finished (s.context, [&] { return phazite::switchBranch (s.context, kept, s.save); }));
         CHECK (history (s.context).getBaseVersionID() == phazite::getLastVersion (s.context)->id);

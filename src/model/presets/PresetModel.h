@@ -55,8 +55,8 @@ juce::String findPackMissingFor (const juce::File& preset);
 juce::String getPresetFolderName (const ProjectContext&, DeviceID);
 juce::String getPresetFolderName (const DeviceType&);
 juce::String getPluginPresetFolderName (const juce::String& pluginName); // "Plug-ins/Reverb"
-inline constexpr const char* trackPresetsFolder = "Tracks";
-inline constexpr const char* pluginPresetsFolder = "Plug-ins";
+inline constexpr const char* trackPresetsFolder = "Tracks";              // not user text: a folder's name on the disk
+inline constexpr const char* pluginPresetsFolder = "Plug-ins";           // not user text: a folder's name on the disk
 
 // Writes a preset of a device (a container is one) or of a track into a file, replacing what it held, and returns
 // whether it did. A device's holds its settings and its mix (every parameter of one of Phazite's own, by its ID; a plug-in's

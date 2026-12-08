@@ -26,6 +26,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-modulation.h>
 #include <PhaziteText/model-presets.h>
 #include <algorithm>
 #include <array>
@@ -43,6 +44,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::presets;
+namespace modulationWords = ::phazite::text::model::modulation;
 
 namespace
 {
@@ -628,7 +630,7 @@ namespace
             ModulatorValue macro;
             macro.id = ModulatorID::fromRaw (song.makeID());
             macro.place.container = container.id;
-            macro.name = macroName.isNotEmpty() ? macroName : "Macro " + juce::String (i + 1);
+            macro.name = macroName.isNotEmpty() ? macroName : juce::String (modulationWords::macroNumbered (i + 1));
             macro.value = juce::jlimit (0.0f, 1.0f, toFloat (preset[keys::value]));
 
             if (const auto* targets = preset[keys::modulates].getArray())
@@ -908,7 +910,7 @@ namespace
                             named.addIfNotAlreadyThere (kept);
 
                         if (path.isNotEmpty())
-                            notTaken.addIfNotAlreadyThere (fileName + " (" + why + ")");
+                            notTaken.addIfNotAlreadyThere (words::soundNotTaken (fileName, why));
 
                         sounds->removeProperty (name);
                         continue;
@@ -953,9 +955,8 @@ namespace
 
             // Saved without what it couldn't take, which a load tells too: said now, while the sound can still be found.
             if (! notTaken.isEmpty())
-                reportProblem (context, "Some of a preset's sounds weren't saved",
-                               "\"" + file.getFileNameWithoutExtension() + "\" was saved without " + notTaken.joinIntoString (", ")
-                                   + ": its devices play their own sounds in their place.");
+                reportProblem (context, words::saving::soundsNotSaved,
+                               words::saving::savedWithout (file.getFileNameWithoutExtension(), notTaken.joinIntoString (", ")));
 
             return true;
         }
@@ -966,12 +967,11 @@ namespace
         if (! folderWasThere && folder.isDirectory())
             folder.deleteFile(); // empty again: only an empty folder goes
 
-        const auto name = "\"" + file.getFileNameWithoutExtension() + "\"";
-        reportProblem (context, "Phazite couldn't save the preset",
-                       notCopied.isEmpty()
-                           ? "Phazite couldn't write " + name + " into " + file.getParentDirectory().getFullPathName() + "."
-                           : "Phazite couldn't copy " + notCopied.joinIntoString (", ") + " into " + folder.getFullPathName() + ", so "
-                                 + name + " would play without " + (notCopied.size() == 1 ? "it" : "them") + ". Nothing was saved.");
+        const auto name = file.getFileNameWithoutExtension();
+        reportProblem (context, words::saving::couldntSave,
+                       notCopied.isEmpty() ? juce::String (words::saving::couldntWrite (name, file.getParentDirectory().getFullPathName()))
+                                           : juce::String (words::saving::couldntCopy (notCopied.size(), notCopied.joinIntoString (", "),
+                                                                                       folder.getFullPathName(), name)));
         return false;
     }
 
@@ -1038,17 +1038,17 @@ namespace
     {
         juce::StringArray notTaken;
 
-        forEachObject (preset,
-                       [&notTaken] (juce::DynamicObject& object)
-                       {
-                           if (const auto* sounds = object.getProperty (keys::sounds).getDynamicObject())
-                               for (const auto& name : getSoundFileNames (*sounds))
-                                   if (const auto path = sounds->getProperty (name).toString(); path.isNotEmpty())
-                                       if (const auto why = getWhySoundNotTaken (path); why.isNotEmpty())
-                                           notTaken.addIfNotAlreadyThere (
-                                               path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false)
-                                               + " (" + why + ")");
-                       });
+        forEachObject (
+            preset,
+            [&notTaken] (juce::DynamicObject& object)
+            {
+                if (const auto* sounds = object.getProperty (keys::sounds).getDynamicObject())
+                    for (const auto& name : getSoundFileNames (*sounds))
+                        if (const auto path = sounds->getProperty (name).toString(); path.isNotEmpty())
+                            if (const auto why = getWhySoundNotTaken (path); why.isNotEmpty())
+                                notTaken.addIfNotAlreadyThere (words::soundNotTaken (
+                                    path.fromLastOccurrenceOf ("/", false, false).fromLastOccurrenceOf ("\\", false, false), why));
+            });
 
         return notTaken;
     }
@@ -1102,33 +1102,25 @@ namespace
         if (notTaken.isEmpty() && notInstalled.isEmpty())
             return;
 
-        const auto name = "\"" + file.getFileNameWithoutExtension() + "\"";
+        const auto name = file.getFileNameWithoutExtension();
         juce::StringArray said, staying, left;
 
         for (const auto& plugin : notInstalled)
             (leftOut.contains (plugin) ? left : staying).add (plugin);
 
         if (! notTaken.isEmpty())
-            said.add (name + " plays its devices' own sounds in place of " + notTaken.joinIntoString (", ") + ".");
+            said.add (words::loading::playsOwnSounds (name, notTaken.joinIntoString (", ")));
 
-        if (staying.size() == 1)
-            said.add (staying[0] + " isn't installed on this computer: its device stays in " + name
-                      + " with its settings, and plays once it is installed.");
-        else if (staying.size() > 1)
-            said.add (staying.joinIntoString (", ") + " aren't installed on this computer: their devices stay in " + name
-                      + " with their settings, and play once they are installed.");
+        if (! staying.isEmpty())
+            said.add (words::loading::staying (staying.size(), staying.joinIntoString (", "), name));
 
-        if (left.size() == 1)
-            said.add (left[0] + " isn't installed on this computer, and was left out: it is an instrument where " + name
-                      + " puts it, among effects or after another instrument.");
-        else if (left.size() > 1)
-            said.add (left.joinIntoString (", ") + " aren't installed on this computer, and were left out: each is an instrument where "
-                      + name + " puts it, among effects or after another instrument.");
+        if (! left.isEmpty())
+            said.add (words::loading::leftOut (left.size(), left.joinIntoString (", "), name));
 
         reportProblem (context,
-                       notInstalled.isEmpty() ? "Some of a preset's sounds weren't taken"
-                       : notTaken.isEmpty()   ? "Some of a preset's plug-ins aren't installed"
-                                              : "Some of a preset's sounds and plug-ins are missing",
+                       notInstalled.isEmpty() ? words::loading::soundsNotTaken
+                       : notTaken.isEmpty()   ? words::loading::pluginsNotInstalled
+                                              : words::loading::soundsAndPluginsMissing,
                        said.joinIntoString (" "));
     }
 } // namespace
@@ -1648,7 +1640,7 @@ juce::String getPresetFolderName (const ProjectContext& context, DeviceID id)
         return {};
 
     if (isContainer (*song, id))
-        return "Containers";
+        return "Containers"; // not user text: the folder a container's presets are kept in
 
     // As its type's in the device lists: one of Phazite's own by its type, a plug-in by its name.
     if (! isPlugin (*song, id))
@@ -1759,10 +1751,8 @@ bool loadPreset (ProjectContext& context, const juce::File& file, TrackID target
     const auto name = file.getFileNameWithoutExtension();
     return bringFilesIntoProject (*song,
                                   { .files = findFilesToBring (preset),
-                                    .title = "Loading " + name,
-                                    .problem = name
-                                               + " wasn't added: where it was dropped went before its sounds were copied "
-                                                 "into the project.",
+                                    .title = words::loading::loadingPreset (name),
+                                    .problem = words::loading::notAdded (name),
                                     .apply = [&context, file, target, preset] { return addPresetNow (context, file, target, preset); } });
 }
 
@@ -1795,10 +1785,8 @@ bool loadPresetInto (ProjectContext& context, DeviceID id, const juce::File& fil
         const auto name = file.getFileNameWithoutExtension();
         return bringFilesIntoProject (*song,
                                       { .files = findFilesToBring (preset),
-                                        .title = "Loading " + name,
-                                        .problem = name
-                                                   + " wasn't loaded: its device went before its sounds were copied into "
-                                                     "the project.",
+                                        .title = words::loading::loadingPreset (name),
+                                        .problem = words::loading::notLoaded (name),
                                         .apply = [&context, id, file, preset] { return loadOwnPresetNow (context, id, file, preset); } });
     }
 
@@ -1934,16 +1922,15 @@ namespace
 juce::Result renameUserPreset (const juce::File& userPresets, const juce::File& preset, const juce::String& newName)
 {
     if (! isUserPreset (userPresets, preset))
-        return juce::Result::fail ("Only your own presets can be renamed.");
+        return juce::Result::fail (words::userPresets::onlyOwnRenamed);
 
     const auto name = newName.trim();
 
     if (name.isEmpty())
-        return juce::Result::fail ("A preset needs a name.");
+        return juce::Result::fail (words::userPresets::needsName);
 
     if (makeUsableFileName (name) != name)
-        return juce::Result::fail ("\"" + name
-                                   + "\" can't be a file's name. Leave out \\ / : * ? \" < > | and a dot or a space at its end.");
+        return juce::Result::fail (words::userPresets::notAFileName (name));
 
     const auto target = preset.getSiblingFile (name + presetExtension);
 
@@ -1957,11 +1944,10 @@ juce::Result renameUserPreset (const juce::File& userPresets, const juce::File& 
     // left by a preset deleted would be this one's, which its next save would sweep). A name changed in its case alone is
     // its own.
     if (target != preset && target.exists())
-        return juce::Result::fail ("There is a preset named \"" + name + "\" there already.");
+        return juce::Result::fail (words::userPresets::presetThere (name));
 
     if (targetSounds != sounds && targetSounds.exists())
-        return juce::Result::fail ("There is a folder named \"" + targetSounds.getFileName() + "\" there already, which a preset named \""
-                                   + name + "\" would take for its sounds.");
+        return juce::Result::fail (words::userPresets::folderThere (targetSounds.getFileName(), name));
 
     // What it holds, its sounds named from the folder's new name, read before anything moves.
     const auto text = parseJson (preset);
@@ -1970,18 +1956,18 @@ juce::Result renameUserPreset (const juce::File& userPresets, const juce::File& 
     // Why it failed, and where each is then: as it was, where what was done was put back; else where each was left.
     const auto failed = [&] (bool putBack)
     {
-        const auto start = "Phazite couldn't rename \"" + preset.getFileNameWithoutExtension() + "\"";
-        const auto ask = " Is it, or a sound beside it, open in another program?";
+        const auto renamed = preset.getFileNameWithoutExtension();
 
         if (putBack)
-            return juce::Result::fail (start + ", and left it as it was." + ask);
+            return juce::Result::fail (words::userPresets::renameLeftAsItWas (renamed));
 
-        auto where = start + ", nor put it back as it was: the preset is " + (preset.existsAsFile() ? preset : target).getFullPathName();
+        const auto where = (preset.existsAsFile() ? preset : target).getFullPathName();
 
         if (hasSounds)
-            where << ", and its sounds are in " << (sounds.isDirectory() ? sounds : targetSounds).getFullPathName();
+            return juce::Result::fail (words::userPresets::renameNotPutBackWithSounds (
+                renamed, where, (sounds.isDirectory() ? sounds : targetSounds).getFullPathName()));
 
-        return juce::Result::fail (where + "." + ask);
+        return juce::Result::fail (words::userPresets::renameNotPutBack (renamed, where));
     };
 
     // Its folder of sounds, then its file, then what it holds, each put back if a later one fails.
@@ -2004,16 +1990,15 @@ juce::Result renameUserPreset (const juce::File& userPresets, const juce::File& 
 juce::Result deleteUserPreset (const juce::File& userPresets, const juce::File& preset)
 {
     if (! isUserPreset (userPresets, preset))
-        return juce::Result::fail ("Only your own presets can be deleted.");
+        return juce::Result::fail (words::userPresets::onlyOwnDeleted);
 
-    const auto name = "\"" + preset.getFileNameWithoutExtension() + "\"";
+    const auto name = preset.getFileNameWithoutExtension();
 
     if (! removePresetFile (preset))
-        return juce::Result::fail ("Phazite couldn't move " + name + " to the recycle bin, and kept it. Is it open in another program?");
+        return juce::Result::fail (words::userPresets::couldntRecycle (name));
 
     if (const auto sounds = getSoundsFolder (preset); sounds.isDirectory() && ! removePresetFile (sounds))
-        return juce::Result::fail (name + " is in the recycle bin, but its sounds couldn't go with it: they are still in "
-                                   + sounds.getFullPathName() + ".");
+        return juce::Result::fail (words::userPresets::soundsNotRecycled (name, sounds.getFullPathName()));
 
     return juce::Result::ok();
 }

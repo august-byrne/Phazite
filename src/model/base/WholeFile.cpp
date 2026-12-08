@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "WholeFile.h"
 
+#include <PhaziteText/model-base.h>
 #include <juce_events/juce_events.h>
 
 #include <algorithm>
@@ -12,6 +13,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::base;
+
 namespace
 {
     // Why a stream failed, in the operating system's words, without the line end Windows puts after them.
@@ -87,7 +90,7 @@ namespace
                          shouldStop);
 
         if (! in->openedOk())
-            return juce::Result::fail ("it couldn't be read (" + in->getStatus().getErrorMessage().trim() + ")");
+            return juce::Result::fail (words::copies::couldntBeRead (in->getStatus().getErrorMessage().trim()));
 
         juce::int64 total = 0;
 
@@ -95,7 +98,7 @@ namespace
             std::unique_ptr<juce::FileOutputStream> stream;
 
             if (! tryAgainBriefly ([&] { return (stream = std::make_unique<juce::FileOutputStream> (to))->openedOk(); }, shouldStop))
-                return juce::Result::fail ("its copy couldn't be made (" + stream->getStatus().getErrorMessage().trim() + ")");
+                return juce::Result::fail (words::copies::copyNotMade (stream->getStatus().getErrorMessage().trim()));
 
             made = true;
             auto& out = *stream;
@@ -106,18 +109,18 @@ namespace
             for (;;)
             {
                 if (shouldStop())
-                    return juce::Result::fail ("the copy was cancelled");
+                    return juce::Result::fail (words::copies::cancelled);
 
                 const auto read = in->read (piece, pieceBytes);
 
                 if (read < 0)
-                    return juce::Result::fail ("it couldn't be read to its end (" + in->getStatus().getErrorMessage().trim() + ")");
+                    return juce::Result::fail (words::copies::notReadToEnd (in->getStatus().getErrorMessage().trim()));
 
                 if (read == 0)
                     break;
 
                 if (! out.write (piece, (size_t) read))
-                    return juce::Result::fail ("its copy couldn't be written (" + out.getStatus().getErrorMessage().trim() + ")");
+                    return juce::Result::fail (words::copies::copyNotWritten (out.getStatus().getErrorMessage().trim()));
 
                 if (copied != nullptr)
                     *copied += read;
@@ -131,20 +134,19 @@ namespace
             out.flush();
 
             if (out.getStatus().failed())
-                return juce::Result::fail ("its copy couldn't be written (" + out.getStatus().getErrorMessage().trim() + ")");
+                return juce::Result::fail (words::copies::copyNotWritten (out.getStatus().getErrorMessage().trim()));
         }
 
         // What was read, whole; and the file as long as what was read still: one written again meanwhile is no copy of it.
         if (to.getSize() != total)
-            return juce::Result::fail ("its copy holds " + juce::String (to.getSize()) + " bytes of " + juce::String (total));
+            return juce::Result::fail (words::copies::copyHolds (to.getSize(), total));
 
         if (const auto now = from.getSize(); now != total)
-            return juce::Result::fail ("it changed while it was copied (" + juce::String (total) + " bytes read, " + juce::String (now)
-                                       + " there now)");
+            return juce::Result::fail (words::copies::changedWhileCopied (total, now));
 
         if (const auto changed = from.getLastModificationTime();
             changed != juce::Time() && ! tryAgainBriefly ([&] { return to.setLastModificationTime (changed); }, shouldStop))
-            return juce::Result::fail ("its copy's time of change couldn't be set");
+            return juce::Result::fail (words::copies::timeNotSet);
 
         return juce::Result::ok();
     }
@@ -200,20 +202,20 @@ juce::Result writeWholeFile (const juce::File& file, const std::function<bool (j
             return getFailure (out);
 
         if (! written)
-            return juce::Result::fail ("Not all of it could be written.");
+            return juce::Result::fail (words::writes::notAllWritten);
 
         size = out.getPosition();
     }
 
     // A write that took fewer bytes than it was given, without an error.
     if (temporary.getFile().getSize() != size)
-        return juce::Result::fail ("Not all of it could be written.");
+        return juce::Result::fail (words::writes::notAllWritten);
 
     if (! isLetThrough (file))
-        return juce::Result::fail ("There is not enough space on the disk."); // as a full disk fails it, for a test
+        return juce::Result::fail (words::writes::notEnoughSpace); // as a full disk fails it, for a test
 
     if (! temporary.overwriteTargetFileWithTemporary())
-        return juce::Result::fail ("The file couldn't be replaced.");
+        return juce::Result::fail (words::writes::notReplaced);
 
     return juce::Result::ok();
 }

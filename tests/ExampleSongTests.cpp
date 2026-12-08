@@ -502,7 +502,7 @@ TEST_CASE ("Song export: each example song's mix and stems as WAV files" * docte
         MESSAGE (song.name << ": " << mix.seconds << " s, " << mix.integratedLufs << " LUFS, true peak " << mix.truePeakDb << " dB");
 
         settings.stems = true;
-        const auto stems = exportAndWait (folder.getChildFile (song.name), settings);
+        const auto stems = exportAndWait (folder.getChildFile (juce::String (song.name)), settings);
         CHECK_MESSAGE (stems.result.wasOk(), stems.result.getErrorMessage().toStdString());
 
         for (const auto& file : stems.stems)

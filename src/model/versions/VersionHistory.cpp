@@ -25,6 +25,8 @@
 #include "model/transport/internal/Recording.h"
 #include "model/versions/VersionsModel.h"
 
+#include <PhaziteText/model-project.h>
+#include <PhaziteText/model-versions.h>
 #include <juce_cryptography/juce_cryptography.h>
 #include <juce_events/juce_events.h>
 
@@ -37,13 +39,16 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::versions::history;
+namespace projectFiles = ::phazite::text::model::project::files;
+
 namespace
 {
     constexpr int tickMilliseconds = 250; // how soon what changed is told, at most
     constexpr int maxPacks = 50;          // packs past which they are joined into one as the history opens
 
     // Why Save Version saved nothing, where the song held nothing a version would record.
-    constexpr const char* nothingChanged = "Nothing changed since the last version.";
+    constexpr auto nothingChanged = words::nothingChanged;
 
     // Branches in the order they were made: by their first versions' times, the ones without any last.
     std::vector<BranchRecord> sortByFirstVersion (std::vector<BranchRecord> branches, const std::map<juce::String, VersionRecord>& versions)
@@ -519,8 +524,7 @@ struct VersionsAudio
         // A pack that couldn't be read (held by another program, damaged, or of a layout this build doesn't read) might
         // hold any version or song: the look is unsure while one is there.
         for (const auto& pack : pieces.findUnreadPacks())
-            look.unreadable.add ("a pack of the Versions folder (" + pack.getFileName().substring (0, 7)
-                                 + ") can't be read: another program holds it, it is damaged, or another build of Phazite wrote it");
+            look.unreadable.add (words::packUnreadable (pack.getFileName().substring (0, 7)));
 
         // Every commit the packs hold, on a branch or not, by its record: a small piece, which the others' starts tell from
         // the rest without reading them whole.
@@ -553,8 +557,7 @@ struct VersionsAudio
 
                 if (! files.has_value())
                 {
-                    look.unreadable.add ("a version's record in the Versions folder (" + name.substring (0, 7)
-                                         + ") can't be read: its pack is damaged, or another program holds it");
+                    look.unreadable.add (words::recordUnreadable (name.substring (0, 7)));
                     continue;
                 }
 
@@ -568,8 +571,7 @@ struct VersionsAudio
         // way from another computer) plays what isn't known.
         for (const auto& branch : store.readBranches())
             if (branch.head.isNotEmpty() && ! look.stopped && records.count (branch.head) == 0)
-                look.unreadable.add ("the last version of a branch on computer " + branch.computer + " (" + branch.head.substring (0, 7)
-                                     + ") isn't in the Versions folder yet");
+                look.unreadable.add (words::headNotArrived (branch.computer, branch.head.substring (0, 7)));
 
         // And so for a version that left a branch within the last 30 days, by every computer's logs, which Recover Lost
         // Versions may bring back once its pack can be read (one held as the store opened, or not arrived yet).
@@ -578,18 +580,16 @@ struct VersionsAudio
         for (const auto& move : store.readEveryLog())
             for (const auto& version : { move.from, move.to })
                 if (version.isNotEmpty() && ! look.stopped && now - move.time <= keptByAge::dailyFor && records.count (version) == 0)
-                    look.unreadable.addIfNotAlreadyThere ("a version a branch's log on computer " + move.computer + " names ("
-                                                          + version.substring (0, 7) + ") can't be read from the Versions folder");
+                    look.unreadable.addIfNotAlreadyThere (words::loggedUnreadable (move.computer, version.substring (0, 7)));
 
         // The songs kept without a commit, every piece of each read, and the songs before the merges they hold: every one the
         // files list whose piece the store still holds, whatever the clock says.
         for (const auto& kept : store.findKeptSongs (0))
             songsToo.push_back (
-                { kept.piece,
-                  kept.kind == KeptSong::Kind::snapshot
-                      ? "the automatic save of " + juce::Time (kept.time).toString (true, true, false) + " (computer " + kept.computer + ")"
-                  : kept.kind == KeptSong::Kind::deleted ? "the song computer " + kept.computer + " left on a branch deleted since"
-                                                         : "the song computer " + kept.computer + " left on a branch" });
+                { kept.piece, kept.kind == KeptSong::Kind::snapshot
+                                  ? juce::String (words::snapshotOf (juce::Time (kept.time).toString (true, true, false), kept.computer))
+                              : kept.kind == KeptSong::Kind::deleted ? juce::String (words::leftOnDeleted (kept.computer))
+                                                                     : juce::String (words::leftOnBranch (kept.computer)) });
 
         for (size_t i = 0; i < songsToo.size() && ! look.stopped; ++i)
         {
@@ -609,8 +609,7 @@ struct VersionsAudio
 
                 if (! kept.has_value() || ! missing.empty())
                 {
-                    look.unreadable.add (named.what
-                                         + " can't be read whole: its pieces haven't all reached this computer, or one is damaged");
+                    look.unreadable.add (words::songNotWhole (named.what));
                     continue;
                 }
 
@@ -629,7 +628,7 @@ struct VersionsAudio
             if (const auto& before = known->second.before;
                 before.isNotEmpty()
                 && std::none_of (songsToo.begin(), songsToo.end(), [&before] (const Named& other) { return other.piece == before; }))
-                songsToo.push_back ({ before, "the song before a merge that waits in " + named.what });
+                songsToo.push_back ({ before, words::beforeMergeIn (named.what) });
         }
 
         pieces.closeFiles();
@@ -698,7 +697,7 @@ void nameKnobs (std::vector<MergeClash>& clashes, const ElementTree& ours, const
                     knobs.add (parameter.name);
 
             if (knobs.size() > 3)
-                details.add (knobs[0] + ", " + knobs[1] + " and " + juce::String (knobs.size() - 2) + " more");
+                details.add (words::knobsAndMore (knobs[0], knobs[1], knobs.size() - 2));
             else if (! knobs.isEmpty())
                 details.add (knobs.joinIntoString (", "));
         }
@@ -707,7 +706,7 @@ void nameKnobs (std::vector<MergeClash>& clashes, const ElementTree& ours, const
         const auto theirVersion = theirDevice.getValue (schema::pluginVersion).toString();
 
         if (ourVersion.isNotEmpty() && theirVersion.isNotEmpty() && ourVersion != theirVersion)
-            details.add ("version " + ourVersion + " here, " + theirVersion + " there");
+            details.add (words::pluginVersions (ourVersion, theirVersion));
 
         if (! details.isEmpty())
             clash.what += ": " + details.joinIntoString ("; ");
@@ -907,7 +906,7 @@ VersionHistory::~VersionHistory()
     const auto copying = std::exchange (folderCopy, nullptr);
 
     if (copying != nullptr)
-        endCopy (*copying, "The project closed before its versions were copied.");
+        endCopy (*copying, words::closedBeforeCopied);
 
     stopTimer();
     backgroundBounce = nullptr; // cancelled, before what it renders goes
@@ -1092,7 +1091,7 @@ void VersionHistory::endFolderCopy()
         return;
 
     if (const auto copy = std::exchange (folderCopy, nullptr))
-        endCopy (*copy, "The copy was cancelled.");
+        endCopy (*copy, projectFiles::copyCancelled);
 
     // Into the folder the project is in now; then, at the next turn of the message loop, what waited for the copy: unless the
     // history goes first, as the project closes (a quit, another project opening), when it would write for nothing.
@@ -1125,7 +1124,7 @@ void VersionHistory::startWhatWaitedForTheCopy()
         then();
 
     if (std::exchange (initialCommitWaiting, false) && branches.empty())
-        saveVersion ("First version", {});
+        saveVersion (words::firstVersion, {});
 
     if (std::exchange (openSnapshotWaiting, false) && ! versions.empty())
     {
@@ -1369,14 +1368,9 @@ void VersionHistory::open()
                     if (branch.id == current)
                         name = branch.name;
 
-                return juce::String ("This song is on a branch this Versions folder doesn't have (yet: another computer's record of it "
-                                     "may still be syncing; or it was deleted). ")
-                       + (reads ? "Its changes are worked out against the version it grew from. "
-                                : "The version it grew from can't be read either: its changes are worked out against '" + name
-                                      + "''s last version. ")
-                       + "No version is saved on '" + name + "', nor any branch switched to, nor '" + name
-                       + "' moved back (Undo Last Version, Reset Branch), meanwhile, which would take that branch's work out or "
-                         "leave the song on it: Create Branch first, which keeps working from the song on a branch of its own.";
+                return juce::String (words::missingBranch) + " "
+                       + (reads ? juce::String (words::worksFromBase) : juce::String (words::worksFromLast (name))) + " "
+                       + juce::String (words::nothingOnMissing (name));
             };
 
             if (branchMissing)
@@ -1425,10 +1419,7 @@ void VersionHistory::open()
                     }
 
                     if (! branchMissing)
-                        baseSaid = "The version this song grew from (" + namedBase.substring (0, 7)
-                                   + ") can't be read from the Versions folder: it is damaged, or its pieces haven't all reached this "
-                                     "computer. The changes are worked out against the branch's last version instead, which the song "
-                                     "grows from now. Nothing of the song was lost.";
+                        baseSaid = words::baseUnreadable (namedBase.substring (0, 7));
                     parameters.clear();
                 }
 
@@ -1539,7 +1530,7 @@ void VersionHistory::opened (int number, Opened read)
         if (copyingFolder)
             initialCommitWaiting = true;
         else
-            saveVersion ("First version", {});
+            saveVersion (words::firstVersion, {});
 
         return;
     }
@@ -2027,8 +2018,7 @@ juce::String VersionHistory::recoverLine (const juce::String& key)
     // sweep) comes back as nothing, and the view says so.
     if (! store->getPieces().has (line->head) || (line->song.isNotEmpty() && ! store->getPieces().has (line->song)))
     {
-        readingProblem = "That line of versions is no longer kept in the Versions folder: more than 30 days went by since it left "
-                         "its branch, and it was let go of.";
+        readingProblem = words::lineNotKept;
         tellNow();
         return {};
     }
@@ -2170,12 +2160,8 @@ void VersionHistory::adoptionDone (Adoption left, const Adopted& adopted)
 
     if (! adopted.unreadable.isEmpty() || ! adopted.written)
     {
-        adoptionProblem = adopted.written ? "Phazite couldn't copy " + juce::String (adoptionFailed.size())
-                                                + (adoptionFailed.size() == 1 ? " version or song" : " versions or songs")
-                                                + " another computer saved into this computer's own packs: a piece of it can't be "
-                                                  "read (damaged, or not arrived). It tries again as the project opens"
-                                          : "Phazite couldn't write into the Versions folder what another computer saved that this "
-                                            "computer's history uses. It tries again as the project opens";
+        adoptionProblem =
+            adopted.written ? juce::String (words::notAdopted (adoptionFailed.size())) : juce::String (words::adoptionNotWritten);
         tellNow();
     }
 
@@ -2222,18 +2208,14 @@ juce::String VersionHistory::getHeadProblem() const
     if (found == unreadableHeads.end())
         return {};
 
-    const auto said = "The last version of branch '" + branch->name + "' (" + found->second.head.substring (0, 7)
-                      + ") can't be read from the Versions folder: a piece of it is damaged or missing.";
+    const auto said = juce::String (words::headUnreadable (branch->name, found->second.head.substring (0, 7)));
 
     if (const auto* readable = findVersion (found->second.readable))
-        return said + " The newest version of the branch that reads is \"" + getDisplayName (*readable) + "\" ("
-               + juce::Time (readable->saved).toString (true, true, false) + "): Reset Branch to Last Readable Version takes the "
-               + "branch back to it, the song as it is. No version is saved meanwhile. After the reset, the version that can't be "
-               + "read is on no branch: should its pieces become readable (a sync finishing), Recover Lost Versions brings it back.";
+        return said + " "
+               + juce::String (
+                   words::newestReadable (getDisplayName (*readable), juce::Time (readable->saved).toString (true, true, false)));
 
-    return said
-           + " Neither its logs nor the packs hold a version of it that reads: Verify History finds what can be recovered, and "
-             "a version saved starts the branch again from the song as it is.";
+    return said + " " + juce::String (words::noneReadable);
 }
 
 bool VersionHistory::canResetToReadable() const
@@ -2303,7 +2285,7 @@ VersionHistory::AudioPathsFinder VersionHistory::makeAudioPathsFinder() const
 
     if (const auto record = getSongOwn (song).merging)
         if (const auto waiting = readMergeState (*record))
-            songsToo.push_back ({ waiting->before, "the song before the merge that waits in the song" });
+            songsToo.push_back ({ waiting->before, words::beforeMergeInSong });
 
     return [shared = store, cache = audioPaths, songsToo] (const std::function<bool()>& shouldStop)
     { return cache->find (*shared, songsToo, shouldStop); };
@@ -2328,26 +2310,25 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
     };
 
     if (store == nullptr)
-        return refuse ("This song isn't a project's, so it keeps no versions.");
+        return refuse (words::noVersionsKept);
 
     if (! hasRead)
-        return refuse ("Phazite is still reading the project's versions.");
+        return refuse (words::stillReading);
 
     if (copyingFolder)
-        return refuse ("Phazite is saving the project into its folder.");
+        return refuse (words::savingIntoFolder);
 
     if (saving)
-        return refuse ("A version is being saved.");
+        return refuse (words::versionBeingSaved);
 
     if (commandRead.has_value())
-        return refuse ("Phazite is still at work: " + commandRead->title + ".");
+        return refuse (words::stillAtWork (commandRead->title));
 
     // Never on top of a last commit that can't be read while one that reads is offered (getHeadProblem()); where none is,
     // the commit starts the branch's line again.
     if (const auto* current = findCurrentBranch(); current != nullptr)
         if (const auto found = unreadableHeads.find (current->id); found != unreadableHeads.end() && found->second.readable.isNotEmpty())
-            return refuse ("The branch's last version can't be read: Reset Branch to Last Readable Version takes it back to the newest "
-                           "version that reads, to save a version on top of.");
+            return refuse (words::lastUnreadable);
 
     // Never over versions of the branch the song didn't grow from (another computer's, or newer than the project file that
     // came back from a backup), which a version on top of its base alone would take off the branch.
@@ -2358,7 +2339,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
     if (song.isShowingOther())
     {
         jassertfalse;
-        return refuse ("Go Back to Now first: a version is open in the song's place.");
+        return refuse (words::versionOpen);
     }
 
     // The song as a save stores it, its plug-ins' own settings included, and their knobs' values: its state taken here, its
@@ -2399,8 +2380,8 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
     // Named for what it merges, as git does ("Merge idea-2"), or the first; else for what changed, worked out from the copy on
     // the history's thread (below), which acts on the song as it is, never on a list of its changes that may be older.
     const auto* base = findBaseVersion();
-    version.summary = base == nullptr                                 ? juce::String ("First version")
-                      : mergesAnother && base->id != waiting->version ? "Merge " + describeCommit (waiting->version)
+    version.summary = base == nullptr                                 ? juce::String (words::firstVersion)
+                      : mergesAnother && base->id != waiting->version ? juce::String (words::mergeOf (describeCommit (waiting->version)))
                                                                       : juce::String();
     version.saved = stampNow();
     version.branch = branch.id;
@@ -2482,19 +2463,15 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
                     if (auto* self = weak.get())
                     {
                         // Why not, said where the Versions view says its problems, until the next version or edit.
-                        self->saveProblem = ok ? juce::String()
-                                            : problem.isNotEmpty()
-                                                ? problem
-                                                : juce::String ("Phazite couldn't write the version into the project's Versions folder.");
+                        self->saveProblem = ok                     ? juce::String()
+                                            : problem.isNotEmpty() ? problem
+                                                                   : juce::String (words::couldntWriteVersion);
                         self->saved (number, ok, version, branch, copied, std::move (parameters), std::move (committed), changesAtCopy);
                     }
 
                     if (done != nullptr)
                         done (ok ? juce::Result::ok()
-                                 : juce::Result::fail (
-                                       problem.isNotEmpty()
-                                           ? problem
-                                           : juce::String ("Phazite couldn't write the version into the project's Versions folder.")));
+                                 : juce::Result::fail (problem.isNotEmpty() ? problem : juce::String (words::couldntWriteVersion)));
                 });
         },
         Work::writes);
@@ -2509,7 +2486,7 @@ juce::String VersionHistory::summariseNextCommit()
     {
         const auto* last = findBaseVersion();
         return getMerging()->version.isNotEmpty() && (last == nullptr || last->id != getMerging()->version)
-                   ? "Merge " + describeCommit (getMerging()->version)
+                   ? juce::String (words::mergeOf (describeCommit (getMerging()->version)))
                    : summarise (getChanges());
     }
 
@@ -2668,7 +2645,7 @@ void VersionHistory::findMerging() const
 
     if (merged == nullptr)
     {
-        say ("This song holds a merge that can't be read, which no version will finish: Cancel Merge takes it out of the song.");
+        say (words::mergeUnreadable);
         return;
     }
 
@@ -2702,9 +2679,7 @@ void VersionHistory::findMerging() const
 
         if (others.empty())
         {
-            say ("This branch holds " + name
-                 + " already (merged on another computer): the merge of it this song took waits no "
-                   "more. Cancel Merge takes it out of the song; Discard All Changes makes the song the branch's.");
+            say (words::mergedElsewhere (name));
             return;
         }
 
@@ -2714,9 +2689,7 @@ void VersionHistory::findMerging() const
                                   [&given] (const RenumberedID& id) { return id.clip == given.clip && id.from == given.from; }))
                     renumbered.push_back ({ given.clip, given.from, given.from });
 
-        problem = "This branch holds " + name
-                  + " already, merged on another computer, which gave what it added other IDs than "
-                    "this song has: save a version to finish this merge beside it, so that later merges of that line know this song's.";
+        problem = words::mergedElsewhereOtherIDs (name);
     }
 
     // Found where the history has it; else read on the history's thread, waiting meanwhile, its conflicts not shown yet.
@@ -2766,19 +2739,13 @@ void VersionHistory::findMerging() const
             merge.otherBranch = branch.name;
 
     if (problem.isEmpty() && merge.reading)
-        problem = "Reading the merge of " + name + " from the Versions folder...";
+        problem = words::readingMerge (name);
     else if (problem.isEmpty() && ! merge.beforeState.has_value())
-        problem = "Phazite can't read the song as it was before the merge of " + name
-                  + " from the Versions folder: it is no longer kept, or it is damaged. Cancel Merge makes the song the branch's "
-                    "last version instead.";
+        problem = words::beforeMergeUnreadable (name);
     else if (problem.isEmpty() && ! merge.readWhole)
-        problem = "Phazite can't read all of the merge of " + name + " from the Versions folder: its conflicts aren't shown, and "
-                  + (merge.beforeState.has_value() ? juce::String ("Cancel Merge makes the song what it was before it.")
-                                                   : juce::String ("Cancel Merge makes the song the branch's last version."));
+        problem = merge.beforeState.has_value() ? words::mergePartlyRead (name) : words::mergePartlyReadNoBefore (name);
     else if (problem.isEmpty() && baseVersion != said->head)
-        problem = "This song moved on since the merge of " + name
-                  + " was taken (a version saved since, after the merge's Undo): its version will follow the song's last "
-                    "version and the one merged in.";
+        problem = words::movedOnSinceMerge (name);
 
     say (problem);
     merging = std::move (merge);
@@ -3675,7 +3642,7 @@ void VersionHistory::timerCallback()
         if (isRecording (song))
         {
             const auto* version = findVersion (bouncingVersion);
-            bounceProblem = "Bouncing \"" + (version != nullptr ? getDisplayName (*version) : juce::String()) + "\" stopped for recording.";
+            bounceProblem = words::bounceStoppedForRecording (version != nullptr ? getDisplayName (*version) : juce::String());
             backgroundBounce = nullptr;
             bouncingVersion.clear();
             readBounces();
@@ -3752,12 +3719,12 @@ BranchRecord VersionHistory::makeBranchRecord (const juce::String& head) const
 
     auto number = 2;
 
-    while (isTaken ("idea-" + juce::String (number)))
+    while (isTaken (words::ideaNumbered (number)))
         ++number;
 
     BranchRecord branch;
     branch.id = juce::Uuid().toString();
-    branch.name = "idea-" + juce::String (number);
+    branch.name = words::ideaNumbered (number);
     branch.colour = getTrackColours()[(branches.size() + 1) % getTrackColours().size()].colour;
     branch.head = head;
     branch.computer = getThisComputer();
@@ -3980,14 +3947,13 @@ void VersionHistory::readingDone (int generationThen, int number, const TakeIn& 
     // being copied, which no write may land in (copyFolder()).
     if (isCopyingFolder() || folder != commandRead->folder)
     {
-        endReading (Taken::refused ("The project was saved into a new folder while its versions were read: nothing was changed. "
-                                    "Try once more."));
+        endReading (Taken::refused (words::savedElsewhereWhileRead));
         return;
     }
 
     if (generationThen != generation || takeIn == nullptr)
     {
-        endReading (Taken::refused ("The project's versions were read again meanwhile: nothing was changed. Try once more."));
+        endReading (Taken::refused (words::readAgainMeanwhile));
         return;
     }
 
@@ -4157,29 +4123,22 @@ VersionHistory::Taken VersionHistory::finishSwitch (const Switch& plan, SwitchRe
     const auto findBranch = [this] (const juce::String& id)
     { return std::find_if (branches.begin(), branches.end(), [&id] (const auto& branch) { return branch.id == id; }); };
     auto current = findBranch (currentBranch);
-    const auto nothing = juce::String (" Nothing was switched: the song and the branch are as they were.");
-
     if (isCopyingFolder())
-        return Taken::refused ("The project was being saved into a new folder while the song was read." + nothing
-                               + " Try again once it is saved.");
+        return Taken::refused (words::switchWhileSaving);
 
     if (store == nullptr || ! hasRead || isSaving() || current == branches.end())
-        return Taken::refused ("The project's versions changed while the song was read." + nothing);
+        return Taken::refused (words::switchVersionsChanged);
 
     // Never while a version is open in the song's place, which would be left on the branch as its song.
     jassert (! song.isShowingOther());
 
     if (song.isShowingOther())
-        return Taken::refused ("A version was opened while the song was read." + nothing);
+        return Taken::refused (words::switchVersionOpened);
 
     if (read.other == nullptr)
-        return Taken::refused (
-            (plan.otherIsHead ? "The version's song can't be read from the Versions folder: a piece of it is damaged or missing."
-                              : "The song left on that branch can't be read from the Versions folder: a piece of it is damaged or missing.")
-            + nothing + " Verify History says what is damaged.");
+        return Taken::refused (plan.otherIsHead ? words::switchVersionUnreadable : words::switchLeftUnreadable);
 
-    const auto couldNotWrite = Taken::refused ("Phazite couldn't write into the project's Versions folder." + nothing
-                                               + " Make room on the drive, or check that the folder can be written to.");
+    const auto couldNotWrite = Taken::refused (words::switchCouldntWrite);
 
     // The song as it is now on the branch it leaves, as it was copied and split on the history's thread (again, if it changed
     // while the other was read: VersionsModel.cpp); still changed after that, split here, as the hold keeps anything else
@@ -4203,7 +4162,7 @@ VersionHistory::Taken VersionHistory::finishSwitch (const Switch& plan, SwitchRe
     auto found = findBranch (plan.branchID);
 
     if (found == branches.end())
-        return Taken::refused ("That branch isn't there any more." + nothing);
+        return Taken::refused (words::switchBranchGone);
 
     // The entered branch's record still names the song left there: let go of once the project file holds the song
     // (switchSaved()), so that a save that fails loses neither branch's song.
@@ -4856,15 +4815,11 @@ juce::String VersionHistory::whyNotSaveOnBranch() const
         return {};
 
     if (missingBranch.isNotEmpty())
-        return "This song's branch isn't in this Versions folder (yet): Create Branch keeps working from the song on a branch of "
-               "its own, where versions can be saved.";
+        return words::branchNotInFolder;
 
     const auto* branch = findCurrentBranch();
     const auto newer = countNewerVersions();
-    return "'" + (branch != nullptr ? branch->name : juce::String()) + "' has " + juce::String (newer)
-           + (newer == 1 ? " version" : " versions")
-           + " the song didn't grow from, which a version saved now would leave on no branch: take or merge them in first "
-             "(or Create Branch, which goes on from the version the song grew from).";
+    return words::newerNotGrownFrom (newer, branch != nullptr ? branch->name : juce::String());
 }
 
 void VersionHistory::moveBase (const juce::String& version, std::shared_ptr<const SongState> songThen, PluginParameterValues parameters,
@@ -4972,16 +4927,11 @@ void VersionHistory::followNamesOfSong()
                         }
 
                         if (! baseWhole)
-                            self->baseProblem = "The version this song grew from (" + base.substring (0, 7)
-                                                + ") can't be read from the Versions folder: the changes are worked out against "
-                                                  "the branch's last version instead, which the song grows from now. Nothing of "
-                                                  "the song was lost.";
+                            self->baseProblem = words::baseUnreadableNow (base.substring (0, 7));
                     }
                     else if (number == self->generation && read == self->baseReads && base == self->baseVersion)
                     {
-                        self->baseProblem = "The version this song grew from (" + base.substring (0, 7)
-                                            + ") can't be read from the Versions folder, nor the branch's last version: its changes "
-                                              "aren't shown until one of them reads.";
+                        self->baseProblem = words::baseAndLastUnreadable (base.substring (0, 7));
                     }
 
                     self->tellNow();
@@ -5227,9 +5177,11 @@ namespace
 
             if (element.hasType (schema::CLIP))
             {
-                const auto group = element.hasProperty (schema::clipLink)
-                                       ? "link " + juce::String ((juce::uint64) readID (element[schema::clipLink]))
-                                       : "clip " + juce::String ((juce::uint64) readID (element[schema::clipID]));
+                // not user text: the group's key, as SongMerge.cpp's getNoteGroup() makes it
+                const auto group =
+                    element.hasProperty (schema::clipLink)
+                        ? "link " + juce::String ((juce::uint64) readID (element[schema::clipLink])) // not user text: as above
+                        : "clip " + juce::String ((juce::uint64) readID (element[schema::clipID]));  // not user text: as above
 
                 for (const auto& note : element)
                     if (note.hasType (schema::NOTE))

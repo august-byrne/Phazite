@@ -658,7 +658,7 @@ namespace
 
             // The tests' seam copied here, on the message thread, for the thread to call.
             looking = runLeftBehind (
-                "Phazite files' look",
+                "Phazite files' look", // not user text: a thread's name
                 [files = std::move (toRead), look = juce::WeakReference<FilesLook> (this), stop = dropped, seam = filesLookSeam]
                 {
                     if (seam != nullptr)

@@ -215,17 +215,14 @@ juce::Colour getRoleColour (const juce::String& role)
         const char* colour;
     };
 
-    static constexpr RoleColour roleColours[] = { { "intro", "Gray" },
-                                                  { "outro", "Gray" },
-                                                  { "verse", "Blue" },
-                                                  { "preChorus", "Yellow" },
-                                                  { "buildUp", "Yellow" },
-                                                  { "chorus", "Vermilion" },
-                                                  { "hook", "Vermilion" },
-                                                  { "drop", "Vermilion" },
-                                                  { "bridge", "Reddish purple" },
-                                                  { "breakdown", "Reddish purple" },
-                                                  { "solo", "Bluish green" } };
+    namespace keys = trackColourKeys;
+
+    static constexpr RoleColour roleColours[] = { { "intro", keys::gray },           { "outro", keys::gray },
+                                                  { "verse", keys::blue },           { "preChorus", keys::yellow },
+                                                  { "buildUp", keys::yellow },       { "chorus", keys::vermilion },
+                                                  { "hook", keys::vermilion },       { "drop", keys::vermilion },
+                                                  { "bridge", keys::reddishPurple }, { "breakdown", keys::reddishPurple },
+                                                  { "solo", keys::bluishGreen } };
 
     const auto skyBlue = getTrackColours()[1].colour;
 
@@ -262,7 +259,7 @@ void removeSections (Song& song)
 
 juce::String getNewSectionName (const Song& song)
 {
-    return "Section " + juce::String (getSections (song).size() + 1);
+    return words::names::sectionNumbered ((int) getSections (song).size() + 1);
 }
 
 SectionID appendSection (Song& song, Selection* selection)

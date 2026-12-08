@@ -12,5 +12,17 @@
     "removeModulator": "Remove {{modulator}}",
     "changeParameter": "Change {{parameter}}",
     "changeModulator": "Change {{modulator}}"
-  }
+  },
+  "modulators_note": "The kinds of modulator, as the menu that adds one, the mixer and the lanes name them.",
+  "modulators": {
+    "lfo": "LFO",
+    "envelopeFollower": "Envelope Follower",
+    "stepSequencer": "Step Sequencer",
+    "random": "Random",
+    "breakpoints": "Breakpoint Envelope",
+    "noteFollower": "Note Follower",
+    "macro": "Macro"
+  },
+  "macroNumbered": "Macro {{number}}",
+  "macroNumbered_note": "A new macro's name, numbered among its track's or its container's macros from 1."
 }

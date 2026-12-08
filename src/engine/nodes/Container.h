@@ -38,14 +38,9 @@ enum class Split
 };
 
 // A chain's crossover, where its band starts, in hertz, as automation draws it and modulation moves it: from 20 Hz to
-// 20 kHz along a logarithmic travel, as many octaves in each part of it.
-inline constexpr devices::ParameterInfo crossoverInfo { .id = "crossover",
-                                                        .name = "Crossover",
-                                                        .minimum = 20.0f,
-                                                        .maximum = 20000.0f,
-                                                        .defaultValue = 1000.0f,
-                                                        .unit = devices::Unit::hertz,
-                                                        .scale = devices::Scale::logarithmic };
+// 20 kHz along a logarithmic travel, as many octaves in each part of it. Defined in Container.cpp, where its name comes
+// from the strings table.
+extern const devices::ParameterInfo crossoverInfo;
 
 // What comes into a container of effects, kept and delayed as much as its chains delay their sound (its latest chain), to
 // mix with what they put out by its mix, which the message thread sets and the audio thread glides to over a block. Kept

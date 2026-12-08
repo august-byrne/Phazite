@@ -370,9 +370,9 @@ ParameterDescription describeParameter (const Song& song, const FoundParameter& 
         {
             // The master's starts a little down (defaultMasterVolume), where a double-click sets it back.
             const auto isMaster = parameter.channel.onMaster;
-            const auto* name = isMaster                                                          ? "Master volume"
-                               : getChannelVCA (song, parameter.channel) == parameter.ref.device ? "VCA"
-                                                                                                 : "Volume";
+            const auto name = isMaster                                                          ? words::faders::masterVolume
+                              : getChannelVCA (song, parameter.channel) == parameter.ref.device ? words::faders::vca
+                                                                                                : words::faders::volume;
             return { parameter.source,
                      name,
                      { 0.0f, 1.0f },
@@ -381,10 +381,14 @@ ParameterDescription describeParameter (const Song& song, const FoundParameter& 
         }
 
         case ParameterSource::pan:
-            return { parameter.source, parameter.channel.onMaster ? "Master pan" : "Pan", { -1.0f, 1.0f }, 0.0f, {} };
+            return { parameter.source,
+                     parameter.channel.onMaster ? words::faders::masterPan : words::faders::pan,
+                     { -1.0f, 1.0f },
+                     0.0f,
+                     {} };
 
         case ParameterSource::send:
-            return { parameter.source, "Send level", { 0.0f, 1.0f }, atZeroDecibels, {} };
+            return { parameter.source, words::faders::sendLevel, { 0.0f, 1.0f }, atZeroDecibels, {} };
 
         case ParameterSource::macro:
         {
@@ -393,16 +397,16 @@ ParameterDescription describeParameter (const Song& song, const FoundParameter& 
         }
 
         case ParameterSource::chainVolume:
-            return { parameter.source, "Volume", { 0.0f, 1.0f }, atZeroDecibels, {} };
+            return { parameter.source, words::faders::volume, { 0.0f, 1.0f }, atZeroDecibels, {} };
 
         case ParameterSource::chainPan:
-            return { parameter.source, "Pan", { -1.0f, 1.0f }, 0.0f, {} };
+            return { parameter.source, words::faders::pan, { -1.0f, 1.0f }, 0.0f, {} };
 
         case ParameterSource::crossover:
         {
             const auto [index, count] = getChainPlace (song, parameter.ref.device);
-            return { parameter.source, "Crossover", devices::getRange (engine::crossoverInfo), getDefaultCrossover (index, count),
-                     engine::crossoverInfo };
+            return { parameter.source, toString (engine::crossoverInfo.name), devices::getRange (engine::crossoverInfo),
+                     getDefaultCrossover (index, count), engine::crossoverInfo };
         }
 
         case ParameterSource::plugin:

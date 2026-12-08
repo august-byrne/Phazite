@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "RemoteInstance.h"
 
+#include <PhaziteText/sandbox.h>
 #include <type_traits>
 
 namespace phazite::sandbox
 {
+namespace words = ::phazite::text::sandbox;
+
 namespace
 {
     // A channel's name no other has: short, for the operating systems' limits.
@@ -37,7 +40,7 @@ std::unique_ptr<RemoteInstance> RemoteInstance::open (Helper& helper, const juce
 
     if (channel == nullptr)
     {
-        error = "Phazite couldn't make the plug-in's channel.";
+        error = words::opening::channelNotMade;
         return nullptr;
     }
 
@@ -48,7 +51,7 @@ std::unique_ptr<RemoteInstance> RemoteInstance::open (Helper& helper, const juce
 
     if (! answer.has_value())
     {
-        error = helper.isRunning() ? "The plug-in took too long to load." : "The plug-in's helper has gone.";
+        error = helper.isRunning() ? words::opening::tookTooLong : words::opening::helperGone;
         return nullptr;
     }
 

@@ -4,6 +4,7 @@
 #include "devices/core/Processor.h"
 #include "model/base/Json.h"
 
+#include <PhaziteText/model-engine.h>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -15,6 +16,8 @@
 
 namespace phazite
 {
+namespace soundKeys = ::phazite::text::model::engine::keys;
+
 namespace
 {
     // A name's words and numbers, in lower case: "LoopBreak_120BPM" is "loop", "break", "120" and "bpm".
@@ -195,7 +198,7 @@ namespace
 
     std::optional<KeyInWord> readKeyWord (const juce::String& word, Letters letters)
     {
-        static const juce::String notes ("CDEFGAB");
+        static const juce::String notes ("CDEFGAB"); // not user text: the letters a file's name gives its key in
         static constexpr int roots[] = { 0, 2, 4, 5, 7, 9, 11 };
 
         if (word.isEmpty())
@@ -376,9 +379,9 @@ juce::String SoundKey::describe() const
     switch (mode)
     {
         case Mode::major:
-            return note + " major";
+            return soundKeys::inMajor (note);
         case Mode::minor:
-            return note + " minor";
+            return soundKeys::inMinor (note);
         case Mode::note:
             break;
     }

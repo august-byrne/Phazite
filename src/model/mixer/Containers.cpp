@@ -12,6 +12,7 @@
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/model-mixer.h>
+#include <PhaziteText/model-modulation.h>
 #include <algorithm>
 #include <cmath>
 
@@ -19,6 +20,7 @@ namespace phazite
 {
 namespace words = ::phazite::text::model::mixer;
 namespace categories = ::phazite::text::model::commands::categories;
+namespace modulationWords = ::phazite::text::model::modulation;
 
 namespace
 {
@@ -60,17 +62,29 @@ namespace
         return getList (getDevicesValue (song).chains.find (container.getRaw()));
     }
 
-    // The number the next chain is named with: one more than any "Chain" and a number there is, and more than the chains.
+    // The highest number a chain's name is looked for with ("Chain 999"): a name with a higher number is taken for one
+    // the user gave it.
+    constexpr int highestChainNumberNamed = 999;
+
+    // The number the next chain is named with: one more than the highest a chain is named with ("Chain 3"), and never
+    // less than one more than the chains, so that a deleted chain's number isn't given again. The names are asked
+    // whether they are the table's name for each number, never cut for their numbers.
     int getNextChainNumber (const Song& song, DeviceID container)
     {
         const auto chains = getContainerChains (song, container);
-        auto number = (int) chains.size() + 1;
+        juce::StringArray taken;
 
         for (const auto chain : chains)
-            if (const auto* value = findChain (song, chain); value != nullptr && value->name.startsWith ("Chain "))
-                number = std::max (number, value->name.fromFirstOccurrenceOf ("Chain ", false, false).getIntValue() + 1);
+            if (const auto* value = findChain (song, chain); value != nullptr)
+                taken.add (value->name);
 
-        return number;
+        auto highest = 0;
+
+        for (auto number = 1; number <= highestChainNumberNamed; ++number)
+            if (taken.contains (juce::String (words::names::chainNumbered (number))))
+                highest = number;
+
+        return std::max (highest, (int) chains.size()) + 1;
     }
 
     // How many parts a split has, for those that have so many: the middle and the side, the left and the right.
@@ -827,7 +841,7 @@ MadeDevices makeContainer (Song& song, bool instrument)
         ModulatorValue macro;
         macro.id = ModulatorID::fromRaw (song.makeID());
         macro.place.container = container.id;
-        macro.name = "Macro " + juce::String (number);
+        macro.name = modulationWords::macroNumbered (number);
         made.macros.push_back (std::move (macro));
     }
 
@@ -839,7 +853,7 @@ DeviceValue makeChain (Song& song, int number)
     DeviceValue chain;
     chain.id = DeviceID::fromRaw (song.makeID());
     chain.form = DeviceValue::Form::chain;
-    chain.name = "Chain " + juce::String (number);
+    chain.name = words::names::chainNumbered (number);
     return chain;
 }
 
@@ -851,10 +865,10 @@ juce::String makeContainerName (const Song& song)
         if (value.form == DeviceValue::Form::container)
             taken.add (value.name);
 
-    juce::String name ("Container");
+    juce::String name (words::names::container);
 
     for (int number = 2; taken.contains (name); ++number)
-        name = "Container " + juce::String (number);
+        name = words::names::containerNumbered (number);
 
     return name;
 }

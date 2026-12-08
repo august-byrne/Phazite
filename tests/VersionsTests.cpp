@@ -1275,6 +1275,8 @@ TEST_CASE (
     history->takeSnapshot ("auto");
     REQUIRE (waitForVersionHistory (s.context));
     REQUIRE (phazite::getSnapshots (s.context).size() == 3);
+    CHECK (phazite::getSnapshots (s.context).front().automatic); // what the view tells apart, a fact of its own
+    CHECK_FALSE (phazite::getSnapshots (s.context)[1].automatic);
     history->takeSnapshot ("auto");
     REQUIRE (waitForVersionHistory (s.context));
     CHECK (phazite::getSnapshots (s.context).size() == 3);

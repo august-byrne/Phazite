@@ -93,7 +93,7 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
         if (lent)
             setup.session->getPlugins().forgetJoinsLate();
         else
-            whyNot = "Playback is busy. Try again in a moment.";
+            whyNot = words::renders::busy;
     }
     else
     {
@@ -306,14 +306,13 @@ void OfflineRender::run()
 juce::Result OfflineRender::play (Compiled& compiled, int index)
 {
     const auto& job = compiled.job;
-    const auto failed = juce::Result::fail ("Phazite couldn't write " + job.file.getFileName() + ".");
+    const auto failed = juce::Result::fail (words::renders::couldntWrite (job.file.getFileName()));
 
     // A plug-in that had crashed before (and wasn't reloaded) would play nothing: nothing is rendered without it. One
     // switched off isn't heard, crashed or not.
     for (const auto* plugin : compiled.heard)
         if (plugin->getInstance().hasCrashed())
-            return juce::Result::fail (plugin->getInstance().getDescription().name
-                                       + " has crashed. Reload the plug-in, then render again.");
+            return juce::Result::fail (words::renders::pluginCrashed (plugin->getInstance().getDescription().name));
 
     auto writer = makeFloatWriter (job.file, setup.sampleRate);
 
@@ -392,10 +391,7 @@ juce::Result OfflineRender::play (Compiled& compiled, int index)
     };
 
     const auto failedFor = [] (const SandboxedProcessor& plugin)
-    {
-        return juce::Result::fail (plugin.getInstance().getDescription().name
-                                   + " crashed while Phazite rendered. Reload the plug-in, then render again.");
-    };
+    { return juce::Result::fail (words::renders::pluginCrashedRendering (plugin.getInstance().getDescription().name)); };
 
     // The song.
     while (! threadShouldExit() && done < endSample)
@@ -463,7 +459,7 @@ juce::Result OfflineRender::play (Compiled& compiled, int index)
     writer = nullptr; // written whole
 
     if (threadShouldExit())
-        return juce::Result::fail ("Cancelled.");
+        return juce::Result::fail (words::renders::cancelled);
 
     return rendered != nullptr ? rendered (*this, index, meter.getReadings()) : juce::Result::ok();
 }

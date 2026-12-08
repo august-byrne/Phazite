@@ -232,7 +232,13 @@ std::vector<NoteRef> duplicateNotes (Song&, const std::vector<NoteRef>&, const j
 // on its track keeps from growing), the undo step in progress, begun as `asked` for all of them, is named for those made
 // ("Duplicate 2 Notes" for "Duplicate 6 Notes"), and the hint bar says how many didn't fit (UndoStep::tellOutcome(),
 // model/commands/internal/Undo.h). Nothing when every one was made.
-void tellNotesMade (Song&, const juce::String& asked, const juce::String& verb, size_t wanted, size_t made);
+enum class NotesMadeBy
+{
+    paste,
+    duplicate
+};
+
+void tellNotesMade (Song&, const juce::String& asked, NotesMadeBy, size_t wanted, size_t made);
 
 // Puts these notes in a clip, and in its aliases, in place of all it holds, without growing it: the notes the chord lane
 // makes for a part. Each gets a new ID.

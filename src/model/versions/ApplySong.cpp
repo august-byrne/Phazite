@@ -402,7 +402,7 @@ namespace
             auto full = ofMaster ? TrackValue::makeMaster() : TrackValue {};
             full.id = TrackID::fromRaw (1);
             full.kind = ofMaster ? TrackValue::Kind::master : TrackValue::Kind::folder;
-            full.name = juce::String ("Name");
+            full.name = juce::String ("Name"); // not user text: a value to find the fields by, never shown
             full.colour = 0xff102030u;
             full.bus = true;
             full.volume = -1.0f;

@@ -766,6 +766,7 @@ namespace
     // of a file two computers wrote ("working (conflicted copy).xml", "history.sync-conflict-...") has another.
     bool isPlainName (const juce::String& name)
     {
+        // not user text: the characters of a name Phazite gives
         return name.isNotEmpty() && name.containsOnly ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.")
                && ! name.containsIgnoreCase ("conflict");
     }

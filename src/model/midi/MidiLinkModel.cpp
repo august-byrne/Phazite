@@ -25,6 +25,11 @@ namespace phazite
 namespace words = ::phazite::text::model::midi;
 namespace categories = ::phazite::text::model::commands::categories;
 
+juce::String describeMidiController (MidiController controller)
+{
+    return words::controllers::named (controller.number, controller.channel);
+}
+
 namespace
 {
     MidiLinker* findLinker (const ProjectContext& context)

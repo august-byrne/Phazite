@@ -5,6 +5,8 @@
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
 
+#include <PhaziteText/model-versions.h>
+
 #include <algorithm>
 #include <cstring>
 #include <map>
@@ -13,6 +15,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::versions::store;
+
 namespace
 {
     std::atomic<juce::int64> floorForTests { -1 };
@@ -81,7 +85,7 @@ Named findNamedPieces (VersionStore& store, const std::optional<MergingRecord>& 
     if (! store.areRecordsWhole())
     {
         named.sure = false;
-        named.why = "a file of the Versions folder that says what it keeps doesn't read whole";
+        named.why = words::recordsNotWhole;
         return named;
     }
 
@@ -177,7 +181,7 @@ Named findNamedPieces (VersionStore& store, const std::optional<MergingRecord>& 
         if (shouldStop())
         {
             named.sure = false;
-            named.why = "it was stopped";
+            named.why = words::stopped;
             break;
         }
 
@@ -194,8 +198,7 @@ Named findNamedPieces (VersionStore& store, const std::optional<MergingRecord>& 
             named.sure = false; // it might name anything
 
             if (named.why.isEmpty())
-                named.why =
-                    "a piece something keeps (" + id.substring (0, 7) + ") can't be read: damaged, or not arrived from another computer";
+                named.why = words::pieceUnreadable (id.substring (0, 7));
 
             continue;
         }
@@ -227,7 +230,7 @@ Named findNamedPieces (VersionStore& store, const std::optional<MergingRecord>& 
             named.sure = false;
 
             if (named.why.isEmpty())
-                named.why = "a piece something keeps (" + id.substring (0, 7) + ") isn't text Phazite can read";
+                named.why = words::pieceNotText (id.substring (0, 7));
 
             continue;
         }
@@ -241,9 +244,7 @@ Named findNamedPieces (VersionStore& store, const std::optional<MergingRecord>& 
                 if (! pieces.has (reference.piece))
                 {
                     named.sure = false;
-                    named.why = named.why.isNotEmpty()
-                                    ? named.why
-                                    : "a plug-in's state something keeps (" + reference.piece.substring (0, 7) + ") isn't there";
+                    named.why = named.why.isNotEmpty() ? named.why : juce::String (words::stateMissing (reference.piece.substring (0, 7)));
                 }
             }
             else

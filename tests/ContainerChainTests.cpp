@@ -198,6 +198,63 @@ TEST_CASE ("A container's chains are added, copied, moved, renamed and removed a
     CHECK (phazite::getChain (context, second)->devices.size() == 1);
 }
 
+TEST_CASE ("A new chain takes one more than the highest number a chain's name has, and never less than one more than the chains")
+{
+    ToneContainer tone (1);
+    auto& context = tone.song.context;
+    const auto container = tone.container;
+    const auto nameOf = [&context] (DeviceID chain) { return phazite::getChain (context, chain)->name; };
+
+    // Past a chain renamed with a number, and on from it after one between.
+    phazite::renameChain (context, tone.chain (0), "Chain 5");
+    const auto second = phazite::addChain (context, container);
+    REQUIRE (second.isValid());
+    CHECK (nameOf (second) == juce::String ("Chain 6"));
+
+    phazite::renameChain (context, second, "Chain 3");
+    const auto third = phazite::addChain (context, container);
+    REQUIRE (third.isValid());
+    CHECK (nameOf (third) == juce::String ("Chain 6"));
+}
+
+TEST_CASE ("A new chain's number is never one a deleted chain had, nor below one a chain was renamed to by hand")
+{
+    ToneContainer tone (1);
+    auto& context = tone.song.context;
+    const auto container = tone.container;
+    const auto nameOf = [&context] (DeviceID chain) { return phazite::getChain (context, chain)->name; };
+    std::vector<DeviceID> added;
+
+    for (int i = 0; i < 4; ++i)
+        added.push_back (phazite::addChain (context, container));
+
+    REQUIRE (namesOf (phazite::getChains (context, container))
+             == juce::StringArray { "Chain 1", "Chain 2", "Chain 3", "Chain 4", "Chain 5" });
+
+    // Chains 2 to 4 deleted: the next is 6, after the 5 left.
+    for (int i = 0; i < 3; ++i)
+        phazite::removeChain (context, added[(size_t) i]);
+
+    const auto sixth = phazite::addChain (context, container);
+    REQUIRE (sixth.isValid());
+    CHECK (nameOf (sixth) == juce::String ("Chain 6"));
+
+    // One renamed "Chain 7" by hand: the next is 8.
+    phazite::renameChain (context, sixth, "Chain 7");
+    const auto eighth = phazite::addChain (context, container);
+    REQUIRE (eighth.isValid());
+    CHECK (nameOf (eighth) == juce::String ("Chain 8"));
+
+    // Named otherwise, all of them: one more than the chains.
+    phazite::renameChain (context, tone.chain (0), "Dry");
+    phazite::renameChain (context, added[3], "Wet");
+    phazite::renameChain (context, sixth, "Far");
+    phazite::renameChain (context, eighth, "Near");
+    const auto fifth = phazite::addChain (context, container);
+    REQUIRE (fifth.isValid());
+    CHECK (nameOf (fifth) == juce::String ("Chain 5"));
+}
+
 TEST_CASE ("A container holds sixteen chains at most, and one split into its middle and side, or its left and right, two")
 {
     ToneContainer tone (1);

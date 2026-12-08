@@ -127,6 +127,8 @@ TEST_CASE ("A track's automatable parameters are its volume and pan, then its de
     CHECK (targets[0].parameter == song.volume());
     CHECK (targets[0].name == juce::String ("Volume"));
     CHECK (targets[0].deviceName == juce::String ("Mixer"));
+    CHECK (targets[0].mixerControl); // a fact of its own, which the views ask rather than the name
+    CHECK (targets[1].mixerControl);
     CHECK (targets[0].kind == ParameterKind::volume);
     CHECK (targets[1].name == juce::String ("Pan"));
     CHECK (targets[1].kind == ParameterKind::pan);
@@ -136,6 +138,7 @@ TEST_CASE ("A track's automatable parameters are its volume and pan, then its de
     REQUIRE (makeup != targets.end());
     CHECK (makeup->name == juce::String ("Makeup"));
     CHECK (makeup->deviceName == juce::String ("Compressor"));
+    CHECK_FALSE (makeup->mixerControl);
     CHECK (makeup->track == song.a);
     CHECK (makeup->kind == ParameterKind::other);
     CHECK_FALSE (makeup->automated);
@@ -146,6 +149,14 @@ TEST_CASE ("A track's automatable parameters are its volume and pan, then its de
     CHECK (phazite::getAutomationTarget (context, song.makeup())->name == juce::String ("Makeup"));
     CHECK (phazite::getParameter (context, song.makeup()).getName() == juce::String ("Makeup"));
     CHECK_FALSE (phazite::getAutomationTarget (context, { phazite::DeviceID::fromRaw (123456), "volume" }).has_value());
+
+    // A send's level is the mixer's too.
+    phazite::addSendToNewReturn (context, song.a);
+    const auto sends = phazite::getSends (context, song.a);
+    REQUIRE (sends.size() == 1);
+    const auto sendLevel = phazite::getAutomationTarget (context, phazite::getSendLevel (context, sends[0].id).getRef());
+    REQUIRE (sendLevel.has_value());
+    CHECK (sendLevel->mixerControl);
 
     // The master's: its volume and pan.
     const auto master = phazite::getMasterTrack (context);

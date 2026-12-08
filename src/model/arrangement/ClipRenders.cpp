@@ -232,8 +232,8 @@ void purgeClipRenders (const Song& song)
 //==============================================================================
 ClipRenders::ClipRenders (const Song& s)
     : song (s),
-      jobs ("Phazite clip renders", 2, juce::Thread::Priority::low),
-      looks ("Phazite clip renders' folder", 1, juce::Thread::Priority::low)
+      jobs ("Phazite clip renders", 2, juce::Thread::Priority::low),         // not user text: a thread's name
+      looks ("Phazite clip renders' folder", 1, juce::Thread::Priority::low) // not user text: a thread's name
 {
     song.getValues()->addListener (this);
     addFileIdentityListener (*this);

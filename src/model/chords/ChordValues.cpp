@@ -9,7 +9,9 @@ namespace phazite
 namespace
 {
     // The UTF-8 of a degree sign and a slashed o, for diminished and half-diminished numerals.
+    // not user text: a numeral's sign, which a typed numeral is read by too
     const juce::String degreeSign = juce::CharPointer_UTF8 ("\xc2\xb0");
+    // not user text: a numeral's sign, which a typed numeral is read by too
     const juce::String slashedO = juce::CharPointer_UTF8 ("\xc3\xb8");
 
     int mod12 (int value)
@@ -292,6 +294,7 @@ std::optional<Numeral> parseNumeral (const juce::String& text)
 
     auto end = 0;
 
+    // not user text: the letters of a Roman numeral, which a typed numeral is read by
     while (end < rest.length() && juce::String ("IVXivx").containsChar (rest[end]))
         ++end;
 

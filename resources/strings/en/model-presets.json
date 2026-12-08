@@ -3,5 +3,44 @@
   "steps": {
     "addPreset": "Add {{preset}}",
     "loadPreset": "Load Preset {{preset}}"
+  },
+  "soundNotTaken": "{{sound}} ({{why}})",
+  "soundNotTaken_note": "A preset's sound that wasn't taken, by its file's name, and why: \"Kick.wav (not found)\".",
+  "saving_note": "What a notice says when a preset was saved without some of its sounds, or couldn't be saved: {{preset}} is the preset's name, {{sounds}} lists sounds with a comma between each, {{folder}} is a folder's full path.",
+  "saving": {
+    "soundsNotSaved": "Some of a preset's sounds weren't saved",
+    "savedWithout": "\"{{preset}}\" was saved without {{sounds}}: its devices play their own sounds in their place.",
+    "couldntSave": "Phazite couldn't save the preset",
+    "couldntWrite": "Phazite couldn't write \"{{preset}}\" into {{folder}}.",
+    "couldntCopy_one": "Phazite couldn't copy {{sounds}} into {{folder}}, so \"{{preset}}\" would play without it. Nothing was saved.",
+    "couldntCopy_other": "Phazite couldn't copy {{sounds}} into {{folder}}, so \"{{preset}}\" would play without them. Nothing was saved."
+  },
+  "loading_note": "What a notice says when a preset was loaded without some of what it holds, and the title and the problem of its sounds' copy into the project: {{preset}} is the preset's name, {{sounds}} and {{plugins}} list sounds and plug-ins with a comma between each.",
+  "loading": {
+    "soundsNotTaken": "Some of a preset's sounds weren't taken",
+    "pluginsNotInstalled": "Some of a preset's plug-ins aren't installed",
+    "soundsAndPluginsMissing": "Some of a preset's sounds and plug-ins are missing",
+    "playsOwnSounds": "\"{{preset}}\" plays its devices' own sounds in place of {{sounds}}.",
+    "staying_one": "{{plugins}} isn't installed on this computer: its device stays in \"{{preset}}\" with its settings, and plays once it is installed.",
+    "staying_other": "{{plugins}} aren't installed on this computer: their devices stay in \"{{preset}}\" with their settings, and play once they are installed.",
+    "leftOut_one": "{{plugins}} isn't installed on this computer, and was left out: it is an instrument where \"{{preset}}\" puts it, among effects or after another instrument.",
+    "leftOut_other": "{{plugins}} aren't installed on this computer, and were left out: each is an instrument where \"{{preset}}\" puts it, among effects or after another instrument.",
+    "loadingPreset": "Loading {{preset}}",
+    "notAdded": "{{preset}} wasn't added: where it was dropped went before its sounds were copied into the project.",
+    "notLoaded": "{{preset}} wasn't loaded: its device went before its sounds were copied into the project."
+  },
+  "userPresets_note": "Why a preset of the user's own couldn't be renamed or deleted: {{preset}} is its name, {{name}} the name it was to have, {{file}}, {{sounds}} and {{folder}} full paths.",
+  "userPresets": {
+    "onlyOwnRenamed": "Only your own presets can be renamed.",
+    "needsName": "A preset needs a name.",
+    "notAFileName": "\"{{name}}\" can't be a file's name. Leave out \\ / : * ? \" < > | and a dot or a space at its end.",
+    "presetThere": "There is a preset named \"{{name}}\" there already.",
+    "folderThere": "There is a folder named \"{{folder}}\" there already, which a preset named \"{{name}}\" would take for its sounds.",
+    "renameLeftAsItWas": "Phazite couldn't rename \"{{preset}}\", and left it as it was. Is it, or a sound beside it, open in another program?",
+    "renameNotPutBack": "Phazite couldn't rename \"{{preset}}\", nor put it back as it was: the preset is {{file}}. Is it, or a sound beside it, open in another program?",
+    "renameNotPutBackWithSounds": "Phazite couldn't rename \"{{preset}}\", nor put it back as it was: the preset is {{file}}, and its sounds are in {{sounds}}. Is it, or a sound beside it, open in another program?",
+    "onlyOwnDeleted": "Only your own presets can be deleted.",
+    "couldntRecycle": "Phazite couldn't move \"{{preset}}\" to the recycle bin, and kept it. Is it open in another program?",
+    "soundsNotRecycled": "\"{{preset}}\" is in the recycle bin, but its sounds couldn't go with it: they are still in {{folder}}."
   }
 }

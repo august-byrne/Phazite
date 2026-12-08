@@ -12,6 +12,15 @@ The full text of every step, as it was written when it was built, is in the
 
 The owner's round of roadmap steps and of what the model still held of JUCE's trees.
 
+- **A4 (part): the model's, the engine's, the sandbox's and the helper's text in the table** (2026-12-08): every text
+  a user reads in `src/model`, `src/engine`, `src/sandbox` and `src/host` is in the strings table (the `model-*`
+  areas, `sandbox.json`, `host.json`), and the rule counts none left there (`user-text` 2759 to 1425). Two things a
+  user reads changed: a bounce that fails is titled by a text of its own, where the old title was made by replacing
+  a word inside the bounce's title and so also changed a version's name that held the word; and a DAWproject from
+  another program keeps a track whose name ends in " (bounce)", which the import dropped whoever wrote the file.
+  The model now tells the window three things it compared shown texts for (a mixer's control, an automatic save,
+  the short reason a branch can't be switched to), and a new chain's number is found without reading the names'
+  digits, the same numbers as before.
 - **4.10 (part): the Grand Piano and its pack** (2026-12-08): the Grand Piano preset plays Phazite Grand Piano (226
   public-domain recordings and a CC0 SFZ, 77 MB), a pack that picking the preset from the browser, a strip, the
   playlist, Swap or a device's Presets menu offers to download on a card the size of its question. Once the pack is

@@ -48,12 +48,14 @@ namespace
     // The names are Phazite's in this session's namespace.
     std::wstring toWindowsName (const std::string& name)
     {
+        // not user text: the shared memory's name in Windows' namespace, which no one reads
         const std::string full = "Local\\phazite-" + name;
         return { full.begin(), full.end() };
     }
 #else
     std::string toPosixName (const std::string& name)
     {
+        // not user text: the shared memory's name, which no one reads
         return "/phz-" + name;
     }
 #endif

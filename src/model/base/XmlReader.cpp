@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/XmlReader.h"
 
+#include <PhaziteText/model-base.h>
+
 #include <algorithm>
 #include <atomic>
 #include <new>
@@ -885,40 +887,41 @@ Read readRootTag (std::shared_ptr<const juce::MemoryBlock> bytes, const NameTabl
 
 juce::String Read::describe() const
 {
+    namespace words = ::phazite::text::model::base::songFiles;
+
     const auto what = [this]() -> juce::String
     {
         switch (problem)
         {
             case Problem::none:
-                return "nothing wrong";
+                return words::nothingWrong;
             case Problem::tooLarge:
-                return "the file is larger than a song's file can be (2 GB)";
+                return words::tooLarge;
             case Problem::tooLargeHere:
-                return "there isn't the memory to read the file on this computer now: close other programs and open it again";
+                return words::tooLargeHere;
             case Problem::tooDeep:
-                return "its elements are nested more than 256 deep, which no song is";
+                return words::tooDeep;
             case Problem::tooManyAttributes:
-                return "an element has more than 65,535 attributes, which no song's has";
+                return words::tooManyAttributes;
             case Problem::noElement:
-                return "it holds no XML element: it isn't a song's file";
+                return words::noElement;
             case Problem::malformedTag:
-                return "a tag isn't written as XML writes one (a value without its quotes, a space after '<', a name missing)";
+                return words::malformedTag;
             case Problem::unclosed:
-                return "the file ends before what it began is closed: it was cut short. Open a backup, an autosave or a version "
-                       "from its History";
+                return words::unclosed;
             case Problem::mismatchedEnd:
-                return "an end tag closes another element than the one open";
+                return words::mismatchedEnd;
             case Problem::unknownEntity:
-                return "an entity other than &amp;, &lt;, &gt;, &quot; and &apos;, which XML doesn't define";
+                return words::unknownEntity;
             case Problem::badCharacterReference:
-                return "a character reference (&#...;) without its digits or its ';'";
+                return words::badCharacterReference;
             case Problem::afterTheRoot:
-                return "something follows the song's element: two files may have been joined";
+                return words::afterTheRoot;
         }
 
         return {};
     }();
 
-    return line > 0 ? "line " + juce::String (line) + ": " + what : what;
+    return line > 0 ? juce::String (words::onLine (line, what)) : what;
 }
 } // namespace phazite::xml

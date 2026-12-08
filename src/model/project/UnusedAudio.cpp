@@ -13,6 +13,8 @@
 #include "model/transport/internal/Recording.h"
 #include "model/versions/internal/VersionHistory.h"
 
+#include <PhaziteText/model-project.h>
+#include <PhaziteText/model-versions.h>
 #include <algorithm>
 #include <atomic>
 #include <juce_events/juce_events.h>
@@ -22,6 +24,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::project;
+namespace historyWords = ::phazite::text::model::versions::history;
+
 // A deletion under way (UnusedAudioFinder::deleteUnused()): whether it was cancelled, how far it is, set on the finder's
 // thread and read at the progress window's ticks; and, on the message thread, the window's hold and what it tells once done.
 struct UnusedAudioFinder::Deletion
@@ -159,7 +164,7 @@ namespace
         juce::Array<juce::File> files;
 
         // The folders' files one at a time, so that it stops between two of them.
-        for (const auto* subfolder : { "Audio", "Generated" })
+        for (const auto* subfolder : { "Audio", "Generated" }) // not user text: folders' names
         {
             for (const auto& entry : juce::RangedDirectoryIterator (folder.getChildFile (subfolder), true, "*", juce::File::findFiles))
             {
@@ -226,27 +231,26 @@ juce::String getWhyNotCleanUpAudio (const ProjectContext& context)
     const auto* history = getVersionHistory (context);
 
     if (song == nullptr || song->getFile() == juce::File())
-        return "Clean Up needs a project with a folder of its own.";
+        return words::cleanUp::needsFolder;
 
     if (isRecording (*song))
-        return "Not while recording: the take being written is in the Audio folder.";
+        return words::cleanUp::notWhileRecording;
 
     // An import's copy, or a sound's, is written into the Audio folder before a clip or a device plays it: it would be offered,
     // and deleted under the clip its work then makes.
     if (getAudioWork (context).isBusy())
-        return "Not while an audio file is being imported or read: its copy may be in the Audio folder before the song plays it.";
+        return words::cleanUp::notWhileImporting;
 
     // An old version open in its place: what the song plays is the version's, not its own (Clean Up's command goes back to
     // Now first).
     if (song->isShowingOther())
-        return "Not while a version is open: go Back to Now first.";
+        return words::cleanUp::notWhileVersionOpen;
 
     if (history != nullptr && history->isReading())
-        return "Phazite is still reading the project's versions.";
+        return historyWords::stillReading;
 
     if (history != nullptr && history->isWriting())
-        return "Not while a version or an automatic save is being written: it may hold files the Versions folder "
-               "doesn't name yet.";
+        return words::cleanUp::notWhileWriting;
 
     return {};
 }
@@ -259,7 +263,7 @@ bool canCleanUpAudio (const ProjectContext& context)
 //==============================================================================
 UnusedAudioFinder::UnusedAudioFinder (const ProjectContext& c)
     : context (c),
-      jobs ("Phazite unused audio", 1, juce::Thread::Priority::low),
+      jobs ("Phazite unused audio", 1, juce::Thread::Priority::low), // not user text: a thread's name
       saved (std::make_shared<UnusedAudioLook>())
 {
 }
@@ -289,24 +293,24 @@ void UnusedAudioFinder::deleteUnused (ProjectContext& projectContext, const juce
     };
 
     if (deleting != nullptr || looking)
-        return refuse ("Clean Up is still at work: try again once it is done.");
+        return refuse (words::cleanUp::stillAtWork);
 
     if (! found.has_value())
-        return refuse ("Clean Up hasn't looked for the unused audio yet.");
+        return refuse (words::cleanUp::notLookedYet);
 
     if (const auto why = getWhyNotCleanUpAudio (context); why.isNotEmpty())
         return refuse (why);
 
     if (found->projectNumber != context.getProjectNumber())
-        return refuse ("Another project is open since Clean Up looked.");
+        return refuse (words::cleanUp::otherProject);
 
     if (! found->unreadable.isEmpty())
-        return refuse ("What some versions play can't be read yet: " + found->unreadable.joinIntoString ("; ") + ".");
+        return refuse (words::cleanUp::versionsUnreadable (found->unreadable.joinIntoString ("; ")));
 
     // The versions as they were at the look: anything that came since (a commit, a song left on a branch, a snapshot that
     // arrived from another computer) is looked at again first.
     if (const auto* history = getVersionHistory (context); history != nullptr && history->findVersionsAudioKey() != found->versionsKey)
-        return refuse ("The versions changed since Clean Up looked: it looks again.");
+        return refuse (words::cleanUp::versionsChanged);
 
     // What the song plays now, which the window's hold keeps as it is until the end (no command runs, nothing is dropped on
     // it, nothing records), and what the versions played at the look; the saved files are read on the finder's thread.
@@ -325,10 +329,10 @@ void UnusedAudioFinder::deleteUnused (ProjectContext& projectContext, const juce
     // Cancelled (the progress window's Cancel, Escape, a quit): stopped before the next file, what went staying gone (the
     // recycle bin keeps it); the hold let go of as its thread says so, a file's move later at most.
     deletion->hold = projectContext.holdForWork (
-        "Deleting unused audio",
+        words::cleanUp::deleting,
         [deletion] (const juce::String& why)
         {
-            deletion->why = why.isNotEmpty() ? why : juce::String ("Stopped.");
+            deletion->why = why.isNotEmpty() ? why : juce::String (words::cleanUp::stopped);
             deletion->cancelled = true;
         },
         [deletion] { return deletion->progress.load(); });

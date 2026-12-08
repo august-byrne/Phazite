@@ -205,6 +205,7 @@ bool Helper::start (int timeoutMilliseconds)
 
     // A pipe of a name no other has, which the helper connects to; the process started, and its watch; none of them once
     // kill() has been called (by one that quits meanwhile: then nothing is left to end).
+    // not user text: the pipe's name, which no one reads
     const auto pipeName = "phazite-" + juce::String::toHexString (juce::Random::getSystemRandom().nextInt64());
 
     {

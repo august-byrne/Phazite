@@ -991,7 +991,7 @@ namespace
     std::mutex packsLock;
     juce::File packsFolder;
 
-    constexpr const char* packPrefix = "pack:";
+    constexpr const char* packPrefix = "pack:"; // not user text: how a saved name says its instrument is a pack's
 
     // The pieces of a name in the pack's form after "pack:", where the judge takes it (isPackInstrumentPath()).
     std::optional<juce::StringArray> splitPackPath (const juce::String& path)

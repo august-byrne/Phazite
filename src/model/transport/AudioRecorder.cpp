@@ -13,12 +13,15 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/transport/internal/Tempo.h"
 
+#include <PhaziteText/model-transport.h>
 #include <algorithm>
 #include <cmath>
 #include <juce_events/juce_events.h>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::transport;
+
 namespace
 {
     // How long a punch's edges cross-fade with what was there, in seconds.
@@ -206,10 +209,10 @@ juce::File AudioRecorder::getTakeFile (TrackID track) const
 {
     const auto folder = getRecordingsFolder (song);
     const auto trackName = getTrackName (song, track);
-    const auto name = makeUsableFileName (trackName.isNotEmpty() ? trackName : juce::String ("Recording"));
+    const auto name = makeUsableFileName (trackName.isNotEmpty() ? trackName : juce::String (words::takeFiles::unnamed));
 
     for (int take = 1;; ++take)
-        if (const auto file = folder.getChildFile (name + " Take " + juce::String (take) + ".wav"); ! file.exists())
+        if (const auto file = folder.getChildFile (juce::String (words::takeFiles::numbered (name, take)) + ".wav"); ! file.exists())
             return file;
 }
 

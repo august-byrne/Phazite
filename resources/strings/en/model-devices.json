@@ -24,7 +24,18 @@
     "putOnReverb": "Put {{sound}} on the Reverb",
     "takeInstrumentOff": "Take the Instrument off the Sampler",
     "addDevice": "Add {{device}}",
-    "addDevice_note": "A device added with what it holds, such as a sampler with an instrument: the device's or the instrument's name."
+    "addDevice_note": "A device added with what it holds, such as a sampler with an instrument: the device's or the instrument's name.",
+    "putTableOnOsc": "Put {{table}} on Osc {{osc}}",
+    "putTableOnOsc_note": "A wavetable put on one of a synth's oscillators, counted from 1."
+  },
+  "faders_note": "The mixer's own controls of a track, as lanes, menus and undo steps name them: a folder's volume is its VCA.",
+  "faders": {
+    "masterVolume": "Master volume",
+    "vca": "VCA",
+    "volume": "Volume",
+    "masterPan": "Master pan",
+    "pan": "Pan",
+    "sendLevel": "Send level"
   },
   "pads_note": "A drum sampler's pad, by its note's number, and a layer of it, counted from 1.",
   "pads": {
@@ -37,7 +48,16 @@
     "notOnPad": "{{file}} wasn't put on the pad: its drum sampler went before it was copied into the project.",
     "notWavetable": "{{file}} wasn't made a wavetable: its synth went before it was copied into the project.",
     "notOnSampler": "{{file}} wasn't put on the sampler: it went before the sound was copied into the project, or the sound can't be read.",
-    "notOnReverb": "{{file}} wasn't put on the reverb: it went before the sound was copied into the project, or the sound can't be read."
+    "notOnReverb": "{{file}} wasn't put on the reverb: it went before the sound was copied into the project, or the sound can't be read.",
+    "swapKeptOutside": "What the swap kept plays its sounds from where they are: its device went before they were copied into the project.",
+    "swapNotKept": "What the swap tried wasn't kept."
+  },
+  "soundsNotTaken_note": "Why a preset's sound isn't taken, as words that follow the sound's file's name (\"Kick.wav (not found)\").",
+  "soundsNotTaken": {
+    "onNetworkShare": "on a network share",
+    "notBesideThePreset": "not beside the preset",
+    "notASoundFile": "not a sound file",
+    "notFound": "not found"
   },
   "instruments_note": "A sampler's instrument (an SFZ file) loaded in the background: what its notice says when it couldn't be read or left recordings out.",
   "instruments": {

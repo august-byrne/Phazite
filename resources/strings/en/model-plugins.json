@@ -1,1 +1,21 @@
-{}
+{
+  "loading_note": "Why a plug-in didn't load, which its device says where it didn't load and as it is reloaded.",
+  "loading": {
+    "closing": "Phazite is closing.",
+    "hostDidntStart": "Phazite's plug-in host didn't start.",
+    "hostMissing": "Phazite's plug-in host ({{file}}) is missing.",
+    "hostStopped": "Phazite's plug-in host stopped as it started.",
+    "crashedLoading": "It crashed as it loaded, and stays off until it is reloaded.",
+    "crashedBefore": "It crashed as it loaded before, and stays off until it is reloaded.",
+    "notWanted": "It wasn't wanted any more.",
+    "offAfterCrash": "Plug-ins are off after Phazite closed unexpectedly.",
+    "notInstalled": "{{plugin}} isn't installed on this computer.",
+    "didntLoad": "It didn't load."
+  },
+  "parameters_note": "The parameters Phazite gives every plug-in of its own.",
+  "parameters": {
+    "mix": "Mix"
+  },
+  "loadingDevice": "Loading",
+  "loadingDevice_note": "The name a plug-in's device has while the plug-in loads."
+}

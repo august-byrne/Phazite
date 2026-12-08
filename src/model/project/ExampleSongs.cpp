@@ -39,6 +39,7 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteData.h>
+#include <PhaziteText/model-examples.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
@@ -49,6 +50,9 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::examples;
+namespace colours = trackColourKeys;
+
 namespace
 {
     BeatPosition at (double beat)
@@ -99,7 +103,7 @@ namespace
     // shaker moves, at a tempo: a loop as long as the bar.
     devices::DrumSampler::Sound makeTopLoop (double bpm)
     {
-        const auto hat = getStereoFactoryDrum ("House Closed Hat");
+        const auto hat = getStereoFactoryDrum ("House Closed Hat"); // not user text: a factory drum's ID
         const auto stepFrames = 60.0 / bpm / 4.0 * hat.sampleRate;
         devices::DrumSampler::Sound loop { juce::AudioBuffer<float> (2, (int) std::lround (16.0 * stepFrames)), hat.sampleRate };
         loop.audio.clear();
@@ -577,7 +581,7 @@ namespace
         {
             Outline outline;
             outline.id = "example";
-            outline.name = "Example";
+            outline.name = "Example"; // not user text: an outline applied here, never listed
             outline.sections = std::move (sections);
 
             if (auto* song = findSong (context))
@@ -626,8 +630,9 @@ namespace
     // the sub. Its credit is in the project's notes, so that it stays with what is made from it.
     void makeExodus (Builder& song)
     {
+        namespace exodus = words::exodus;
         const Key key { 5, Scale::major };
-        const auto notes = readSongNotes ("Exodus_mid");
+        const auto notes = readSongNotes ("Exodus_mid"); // not user text: a resource's name
         const auto ticksPerBeat = notes.ticksPerBeat, ticksPerBar = 4 * ticksPerBeat, sixteenth = ticksPerBeat / 4;
 
         // Its recording differs from the project XCALIBUR shared, and is what the song follows (measured against the
@@ -678,44 +683,34 @@ namespace
         song.setTempoChanges (tempos);
 
         song.layOutSections (
-            { { .name = "Intro",
-                .role = "intro",
-                .tip = "Everything plays from the start, through the master's low-pass and high-pass, which open bar by bar",
-                .bars = 8,
-                .energy = 0.3f },
-              { .name = "Theme",
-                .role = "drop",
-                .tip = "The arpeggio's four layers over the rolling bass and the sub, all pumping under the kick",
-                .bars = 24,
-                .energy = 0.85f },
-              { .name = "Breakdown",
+            { { .name = exodus::sections::intro::name, .role = "intro", .tip = exodus::sections::intro::tip, .bars = 8, .energy = 0.3f },
+              { .name = exodus::sections::theme::name, .role = "drop", .tip = exodus::sections::theme::tip, .bars = 24, .energy = 0.85f },
+              { .name = exodus::sections::breakdown::name,
                 .role = "breakdown",
-                .tip = "No drums, so no pump: the tempo spins up while the master's filters close in",
+                .tip = exodus::sections::breakdown::tip,
                 .bars = 8,
                 .energy = 0.4f },
-              { .name = "Build-up",
+              { .name = exodus::sections::buildUp::name,
                 .role = "buildUp",
-                .tip = "The drums come back, and the pump with the kick, as the tempo climbs; the high-pass sweeps into the theme",
+                .tip = exodus::sections::buildUp::tip,
                 .bars = 8,
                 .energy = 0.6f },
-              { .name = "Theme 2",
-                .role = "drop",
-                .tip = "The theme again; the master's low-pass shuts and opens over its last eight bars",
-                .bars = 24,
-                .energy = 0.9f },
-              { .name = "Breakdown 2", .role = "breakdown", .tip = "The breakdown again", .bars = 8, .energy = 0.4f },
-              { .name = "Build-up 2", .role = "buildUp", .tip = "The build-up again, into a slower theme", .bars = 8, .energy = 0.6f },
-              { .name = "Theme 3", .role = "drop", .tip = "The chords change every two bars now", .bars = 16, .energy = 1.0f },
-              { .name = "Outro", .role = "outro", .tip = "The master's low-pass closes over the last bars", .bars = 8, .energy = 0.5f } });
+              { .name = exodus::sections::theme2::name, .role = "drop", .tip = exodus::sections::theme2::tip, .bars = 24, .energy = 0.9f },
+              { .name = exodus::sections::breakdown2::name,
+                .role = "breakdown",
+                .tip = exodus::sections::breakdown2::tip,
+                .bars = 8,
+                .energy = 0.4f },
+              { .name = exodus::sections::buildUp2::name,
+                .role = "buildUp",
+                .tip = exodus::sections::buildUp2::tip,
+                .bars = 8,
+                .energy = 0.6f },
+              { .name = exodus::sections::theme3::name, .role = "drop", .tip = exodus::sections::theme3::tip, .bars = 16, .energy = 1.0f },
+              { .name = exodus::sections::outro::name, .role = "outro", .tip = exodus::sections::outro::tip, .bars = 8, .energy = 0.5f } });
 
-        setProjectNotes (song.context, "Exodus, by XCALIBUR: https://soundcloud.com/xc4libur/exodus\n"
-                                       "From its LMMS project, which XCALIBUR shared on the LMMS Sharing Platform "
-                                       "(https://lmms.io/lsp/?action=show&file=12900) under the Creative Commons Attribution 4.0 license "
-                                       "(CC BY 4.0: https://creativecommons.org/licenses/by/4.0/).\n"
-                                       "Phazite plays its notes as its recording plays them: with its tempo, its first theme 24 bars long, "
-                                       "every pitched part a fourth higher than the project's, and the drums in the intro. The sounds are "
-                                       "Phazite's own presets and effects, made after the original's and mixed as it is mixed; its drum "
-                                       "samples are synthesized drums here. If you share something made from it, credit XCALIBUR.");
+        setProjectNotes (song.context, juce::String (exodus::notes::credit) + "\n" + juce::String (exodus::notes::licence) + "\n"
+                                           + juce::String (exodus::notes::howPlayed));
 
         // Every track plays one of Phazite's presets as it comes, and the song mixes them: their levels, their buses, the
         // pump and the master's chain.
@@ -725,7 +720,7 @@ namespace
         // track of its own with its own hits, as the original has its five samples: the kit as it comes on each, playing
         // that drum alone (the perc is the kit's pad 37, where General MIDI has its rim shot), and its fader balancing it
         // as the original does. They are in a folder, Drums, which mixes them as they are.
-        auto drumNotes = part ("Drums", 0);
+        auto drumNotes = part ("Drums", 0); // not user text: the MIDI file's part
         const auto hit = [&drumNotes, sixteenth] (int tick, int pitch)
         { drumNotes.push_back ({ .start = tick, .length = sixteenth, .pitch = pitch, .velocity = 100 }); };
 
@@ -746,7 +741,8 @@ namespace
 
         const auto addDrum = [&song, &notes, &drumNotes] (const juce::String& name, int pad, float decibels)
         {
-            const auto track = song.addTrack (name, "Vermilion");
+            const auto track = song.addTrack (name, colours::vermilion);
+            // not user text: a preset's path
             song.setInstrument (track, devices::DrumSampler::typeID, "Drum Sampler/Kits/Dark Synthwave Kit");
             std::vector<SongNotes::Note> hits;
 
@@ -759,36 +755,41 @@ namespace
             return track;
         };
 
-        const auto kickTrack = addDrum ("Kick", kick, kickLevel);
-        song.addBus ("Drums", "Vermilion",
-                     { kickTrack, addDrum ("Snare", snare, snareLevel), addDrum ("Clap", clap, clapLevel),
-                       addDrum ("Open Hat", openHat, openHatLevel), addDrum ("Perc", rim, percLevel) });
+        const auto kickTrack = addDrum (exodus::tracks::kick, kick, kickLevel);
+        song.addBus (exodus::tracks::drums, colours::vermilion,
+                     { kickTrack, addDrum (exodus::tracks::snare, snare, snareLevel), addDrum (exodus::tracks::clap, clap, clapLevel),
+                       addDrum (exodus::tracks::openHat, openHat, openHatLevel), addDrum (exodus::tracks::perc, rim, percLevel) });
 
         // The bass, in two parts. The rolling bass: sixteenth notes on each chord's root (its sound's carrier rings an
         // octave and a fifth over the note played, where the file has its notes), each dying before the next, with its low
         // end lifted. The sub under it: one note held through each chord, bright as it starts and sinking as its filter
         // closes, through a slow, wide chorus and a lift of its deepest octave.
-        const auto rollingBass = song.addTrack ("Rolling Bass", "Blue");
+        const auto rollingBass = song.addTrack (exodus::tracks::rollingBass, colours::blue);
+        // not user text: a preset's path
         song.setInstrument (rollingBass, devices::FmSynth::typeID, "FM/Bass/Darksynth Bass");
+        // not user text: a preset's path
         song.addEffect (rollingBass, devices::Equalizer::typeID, "EQ/Mixing/Low-End Lift");
-        song.addNotes (rollingBass, notes, part ("Bass", up - 19), 4);
+        song.addNotes (rollingBass, notes, part ("Bass", up - 19), 4); // not user text: the MIDI file's part
         song.setVolume (rollingBass, rollingBassLevel);
 
-        const auto sub = song.addTrack ("Sub", "Blue");
+        const auto sub = song.addTrack (exodus::tracks::sub, colours::blue);
+        // not user text: a preset's path
         song.setInstrument (sub, devices::Synth::typeID, "Synth/Bass/Slow Sweep Bass");
-        song.addEffect (sub, devices::Motion::typeID, "Motion/Ensemble/Deep Swirl");
-        song.addEffect (sub, devices::Equalizer::typeID, "EQ/Mixing/Deep Sub Lift");
-        song.addNotes (sub, notes, part ("Sub", up), 4);
+        song.addEffect (sub, devices::Motion::typeID, "Motion/Ensemble/Deep Swirl"); // not user text: a preset's path
+        song.addEffect (sub, devices::Equalizer::typeID, "EQ/Mixing/Deep Sub Lift"); // not user text: a preset's path
+        song.addNotes (sub, notes, part ("Sub", up), 4);                             // not user text: the MIDI file's part
         song.setVolume (sub, subLevel);
 
         // The arpeggio's top layer, two octaves over the others: a glassy pluck through an amplifier's scooped tone and a
         // bright plate, an LFO panning it slowly. It plays with the bass, so it pumps as deep as the bass does and stays
         // steady over the layers that warble.
-        const auto sparkle = song.addTrack ("Sparkle", "Sky blue");
+        const auto sparkle = song.addTrack (exodus::tracks::sparkle, colours::skyBlue);
+        // not user text: a preset's path
         song.setInstrument (sparkle, devices::FmSynth::typeID, "FM/Pluck/Sparkle Pluck");
+        // not user text: a preset's path
         song.addEffect (sparkle, devices::Equalizer::typeID, "EQ/Creative/Amp Mid Scoop");
-        song.addEffect (sparkle, devices::Reverb::typeID, "Reverb/Plates/Airy Plate");
-        song.addNotes (sparkle, notes, part ("Arp", up + 24), 4);
+        song.addEffect (sparkle, devices::Reverb::typeID, "Reverb/Plates/Airy Plate"); // not user text: a preset's path
+        song.addNotes (sparkle, notes, part ("Arp", up + 24), 4);                      // not user text: the MIDI file's part
         song.setVolume (sparkle, sparkleLevel);
 
         {
@@ -803,53 +804,62 @@ namespace
 
         // The bass's bus: a dark plate over all three, then the pump, its compressor listening to the kick, so that the
         // plate's tail pumps too.
-        const auto bassBus = song.addBus ("Bass + Sparkle", "Blue", { rollingBass, sub, sparkle });
-        song.addEffect (bassBus, devices::Reverb::typeID, "Reverb/Plates/Dark Plate");
+        const auto bassBus = song.addBus (exodus::tracks::bassAndSparkle, colours::blue, { rollingBass, sub, sparkle });
+        song.addEffect (bassBus, devices::Reverb::typeID, "Reverb/Plates/Dark Plate"); // not user text: a preset's path
 
         if (const auto ducker = duckUnder (song.context, bassBus, kickTrack); ducker.isValid())
-            song.loadPreset (ducker, "Compressor/Sidechain/Sidechain Full Pump");
+            song.loadPreset (ducker, "Compressor/Sidechain/Sidechain Full Pump"); // not user text: a preset's path
 
         song.setVolume (bassBus, bassBusLevel);
 
         // The arpeggio's three other layers, the same line on each: a bare square pluck into a long, dark plate, which
         // fills the gaps between its notes; a wide saw beside it, each of its harmonics a band of its own, which gives the
         // arpeggio its width; and an octave under them a stack of drifting saws, squeezed, excited and squeezed again.
-        const auto square = song.addTrack ("Square", "Bluish green");
+        const auto square = song.addTrack (exodus::tracks::square, colours::bluishGreen);
+        // not user text: a preset's path
         song.setInstrument (square, devices::Synth::typeID, "Synth/Pluck/Square Pluck");
+        // not user text: a preset's path
         song.addEffect (square, devices::Reverb::typeID, "Reverb/Plates/Long Dark Plate");
-        song.addNotes (square, notes, part ("Arp", up), 4);
+        song.addNotes (square, notes, part ("Arp", up), 4); // not user text: the MIDI file's part
         song.setVolume (square, squareLevel);
 
-        const auto wideSaw = song.addTrack ("Wide Saw", "Bluish green");
+        const auto wideSaw = song.addTrack (exodus::tracks::wideSaw, colours::bluishGreen);
+        // not user text: a preset's path
         song.setInstrument (wideSaw, devices::Sampler::typeID, "Sampler/Pluck/Wide Saw Pluck");
-        song.addEffect (wideSaw, devices::Reverb::typeID, "Reverb/Plates/Dark Plate");
-        song.addNotes (wideSaw, notes, part ("Arp", up), 4);
+        song.addEffect (wideSaw, devices::Reverb::typeID, "Reverb/Plates/Dark Plate"); // not user text: a preset's path
+        song.addNotes (wideSaw, notes, part ("Arp", up), 4);                           // not user text: the MIDI file's part
         song.setVolume (wideSaw, wideSawLevel);
 
-        const auto supersaw = song.addTrack ("Supersaw", "Bluish green");
+        const auto supersaw = song.addTrack (exodus::tracks::supersaw, colours::bluishGreen);
+        // not user text: a preset's path
         song.setInstrument (supersaw, devices::Synth::typeID, "Synth/Pluck/Octave Supersaw Pluck");
+        // not user text: a preset's path
         song.addEffect (supersaw, devices::Limiter::typeID, "Limiter/Mixing/Dense Squeeze");
+        // not user text: a preset's path
         song.addEffect (supersaw, devices::Saturator::typeID, "Saturator/Exciter/Saturated Highs");
+        // not user text: a preset's path
         song.addEffect (supersaw, devices::Limiter::typeID, "Limiter/Mixing/Drum Bus Shaver");
+        // not user text: a preset's path
         song.addEffect (supersaw, devices::Reverb::typeID, "Reverb/Plates/Dark Plate");
-        song.addNotes (supersaw, notes, part ("Arp", up - 12), 4);
+        song.addNotes (supersaw, notes, part ("Arp", up - 12), 4); // not user text: the MIDI file's part
         song.setVolume (supersaw, supersawLevel);
 
         // The arpeggio's bus: the pump, a little less deep than the bass's, then a warped record over the layers and their
         // plates: its quick, shallow wow, its dark top, its narrower sides and its hiss.
-        const auto arpBus = song.addBus ("Arp", "Bluish green", { square, wideSaw, supersaw });
+        const auto arpBus = song.addBus (exodus::tracks::arp, colours::bluishGreen, { square, wideSaw, supersaw });
 
         if (const auto ducker = duckUnder (song.context, arpBus, kickTrack); ducker.isValid())
-            song.loadPreset (ducker, "Compressor/Sidechain/Sidechain Deep Pump");
+            song.loadPreset (ducker, "Compressor/Sidechain/Sidechain Deep Pump"); // not user text: a preset's path
 
-        song.addEffect (arpBus, devices::Age::typeID, "Age/Records/Warped Record");
+        song.addEffect (arpBus, devices::Age::typeID, "Age/Records/Warped Record"); // not user text: a preset's path
         song.setVolume (arpBus, arpBusLevel);
 
         // The chord lane: each of the sub's notes is its chord's root, in F major.
         setLaneKey (song.context, BeatPosition(), key);
+        // not user text: the numerals the chord lane reads
         constexpr std::array<const char*, 12> numerals { "I", "", "ii", "", "iii", "IV", "", "V", "", "vi", "bVII", "" };
 
-        for (const auto& root : part ("Sub", up))
+        for (const auto& root : part ("Sub", up)) // not user text: the MIDI file's part
             if (const auto* name = numerals[(size_t) ((root.pitch - key.root + 12) % 12)]; *name != 0)
                 if (const auto numeral = parseNumeral (name))
                     addLaneChord (song.context, { at (notes.toBeats (root.start)), at (notes.toBeats (root.start + root.length)) },
@@ -859,9 +869,13 @@ namespace
         // down); its high-pass, with a little peak over its cutoff, and its low-pass, both at 12 dB an octave; and a
         // limiter that takes most of each kick's peak away, which the faders feed. Its fader at 0 dB, as the original's
         // master: what the limiter lets through is what the song plays, its ceiling the song's peak.
+        // not user text: a preset's path
         song.addEffect ({}, devices::Equalizer::typeID, "EQ/Mastering/Warm Dark Master");
+        // not user text: a preset's path
         const auto highPass = song.addEffect ({}, devices::FilterEffect::typeID, "Filter/Classic/Peaked High-Pass");
+        // not user text: a preset's path
         const auto lowPass = song.addEffect ({}, devices::FilterEffect::typeID, "Filter/Classic/Gentle Low-Pass");
+        // not user text: a preset's path
         song.addEffect ({}, devices::Limiter::typeID, "Limiter/Mastering/Loud Master");
 
         if (auto volume = getMasterVolume (song.context); volume.exists())
@@ -948,41 +962,31 @@ namespace
     // on returns; and the master's multiband.
     void makeHouseGroove (Builder& song)
     {
+        namespace house = words::houseGroove;
         constexpr double bpm = 124.0;
         song.setTempo (bpm);
         const Key key { 9, Scale::minor };
 
         song.layOutSections (
-            { { .name = "Intro",
-                .role = "intro",
-                .tip = "The kick, hats and a shaker loop, for a DJ to mix in over",
-                .bars = 8,
-                .energy = 0.3f },
-              { .name = "Build-up",
+            { { .name = house::sections::intro::name, .role = "intro", .tip = house::sections::intro::tip, .bars = 8, .energy = 0.3f },
+              { .name = house::sections::buildUp::name,
                 .role = "buildUp",
-                .tip = "Claps join, a snare roll and a noise riser lift it, and the chords' filter opens (its lane)",
+                .tip = house::sections::buildUp::tip,
                 .bars = 8,
                 .energy = 0.65f },
-              { .name = "Drop",
-                .role = "drop",
-                .tip = "Everything plays; the bass and the chords duck under the kick",
-                .bars = 16,
-                .energy = 1.0f },
-              { .name = "Breakdown",
+              { .name = house::sections::drop::name, .role = "drop", .tip = house::sections::drop::tip, .bars = 16, .energy = 1.0f },
+              { .name = house::sections::breakdown::name,
                 .role = "breakdown",
-                .tip = "No kick: a pad under the chords, whose filter closes and opens again, and a riser into the second drop",
+                .tip = house::sections::breakdown::tip,
                 .bars = 8,
                 .energy = 0.45f },
-              { .name = "Drop 2",
-                .role = "drop",
-                .tip = "The drop again, with a ride, and the lead an octave up",
-                .bars = 16,
-                .energy = 1.0f },
-              { .name = "Outro", .role = "outro", .tip = "Back to the kick, the hats and the shaker", .bars = 8, .energy = 0.3f } });
-        song.layChords (key, { "i", "VI", "III", "VII" }, 0, 64);
+              { .name = house::sections::drop2::name, .role = "drop", .tip = house::sections::drop2::tip, .bars = 16, .energy = 1.0f },
+              { .name = house::sections::outro::name, .role = "outro", .tip = house::sections::outro::tip, .bars = 8, .energy = 0.3f } });
+        song.layChords (key, { "i", "VI", "III", "VII" }, 0, 64); // not user text: the numerals the chord lane reads
 
         // The drums: a beat on the drum sampler's house kit, and samples placed in the playlist, as FL Studio users place them.
-        const auto beat = song.addTrack ("Beat", "Vermilion");
+        const auto beat = song.addTrack (house::tracks::beat, colours::vermilion);
+        // not user text: a preset's path
         song.setInstrument (beat, devices::DrumSampler::typeID, "Drum Sampler/Kits/House Kit");
         song.setVolume (beat, 2.2f); // the kick where it was, before the kit's pads were leveled as a kit (docs/presets.md)
         constexpr int ride = 51;
@@ -1077,8 +1081,8 @@ namespace
 
         // A shaker loop, a bar long, from the intro's second half to the outro's first, but in the build-up and the breakdown:
         // it knows its tempo by its name and follows the song's.
-        const auto loops = song.addTrack ("Top Loop", "Yellow");
-        const auto topLoop = song.addSample (loops, "Top Loop 124 BPM", makeTopLoop (bpm), bar (4));
+        const auto loops = song.addTrack (house::tracks::topLoop, colours::yellow);
+        const auto topLoop = song.addSample (loops, house::samples::topLoop, makeTopLoop (bpm), bar (4));
         std::vector<double> loopBars;
 
         for (int each = 5; each < 60; ++each)
@@ -1089,10 +1093,10 @@ namespace
         song.setVolume (loops, -9.0f);
 
         // A crash where each drop and the outro start, and the same crash reversed, faded in, rising into each drop.
-        const auto fx = song.addTrack ("Crash", "Reddish purple");
-        const auto crash = getStereoFactoryDrum ("House Crash");
+        const auto fx = song.addTrack (house::tracks::crash, colours::reddishPurple);
+        const auto crash = getStereoFactoryDrum ("House Crash"); // not user text: a factory drum's ID
         const auto crashBeats = crash.audio.getNumSamples() / crash.sampleRate * bpm / 60.0;
-        const auto reversed = song.addSample (fx, "Crash", crash, bar (16) - crashBeats);
+        const auto reversed = song.addSample (fx, house::samples::crash, crash, bar (16) - crashBeats);
         setClipReversed (song.context, reversed, true);
         fadeClipTo (song.context, reversed, true, at (bar (16) - crashBeats / 2.0));
 
@@ -1106,13 +1110,14 @@ namespace
 
         song.repeat (reversed, { bar (40) - crashBeats });
         song.setVolume (fx, -6.0f);
-        const auto drums = song.addBus ("Drums", "Vermilion", { beat, loops, fx });
+        const auto drums = song.addBus (house::tracks::drums, colours::vermilion, { beat, loops, fx });
+        // not user text: a preset's path
         song.addEffect (drums, devices::Compressor::typeID, "Compressor/Drums/Drum Bus Glue");
 
         // House's bass between the kicks: the chord's root on each offbeat, its octave before the third beat, and a fifth
         // to lead into the next four bars, through both drops, ducking under the kick.
-        const auto bass = song.addTrack ("Bass", "Blue");
-        song.setInstrument (bass, devices::Synth::typeID, "Synth/Bass/Pluck Bass");
+        const auto bass = song.addTrack (house::tracks::bass, colours::blue);
+        song.setInstrument (bass, devices::Synth::typeID, "Synth/Bass/Pluck Bass"); // not user text: a preset's path
         song.setVolume (bass, -4.0f);
         const auto bassline = song.addClip (bass, bar (16), bar (4));
         constexpr int roots[4] = { 33, 29, 36, 31 }; // A, F, C and G: the chords i, VI, III and VII
@@ -1132,7 +1137,8 @@ namespace
 
         // Chord stabs from the build-up to the outro: their filter opens through the build-up, closes in the breakdown and
         // opens again into the second drop (an automation lane), an LFO moves it, and they pump under the kick too.
-        const auto chords = song.addPart (PartStyle::offbeatStabs, 8, 56, "Chords", "Bluish green", "Synth/Pluck/House Stab");
+        const auto chords = song.addPart (PartStyle::offbeatStabs, 8, 56, house::tracks::chords, colours::bluishGreen,
+                                          "Synth/Pluck/House Stab"); // not user text: a preset's path
 
         if (const auto synth = getInstrument (song.context, chords))
         {
@@ -1153,12 +1159,13 @@ namespace
         duckUnder (song.context, chords, beat);
 
         // A pad under the breakdown, its chords spread wide.
-        const auto pad = song.addPart (PartStyle::spreadChords, 32, 40, "Pad", "Orange", "Synth/Pad/Warm Pad");
+        // not user text: a preset's path
+        const auto pad = song.addPart (PartStyle::spreadChords, 32, 40, house::tracks::pad, colours::orange, "Synth/Pad/Warm Pad");
         song.setVolume (pad, -5.5f);
 
         // The lead's riff, four bars in A minor, through the first drop, and an octave up through the second.
-        const auto lead = song.addTrack ("Lead", "Sky blue");
-        song.setInstrument (lead, devices::Synth::typeID, "Synth/Pluck/Bright Pluck");
+        const auto lead = song.addTrack (house::tracks::lead, colours::skyBlue);
+        song.setInstrument (lead, devices::Synth::typeID, "Synth/Pluck/Bright Pluck"); // not user text: a preset's path
         constexpr int riffNotes[4][5] = { { 69, 72, 76, 74, 72 }, { 69, 72, 77, 76, 72 }, { 67, 72, 76, 74, 72 }, { 71, 74, 79, 76, 74 } };
 
         const auto addRiff = [&song, lead, &riffNotes] (double from, int transpose)
@@ -1184,8 +1191,8 @@ namespace
         song.setVolume (lead, -2.0f);
 
         // A noise riser held through the build-up and the breakdown's end, its volume rising each time (an automation lane).
-        const auto riser = song.addTrack ("Riser", "Gray");
-        song.setInstrument (riser, devices::Synth::typeID, "Synth/FX/Noise Riser");
+        const auto riser = song.addTrack (house::tracks::riser, colours::gray);
+        song.setInstrument (riser, devices::Synth::typeID, "Synth/FX/Noise Riser"); // not user text: a preset's path
         song.note (song.addClip (riser, bar (8), bar (8)), 57, bar (8), bar (8), 100);
         song.note (song.addClip (riser, bar (36), bar (4)), 57, bar (36), bar (4), 100);
         const auto quiet = decibelsToFaderPosition (-27.0f), full = decibelsToFaderPosition (-3.0f);
@@ -1194,11 +1201,14 @@ namespace
             { { at (bar (8)), quiet, -0.3f }, { at (bar (16)), full }, { at (bar (36)), quiet, -0.3f }, { at (bar (40)), full } });
 
         // A reverb and a delay that several tracks send to, and the master's multiband, which makes the mix loud.
+        // not user text: a preset's path
         const auto reverb = song.addReturn (chords, devices::Reverb::typeID, "Reverb/Halls/Large Hall", -10.0f);
         song.send (lead, reverb, -16.0f);
         song.send (riser, reverb, -8.0f);
         song.send (pad, reverb, -6.0f);
+        // not user text: a preset's path
         song.addReturn (lead, devices::Delay::typeID, "Delay/Rhythmic/Dotted Eighth", -12.0f);
+        // not user text: a preset's path
         song.addEffect ({}, devices::Multiband::typeID, "Multiband/Mastering/Gentle Master");
 
         useKeyOnEveryTrack (song.context, key);
@@ -1212,6 +1222,7 @@ namespace
     // coming in through a filter on the master, which opens over the intro and closes as the drums fade out (lanes).
     void makeLoFiBeat (Builder& song)
     {
+        namespace loFi = words::loFiBeat;
         constexpr double bpm = 82.0;
         song.setTempo (bpm);
         const Key key { 5, Scale::major };
@@ -1234,8 +1245,11 @@ namespace
             int fromBar, toBar;
         };
 
+        // not user text: the numerals the chord lane reads, as below
         constexpr std::array<Chord, 4> loopA { { { "ii9", 31 }, { "V9", 36 }, { "Imaj9", 29 }, { "vi9", 38 } } };
+        // not user text: as above
         constexpr std::array<Chord, 4> loopB { { { "IVmaj7", 34 }, { "iii7", 33 }, { "vi9", 38 }, { "V7", 36 } } };
+        // not user text: as above
         constexpr std::array<Chord, 4> breakChords { { { "IVmaj7", 34 }, { "IVmaj7", 34 }, { "V9", 36 }, { "V9", 36 } } };
         const Part parts[] = { { loopA, 0, 12 },        { loopB, 12, 20 }, { loopA, 20, 28 },
                                { breakChords, 28, 32 }, { loopB, 32, 40 }, { loopA, 40, 48 } };
@@ -1257,7 +1271,8 @@ namespace
         // The drums: swung hats, their offbeats quieter, and two bars of boom bap, the kick on 1 and pushed before 3 in the A
         // parts, later in the B parts, the snare a little late on 2 and 4 with ghost notes before it; for a part's last two
         // bars, the same ending in a fill of snare and toms.
-        const auto beat = song.addTrack ("Beat", "Vermilion");
+        const auto beat = song.addTrack (loFi::tracks::beat, colours::vermilion);
+        // not user text: a preset's path
         song.setInstrument (beat, devices::DrumSampler::typeID, "Drum Sampler/Kits/Lo-Fi Kit");
         song.setVolume (beat, 2.5f);   // the kick where it was, before the kit's pads were leveled as a kit (docs/presets.md)
         constexpr double swing = 0.08; // how late the offbeats are, in beats
@@ -1327,10 +1342,10 @@ namespace
         song.repeat (addBoomBap (bar (18), true, true), { bar (38) });
 
         // A shaker loop in the B parts, a sample that follows the tempo.
-        const auto shakers = song.addTrack ("Shaker", "Yellow");
+        const auto shakers = song.addTrack (loFi::tracks::shaker, colours::yellow);
         auto shakerLoop = makeTopLoop (bpm);
         devices::drums::makeDusty (shakerLoop.audio, shakerLoop.sampleRate, {});
-        const auto shaker = song.addSample (shakers, "Shaker 82 BPM", shakerLoop, bar (12));
+        const auto shaker = song.addSample (shakers, loFi::samples::shaker, shakerLoop, bar (12));
         std::vector<double> shakerBars;
 
         for (int each = 13; each < 40; ++each)
@@ -1342,27 +1357,30 @@ namespace
 
         // The drums through a bus that crunches them a little and makes them punch; they fade out over the outro's last four
         // bars.
-        const auto drums = song.addBus ("Drums", "Vermilion", { beat, shakers });
+        const auto drums = song.addBus (loFi::tracks::drums, colours::vermilion, { beat, shakers });
+        // not user text: a preset's path
         song.addEffect (drums, devices::FilterEffect::typeID, "Filter/Creative/Lo-Fi Downsample");
+        // not user text: a preset's path
         song.addEffect (drums, devices::Multiband::typeID, "Multiband/Mixing/Drum Punch");
         song.automate (getVolume (song.context, drums).getRef(),
                        { { at (bar (44)), decibelsToFaderPosition (0.0f), 0.3f }, { at (bar (48)), decibelsToFaderPosition (-40.0f) } });
 
         // A record's crackle under it all, four bars at a time, and rain in the intro, the break and the outro.
-        const auto vinyl = song.addTrack ("Vinyl", "Gray");
-        const auto crackle = song.addSample (vinyl, "Vinyl 82 BPM", makeVinylCrackle (bpm, 4), bar (0));
+        const auto vinyl = song.addTrack (loFi::tracks::vinyl, colours::gray);
+        const auto crackle = song.addSample (vinyl, loFi::samples::vinyl, makeVinylCrackle (bpm, 4), bar (0));
         song.repeat (crackle,
                      { bar (4), bar (8), bar (12), bar (16), bar (20), bar (24), bar (28), bar (32), bar (36), bar (40), bar (44) });
         song.setVolume (vinyl, -10.0f);
 
-        const auto weather = song.addTrack ("Rain", "Sky blue");
-        song.repeat (song.addSample (weather, "Rain 82 BPM", makeRain (bpm, 4), bar (0)), { bar (28), bar (40), bar (44) });
+        const auto weather = song.addTrack (loFi::tracks::rain, colours::skyBlue);
+        song.repeat (song.addSample (weather, loFi::samples::rain, makeRain (bpm, 4), bar (0)), { bar (28), bar (40), bar (44) });
         song.setVolume (weather, -8.0f);
 
         // The chord lane's ninths spread out on a soft e-piano, which wobbles as a tape does (its own LFO, slowly and
         // slightly, on its pitch), through a container of tape-like effects with two macros, and an LFO that pans it slowly
         // from side to side.
-        const auto keys = song.addPart (PartStyle::spreadChords, 0, 48, "Keys", "Orange", "Synth/Keys/Soft E-Piano");
+        // not user text: a preset's path
+        const auto keys = song.addPart (PartStyle::spreadChords, 0, 48, loFi::tracks::keys, colours::orange, "Synth/Keys/Soft E-Piano");
 
         if (const auto piano = getInstrument (song.context, keys))
         {
@@ -1385,6 +1403,7 @@ namespace
                 song.set (piano->id, amount, 0.0f);
         }
 
+        // not user text: a preset's path
         const auto saturator = song.addEffect (keys, devices::Saturator::typeID, "Saturator/Warmth/Warm Tape");
         const auto filter = song.addEffect (keys, devices::FilterEffect::typeID);
         song.set (filter, "cutoff", 3000.0f);
@@ -1392,14 +1411,14 @@ namespace
 
         if (const auto container = groupIntoContainer (song.context, { saturator, filter }); container.isValid())
         {
-            renameContainer (song.context, container, "Tape");
+            renameContainer (song.context, container, loFi::container);
             const auto macros = getContainerMacros (song.context, container);
 
             if (macros.size() >= 2)
             {
-                renameMacro (song.context, macros[0].id, "Muffle");
+                renameMacro (song.context, macros[0].id, loFi::macros::muffle);
                 modulate (song.context, macros[0].id, { filter, "cutoff" }, -0.4f); // all the way, from 3 kHz to 189 Hz
-                renameMacro (song.context, macros[1].id, "Drive");
+                renameMacro (song.context, macros[1].id, loFi::macros::drive);
                 modulate (song.context, macros[1].id, { saturator, "drive" }, 0.25f);
 
                 for (const auto& macro : { macros[0].id, macros[1].id })
@@ -1420,8 +1439,8 @@ namespace
 
         // A walking bass after the intro: each chord's root, its fifth and its octave, then a step up to the next bar's root
         // from a semitone under it.
-        const auto bass = song.addTrack ("Bass", "Blue");
-        song.setInstrument (bass, devices::Synth::typeID, "Synth/Bass/Sub Bass");
+        const auto bass = song.addTrack (loFi::tracks::bass, colours::blue);
+        song.setInstrument (bass, devices::Synth::typeID, "Synth/Bass/Sub Bass"); // not user text: a preset's path
         const auto walk = song.addClip (bass, bar (4), bar (44));
 
         for (int each = 4; each < 48; ++each)
@@ -1438,7 +1457,8 @@ namespace
         song.setVolume (bass, 1.5f);
 
         // A melody in the B parts, through a dub delay, and its answer in the second A part.
-        const auto melody = song.addTrack ("Melody", "Sky blue");
+        const auto melody = song.addTrack (loFi::tracks::melody, colours::skyBlue);
+        // not user text: a preset's path
         song.setInstrument (melody, devices::Synth::typeID, "Synth/Pluck/Lo-Fi Pluck");
 
         struct Note
@@ -1491,14 +1511,17 @@ namespace
                      { bar (24) });
         song.setVolume (melody, -6.0f);
 
+        // not user text: a preset's path
         const auto reverb = song.addReturn (keys, devices::Reverb::typeID, "Reverb/Rooms/Small Room", -12.0f);
         song.send (melody, reverb, -14.0f);
+        // not user text: a preset's path
         song.addReturn (melody, devices::Delay::typeID, "Delay/Vintage/Dub Echo", -10.0f);
 
         // The whole song comes in through a filter on the master, which opens over the intro, and goes out through it.
         const auto master = song.addEffect ({}, devices::FilterEffect::typeID);
         song.automate ({ master, "cutoff" },
                        { { at (bar (0)), 500.0f }, { at (bar (4)), 20000.0f }, { at (bar (44)), 20000.0f }, { at (bar (48)), 600.0f } });
+        // not user text: a preset's path
         song.addEffect ({}, devices::Limiter::typeID, "Limiter/Mastering/Transparent Master");
 
         useKeyOnEveryTrack (song.context, key);
@@ -1508,20 +1531,9 @@ namespace
 const std::vector<ExampleSong>& getExampleSongs()
 {
     static const std::vector<ExampleSong> songs {
-        { "exodus", "Exodus",
-          "Dark synthwave at 114 BPM: Exodus by XCALIBUR (CC BY 4.0), its notes on presets made after its sounds, its tempo "
-          "speeding up and slowing down in the tempo lane: an arpeggio in four layers over a rolling bass and a sub, two buses "
-          "that pump deep under the kick, each drum on a track of its own, plates, and the master's filters "
-          "sweeping in automation lanes.",
-          "Square" },
-        { "loFiBeat", "Lo-fi Beat",
-          "A lo-fi beat at 82 BPM: a lazy, swung kit with fills, shaker, vinyl and rain samples, ninth chords on a wobbling "
-          "e-piano through a container with macros, an LFO that pans them, a walking bass, automation and a dub delay.",
-          "Melody" },
-        { "houseGroove", "House Groove",
-          "House at 124 BPM with a breakdown and two drops: drums in a bus, samples in the playlist, a bass and chords that pump "
-          "under the kick through sidechains, a pad, automation, an LFO, risers and sends to a reverb and a delay.",
-          "Lead" },
+        { "exodus", words::exodus::name, words::exodus::description, words::exodus::tracks::square },
+        { "loFiBeat", words::loFiBeat::name, words::loFiBeat::description, words::loFiBeat::tracks::melody },
+        { "houseGroove", words::houseGroove::name, words::houseGroove::description, words::houseGroove::tracks::lead },
     };
 
     return songs;
@@ -1556,7 +1568,7 @@ bool addExampleSong (ProjectContext& context, const juce::String& id, const juce
 TrackID findExampleTrackToPlay (const ProjectContext& context, const ExampleSong& song)
 {
     for (const auto& row : getPlaylistRows (context))
-        if (row.name == song.playedTrack)
+        if (row.name == juce::String (song.playedTrack))
             return row.id;
 
     return {};

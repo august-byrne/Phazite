@@ -17,6 +17,7 @@
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
 
+#include <PhaziteText/model-modulation.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -28,6 +29,8 @@
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::modulation;
+
 namespace
 {
     // Whether a channel can hold modulators, by its track's ID (the master's by its): a track, a folder, a return or the
@@ -517,7 +520,7 @@ ModulatorID addModulator (Song& song, TrackID track, ModulatorType type)
 
         const auto owned = getOwnedModulators (song, getChannelPlace (song, track));
         const auto count = std::count_if (owned.begin(), owned.end(), [] (const ModulatorValue& each) { return each.isMacro(); });
-        return addMacro (song, track, "Macro " + juce::String ((int) count + 1));
+        return addMacro (song, track, words::macroNumbered ((int) count + 1));
     }
 
     if (! canHoldModulators (song, track))

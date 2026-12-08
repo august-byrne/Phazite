@@ -10,6 +10,7 @@
 #pragma once
 
 #include "model/base/IDs.h"
+#include "text/Text.h"
 
 #include <juce_core/juce_core.h>
 
@@ -21,10 +22,10 @@ class ProjectContext;
 
 struct ExampleSong
 {
-    const char* id;          // its command is "help.example." and this
-    const char* name;        // the untitled project's, until it is saved
-    const char* description; // what it shows, for menus, the command search and the welcome window
-    const char* playedTrack; // the track selected as it opens, which the computer keyboard then plays
+    const char* id;         // its command is "help.example." and this
+    text::Text name;        // the untitled project's, until it is saved
+    text::Text description; // what it shows, for menus, the command search and the welcome window
+    text::Text playedTrack; // the track selected as it opens, which the computer keyboard then plays: the name its track gets
 };
 
 // In the order menus list them: the simplest first.

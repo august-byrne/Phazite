@@ -45,15 +45,15 @@ namespace
                 return {};
 
             case ContainerSplit::midSide:
-                return index == 0 ? "Mid" : index == 1 ? "Side" : "Nothing: two parts";
+                return index == 0 ? words::parts::mid : index == 1 ? words::parts::side : words::parts::nothingTwoParts;
 
             case ContainerSplit::leftRight:
-                return index == 0 ? "Left" : index == 1 ? "Right" : "Nothing: two parts";
+                return index == 0 ? words::parts::left : index == 1 ? words::parts::right : words::parts::nothingTwoParts;
 
             case ContainerSplit::bands:
             {
                 if (count == 1)
-                    return "All of it";
+                    return words::parts::allOfIt;
 
                 // Each band from its crossover to the next one's, none below the one before it.
                 auto below = 0.0f;
@@ -66,12 +66,12 @@ namespace
                 }
 
                 if (index == 0)
-                    return "Below " + describeFrequency (starts[1]);
+                    return words::parts::below (describeFrequency (starts[1]));
 
                 if (index == count - 1)
-                    return "Above " + describeFrequency (starts[(size_t) index]);
+                    return words::parts::above (describeFrequency (starts[(size_t) index]));
 
-                return describeFrequency (starts[(size_t) index]) + " to " + describeFrequency (starts[(size_t) index + 1]);
+                return words::parts::between (describeFrequency (starts[(size_t) index]), describeFrequency (starts[(size_t) index + 1]));
             }
         }
 
@@ -431,13 +431,13 @@ juce::String getSplitName (ContainerSplit split)
     switch (split)
     {
         case ContainerSplit::layers:
-            return "Layers";
+            return words::splits::layers;
         case ContainerSplit::bands:
-            return "Frequency Bands";
+            return words::splits::bands;
         case ContainerSplit::midSide:
-            return "Mid and Side";
+            return words::splits::midSide;
         case ContainerSplit::leftRight:
-            return "Left and Right";
+            return words::splits::leftRight;
     }
 
     return {};
