@@ -672,11 +672,11 @@ public:
         setFocusContainerType (FocusContainerType::none);
     }
 
-    void setEntries (const std::vector<SettingsGroup>& groups)
+    void setEntries (const std::vector<SettingsGroup>& listed)
     {
         entries.clear();
 
-        for (const auto group : groups)
+        for (const auto group : listed)
             add (group);
 
         add (shortcuts);
