@@ -106,6 +106,11 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   with a shown word reads it from the table now: the compressor curve's levels and "silence", a clip's length in bars
   in the inspector, the tempo the inspector shows. The master strip's loudness readout builds its text only when a
   reading changed.
+- **4.10 (part): an instrument's long recordings play from disk** (2026-12-08): a Sampler's instrument keeps only the
+  start of each long recording in memory (0.4 s of it, at the highest it is played) and reads the rest from disk as it
+  plays, 2 s ahead of each voice, with at most 64 files open. A render reads what it lacks and waits, the same to the
+  bit as from memory. A note the disk was late for fades out and is counted, never a click; a recording whose file
+  goes away plays its start, then silence, and is told once.
 - **A4 (part): the strings table, with the devices' and the commands' text in it** (2026-12-08): the text a user
   reads is data, `resources/strings/en/<area>.json` (i18next's JSON conventions: nested keys, `{{parts}}`, plural
   forms), made into a header an area at build time (`cmake/Strings.cmake`) and read through a new bottom layer,

@@ -55,14 +55,23 @@ struct InstrumentInfo
 
     std::vector<Region> regions {};
 
-    // How many recordings it holds, and their samples' bytes in memory.
+    // How many recordings it holds, and the bytes of samples it keeps in memory: the recordings read whole, and the heads of
+    // those read from disk as they play. Of those, how many are read from disk, and the bytes they hold on disk (as 32-bit
+    // floats, their first two channels), and what is read of them in memory now beyond their heads, for the notes playing.
     int recordings = 0;
     std::int64_t bytes = 0;
+    int recordingsOnDisk = 0;
+    std::int64_t bytesOnDisk = 0, bytesReading = 0;
+
+    // The notes cut short since it loaded, because the disk was late with what they played next, and the recordings whose
+    // files failed as they were read (moved, deleted or changed since it loaded: a Reload reads them anew).
+    std::uint64_t notesCutShort = 0;
+    int recordingsUnreadable = 0;
 
     // What the reader didn't read, by name, as it lists them (sfz::Instrument::unread, readAtStart); and the regions left out,
     // each counted once, by the reader's reasons (sfz::LeftOut) and then the load's: its sound file not found (by its name
     // as written, or that name in another case), not a sound Phazite reads (or one whose rate is beyond any sound's), too
-    // large to hold in memory (past mostInstrumentRecordingSeconds, or past mostInstrumentBytes in all), outside the
+    // large (what it would keep in memory past mostInstrumentBytes, the instrument's in all), outside the
     // instrument's folder (a link or a junction leading out of its tree, or no plain file), two files whose names differ only
     // in case, or a start at or past its recording's end.
     std::vector<sfz::Counted> unread {};

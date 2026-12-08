@@ -288,7 +288,12 @@ r8brain-free-src and Phazite's devices only.
   else, and wakes the reading thread at once, so the silence lasts as long as the read (a fraction of a millisecond
   from the system's cache, a disk's seek and read from a cold file). A file at another rate than the engine's is
   resampled as it plays. What a file of floats holds that isn't a number (NaN, an infinity) plays as silence, sample by
-  sample.
+  sample. The same thread reads a second kind of file: the recordings of a Sampler's instrument
+  (`src/engine/audio/RecordingFile.h`), of which the start of each region is kept in memory as it loads and the rest
+  read only where voices play it, 2 s ahead of each, the chunk past the head a voice began in first of all; while no
+  voice reads one, it has nothing to read and holds nothing past its heads. Its files are open only while they read, at
+  most 64 at once. Where a voice reaches what isn't read yet, it fades out over 5 ms and ends, and its instrument counts
+  it; a render reads what it lacks on its own thread and waits for it.
 - **Live notes** come from any thread through a lock-free queue. The engine keeps the notes played live in the last
   30 seconds, for Capture.
 - **Recording** is the engine's too: it knows the sample a take started on, and copies the armed inputs into buffers
@@ -425,7 +430,7 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
   `PlayheadClock.h`, `EventQueue.h`.
 - `src/engine/nodes/`: `DeviceRunner.h`, `DeviceNode.h`, `Strip.h`, `Channel.h`, `Container.h`, `PartOutput.h`,
   `LoudnessMeter.h`, `Comparison.h`.
-- `src/engine/audio/` (`FileReader.h`, `AudioRegion.h`, `Resampler.h`), `src/engine/automation/Curve.h`
+- `src/engine/audio/` (`FileReader.h`, `AudioRegion.h`, `RecordingFile.h`, `Resampler.h`), `src/engine/automation/Curve.h`
   (`controlPointSpacing`), `src/engine/modulation/ModulatorNode.h`, `src/engine/transport/` (`Click.h`, `Metronome.h`,
   `TransportRequests.h`).
 - `src/devices/`: the devices' DSP; `src/devices/stretch/Stretch.h`: stretching.

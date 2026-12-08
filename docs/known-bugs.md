@@ -500,6 +500,19 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   write a user's song gets too after any plug-in was used, which is one change too many for every view, or the
   earlier case leaves something it should take down.
 
+- **275. `FuzzTests` ended once with the heap found damaged (exit code 0xc0000374)** (2026-12-08; once, in a whole
+  ctest of the Debug build with four test files at a time, right after "Fuzz: presets of every kind load into a
+  song..." ended; not again in 20 runs of that case and the next and 8 of the whole file, four at once, nor in 40
+  more under the C runtime's debug heap checking itself every 512 allocations, nor in the instruments' and the
+  recordings' files under it). That exit code is Windows' own heap's, not the Debug runtime's guard bytes (which
+  show a box): a write to memory already freed, or well past a block's end, by Phazite, JUCE or a driver's code in
+  the process. The run was the first with the Sampler's recordings read from disk in it; reading that code found
+  no such write, and the preset cases load no instrument. To find it: the tests take `PHAZITE_TEST_HEAP_CHECK=<n>`
+  (and `PHAZITE_TEST_HEAP_KEEP_FREED=1`) in a Debug build on Windows (`tests/TestMain.cpp`), which names the test
+  case and the stack of the first damage the debug heap finds; a run under page heap (`gflags`, which needs
+  administrator rights) or CI's `windows-asan` nightly would name the write itself. If a test file ends with that
+  code again, keep its output and run that file alone with the check on.
+
 ## The build
 
 - **214. The compiler of CI's Windows jobs (MSVC 19.52) gets some sums of beats wrong in optimized builds**

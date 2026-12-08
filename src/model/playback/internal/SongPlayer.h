@@ -38,6 +38,11 @@
 
 namespace phazite
 {
+namespace devices
+{
+    class Sampler;
+}
+
 class PluginInstances;
 struct ClipTempo;
 struct ModulatorValue;
@@ -88,6 +93,10 @@ public:
     // An instrument loaded in the background (model/devices/internal/SamplerInstruments.h), into every sampler's node that
     // names its file now, without a plan: the node a plan holds, which takes it at its next block. Message thread.
     void takeInstrument (const juce::File&, std::shared_ptr<const devices::SamplerInstrument>);
+
+    // A render's instruments (giveInstrument()) let go of what they read from disk and no voice reads now: on the render's
+    // thread, between its parts, so that a long render keeps no more than its voices read (OfflineRender.cpp).
+    void letGoOfUnreadRecordings();
 
     // A track's or the master's volume or pan changed in place, as the song's values told it (TrackChange::mixer, TracksArea.h:
     // its value after in the song's tracks handed whole), into what plays it at once: its channel's fader, with the VCAs of
@@ -294,6 +303,10 @@ private:
     engine::FileReader* reader = nullptr;
     const std::atomic<std::uint64_t>* blocks = nullptr;
 
+    // Without a reader (a render), each instrument a sampler plays as a render plays it, its recordings read from disk each a
+    // copy of its own (makeRenderInstrument()), by the instrument loaded, made once for all the samplers that play it.
+    std::map<std::shared_ptr<const devices::SamplerInstrument>, std::shared_ptr<const devices::SamplerInstrument>> renderInstruments;
+
     // The song's automation, each curve by its device's ID and its parameter's (those with points), as the plans play it
     // along its parameter's control's travel (getControlTravel(); one of a parameter the song hasn't from 0 to 1). Each curve
     // of the song is kept with what it was made of (curvesFrom): its points, compared by identity (comparing them by value
@@ -465,6 +478,10 @@ private:
     // The sounds of Phazite's own device's node that differ between two values of it, loaded again (each pad's or oscillator's
     // once; a sampler's sound, or its slices alone), each from a SOUNDS element made of the value after for what it reads.
     void loadSoundsChanged (engine::DeviceNode&, const DeviceValue& was, const DeviceValue& now);
+
+    // An instrument into a sampler: live, played live from now on (playInstrumentLive()); in a render, as a render plays it
+    // (renderInstruments).
+    void giveInstrument (devices::Sampler&, std::shared_ptr<const devices::SamplerInstrument>);
 
     // The sends that decide which of them sends (updateAudibility(), which a track muted or soloed asks as the values tell it,
     // where nothing reads the song's sends: SongValues.h): the song's sends as the last compile read them (the sends' area's

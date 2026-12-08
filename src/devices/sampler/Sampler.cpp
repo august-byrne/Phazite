@@ -404,7 +404,14 @@ Sampler::Sampler()
     currentSound = playingSound.get(); // no audio thread yet
 }
 
-Sampler::~Sampler() = default;
+Sampler::~Sampler()
+{
+    // A sampler that goes while its notes play (its track removed, every device made anew) ends their reading: a recording
+    // read from disk would read ahead of them for as long as it lives otherwise (SampleSource.h). No block plays it any more,
+    // and what they read (its instruments) goes after this.
+    for (auto& voice : voices)
+        endReading (voice);
+}
 
 void Sampler::setSound (std::shared_ptr<const Sound> newSound)
 {

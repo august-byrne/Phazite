@@ -5,7 +5,8 @@
 //
 // What the audio thread may call, each without waiting, locking, allocating or reading a file: getNumChannels(),
 // getSampleRate(), getLength(), getSamples(), expect(), beginReading() and endReading(). Every other thread may call the
-// first three. What else a source needs (opening its file, its reading thread) is its own business, behind its maker.
+// first three, and endReading() for a device that goes (below). What else a source needs (opening its file, its reading
+// thread) is its own business, behind its maker.
 //
 // One source may be read by several audio threads at once: an instrument (or a recording in two instruments) played by
 // several devices, which the engine's worker threads play side by side. So what the audio thread calls works for each
@@ -56,8 +57,9 @@ public:
     virtual void expect (std::int64_t /* loopStart */, std::int64_t /* loopEnd */) noexcept {}
 
     // Audio thread: a voice begins to read the recording from a sample on, and a voice that read it has ended (one call
-    // each, as many of each, whatever ends the voice; none for the voices of a device that is gone). What reads from a file
-    // keeps the start of what plays, and reads ahead of each voice.
+    // each, as many of each, whatever ends the voice). A device that goes while its voices read ends their reading as it is
+    // destroyed, on the thread that destroys it, once no block plays it. What reads from a file keeps the start of what
+    // plays, and reads ahead of each voice.
     virtual void beginReading (std::int64_t /* start */) noexcept {}
     virtual void endReading() noexcept {}
 };

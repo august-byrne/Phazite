@@ -18,8 +18,10 @@
 #include "TestSongTrees.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
+#include "devices/core/Processor.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
+#include "engine/audio/RecordingFile.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -35,6 +37,7 @@
 #include "model/engine/EngineContext.h"
 #include "model/engine/internal/PluginScanner.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/playback/internal/SongPlayer.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/DawProject.h"
@@ -2024,6 +2027,132 @@ TEST_CASE ("Fuzz: an SFZ instrument's sound files, their headers and smpl chunks
 
                    return checkLoadedInstrument (sampler);
                });
+}
+
+TEST_CASE ("Fuzz: an SFZ instrument's long recording, read from disk as it plays, damaged on the disk after it loaded, gives its "
+           "samples or ends, never past what its file holds")
+{
+    // A recording long enough to be read from disk as it plays (engine/audio/RecordingFile.h), loaded whole and sound; then
+    // each round's bytes written over its file, as a file changed, cut short or ruined under a song that plays it; then every
+    // sample of it asked for, as a render's voice asks (what it lacks read from the disk there and then). What the reader
+    // promises: a file that opens again as it was (its channels and rate, at least as long) gives, sample for sample, what
+    // a whole read of the file as it is now gives (as sound: devices::soundOf()), where it is read in pieces of a format
+    // that reads a place again the same; one that doesn't open so gives nothing. Each run given is the length asked at
+    // most, and sound: those two can't fail as the code is (soundOf() makes every sample a number, and a run is cut to what
+    // is asked by construction), which leaves them a net for crashes and assertions.
+    phazite::test::TemporaryFolder temp;
+    const auto library = temp.folder.getChildFile ("Library");
+    const auto kit = library.getChildFile ("Piano/Kit");
+    const auto recording = kit.getChildFile ("samples/long.wav");
+    REQUIRE (recording.getParentDirectory().createDirectory());
+    REQUIRE (kit.getChildFile ("Long.sfz").replaceWithText ("<region> sample=samples/long.wav key=60 pitch_keycenter=60\n"));
+    const auto song = phazite::createSong (temp.folder.getChildFile ("Song.phazite"));
+    const juce::String instrument ("Library/Piano/Kit/Long.sfz");
+
+    const auto writeLong = [] (bool withChunk, int bits)
+    {
+        juce::AudioBuffer<float> buffer (2, 60000); // past twice its head of 3 chunks
+        for (int channel = 0; channel < 2; ++channel)
+            for (int i = 0; i < buffer.getNumSamples(); ++i)
+                buffer.setSample (channel, i,
+                                  0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * (441.0 + channel) * i / 44100.0));
+
+        std::unordered_map<juce::String, juce::String> metadata;
+
+        if (withChunk)
+        {
+            metadata["MidiUnityNote"] = "60";
+            metadata["NumSampleLoops"] = "1";
+            metadata["Loop0Type"] = "0";
+            metadata["Loop0Start"] = "30000";
+            metadata["Loop0End"] = "50000";
+        }
+
+        juce::MemoryBlock bytes;
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream> (bytes, false);
+        auto writer = juce::WavAudioFormat().createWriterFor (
+            stream,
+            juce::AudioFormatWriterOptions {}.withSampleRate (44100.0).withNumChannels (2).withBitsPerSample (bits).withMetadataValues (
+                metadata));
+        REQUIRE (writer != nullptr);
+        writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+        writer.reset();
+        return bytes;
+    };
+
+    const auto sound = writeLong (true, 16);
+    std::vector<juce::MemoryBlock> seeds { sound, writeLong (false, 24) };
+
+    fuzz::run (
+        "SFZ instruments' recordings read from disk", seeds, fuzz::Shape::bytes, 60,
+        [&] (const juce::MemoryBlock& input) -> std::string
+        {
+            if (! recording.replaceWithData (sound.getData(), sound.getSize()))
+                return "the recording couldn't be written";
+
+            phazite::devices::Sampler sampler;
+            phazite::loadSamplerInstrument (sampler, *song, instrument, true);
+            const auto* loaded = sampler.getInstrument();
+
+            if (loaded == nullptr || loaded->getSources().size() != 1)
+                return "the sound recording didn't load";
+
+            if (dynamic_cast<const phazite::engine::RecordingFile*> (loaded->getSources()[0].get()) == nullptr)
+                return "the long recording isn't read from disk";
+
+            if (! recording.replaceWithData (input.getData(), input.getSize()))
+                return "the damaged recording couldn't be written";
+
+            // The file as it is now, read whole as the recording's reader reads it, if it opens as it was.
+            auto& source = *loaded->getSources()[0];
+            const auto length = source.getLength();
+            auto opensAsItWas = false;
+            std::optional<juce::AudioBuffer<float>> whole;
+
+            if (auto opened = phazite::makeAudioReader (recording))
+            {
+                const auto now = phazite::makeSampleReader (std::move (opened));
+                opensAsItWas = juce::jlimit (1, 2, now->getNumChannels()) == source.getNumChannels()
+                               && juce::exactlyEqual (now->getSampleRate(), source.getSampleRate()) && now->getLength() >= length;
+
+                if (juce::AudioBuffer<float> samples (source.getNumChannels(), (int) length);
+                    opensAsItWas && now->readsAgainTheSame() && now->read (samples, 0, (int) length))
+                    whole = std::move (samples);
+            }
+
+            for (int channel = 0; channel < source.getNumChannels(); ++channel)
+            {
+                for (std::int64_t at = 0; at < source.getLength();)
+                {
+                    const auto asked = (int) std::min<std::int64_t> (5000, source.getLength() - at);
+                    auto count = asked;
+                    const auto* samples = source.getSamples (channel, at, count);
+
+                    if (samples == nullptr)
+                        break; // its file no longer what it was: nothing from here on
+
+                    if (! opensAsItWas)
+                        return "a file that no longer opens as it was gave samples";
+
+                    if (count < 1 || count > asked)
+                        return "a run longer than asked, or empty";
+
+                    for (int i = 0; i < count; ++i)
+                    {
+                        if (! std::isfinite (samples[i]))
+                            return "a sample that isn't a number";
+
+                        if (whole.has_value()
+                            && ! juce::exactlyEqual (samples[i], phazite::devices::soundOf (whole->getSample (channel, (int) at + i))))
+                            return "a sample other than the file's own there";
+                    }
+
+                    at += count;
+                }
+            }
+
+            return {};
+        });
 }
 
 TEST_CASE ("Fuzz: a theme's token file is read into every colour, or refused with its mistake")

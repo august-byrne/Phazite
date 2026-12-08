@@ -2,6 +2,7 @@
 #include "internal/SamplerInstruments.h"
 #include "devices/core/SampleSource.h"
 #include "devices/sampler/Sampler.h"
+#include "engine/audio/RecordingFile.h"
 #include "internal/Parameters.h"
 #include "internal/SamplerSound.h"
 #include "model/arrangement/internal/Import.h"
@@ -16,6 +17,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
+#include "model/playback/internal/SongPlayer.h"
 #include "model/project/internal/ProjectContext.h"
 
 #include <PhaziteText/model-devices.h>
@@ -54,13 +56,18 @@ struct SamplerInstruments::Load
         namesAlike
     };
 
-    // What a load made: fixed once made.
+    // What a load made: fixed once made, but for what its recordings read from disk count as they play (counts) and
+    // whether a failure of theirs was told (failureTold).
     struct Result
     {
         std::shared_ptr<const devices::SamplerInstrument> instrument; // nullptr where its text couldn't be read
         sfz::Instrument read;                                         // the reader's lists and problem (its regions let go of)
         int soundFiles = 0, soundFilesLeftOut = 0;
-        std::int64_t bytes = 0;
+        std::int64_t bytes = 0;       // what it keeps in memory: its recordings' heads, and those read whole
+        int recordingsOnDisk = 0;     // its recordings read from disk as they play
+        std::int64_t bytesOnDisk = 0; // theirs, whole, as floats
+        std::shared_ptr<engine::RecordingFile::Counts> counts = std::make_shared<engine::RecordingFile::Counts>();
+        mutable std::atomic<bool> failureTold { false };
         InstrumentInfo::LeftOutLoading leftOutLoading;
         std::vector<juce::String> notFound;
         int notFoundCount = 0;
@@ -158,7 +165,65 @@ namespace
     }
 
     std::atomic<std::int64_t> keptBytes { mostKeptInstrumentBytes }; // setKeptInstrumentBytes()
+    std::atomic<std::int64_t> mostBytes { mostInstrumentBytes };     // setMostInstrumentBytes()
+    std::atomic<bool> readWhole { false };                           // setInstrumentsReadWhole()
     std::atomic<std::uint64_t> staleChanges { 0 }; // loads superseded or abandoned since Phazite started (SamplerInstruments::poll())
+
+    // The tests' hook on what recordings read from disk as they play (setRecordingReadHook()), set on the message thread
+    // and called on the threads that read (the engine's reading thread, a render's; never the audio thread), each call
+    // under a shared hold of its lock for as long as it lasts, so that a setter, which holds it alone, waits for the calls
+    // under way, and none of the hook it replaced begins after it.
+    std::shared_mutex recordingHookLock;
+
+    std::function<void (const juce::File&)>& getRecordingHook()
+    {
+        static std::function<void (const juce::File&)> hook;
+        return hook;
+    }
+
+    // The files every instrument's recordings hold open as they play, all together.
+    const std::shared_ptr<engine::OpenFiles>& getInstrumentFiles()
+    {
+        static const auto files = std::make_shared<engine::OpenFiles> (mostInstrumentFilesOpen);
+        return files;
+    }
+
+    // A recording's file as the engine reads it: its first two channels (as the sampler plays them), read as the song's
+    // player reads an audio clip's file (makeSampleReader(): which formats give a place read again the same). One opened
+    // again as it plays calls the tests' hook before each read.
+    class RecordingReader final : public engine::SampleReader
+    {
+    public:
+        RecordingReader (std::unique_ptr<juce::AudioFormatReader> formatReader, juce::File recording, bool asItPlays)
+            : reader (makeSampleReader (std::move (formatReader))),
+              file (std::move (recording)),
+              playing (asItPlays)
+        {
+        }
+
+        int getNumChannels() const override { return juce::jlimit (1, 2, reader->getNumChannels()); }
+        double getSampleRate() const override { return reader->getSampleRate(); }
+        std::int64_t getLength() const override { return reader->getLength(); }
+        bool readsAgainTheSame() const override { return reader->readsAgainTheSame(); }
+
+        bool read (juce::AudioBuffer<float>& buffer, std::int64_t start, int numSamples) override
+        {
+            if (playing)
+            {
+                const std::shared_lock held (recordingHookLock);
+
+                if (const auto& hook = getRecordingHook(); hook != nullptr)
+                    hook (file);
+            }
+
+            return reader->read (buffer, start, numSamples);
+        }
+
+    private:
+        const std::unique_ptr<engine::SampleReader> reader;
+        const juce::File file;
+        const bool playing;
+    };
 
     // The loads of each file named, by its key (makeInstrumentKey() of the path named), each while anything holds it
     // (named, kept, or held while a Reload loads: bridged), the newest last: what loadSamplerInstrument() finds a
@@ -438,13 +503,78 @@ namespace
         }
     };
 
-    // A sound file read whole into memory, its first two channels, with what it says of how it plays (its root key and its
-    // loop, from its own data); none, with why, for one that isn't a sound Phazite reads or is past the limits (bytes: those
-    // the instrument holds so far, to which it adds its own). Stops, with none, once asked to.
-    std::shared_ptr<devices::SampleSource> readRecording (const juce::File& file, RecordingFacts& facts, Load::Reason& reason,
-                                                          std::int64_t& bytes, const std::function<bool()>& stopped)
+    // What a recording's own data say of how it plays, as the sampler reads them from a file put on it (SamplerSound.h:
+    // readSampleSettings()): its root key and its loop.
+    void readOwnFacts (const juce::AudioFormatReader& reader, std::int64_t length, RecordingFacts& facts)
     {
-        const auto reader = makeAudioReader (file);
+        const auto& data = reader.metadataValues;
+        facts.length = length;
+
+        if (const auto unity = data.getValue ("MidiUnityNote", "").getIntValue(); // not user text: WAV metadata
+            data.containsKey ("MidiUnityNote") && juce::isPositiveAndBelow (unity, 128))
+            facts.rootKey = unity;
+
+        if (data.getValue ("NumSampleLoops", "0").getIntValue() > 0) // not user text: WAV metadata
+        {
+            const auto loopFrom = data.getValue ("Loop0Start", "-1").getLargeIntValue(); // not user text: WAV metadata
+            const auto loopTo =
+                data.getValue ("Loop0End", "-1").getLargeIntValue() + 1; // not user text: WAV metadata; its last sample, inclusive
+
+            if (loopFrom >= 0 && loopTo > loopFrom && loopTo <= length)
+                facts.loop = std::pair<std::int64_t, std::int64_t> { loopFrom, loopTo };
+        }
+    }
+
+    // The heads a recording keeps for the regions that play it (engine/audio/RecordingFile.h): from where each starts, as
+    // long as the fastest it plays it at asks (its keys above its root, its key tracking and tune; its root its file's where
+    // it says so), no further than its end. A region that starts past the recording's end keeps none (it is left out).
+    std::vector<engine::RecordingFile::Head> findHeads (const std::vector<const sfz::Region*>& regions, const RecordingFacts& facts,
+                                                        double sampleRate)
+    {
+        std::vector<engine::RecordingFile::Head> heads;
+
+        for (const auto* region : regions)
+        {
+            if (region->start < 0 || region->start >= facts.length)
+                continue;
+
+            const auto root = region->rootFromFile ? facts.rootKey.value_or (60) : region->root;
+            const auto speed = engine::RecordingFile::getSpeedOf (root, region->loKey, region->hiKey, region->keyTrack, region->tune);
+            const auto end = std::clamp<std::int64_t> (region->end.value_or (facts.length), region->start + 1, facts.length);
+            heads.push_back ({ region->start, std::min (engine::RecordingFile::getHeadLength (sampleRate, speed), end - region->start) });
+        }
+
+        return heads;
+    }
+
+    // How many of a recording's samples its heads keep: whole chunks, each once.
+    std::int64_t countKept (const std::vector<engine::RecordingFile::Head>& heads, std::int64_t length)
+    {
+        constexpr auto chunk = (std::int64_t) engine::RecordingFile::chunkSamples;
+        std::set<std::int64_t> chunks;
+
+        for (const auto& head : heads)
+            for (auto at = head.start / chunk; at * chunk < std::min (length, head.start + std::max<std::int64_t> (1, head.length)); ++at)
+                chunks.insert (at);
+
+        std::int64_t kept = 0;
+
+        for (const auto index : chunks)
+            kept += std::min (chunk, length - index * chunk);
+
+        return kept;
+    }
+
+    // A sound file the regions given play, its first two channels, with what it says of how it plays (readOwnFacts()): read
+    // from disk as it plays, its heads read now (findHeads()), where they keep less than half of it and its format gives
+    // the same samples for a place read again; otherwise read whole into memory. None, with why, for one that isn't a sound
+    // Phazite reads, or whose samples kept would take the instrument past what it keeps in memory (mostInstrumentBytes).
+    // What it keeps, and what it reads from disk, counted into the load's result. Stops, with none, once asked to.
+    std::shared_ptr<devices::SampleSource> readRecording (const juce::File& file, const std::vector<const sfz::Region*>& regions,
+                                                          RecordingFacts& facts, Load::Reason& reason, Load::Result& result,
+                                                          const std::function<bool()>& stopped)
+    {
+        auto reader = makeAudioReader (file);
 
         if (reader == nullptr || reader->lengthInSamples <= 0)
         {
@@ -454,9 +584,17 @@ namespace
 
         const auto channels = juce::jlimit (1, 2, (int) reader->numChannels);
         const auto length = (std::int64_t) reader->lengthInSamples;
-        const auto size = (std::int64_t) channels * length * (std::int64_t) sizeof (float);
+        const auto rate = reader->sampleRate;
+        const auto bytesOf = [channels] (std::int64_t samples)
+        { return (std::int64_t) channels * samples * (std::int64_t) sizeof (float); };
+        readOwnFacts (*reader, length, facts);
 
-        if ((double) length > mostInstrumentRecordingSeconds * reader->sampleRate || bytes + size > mostInstrumentBytes)
+        auto recording = std::make_unique<RecordingReader> (std::move (reader), file, false);
+        const auto heads = findHeads (regions, facts, rate);
+        const auto kept = countKept (heads, length);
+        const auto fromDisk = ! readWhole.load() && recording->readsAgainTheSame() && kept * 2 < length;
+
+        if (result.bytes + bytesOf (fromDisk ? kept : length) > mostBytes.load())
         {
             reason = Load::Reason::tooLarge;
             return nullptr;
@@ -464,6 +602,29 @@ namespace
 
         try
         {
+            if (fromDisk)
+            {
+                const auto reopen = [file]() -> std::unique_ptr<engine::SampleReader>
+                {
+                    auto opened = makeAudioReader (file);
+                    return opened != nullptr ? std::make_unique<RecordingReader> (std::move (opened), file, true) : nullptr;
+                };
+
+                auto made =
+                    engine::RecordingFile::make (std::move (recording), reopen, getInstrumentFiles(), result.counts, heads, stopped);
+
+                if (made == nullptr)
+                {
+                    reason = Load::Reason::notSound;
+                    return nullptr;
+                }
+
+                result.bytes += made->getBytesKept();
+                result.bytesOnDisk += bytesOf (length);
+                ++result.recordingsOnDisk;
+                return made;
+            }
+
             juce::AudioBuffer<float> audio (channels, (int) length);
 
             for (std::int64_t at = 0; at < length; at += readPiece)
@@ -472,8 +633,9 @@ namespace
                     return nullptr;
 
                 const auto count = (int) std::min<std::int64_t> (readPiece, length - at);
+                juce::AudioBuffer<float> piece (audio.getArrayOfWritePointers(), channels, (int) at, count);
 
-                if (! reader->read (&audio, (int) at, count, at, true, true))
+                if (! recording->read (piece, at, count))
                 {
                     reason = Load::Reason::notSound;
                     return nullptr;
@@ -481,27 +643,8 @@ namespace
             }
 
             clearWhatIsNotSound (audio); // as the sampler's own sound is (SamplerSound.h: readSampleSound())
-
-            // Its own root key and loop, as the sampler reads them from a file put on it (SamplerSound.h: readSampleSettings()).
-            const auto& data = reader->metadataValues;
-            facts.length = length;
-
-            if (const auto unity = data.getValue ("MidiUnityNote", "").getIntValue(); // not user text: WAV metadata
-                data.containsKey ("MidiUnityNote") && juce::isPositiveAndBelow (unity, 128))
-                facts.rootKey = unity;
-
-            if (data.getValue ("NumSampleLoops", "0").getIntValue() > 0) // not user text: WAV metadata
-            {
-                const auto loopFrom = data.getValue ("Loop0Start", "-1").getLargeIntValue(); // not user text: WAV metadata
-                const auto loopTo =
-                    data.getValue ("Loop0End", "-1").getLargeIntValue() + 1; // not user text: WAV metadata; its last sample, inclusive
-
-                if (loopFrom >= 0 && loopTo > loopFrom && loopTo <= length)
-                    facts.loop = std::pair<std::int64_t, std::int64_t> { loopFrom, loopTo };
-            }
-
-            bytes += size;
-            return std::make_shared<devices::SamplesInMemory> (std::move (audio), reader->sampleRate);
+            result.bytes += bytesOf (length);
+            return std::make_shared<devices::SamplesInMemory> (std::move (audio), rate);
         }
         catch (const std::bad_alloc&)
         {
@@ -665,7 +808,12 @@ namespace
         std::vector<std::shared_ptr<devices::SampleSource>> sources;
         std::vector<RecordingFacts> facts (samples.size());
         std::vector<Load::Reason> reasons (samples.size(), Load::Reason::none);
+        std::vector<std::vector<const sfz::Region*>> regionsOf (samples.size()); // each sound file's, which say what it keeps
         SoundFinder finder (state.file);
+
+        for (const auto& region : result->read.regions)
+            if (juce::isPositiveAndBelow (region.sample, (int) samples.size()))
+                regionsOf[(size_t) region.sample].push_back (&region);
 
         for (size_t i = 0; i < samples.size(); ++i)
         {
@@ -683,7 +831,7 @@ namespace
 
                 ++filesRead;
 
-                if (auto recording = readRecording (*found, facts[i], reason, result->bytes, stopped))
+                if (auto recording = readRecording (*found, regionsOf[i], facts[i], reason, *result, stopped))
                 {
                     facts[i].source = (int) sources.size();
                     sources.push_back (std::move (recording));
@@ -922,34 +1070,73 @@ std::uint64_t getInstrumentLoadsVersion() noexcept
     return loadsVersion.load();
 }
 
-void loadSamplerInstrument (devices::Sampler& sampler, const Song& song, const juce::String& instrumentPath, bool readNow)
+std::shared_ptr<const devices::SamplerInstrument> findLoadedInstrument (const Song& song, const juce::String& instrumentPath, bool readNow)
 {
     const auto file = readInstrumentPath (instrumentPath, getSongFolder (song));
 
     if (file == juce::File())
-    {
-        sampler.setInstrument (nullptr);
-        return;
-    }
+        return nullptr;
 
     if (auto loaded = findLoaded (file))
-    {
-        sampler.setInstrument (std::move (loaded));
-        return;
-    }
+        return loaded;
 
     if (readNow)
     {
         const Load load (file, false);
 
         if (runLoad (*load.state, {}, nullptr))
+            if (const auto result = findResult (load))
+                return result->instrument;
+    }
+
+    return nullptr;
+}
+
+void loadSamplerInstrument (devices::Sampler& sampler, const Song& song, const juce::String& instrumentPath, bool readNow)
+{
+    sampler.setInstrument (makeRenderInstrument (findLoadedInstrument (song, instrumentPath, readNow)));
+}
+
+std::shared_ptr<const devices::SamplerInstrument> makeRenderInstrument (const std::shared_ptr<const devices::SamplerInstrument>& instrument)
+{
+    if (instrument == nullptr)
+        return nullptr;
+
+    std::vector<std::shared_ptr<devices::SampleSource>> sources;
+    auto copied = false;
+
+    for (const auto& source : instrument->getSources())
+    {
+        if (const auto* recording = dynamic_cast<const engine::RecordingFile*> (source.get()))
         {
-            sampler.setInstrument (findResult (load) != nullptr ? findResult (load)->instrument : nullptr);
-            return;
+            sources.push_back (recording->makeForRender());
+            copied = true;
+        }
+        else
+        {
+            sources.push_back (source);
         }
     }
 
-    sampler.setInstrument (nullptr);
+    if (! copied)
+        return instrument;
+
+    const auto regions = instrument->getRegions();
+    return devices::SamplerInstrument::make (std::move (sources), { regions.begin(), regions.end() });
+}
+
+void playInstrumentLive (const devices::SamplerInstrument& instrument, engine::FileReader& reader, const std::atomic<std::uint64_t>& blocks)
+{
+    for (const auto& source : instrument.getSources())
+        if (auto* recording = dynamic_cast<engine::RecordingFile*> (source.get()))
+            recording->playLive (reader, blocks);
+}
+
+void letGoOfUnreadRecordings (const devices::SamplerInstrument& instrument)
+{
+    for (const auto& source : instrument.getSources())
+        if (auto* recording = dynamic_cast<engine::RecordingFile*> (source.get()))
+            recording->letGoOfUnread();
 }
 
 DeviceID addInstrumentTrack (ProjectContext& context, const juce::File& file, TrackID target)
@@ -1209,6 +1396,8 @@ void SamplerInstruments::poll()
     if (! bridged.empty())
         endBridges();
 
+    tellFailures();
+
     if (waiting.empty())
         return;
 
@@ -1226,6 +1415,23 @@ void SamplerInstruments::poll()
 
     for (const auto& load : done)
         ended (load);
+}
+
+void SamplerInstruments::tellFailures()
+{
+    // A recording whose file failed as it played, told once for each load's instrument (a Reload's is another), by what
+    // tells.
+    if (problem == nullptr)
+        return;
+
+    for (const auto& entry : loads)
+    {
+        const auto result = findResult (*entry.second.load);
+
+        if (result != nullptr && result->counts->failed.load() > 0 && ! result->failureTold.exchange (true))
+            problem (juce::String (words::instruments::cantReadPlaying),
+                     juce::String (words::instruments::cantReadPlayingWhy (showName (entry.second.file))));
+    }
 }
 
 void SamplerInstruments::replaceStale()
@@ -1419,6 +1625,11 @@ InstrumentInfo SamplerInstruments::getInfo (DeviceID id)
 
     info.state = InstrumentInfo::State::loaded;
     info.recordings = (int) result->instrument->getSources().size();
+    info.recordingsOnDisk = result->recordingsOnDisk;
+    info.bytesOnDisk = result->bytesOnDisk;
+    info.notesCutShort = result->counts->late.load();
+    info.recordingsUnreadable = result->counts->failed.load();
+    info.bytesReading = std::max<std::int64_t> (0, result->counts->bytesReading.load (std::memory_order_relaxed));
 
     for (const auto& region : result->instrument->getRegions())
         info.regions.push_back ({ .lowKey = region.lowKey,
@@ -1643,5 +1854,40 @@ int countInstrumentLoadsAlive() noexcept
 void setKeptInstrumentBytes (std::int64_t bytes) noexcept
 {
     keptBytes.store (bytes);
+}
+
+void setMostInstrumentBytes (std::int64_t bytes) noexcept
+{
+    mostBytes.store (bytes);
+}
+
+void setInstrumentsReadWhole (bool whole) noexcept
+{
+    readWhole.store (whole);
+}
+
+void setRecordingReadHook (std::function<void (const juce::File&)> hook)
+{
+    std::function<void (const juce::File&)> replaced; // freed once the lock is let go of
+
+    {
+        const std::unique_lock held (recordingHookLock);
+        replaced = std::exchange (getRecordingHook(), std::move (hook));
+    }
+}
+
+int countInstrumentFilesOpen()
+{
+    return getInstrumentFiles()->countOpen();
+}
+
+int getMostInstrumentFilesOpen() noexcept
+{
+    return getInstrumentFiles()->getMostOpen();
+}
+
+std::int64_t countInstrumentSamplesRead() noexcept
+{
+    return getInstrumentFiles()->countSamplesRead();
 }
 } // namespace phazite

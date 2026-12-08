@@ -52,6 +52,8 @@
 #include "devices/tuner/Tuner.h"
 #include "devices/vocoder/Vocoder.h"
 #include "engine/audio/AudioRegion.h"
+#include "engine/audio/FileReader.h"
+#include "engine/audio/RecordingFile.h"
 #include "engine/audio/Resampler.h"
 #include "engine/nodes/DeviceRunner.h"
 #include "engine/nodes/Strip.h"
@@ -1118,6 +1120,151 @@ TEST_CASE ("Benchmark: the sampler's Instrument mode, 64 voices of stereo record
 
         if (! filtered)
             CHECK (percent < 25.0); // in windows-profile
+    }
+
+    MESSAGE (report);
+}
+
+TEST_CASE ("Benchmark: the sampler's Instrument mode, 64 voices of stereo recordings read from disk as they play against the same in "
+           "memory, at 48 kHz in blocks of 128 samples"
+           * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    // 64 notes held, each on a key of its own playing a stereo WAV file of its own of 20 s at 44.1 kHz, a few semitones from
+    // its root, without a loop: read whole into memory, and read from disk as they play (engine/audio/RecordingFile.h),
+    // the engine's reading thread ahead of them. The audio thread's time is timed alone, 15 s of blocks after a warm-up; the
+    // reading thread catches up before each block, outside the time, as real time gives it time. And what each holds in
+    // memory, and the reading thread's time.
+    constexpr double rate = 48000.0, fileRate = 44100.0;
+    constexpr int block = 128, numVoices = 64;
+    const auto fileSamples = (int) (20.0 * fileRate);
+    phazite::test::TemporaryFolder temp;
+    std::vector<juce::File> files;
+    juce::Random random (7);
+
+    for (int i = 0; i < numVoices; ++i)
+    {
+        juce::AudioBuffer<float> noise (2, fileSamples);
+
+        for (int channel = 0; channel < 2; ++channel)
+            for (int s = 0; s < fileSamples; ++s)
+                noise.setSample (channel, s, (random.nextFloat() - 0.5f) * 0.1f);
+
+        files.push_back (temp.folder.getChildFile ("voice" + juce::String (i) + ".wav"));
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (files.back());
+        auto writer = juce::WavAudioFormat().createWriterFor (
+            stream, juce::AudioFormatWriterOptions {}.withSampleRate (fileRate).withNumChannels (2).withBitsPerSample (24));
+        REQUIRE (writer != nullptr);
+        REQUIRE (writer->writeFromAudioSampleBuffer (noise, 0, fileSamples));
+    }
+
+    std::vector<phazite::test::InstrumentRegion> regions;
+
+    for (int i = 0; i < numVoices; ++i)
+    {
+        phazite::test::InstrumentRegion region;
+        region.source = i;
+        region.lowKey = region.highKey = 30 + i;
+        region.rootKey = 30 + i + i % 7 - 3;
+        region.tune = 7.0f;
+        regions.push_back (region);
+    }
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    phazite::engine::FileReader reader;
+    std::atomic<std::uint64_t> blocksPlayed { 0 };
+    const auto files64 = std::make_shared<phazite::engine::OpenFiles> (64);
+    const auto counts = std::make_shared<phazite::engine::RecordingFile::Counts>();
+
+    const auto makeInstrument = [&] (bool fromDisk)
+    {
+        std::vector<std::shared_ptr<dev::SampleSource>> sources;
+        std::int64_t bytes = 0;
+
+        for (int i = 0; i < numVoices; ++i)
+        {
+            const auto file = files[(size_t) i];
+            auto formatReader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file));
+            REQUIRE (formatReader != nullptr);
+
+            if (! fromDisk)
+            {
+                juce::AudioBuffer<float> audio (2, fileSamples);
+                formatReader->read (&audio, 0, fileSamples, 0, true, true);
+                bytes += 2 * (std::int64_t) fileSamples * (std::int64_t) sizeof (float);
+                sources.push_back (std::make_shared<dev::SamplesInMemory> (std::move (audio), fileRate));
+                continue;
+            }
+
+            const auto open = [file, &formats]() -> std::unique_ptr<phazite::engine::SampleReader>
+            {
+                auto opened = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file));
+                return opened != nullptr ? phazite::makeSampleReader (std::move (opened)) : nullptr;
+            };
+
+            const auto speed = phazite::engine::RecordingFile::getSpeedOf (regions[(size_t) i].rootKey, 30 + i, 30 + i, 100.0, 7.0);
+            auto recording =
+                phazite::engine::RecordingFile::make (phazite::makeSampleReader (std::move (formatReader)), open, files64, counts,
+                                                      { { 0, phazite::engine::RecordingFile::getHeadLength (fileRate, speed) } }, nullptr);
+            REQUIRE (recording != nullptr);
+            recording->playLive (reader, blocksPlayed);
+            bytes += recording->getBytesKept();
+            sources.push_back (std::move (recording));
+        }
+
+        auto made = dev::SamplerInstrument::make (std::move (sources), regions);
+        REQUIRE (made != nullptr);
+        return std::pair { made, bytes };
+    };
+
+    std::vector<dev::NoteEvent> notes;
+
+    for (int i = 0; i < numVoices; ++i)
+        notes.push_back ({ dev::NoteEvent::Type::noteOn, 0, 30 + i, 0.8f });
+
+    juce::String report ("\n| 64 voices of 20 s, 48 kHz, blocks of 128 | % of a core (audio thread) | memory before the notes | "
+                         "notes cut short |\n|---|---|---|---|\n");
+
+    for (const auto fromDisk : { false, true })
+    {
+        const auto [instrument, bytes] = makeInstrument (fromDisk);
+        const auto made = std::make_unique<dev::Sampler>(); // on the heap: its 128 voices are large
+        auto& sampler = *made;
+        sampler.prepare (rate, block);
+        sampler.setInstrument (instrument);
+        auto values = defaultsOf (dev::Sampler::info);
+        values[dev::Sampler::mode] = (float) dev::Sampler::Mode::instrument;
+        juce::AudioBuffer<float> buffer (2, block);
+        const int numBlocks = juce::roundToInt (15.0 * rate / block), warmUp = 20;
+        std::chrono::steady_clock::duration spent {};
+        const auto lateBefore = counts->late.load();
+
+        for (int b = 0; b < warmUp + numBlocks; ++b)
+        {
+            reader.waitUntilCaughtUp();
+            buffer.clear();
+            const dev::ProcessContext context { .channels = buffer.getArrayOfWritePointers(),
+                                                .numChannels = 2,
+                                                .numSamples = block,
+                                                .events =
+                                                    b == 0 ? std::span<const dev::NoteEvent> (notes) : std::span<const dev::NoteEvent>(),
+                                                .parameters = values,
+                                                .songSample = (std::int64_t) b * block,
+                                                .isPlaying = true };
+            const auto start = std::chrono::steady_clock::now();
+            sampler.process (context);
+
+            if (b >= warmUp)
+                spent += std::chrono::steady_clock::now() - start;
+
+            blocksPlayed.fetch_add (1);
+        }
+
+        const auto percent = 100.0 * std::chrono::duration<double> (spent).count() / (numBlocks * block / rate);
+        CHECK (sampler.getActiveVoices() == numVoices);
+        report << "| " << (fromDisk ? "Read from disk" : "In memory") << " | " << juce::String (percent, 1) << " | "
+               << juce::String ((double) bytes / (1024.0 * 1024.0), 1) << " MB | "
+               << juce::String ((juce::int64) (counts->late.load() - lateBefore)) << " |\n";
     }
 
     MESSAGE (report);

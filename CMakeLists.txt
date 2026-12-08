@@ -266,6 +266,8 @@ target_sources(phazite_core PRIVATE
     src/engine/audio/AudioRegion.h
     src/engine/audio/FileReader.cpp
     src/engine/audio/FileReader.h
+    src/engine/audio/RecordingFile.cpp
+    src/engine/audio/RecordingFile.h
     src/engine/audio/Resampler.cpp
     src/engine/audio/Resampler.h
     src/engine/automation/Curve.cpp
@@ -1846,6 +1848,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ReferencesTests.cpp
         tests/RenderHarness.cpp
         tests/RenderHarness.h
+        tests/RecordingFileTests.cpp
         tests/RecordingTests.cpp
         tests/RepresentativeSong.h
         tests/RoutingTests.cpp

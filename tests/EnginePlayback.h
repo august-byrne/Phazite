@@ -8,6 +8,8 @@
 #include "PlaybackConditions.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
+#include "engine/audio/FileReader.h"
+#include "engine/audio/RecordingFile.h"
 #include "model/engine/EngineContext.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/playback/internal/PlaybackHost.h"
@@ -71,6 +73,10 @@ public:
     double getSampleRate() const noexcept { return rate; }
     int getBlockSize() const noexcept { return block; }
 
+    // Whether each block waits for the reading thread to catch up with the instruments' recordings read from disk as they
+    // play (playSamples()): false for what a disk too slow does, true again after.
+    static inline bool letRecordingsCatchUp = true;
+
     // Stopped, keeping to real time, and on a device without inputs again.
     ~EnginePlayback()
     {
@@ -92,6 +98,11 @@ public:
 
         for (int done = 0; done < numSamples; done += block)
         {
+            // Played faster than real time, the instruments' recordings read from disk as they play (engine/audio/
+            // RecordingFile.h) are caught up with before each block, as the reading thread keeps up in real time.
+            if (letRecordingsCatchUp && engine::RecordingFile::countReading() > 0)
+                getPlaybackHost (getEngineContext()).getFileReader().waitUntilCaughtUp();
+
             const auto length = std::min (block, numSamples - done);
             const float* inputs[] = { previous.getReadPointer (0), previous.getReadPointer (1) };
             float* channels[] = { audio.getWritePointer (0, done), audio.getWritePointer (1, done) };

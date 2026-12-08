@@ -89,10 +89,14 @@
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <thread>
@@ -2379,6 +2383,101 @@ TEST_SUITE ("realtime-audit")
         report ("Phazite's sampler naming an instrument while the song plays: it arrives from its load, is swapped for another, "
                 "an Undo brings the first back, and a third arrives while blocks play",
                 m);
+        CHECK (m.peakLevel > 0.01f);
+        checkSteadyPlaybackDoesNotAllocate (m);
+    }
+
+    TEST_CASE ("Real-time audit: Phazite's sampler playing an instrument's long stereo recordings read from disk as they play: a "
+               "chord held by the pedal, notes starting and ending, the instrument named while it plays, taken off and brought "
+               "back by an Undo")
+    {
+        // Recordings of 20 s, longer than twice their heads, read from disk by the engine's reading thread as they play
+        // (engine/audio/RecordingFile.h): on the audio thread a voice reads only what was read, asks for what comes next and
+        // counts what wasn't read in time, none of which allocates, locks or waits. Taken off, the instrument's chunks are let
+        // go of by the reading thread, and the instrument by the message thread.
+        using phazite::devices::Sampler;
+        using phazite::test::at, phazite::test::lasting;
+        phazite::test::TemporaryFolder temp;
+        const auto folder = temp.folder.getChildFile ("Strings");
+        REQUIRE (folder.createDirectory());
+
+        const auto writeStereo = [&folder] (const char* name, double hertz)
+        {
+            constexpr double fileRate = 44100.0;
+            juce::AudioBuffer<float> audio (2, (int) (20.0 * fileRate));
+
+            for (int channel = 0; channel < 2; ++channel)
+                for (int i = 0; i < audio.getNumSamples(); ++i)
+                    audio.setSample (
+                        channel, i,
+                        0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * hertz * (1.0 + 0.01 * channel) * i / fileRate));
+
+            std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (folder.getChildFile (name));
+            auto writer = juce::WavAudioFormat().createWriterFor (
+                stream, juce::AudioFormatWriterOptions {}.withSampleRate (fileRate).withNumChannels (2).withBitsPerSample (24));
+            REQUIRE (writer != nullptr);
+            REQUIRE (writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples()));
+        };
+
+        writeStereo ("low.wav", 110.0);
+        writeStereo ("mid.wav", 220.0);
+        writeStereo ("high.wav", 440.0);
+        const auto strings = folder.getChildFile ("Strings.sfz");
+        REQUIRE (strings.replaceWithText ("<group> ampeg_release=0.2\n"
+                                          "<region> sample=low.wav hikey=47 pitch_keycenter=45\n"
+                                          "<region> sample=mid.wav lokey=48 hikey=59 pitch_keycenter=57\n"
+                                          "<region> sample=high.wav lokey=60 pitch_keycenter=69\n"));
+
+        TestSong song;
+        auto& played = getSong (song);
+        const auto track = song.firstTrack;
+        const auto sampler = song.setInstrument (track, Sampler::typeID);
+        const auto clip = phazite::test::addMidiClip (played, track, { at (0.0), at (8.0) }, "Strings");
+        REQUIRE (clip.isValid());
+
+        // A chord of 24 notes from 0.25 beats, held by the pedal to beat 3; sixteenths across every region to beat 6.
+        phazite::addControl (played, clip, at (0.2), phazite::ControlKind::controller, 64, 127);
+        phazite::addControl (played, clip, at (3.0), phazite::ControlKind::controller, 64, 0);
+
+        for (int i = 0; i < 24; ++i)
+            phazite::test::addMidiNote (played, clip, 36 + i * 2, at (0.25), lasting (0.5), 90);
+
+        for (int i = 0; i < 23; ++i)
+            phazite::test::addMidiNote (played, clip, 40 + (i * 7) % 48, at (0.5 + i * 0.25), lasting (0.25), 60 + (i * 13) % 60);
+
+        const auto arrive = [&song, &played, sampler]
+        {
+            REQUIRE (phazite::test::runTimersUntil (
+                [&]
+                {
+                    const auto info = phazite::getInstrumentInfo (played, sampler);
+                    const auto* instrument = dynamic_cast<Sampler&> (getPlayed (song, sampler).getProcessor()).getInstrument();
+                    return info.state == phazite::InstrumentInfo::State::loaded && instrument != nullptr;
+                }));
+        };
+
+        const auto m = playProjectAndMeasure (
+            song.context,
+            Playing { .edits = { { 10, "the instrument named, arriving from its load",
+                                   [&]
+                                   {
+                                       REQUIRE (phazite::setSamplerInstrument (played, sampler, strings));
+                                       arrive();
+                                   } },
+                                 { 120, "taken off while its voices read on", [&] { phazite::clearSamplerInstrument (played, sampler); } },
+                                 { 150, "an Undo, the instrument kept still", [&]
+                                   {
+                                       phazite::undo (played);
+                                       arrive();
+                                   } } } });
+        const auto info = phazite::getInstrumentInfo (played, sampler);
+        report ("Phazite's sampler playing an instrument's long stereo recordings read from disk as they play, named while it "
+                "plays, taken off and brought back",
+                m);
+        MESSAGE ("its recordings read from disk: " << info.recordingsOnDisk << " of " << info.recordings
+                                                   << "; notes cut short because the disk was late: " << info.notesCutShort);
+        CHECK (info.recordingsOnDisk == 3);
+        CHECK (info.recordingsUnreadable == 0);
         CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
     }

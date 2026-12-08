@@ -4,7 +4,8 @@
 // chunk not read yet plays as silence, and a render waits for it. A short file is read whole and kept; a longer one is
 // read ahead of everywhere it plays (two clips can play it at once, in two places) and of where the engine says it will
 // play next (where playback will start, a loop's start), with the start of each clip that plays it kept, and what it
-// played long ago let go of. What reads the file (its format) is the model's, behind SampleReader.
+// played long ago let go of. What reads the file (its format) is the model's, behind SampleReader. A recording an
+// instrument plays is read the same way, in a shape of its own (Shape: RecordingFile.h).
 #pragma once
 
 #include "devices/core/Retiring.h"
@@ -13,6 +14,7 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -40,16 +42,37 @@ public:
     virtual bool readsAgainTheSame() const { return false; }
 };
 
+// How a file is read: in chunks of so many samples; live, a file no longer than shortSeconds read whole and kept; read so
+// far ahead of where it plays. A clip's file as the defaults say. A recording an instrument's voices read
+// (RecordingFile.h) is readByVoices: it plays only where voices say they read it (beginReading(), endReading()), so that
+// while none does, nothing is read ahead and all but what is kept is let go of; it is never read whole; the blocks it
+// counts are given once it plays live (playLive()); and a part of it that can't be read isn't silence but the end of what
+// is read of it (isFailed()). Outside AudioFile, so that its defaults are known where AudioFile's constructor takes it.
+struct AudioFileShape
+{
+    int chunkSamples = 1 << 15; // about 0.7 s at 48 kHz
+    double shortSeconds = 30.0; // a file no longer is read whole and kept
+    double aheadSeconds = 10.0;
+    bool readByVoices = false;
+};
+
 class AudioFile
 {
 public:
-    static constexpr int chunkSamples = 1 << 15; // about 0.7 s at 48 kHz
-    static constexpr double shortSeconds = 30.0; // a file no longer is read whole and kept
+    using Shape = AudioFileShape;
+    static constexpr int chunkSamples = Shape {}.chunkSamples;
+    static constexpr double shortSeconds = Shape {}.shortSeconds;
 
     // Plays the file a reader reads. Blocks counts the blocks of the engine that plays it, after which a chunk let go of is
     // freed (nullptr for a render's, which lets go of what it holds only when told: letGoOfUnread()).
-    AudioFile (std::unique_ptr<SampleReader>, const std::atomic<std::uint64_t>* blocks);
+    AudioFile (std::unique_ptr<SampleReader>, const std::atomic<std::uint64_t>* blocks, Shape = {});
     ~AudioFile();
+
+    int getChunkSamples() const noexcept { return chunkSize; }
+
+    // Message thread, once, before the reading thread or the audio thread is given it: a file made readByVoices without a
+    // count of blocks (as a load makes an instrument's) plays live from now on, the engine's blocks counted.
+    void playLive (const std::atomic<std::uint64_t>& blocks);
 
     int getNumChannels() const noexcept { return numChannels; }
     double getSampleRate() const noexcept { return sampleRate; }
@@ -71,12 +94,26 @@ public:
     // Any thread: whether the chunk a sample is in is read now, without saying that the file plays there.
     bool isRead (std::int64_t sample) const noexcept
     {
-        return sample >= 0 && sample < length && chunks[(size_t) (sample / chunkSamples)].load (std::memory_order_acquire) != nullptr;
+        return sample >= 0 && sample < length && chunks[(size_t) (sample / chunkSize)].load (std::memory_order_acquire) != nullptr;
     }
 
     // Audio thread: a sample it will play from next though it doesn't play there now (where playback will start, the
     // start of a loop that plays further on): read ahead of as where it plays is, for as long as it is said in each block.
     void expect (std::int64_t sample) noexcept;
+
+    // Audio thread, for a file readByVoices: a voice begins to read it from a sample on (where it plays from now), and one
+    // that did has ended; counted across every thread. And a sample it wants read before the rest of what it reads ahead,
+    // unless another is wanted first already (where a voice that began will read once past what is kept): the reading
+    // thread's to read when it next looks, woken by no one.
+    void beginReading (std::int64_t sample) noexcept;
+    void endReading() noexcept;
+    void ask (std::int64_t sample) noexcept;
+
+    // Any thread: whether a read of the file failed (a file readByVoices: what failed isn't read again, and plays nothing).
+    bool isFailed() const noexcept { return failed.load (std::memory_order_acquire); }
+
+    // Any thread, for a file readByVoices: how many voices read it now.
+    int countReaders() const noexcept { return readers.load (std::memory_order_acquire); }
 
     // Message thread: a sample it plays from at once, though nothing has read it there yet (where a jump lands): read
     // before anything else of this file or another (known bug 36), its reading thread woken for it. The audio thread asks
@@ -86,7 +123,8 @@ public:
     // Message thread: what wakes its reading thread (FileReader.h), which want() signals.
     void setWake (std::shared_ptr<juce::WaitableEvent> event) { wake = std::move (event); }
 
-    // Message thread: a sample to keep read whatever plays, as a clip's start in the file is.
+    // Message thread (or a load's, before anything plays it): a sample to keep read whatever plays, as a clip's start in the
+    // file is, and an instrument's start of each recording.
     void keep (std::int64_t sample);
 
     // The reading thread: reads the chunk wanted first, if it isn't read yet; whether it read it.
@@ -107,8 +145,22 @@ public:
     // which its reading thread lets go of (readNext()).
     void letGoOfUnread();
 
-    // Any thread: how many of its chunks are read and held now (for the tests).
+    // Any thread: how many of its chunks are read and held now, and their samples' bytes (as floats), each looked at (for the
+    // tests).
     int countChunksHeld() const noexcept;
+    std::int64_t countBytesHeld() const noexcept;
+
+    // Any thread, for a file readByVoices: the bytes of the chunks it holds now past those kept, counted as each is read and
+    // let go of (no chunk looked at). Before anything reads it: a total of those bytes across files (an instrument's) that it
+    // adds to as well, or nullptr.
+    std::int64_t getBytesUnkept() const noexcept { return bytesUnkept.load (std::memory_order_relaxed); }
+    void countUnkeptInto (std::atomic<std::int64_t>* total) noexcept { unkeptTotal = total; }
+
+    // How many chunks let go of wait to be freed until no block of the engine can be reading them (for the tests).
+    std::size_t countRetiring();
+
+    // Any thread: the bytes of a chunk, by its place, whether held or not.
+    std::int64_t getChunkBytes (int index) const noexcept;
 
 private:
     juce::String origin; // setOrigin()'s
@@ -118,15 +170,34 @@ private:
     };
 
     std::unique_ptr<SampleReader> reader;
-    const std::atomic<std::uint64_t>* blocks;
+    std::atomic<const std::atomic<std::uint64_t>*> blocks; // set once (the constructor, or playLive())
     const std::uint64_t serial;
     static inline std::atomic<std::uint64_t> filesMade { 0 };
+    const Shape shape;
+    const int chunkSize;
     int numChannels = 0;
     double sampleRate = 44100.0;
     std::int64_t length = 0;
     int numChunks = 0;
     bool whole = true;
     bool rendersLetGo = false; // a render's file that letGoOfUnread() lets go of
+
+    // A file readByVoices': how many voices read it now; whether a read failed; and the chunks read and held past those kept
+    // (under the mutex), so that while no voice reads and none is held the reading thread looks no further, with their bytes
+    // (written under the mutex, read anywhere) and the total they are added to.
+    std::atomic<int> readers { 0 };
+    std::atomic<bool> failed { false };
+    int heldUnkept = 0;
+    std::atomic<std::int64_t> bytesUnkept { 0 };
+    std::atomic<std::int64_t>* unkeptTotal = nullptr;
+    void heldUnkeptChanged (int index, int by); // under the mutex
+    static_assert (std::atomic<std::int64_t>::is_always_lock_free);
+
+    std::uint64_t countBlocks() const noexcept
+    {
+        const auto* counted = blocks.load (std::memory_order_acquire);
+        return counted != nullptr ? counted->load (std::memory_order_relaxed) : 0;
+    }
 
     std::unique_ptr<std::atomic<const Chunk*>[]> chunks; // what the audio thread reads
     std::vector<std::unique_ptr<Chunk>> read;            // each chunk read, owned here

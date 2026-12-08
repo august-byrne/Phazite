@@ -7,9 +7,13 @@
 //
 // An instrument loads in the background (BackgroundJobs.h), the message thread waiting for nothing: its text read by
 // Phazite's reader (Sfz.h: readFile()), each sound file it names found (relative to its folder, by its exact name or that
-// name in another case, inside its tree: sfz::findFileInTree()) and read whole into memory, its regions made the device's
-// (mapSfzRegions()), then the instrument made (devices::SamplerInstrument::make()); the sampler plays nothing until it
-// arrives, then takes it without a plan (SongPlayer::takeInstrument()).
+// name in another case, inside its tree: sfz::findFileInTree()) and read, its regions made the device's (mapSfzRegions()),
+// then the instrument made (devices::SamplerInstrument::make()); the sampler plays nothing until it arrives, then takes it
+// without a plan (SongPlayer::takeInstrument()). A recording is read whole into memory where it is short (its heads would
+// keep half of it or more) or its format can't read a place again the same (an MP3); otherwise only its heads are read and
+// kept, the stretch a note plays before the disk can catch up (engine::RecordingFile: from each region's start, as long as
+// its highest key plays 0.4 s of it), and the rest is read from disk as it plays, by the engine's reading thread
+// (engine::FileReader), within a bound of files open at once for every instrument (mostInstrumentFilesOpen).
 //
 // Loads are shared by the file's real path (its links resolved, compared as the file system compares names:
 // makeInstrumentKey()), worked out on the load's thread: each naming begins a load, which there joins the load of the same
@@ -52,15 +56,21 @@ namespace devices
     class Sampler;
 }
 
+namespace engine
+{
+    class FileReader;
+}
+
 struct DeviceValue;
 struct SongState;
 class BackgroundJobs;
 
-// What a load holds in memory at most, until the recordings are read from disk as they play: a recording of ten minutes
-// (at its own rate), and 1 GiB of samples for an instrument (as 32-bit floats, its first two channels). A region whose
-// recording is past either is left out, and counted as too large.
-inline constexpr double mostInstrumentRecordingSeconds = 600.0;
+// What a load keeps in memory at most: 1 GiB of samples for an instrument (as 32-bit floats, its first two channels), the
+// recordings read whole and the heads of those read from disk together; a recording's length is unbounded. A region whose
+// recording would keep more is left out, and counted as too large. And the files the instruments read from as they play
+// have open at once, together: one past it closes the one read least lately (engine::OpenFiles).
 inline constexpr std::int64_t mostInstrumentBytes = std::int64_t (1) << 30;
+inline constexpr int mostInstrumentFilesOpen = 64;
 
 // What a song's loads keep of the instruments no sampler names any more, so that an Undo and a Redo find them again: the
 // last two let go of, and of those only as many, newest first, as hold no more than 512 MiB together (what one holds so
@@ -170,8 +180,27 @@ juce::StringArray getInstrumentsLoading (const Song&);
 // (SongPlayer::loadSounds()): the one loaded already, from whichever load holds it (a session's, or a render's own:
 // OwnInstrumentLoads); none while it loads (the sampler plays nothing until it arrives: SongPlayer::takeInstrument()), and
 // none for none. Where readNow, one not loaded yet is read here and now, on the caller's thread: the fuzzer's alone; never
-// what plays a song (SongPlayer), whose message thread reads no recording.
+// what plays a song (SongPlayer), whose message thread reads no recording. It plays as a render does
+// (makeRenderInstrument()).
 void loadSamplerInstrument (devices::Sampler&, const Song&, const juce::String& instrumentPath, bool readNow);
+
+// The instrument loaded already under the path a sampler's SOUNDS name, as loadSamplerInstrument() finds it, shared with every
+// sampler that plays it live; none while it loads.
+std::shared_ptr<const devices::SamplerInstrument> findLoadedInstrument (const Song&, const juce::String& instrumentPath, bool readNow);
+
+// An instrument as a render plays it: its recordings read from disk each a copy of its own, which reads a place as a voice
+// asks for it, on the render's thread, so that a render never misses a read (engine::RecordingFile::makeForRender()); the
+// same instrument where none is read from disk. Any thread but the audio thread.
+std::shared_ptr<const devices::SamplerInstrument> makeRenderInstrument (const std::shared_ptr<const devices::SamplerInstrument>&);
+
+// An instrument played live from now on: its recordings read from disk by the reader given, the engine's (PlaybackHost's),
+// their chunks let go of by the count of blocks played given (engine::RecordingFile::playLive()). Message thread, as what
+// plays the song gives a sampler its instrument (SongPlayer::giveInstrument()); once for each, a second call doing nothing.
+void playInstrumentLive (const devices::SamplerInstrument&, engine::FileReader&, const std::atomic<std::uint64_t>& blocks);
+
+// A render's instrument (makeRenderInstrument()) lets go of what it read and no voice reads now: between a render's parts,
+// on its thread, so that a long render keeps no more than its voices read.
+void letGoOfUnreadRecordings (const devices::SamplerInstrument&);
 
 // A song written into another folder by Save As (Project::saveCopyAs()), as its copy names its instruments: one that lay
 // inside the old project's folder but outside the folders the copy takes along (the copied, each a folder of it) named by
@@ -238,8 +267,8 @@ public:
     // Begins the loads of what the song names now that have none, and lets go of what it no longer names.
     void sync();
 
-    // At a tick of the session's timer: a sync() if the devices changed since, and the loads that ended since handed on.
-    // Nothing else, while nothing changes or loads.
+    // At a tick of the session's timer: a sync() if the devices changed since, the loads that ended since handed on, and a
+    // load whose recordings failed on the disk as they played told (once). Nothing else, while nothing changes or loads.
     void poll();
 
     // The instruments still loading, by name, each once (after a sync()); and those that couldn't be read, each once, in the
@@ -281,6 +310,7 @@ private:
     void trimLetGo();    // what is kept, within its bounds
     void pruneWaiting(); // only what is named or kept waits (endBridges() first)
     void endBridges();   // what was replaced let go of once what replaced it landed, or is named no more
+    void tellFailures(); // a load whose recordings failed on the disk as they played, told once for each load
 
     void devicesChanged (const std::vector<SongValues::DeviceChange>&, const std::vector<DevicePlace>&, const SongDevices&) override
     {
@@ -335,4 +365,18 @@ int countInstrumentLoadsAlive() noexcept;
 
 // For tests: the bytes of let-go instruments kept (mostKeptInstrumentBytes until set; reset by giving it again).
 void setKeptInstrumentBytes (std::int64_t) noexcept;
+
+// For tests: what a load keeps at most (mostInstrumentBytes until set; reset by giving it again); every recording read
+// whole, as if short, for loads begun after (false again: as the rule reads them); what the reading of a recording from disk
+// as it plays calls on the thread that reads (the engine's reading thread, a render's; not a load's) before each read, where a test can hold it back (nullptr: none),
+// set once no call of the one it replaces is under way or can begin (it waits for those under way: never set it from
+// inside the hook, nor while it holds a call back without letting it go);
+// the instruments' files open now and most open at once; and the samples read from them as they played or loaded, since
+// Phazite started.
+void setMostInstrumentBytes (std::int64_t) noexcept;
+void setInstrumentsReadWhole (bool) noexcept;
+void setRecordingReadHook (std::function<void (const juce::File&)>);
+int countInstrumentFilesOpen();
+int getMostInstrumentFilesOpen() noexcept;
+std::int64_t countInstrumentSamplesRead() noexcept;
 } // namespace phazite

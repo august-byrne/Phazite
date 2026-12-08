@@ -128,7 +128,7 @@ The LFO is switched by the switch at its title (LFO On).
 
 **Instrument mode.** An instrument (`src/devices/sampler/SamplerInstrument.h`) is plain data, made off the audio
 thread and never changed once made: its recordings (sources, `src/devices/core/SampleSource.h`, which give their samples
-a run at a time, from memory or, later, from a file as they play) and its regions, at most 16,384 regions and 4,096
+a run at a time, from memory or from a file as they play) and its regions, at most 16,384 regions and 4,096
 recordings (more is refused). Each region is one recording on a range of keys and velocities, with how it plays there:
 
 | Field | Unit and range | Default | What it holds |
@@ -335,7 +335,9 @@ the frame every editor shares).
 - An instrument's map shows where its regions play; it doesn't light the keys held, and nothing of an instrument can be
   edited in Phazite (its SFZ file is the instrument).
 - Swap isn't offered for an instrument's SFZ file in the browser (backlog).
-- An instrument's recordings are read whole into memory: ten minutes each at most, and 1 GiB for an instrument.
+- An instrument keeps the start of each region in memory and reads the rest from disk as it plays (see
+  "Instruments"): a disk too slow for what plays cuts notes short (counted), and nothing reads further ahead of a key
+  before it is pressed. How much it keeps is fixed (0.4 s of each region's start), not a setting.
 - An instrument named anew (another Sampler, another project, the project opened again) is read again where its SFZ
   file or a file it includes changed on the disk; its recordings aren't checked (hundreds of files): one changed plays
   as it is only after Reload.
@@ -345,8 +347,7 @@ the frame every editor shares).
   over the key-downs of the whole range (two different keys in turn play the same region twice here, two regions
   there).
 - Instrument mode holds no ping-pong or reversed loop, no filter or pitch envelope for each region, no crossfades
-  between layers by key or velocity, no controllers but the pedal choosing regions, and reads its recordings from
-  memory only (its sources are ready to read from a file; none does yet).
+  between layers by key or velocity, and no controllers but the pedal choosing regions.
 - No time-stretching: a loop or a slice plays at the speed its pitch gives it and doesn't follow the song's tempo.
   Slices to Clip is the way to play a sliced loop in time.
 - Loops run forward only: no ping-pong loop, and no choice of what the loop does at a note's release.
@@ -416,17 +417,53 @@ the project's folder, outside the folders the copy takes along, by its whole pat
   Grand Piano"). The project names it from its own folder where it is in it ("Instruments/Grand/Grand.sfz"), else from
   the home folder ("~/...") or whole, as it names an audio file; a path that leads elsewhere (a network share, out of
   the project's folder by "..") or isn't an `.sfz` file is taken off as the project opens.
-- **Loading it.** In the background, never waited for: its text read, then each sound file it names found and read
-  whole into memory (its first two channels), with its own root key and loop (a WAV's `smpl` data), then the instrument
-  made. A sound file is found relative to the SFZ file's folder, by its name as written, else by the one name in each
+- **Loading it.** In the background, never waited for: its text read, then each sound file it names found, its own
+  root key and loop read (a WAV's `smpl` data), and the start of each region that plays it read into memory (its first
+  two channels), then the instrument made. A sound file is found relative to the SFZ file's folder, by its name as written, else by the one name in each
   folder that matches it in another case (an instrument made on Windows names `Samples\C4.WAV` for `samples/c4.wav`);
   two names that differ only in case leave the region out. A file is opened only where it is a regular file inside the
   instrument's tree (its folder and the two above it), by the reader's own rule: a link or a junction on the way is read,
   never followed, and its target checked by its name to lie inside the tree before anything is asked of it (a link to a
   network share is never contacted); a folder is listed only there.
-- **Limits.** Ten minutes a recording, at its own rate, and 1 GiB of samples an instrument: a region whose recording
-  is past either is left out, as one whose file isn't there, isn't a sound (or says a rate beyond any sound's), lies
-  outside the tree or starts past its end.
+- **Kept and read as it plays.** A recording keeps in memory, for as long as its instrument lives, the start of what
+  each of its regions plays (its head): 0.4 s of the recording at the fastest its region plays it (the highest key of
+  the region above its root, with its key tracking and tune, and 3.5 semitones for the Sampler's own Fine, bend and
+  LFO; at most four times its own speed), rounded up to whole chunks of 8,192 samples: at 48 kHz, a region played up to
+  3 semitones above its root keeps 32,768 samples from its start, 256 KB in stereo. A note sounds from there at once;
+  the engine's reading thread reads the rest as the voice plays, 2 s of the recording ahead of every voice that reads
+  it (the chunk past the head a voice began in first, and a looping voice's loop start and the stretch around its loop's
+  end too, so that it plays on as its key lets go), and lets go of it once no voice reads it, back to the heads. So a
+  voice holds its place's 2 s and the 2 chunks behind it, and a looping voice three such stretches (its place, its
+  loop's start and its loop's end): for recordings at 44.1 kHz in stereo, 14 chunks of 64 KB, about 0.9 MB a voice and
+  2.8 MB a looping one; 64 voices at most about 59 MB, or 176 MB were every one looping across a long loop. The head covers the reading thread's worst
+  wait on a spinning disk for a chord of 10 keys in two layers (`src/engine/audio/RecordingFile.h` gives the sum: 320
+  ms, against a head that lasts 400 ms at the fastest its region plays it). A voice that reaches what isn't read yet
+  (the disk was late) fades out over 5 ms without a click and ends, and is counted ("notes cut short").
+  Past their heads, the voices are fed by the disk alone: the reading thread reads one chunk of each file at a time, in
+  turn, so a spinning disk (about 15 ms a chunk, some 66 a second) keeps up with about ten voices at a time at their own
+  pitch; a chord of 20 played a little up needs about 130 a second, and its notes are cut short from their second chunk
+  or so on, counted as above. A solid-state disk (well under a millisecond a chunk) has room for many times that.
+  A Sampler that goes while its notes play (its track deleted, every device made anew) ends their reading as it goes.
+- **Transpose and the head.** The head allows for the Sampler's own Fine, a Bend Range of 2 semitones and the LFO's
+  pitch (3.5 semitones together), not for Transpose, nor a wider Bend Range: those are each Sampler's, and allowing
+  for their ends would keep four times the memory for every region. A Transpose up plays the head faster, so that it
+  lasts less: on a solid-state disk (well under a millisecond a chunk) the margin holds up to about two octaves; on a
+  spinning disk, up to about 3 semitones for that worst chord, about 7 with Fine, the bend and the LFO's pitch left
+  alone, and further for fewer notes at once. Past that, on a slow disk, a note's start plays and the note fades out
+  where its head ends: it shows as notes cut short, never as a click.
+  A recording its heads would keep half of or more, or one in a format that doesn't give the same samples when read
+  again from a place (MP3), is read whole into memory, as before. A file a recording is read from is open only while it
+  reads, at most 64 at once (the one read least lately closed); the heads are read as the instrument loads, each file
+  opened and closed in turn. A render reads what it plays as it plays it, waiting for each read, so that it plays
+  every sample (the same to the bit as from memory) and lets go of what it no longer plays between two of its parts.
+- **Its file failing.** A recording whose file can't be read as it plays (moved, deleted, written again shorter, its
+  drive gone) plays its head and fades out at its end from then on, never reading past what the file holds, and is told
+  once a load ("An instrument's recordings couldn't be read"); Reload reads it anew. One written again with other
+  sound of the same length, rate and channels plays its heads as they were and the rest as the file is now, without a
+  word, until Reload reads it anew.
+- **Limits.** 1 GiB of samples kept in memory an instrument (the heads, and the recordings read whole): a region whose
+  recording would pass it is left out, as one whose file isn't there, isn't a sound (or says a rate beyond any
+  sound's), lies outside the tree or starts past its end. A recording's length is not limited.
 - **Sharing.** One load serves every Sampler that names the same file, in any open project, by the file's real path
   (its links resolved, its name compared as the file system compares names: in any case on Windows and macOS), which
   the load works out on its own thread. A new naming of an instrument loaded already checks the sizes and times of its
@@ -441,7 +478,9 @@ the project's folder, outside the folders the copy takes along, by its whole pat
   The Sampler plays nothing until its instrument arrives, then takes it without a new plan.
 - **What it says.** The window reads what a Sampler's instrument is and how far its load is (`getInstrumentInfo()`,
   `src/model/devices/SamplerInstrumentModel.h`): loading (files done of all), loaded or failed (the reader's problem,
-  its line and file); its regions, recordings and bytes; what the reader didn't read; the regions left out, by why; and
+  its line and file); its regions and recordings; the bytes it keeps in memory, the recordings it reads from disk and
+  their size there, and the bytes read ahead of its voices now; how many notes were cut short because the disk was
+  late, and how many recordings couldn't be read as they played; what the reader didn't read; the regions left out, by why; and
   the first 100 sound files not found. One notice tells a load that couldn't read its text, or left recordings out,
   once for each instrument while Phazite runs. A render started while an instrument loads says so and doesn't start,
   as for a plug-in loading; one whose instrument couldn't be read renders it silent, as a sound file that isn't there,

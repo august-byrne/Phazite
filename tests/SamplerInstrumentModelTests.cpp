@@ -15,6 +15,7 @@
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/sampler/Sampler.h"
+#include "engine/audio/RecordingFile.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -42,6 +43,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstring>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <unordered_map>
@@ -196,6 +199,20 @@ struct KeptBytes
     ~KeptBytes() { phazite::setKeptInstrumentBytes (phazite::mostKeptInstrumentBytes); }
 };
 
+// What an instrument may keep in memory, for as long as this lives.
+struct MostBytes
+{
+    explicit MostBytes (std::int64_t bytes) { phazite::setMostInstrumentBytes (bytes); }
+    ~MostBytes() { phazite::setMostInstrumentBytes (phazite::mostInstrumentBytes); }
+};
+
+// Every recording read whole into memory, as an instrument read them before it read from disk, for as long as this lives.
+struct ReadWhole
+{
+    ReadWhole() { phazite::setInstrumentsReadWhole (true); }
+    ~ReadWhole() { phazite::setInstrumentsReadWhole (false); }
+};
+
 // An instrument of one recording, a sine at a frequency whose root key is given, across every key.
 juce::File writeOneTone (const juce::File& folder, const juce::String& name, double frequency, int root)
 {
@@ -203,6 +220,99 @@ juce::File writeOneTone (const juce::File& folder, const juce::String& name, dou
     return writeText (folder.getChildFile (name + ".sfz"),
                       "<region> sample=samples/tone.wav pitch_keycenter=" + juce::String (root) + "\n");
 }
+
+// The samples a recording at 44.1 kHz keeps from where a region starts, for a region on keys up to a highest from its root,
+// at 100 cents a key (engine/audio/RecordingFile.h): whole chunks.
+std::int64_t headSamples (int root, int lowest, int highest)
+{
+    using phazite::engine::RecordingFile;
+    const auto head = RecordingFile::getHeadLength (44100.0, RecordingFile::getSpeedOf (root, lowest, highest, 100.0, 0.0));
+    return (head + RecordingFile::chunkSamples - 1) / RecordingFile::chunkSamples * RecordingFile::chunkSamples;
+}
+
+// The largest step from one sample to the next, from a sample to another (not included).
+float largestStep (const juce::AudioBuffer<float>& audio, int from, int to)
+{
+    auto largest = 0.0f;
+
+    for (int i = std::max (1, from); i < std::min (to, audio.getNumSamples()); ++i)
+        largest = std::max (largest, std::abs (audio.getSample (0, i) - audio.getSample (0, i - 1)));
+
+    return largest;
+}
+
+float peakBetween (const juce::AudioBuffer<float>& audio, double rate, double from, double to)
+{
+    const auto first = (int) (from * rate);
+    return audio.getMagnitude (0, first, std::min (audio.getNumSamples(), (int) (to * rate)) - first);
+}
+
+// An instrument of one long recording ("Long"), a sine of 220 Hz at half of full scale, mono at 44.1 kHz, played by the
+// regions given: long enough to be read from disk as it plays.
+juce::File writeLong (const juce::File& folder, double seconds, const juce::String& regions)
+{
+    const auto instrument = folder.getChildFile ("Long");
+    writeTone (instrument.getChildFile ("long.wav"), 220.0, seconds);
+    return writeText (instrument.getChildFile ("Long.sfz"), regions);
+}
+
+// Whether two renders are the same to the last bit.
+bool sameToTheBit (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
+{
+    if (a.getNumChannels() != b.getNumChannels() || a.getNumSamples() != b.getNumSamples())
+        return false;
+
+    for (int channel = 0; channel < a.getNumChannels(); ++channel)
+        if (std::memcmp (a.getReadPointer (channel), b.getReadPointer (channel), sizeof (float) * (size_t) a.getNumSamples()) != 0)
+            return false;
+
+    return true;
+}
+
+// Whether what Phazite's engine plays on a sampler reads its first recording from disk as it plays.
+bool readsFromDisk (const Sampler& played)
+{
+    const auto instrument = played.getInstrument();
+    return instrument != nullptr && ! instrument->getSources().empty()
+           && dynamic_cast<const phazite::engine::RecordingFile*> (instrument->getSources()[0].get()) != nullptr;
+}
+
+// The engine's reading thread, held back before each read of a recording from disk until let go of: a disk too slow. The
+// blocks played meanwhile don't wait for it (EnginePlayback::letRecordingsCatchUp).
+struct HeldDisk
+{
+    HeldDisk()
+    {
+        phazite::setRecordingReadHook ([held = release] (const juce::File&) { held->wait (phazite::test::hangTimeout); });
+        phazite::test::EnginePlayback::letRecordingsCatchUp = false;
+    }
+
+    ~HeldDisk()
+    {
+        letGo();
+        phazite::setRecordingReadHook (nullptr);
+    }
+
+    void letGo()
+    {
+        release->signal();
+        phazite::test::EnginePlayback::letRecordingsCatchUp = true;
+    }
+
+    std::shared_ptr<juce::WaitableEvent> release = std::make_shared<juce::WaitableEvent> (true);
+};
+
+// Counts its ticks, one every 40 ms: as timers are run (runTimersUntil()) until it has ticked a few times, the session's (at
+// 30 Hz) has run as often. For what mustn't happen again: on a busy machine it may check less, but never fails a sound one.
+struct Ticks final : private juce::Timer
+{
+    Ticks() { startTimer (40); }
+    ~Ticks() override { stopTimer(); }
+
+    void timerCallback() override { ++count; }
+
+    int count = 0;
+};
 
 phazite::sfz::Region makeSfzRegion (int sample)
 {
@@ -597,9 +707,11 @@ TEST_CASE (
     writeTone (folder.getChildFile ("samples/low.wav"), 130.81, 0.2);
     writeText (folder.getChildFile ("noise.wav"), "not a sound at all");
 
-    // At 50 Hz, its 30,870 samples last past ten minutes.
+    // At 50 Hz, its 30,870 samples last past ten minutes: read from disk as it plays, it keeps a chunk of 8,192 samples
+    // (32 KB), which takes the instrument past what it may keep here, 50,000 bytes (low.wav keeps 35,280).
     const auto slow = writeTone (folder.getChildFile ("slow.wav"), 1.0, 0.7);
     phazite::test::writeWavRate (slow, 50);
+    const MostBytes most (50000);
 
     // Outside the instrument's tree, through a link in its folder.
     const auto away = screen.temp.folder.getChildFile ("Away");
@@ -1491,4 +1603,324 @@ TEST_CASE ("A sound put on a sampler playing an instrument plays in the mode ask
     phazite::setValueSetByHand (song, mode, (float) static_cast<int> (Sampler::Mode::slice));
     REQUIRE (phazite::setSampleFile (song, screen.sampler, vox, *settings, Sampler::Mode::classic));
     CHECK (modeIs (Sampler::Mode::slice));
+}
+
+//==============================================================================
+// Recordings read from disk as they play (engine/audio/RecordingFile.h; docs/design/devices/sampler.md, "Kept and read as it
+// plays").
+TEST_CASE ("An instrument's long recording keeps its head in memory, reads only that as it loads, and the rest from disk as it plays")
+{
+    // A recording of 3 s on key 60, its root: its head is what 0.4 s of it played 3.5 semitones up takes, in whole chunks.
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto length = (std::int64_t) (3.0 * 44100.0);
+    const auto head = headSamples (60, 60, 60);
+    REQUIRE (head * 2 < length);
+    const auto instrument = writeLong (screen.temp.folder, 3.0, "<region> sample=long.wav key=60 ampeg_release=0.05\n");
+    const auto readBefore = phazite::countInstrumentSamplesRead();
+    const auto openBefore = phazite::countInstrumentFilesOpen();
+
+    REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, instrument));
+    const auto info = screen.waitForInstrument();
+    REQUIRE (info.state == InstrumentInfo::State::loaded);
+    CHECK (info.recordings == 1);
+    CHECK (info.recordingsOnDisk == 1);
+    CHECK (info.bytes == head * (std::int64_t) sizeof (float)); // mono
+    CHECK (info.bytesOnDisk == length * (std::int64_t) sizeof (float));
+    CHECK (info.bytesReading == 0);
+    CHECK (info.notesCutShort == 0);
+    CHECK (info.recordingsUnreadable == 0);
+    CHECK (phazite::countInstrumentSamplesRead() - readBefore == head);
+    CHECK (phazite::countInstrumentFilesOpen() == openBefore); // closed once its head was read
+    CHECK (readsFromDisk (screen.getPlayed()));
+    CHECK (phazite::findLoadedInstrument (song, screen.getSaved (phazite::schema::samplerInstrument), false).get()
+           == screen.getPlayed().getInstrument()); // played live as it was loaded, read by the engine's reading thread
+
+    // A note of 2 s plays it on past its head, read as it plays; what was read for it is let go of once it has ended.
+    const auto clip = screen.song.addMidiClip (screen.song.firstTrack, 0.0, 8.0);
+    screen.song.addNote (clip, 60, 0.0, 4.0);
+    phazite::test::EnginePlayback playback;
+    phazite::playOrStop (song);
+    const auto audio = playback.play (1.5);
+    CHECK (screen.getInfo().bytesReading > 0);
+    playback.play (1.0);
+    phazite::playOrStop (song);
+
+    const auto rate = playback.getSampleRate();
+    const auto heard = peakBetween (audio, rate, 0.1, 0.5);
+    CHECK (heard > 0.05f);
+    CHECK (peakBetween (audio, rate, 0.7, 1.5) > heard * 0.9f); // past its head
+    CHECK (phazite::test::estimateFrequency (audio, 0, rate, 0.9, 0.4) == doctest::Approx (220.0).epsilon (0.01));
+    CHECK (largestStep (audio, 0, audio.getNumSamples()) < heard * 0.04f); // a sine's steps: no seam where its head ends
+    CHECK (screen.getInfo().notesCutShort == 0);
+
+    auto& reader = phazite::getPlaybackHost (phazite::test::getEngineContext()).getFileReader();
+
+    for (int blocks = 0; blocks < 1000 && screen.getInfo().bytesReading > 0; ++blocks)
+    {
+        reader.waitUntilCaughtUp();
+        playback.playSamples (playback.getBlockSize());
+    }
+
+    CHECK (screen.getInfo().bytesReading == 0);
+}
+
+TEST_CASE ("A render of an instrument read from disk is the same to the last bit as one read whole into memory, on one thread or four")
+{
+    // Two samplers on two tracks naming it, notes transposed down and up held long past their heads.
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto instrument =
+        writeLong (screen.temp.folder, 4.0, "<region> sample=long.wav lokey=48 hikey=72 pitch_keycenter=60 ampeg_release=0.1\n");
+    const auto secondTrack = screen.song.addTrack ("Second");
+    const auto second = screen.song.setInstrument (secondTrack, Sampler::typeID);
+    REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, instrument));
+    REQUIRE (phazite::setSamplerInstrument (song, second, instrument));
+    REQUIRE (screen.waitForInstrument().recordingsOnDisk == 1);
+    screen.waitForInstrument (second);
+    REQUIRE (readsFromDisk (screen.getPlayed()));
+
+    const auto first = screen.song.addMidiClip (screen.song.firstTrack, 0.0, 8.0);
+    screen.song.addNote (first, 48, 0.0, 6.0);
+    screen.song.addNote (first, 72, 1.0, 5.0);
+    const auto other = screen.song.addMidiClip (secondTrack, 0.0, 8.0);
+    screen.song.addNote (other, 60, 0.5, 6.0);
+    screen.song.addNote (other, 67, 2.0, 4.0);
+    phazite::test::dispatchPendingMessages();
+
+    constexpr double rate = 48000.0;
+    const auto numSamples = (int) (4.0 * rate);
+    const auto streamed = phazite::renderWithOwnEngine (song, numSamples, rate, 512, 1);
+    const auto streamedOnFour = phazite::renderWithOwnEngine (song, numSamples, rate, 512, 4);
+    CHECK (peakBetween (streamed, rate, 2.0, 3.0) > 0.05f); // long past every head
+    CHECK (screen.getInfo().notesCutShort == 0);
+
+    // Loaded again, read whole.
+    const ReadWhole whole;
+    phazite::reloadSamplerInstrument (song, screen.sampler);
+    REQUIRE (phazite::test::runTimersUntil (
+        [&screen]
+        {
+            const auto now = screen.getInfo();
+            return now.state == InstrumentInfo::State::loaded && now.recordingsOnDisk == 0;
+        }));
+    REQUIRE (phazite::test::runTimersUntil (
+        [&screen, second] { return ! readsFromDisk (screen.getPlayed()) && ! readsFromDisk (screen.getPlayed (second)); }));
+
+    const auto inMemory = phazite::renderWithOwnEngine (song, numSamples, rate, 512, 1);
+    const auto inMemoryOnFour = phazite::renderWithOwnEngine (song, numSamples, rate, 512, 4);
+    CHECK (sameToTheBit (streamed, inMemory));
+    CHECK (sameToTheBit (streamedOnFour, inMemory));
+    CHECK (sameToTheBit (inMemoryOnFour, inMemory));
+}
+
+TEST_CASE ("At every condition an instrument read from disk plays live as its render does, no note cut short")
+{
+    phazite::test::atEveryCondition (
+        [] (const phazite::test::PlaybackCondition& condition)
+        {
+            phazite::test::TestSong song;
+            song.setTempo (condition.getTempo());
+            const auto sampler = song.setInstrument (song.firstTrack, Sampler::typeID);
+            const auto instrument = writeLong (song.getSoundsFolder(), 4.0,
+                                               "<region> sample=long.wav lokey=48 hikey=72 pitch_keycenter=60 ampeg_release=0.1\n");
+            auto& played = *phazite::findSong (song.context);
+            REQUIRE (phazite::setSamplerInstrument (played, sampler, instrument));
+            REQUIRE (phazite::test::runTimersUntil (
+                [&played, sampler]
+                {
+                    const auto* processor = phazite::makeDeviceHandle (played, sampler).getProcessor<Sampler>();
+                    return processor != nullptr && readsFromDisk (*processor);
+                }));
+
+            const auto clip = song.addMidiClip (song.firstTrack, 0.0, 8.0);
+            song.addNote (clip, 48, 0.0, 6.0);
+            song.addNote (clip, 60, 0.5, 2.0);
+            song.addNote (clip, 72, 1.0, 5.0);
+            song.addNote (clip, 67, 3.0, 4.0);
+            phazite::test::dispatchPendingMessages();
+
+            const auto rate = condition.getSampleRate();
+            const auto seconds = std::ceil ((8.0 * 60.0 / condition.getTempo() + 0.3) * 10.0) / 10.0;
+            const auto rendered = phazite::test::renderOffline (song.context, seconds, rate, condition.blockSize);
+            const auto live = phazite::test::playLive (song.context, seconds, rate, condition.blockSize);
+            const auto differences = phazite::test::compareAudio (rendered, live, rate);
+            INFO (("Played live, it sounds otherwise than its render:\n  " + differences.joinIntoString ("\n  ")).toStdString());
+            CHECK (differences.isEmpty());
+            CHECK (peakBetween (live, rate, seconds - 1.0, seconds - 0.5) > 0.05f); // long past the heads
+            CHECK (phazite::getInstrumentInfo (played, sampler).notesCutShort == 0);
+        });
+}
+
+TEST_CASE ("A recording whose file is deleted or cut short after its instrument loaded plays its head, then nothing; it is told "
+           "once, and a Reload reads it anew")
+{
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto instrument =
+        writeLong (screen.temp.folder, 3.0, "<region> sample=long.wav hikey=60 pitch_keycenter=60 ampeg_release=0.05\n");
+    const auto recording = instrument.getSiblingFile ("long.wav");
+    REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, instrument));
+    REQUIRE (screen.waitForInstrument().recordingsOnDisk == 1);
+    screen.catchNotices();
+
+    SUBCASE ("Deleted")
+    {
+        REQUIRE (recording.deleteFile());
+    }
+
+    SUBCASE ("Cut short, within its head")
+    {
+        writeTone (recording, 220.0, 0.5);
+    }
+
+    // Two notes: the first fails as it reads past its head; the second plays its head alone.
+    const auto clip = screen.song.addMidiClip (screen.song.firstTrack, 0.0, 16.0);
+    screen.song.addNote (clip, 60, 0.0, 4.0); // 0 to 2 s
+    screen.song.addNote (clip, 60, 6.0, 2.0); // 3 to 4 s
+    phazite::test::EnginePlayback playback;
+    phazite::playOrStop (song);
+    const auto audio = playback.play (4.0);
+    phazite::playOrStop (song);
+
+    const auto rate = playback.getSampleRate();
+    const auto heard = peakBetween (audio, rate, 0.1, 0.4);
+    CHECK (heard > 0.05f);
+    CHECK (peakBetween (audio, rate, 0.75, 2.9) < 0.001f); // its head lasts 0.56 s
+    CHECK (largestStep (audio, 0, (int) (2.9 * rate)) < heard * 0.04f);
+    CHECK (peakBetween (audio, rate, 3.1, 3.4) > heard * 0.9f);
+    CHECK (peakBetween (audio, rate, 3.75, 4.0) < 0.001f);
+
+    const auto info = screen.getInfo();
+    CHECK (info.recordingsUnreadable == 1);
+    CHECK (info.notesCutShort == 0); // failed, not late
+    REQUIRE (phazite::test::runTimersUntil ([&screen] { return ! screen.notices.isEmpty(); }));
+
+    {
+        Ticks ticks;
+        phazite::test::runTimersUntil ([&ticks] { return ticks.count >= 5; });
+    }
+
+    CHECK (screen.notices
+           == juce::StringArray ("An instrument's recordings couldn't be read: \"Long\" couldn't read some of its recordings from "
+                                 "the disk as it played: they were moved, deleted or changed. Reload it to read them again."));
+
+    // Put back, and reloaded: it plays whole again, and nothing more is told.
+    writeTone (recording, 220.0, 3.0);
+    const auto failed = phazite::findLoadedInstrument (song, screen.getSaved (phazite::schema::samplerInstrument), false);
+    REQUIRE (failed.get() == screen.getPlayed().getInstrument()); // played live as it was loaded
+    phazite::reloadSamplerInstrument (song, screen.sampler);
+    REQUIRE (phazite::test::runTimersUntil ([&screen, &failed] { return screen.getPlayed().getInstrument() != failed.get(); }));
+    const auto reloaded = screen.getInfo();
+    CHECK (reloaded.recordingsUnreadable == 0);
+    CHECK (reloaded.recordingsOnDisk == 1);
+
+    phazite::playOrStop (song);
+    const auto again = playback.play (1.5);
+    phazite::playOrStop (song);
+    CHECK (peakBetween (again, rate, 0.8, 1.4) > heard * 0.9f);
+    CHECK (screen.getInfo().recordingsUnreadable == 0);
+    CHECK (screen.notices.size() == 1);
+}
+
+TEST_CASE ("A disk too slow cuts a note short where its head ends, without a click, and counts it; the next note plays whole once "
+           "it caught up")
+{
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto instrument = writeLong (screen.temp.folder, 3.0, "<region> sample=long.wav key=60 ampeg_release=0.05\n");
+    REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, instrument));
+    REQUIRE (screen.waitForInstrument().recordingsOnDisk == 1);
+
+    const auto clip = screen.song.addMidiClip (screen.song.firstTrack, 0.0, 16.0);
+    screen.song.addNote (clip, 60, 0.0, 4.0); // 0 to 2 s
+    screen.song.addNote (clip, 60, 6.0, 4.0); // 3 to 5 s
+    phazite::test::EnginePlayback playback;
+    HeldDisk disk;
+    phazite::playOrStop (song);
+    const auto held = playback.play (2.5);
+    CHECK (screen.getInfo().notesCutShort == 1);
+    disk.letGo();
+    const auto caughtUp = playback.play (2.5); // 2.5 to 5 s
+    phazite::playOrStop (song);
+
+    const auto rate = playback.getSampleRate();
+    const auto heard = peakBetween (held, rate, 0.1, 0.4);
+    CHECK (heard > 0.05f);
+    CHECK (peakBetween (held, rate, 0.75, 2.5) < 0.001f); // its head lasts 0.56 s
+    CHECK (largestStep (held, 0, held.getNumSamples()) < heard * 0.04f);
+    CHECK (peakBetween (caughtUp, rate, 1.3, 2.4) > heard * 0.9f); // 3.8 to 4.9 s: the second note past its head
+
+    const auto info = screen.getInfo();
+    CHECK (info.notesCutShort == 1);
+    CHECK (info.recordingsUnreadable == 0);
+}
+
+TEST_CASE ("A sampler that goes while its note reads from disk ends its reading, and what was read ahead of it is let go: its "
+           "track removed, its making undone, every device made anew")
+{
+    // A track added with the instrument (one undo step), a note on it held long past its head.
+    Screen screen;
+    auto& song = screen.getSong();
+    const auto instrument = writeLong (screen.temp.folder, 3.0, "<region> sample=long.wav key=60 ampeg_release=0.05\n");
+    const auto added = phazite::addInstrumentTrack (screen.song.context, instrument, {});
+    REQUIRE (added.isValid());
+    REQUIRE (screen.waitForInstrument (added).recordingsOnDisk == 1);
+    const auto track = phazite::getDeviceChannel (song, added);
+    const auto named =
+        phazite::test::copyDevice (song, added).getChildWithName (phazite::schema::SOUNDS)[phazite::schema::samplerInstrument];
+    const auto held = phazite::findLoadedInstrument (song, named.toString(), false); // its recording, held past the sampler
+    REQUIRE (held != nullptr);
+    const auto* recording = dynamic_cast<const phazite::engine::RecordingFile*> (held->getSources()[0].get());
+    REQUIRE (recording != nullptr);
+
+    const auto clip = screen.song.addMidiClip (track, 0.0, 8.0);
+    screen.song.addNote (clip, 60, 0.0, 6.0);
+    auto& host = phazite::getPlaybackHost (phazite::test::getEngineContext());
+    const auto readingBefore = phazite::engine::RecordingFile::countReading();
+    phazite::test::EnginePlayback playback;
+    phazite::playOrStop (song);
+    playback.play (1.0);
+    const auto* playedBefore = &screen.getPlayed (added);
+    REQUIRE (recording->countReaders() == 1);
+    REQUIRE (phazite::engine::RecordingFile::countReading() == readingBefore + 1);
+    REQUIRE (recording->getBytesReading() > 0);
+
+    const auto hasTrack = [&song, track]
+    {
+        const auto tracks = phazite::getTrackIDs (song);
+        return std::find (tracks.begin(), tracks.end(), track) != tracks.end();
+    };
+
+    SUBCASE ("Its track removed")
+    {
+        phazite::deleteTracks (song, { track }, nullptr);
+        REQUIRE (! hasTrack());
+    }
+
+    SUBCASE ("Its making undone")
+    {
+        for (int steps = 0; steps < 10 && hasTrack(); ++steps)
+            phazite::undo (song);
+
+        REQUIRE (! hasTrack());
+    }
+
+    SUBCASE ("Every device made anew, for another block size")
+    {
+        host.prepare (phazite::test::EnginePlayback::sampleRate, 2 * phazite::test::EnginePlayback::blockSize, 2, 0);
+        CHECK (&screen.getPlayed (added) != playedBefore); // a new sampler, which begins no voice of its own
+    }
+
+    // The plan without it plays, stops, and what the engine played before goes (the sampler with it, on this thread).
+    playback.play (0.2);
+    phazite::playOrStop (song);
+    playback.play (0.3);
+    REQUIRE (host.dropPlan());
+    CHECK (recording->countReaders() == 0);
+    CHECK (phazite::engine::RecordingFile::countReading() == readingBefore);
+
+    host.getFileReader().waitUntilCaughtUp();
+    CHECK (recording->getBytesReading() == 0);
+    CHECK (recording->countBytesHeld() == recording->getBytesKept());
 }

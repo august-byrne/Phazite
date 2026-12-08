@@ -353,10 +353,13 @@ juce::Result OfflineRender::play (Compiled& compiled, int index)
             addFile (played->comparison->bounce.file);
     }
 
-    const auto letGo = [&files]
+    // And the recordings its samplers' instruments read as they play, the same way (RecordingFile.h: letGoOfUnread()).
+    const auto letGo = [&files, &compiled]
     {
         for (auto* file : files)
             file->letGoOfUnread();
+
+        compiled.player->letGoOfUnreadRecordings();
     };
 
     engine::LoudnessMeter meter;

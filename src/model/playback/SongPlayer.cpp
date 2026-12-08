@@ -2310,8 +2310,8 @@ void SongPlayer::loadSounds (engine::DeviceNode& node, const DeviceValue& device
     {
         loadSamplerSound (static_cast<devices::Sampler&> (processor), song, sounds);
         loadSamplerSlices (static_cast<devices::Sampler&> (processor), sounds);
-        loadSamplerInstrument (static_cast<devices::Sampler&> (processor), song, getDeviceSound (deviceState, schema::samplerInstrument),
-                               false);
+        giveInstrument (static_cast<devices::Sampler&> (processor),
+                        findLoadedInstrument (song, getDeviceSound (deviceState, schema::samplerInstrument), false));
     }
 
     // The reverb's sound file, for its Impulse space.
@@ -2325,7 +2325,35 @@ void SongPlayer::takeInstrument (const juce::File& file, std::shared_ptr<const d
         if (node != nullptr && node->getDeviceInfo().typeID == devices::Sampler::typeID)
             if (const auto* device = phazite::findDevice (song, DeviceID::fromRaw ((std::uint64_t) id));
                 device != nullptr && findSamplerInstrument (song, *device) == file)
-                static_cast<devices::Sampler&> (node->getRunner().getProcessor()).setInstrument (instrument);
+                giveInstrument (static_cast<devices::Sampler&> (node->getRunner().getProcessor()), instrument);
+}
+
+void SongPlayer::giveInstrument (devices::Sampler& sampler, std::shared_ptr<const devices::SamplerInstrument> instrument)
+{
+    // Live, its recordings read from disk by the engine's reading thread from now on; in a render, read on the render's
+    // threads by copies of its own, made once for every sampler it plays on.
+    if (instrument != nullptr && reader != nullptr && blocks != nullptr)
+    {
+        playInstrumentLive (*instrument, *reader, *blocks);
+    }
+    else if (instrument != nullptr)
+    {
+        auto& copy = renderInstruments[instrument];
+
+        if (copy == nullptr)
+            copy = makeRenderInstrument (instrument);
+
+        instrument = copy;
+    }
+
+    sampler.setInstrument (std::move (instrument));
+}
+
+void SongPlayer::letGoOfUnreadRecordings()
+{
+    for (const auto& [loaded, copy] : renderInstruments)
+        if (copy != nullptr && copy != loaded)
+            phazite::letGoOfUnreadRecordings (*copy);
 }
 
 void SongPlayer::setChannelFrom (const SongTracks& tracks, const TrackValue& channel)
@@ -2765,8 +2793,8 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
 
         // Its instrument: the one loaded already, or none until it arrives (takeInstrument()).
         if (indices.contains (findSoundIndex (devices::Sampler::typeID, schema::samplerInstrument)))
-            loadSamplerInstrument (static_cast<devices::Sampler&> (processor), song, getDeviceSound (now, schema::samplerInstrument),
-                                   false);
+            giveInstrument (static_cast<devices::Sampler&> (processor),
+                            findLoadedInstrument (song, getDeviceSound (now, schema::samplerInstrument), false));
     }
 
     // The reverb's sound file, for its Impulse space.

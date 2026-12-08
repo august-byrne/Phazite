@@ -24,6 +24,8 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "engine/audio/AudioFile.h"
+#include "engine/audio/FileReader.h"
+#include "engine/audio/RecordingFile.h"
 #include "engine/core/Engine.h"
 #include "engine/core/EventQueue.h"
 #include "engine/core/Handover.h"
@@ -47,6 +49,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <barrier>
 #include <chrono>
 #include <cmath>
 #include <complex>
@@ -660,6 +663,114 @@ TEST_CASE ("An audio file's chunks let go of raced: the audio thread's blocks ne
     reading.join();
     CHECK (wrong == 0);
     CHECK (lettingsGo > 0);
+}
+
+TEST_CASE ("An instrument's recording read from disk raced: voices on two audio threads begin, read and end while the reading "
+           "thread reads ahead of them and lets go, and none reads a chunk once it is freed")
+{
+    // The recording's reading thread (engine/audio/FileReader.h) reads ahead of where voices read it and lets go of what
+    // none reads (engine/audio/RecordingFile.h); two threads play blocks together, as the engine's audio thread and a worker
+    // do, each with voices of its own that begin at random places (its heads, or anywhere), read on, and end; the blocks
+    // counted once both are done with each, as the engine counts them; every hundredth block the reading thread catches up.
+    // A block reads what it took over and over: a chunk freed under it, its memory made again for another place, shows
+    // another place's samples (and AddressSanitizer sees the read). What isn't read yet gives nothing, and is counted late.
+    static constexpr int blocks = 6000;
+    static constexpr int blockLength = 64;
+    static constexpr int voicesEach = 3;
+    constexpr auto chunkSamples = (std::int64_t) engine::RecordingFile::chunkSamples;
+    std::atomic<std::uint64_t> played { 0 };
+    const auto counts = std::make_shared<engine::RecordingFile::Counts>();
+    const auto open = []() -> std::unique_ptr<engine::SampleReader> { return std::make_unique<PlacesReader>(); };
+    const std::vector<engine::RecordingFile::Head> heads { { 0, chunkSamples }, { 17 * chunkSamples + 5, chunkSamples } };
+    const auto file = engine::RecordingFile::make (open(), open, std::make_shared<engine::OpenFiles> (4), counts, heads, nullptr);
+    REQUIRE (file != nullptr);
+    const auto length = file->getLength();
+    std::atomic<int> wrong { 0 };
+
+    {
+        engine::FileReader reader;
+        file->playLive (reader, played);
+        std::barrier together (2,
+                               [&]() noexcept
+                               {
+                                   if (played.fetch_add (1) % 100 == 99)
+                                       reader.waitUntilCaughtUp();
+                               });
+
+        const auto play = [&] (std::uint32_t seed)
+        {
+            const auto next = [&seed]
+            {
+                seed = seed * 1664525u + 1013904223u;
+                return seed >> 8;
+            };
+
+            std::array<std::int64_t, voicesEach> at {};
+            std::array<bool, voicesEach> reading {};
+
+            for (int block = 0; block < blocks; ++block)
+            {
+                for (int v = 0; v < voicesEach; ++v)
+                {
+                    auto& place = at[(size_t) v];
+
+                    // Ended, at its end or at random; one that isn't reading begins, at a head or anywhere.
+                    if (reading[(size_t) v] && (place + blockLength >= length || next() % 300 == 0))
+                    {
+                        file->endReading();
+                        reading[(size_t) v] = false;
+                    }
+
+                    if (! reading[(size_t) v])
+                    {
+                        const auto choice = next() % 3;
+                        place = choice == 0   ? 0
+                                : choice == 1 ? 17 * chunkSamples + 5
+                                              : (std::int64_t) (next() % (std::uint32_t) (length - blockLength));
+                        file->beginReading (place);
+                        reading[(size_t) v] = true;
+                    }
+
+                    for (auto done = 0; done < blockLength;)
+                    {
+                        auto count = blockLength - done;
+                        const auto* samples = file->getSamples (0, place + done, count);
+
+                        if (samples == nullptr)
+                            break;
+
+                        for (int pass = 0; pass < 8; ++pass)
+                            for (int i = 0; i < count; ++i)
+                                if (! juce::exactlyEqual (samples[i], PlacesReader::at (place + done + i)))
+                                    wrong.fetch_add (1);
+
+                        done += count;
+                    }
+
+                    place += blockLength;
+                }
+
+                together.arrive_and_wait();
+            }
+
+            for (int v = 0; v < voicesEach; ++v)
+                if (reading[(size_t) v])
+                    file->endReading();
+        };
+
+        std::thread worker (play, 777u);
+        play (12345u);
+        worker.join();
+
+        // None reads it: once the reading thread has looked again, it holds its heads alone.
+        played.fetch_add (1);
+        reader.waitUntilCaughtUp();
+        CHECK (file->countBytesHeld() == file->getBytesKept());
+    }
+
+    CHECK (wrong.load() == 0);
+    CHECK (engine::RecordingFile::countReading() == 0);
+    CHECK (counts->failed.load() == 0);
 }
 
 namespace

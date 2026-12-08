@@ -54,6 +54,10 @@
  #include <windows.h>
 #endif
 
+#if JUCE_WINDOWS && defined(_DEBUG)
+ #include <crtdbg.h>
+#endif
+
 namespace
 {
 phazite::EngineContext* testEngineContext = nullptr;
@@ -748,11 +752,67 @@ bool waitForThreadsLeftToEnd()
     std::fflush (stderr);
     return false;
 }
+
+#if JUCE_WINDOWS && defined(_DEBUG)
+// For a hunt for a write to memory that is gone or not its own (the heap found damaged as something went, 0xc0000374),
+// in a Debug build on Windows, and only where the environment asks: PHAZITE_TEST_HEAP_CHECK=<n> has the C runtime's debug
+// heap check all of itself every n allocations and releases (1: at each), and PHAZITE_TEST_HEAP_KEEP_FREED=1 has it keep
+// what is freed, filled, so that a check finds a write to it. The first damage found is written to stderr with the test
+// case and the stack, and the program ends there with 3. Unasked, nothing changes.
+std::atomic<bool> reportingHeapDamage { false };
+
+int reportHeapDamage (int kind, char* message, int* returned)
+{
+    std::fputs (message != nullptr ? message : "", stderr);
+    std::fflush (stderr);
+    *returned = 0;
+
+    if (kind == _CRT_WARN || reportingHeapDamage.exchange (true))
+        return TRUE;
+
+    // Checked no more: the stack's text allocates.
+    _CrtSetDbgFlag (_CrtSetDbgFlag (_CRTDBG_REPORT_FLAG) & 0x0000ffff & ~(_CRTDBG_CHECK_ALWAYS_DF | _CRTDBG_DELAY_FREE_MEM_DF));
+    const auto* test = AssertionNet::getRunningTest();
+    std::fprintf (stderr, "\nThe debug heap found the damage above in \"%s\" (or just after it), at:\n%s\n",
+                  test != nullptr ? test : "no test case", juce::SystemStats::getStackBacktrace().toRawUTF8());
+    endProcessNow (3);
+}
+
+void checkHeapWhereAsked()
+{
+    const auto every = juce::SystemStats::getEnvironmentVariable ("PHAZITE_TEST_HEAP_CHECK", {}).getIntValue();
+
+    if (every <= 0)
+        return;
+
+    for (const auto kind : { _CRT_WARN, _CRT_ERROR, _CRT_ASSERT })
+    {
+        _CrtSetReportMode (kind, _CRTDBG_MODE_FILE);
+        _CrtSetReportFile (kind, _CRTDBG_FILE_STDERR);
+    }
+
+    _CrtSetReportHook2 (_CRT_RPTHOOK_INSTALL, &reportHeapDamage);
+    auto flags = _CrtSetDbgFlag (_CRTDBG_REPORT_FLAG);
+    flags = every == 1 ? flags | _CRTDBG_CHECK_ALWAYS_DF : (flags & 0x0000ffff) | (std::min (every, 0x7fff) << 16);
+
+    if (juce::SystemStats::getEnvironmentVariable ("PHAZITE_TEST_HEAP_KEEP_FREED", {}).isNotEmpty())
+        flags |= _CRTDBG_DELAY_FREE_MEM_DF;
+
+    _CrtSetDbgFlag (flags);
+    std::fprintf (stderr, "The debug heap checks itself every %d allocations and releases%s.\n", every,
+                  (flags & _CRTDBG_DELAY_FREE_MEM_DF) != 0 ? ", keeping what is freed" : "");
+    std::fflush (stderr);
+}
+#endif
 } // namespace
 
 int main (int argc, char** argv)
 {
     keepTimerResolution();
+
+#if JUCE_WINDOWS && defined(_DEBUG)
+    checkHeapWhereAsked();
+#endif
 
     // From the start, before any thread that could assert or log is running.
     auto& assertions = AssertionNet::get();

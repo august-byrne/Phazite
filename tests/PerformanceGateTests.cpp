@@ -6295,3 +6295,50 @@ TEST_CASE ("Performance gate: the sampler's editor in Instrument mode asks for i
             CHECK (*allocations == 0);
     }
 }
+
+TEST_CASE ("Performance gate: an instrument of long recordings reads only their heads as it loads, however long they are, and "
+           "arrives without a plan")
+{
+    // Recordings longer than twice their heads are read from disk as they play (model/devices/internal/SamplerInstruments.h):
+    // a load reads their heads alone, in whole chunks (engine/audio/RecordingFile.h), the same for 5 s as for 30 s.
+    phazite::test::TestSong s;
+    auto& song = getSong (s);
+    const auto first = s.setInstrument (s.firstTrack, phazite::devices::Sampler::typeID);
+    const auto second = s.setInstrument (s.addTrack ("Second"), phazite::devices::Sampler::typeID);
+    const auto writeKeys = [&s] (const juce::String& name, double seconds)
+    {
+        const auto folder = s.getSoundsFolder().getChildFile (name);
+        phazite::test::writeSound (folder.getChildFile ("low.wav"), seconds, 130.81);
+        phazite::test::writeSound (folder.getChildFile ("high.wav"), seconds, 523.25);
+        const auto file = folder.getChildFile (name + ".sfz");
+        REQUIRE (file.replaceWithText ("<region> sample=low.wav hikey=59 pitch_keycenter=48\n"
+                                       "<region> sample=high.wav lokey=60 pitch_keycenter=72\n"));
+        return file;
+    };
+    const auto shorter = writeKeys ("Five", 5.0);
+    const auto longer = writeKeys ("Thirty", 30.0);
+    phazite::test::PlanCounter plans (s.context);
+
+    const auto readFor = [&] (phazite::DeviceID sampler, const juce::File& file)
+    {
+        const auto before = phazite::countInstrumentSamplesRead();
+        REQUIRE (phazite::setSamplerInstrument (song, sampler, file));
+        CHECK (plans.take() <= 1); // the edit's own
+        REQUIRE (phazite::test::runTimersUntil (
+            [&]
+            {
+                const auto* played = phazite::makeDeviceHandle (song, sampler).getProcessor<phazite::devices::Sampler>();
+                return played != nullptr && played->getInstrument() != nullptr;
+            }));
+        CHECK (plans.take() == 0);
+        CHECK (phazite::getInstrumentInfo (song, sampler).recordingsOnDisk == 2);
+        return phazite::countInstrumentSamplesRead() - before;
+    };
+
+    // Measured 2026-12-07: 114,688 samples for either (low.wav's head 5 chunks of 8,192, high.wav's 9); 441,000 and
+    // 2,646,000 read whole.
+    const auto fewer = readFor (first, shorter);
+    const auto more = readFor (second, longer);
+    CHECK (fewer == 114688);
+    CHECK (more == fewer);
+}
