@@ -164,7 +164,7 @@
       "name": "linux-tsan",
       "inherits": "linux-test-base",
       "configurePreset": "linux-tsan",
-      "description": "Known data races in JUCE, which Phazite can't change, would be suppressed in tools/tsan-suppressions.txt (none now). A crash is reported by ThreadSanitizer, with its stack, not by doctest's signal handler (allow_user_segv_handler=0).",
+      "description": "Known data races in JUCE, which Phazite can't change, are suppressed in tools/tsan-suppressions.txt (one now: glibc's mktime under a lock ThreadSanitizer can't see). A crash is reported by ThreadSanitizer, with its stack, not by doctest's signal handler (allow_user_segv_handler=0).",
       "environment": { "TSAN_OPTIONS": "suppressions=${sourceDir}/tools/tsan-suppressions.txt:allow_user_segv_handler=0" }
     },
     { "name": "linux-clang",     "inherits": "linux-test-base",   "configurePreset": "linux-clang" }

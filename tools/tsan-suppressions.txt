@@ -5,4 +5,9 @@
 # The linux-tsan test preset passes this file to the tests. To run the app with it:
 #   TSAN_OPTIONS=suppressions=tools/tsan-suppressions.txt setarch $(uname -m) -R build/linux-tsan/Phazite_artefacts/RelWithDebInfo/Phazite
 
-# None now.
+# Two threads in JUCE's juce::Time made of a local date and time at once (mktime_local(), juce_Time.cpp: a zip's entries'
+# times as juce::ZipFile opens, two sound packs unpacking at once). glibc's mktime() reads the time zone again on each
+# call while TZ is unset, freeing and copying its name, under a lock of its own that ThreadSanitizer cannot see (libc is
+# not built for it): it reports the free against the other thread's copy. No race: docs/realtime-audit.md, "How it is
+# measured".
+race:mktime_local

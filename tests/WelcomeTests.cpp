@@ -386,10 +386,13 @@ TEST_CASE ("The welcome window's piano row offers Cancel while the pack installs
     // Held as it unpacks: Cancel, which says what it does.
     auto& button = grand.getMainButton();
     phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return unpacking.load() && button.getButtonText() == juce::String ("Cancel"); }));
+    // The row follows the pack a message later than the pack's own thread reaches the unpacking, and its button says
+    // Cancel while it downloads too: the wait is for the tooltip of the installing.
+    const juce::String stopsInstalling ("Stops the installation, and leaves nothing of it behind");
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return unpacking.load() && button.getButtonText() == juce::String ("Cancel") && button.getTooltip() == stopsInstalling; }));
     CHECK (pack.getState() == phazite::SoundPack::State::installing);
     CHECK (button.isVisible());
-    CHECK (button.getTooltip() == juce::String ("Stops the installation, and leaves nothing of it behind"));
     CHECK (grand.showsProgress());
 
     phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
