@@ -31,6 +31,7 @@
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/reverb/Reverb.h"
+#include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "engine/nodes/NoteSequence.h"
 #include "model/arrangement/AudioClipModel.h"
@@ -70,6 +71,7 @@
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/midi/internal/MidiLinks.h"
@@ -6104,4 +6106,38 @@ TEST_CASE ("Performance gate: the selected automation points are found allocatin
     // Measured 2026-12-03 (MSVC's Debug build): 5 and 5 for either curve; 18 and 410 while each ask made the set.
     CHECK (many->first == few->first);
     CHECK (many->second == few->second);
+}
+
+TEST_CASE ("Performance gate: an instrument that arrives gives the engine no plan, and a second sampler naming a loaded one reads "
+           "no file")
+{
+    // The sampler takes what arrives from its load as it plays (SongPlayer::takeInstrument()), and a load serves every
+    // sampler that names its file (model/devices/internal/SamplerInstruments.h).
+    phazite::test::TestSong s;
+    auto& song = getSong (s);
+    const auto first = s.setInstrument (s.firstTrack, phazite::devices::Sampler::typeID);
+    const auto second = s.setInstrument (s.addTrack ("Second"), phazite::devices::Sampler::typeID);
+    const auto folder = s.getSoundsFolder().getChildFile ("Grand");
+    phazite::test::writeSound (folder.getChildFile ("low.wav"), 0.2, 130.81);
+    phazite::test::writeSound (folder.getChildFile ("high.wav"), 0.2, 523.25);
+    const auto grand = folder.getChildFile ("Grand.sfz");
+    REQUIRE (grand.replaceWithText ("<region> sample=low.wav hikey=59\n<region> sample=high.wav lokey=60\n"));
+    phazite::test::PlanCounter plans (s.context);
+
+    const auto arrived = [&song] (phazite::DeviceID sampler)
+    {
+        const auto* played = phazite::makeDeviceHandle (song, sampler).getProcessor<phazite::devices::Sampler>();
+        return played != nullptr && played->getInstrument() != nullptr;
+    };
+
+    REQUIRE (phazite::setSamplerInstrument (song, first, grand));
+    CHECK (plans.take() <= 1); // the edit's own: its mode set by hand and its sound, taken at once
+    REQUIRE (phazite::test::runTimersUntil ([&] { return arrived (first); }));
+    CHECK (plans.take() == 0);
+
+    const auto read = phazite::countInstrumentFilesRead();
+    REQUIRE (phazite::setSamplerInstrument (song, second, grand));
+    REQUIRE (phazite::test::runTimersUntil ([&] { return arrived (second); }));
+    CHECK (phazite::countInstrumentFilesRead() == read);
+    CHECK (plans.take() <= 1);
 }

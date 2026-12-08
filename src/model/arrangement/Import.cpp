@@ -30,7 +30,7 @@ namespace
     // holds no clips; a file dropped on a return went on it, unheard).
     bool suitsTrack (const Song& song, TrackID track, FileKind kind)
     {
-        return kind != FileKind::other && canTrackHold (song, track, kind == FileKind::midi);
+        return isClipFile (kind) && canTrackHold (song, track, kind == FileKind::midi);
     }
 
     // What a MIDI file holds for a clip: the notes and controller events of its first track with notes, as the song keeps
@@ -166,6 +166,9 @@ FileKind getFileKind (const juce::File& file)
 
     if (extension.isNotEmpty() && getAudioFormats().findFormatForFileExtension (extension) != nullptr)
         return FileKind::audio;
+
+    if (extension == ".sfz")
+        return FileKind::instrument;
 
     return FileKind::other;
 }
@@ -639,6 +642,7 @@ ClipID addImportedFile (Song& song, TrackID track, const ImportedFile& imported,
             return addClip (song, clip, &notes);
         }
 
+        case FileKind::instrument: // played by a sampler (model/devices/internal/SamplerInstruments.h), never a clip
         case FileKind::other:
         default:
             return {};
@@ -676,7 +680,7 @@ std::vector<ClipID> addImportedFiles (Song& song, const std::vector<ImportedFile
         const auto& file = imported.file;
         const auto kind = imported.kind;
 
-        if (kind == FileKind::other)
+        if (! isClipFile (kind))
             continue;
 
         // A new track is named after the file, and colored by what its name says it is.
@@ -915,7 +919,7 @@ std::unique_ptr<AudioWork::Job> makeImportJob (const Song& song, const juce::Str
     juce::StringArray importable;
 
     for (const auto& path : paths)
-        if (getFileKind (juce::File (path)) != FileKind::other)
+        if (isClipFile (getFileKind (juce::File (path))))
             importable.add (path);
 
     if (importable.isEmpty())

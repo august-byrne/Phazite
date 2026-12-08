@@ -9,6 +9,7 @@
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/XmlReader.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/transport/internal/Recording.h"
 #include "model/versions/internal/VersionHistory.h"
 
@@ -168,8 +169,48 @@ namespace
             }
         }
 
+        // An instrument's recordings are no project's audio, which a sampler names through the instrument alone
+        // (SamplerInstruments.h): never offered. Those its SFZ file names, found as its load finds them; and, for one in a
+        // folder of its own, its tree (its folder and the two above it, within the folder looked in), where an instrument
+        // keeps what its text doesn't name (another program's recordings). One straight in Audio or Generated shields only what
+        // it names: its tree would be the whole folder. One whose text can't be read there shields that folder, what it names
+        // being unknown.
+        juce::Array<juce::File> instrumentTrees;
+        std::set<juce::File> recordings;
+
         for (const auto& file : files)
-            if (getFileKind (file) == FileKind::audio && used.count (file) == 0)
+        {
+            if (getFileKind (file) != FileKind::instrument)
+                continue;
+
+            const auto scanned =
+                file.isAChildOf (folder.getChildFile ("Audio")) ? folder.getChildFile ("Audio") : folder.getChildFile ("Generated");
+            auto tree = file.getParentDirectory();
+
+            for (int up = 0; up < 2 && tree.getParentDirectory().isAChildOf (scanned); ++up)
+                tree = tree.getParentDirectory();
+
+            const auto named = findInstrumentRecordings (file, shouldStop);
+
+            if (shouldStop != nullptr && shouldStop())
+                return std::nullopt;
+
+            if (named.has_value())
+                recordings.insert (named->begin(), named->end());
+
+            if (tree != scanned || ! named.has_value())
+                instrumentTrees.addIfNotAlreadyThere (tree);
+        }
+
+        const auto isInInstrument = [&instrumentTrees, &recordings] (const juce::File& file)
+        {
+            return recordings.count (file) > 0
+                   || std::any_of (instrumentTrees.begin(), instrumentTrees.end(),
+                                   [&file] (const juce::File& tree) { return file.isAChildOf (tree); });
+        };
+
+        for (const auto& file : files)
+            if (getFileKind (file) == FileKind::audio && used.count (file) == 0 && ! isInInstrument (file))
                 found.files.push_back ({ file, file.getRelativePathFrom (folder).replaceCharacter ('\\', '/'), file.getSize() });
 
         std::sort (found.files.begin(), found.files.end(),

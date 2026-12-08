@@ -70,6 +70,14 @@ The owner's round of roadmap steps and of what the model still held of JUCE's tr
   into its regions and sound files, with the regions left out by why and a list of what Phazite doesn't read;
   controllers read once at their starting values; paths kept inside the instrument's folder; bounded in size and
   linear in time whatever the text holds. Nothing reaches the window yet.
+- **4.10 (part): a sampler names an SFZ instrument, loaded in the background** (2026-12-07): the song saves the
+  instrument's file by name (inside the project's folder relative to it), and its recordings load on a background
+  job while the window stays free: one load for every sampler, song and project that names the same real file, read
+  anew when the SFZ or its includes change on disk or on Reload, stopped when nothing names it any more, with the last
+  two let go kept for an Undo within 512 MiB. A render that no session plays (an old version's export) loads its own
+  and begins when they are in; a render says which instrument failed and why instead of playing it silent. Save As
+  names an instrument outside the copied folders whole, and Clean Up never offers the recordings an instrument
+  names. The model's functions are there; the window's side comes next.
 - **A4, the rest: the design tokens in files a designer edits, a gallery and a guide** (2026-12-07): every colour, size,
   spacing, corner, text size, line weight and time of the window is in `resources/design/*.tokens.json` (the Design
   Tokens Community Group's format, 2025.10), which the build makes into C++ and refuses with the file, the token and the

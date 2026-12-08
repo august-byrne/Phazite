@@ -23,11 +23,19 @@ enum class FileKind
 {
     audio,
     midi,
+    instrument,
     other
 };
 
-// What a file is, by its extension: audio that Phazite reads (model/engine/AudioFiles.h), a MIDI file, or neither.
+// What a file is, by its extension: audio that Phazite reads (model/engine/AudioFiles.h), a MIDI file, an instrument's SFZ
+// file (".sfz" in any case: model/devices/internal/SamplerInstruments.h, which the sampler plays and no clip), or none of
+// them. And whether a kind goes on a track as a clip: audio and MIDI files alone.
 FileKind getFileKind (const juce::File&);
+
+inline bool isClipFile (FileKind kind)
+{
+    return kind == FileKind::audio || kind == FileKind::midi;
+}
 
 // The project's copy of an audio file, in its Audio folder. The file is copied there unless it is in the
 // project already or the folder has an identical copy; a different file of the same name gets a new

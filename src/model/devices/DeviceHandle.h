@@ -13,6 +13,7 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/wavetable/Wavetable.h"
 #include "model/base/IDs.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/mixer/SidechainChoice.h"
 
 #include <memory>
@@ -106,6 +107,14 @@ public:
     std::shared_ptr<const devices::impulse::Sound> getImpulseSound() const;
     bool canTakeImpulseFile (const juce::File&) const;
     bool setImpulseFile (const juce::File&) const;
+
+    // The sampler's instrument (model/devices/SamplerInstrumentModel.h): what it is and how far its load is; putting one on it
+    // (which plays it in Instrument mode) or taking it off, each an undo step; and reading its files again, which is none.
+    // setInstrument() returns false for a file that isn't an instrument's, or another device.
+    InstrumentInfo getInstrumentInfo() const;
+    bool setInstrument (const juce::File&) const;
+    void clearInstrument() const;
+    void reloadInstrument() const;
 
     // What goes into the device and comes out, for its editor's displays (devices/core/DeviceScope.h); nullptr once the
     // device is gone. Ask each time: never keep the pointer.

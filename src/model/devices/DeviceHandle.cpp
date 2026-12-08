@@ -5,6 +5,7 @@
 #include "internal/DrumKit.h"
 #include "internal/ParameterHandle.h"
 #include "internal/ReverbSound.h"
+#include "internal/SamplerInstruments.h"
 #include "internal/SamplerSound.h"
 #include "internal/Swap.h"
 #include "internal/Wavetables.h"
@@ -360,6 +361,30 @@ bool DeviceHandle::setImpulseFile (const juce::File& file) const
                                                auto* s = weak.get();
                                                return s != nullptr && phazite::setImpulseFile (*s, id, file, *sound);
                                            } });
+}
+
+InstrumentInfo DeviceHandle::getInstrumentInfo() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getInstrumentInfo (*song, impl->id) : InstrumentInfo();
+}
+
+bool DeviceHandle::setInstrument (const juce::File& file) const
+{
+    auto* song = songOf (impl);
+    return song != nullptr && setSamplerInstrument (*song, impl->id, file);
+}
+
+void DeviceHandle::clearInstrument() const
+{
+    if (auto* song = songOf (impl))
+        clearSamplerInstrument (*song, impl->id);
+}
+
+void DeviceHandle::reloadInstrument() const
+{
+    if (auto* song = songOf (impl))
+        reloadSamplerInstrument (*song, impl->id);
 }
 
 devices::DeviceScope* DeviceHandle::getScope() const

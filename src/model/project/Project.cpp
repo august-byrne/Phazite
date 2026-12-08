@@ -31,6 +31,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AppInfo.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Containers.h"
@@ -1244,7 +1245,16 @@ juce::Result Project::finishCopyAs (const juce::File& copy, const juce::File& fo
     storeForSaving (*song);
     compareStoredStates(); // which this project's file doesn't hold
 
-    if (const auto written = writeProjectFile (getSongState (*song), newFile); written.failed())
+    // An instrument kept in this project's folder but outside what the copy takes along named by its whole path, as the
+    // copy's folder doesn't hold it (SamplerInstruments.h: nameInstrumentsForCopy()).
+    const auto oldFolder = song->getFile().getParentDirectory();
+    juce::Array<juce::File> copied;
+
+    for (const auto* name : foldersCopied)
+        copied.add (oldFolder.getChildFile (name));
+
+    if (const auto written = writeProjectFile (nameInstrumentsForCopy (getSongState (*song), oldFolder, folder, copied), newFile);
+        written.failed())
     {
         folder.deleteRecursively(); // so that the name can be tried again
         return juce::Result::fail ("Phazite couldn't write the project file " + newFile.getFullPathName() + ": "

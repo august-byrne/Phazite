@@ -1351,6 +1351,66 @@ TEST_CASE ("An instrument on disk is read with the files it includes from its ow
     }
 }
 
+TEST_CASE ("An instrument on disk lists the files its text was read from, and its read stops between two of them once asked to")
+{
+    phazite::test::TemporaryFolder temporary;
+    const auto folder = temporary.folder.getChildFile ("Kit");
+    REQUIRE (folder.createDirectory());
+    REQUIRE (folder.getChildFile ("Kit.sfz").replaceWithText ("#include \"a.sfzh\"\n#include \"b.sfzh\"\n#include \"a.sfzh\"\n"));
+    REQUIRE (folder.getChildFile ("a.sfzh").replaceWithText ("<region> sample=a.wav\n"));
+    REQUIRE (folder.getChildFile ("b.sfzh").replaceWithText ("<region> sample=b.wav\n"));
+
+    // Each once, the main file first, where they lie.
+    const auto read = sfz::readFile (folder.getChildFile ("Kit.sfz"));
+    REQUIRE (read.problem == sfz::Problem::none);
+    REQUIRE (read.files.size() == 3);
+    CHECK (read.files[0] == folder.getChildFile ("Kit.sfz"));
+    CHECK (read.files[1] == folder.getChildFile ("a.sfzh"));
+    CHECK (read.files[2] == folder.getChildFile ("b.sfzh"));
+    CHECK (sfz::read ("<region> sample=a.wav", [] (const std::string&) { return std::nullopt; }).files.empty());
+
+    // Asked to stop at its second include: it ends there, with nothing.
+    auto asked = 0;
+    const auto stopped = sfz::readFile (folder.getChildFile ("Kit.sfz"), {}, [&asked] { return ++asked >= 2; });
+    CHECK (stopped.problem == sfz::Problem::stopped);
+    CHECK (stopped.regions.empty());
+    CHECK (stopped.files.empty());
+    CHECK (asked == 2);
+}
+
+TEST_CASE ("A link on an instrument's way is read, never followed out of its tree: one that leads out and back in is refused")
+{
+    // The tree: Library. Library/Kit/Out leads out to Away, and Away/Back leads back in to Library/Samples.
+    phazite::test::TemporaryFolder temporary;
+    const auto library = temporary.folder.getChildFile ("Library");
+    const auto kit = library.getChildFile ("Drums/Kit");
+    const auto samples = library.getChildFile ("Samples");
+    const auto away = temporary.folder.getChildFile ("Away");
+    REQUIRE (kit.createDirectory());
+    REQUIRE (samples.createDirectory());
+    REQUIRE (away.createDirectory());
+    REQUIRE (samples.getChildFile ("hit.wav").replaceWithText ("not a sound, but a file"));
+    REQUIRE (samples.getChildFile ("in.sfzh").replaceWithText ("<region> sample=hit.wav\n"));
+    REQUIRE (kit.getChildFile ("Kit.sfz").replaceWithText ("#include \"Out/Back/in.sfzh\"\n"));
+
+    if (! phazite::test::linkFolder (kit.getChildFile ("Out"), away) || ! phazite::test::linkFolder (away.getChildFile ("Back"), samples)
+        || ! phazite::test::linkFolder (kit.getChildFile ("In"), samples))
+    {
+        MESSAGE ("skipped: this system made no link to a folder");
+        return;
+    }
+
+    const auto main = kit.getChildFile ("Kit.sfz");
+    CHECK_FALSE (sfz::findFileInTree (main, "Out/Back/hit.wav").has_value());
+    CHECK (sfz::readFile (main).problem == sfz::Problem::fileMissing);
+
+    // One that stays inside is followed as before, its target named where it lies.
+    const auto inside = sfz::findFileInTree (main, "In/hit.wav");
+    REQUIRE (inside.has_value());
+    CHECK (*inside == samples.getChildFile ("hit.wav"));
+    CHECK (sfz::findFileInTree (main, "../../Samples/hit.wav") == std::optional (samples.getChildFile ("hit.wav")));
+}
+
 TEST_CASE ("The reader's work grows in proportion to the regions it reads")
 {
     auto makeText = [] (int regions)

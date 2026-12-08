@@ -16,6 +16,7 @@
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "UiTestHelpers.h"
+#include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Import.h"
@@ -25,6 +26,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/XmlReader.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/EngineContext.h"
 #include "model/engine/internal/PluginScanner.h"
@@ -54,6 +56,7 @@
 
 #include <juce_cryptography/juce_cryptography.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -1781,6 +1784,178 @@ TEST_CASE ("Fuzz: an SFZ instrument's text is read into an instrument that holds
                    };
 
                    return checkSfzInstrument (phazite::sfz::read (text, includes, limits), limits);
+               });
+}
+
+namespace
+{
+// Watches what a load opens (setInstrumentReadHook()) for as long as it lives: a file outside the instrument's tree (its
+// folder and the two above it) is counted, as the load must never open one.
+struct OpensWithin
+{
+    explicit OpensWithin (juce::File treeRoot)
+        : root (std::move (treeRoot))
+    {
+        phazite::setInstrumentReadHook (
+            [this] (const juce::File& file)
+            {
+                if (! file.isAChildOf (root))
+                    ++outside;
+            });
+    }
+
+    ~OpensWithin() { phazite::setInstrumentReadHook (nullptr); }
+
+    juce::File root;
+    std::atomic<int> outside { 0 };
+
+    JUCE_DECLARE_NON_COPYABLE (OpensWithin)
+};
+
+// What the sampler holds of a loaded instrument, checked as the fuzz cases check it: why it doesn't hold together, or
+// nothing.
+std::string checkLoadedInstrument (const phazite::devices::Sampler& sampler)
+{
+    const auto* instrument = sampler.getInstrument();
+
+    if (instrument == nullptr)
+        return {};
+
+    const auto sources = instrument->getSources();
+
+    for (const auto& region : instrument->getRegions())
+    {
+        if (region.source < 0 || (size_t) region.source >= sources.size())
+            return "a region plays a recording the instrument hasn't";
+
+        if (region.lowKey > region.highKey || region.lowVelocity > region.highVelocity)
+            return "a region's range is upside down";
+
+        if (region.group > instrument->getRegions().size() || region.offBy > instrument->getRegions().size())
+            return "a group past the groups the regions are in";
+
+        const auto length = sources[(size_t) region.source]->getLength();
+
+        if (region.loop != phazite::devices::SamplerInstrument::Loop::none
+            && (region.loopStart < 0 || region.loopEnd > length || region.loopStart >= region.loopEnd))
+            return "a loop outside its recording";
+    }
+
+    return {};
+}
+
+} // namespace
+
+TEST_CASE ("Fuzz: an SFZ instrument loads into the sampler as one that holds together, or none, its sound files found within its folder")
+{
+    // A folder of real recordings: one with its own note and loop, one named in another case, one that isn't sound; and
+    // seeds that name them, by every rule the load finds a file by, and one outside the instrument's tree.
+    phazite::test::TemporaryFolder temp;
+    const auto library = temp.folder.getChildFile ("Library");
+    const auto kit = library.getChildFile ("Drums/Kit");
+    phazite::test::writeSound (kit.getChildFile ("samples/a.wav"), 0.2, 220.0);
+    phazite::test::writeSound (kit.getChildFile ("B.WAV"), 0.1, 440.0);
+    phazite::test::writeSound (temp.folder.getChildFile ("outside.wav"), 0.1, 440.0);
+    REQUIRE (kit.getChildFile ("noise.wav").replaceWithText ("not a sound"));
+    const auto main = kit.getChildFile ("Fuzz.sfz");
+    const auto song = phazite::createSong (temp.folder.getChildFile ("Song.phazite"));
+    const juce::String instrument ("Library/Drums/Kit/Fuzz.sfz"); // as a sampler names it, from the song's folder
+    OpensWithin opens (library);
+
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto* text : { "<region> sample=samples/a.wav lokey=0 hikey=60 loop_mode=loop_continuous\n"
+                              "<region> sample=b.wav lokey=61 group=2 off_by=3 trigger=release\n"
+                              "<region> sample=noise.wav <region> sample=../Kit/samples/A.WAV offset=99999 end=10\n",
+                              "<group> seq_length=3 lorand=0.2 hirand=0.9 <region> sample=samples\\a.wav seq_position=2 "
+                              "pitch_keycenter=sample loop_start=10 loop_end=4000 group=3 off_by=2\n"
+                              "<region> sample=missing.wav <region> sample=SAMPLES/A.wav loop_mode=loop_sustain\n",
+                              "<region> sample=../../../outside.wav <region> sample=../../../Library/Drums/Kit/B.wav\n" })
+        seeds.emplace_back (text, std::strlen (text));
+
+    for (const auto& text : getSfzTestTexts())
+        seeds.emplace_back (text.main.data(), text.main.size());
+
+    fuzz::run ("SFZ instruments loaded", seeds, fuzz::Shape::bytes, 100,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (! main.replaceWithData (input.getData(), input.getSize()))
+                       return "the instrument couldn't be written";
+
+                   phazite::devices::Sampler sampler;
+                   phazite::loadSamplerInstrument (sampler, *song, instrument, true);
+
+                   if (opens.outside.load() != 0)
+                       return "the load opened a file outside the instrument's tree";
+
+                   return checkLoadedInstrument (sampler);
+               });
+}
+
+TEST_CASE ("Fuzz: an SFZ instrument's sound files, their headers and smpl chunks damaged, load as recordings that hold together, "
+           "or none")
+{
+    // The instrument's text stays; what it names is damaged: a looped recording with its own note (its smpl chunk) and one
+    // without, written by JUCE's writer as a recording tool would, then each round's bytes written over the first.
+    phazite::test::TemporaryFolder temp;
+    const auto library = temp.folder.getChildFile ("Library");
+    const auto kit = library.getChildFile ("Piano/Kit");
+    const auto damaged = kit.getChildFile ("samples/a.wav");
+    REQUIRE (damaged.getParentDirectory().createDirectory().wasOk());
+    phazite::test::writeSound (kit.getChildFile ("b.wav"), 0.05, 440.0);
+    REQUIRE (kit.getChildFile ("Fuzz.sfz")
+                 .replaceWithText ("<region> sample=samples/a.wav lokey=0 hikey=60 pitch_keycenter=sample\n"
+                                   "<region> sample=samples/a.wav lokey=61 hikey=99 loop_mode=loop_continuous end=100000\n"
+                                   "<region> sample=b.wav key=100 loop_mode=loop_sustain loop_start=0 loop_end=500\n"));
+    const auto song = phazite::createSong (temp.folder.getChildFile ("Song.phazite"));
+    const juce::String instrument ("Library/Piano/Kit/Fuzz.sfz"); // as a sampler names it, from the song's folder
+    OpensWithin opens (library);
+
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto withChunk : { true, false })
+    {
+        juce::AudioBuffer<float> buffer (1, 2205);
+
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+            buffer.setSample (0, i, 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 441.0 * i / 44100.0));
+
+        std::unordered_map<juce::String, juce::String> metadata;
+
+        if (withChunk)
+        {
+            metadata["MidiUnityNote"] = "64";
+            metadata["NumSampleLoops"] = "1";
+            metadata["Loop0Type"] = "0";
+            metadata["Loop0Start"] = "100";
+            metadata["Loop0End"] = "1099";
+        }
+
+        juce::MemoryBlock bytes;
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream> (bytes, false);
+        auto writer = juce::WavAudioFormat().createWriterFor (
+            stream,
+            juce::AudioFormatWriterOptions {}.withSampleRate (44100.0).withNumChannels (1).withBitsPerSample (16).withMetadataValues (
+                metadata));
+        REQUIRE (writer != nullptr);
+        writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+        writer.reset();
+        seeds.push_back (std::move (bytes));
+    }
+
+    fuzz::run ("SFZ instruments' sound files", seeds, fuzz::Shape::bytes, 150,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (! damaged.replaceWithData (input.getData(), input.getSize()))
+                       return "the recording couldn't be written";
+
+                   phazite::devices::Sampler sampler;
+                   phazite::loadSamplerInstrument (sampler, *song, instrument, true);
+
+                   if (opens.outside.load() != 0)
+                       return "the load opened a file outside the instrument's tree";
+
+                   return checkLoadedInstrument (sampler);
                });
 }
 

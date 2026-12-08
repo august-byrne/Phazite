@@ -14,7 +14,11 @@
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/FactoryWavetables.h"
 #include "model/arrangement/AudioClipModel.h"
+#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/mixer/MixerModel.h"
+#include "model/notes/internal/Notes.h"
+#include "model/project/internal/ProjectContext.h"
 
 #include <algorithm>
 #include <cmath>
@@ -392,6 +396,75 @@ bool soundsLikeTheSampler (const Fingerprint& fingerprint, const juce::AudioBuff
     ok = playsPitch (audio, 2.25, 0.45, 98.0, 0.05, "G2 should play it a fifth up") && ok;
     ok = isLouder (fingerprint, 10, 8, 20.0f, "a note let go stops, and the next starts") && ok;
     return isBetween (fingerprint, 35, -100.0f, -60.0f, "nothing plays after the last note") && ok;
+}
+
+// Phazite's sampler playing an instrument (SamplerInstruments.h) of what SFZ files are made of, each on keys of its own,
+// at 120 BPM (a beat is half a second): two velocity layers on A3 (soft 220 Hz, loud 330 Hz); a round robin of two on C4
+// (300, then 400 Hz); a release sound on E4 (600 Hz, as its key comes up); a quarter of a second of 480 Hz looped on G4;
+// a cut group, A4's hum (250 Hz) cut by B4 (500 Hz); and D4 (350 Hz) held by the sustain pedal after its key is up. The
+// one below a key's played on its own key. Loaded before the render, as a render waits for none.
+void addSamplerInstrumentSong (TestSong& song)
+{
+    song.setTempo (120.0);
+    const auto track = song.firstTrack;
+    const auto sampler = song.setInstrument (track, phazite::devices::Sampler::typeID);
+    const auto folder = song.getSoundsFolder().getChildFile ("Kinds");
+    phazite::test::writeSound (folder.getChildFile ("soft.wav"), 2.0, 220.0);
+    phazite::test::writeSound (folder.getChildFile ("loud.wav"), 2.0, 330.0);
+    phazite::test::writeSound (folder.getChildFile ("first.wav"), 2.0, 300.0);
+    phazite::test::writeSound (folder.getChildFile ("second.wav"), 2.0, 400.0);
+    phazite::test::writeSound (folder.getChildFile ("release.wav"), 0.4, 600.0);
+    phazite::test::writeSound (folder.getChildFile ("loop.wav"), 0.25, 480.0); // 11,025 samples, 120 whole turns
+    phazite::test::writeSound (folder.getChildFile ("hum.wav"), 2.0, 250.0);
+    phazite::test::writeSound (folder.getChildFile ("cut.wav"), 2.0, 500.0);
+    phazite::test::writeSound (folder.getChildFile ("held.wav"), 2.0, 350.0);
+    const auto instrument = folder.getChildFile ("Kinds.sfz");
+    REQUIRE (instrument.replaceWithText ("<group> ampeg_release=0.05\n"
+                                         "<region> sample=soft.wav key=57 hivel=80\n"
+                                         "<region> sample=loud.wav key=57 lovel=81\n"
+                                         "<region> sample=first.wav key=60 seq_length=2 seq_position=1\n"
+                                         "<region> sample=second.wav key=60 seq_length=2 seq_position=2\n"
+                                         "<region> sample=release.wav key=64 trigger=release loop_mode=one_shot\n"
+                                         "<region> sample=loop.wav key=67 loop_mode=loop_continuous loop_start=0 loop_end=11024\n"
+                                         "<region> sample=hum.wav key=69 group=1 off_by=2\n"
+                                         "<region> sample=cut.wav key=71 group=2\n"
+                                         "<region> sample=held.wav key=62\n"));
+    auto& played = *phazite::findSong (song.context);
+    REQUIRE (phazite::setSamplerInstrument (played, sampler, instrument));
+    REQUIRE (phazite::test::runTimersUntil (
+        [&] { return phazite::getInstrumentInfo (played, sampler).state == phazite::InstrumentInfo::State::loaded; }));
+
+    const auto clip = song.addMidiClip (track, 0.0, 12.0);
+    song.addNote (clip, 57, 0.0, 1.0, 40);  // 0 to 0.5 s: soft
+    song.addNote (clip, 57, 1.0, 1.0, 120); // 0.5 to 1 s: loud
+    song.addNote (clip, 60, 2.0, 0.8);      // 1 to 1.4 s: the first of the round
+    song.addNote (clip, 60, 3.0, 0.8);      // 1.5 to 1.9 s: the second
+    song.addNote (clip, 64, 4.0, 0.5);      // 2 to 2.25 s: nothing, then its release sound
+    song.addNote (clip, 67, 5.5, 1.5);      // 2.75 to 3.5 s: looped past its recording's end
+    song.addNote (clip, 69, 7.0, 2.0);      // 3.5 to 4.5 s: the hum, cut at 3.8 s
+    song.addNote (clip, 71, 7.6, 0.8);      // 3.8 to 4.2 s: what cuts it
+    auto& model = *phazite::findSong (song.context);
+    const auto beat = [] (double at) { return phazite::BeatPosition::fromBeats (at); };
+    phazite::addControl (model, clip, beat (9.2), phazite::ControlKind::controller, 64, 127); // 4.6 s: the pedal down
+    song.addNote (clip, 62, 9.4, 0.4);                                                        // 4.7 to 4.9 s: held by it
+    phazite::addControl (model, clip, beat (10.6), phazite::ControlKind::controller, 64, 0);  // 5.3 s: up
+}
+
+// Each kind plays as an SFZ instrument says, and nothing plays where none should.
+bool soundsLikeTheInstrument (const Fingerprint& fingerprint, const juce::AudioBuffer<float>& audio)
+{
+    auto ok = playsPitch (audio, 0.1, 0.3, 220.0, 0.03, "a soft A3 should play the soft layer");
+    ok = playsPitch (audio, 0.6, 0.3, 330.0, 0.03, "a loud A3 should play the loud layer") && ok;
+    ok = playsPitch (audio, 1.05, 0.3, 300.0, 0.03, "the first C4 should play the round's first") && ok;
+    ok = playsPitch (audio, 1.55, 0.3, 400.0, 0.03, "the second C4 should play the round's second") && ok;
+    ok = isBetween (fingerprint, 21, -100.0f, -60.0f, "E4's key down plays nothing") && ok;
+    ok = playsPitch (audio, 2.3, 0.25, 600.0, 0.03, "E4's key coming up should play its release sound") && ok;
+    ok = playsPitch (audio, 3.1, 0.35, 480.0, 0.03, "G4 should loop its quarter of a second while held") && ok;
+    ok = playsPitch (audio, 3.55, 0.2, 250.0, 0.03, "A4 should hum") && ok;
+    ok = playsPitch (audio, 3.9, 0.25, 500.0, 0.03, "B4 should play alone, its group cutting A4's hum") && ok;
+    ok = isBetween (fingerprint, 44, -100.0f, -60.0f, "the hum stays cut once B4 lets go") && ok;
+    ok = playsPitch (audio, 5.0, 0.25, 350.0, 0.03, "D4 should ring on under the pedal after its key is up") && ok;
+    return isBetween (fingerprint, 56, -100.0f, -60.0f, "nothing plays once the pedal is up") && ok;
 }
 
 // Four hits a quarter of a second apart, at 900, 600, 450 and 300 Hz, each dying away within it, at 48 kHz: what the
@@ -961,6 +1034,16 @@ TEST_SUITE ("golden")
                                          "Phazite's sampler as it is made, its 808 bass played at its root key, C2, then an octave "
                                          "and a fifth up.",
                                          4.0, soundsLikeTheSampler));
+    }
+
+    TEST_CASE ("Golden render: an SFZ instrument on Phazite's sampler, its velocity layers, round robin, release sound, loop, "
+               "cut group and the pedal")
+    {
+        renders (addSamplerInstrumentSong, golden ("sampler-instrument",
+                                                   "an SFZ instrument on Phazite's sampler: two velocity layers, a round robin of "
+                                                   "two, a release sound, a looped recording, a cut group and a note held by the "
+                                                   "sustain pedal.",
+                                                   6.0, soundsLikeTheInstrument));
     }
 
     TEST_CASE ("Golden render: four hits in a sound file sliced on Phazite's sampler, each slice on its note")

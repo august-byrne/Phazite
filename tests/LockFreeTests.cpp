@@ -34,6 +34,7 @@
 #include "model/base/internal/WholeState.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Devices.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/internal/MidiTap.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
@@ -206,6 +207,50 @@ struct Given
     Given& operator= (const Given&) = delete;
 };
 } // namespace
+
+TEST_CASE ("What a load makes, written once on its thread, is read whole by another once it is there, never in part")
+{
+    // As an instrument's load publishes what it made (SamplerInstruments.h: WrittenOnce): a value of several parts, one of
+    // them on the heap, each written once by one thread while another reads each as soon as it says it is there.
+    struct Made
+    {
+        std::int64_t number = 0, twice = 0;
+        std::shared_ptr<const std::string> text {};
+    };
+
+    static constexpr int count = 20000;
+    std::vector<phazite::WrittenOnce<Made>> made ((size_t) count);
+    std::atomic<int> started { 0 };
+
+    std::thread writer (
+        [&]
+        {
+            ++started;
+
+            while (started.load() < 2)
+                std::this_thread::yield();
+
+            for (int i = 0; i < count; ++i)
+                made[(size_t) i].write ({ i, 2 * i, std::make_shared<const std::string> (std::to_string (i)) });
+        });
+
+    ++started;
+    int torn = 0;
+
+    for (int i = 0; i < count; ++i)
+    {
+        const Made* read = nullptr;
+
+        while ((read = made[(size_t) i].read()) == nullptr)
+            std::this_thread::yield();
+
+        if (read->number != i || read->twice != 2 * i || read->text == nullptr || *read->text != std::to_string (i))
+            ++torn;
+    }
+
+    writer.join();
+    CHECK (torn == 0);
+}
 
 TEST_CASE ("The handover raced: the audio thread's blocks never hold what was freed, and take what was given in order, the last at the end")
 {

@@ -6,6 +6,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/WholeFile.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/OfflineRender.h"
@@ -148,7 +149,7 @@ namespace
     // in the background, on one thread. Each job's player made once every clip's render it plays is there (the engine plays
     // a clip whose render isn't there silent), as that job's turn comes: a source written again since the job before (or
     // since the export began, while its plug-ins loaded) names a render of its own, made then, on the render's thread.
-    OfflineRender::Setup getRenderSetup (Song& song, double sampleRate, PluginInstances* own = nullptr)
+    OfflineRender::Setup getRenderSetup (Song& song, double sampleRate, PluginInstances* own = nullptr, juce::StringArray notices = {})
     {
         auto* session = findSession (song);
         auto* plugins = session != nullptr ? &session->getPlugins() : own;
@@ -159,7 +160,8 @@ namespace
                  .sampleRate = sampleRate,
                  .blockSize = renderBlockSize,
                  .playedShare = renderedShare,
-                 .background = session == nullptr && own != nullptr };
+                 .background = session == nullptr && own != nullptr,
+                 .notices = std::move (notices) };
     }
 
     //==============================================================================
@@ -322,10 +324,24 @@ namespace
 
             file.getParentDirectory().createDirectory();
 
-            // A song no session plays: its plug-ins in instances of its own, opened in the background (the review of known bug
-            // 166: the render's start opened each while the message thread waited), and the render begun once they are in, each
-            // played whole from its first block (not faded in as live playback does one that comes in late).
-            if (findSession (song) == nullptr && pluginHost != nullptr)
+            // A song no session plays: its samplers' instruments loaded first, in the background, by loads of its own (the
+            // message thread reads no recording: SamplerInstruments.h, OwnInstrumentLoads), then its plug-ins.
+            if (findSession (song) == nullptr)
+            {
+                ownInstruments = std::make_unique<OwnInstrumentLoads> (song);
+                ownInstruments->whenLoaded ([this, &song, settings, pluginHost] { openPlugins (song, settings, pluginHost); });
+                return;
+            }
+
+            start (song, settings);
+        }
+
+        void openPlugins (Song& song, const ExportSettings& settings, PluginHost* pluginHost)
+        {
+            // Its plug-ins in instances of its own, opened in the background (the review of known bug 166: the render's start
+            // opened each while the message thread waited), and the render begun once they are in, each played whole from its
+            // first block (not faded in as live playback does one that comes in late).
+            if (pluginHost != nullptr)
             {
                 ownPlugins = std::make_unique<PluginInstances> (song, *pluginHost, settings.sampleRate);
                 ownPlugins->sync();
@@ -346,7 +362,7 @@ namespace
             // Played into floats, written into the file, and measured on the render thread before the message thread hears.
             const OfflineRender::Job job { floats.getFile(), toSeconds (song, getExportRange (song).getEnd()), tailSeconds, std::nullopt };
             renderer = std::make_unique<OfflineRender> (
-                getRenderSetup (song, settings.sampleRate, ownPlugins.get()), std::vector { job },
+                getRenderSetup (song, settings.sampleRate, ownPlugins.get(), describeOwnFailed()), std::vector { job },
                 [settings, floatsFile = floats.getFile(), written = temporary.getFile()] (OfflineRender& render, int index,
                                                                                           const auto& readings)
                 { return writeExport (render, index, floatsFile, written, settings, readings); },
@@ -366,8 +382,12 @@ namespace
 
         void finish (const ExportReport& rendered)
         {
-            renderer = nullptr; // the project plays its plug-ins again
             auto report = rendered;
+
+            if (renderer != nullptr)
+                report.notices = renderer->getNotices();
+
+            renderer = nullptr; // the project plays its plug-ins again
 
             if (report.result.wasOk() && ! temporary.overwriteTargetFileWithTemporary())
                 report.result =
@@ -380,9 +400,15 @@ namespace
         juce::TemporaryFile temporary; // the render, until it replaces the chosen file; deleted if it never does
         juce::TemporaryFile floats { temporary.getFile().withFileExtension ("wav") }; // what is played, before it is written
         const std::function<void (const ExportReport&)> onFinished;
-        std::shared_ptr<SongRender*> alive;          // what the render thread's report holds on to
-        std::unique_ptr<PluginInstances> ownPlugins; // which the render plays, and goes after it
+        std::shared_ptr<SongRender*> alive;                 // what the render thread's report holds on to
+        std::unique_ptr<OwnInstrumentLoads> ownInstruments; // a song no session plays: what it loads, which goes after the render
+        std::unique_ptr<PluginInstances> ownPlugins;        // which the render plays, and goes after it
         std::unique_ptr<OfflineRender> renderer;
+
+        juce::StringArray describeOwnFailed() const
+        {
+            return ownInstruments != nullptr ? ownInstruments->describeFailed() : juce::StringArray();
+        }
 
         JUCE_DECLARE_NON_COPYABLE (SongRender)
     };
@@ -421,6 +447,19 @@ namespace
                 return;
             }
 
+            // A song no session plays: its samplers' instruments loaded first, in the background (OwnInstrumentLoads).
+            if (findSession (song) == nullptr)
+            {
+                ownInstruments = std::make_unique<OwnInstrumentLoads> (song);
+                ownInstruments->whenLoaded ([this, &song, settings] { start (song, settings); });
+                return;
+            }
+
+            start (song, settings);
+        }
+
+        void start (Song& song, const ExportSettings& settings)
+        {
             const auto channels = getStemChannels (song);
             const auto end = toSeconds (song, getExportRange (song).getEnd());
             std::vector<OfflineRender::Job> jobs;
@@ -437,8 +476,9 @@ namespace
             }
 
             renderer = std::make_unique<OfflineRender> (
-                getRenderSetup (song, settings.sampleRate), jobs,
-                [settings, jobs, files] (OfflineRender& render, int index, const auto& readings)
+                getRenderSetup (song, settings.sampleRate, nullptr,
+                                ownInstruments != nullptr ? ownInstruments->describeFailed() : juce::StringArray()),
+                jobs, [settings, jobs, files] (OfflineRender& render, int index, const auto& readings)
                 { return writeExport (render, index, jobs[(size_t) index].file, files[(size_t) index], settings, readings); },
                 [weakAlive = std::weak_ptr<StemsRender*> (alive),
                  report = ExportReport { juce::Result::ok(), folder, seconds }] (const juce::Result& result) mutable
@@ -462,8 +502,12 @@ namespace
 
         void finish (const ExportReport& rendered)
         {
-            renderer = nullptr; // the project plays its plug-ins again
             auto report = rendered;
+
+            if (renderer != nullptr)
+                report.notices = renderer->getNotices();
+
+            renderer = nullptr; // the project plays its plug-ins again
 
             if (report.result.wasOk())
             {
@@ -490,6 +534,7 @@ namespace
         const std::function<void (const ExportReport&)> onFinished;
         std::shared_ptr<StemsRender*> alive; // what a report on its way holds on to
         juce::Array<juce::File> stems;
+        std::unique_ptr<OwnInstrumentLoads> ownInstruments; // a song no session plays: what it loads, which goes after the render
         std::unique_ptr<OfflineRender> renderer;
 
         JUCE_DECLARE_NON_COPYABLE (StemsRender)

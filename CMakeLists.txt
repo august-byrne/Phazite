@@ -503,6 +503,8 @@ target_sources(phazite_core PRIVATE
     src/model/devices/ParameterRef.h
     src/model/devices/Parameters.cpp
     src/model/devices/ReverbSound.cpp
+    src/model/devices/SamplerInstrumentModel.h
+    src/model/devices/SamplerInstruments.cpp
     src/model/devices/SamplerSound.cpp
     src/model/devices/Sfz.cpp
     src/model/devices/Sfz.h
@@ -516,6 +518,7 @@ target_sources(phazite_core PRIVATE
     src/model/devices/internal/ParameterHandle.h
     src/model/devices/internal/Parameters.h
     src/model/devices/internal/ReverbSound.h
+    src/model/devices/internal/SamplerInstruments.h
     src/model/devices/internal/SamplerSound.h
     src/model/devices/internal/Swap.h
     src/model/devices/internal/Wavetables.h
@@ -1756,6 +1759,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ReverbImpulseTests.cpp
         tests/ReverbTests.cpp
         tests/SamplerEditorTests.cpp
+        tests/SamplerInstrumentModelTests.cpp
         tests/SamplerInstrumentTests.cpp
         tests/SamplerModelTests.cpp
         tests/SamplerTests.cpp

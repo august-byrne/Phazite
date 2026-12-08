@@ -202,7 +202,17 @@ void TestSong::saveWithPluginStates()
 void TestSong::reopen (bool waitForPlugins)
 {
     saveWithPluginStates();
-    const auto file = project->getFile();
+    openAgain (project->getFile(), waitForPlugins);
+}
+
+void TestSong::reopenFrom (const juce::File& sameFile)
+{
+    saveWithPluginStates();
+    openAgain (sameFile, true);
+}
+
+void TestSong::openAgain (juce::File file, bool waitForPlugins)
+{
     setSong (context, nullptr);
     project = nullptr;
 

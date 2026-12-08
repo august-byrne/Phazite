@@ -13,6 +13,7 @@
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Containers.h"
@@ -719,6 +720,8 @@ namespace
                 else
                     device.sounds = device.sounds.erase (index);
             }
+
+            nameInstrumentIn (song, device); // a sampler's instrument, never copied either way
         }
 
         for (size_t i = 0; i < properties.size(); ++i)
@@ -876,6 +879,19 @@ namespace
                 if (sounds == nullptr)
                     return;
 
+                // A sampler's instrument, never copied (SamplerInstruments.h): named from the preset's folder where it is in
+                // it, else whole ("~/" for one under the home folder), so that the preset finds it where it is.
+                if (const auto path = sounds->getProperty (schema::samplerInstrument).toString(); path.isNotEmpty())
+                {
+                    const auto instrument =
+                        juce::File::isAbsolutePath (path) || isHomePath (path) ? readInstrumentPath (path, {}) : juce::File();
+
+                    if (instrument == juce::File())
+                        sounds->removeProperty (schema::samplerInstrument);
+                    else
+                        sounds->setProperty (schema::samplerInstrument, writeInstrumentPath (instrument, presetFile.getParentDirectory()));
+                }
+
                 for (const auto& name : getSoundFileNames (*sounds))
                 {
                     const auto path = sounds->getProperty (name).toString();
@@ -970,6 +986,15 @@ namespace
                        {
                            if (auto* sounds = object.getProperty (keys::sounds).getDynamicObject())
                            {
+                               // A sampler's instrument, from the preset's folder or whole as prepareForFile() named it.
+                               if (const auto path = sounds->getProperty (schema::samplerInstrument).toString(); path.isNotEmpty())
+                               {
+                                   if (const auto file = readInstrumentPath (path, folder); file != juce::File())
+                                       sounds->setProperty (schema::samplerInstrument, file.getFullPathName());
+                                   else
+                                       sounds->removeProperty (schema::samplerInstrument);
+                               }
+
                                for (const auto& name : getSoundFileNames (*sounds))
                                {
                                    const auto path = sounds->getProperty (name).toString();

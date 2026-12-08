@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <cwctype>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -2430,10 +2431,184 @@ namespace
         return bytes;
     }
 
+    // A path as names alone, compared as the file system compares them: on Windows ignoring case (a link's target may be
+    // written in another case than the folders it names), elsewhere exactly.
+    std::filesystem::path toComparable (const std::filesystem::path& path)
+    {
+#if JUCE_WINDOWS
+        auto text = path.lexically_normal().wstring();
+
+        for (auto& character : text)
+            character = (wchar_t) std::towlower ((wint_t) character);
+
+        return std::filesystem::path (text);
+#else
+        return path.lexically_normal();
+#endif
+    }
+
     bool isInside (const std::filesystem::path& path, const std::filesystem::path& root)
     {
-        const auto relative = path.lexically_relative (root);
+        const auto relative = toComparable (path).lexically_relative (toComparable (root));
         return ! relative.empty() && *relative.begin() != std::filesystem::path ("..");
+    }
+
+    // The names of a path inside a root (isInside()) after the root's own, in the path's case.
+    std::vector<std::filesystem::path> getNamesBelow (const std::filesystem::path& path, const std::filesystem::path& root)
+    {
+        const auto normal = path.lexically_normal();
+        const auto normalRoot = root.lexically_normal();
+        const auto rootNames = (std::size_t) std::distance (normalRoot.begin(), normalRoot.end());
+        std::vector<std::filesystem::path> names;
+        std::size_t index = 0;
+
+        for (const auto& name : normal)
+            if (index++ >= rootNames && ! name.empty())
+                names.push_back (name);
+
+        return names;
+    }
+
+    // Whether an entry is a link or a junction, by its own status (never its target's).
+    bool isLink (const std::filesystem::file_status& status)
+    {
+#if defined(_MSC_VER)
+        if (status.type() == std::filesystem::file_type::junction)
+            return true;
+#endif
+        return std::filesystem::is_symlink (status);
+    }
+
+    // A link's target as Windows may write it, "\\?\C:\..." or "\??\C:\...", without its prefix ("\\?\UNC\server\..."
+    // as the network path it is); any other as it is.
+    std::filesystem::path withoutLongPrefix (const std::filesystem::path& target)
+    {
+#if JUCE_WINDOWS
+        const auto text = target.wstring();
+
+        if (text.rfind (L"\\\\?\\", 0) == 0 || text.rfind (L"\\??\\", 0) == 0)
+        {
+            const auto rest = text.substr (4);
+            return std::filesystem::path (rest.rfind (L"UNC\\", 0) == 0 ? L"\\\\" + rest.substr (4) : rest);
+        }
+#endif
+        return target;
+    }
+
+    constexpr int mostLinks = 40; // links and junctions followed on one way, as a system's own limit on a loop of them
+
+    // A file's path as the file system takes it.
+    std::filesystem::path toFilePath (const juce::File& file)
+    {
+#if JUCE_WINDOWS
+        // From the name's wide characters as they are, which the file system takes whatever they hold.
+        return std::filesystem::path (file.getFullPathName().toWideCharPointer());
+#else
+        return toFilePath (std::string_view (file.getFullPathName().toStdString()));
+#endif
+    }
+
+    // Where an instrument lies: its main file's folder, its links and junctions resolved (where the user put it), and the
+    // tree what it names must land in, that folder two levels up by its names; none where they can't be known.
+    struct Tree
+    {
+        std::filesystem::path folder, root;
+    };
+
+    std::optional<Tree> findTree (const std::filesystem::path& mainPath)
+    {
+        std::error_code error;
+        auto folder = std::filesystem::weakly_canonical (mainPath.parent_path(), error);
+
+        if (error || folder.empty())
+            return std::nullopt;
+
+        auto root = folder;
+
+        for (int up = 0; up < 2 && root.has_relative_path(); ++up)
+            root = root.parent_path();
+
+        return Tree { std::move (folder), std::move (root) };
+    }
+
+    // Where a path an instrument names (Instrument::samples' form) leads from its folder, if that lies inside the tree; none
+    // otherwise. Each name on the way is checked to stay inside the tree before the disk is asked of it; a link or a junction
+    // met is read (never followed) and its target checked by its names alone before the way goes on from there, from the
+    // tree's root. Whether it is a regular file is its opener's to ask. Throws what the standard library throws for a path it
+    // can't make.
+    std::optional<std::filesystem::path> findInTree (const Tree& tree, const std::string& path)
+    {
+        const auto given = toFilePath (std::string_view (path));
+        std::vector<std::filesystem::path> pending (given.begin(), given.end());
+        std::reverse (pending.begin(), pending.end()); // taken from the back
+        auto current = tree.folder;
+        auto links = 0;
+
+        while (! pending.empty())
+        {
+            const auto name = pending.back();
+            pending.pop_back();
+
+            if (name.empty() || name == ".")
+                continue;
+
+            if (name == "..")
+            {
+                current = current.parent_path();
+
+                if (! isInside (current, tree.root) && toComparable (current) != toComparable (tree.root))
+                    return std::nullopt;
+
+                continue;
+            }
+
+            auto next = current / name;
+
+            if (! isInside (next, tree.root))
+                return std::nullopt;
+
+            std::error_code error;
+            const auto status = std::filesystem::symlink_status (next, error);
+
+            if (error || ! isLink (status))
+            {
+                current = std::move (next); // a name that isn't there leaves the rest names alone, which the opener finds missing
+                continue;
+            }
+
+            if (++links > mostLinks)
+                return std::nullopt;
+
+            auto target = std::filesystem::read_symlink (next, error);
+
+            if (error)
+                return std::nullopt;
+
+            target = withoutLongPrefix (target);
+
+            if (target.is_relative())
+                target = current / target;
+
+            if (! isInside (target, tree.root) && toComparable (target) != toComparable (tree.root))
+                return std::nullopt; // never asked of: a share, a drive, any folder elsewhere
+
+            // From the root again, along the target's names, then the rest.
+            auto names = getNamesBelow (target, tree.root);
+            pending.insert (pending.end(), names.rbegin(), names.rend());
+            current = tree.root;
+        }
+
+        return current;
+    }
+
+    juce::File toJuceFile (const std::filesystem::path& path)
+    {
+#if JUCE_WINDOWS
+        return juce::File (juce::String (path.wstring().c_str()));
+#else
+        const auto text = path.u8string();
+        return juce::File (juce::String::fromUTF8 (reinterpret_cast<const char*> (text.data()), (int) text.size()));
+#endif
     }
 } // namespace
 
@@ -2609,7 +2784,7 @@ Instrument read (std::string_view text, const Includes& includes, const Limits& 
     }
 }
 
-Instrument readFile (const juce::File& file, const Limits& limits)
+Instrument readFile (const juce::File& file, const Limits& limits, const std::function<bool()>& stopped)
 {
     Instrument missing;
     missing.problem = Problem::fileMissing;
@@ -2618,37 +2793,37 @@ Instrument readFile (const juce::File& file, const Limits& limits)
     // UTF-8) throws as it is made: a file that can't be named is one that can't be read.
     try
     {
-#if JUCE_WINDOWS
-        // From the name's wide characters as they are, which the file system takes whatever they hold.
-        const std::filesystem::path mainPath (file.getFullPathName().toWideCharPointer());
-#else
-        const auto mainPath = toFilePath (file.getFullPathName().toStdString());
-#endif
+        const auto mainPath = toFilePath (file);
         const auto mainBytes = readRegularFile (mainPath, limits.mostMainBytes);
 
         if (! mainBytes.has_value())
             return missing;
 
-        // The tree an include must land in, its links and junctions resolved: the main file's folder two levels up.
-        std::error_code error;
-        const auto folder = mainPath.parent_path();
-        const auto root = std::filesystem::weakly_canonical (folder / ".." / "..", error);
-        const auto rootKnown = ! error;
+        // The tree an include must land in (findTree()), and the files read, each once.
+        const auto tree = findTree (mainPath);
+        std::vector<std::filesystem::path> read { tree.has_value() ? tree->folder / mainPath.filename() : mainPath };
+        auto wasStopped = false;
 
         const Includes includes = [&] (const std::string& path) -> std::optional<std::string>
         {
-            if (! rootKnown)
+            if (! tree.has_value())
                 return std::nullopt;
+
+            if (stopped != nullptr && stopped())
+            {
+                wasStopped = true;
+                return std::nullopt; // read() ends at this include: what it made is let go of below
+            }
 
             try
             {
-                std::error_code failed;
-                const auto target = std::filesystem::weakly_canonical (folder / toFilePath (path), failed);
+                const auto target = findInTree (*tree, path);
+                auto bytes = target.has_value() ? readRegularFile (*target, limits.mostBytes) : std::nullopt;
 
-                if (failed || ! isInside (target, root))
-                    return std::nullopt;
+                if (bytes.has_value() && std::find (read.begin(), read.end(), *target) == read.end())
+                    read.push_back (*target);
 
-                return readRegularFile (target, limits.mostBytes);
+                return bytes;
             }
             catch (const std::bad_alloc&)
             {
@@ -2660,7 +2835,19 @@ Instrument readFile (const juce::File& file, const Limits& limits)
             }
         };
 
-        return read (*mainBytes, includes, limits);
+        auto instrument = sfz::read (*mainBytes, includes, limits);
+
+        if (wasStopped)
+        {
+            Instrument ended;
+            ended.problem = Problem::stopped;
+            return ended;
+        }
+
+        for (const auto& path : read)
+            instrument.files.push_back (toJuceFile (path));
+
+        return instrument;
     }
     catch (const std::bad_alloc&)
     {
@@ -2671,6 +2858,49 @@ Instrument readFile (const juce::File& file, const Limits& limits)
     catch (const std::exception&)
     {
         return missing;
+    }
+}
+
+std::optional<juce::File> findFileInTree (const juce::File& mainFile, std::string_view path)
+{
+    try
+    {
+        const auto normal = normalisePath (path);
+        const auto tree = findTree (toFilePath (mainFile));
+
+        if (! normal.has_value() || ! tree.has_value())
+            return std::nullopt;
+
+        const auto target = findInTree (*tree, *normal);
+        std::error_code error;
+
+        if (! target.has_value() || std::filesystem::status (*target, error).type() != std::filesystem::file_type::regular || error)
+            return std::nullopt;
+
+        return toJuceFile (*target);
+    }
+    catch (const std::exception&)
+    {
+        return std::nullopt;
+    }
+}
+
+std::optional<juce::File> findPathInTree (const juce::File& mainFile, std::string_view path)
+{
+    try
+    {
+        const auto normal = path.empty() ? std::optional<std::string> (std::string()) : normalisePath (path);
+        const auto tree = findTree (toFilePath (mainFile));
+
+        if (! normal.has_value() || ! tree.has_value())
+            return std::nullopt;
+
+        const auto target = findInTree (*tree, *normal);
+        return target.has_value() ? std::optional (toJuceFile (*target)) : std::nullopt;
+    }
+    catch (const std::exception&)
+    {
+        return std::nullopt;
     }
 }
 } // namespace phazite::sfz

@@ -676,14 +676,14 @@ void setCrossfade (ProjectContext& context, const CrossfadeSpot& spot, BeatPosit
 //==============================================================================
 bool canImport (const ProjectContext& context, const juce::File& file)
 {
-    return findSong (context) != nullptr && getFileKind (file) != FileKind::other;
+    return findSong (context) != nullptr && isClipFile (getFileKind (file));
 }
 
 bool importsOnto (const ProjectContext& context, const juce::File& file, TrackID track)
 {
     auto* song = findSong (context);
     const auto kind = getFileKind (file);
-    return song != nullptr && kind != FileKind::other && canTrackHold (*song, track, kind == FileKind::midi);
+    return song != nullptr && isClipFile (kind) && canTrackHold (*song, track, kind == FileKind::midi);
 }
 
 std::vector<ClipID> importFiles (ProjectContext& context, const juce::StringArray& paths, TrackID target, BeatPosition start)

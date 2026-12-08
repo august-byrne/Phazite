@@ -147,12 +147,13 @@ struct LeftOut
 enum class Problem
 {
     none,
-    tooLarge,       // the main text past Limits::mostMainBytes, or the bytes read past Limits::mostBytes (Instrument::bytesRead)
-    notText,        // a NUL byte: a binary file, or text in UTF-16
-    includeRefused, // an #include whose path isAllowedPath() refuses, too long, or without its quotes
-    fileMissing,    // a file that isn't there: one an #include names, or readFile()'s own
-    includeLoop,    // an #include of a file from inside itself
-    includesTooDeep // includes inside includes past Limits::mostIncludeDepth
+    tooLarge,        // the main text past Limits::mostMainBytes, or the bytes read past Limits::mostBytes (Instrument::bytesRead)
+    notText,         // a NUL byte: a binary file, or text in UTF-16
+    includeRefused,  // an #include whose path isAllowedPath() refuses, too long, or without its quotes
+    fileMissing,     // a file that isn't there: one an #include names, or readFile()'s own
+    includeLoop,     // an #include of a file from inside itself
+    includesTooDeep, // includes inside includes past Limits::mostIncludeDepth
+    stopped          // readFile() asked to stop, between two files it read
 };
 
 // What the reader takes at most. Past the sizes and the depth it stops with a problem; past the others it leaves out
@@ -215,6 +216,10 @@ struct Instrument
     // bytes. The worst text found takes 16.7 (SfzReaderTests.cpp derives the bound and tests it). For tests.
     std::size_t bytesRead = 0;
     std::uint64_t work = 0;
+
+    // The files readFile() read the text from, with or without a problem: the main file, then each file it included, each
+    // once, by where it lies (its links and junctions resolved). Empty from read(), which reads no file.
+    std::vector<juce::File> files;
 };
 
 // The text of a file an instrument includes, by its path relative to the main file's folder (normalised as
@@ -233,8 +238,23 @@ Instrument read (std::string_view text, const Includes&, const Limits& = {});
 // folder, a FIFO or a device); an included file only where it is a regular file whose path, its links and junctions
 // resolved, lies inside the instrument's tree (the main file's folder two levels up): any other is taken as missing
 // (Problem::fileMissing). It doesn't open the sound files: a caller that opens one must check the same of it (a regular
-// file, inside the tree once its links are resolved) before it opens it.
-Instrument readFile (const juce::File&, const Limits& = {});
+// file, inside the tree once its links are resolved) before it opens it. Where stopped is given, it is asked before each
+// file it includes is read: once it says so, the read ends there with Problem::stopped (what it read so far let go of).
+Instrument readFile (const juce::File&, const Limits& = {}, const std::function<bool()>& stopped = nullptr);
+
+// The file a path an instrument names leads to (a path as Instrument::samples holds one, relative to the main file's
+// folder), where it is a regular file whose path, its links and junctions resolved, lies inside the instrument's tree (the
+// main file's folder two levels up): the one rule readFile() reads an include by, which what opens an instrument's sound
+// files asks too. None for any other: a path normalisePath() refuses, a folder, a FIFO, a device, one that isn't there, one
+// whose links lead out of the tree. A link or a junction on the way is read, never followed: its target is checked to lie
+// inside the tree, by its name alone, before anything is asked of it (so a link to a network share is never contacted),
+// and the way goes on from there; past 40 links, none. Any thread: it asks the disk. Never throws.
+std::optional<juce::File> findFileInTree (const juce::File& mainFile, std::string_view path);
+
+// Where such a path leads by the same rule, whatever is there (a folder, a file, nothing yet), its links resolved: what a
+// caller that lists a folder on the way lists (SamplerInstruments.cpp: a name found in another case), so that no folder
+// outside the tree is listed. None outside the tree, or for a path normalisePath() refuses. Never throws.
+std::optional<juce::File> findPathInTree (const juce::File& mainFile, std::string_view path);
 
 // Whether a path an SFZ file writes (a sample's, after default_path; an include's) may be read, and that path made
 // relative to the main file's folder as Instrument::samples holds it; none where it is refused: an absolute path (a

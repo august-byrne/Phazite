@@ -38,6 +38,7 @@
 #include "model/chords/Progressions.h"
 #include "model/chords/internal/Chords.h"
 #include "model/devices/internal/DrumKit.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/devices/internal/Wavetables.h"
 #include "model/engine/internal/AudioIO.h"
@@ -177,11 +178,17 @@ void addContainersAndDevices (phazite::Song& song, phazite::ProjectContext& cont
     phazite::removeSlice (song, sampler, 2);
     phazite::addSlice (song, sampler, 0.3f);
 
-    // A third layer: a sampler that plays one of its factory sounds.
+    // A third layer: a sampler that plays one of its factory sounds in its other modes, and an instrument, named where it is
+    // in the project's Audio folder (SamplerInstruments.h), which a copy takes along, in Instrument mode.
     const auto third = phazite::addChain (context, layers);
     REQUIRE (third.isValid());
     phazite::chooseChainInstrument (context, third, findType (context, Sampler::typeID));
-    phazite::setFactorySample (song, phazite::getChains (context, layers)[2].devices.front().id, 1);
+    const auto thirdSampler = phazite::getChains (context, layers)[2].devices.front().id;
+    phazite::setFactorySample (song, thirdSampler, 1);
+    const auto instrument = song.getFile().getParentDirectory().getChildFile ("Audio/Instruments/Golden/Golden.sfz");
+    phazite::test::writeSound (instrument.getSiblingFile ("Tone.wav"), 0.25, 220.0);
+    REQUIRE (instrument.replaceWithText ("<region> sample=Tone.wav pitch_keycenter=57\n"));
+    REQUIRE (phazite::setSamplerInstrument (song, thirdSampler, instrument));
 
     // The container's first macro, named and turned, on the synth's cutoff and the high chain's volume.
     const auto macros = phazite::getContainerMacros (context, layers);

@@ -8,6 +8,7 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "devices/sampler/SamplerInstrument.h"
 #include "engine/audio/FileReader.h"
 #include "engine/core/Plan.h"
 #include "model/base/Beats.h"
@@ -47,7 +48,8 @@ struct TrackValue;
 class SongPlayer : private SongValues::Listener
 {
 public:
-    // A song's, with its plug-ins' instances (those of its session: none play without).
+    // A song's, with its plug-ins' instances (those of its session: none play without). A sampler's instrument is taken
+    // where a load holds it, never read here (a session's loads, or a render's own, which it waits for: SamplerInstruments.h).
     explicit SongPlayer (Song&, PluginInstances* = nullptr);
     ~SongPlayer() override;
 
@@ -82,6 +84,10 @@ public:
     // ago is let go of after the engine's blocks pass (engine/audio/AudioFile.h); without, as in a render, each is read as it
     // is first needed and kept.
     void readLive (engine::FileReader&, const std::atomic<std::uint64_t>& blocksPlayed);
+
+    // An instrument loaded in the background (model/devices/internal/SamplerInstruments.h), into every sampler's node that
+    // names its file now, without a plan: the node a plan holds, which takes it at its next block. Message thread.
+    void takeInstrument (const juce::File&, std::shared_ptr<const devices::SamplerInstrument>);
 
     // A track's or the master's volume or pan changed in place, as the song's values told it (TrackChange::mixer, TracksArea.h:
     // its value after in the song's tracks handed whole), into what plays it at once: its channel's fader, with the VCAs of

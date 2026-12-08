@@ -75,6 +75,15 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
             whyNot = loading.joinIntoString (", ") + (loading.size() == 1 ? " is" : " are")
                      + " still loading. Render again once the project's plug-ins have loaded.";
 
+        // So do the samplers' instruments, which load in the background as plug-ins do: one rendered before it arrived
+        // played nothing.
+        if (const auto instruments = setup.session->getInstruments().getLoading(); whyNot.isEmpty() && ! instruments.isEmpty())
+            whyNot = instruments.joinIntoString (", ") + (instruments.size() == 1 ? " is" : " are")
+                     + " still loading. Render again once the project's instruments have loaded.";
+
+        // One that couldn't be read plays silent, as a sound file that isn't there does: rendered, and said.
+        notices = setup.session->getInstruments().describeFailed();
+
         lent = setup.session->lendToRender (true);
 
         // A render plays each plug-in whole from its first block: one that came in a moment ago, in the background, which
@@ -83,6 +92,10 @@ OfflineRender::OfflineRender (Setup s, const std::vector<Job>& toRender, Rendere
             setup.session->getPlugins().forgetJoinsLate();
         else
             whyNot = "Playback is busy. Try again in a moment.";
+    }
+    else
+    {
+        notices = setup.notices; // what a render's own loads said (SamplerInstruments.h: OwnInstrumentLoads)
     }
 
     // Each job compiled as its turn comes (known bug 125: an export of stems compiled them all here, and held them all): the

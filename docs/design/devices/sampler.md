@@ -302,9 +302,13 @@ the frame every editor shares).
 
 ## Limits
 
-- An instrument can't be put on the sampler from the app yet: Instrument mode plays what it is handed, and the SFZ
-  reader, the project's copy of an instrument and the editor's view of it come next (roadmap 4.10). Until then the
-  editor shows a fourth mode button and Instrument mode is silent.
+- A song names an instrument and loads it (see "Instruments"), but the window can't choose one yet: the editor's view of
+  an instrument and the browser's listing of them come next (roadmap 4.10). Until then the editor shows a fourth mode
+  button.
+- An instrument's recordings are read whole into memory: ten minutes each at most, and 1 GiB for an instrument.
+- An instrument named anew (another Sampler, another project, the project opened again) is read again where its SFZ
+  file or a file it includes changed on the disk; its recordings aren't checked (hundreds of files): one changed plays
+  as it is only after Reload.
 - Round robin counts the key-downs on each key apart, of every velocity. SFZ players keep a count for each region,
   across every key it is on. For a region on one key the two are the same (`tests/SamplerInstrumentTests.cpp` plays a
   layered pair alike); a region over a range of keys goes round on each key of it here, where an SFZ player goes round
@@ -356,18 +360,73 @@ in the Sampler, so this set judges it as it stands.
 - Its Instrument mode plays an instrument of many recordings, as an SFZ player does: regions on keys and velocities
   in layers, round robin, chance, groups that cut each other off, release sounds, the pedal, 64 voices; it reads them
   from tables of sincs with no spur within 94 dB of a tone read three semitones off (measured), at 15 % of a core
-  for 64 stereo voices. Nothing loads an instrument into it from the app yet (roadmap 4.10's next steps).
+  for 64 stereo voices. A song names an instrument and loads it in the background; the window's way to choose one
+  is roadmap 4.10's next step.
 - Against a studio sampler, in its other modes it plays one sound in one zone; no slices that stretch with the tempo,
   no ping-pong loop, no pitch envelope and no settings for each slice (no backlog row).
 - Its pitch and cutoff move in steps of 16 samples, as the FM synth's (no backlog row); one free LFO, a mod wheel that
   does nothing, no aftertouch (backlog: "Modulation and expression in the Synth, the FM synth and the Sampler"); a
   Clean filter only (backlog: "The Filter's Driven character for the FM synth's and the Sampler's filters").
-- **Short of it: a way to load an instrument from the app, slices that follow the tempo, and a pitch envelope**
+- **Short of it: a way to choose an instrument in the window, slices that follow the tempo, and a pitch envelope**
   (by measurement; to be confirmed by ear).
+
+## Instruments
+
+A song's Sampler names an SFZ file (its `instrument`, `docs/project-format.md`) and plays it in Instrument mode
+(`src/model/devices/internal/SamplerInstruments.h`). The instrument is named where it is, never copied: instruments are
+hundreds of megabytes that many songs share, so nothing of one goes into the project's folder, a preset's folder of
+sounds or a version, and Clean Up never offers its recordings (those its text names, and for an instrument in a folder of
+its own its tree; one put straight into the Audio folder shields only what it names). Save As names an instrument kept in
+the project's folder, outside the folders the copy takes along, by its whole path, as the copy doesn't hold it.
+
+- **Naming one.** Putting an instrument on a Sampler is one undo step ("Put Grand Piano on the Sampler"): it names
+  the file and sets Mode to Instrument; the sample stays named, so that another mode plays it again. Taking it off is
+  one step too ("Take the Instrument off the Sampler"). An instrument added from the browser makes a Sampler in
+  Instrument mode as an instrument's preset does, on the track or on a new track named after the instrument ("Add
+  Grand Piano"). The project names it from its own folder where it is in it ("Instruments/Grand/Grand.sfz"), else from
+  the home folder ("~/...") or whole, as it names an audio file; a path that leads elsewhere (a network share, out of
+  the project's folder by "..") or isn't an `.sfz` file is taken off as the project opens.
+- **Loading it.** In the background, never waited for: its text read, then each sound file it names found and read
+  whole into memory (its first two channels), with its own root key and loop (a WAV's `smpl` data), then the instrument
+  made. A sound file is found relative to the SFZ file's folder, by its name as written, else by the one name in each
+  folder that matches it in another case (an instrument made on Windows names `Samples\C4.WAV` for `samples/c4.wav`);
+  two names that differ only in case leave the region out. A file is opened only where it is a regular file inside the
+  instrument's tree (its folder and the two above it), by the reader's own rule: a link or a junction on the way is read,
+  never followed, and its target checked by its name to lie inside the tree before anything is asked of it (a link to a
+  network share is never contacted); a folder is listed only there.
+- **Limits.** Ten minutes a recording, at its own rate, and 1 GiB of samples an instrument: a region whose recording
+  is past either is left out, as one whose file isn't there, isn't a sound (or says a rate beyond any sound's), lies
+  outside the tree or starts past its end.
+- **Sharing.** One load serves every Sampler that names the same file, in any open project, by the file's real path
+  (its links resolved, its name compared as the file system compares names: in any case on Windows and macOS), which
+  the load works out on its own thread. A new naming of an instrument loaded already checks the sizes and times of its
+  SFZ file and every file it included: unchanged, it shares what is loaded; changed, the instrument is read anew for
+  everyone who names it. Only sizes and times are compared, as the file system keeps them: an edit that keeps a file's
+  size within a coarse time (FAT's two seconds, some network shares') isn't seen until Reload. One whose load failed
+  is read anew for a new naming (an Undo or a Redo back to it shows the failure kept). A load nothing names any more
+  stops between two files it reads (its includes too) or two pieces of one, and frees what it read; closing a project
+  waits for none, and quitting Phazite for a piece of each load still running at most. An Undo and a Redo don't read
+  an instrument again: the two let go of last are kept, newest first, within 512 MiB together (one past that alone
+  isn't kept at all, and stops loading); what a Reload replaces is held, however large, until the Reload's load lands.
+  The Sampler plays nothing until its instrument arrives, then takes it without a new plan.
+- **What it says.** The window reads what a Sampler's instrument is and how far its load is (`getInstrumentInfo()`,
+  `src/model/devices/SamplerInstrumentModel.h`): loading (files done of all), loaded or failed (the reader's problem,
+  its line and file); its regions, recordings and bytes; what the reader didn't read; the regions left out, by why; and
+  the first 100 sound files not found. One notice tells a load that couldn't read its text, or left recordings out,
+  once for each instrument while Phazite runs. A render started while an instrument loads says so and doesn't start,
+  as for a plug-in loading; one whose instrument couldn't be read renders it silent, as a sound file that isn't there,
+  and an export says which and why ("Grand couldn't be read: the file isn't there."). A render of a song no session
+  plays (an old version's) loads its instruments in the background first, as it loads its plug-ins.
+- **Presets.** A Sampler's preset names its instrument from the preset's folder where it is in it, else whole, and
+  copies nothing; a preset whose instrument isn't there loads, and the load tells the notice.
+- **Reload.** Nothing watches the files: Reload reads them again as they are now, the recordings too, for every
+  Sampler in any open project that names them. It is no undo step, and each Sampler plays what it had until the new load
+  arrives. Reload pressed again while one runs lets that one go.
 
 ## SFZ files: what Phazite reads
 
-This is the reader alone: it makes an SFZ file's text a description of an instrument, which the Sampler doesn't load yet.
+The reader makes an SFZ file's text a description of an instrument, which the load makes the Sampler's (see
+"Instruments").
 Where the format leaves a choice open, the reader does what sfizz does (sfizz's source, read for it), unless this section
 says otherwise.
 

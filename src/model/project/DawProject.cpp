@@ -18,6 +18,7 @@
 #include "model/base/internal/SectionsValue.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/WholeState.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AppInfo.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/MixerModel.h"
@@ -1178,6 +1179,7 @@ namespace
             cancelled = true; // an archive being written stops soon
             render = nullptr; // cancels what is left, and waits for its thread
             ownPlugins = nullptr;
+            ownInstruments = nullptr;
             bouncesFolder.deleteRecursively();
         }
 
@@ -1192,11 +1194,24 @@ namespace
             if (session != nullptr)
                 song.storeDeviceStates();
 
-            // A song no session plays (an old version's): its plug-ins in instances of its own, in the background, opened there
-            // too (the review of known bug 166: the render's start opened each while the message thread waited), the export
-            // begun once they are in, each played whole from its first block (not faded in as live playback does one that comes
-            // in late).
-            if (session == nullptr && pluginHost != nullptr)
+            // A song no session plays (an old version's): its samplers' instruments loaded first, in the background, by loads of
+            // its own (the message thread reads no recording: SamplerInstruments.h, OwnInstrumentLoads), then its plug-ins.
+            if (session == nullptr)
+            {
+                ownInstruments = std::make_unique<OwnInstrumentLoads> (song);
+                ownInstruments->whenLoaded ([this, pluginHost, comment] { openPlugins (pluginHost, comment); });
+                return;
+            }
+
+            begin (instances, comment);
+        }
+
+        void openPlugins (PluginHost* pluginHost, const juce::String& comment)
+        {
+            // Its plug-ins in instances of its own, in the background, opened there too (the review of known bug 166: the
+            // render's start opened each while the message thread waited), the export begun once they are in, each played
+            // whole from its first block (not faded in as live playback does one that comes in late).
+            if (pluginHost != nullptr)
             {
                 ownPlugins = std::make_unique<PluginInstances> (song, *pluginHost, bounceRate);
                 ownPlugins->sync();
@@ -1209,7 +1224,7 @@ namespace
                 return;
             }
 
-            begin (instances, comment);
+            begin (nullptr, comment);
         }
 
         void begin (PluginInstances* instances, const juce::String& comment)
@@ -1250,7 +1265,9 @@ namespace
                                                .numThreads = session != nullptr ? session->getHost().getNumThreads() : 1,
                                                .sampleRate = bounceRate,
                                                .blockSize = bounceBlockSize,
-                                               .background = session == nullptr };
+                                               .background = session == nullptr,
+                                               .notices =
+                                                   ownInstruments != nullptr ? ownInstruments->describeFailed() : juce::StringArray() };
 
             render = std::make_unique<OfflineRender> (
                 setup, jobs, OfflineRender::Rendered(),
@@ -1282,8 +1299,9 @@ namespace
         const juce::File bouncesFolder =
             juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("Phazite DAWproject", {}, false);
         DawProjectContent content;
-        std::atomic<bool> cancelled { false };       // what the archive's write asks, on the render's thread
-        std::unique_ptr<PluginInstances> ownPlugins; // goes after the render that plays them
+        std::atomic<bool> cancelled { false };              // what the archive's write asks, on the render's thread
+        std::unique_ptr<OwnInstrumentLoads> ownInstruments; // an old version's: what it loads, which goes after the render
+        std::unique_ptr<PluginInstances> ownPlugins;        // goes after the render that plays them
         std::unique_ptr<OfflineRender> render;
 
         void finish (const juce::Result& result)

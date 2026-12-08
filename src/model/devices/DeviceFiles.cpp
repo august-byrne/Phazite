@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/DeviceFiles.h"
+#include "internal/SamplerInstruments.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/DevicesValue.h"
@@ -35,7 +36,8 @@ juce::File findProjectFile (const Song& song, const juce::String& path)
 
 juce::String getPresetSoundPath (const Song& song, const juce::Identifier& property, const juce::String& path)
 {
-    if (schema::isSoundFileProperty (property) && path.isNotEmpty() && (! juce::File::isAbsolutePath (path) || isHomePath (path)))
+    if ((schema::isSoundFileProperty (property) || schema::isInstrumentFileProperty (property)) && path.isNotEmpty()
+        && (! juce::File::isAbsolutePath (path) || isHomePath (path)))
         if (const auto file = findProjectFile (song, path); file != juce::File())
             return file.getFullPathName();
 
@@ -75,6 +77,28 @@ bool isSoundFileToTake (const juce::String& path)
     return getWhySoundNotTaken (path).isEmpty();
 }
 
+void nameInstrumentIn (const Song& song, DeviceValue& device)
+{
+    // By its full path (or from the home folder), never a network path; named from the project's folder where it is in it,
+    // there or not: a missing one loads with a notice, and is found again where it was.
+    const auto index = findSoundIndex (std::string_view (device.type.toRawUTF8()), schema::samplerInstrument);
+
+    if (index < 0)
+        return;
+
+    if (const auto* path = device.sounds.find ((std::uint16_t) index); path != nullptr)
+    {
+        const auto file =
+            (juce::File::isAbsolutePath (*path) || isHomePath (*path)) && ! path->startsWith ("\\\\") && ! path->startsWith ("//")
+                ? readInstrumentPath (*path, {})
+                : juce::File();
+
+        device.sounds = file != juce::File()
+                            ? device.sounds.set ((std::uint16_t) index, writeInstrumentPath (file, getProjectFolder (song)))
+                            : device.sounds.erase ((std::uint16_t) index);
+    }
+}
+
 void copyDeviceFilesInto (Song& song, DeviceValue& device)
 {
     // Each sound of the device's that names a file, in the order of its type's sounds (a copy's name can hang on the one
@@ -85,6 +109,12 @@ void copyDeviceFilesInto (Song& song, DeviceValue& device)
     {
         const auto index = (std::uint16_t) i;
         const auto* sound = device.sounds.find (index);
+
+        if (sound != nullptr && schema::isInstrumentFileProperty (properties[i]))
+        {
+            nameInstrumentIn (song, device);
+            continue;
+        }
 
         if (sound == nullptr || ! schema::isSoundFileProperty (properties[i]))
             continue;

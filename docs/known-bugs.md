@@ -324,6 +324,14 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   the copy leaves the earlier sound playing under the later copy until the project is opened again. To fix: take the
   source's size and time as the decode begins and keep the decoded sound only if they are the same when the copy is
   made; otherwise let the engine read the copy.
+- **272. Clean Up offers a sound file under a link's name inside the Audio folder** (2026-12-07, found in the review of
+  the sampler's instrument loading; read, not reproduced; older than that piece, and the same for a clip's file).
+  Clean Up lists the Audio folder following the links inside it (`src/model/project/UnusedAudio.cpp`, the
+  `RangedDirectoryIterator`), while what the song names is shielded under one spelling: with `Audio/Link` a junction
+  to `Audio/Samples`, a recording an SFZ names as `Link/C4.wav`, or a clip's file used as `Samples/C4.wav`, is offered
+  as `Audio/Link/C4.wav`, and deleting it deletes the recording in use. Only a link someone made by hand inside the
+  project's Audio folder shows it. To fix: list without following links (a link is then left alone), or compare the
+  real paths of both sides.
 
 ## Notes and clips
 

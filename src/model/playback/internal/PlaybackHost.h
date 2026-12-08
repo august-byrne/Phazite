@@ -7,6 +7,7 @@
 
 #include "engine/audio/FileReader.h"
 #include "engine/core/Engine.h"
+#include "model/base/BackgroundJobs.h"
 #include <juce_audio_devices/juce_audio_devices.h>
 
 #include <array>
@@ -98,6 +99,11 @@ public:
     const std::deque<engine::Engine::PlayedEvent>& getPlayedEvents();
     void keepPlayedFrom (std::optional<std::int64_t> clock) { keepFrom = clock; } // older ones too, while a take records
 
+    // Where the instruments the songs' samplers name load (model/devices/internal/SamplerInstruments.h), two at a time, for
+    // every project: a load nothing holds any more stops between two pieces of what it reads, and those still running as
+    // Phazite closes are asked to stop and waited for (a piece each at most).
+    BackgroundJobs& getInstrumentLoads() noexcept { return instrumentLoads; }
+
 private:
     AudioIO& audio;
     PluginHost& plugins;
@@ -131,6 +137,8 @@ private:
     void audioDeviceAboutToStart (juce::AudioIODevice*) override;
     void audioDeviceStopped() override;
     void setIdle (bool); // both engines (engine::Engine::setIdle())
+
+    BackgroundJobs instrumentLoads { "Phazite instrument loads", 2, juce::Thread::Priority::normal };
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (PlaybackHost)
     JUCE_DECLARE_NON_COPYABLE (PlaybackHost)

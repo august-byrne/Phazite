@@ -55,6 +55,9 @@ public:
     void reopen (bool waitForPlugins = true);
     void openSong (const juce::ValueTree& song);
 
+    // The same, opened again from its file as another path names it (through a link to its folder, say).
+    void reopenFrom (const juce::File& sameFile);
+
     // Closes the project without saving it, as Don't Save closes one, and opens it again from its file; or, as after a crash,
     // with its autosave written first and left behind (closing deletes it), opened again from the autosave ("Restore") or
     // from its file ("Open the last saved version"). False if it can't be opened.
@@ -155,7 +158,8 @@ private:
     // within the same moment would keep.
     const juce::File folder;
     std::unique_ptr<Project> project;
-    double pluginsWaitedFor = 0.0; // the last wait for the plug-ins, in milliseconds (describePlugin())
+    void openAgain (juce::File, bool waitForPlugins); // closed, and opened from the file given (a copy: the project's own goes)
+    double pluginsWaitedFor = 0.0;                    // the last wait for the plug-ins, in milliseconds (describePlugin())
 
     // Takes the song out of the context first as the test song goes, before the project and its song do: also when the
     // constructor gave up part way (a REQUIRE failed), when the destructor doesn't run. The members go in the reverse of

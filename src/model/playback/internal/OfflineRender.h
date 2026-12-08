@@ -73,12 +73,18 @@ public:
         int blockSize = 512;
         double playedShare = 1.0;
         bool background = false;
+        juce::StringArray notices {}; // what it says it plays silent where no session is (a render's own loads': getNotices())
     };
 
     OfflineRender (Setup, const std::vector<Job>&, Rendered, Finished);
     ~OfflineRender() override;
 
     float getProgress() const noexcept { return progress.load (std::memory_order_relaxed); }
+
+    // What it plays silent that the user should hear of, as it began (message thread): each sampler's instrument that
+    // couldn't be read, in the words the gate uses ("Grand couldn't be read: the file isn't there."). It renders on, as it
+    // does with a sound file that isn't there.
+    const juce::StringArray& getNotices() const noexcept { return notices; }
 
     // For what Rendered does with a job, on the render thread: whether it is cancelled, and how far it is through its own
     // part of the job, from 0 to 1.
@@ -111,8 +117,9 @@ private:
     const Finished finished;
     std::vector<Compiled> jobs; // made whole as this is, each compiled in its turn
     std::atomic<float> progress { 0.0f };
-    double playedFrom = 0.0; // this thread's: the share of the job under way its clips' renders took, which its playing follows
-    juce::String whyNot;     // a plug-in of the session's still loading as it began, or playback busy, which fails it at its start
+    double playedFrom = 0.0;   // this thread's: the share of the job under way its clips' renders took, which its playing follows
+    juce::String whyNot;       // a plug-in of the session's still loading as it began, or playback busy, which fails it at its start
+    juce::StringArray notices; // getNotices()
 
     // What plays the plug-ins the jobs played, kept until this goes, which tells them that they play live again; what a
     // turn asked of the message thread finds (nothing once this has gone); and what wakes this thread once it is taken.

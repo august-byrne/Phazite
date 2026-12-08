@@ -12,7 +12,7 @@ file that any project can take in.
 | Feature | State | Note |
 | --- | --- | --- |
 | Phazite's own devices: 4 instruments, 14 effects | Built | Each has a page of its own, below |
-| Many recordings across the keys (pianos, strings), in the Sampler | Planned | Roadmap step 4.10; no Multisampler of its own |
+| Many recordings across the keys (pianos, strings), in the Sampler | Part built | Roadmap step 4.10: the SFZ reader, Instrument mode and a song's instrument, loaded in the background ([sampler.md](devices/sampler.md), "Instruments"); choosing one in the window is next. No Multisampler of its own |
 | Sixteen devices in place of twenty: one synth; Motion; the Exciter in the Saturator; Stereo; Age | Built | Roadmap stage 6 (S6.6, S6.7, S6.10 to S6.12), after the audit of 2026-11-17 |
 | Time (Half Speed, Stutter, Tape Stop) and the Tuner | Built | |
 | An instrument first, then any number of effects, on every track | Built | No limit |

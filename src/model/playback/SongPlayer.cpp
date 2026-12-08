@@ -23,6 +23,7 @@
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/devices/internal/ReverbSound.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/devices/internal/Wavetables.h"
 #include "model/engine/AudioFiles.h"
@@ -2304,15 +2305,27 @@ void SongPlayer::loadSounds (engine::DeviceNode& node, const DeviceValue& device
         for (int osc = 0; osc < devices::Synth::numOscillators; ++osc)
             loadOscillatorTable (static_cast<devices::Synth&> (processor), song, sounds, osc);
 
+    // A sampler's instrument the one loaded already (a session's loads, or a render's own), never read here.
     if (type == devices::Sampler::typeID)
     {
         loadSamplerSound (static_cast<devices::Sampler&> (processor), song, sounds);
         loadSamplerSlices (static_cast<devices::Sampler&> (processor), sounds);
+        loadSamplerInstrument (static_cast<devices::Sampler&> (processor), song, getDeviceSound (deviceState, schema::samplerInstrument),
+                               false);
     }
 
     // The reverb's sound file, for its Impulse space.
     if (type == devices::Reverb::typeID)
         loadReverbSound (static_cast<devices::Reverb&> (processor), song, sounds);
+}
+
+void SongPlayer::takeInstrument (const juce::File& file, std::shared_ptr<const devices::SamplerInstrument> instrument)
+{
+    for (const auto& [id, node] : devices)
+        if (node != nullptr && node->getDeviceInfo().typeID == devices::Sampler::typeID)
+            if (const auto* device = phazite::findDevice (song, DeviceID::fromRaw ((std::uint64_t) id));
+                device != nullptr && findSamplerInstrument (song, *device) == file)
+                static_cast<devices::Sampler&> (node->getRunner().getProcessor()).setInstrument (instrument);
 }
 
 void SongPlayer::setChannelFrom (const SongTracks& tracks, const TrackValue& channel)
@@ -2749,6 +2762,11 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
             loadSamplerSound (static_cast<devices::Sampler&> (processor), song, sounds);
 
         loadSamplerSlices (static_cast<devices::Sampler&> (processor), sounds);
+
+        // Its instrument: the one loaded already, or none until it arrives (takeInstrument()).
+        if (indices.contains (findSoundIndex (devices::Sampler::typeID, schema::samplerInstrument)))
+            loadSamplerInstrument (static_cast<devices::Sampler&> (processor), song, getDeviceSound (now, schema::samplerInstrument),
+                                   false);
     }
 
     // The reverb's sound file, for its Impulse space.

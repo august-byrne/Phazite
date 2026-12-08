@@ -11,6 +11,7 @@
 #include "UiTestHelpers.h"
 #include "app/ProjectSession.h"
 #include "devices/eq/Equalizer.h"
+#include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "engine/automation/Curve.h"
 #include "model/arrangement/internal/AudioClips.h"
@@ -26,6 +27,8 @@
 #include "model/base/internal/WholeState.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/SamplerInstruments.h"
+#include "model/engine/AudioFiles.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
@@ -592,6 +595,68 @@ TEST_CASE ("Export as DAWproject writes a zip of project.xml, metadata.xml, the 
                ->getStringAttribute ("value")
            == "128");
     CHECK (oldMetadata->readEntireStreamAsString().contains ("(" + first + ")"));
+}
+
+TEST_CASE ("An old version's DAWproject bounces its sampler's instrument, which the open song no longer names, loaded in the "
+           "background before it renders")
+{
+    // The instrument taken off since, and let go of whole (nothing kept): the old version's render loads it again, in the
+    // background as its plug-ins load (SamplerInstruments.h: OwnInstrumentLoads), reading nothing on the message thread.
+    Song song;
+    TemporaryFolder sounds;
+    const auto folder = sounds.folder.getChildFile ("Tone");
+    writeSound (folder.getChildFile ("tone.wav"), 2.0, 330.0, 0.5f);
+    const auto instrument = folder.getChildFile ("Tone.sfz");
+    REQUIRE (instrument.replaceWithText ("<region> sample=tone.wav pitch_keycenter=60\n"));
+
+    auto& played = *phazite::findSong (song.s.context);
+    const auto keys = song.s.addTrack ("Keys");
+    const auto sampler = song.s.setInstrument (keys, phazite::devices::Sampler::typeID);
+    const auto loadsBefore = phazite::countInstrumentLoadsAlive();
+    REQUIRE (phazite::setSamplerInstrument (played, sampler, instrument));
+    song.s.addNote (song.s.addMidiClip (keys, 0.0, 4.0), 60, 0.0, 3.0);
+    REQUIRE (runTimersUntil ([&] { return phazite::getInstrumentInfo (played, sampler).state == phazite::InstrumentInfo::State::loaded; }));
+    const auto first = keepVersion (song.s.context, "First");
+
+    phazite::setKeptInstrumentBytes (0);
+    phazite::clearSamplerInstrument (played, sampler);
+    REQUIRE (runTimersUntil ([loadsBefore] { return phazite::countInstrumentLoadsAlive() == loadsBefore; }));
+
+    std::atomic<int> readOnMessageThread { 0 }, read { 0 };
+    phazite::setInstrumentReadHook (
+        [&] (const juce::File&)
+        {
+            ++read;
+
+            if (juce::MessageManager::existsAndIsCurrentThread())
+                ++readOnMessageThread;
+        });
+
+    phazite::CommandRegistry commands;
+    phazite::addVersionCommands (commands, song.s.context, [] (std::function<void (bool)> then) { then (true); }, song.s.renders);
+    phazite::selectVersion (song.s.context, first);
+    REQUIRE (commands.invoke ("version.exportDawProject"));
+    REQUIRE (dispatchMessagesUntil ([&song] { return ! song.s.renders.finished.isEmpty(); }));
+    phazite::setInstrumentReadHook (nullptr);
+    phazite::setKeptInstrumentBytes (phazite::mostKeptInstrumentBytes);
+    INFO (song.s.renders.finished.joinIntoString ("\n").toStdString());
+    REQUIRE (song.s.renders.finished[0].endsWith (": ok"));
+    REQUIRE (song.s.renders.wrote.size() == 1);
+
+    CHECK (read.load() == 2); // the text and its recording
+    CHECK (readOnMessageThread.load() == 0);
+
+    juce::ZipFile zip (song.s.renders.wrote[0]);
+    const auto entry = "bounces/" + juce::String ((juce::int64) keys.getRaw()) + ".wav";
+    const auto index = zip.getIndexOfFileName (entry);
+    REQUIRE (index >= 0);
+    const auto unpacked = sounds.folder.getChildFile ("Unpacked");
+    REQUIRE (zip.uncompressEntry (index, unpacked).wasOk());
+    const std::unique_ptr<juce::AudioFormatReader> reader (phazite::getAudioFormats().createReaderFor (unpacked.getChildFile (entry)));
+    REQUIRE (reader != nullptr);
+    juce::AudioBuffer<float> bounce ((int) reader->numChannels, (int) reader->lengthInSamples);
+    REQUIRE (reader->read (&bounce, 0, bounce.getNumSamples(), 0, true, true));
+    CHECK (bounce.getMagnitude (0, 0, bounce.getNumSamples()) > 0.1f);
 }
 
 namespace

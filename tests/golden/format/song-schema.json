@@ -1162,6 +1162,15 @@
       "counted": true
     },
     {
+      "name": "instrument",
+      "on": [
+        "SOUNDS"
+      ],
+      "type": "text",
+      "kind": "song",
+      "counted": true
+    },
+    {
       "name": "inversion",
       "on": [
         "CHORD"

@@ -63,6 +63,7 @@ struct ExportReport
     double integratedLufs = -100.0; // -100 for silence, or for less than 400 ms of sound
     double truePeakDb = -100.0;
     juce::Array<juce::File> stems {};
+    juce::StringArray notices {}; // what played silent that the user should hear of (OfflineRender::getNotices())
 };
 
 // How many LU the file is under the loudness target because the true-peak ceiling held its gain back (normalizing is one

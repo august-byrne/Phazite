@@ -1249,6 +1249,25 @@ namespace
                 element.setPropertyAt (place, "Audio/" + (! name.containsOnly (". ") ? name : juce::String ("missing")));
             }
 
+            // A sampler's instrument, named where it is and never copied in (SamplerInstruments.h), kept by the same rule; one
+            // that leads elsewhere, or isn't an SFZ file, is taken off (the sampler names none), as nothing is in the project's
+            // folder to find it by its name.
+            void keepInstrumentPath (NodeRef element, int place)
+            {
+                const auto path = element.getProperty (place).text();
+
+                if (path.isEmpty() || folder == juce::File())
+                    return;
+
+                const auto kept = path.endsWithIgnoreCase (".sfz")
+                                  && (path.startsWithChar ('~') ? isHomePath (path)
+                                      : isFullPath (path)       ? isFullPathWithin (path)
+                                                                : readSongPath (path, folder) != juce::File());
+
+                if (! kept)
+                    element.removePropertyAt (place);
+            }
+
             void keepPaths (NodeRef tree)
             {
                 for (auto child : tree)
@@ -1272,6 +1291,9 @@ namespace
                         for (auto p = child.getNumProperties(); --p >= 0;)
                             if (child.getPropertyNameID (p) != xml::unknownName && schema::isSoundFileProperty (child.getPropertyName (p)))
                                 keepPath (child, p);
+                            else if (child.getPropertyNameID (p) != xml::unknownName
+                                     && schema::isInstrumentFileProperty (child.getPropertyName (p)))
+                                keepInstrumentPath (child, p);
 
                     keepPaths (child);
                 }

@@ -43,4 +43,9 @@ juce::File findSoundFileToTake (const juce::String& path);
 // its sounds' files copied into the project's Audio folder and named by their copies, and those that aren't there any more
 // left out, so that the device plays its own sound (a factory sound, or a factory table).
 void copyDeviceFilesInto (Song&, DeviceValue& device);
+
+// A sampler's instrument from a preset (its full path, or one from the home folder) named as the song names it, never copied
+// (model/devices/internal/SamplerInstruments.h), there or not; taken off where it leads elsewhere or isn't an SFZ file.
+// copyDeviceFilesInto() does it too. Nothing for another device.
+void nameInstrumentIn (const Song&, DeviceValue& device);
 } // namespace phazite

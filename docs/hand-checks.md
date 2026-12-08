@@ -516,6 +516,9 @@ Changes under the window that are meant to show nowhere, but for these ([layer-a
 | R7-4 | Close the project, delete one file from the `Versions` folder beside it, open it and restore that version | The song keeps what the missing piece held and says what couldn't be read | |
 | S1-1 | Switch a Sampler to Instrument mode and play | It is silent (nothing loads an instrument yet); the other modes play as before | |
 | S1-2 | Once an SFZ piano loads: hold a chord under the pedal, let go of the keys, then the pedal | Notes ring until the pedal comes up, then the damper sounds play; no clicks | |
+| S2-1 | Once the window can put an SFZ instrument on a sampler: put a large one on, press Undo, and put two others on before it has loaded | Memory falls back to what the last one needs (Task Manager), and the last one plays as soon as it is in; the window never stops | |
+| S2-2 | Edit the SFZ file in a text editor (change a region's tuning), save it, and put it on a second sampler | Both samplers play the edited instrument | |
+| S2-3 | In Source Control, export an old version whose instrument the song no longer uses | Its sampler is heard in the export | |
 | D2-1 | Drop a room's recording (any WAV of a clap in a room) on the Reverb's picture and play a dry sound through it | Mode shows Impulse and the file's name; it sounds like that room, about as loud as the Room space at the same Mix; nothing sounds before the dry sound; the readout and the hint say how long the sound is and the Decay handle stops at its end | |
 | D2-2 | `Reverb/Shapes/Reverse Swell` on a vocal | A swell rises behind each phrase and stops cleanly | |
 | D2-3 | `Reverb/Shapes/Gated Drums`, then `Short Gate`, on a snare loop | A dense room held, then cut; no click at the cut | |

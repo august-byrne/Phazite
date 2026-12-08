@@ -207,7 +207,8 @@ for each parameter by its ID; a parameter at its default isn't written. A number
 its name** ("Low Pass", "1/8D"), so that what it means doesn't hang on the choices' order.
 [`tests/golden/format/devices.json`](../tests/golden/format/devices.json) lists every device's parameters, their ranges,
 their knobs' scales (`scale` "logarithmic", or a `midpoint` halfway along), defaults and choices' names. A device's
-sounds and files are in a `SOUNDS` child.
+sounds and files are in a `SOUNDS` child; a sampler's `instrument` there names the SFZ file it plays in its Instrument
+mode, where it is (below).
 
 **A plug-in** is a `DEVICE` of `type` `plugin`, naming the plug-in by its `format` ("VST3"), `name`, `manufacturer`,
 `identifier` (its file on the computer it was added on) and `uid` (JUCE's number for it, which for a VST3 is made from
@@ -390,6 +391,10 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   `~///server/share/...`), is named `Audio/<its name>` instead, its name unchanged, so it is never looked for there;
   the Project view lists it as missing until it is located. A full path within its root stays as it is, and so does one
   from the home folder that stays within it (`~/Music/Kick.wav`). An audio clip that names no file is left out.
+- **A sampler's instrument** (`instrument` on its `SOUNDS`): an SFZ file, named where it is and never copied into the
+  project, by the same rules as a sound file (within the project's folder relative to it, `~/` and the rest under the
+  home folder, else its full path). One that leads elsewhere by those rules, or whose name doesn't end in `.sfz` (in any
+  case), is left out, so the sampler names none; one that isn't there stays, and its load says so.
 
 A preset is untrusted too: its volumes are held to the same range, and a sound it names on a network path, or one that
 isn't an audio file, is refused without being opened. A DAWproject's `project.xml` and `metadata.xml` are read only up

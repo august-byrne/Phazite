@@ -1225,16 +1225,30 @@ inline const juce::Identifier& getOscillatorWavetableFile (int osc)
 // or in a preset's file to the preset's, or, for a file Phazite couldn't copy into the project, as clipFile names one (its
 // full path, or "~/" and the rest); "sampleSlices" the slices put in by hand, which stay whatever slices it, their starts as
 // parts of the sound's length from 0 to 1, in order, a space between them ("0.125 0.25"); and "sampleSlicesRemoved" where
-// slices it found were taken away by hand, the same way. None for none. Phazite's reverb (devices/reverb/Reverb.h) keeps the
-// sound file its Impulse space plays under "sampleFile" too, the same way (its only sound).
+// slices it found were taken away by hand, the same way. None for none. "instrument" names the SFZ file of the instrument
+// it plays in its Instrument mode (model/devices/internal/SamplerInstruments.h), where it is, never copied into the
+// project (instruments are large, and many songs share one): a path relative to the project's folder for one inside it
+// ("Instruments/Piano.sfz"), else "~/" and the rest for one under the user's home folder, else its full path, as clipFile
+// names a file (WholeFile.h: writeSongPath()), its name ending in ".sfz" in any case; in a preset's file, relative to the
+// preset's folder for one under it, else whole. None for none: Instrument mode then plays nothing. Its sample stays named
+// beside it, which the other modes play. Phazite's reverb (devices/reverb/Reverb.h) keeps the sound file its Impulse
+// space plays under "sampleFile" too, the same way (its only sound).
 inline const Property<juce::String> samplerSample { "sample", on (SOUNDS), Kind::song };
 inline const Property<juce::String> samplerSampleFile { "sampleFile", on (SOUNDS), Kind::song };
 inline const Property<juce::String> samplerSlices { "sampleSlices", on (SOUNDS), Form::numbers, within (0.0, 1.0), Kind::song };
 inline const Property<juce::String> samplerSlicesRemoved { "sampleSlicesRemoved", on (SOUNDS), Form::numbers, within (0.0, 1.0),
                                                            Kind::song };
+inline const Property<juce::String> samplerInstrument { "instrument", on (SOUNDS), Kind::song };
 
-// What of a SOUNDS element names a sound file, rather than a factory sound or a table: a pad's file, an oscillator's, or the
-// sampler's (and the reverb's).
+// What of a SOUNDS element names an instrument's SFZ file, which is named where it is and never copied, hashed or swept as
+// the project's audio: the sampler's instrument. Not a sound file (isSoundFileProperty()).
+inline bool isInstrumentFileProperty (const juce::Identifier& property)
+{
+    return property == samplerInstrument;
+}
+
+// What of a SOUNDS element names a sound file, rather than a factory sound, a table or an instrument: a pad's file, an
+// oscillator's or the sampler's (and the reverb's), each of which the project keeps a copy of.
 inline bool isSoundFileProperty (const juce::Identifier& property)
 {
     for (int pad = 0; pad < drumPads; ++pad)
@@ -1260,9 +1274,10 @@ inline bool isSoundFileProperty (const juce::Identifier& property)
 //       "parameters": { parameter ID: value, ... }, every one of them, its mix too,
 //       "sounds": { what names a file, a factory sound, a table or slices (getPadSound(), getPadSoundFile(),
 //                   getOscillatorWavetable(), getOscillatorWavetableFile(), samplerSample, samplerSampleFile,
-//                   samplerSlices, samplerSlicesRemoved): a file's path from the preset's folder (the file in a folder
-//                   beside it, named after it: "Kit Sounds/Boom.wav"), the factory sound's or table's name, or the
-//                   slices } }
+//                   samplerSlices, samplerSlicesRemoved, samplerInstrument): a file's path from the preset's folder (the
+//                   file in a folder beside it, named after it: "Kit Sounds/Boom.wav"), the factory sound's or table's
+//                   name, or the slices; an instrument's SFZ file, never copied, from the preset's folder where it is
+//                   under it, else whole } }
 //     or a plug-in: { "plugin": { "format", "name", "manufacturer", "identifier", "uid" }, "name", "instrument",
 //       "state": its own settings, in base 64, "program": its program, "mix": 0 to 1 }; its identifier the file's name alone
 //       for a plug-in under the user's home folder

@@ -16,6 +16,7 @@
 #include "model/base/Song.h"
 #include "model/base/internal/SongHistory.h"
 #include "model/base/internal/SongValues.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
 #include "model/plugins/internal/PluginInstances.h"
 
@@ -52,6 +53,7 @@ public:
     AutomationWriter& getWriter() noexcept { return writer; }
     const AutomationWriter& getWriter() const noexcept { return writer; }
     PluginInstances& getPlugins() noexcept { return plugins; }
+    SamplerInstruments& getInstruments() noexcept { return instruments; } // the instruments the samplers name, as they load
     AudioRecorder& getRecorder() noexcept { return *recorder; }
     const AudioRecorder& getRecorder() const noexcept { return *recorder; }
     PlaybackHost& getHost() const noexcept { return host; }
@@ -197,6 +199,7 @@ private:
     std::unique_ptr<AudioRecorder> recorder;
     SongPlayer player;
     AutomationWriter writer;
+    SamplerInstruments instruments; // the loads of what the song's samplers name, which go to the player as they arrive
 
     TrackID liveTrack;
     bool liveTrackRecords = true;

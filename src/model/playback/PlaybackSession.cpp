@@ -34,7 +34,15 @@ PlaybackSession::PlaybackSession (Song& s, PlaybackHost& h)
       host (h),
       plugins (s, h.getPluginHost(), h.getEngine().getSampleRate()),
       player (s, &plugins),
-      writer (s, *this)
+      writer (s, *this),
+      instruments (
+          s, h.getInstrumentLoads(), [this] (const juce::File& file, std::shared_ptr<const devices::SamplerInstrument> instrument)
+          { player.takeInstrument (file, std::move (instrument)); },
+          [this] (const juce::String& title, const juce::String& message)
+          {
+              if (onProblem != nullptr)
+                  onProblem (title, message);
+          })
 {
     recorder = std::make_unique<AudioRecorder> (*this);
     plugins.setListener (this);
@@ -528,6 +536,9 @@ void PlaybackSession::timerCallback()
 
     // What the song's devices let go of on the audio thread (a sound swapped out), freed without waiting for the next given.
     player.releaseUnused();
+
+    // The samplers' instruments: those named since, begun, and those loaded since, handed to the player.
+    instruments.poll();
 
     // Playing on with nothing looped, and nothing recorded: it stops as the playhead crosses the song's end, and goes back
     // to where playback starts. Playback started past the end plays on, there being nothing to cut short.

@@ -409,9 +409,11 @@
                  name="Chain 3">
             <DEVICE id="52"
                     type="phaziteSampler">
-              <SOUNDS sample="Wide Saw"/>
+              <SOUNDS instrument="Audio/Instruments/Golden/Golden.sfz"
+                      sample="Wide Saw"/>
               <VALUES loopOn="1"
                       loopStart="0"
+                      mode="Instrument"
                       root="57"/>
             </DEVICE>
           </CHAIN>

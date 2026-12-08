@@ -320,7 +320,8 @@ namespace
         if (typeID == std::string_view (Sampler::typeID))
         {
             static const SoundTable sampler (std::vector<juce::Identifier> { schema::samplerSample, schema::samplerSampleFile,
-                                                                             schema::samplerSlices, schema::samplerSlicesRemoved });
+                                                                             schema::samplerSlices, schema::samplerSlicesRemoved,
+                                                                             schema::samplerInstrument });
             return &sampler;
         }
 

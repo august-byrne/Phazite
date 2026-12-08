@@ -31,6 +31,18 @@
 #include <algorithm>
 #include <cstdint>
 
+#if JUCE_WINDOWS
+    #ifndef NOMINMAX
+        #define NOMINMAX
+    #endif
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #include <windows.h>
+
+    #include <string>
+#endif
+
 namespace
 {
 using namespace phazite::test;
@@ -959,3 +971,106 @@ TEST_CASE ("Clean Up neither looks nor deletes while an audio file's work is und
     CHECK_FALSE (finder.shouldLookAgain());
     CHECK (getNames (*finder.getFound()) == juce::StringArray ("Audio/Take.wav"));
 }
+
+TEST_CASE ("Clean Up never offers an instrument's recordings, which its SFZ file names")
+{
+    // An instrument put in the Audio folder by hand: its recordings are named by its SFZ file, which no clip or device
+    // names as audio (model/devices/internal/SamplerInstruments.h), in its tree up to two folders above it.
+    TestSong s;
+    s.saveWithPluginStates(); // a folder of its own
+    REQUIRE (waitForVersionHistory (s.context));
+    const auto audio = s.getProject().getAudioFolder();
+    writeSound (audio.getChildFile ("Piano/Samples/C4.wav"), 0.2);
+    writeSound (audio.getChildFile ("Piano/Programs/Shared/C5.wav"), 0.2);
+    REQUIRE (audio.getChildFile ("Piano/Programs/Grand.sfz").replaceWithText ("<region> sample=../Samples/C4.wav\n"));
+    writeSound (audio.getChildFile ("Old take.wav"), 0.2);
+
+    CHECK (getNames (lookForUnused (s.context)) == juce::StringArray ("Audio/Old take.wav"));
+}
+
+TEST_CASE ("An SFZ file put straight into the Audio folder shields the recordings it names, and only those")
+{
+    // Its tree would be the whole Audio folder: what it doesn't name, and what lies beside its recordings, is still offered.
+    TestSong s;
+    s.saveWithPluginStates();
+    REQUIRE (waitForVersionHistory (s.context));
+    const auto audio = s.getProject().getAudioFolder();
+    writeSound (audio.getChildFile ("Samples/C4.wav"), 0.2);
+    writeSound (audio.getChildFile ("Samples/Spare.wav"), 0.2);
+    writeSound (audio.getChildFile ("Kit/kick.wav"), 0.2);
+    REQUIRE (audio.getChildFile ("Grand.sfz").replaceWithText ("<region> sample=Samples/C4.wav\n"));
+    REQUIRE (audio.getChildFile ("Kit/Kit.sfz").replaceWithText ("<region> sample=kick.wav\n"));
+    writeSound (audio.getChildFile ("Old take.wav"), 0.2);
+
+    CHECK (getNames (lookForUnused (s.context)) == juce::StringArray ("Audio/Old take.wav", "Audio/Samples/Spare.wav"));
+}
+
+namespace
+{
+// A project opened again from its file as another path spells it (through a link, by its short name; as a mapped drive or a
+// symbolic link to the home folder would): what Clean Up lists is spelt so, and an instrument's recordings, found by its
+// load's rule (where its links lead, by long names), are compared in that spelling. Its SFZ files straight in Audio, and in
+// a folder of Audio's, naming one recording.
+void checkSpeltOtherwise (TestSong& s, const juce::File& sameFile)
+{
+    s.reopenFrom (sameFile);
+    REQUIRE (waitForVersionHistory (s.context));
+    const auto audio = s.getProject().getAudioFolder();
+    REQUIRE (audio.isAChildOf (sameFile.getParentDirectory()));
+    writeSound (audio.getChildFile ("Samples/C4.wav"), 0.2);
+    REQUIRE (audio.getChildFile ("Grand.sfz").replaceWithText ("<region> sample=Samples/C4.wav\n"));
+    REQUIRE (audio.getChildFile ("Kit").createDirectory());
+    REQUIRE (audio.getChildFile ("Kit/Kit.sfz").replaceWithText ("<region> sample=../Samples/C4.wav\n"));
+    writeSound (audio.getChildFile ("Old take.wav"), 0.2);
+
+    CHECK (getNames (lookForUnused (s.context)) == juce::StringArray ("Audio/Old take.wav"));
+}
+} // namespace
+
+TEST_CASE ("An SFZ file straight in the Audio folder of a project opened through a link shields the recordings it names")
+{
+    TemporaryFolder links; // gone after the project
+    TestSong s;
+    s.saveWithPluginStates();
+    REQUIRE (waitForVersionHistory (s.context));
+    const auto real = s.getProject().getFile();
+    const auto link = links.folder.getChildFile ("Linked");
+
+    if (! linkFolder (link, real.getParentDirectory()))
+    {
+        MESSAGE ("No link could be made here: nothing to spell otherwise.");
+        return;
+    }
+
+    checkSpeltOtherwise (s, link.getChildFile (real.getFileName()));
+}
+
+#if JUCE_WINDOWS
+TEST_CASE ("An SFZ file straight in the Audio folder of a project opened by its short 8.3 name shields the recordings it names")
+{
+    // As GitHub's Windows runners spell their temporary folder (C:\Users\RUNNER~1\...), where the volume makes short names.
+    TestSong s;
+    s.saveWithPluginStates();
+    REQUIRE (waitForVersionHistory (s.context));
+    const auto real = s.getProject().getFile();
+    const auto longName = real.getFullPathName();
+    const auto* longPath = longName.toWideCharPointer();
+    std::wstring shortPath (GetShortPathNameW (longPath, nullptr, 0), L'\0');
+
+    if (shortPath.empty() || GetShortPathNameW (longPath, shortPath.data(), (DWORD) shortPath.size()) == 0)
+    {
+        MESSAGE ("No short name could be asked for here.");
+        return;
+    }
+
+    const juce::File shortFile (juce::String (shortPath.c_str()));
+
+    if (shortFile.getFullPathName() == real.getFullPathName())
+    {
+        MESSAGE ("This volume makes no short names: nothing to spell otherwise.");
+        return;
+    }
+
+    checkSpeltOtherwise (s, shortFile);
+}
+#endif

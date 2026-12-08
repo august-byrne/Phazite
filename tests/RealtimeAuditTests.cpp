@@ -58,6 +58,7 @@
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/devices/internal/SamplerInstruments.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/devices/internal/Wavetables.h"
 #include "model/engine/AudioFiles.h"
@@ -2303,6 +2304,82 @@ TEST_SUITE ("realtime-audit")
         CHECK (m.peakLevel > 0.01f);
         CHECK (playedSampler().getSlotsInUse() == 128);
         CHECK (playedSampler().getMissedReads() == 0);
+        checkSteadyPlaybackDoesNotAllocate (m);
+    }
+
+    TEST_CASE ("Real-time audit: Phazite's sampler naming an instrument while the song plays: it arrives from its load in the "
+               "background, is swapped for another, and an Undo brings the first back")
+    {
+        // A song's instrument (model/devices/internal/SamplerInstruments.h): named as the user names one, loaded in the
+        // background, and taken by the sampler as it plays, with no plan (SongPlayer::takeInstrument()); another named in its
+        // place; then an Undo, which finds the first loaded still. Each edit waits, on the message thread, for what it named
+        // to arrive, while the audio thread waits for the edit.
+        using phazite::devices::Sampler;
+        using phazite::test::at, phazite::test::lasting;
+        phazite::test::TemporaryFolder temp;
+        const auto writeInstrument = [&temp] (const char* name, double hertz, const char* more)
+        {
+            const auto folder = temp.folder.getChildFile (name);
+            phazite::test::writeSound (folder.getChildFile ("low.wav"), 2.0, hertz);
+            phazite::test::writeSound (folder.getChildFile ("high.wav"), 2.0, hertz * 2.0);
+            const auto file = folder.getChildFile (juce::String (name) + ".sfz");
+            REQUIRE (file.replaceWithText ("<region> sample=low.wav hikey=59 pitch_keycenter=48 loop_mode=loop_continuous\n"
+                                           "<region> sample=high.wav lokey=60 pitch_keycenter=60 ampeg_release=0.3\n"
+                                           + juce::String (more)));
+            return file;
+        };
+        const auto grand = writeInstrument ("Grand", 130.81, "");
+        const auto upright = writeInstrument ("Upright", 146.83, "<region> sample=high.wav key=100\n"); // a third region, to tell
+        const auto spinet = writeInstrument ("Spinet", 164.81, "<region> sample=low.wav key=101\n<region> sample=low.wav key=102\n");
+
+        TestSong song;
+        auto& played = getSong (song);
+        const auto track = song.firstTrack;
+        const auto sampler = song.setInstrument (track, Sampler::typeID);
+        const auto clip = phazite::test::addMidiClip (played, track, { at (0.0), at (4.0) }, "Keys");
+        REQUIRE (clip.isValid());
+
+        for (int i = 0; i < 24; ++i)
+            phazite::test::addMidiNote (played, clip, 40 + (i * 5) % 36, at (i * 0.125), lasting (0.5), 60 + (i * 13) % 60);
+
+        const auto arrive = [&song, &played, sampler] (const juce::File& file)
+        {
+            REQUIRE (phazite::test::runTimersUntil (
+                [&]
+                {
+                    const auto info = phazite::getInstrumentInfo (played, sampler);
+                    const auto* instrument = dynamic_cast<Sampler&> (getPlayed (song, sampler).getProcessor()).getInstrument();
+                    return info.file == file && info.state == phazite::InstrumentInfo::State::loaded && instrument != nullptr
+                           && (int) instrument->getRegions().size() == (int) info.regions.size();
+                }));
+        };
+
+        const auto m = playProjectAndMeasure (
+            song.context, Playing { .edits = { { 10, "an instrument named, arriving from its load",
+                                                 [&]
+                                                 {
+                                                     REQUIRE (phazite::setSamplerInstrument (played, sampler, grand));
+                                                     arrive (grand);
+                                                 } },
+                                               { 60, "another named in its place",
+                                                 [&]
+                                                 {
+                                                     REQUIRE (phazite::setSamplerInstrument (played, sampler, upright));
+                                                     arrive (upright);
+                                                 } },
+                                               { 120, "an Undo, the first loaded still",
+                                                 [&]
+                                                 {
+                                                     phazite::undo (played);
+                                                     arrive (grand);
+                                                 } },
+                                               { 160, "a third named, not waited for: it loads while blocks play",
+                                                 [&] { REQUIRE (phazite::setSamplerInstrument (played, sampler, spinet)); } },
+                                               { 220, "the third looked for, arrived meanwhile or now", [&] { arrive (spinet); } } } });
+        report ("Phazite's sampler naming an instrument while the song plays: it arrives from its load, is swapped for another, "
+                "an Undo brings the first back, and a third arrives while blocks play",
+                m);
+        CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
