@@ -250,7 +250,20 @@ TEST_CASE ("Views hear what changed in the song, in groups, once for the changes
     phazite::setTrackName (*song, track, "Bass");
     phazite::test::addOwnDevice (*song, track, phazite::devices::Reverb::typeID);
     phazite::test::dispatchPendingMessages();
-    CHECK (view.heard.size() == 1);
+
+    {
+        // What each notification held, said where there is more than the one.
+        juce::StringArray each;
+
+        for (const auto& changes : view.heard)
+            each.add (juce::String (changes.tracks ? "tracks " : "") + (changes.devices ? "devices " : "") + (changes.clips ? "clips " : "")
+                      + (changes.automation ? "automation " : "") + (changes.modulation ? "modulation " : "")
+                      + (changes.view ? "view " : "") + (changes.any() ? "" : "nothing ") + "at version " + juce::String (changes.version));
+
+        CAPTURE (each.joinIntoString ("; ").toStdString());
+        CHECK (view.heard.size() == 1);
+    }
+
     CHECK (hear() == "tracks devices");
 
     // Devices and tracks that change places.

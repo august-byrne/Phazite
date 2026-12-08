@@ -488,6 +488,18 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   removal, which can't wait, the instance is kept until that answer is in, or the command waits as Delete does. A
   change a plug-in never reports while its window is open is missed either way (it moves no count).
 
+- **274. `ProjectContextTests`, "Views hear what changed in the song...", hears a second notification where a
+  preset's test with a plug-in ran before it in the same process** (2026-12-08; ctest runs each file alone and never
+  shows it: seen running `--source-file=*\PresetTests.cpp,*ProjectContextTests*`, every time, with the program of
+  2026-12-07 too). After `PresetTests`' "A device's preset loads into a device of its kind..." (the tests' plug-in
+  in a helper), the later case's new song tells "tracks devices" and then, a message later, "devices" once more,
+  with the song a version on, though it only renamed a track and added a Reverb; the case says what each
+  notification held since then. Not found: what writes the new song's devices a message after the device was added
+  (something the earlier case left in what the tests' songs share, the engine context or the plug-ins' hosting). To
+  fix: find the write (a breakpoint on the devices' setter in the second turn), then either it is a real second
+  write a user's song gets too after any plug-in was used, which is one change too many for every view, or the
+  earlier case leaves something it should take down.
+
 ## The build
 
 - **214. The compiler of CI's Windows jobs (MSVC 19.52) gets some sums of beats wrong in optimized builds**
