@@ -2,11 +2,15 @@
 #include "ProjectView.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/SongSelection.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/Sfz.h"
 #include "model/project/UnusedAudio.h"
 #include "ui/input/CommandUI.h"
+#include "ui/input/PresetPick.h"
 #include "ui/mixer/DeviceSlots.h"
 #include "ui/theme/LookAndFeel.h"
+
+#include <PhaziteText/ui-project.h>
 
 #include <algorithm>
 #include <string>
@@ -14,6 +18,8 @@
 
 namespace phazite::ui
 {
+namespace words = ::phazite::text::ui::project;
+
 namespace
 {
     constexpr int readsPerSecond = 2;
@@ -48,6 +54,18 @@ namespace
 
         const auto shown = sfz::makeShowable (text.toStdString());
         return juce::String::fromUTF8 (shown.data(), (int) shown.size());
+    }
+
+    // The sound pack a missing instrument is in, which its row offers to download rather than to locate
+    // (SamplerInstrumentModel.h: findInstrumentPack()), where the window would offer it (it knows the pack, which isn't
+    // installed: ui/input/PresetPick.h); none for any other file, or one missing from a pack that is installed.
+    juce::String findMissingPack (const ProjectAudioFile& file)
+    {
+        if (! file.missing || ! file.instrument)
+            return {};
+
+        const auto pack = findInstrumentPack (file.path);
+        return canOfferPack (pack) ? pack : juce::String();
     }
 
     // A row's name and what it says of it, after it in the muted colour; and a word at its end (what is wrong), coloured.
@@ -178,7 +196,8 @@ public:
             const auto action = takeActionColumn (area);
 
             if (view.showsAction (view.audioList, *view.audioHover, row))
-                view.locateIcon.draw (g, action.toFloat().withSizeKeepingCentre (History::rowIconSize, History::rowIconSize), p.text);
+                (findMissingPack (file).isNotEmpty() ? view.downloadIcon : view.locateIcon)
+                    .draw (g, action.toFloat().withSizeKeepingCentre (History::rowIconSize, History::rowIconSize), p.text);
 
             drawWord (g, area, "missing", p.warning);
         }
@@ -210,6 +229,9 @@ public:
 
         const auto& file = view.audioFiles[(size_t) row];
         const auto where = showable (file, file.file.getFullPathName().isNotEmpty() ? file.file.getFullPathName() : file.path);
+
+        if (const auto pack = findMissingPack (file); pack.isNotEmpty())
+            return words::packs::missing (showable (file, findInstrumentInPack (file.path)), pack);
 
         if (file.missing && file.instrument)
             return where + ": missing. Locate... (or a double-click) puts another SFZ file in its place, on every sampler that plays it";
@@ -644,6 +666,23 @@ void ProjectView::locate (int row)
         return;
 
     const auto& missing = audioFiles[(size_t) row];
+
+    // An instrument of a pack that isn't installed: the pack offered (as a preset that needs it offers it: ui/input/PresetPick.h),
+    // whose installing makes its samplers read it (the shell's packsChanged(): reloadPackInstruments()); then read again
+    // here. Locate... for a pack the window doesn't offer.
+    if (const auto pack = findMissingPack (missing); pack.isNotEmpty())
+        if (offerPack (
+                context, pack,
+                showable (
+                    missing,
+                    findInstrumentInPack (missing.path).fromLastOccurrenceOf ("/", false, false).upToLastOccurrenceOf (".", false, false)),
+                [safeThis = juce::Component::SafePointer<ProjectView> (this)]
+                {
+                    if (safeThis != nullptr)
+                        safeThis->read (true);
+                }))
+            return;
+
     const auto put = [safeThis = juce::Component::SafePointer<ProjectView> (this), path = missing.path,
                       instrument = missing.instrument] (const juce::File& found)
     {
@@ -768,6 +807,11 @@ juce::Rectangle<int> ProjectView::getActionPosition (const juce::ListBox& list, 
     // At the row's end, inside its inset (AudioModel and PluginModel's paintListBoxItem()).
     auto bounds = list.getRowPosition (row, true);
     return takeActionColumn (bounds);
+}
+
+bool ProjectView::offersPack (int row) const
+{
+    return juce::isPositiveAndBelow (row, (int) audioFiles.size()) && findMissingPack (audioFiles[(size_t) row]).isNotEmpty();
 }
 
 juce::Rectangle<int> ProjectView::getLocatePosition (int row) const

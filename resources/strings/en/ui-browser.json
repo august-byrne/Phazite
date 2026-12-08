@@ -15,5 +15,9 @@
         "synonyms": "preset, template, channel strip, patch, store"
       }
     }
+  },
+  "packs_note": "A preset whose sound is in a sound pack that isn't installed: its row's hover help. {{preset}} is the preset's name (Grand Piano), {{pack}} the pack's (Phazite Grand Piano), {{size}} the download's size as the system writes it (73.3 MB).",
+  "packs": {
+    "needed": "{{preset}} needs the {{pack}} pack ({{size}}): pick it to download the pack, and it goes where you put it once the pack is in"
   }
 }

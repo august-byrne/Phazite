@@ -179,7 +179,10 @@ void addContainersAndDevices (phazite::Song& song, phazite::ProjectContext& cont
     phazite::addSlice (song, sampler, 0.3f);
 
     // A third layer: a sampler that plays one of its factory sounds in its other modes, and an instrument, named where it is
-    // in the project's Audio folder (SamplerInstruments.h), which a copy takes along, in Instrument mode.
+    // in the project's Audio folder (SamplerInstruments.h), which a copy takes along, in Instrument mode. Not one in a sound
+    // pack, whose name ("pack:Phazite Grand Piano/Grand Piano.sfz") is another value of the same name: the project would then
+    // play as the computer that opens it has the pack or not, and its form is held by its judge's tests
+    // (SamplerInstrumentModelTests.cpp), the loader's (InconsistentProjectTests.cpp) and the project files' fuzz seeds.
     const auto third = phazite::addChain (context, layers);
     REQUIRE (third.isValid());
     phazite::chooseChainInstrument (context, third, findType (context, Sampler::typeID));

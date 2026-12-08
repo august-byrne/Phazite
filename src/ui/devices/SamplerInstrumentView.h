@@ -9,7 +9,8 @@
 // instrument, another the sound, which plays in the mode before Instrument; held over it, an outline over the whole part
 // (the map too) and a line that says which. What it shows is
 // asked of the model again only when a load moved on somewhere (getInstrumentLoadsVersion()) or the sampler names another
-// file: nothing is worked out or repainted while nothing moves, and the map is drawn into a picture kept until the regions
+// file, and the two counts that move as it plays at each tick alone, shown once one changed: nothing is worked out or
+// repainted while nothing moves, and the map is drawn into a picture kept until the regions
 // or its size change.
 #pragma once
 
@@ -26,9 +27,11 @@ namespace phazite::ui
 {
 // The words it shows, each from what the model tells of the instrument. Why it couldn't be read, as a sentence with its
 // file and line ("\"Grand\" couldn't be read: it includes \"parts/a.sfz\", which isn't there (Grand.sfz, line 2)."); the
-// line of what it left out, counted ("3 settings not read, 12 regions left out, 2 files not found"; empty for nothing); the
-// card that lists it by group, in plain words; how large it is ("412 regions, 96 recordings, 310 MB"); and its map for a
-// screen reader ("412 regions on 88 keys in 8 velocity layers, 61 release sounds").
+// line of what it left out, counted ("3 settings not read, 12 regions left out, 2 files not found"; empty for nothing), with
+// the notes the disk cut short and the recordings that couldn't be read as it played once there are any; the card that lists
+// it by group, in plain words; how large it is ("412 regions, 96 recordings, 310 MB"; "428 regions, 226 recordings, 42 MB in
+// memory, 73 MB on disk" once it reads recordings from the disk: their files' sizes); and its map for a screen reader ("412 regions on 88 keys
+// in 8 velocity layers, 61 release sounds").
 juce::String describeInstrumentProblem (const InstrumentInfo&);
 juce::String describeInstrumentLeftOut (const InstrumentInfo&);
 juce::String describeInstrumentLeftOutCard (const InstrumentInfo&);
@@ -98,7 +101,8 @@ private:
     std::function<bool (const juce::File&)> drop;
     InstrumentInfo shown;
     std::uint64_t shownLoads = 0;
-    juce::String shownPath; // DeviceHandle::getInstrumentPath(), as it was last asked
+    juce::String shownPath;           // DeviceHandle::getInstrumentPath(), as it was last asked
+    InstrumentPlayCounts shownCounts; // the counts that move as it plays, as shown (DeviceHandle::getInstrumentPlayCounts())
     bool everAsked = false;
     int asked = 0;
     bool cardOpen = false;

@@ -798,6 +798,16 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
             hint = "Empty: right-click a sound or a device, then Add to Collection";
             break;
         case Kind::sounds:
+        {
+            // Phazite Sounds' folders, or the offer to download it; then each other pack installed, as a folder of its own
+            // (whose instruments' recordings the library leaves out).
+            if (isSoundPackInstalled())
+                contents.items = listed.value_or (std::vector<LibraryItem>());
+
+            for (const auto& pack : library.getPacks())
+                if (pack.isDirectory())
+                    contents.items.push_back (library.makeFileItem (pack, pack));
+
             if (! isSoundPackInstalled())
             {
                 contents.offersSoundPack = true;
@@ -805,9 +815,9 @@ BrowserContents BrowserModel::describePlace (const BrowserPlace& place, std::opt
                 return contents;
             }
 
-            contents.items = listed.value_or (std::vector<LibraryItem>());
             hint = "No sounds here";
             break;
+        }
         case Kind::folder:
             contents.items = listed.value_or (std::vector<LibraryItem>());
             hint = listed.has_value() ? "No sounds here" : "This folder isn't there any more";

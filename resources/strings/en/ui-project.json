@@ -1,1 +1,6 @@
-{}
+{
+  "packs_note": "A missing instrument's row in the Project view whose instrument is in a sound pack: its hover help. {{where}} is the instrument's file within its pack (Grand Piano.sfz), {{pack}} the pack's name (Phazite Grand Piano).",
+  "packs": {
+    "missing": "{{where}}: missing, as the {{pack}} pack isn't installed here. Download (or a double-click) offers it, and every sampler that plays it plays it once it is in"
+  }
+}

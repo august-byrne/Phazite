@@ -28,6 +28,7 @@ name.
 | Collections, kept by file | Built | |
 | Swap: a pad's sound or a device's preset tried in place | Built | Not for plug-ins' presets, wavetables, or a pad's layers after the first |
 | Phazite Sounds as an optional download | Built | No in-app download on Linux builds without curl |
+| Other sound packs, each pinned and downloaded alone (Phazite Grand Piano); a preset that needs one offers it as it is picked | Built | Phazite Grand Piano's release isn't published yet: its download answers 404 until it is |
 | Updating Phazite Sounds when a new version is pinned | Planned | No roadmap step |
 | A catalogue of free plug-ins, each pinned by its size and SHA-256 (Get More Plug-ins...; [catalogue.md](catalogue.md)) | Built | Windows and Linux archives in zips only; no check on line for a newer list |
 | Sound packs in the catalogue | Planned | After v1 ([roadmap](../roadmap.md#after-10)) |
@@ -45,7 +46,7 @@ selected sound and the preview's controls. The places at the top of the tree, in
 | Favorites | The items starred |
 | Recent | The last 50 items put into the song |
 | Collections | The user's named sets, each a place of its own, then **New Collection...** |
-| Sounds | Phazite Sounds' folders (Drums, Loops...), once downloaded; until then a row that downloads them |
+| Sounds | Phazite Sounds' folders (Drums, Loops...), once downloaded; until then a row that downloads them. Then a folder for each other pack installed (Phazite Grand Piano), holding its instruments |
 | Instruments | Phazite's instruments and the instrument plug-ins found by scanning, each with its presets |
 | Effects | Phazite's effects and the effect plug-ins found by scanning, each with its presets |
 | Track Presets | The user's track presets ([devices.md](devices.md)) |
@@ -410,6 +411,30 @@ to 174 BPM, risers, impacts and other effects, and foley.
 - **CC0 only,** so songs made with them carry no conditions. The sounds repository's README has the rules for what
   may go in and how the pack is made; `phazite_soundkit` (`tools/soundkit/`) renders and zips it from the recipes
   there.
+
+### Sound packs
+
+Phazite pins a list of packs, each released as a zip by its address, size and SHA-256 (`src/services/SoundPack.h`:
+`SoundPacks`): Phazite Sounds, and Phazite Grand Piano (226 recordings of a concert grand at four strengths, with its
+SFZ, about 73 MB), which the Grand Piano preset plays on the Sampler ([presets.md](../presets.md)). Each has its own
+folder under `Documents/Phazite/Packs`, its own download, cancel and **Install from a File...**; the list takes packs
+from data too (the catalogue's sound packs, planned).
+
+- **Help > Phazite Sounds** and the welcome window list every pack, each with what it is, its size and its button;
+  none is downloaded unless the user asks. A download that fails says so plainly ("Couldn't download: github.com
+  answered 404...") with the release's page and **Install from a File...** beside it.
+- **The browser lists a pack's instruments, never its recordings.** An installed pack shows as a folder under Sounds,
+  with its SFZ files. The folders its `sources.json` names as its instruments' own (`instrumentFolders`) are never
+  listed, walked or found by search: a user looking for a kick doesn't wade through "FF A#2". A user's own SFZ
+  folders elsewhere are listed as before.
+- **A preset that needs a pack not installed** shows a small download mark in its row, and its hint names the pack and
+  its size. Picked any way (Enter, a double-click, a drag onto the playlist, a track, a channel or the master, a
+  device's Presets menu, Enter in Swap), it isn't put at once: one card says "Grand Piano needs the Phazite Grand Piano
+  pack (73.3 MB)." with **Download** and **Cancel**. Download shows its progress there; Cancel stops it. Once the pack
+  is installed the card goes and the preset is put where it was asked, as one undo step, exactly as if the pack had
+  been there; if another project opened meanwhile, or the track it was asked for went, nothing is put. Swap doesn't
+  try such a preset as the selection moves over it. One function of the window does this for every way of picking
+  (`src/ui/input/PresetPick.h`).
 
 ## Decisions
 

@@ -11,6 +11,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestPacks.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
@@ -941,6 +942,126 @@ TEST_CASE ("A sampler's preset names its instrument from the preset's folder, or
     CHECK (other.notices == juce::StringArray ("An instrument couldn't be read: \"Gone\" couldn't be read: the file isn't there."));
 }
 
+//==============================================================================
+TEST_CASE ("An instrument in the packs' folder is named by its pack, read back from another computer's packs, and refused "
+           "where it climbs out")
+{
+    phazite::test::TemporaryFolder temp;
+    const auto packs = temp.folder.getChildFile ("Packs");
+    const auto project = temp.folder.getChildFile ("Project");
+    const auto grand = packs.getChildFile ("Phazite Grand Piano/Grand Piano.sfz");
+    const auto deeper = packs.getChildFile ("Phazite Grand Piano/Extra/Felt Piano.sfz");
+
+    {
+        // While no packs' folder is set, the pack's form names nothing, and a file there is named as any other.
+        const phazite::test::PacksFolderForTests none ({});
+        CHECK (phazite::readInstrumentPath (phazite::test::pianoInstrumentPath, project) == juce::File());
+        CHECK_FALSE (phazite::writeInstrumentPath (grand, project).startsWith ("pack:"));
+    }
+
+    const phazite::test::PacksFolderForTests set (packs);
+    CHECK (phazite::getPacksFolder() == packs);
+    CHECK (phazite::writeInstrumentPath (grand, project) == phazite::test::pianoInstrumentPath);
+    CHECK (phazite::writeInstrumentPath (deeper, project) == juce::String ("pack:Phazite Grand Piano/Extra/Felt Piano.sfz"));
+    CHECK (phazite::readInstrumentPath (phazite::test::pianoInstrumentPath, project) == grand);
+    CHECK (phazite::readInstrumentPath (phazite::test::pianoInstrumentPath, {}) == grand); // from any folder
+    CHECK (phazite::findInstrumentPack (phazite::test::pianoInstrumentPath) == phazite::test::pianoPackName);
+    CHECK (phazite::findInstrumentPack ("Instruments/Grand.sfz").isEmpty());
+    CHECK (phazite::writeInstrumentPath (packs.getChildFile ("Phazite Grand Piano/Samples/C4.wav"), project).isEmpty());
+
+    // Another computer's packs, wherever they are.
+    {
+        const auto otherPacks = temp.folder.getChildFile ("Elsewhere/Packs");
+        const phazite::test::PacksFolderForTests other (otherPacks);
+        CHECK (phazite::readInstrumentPath (phazite::test::pianoInstrumentPath, project)
+               == otherPacks.getChildFile ("Phazite Grand Piano/Grand Piano.sfz"));
+    }
+
+    // Judged by its text alone: never out of its pack, never a full or network path.
+    for (const auto* refused :
+         { "pack:Grand Piano.sfz", "pack:../Grand Piano.sfz", "pack:Phazite Grand Piano/../../Grand.sfz",
+           "pack:Phazite Grand Piano/../Other/Grand.sfz", "pack:/Phazite Grand Piano/Grand.sfz", "pack://server/share/Grand.sfz",
+           "pack:\\\\server\\share\\Grand.sfz", "pack:C:/Packs/Grand.sfz", "pack:Phazite Grand Piano\\Grand.sfz",
+           "pack:Phazite Grand Piano//Grand.sfz", "pack:Phazite Grand Piano/./Grand.sfz", "pack:~/Grand Piano/Grand.sfz",
+           "pack:../../Grand.sfz", "pack:Phazite Grand Piano/.. /Grand.sfz", "pack:", "pack:Phazite Grand Piano/" })
+    {
+        CAPTURE (refused);
+        CHECK_FALSE (phazite::isPackInstrumentPath (refused));
+        CHECK (phazite::readInstrumentPath (refused, project) == juce::File());
+        CHECK (phazite::findInstrumentPack (refused).isEmpty());
+    }
+
+    CHECK (phazite::isPackInstrumentPath (phazite::test::pianoInstrumentPath));
+    CHECK (phazite::readInstrumentPath ("pack:Phazite Grand Piano/Grand Piano.txt", project) == juce::File());
+}
+
+TEST_CASE ("A sampler given an instrument in a pack names it by its pack, and its project opens on another computer's packs")
+{
+    Screen screen;
+    const auto packs = screen.temp.folder.getChildFile ("Packs");
+    const phazite::test::PacksFolderForTests set (packs);
+    phazite::test::writePianoPack (packs.getChildFile (phazite::test::pianoPackName));
+    const auto grand = packs.getChildFile ("Phazite Grand Piano/Grand Piano.sfz");
+
+    REQUIRE (phazite::setSamplerInstrument (screen.getSong(), screen.sampler, grand));
+    CHECK (screen.getSaved (phazite::schema::samplerInstrument) == phazite::test::pianoInstrumentPath);
+    CHECK (screen.waitForInstrument().state == InstrumentInfo::State::loaded);
+
+    // Opened where the packs are elsewhere, with the pack not installed there: named the same, its file not found.
+    const auto otherPacks = screen.temp.folder.getChildFile ("Other Packs");
+    const phazite::test::PacksFolderForTests other (otherPacks);
+    screen.song.reopen();
+    CHECK (screen.getSaved (phazite::schema::samplerInstrument) == phazite::test::pianoInstrumentPath);
+    CHECK (phazite::findSamplerInstrument (screen.getSong(), screen.sampler)
+           == otherPacks.getChildFile ("Phazite Grand Piano/Grand Piano.sfz"));
+    CHECK (screen.waitForInstrument().problem == phazite::sfz::Problem::fileMissing);
+
+    // A project naming one that climbs out of its pack opens with none.
+    {
+        auto& song = screen.getSong();
+        const phazite::UndoStep step (song, "Name");
+        phazite::setDeviceSound (song, screen.sampler, phazite::schema::samplerInstrument, "pack:Phazite Grand Piano/../../Grand.sfz");
+    }
+
+    screen.song.reopen();
+    CHECK (screen.getSaved (phazite::schema::samplerInstrument).isEmpty());
+}
+
+TEST_CASE ("A preset of a sampler playing a pack's instrument names it by its pack, and says which pack it needs where it is "
+           "missing")
+{
+    Screen screen;
+    const auto packs = screen.temp.folder.getChildFile ("Packs");
+    const phazite::test::PacksFolderForTests set (packs);
+    phazite::test::writePianoPack (packs.getChildFile (phazite::test::pianoPackName));
+    REQUIRE (phazite::setSamplerInstrument (screen.getSong(), screen.sampler, packs.getChildFile ("Phazite Grand Piano/Grand Piano.sfz")));
+
+    const auto preset = screen.temp.folder.getChildFile ("Presets/Grand Piano.phazitepreset");
+    REQUIRE (phazite::saveDevicePreset (screen.song.context, screen.sampler, preset));
+    CHECK (preset.loadFileAsString().contains ("\"" + phazite::test::pianoInstrumentPath + "\""));
+    REQUIRE (phazite::readPresetInfo (preset).has_value());
+    CHECK (phazite::readPresetInfo (preset)->pack == phazite::test::pianoPackName);
+    CHECK (phazite::findPackMissingFor (preset).isEmpty()); // installed here
+
+    // A preset of no pack needs none.
+    const auto grand = writeGrand (screen.temp.folder.getChildFile ("Library"));
+    REQUIRE (phazite::setSamplerInstrument (screen.getSong(), screen.sampler, grand));
+    const auto own = screen.temp.folder.getChildFile ("Presets/Own.phazitepreset");
+    REQUIRE (phazite::saveDevicePreset (screen.song.context, screen.sampler, own));
+    CHECK (phazite::readPresetInfo (own)->pack.isEmpty());
+    CHECK (phazite::findPackMissingFor (own).isEmpty());
+
+    // Where the packs are elsewhere and it isn't installed: the pack is missing; loaded anyway, it names the pack's form.
+    const phazite::test::PacksFolderForTests other (screen.temp.folder.getChildFile ("Other Packs"));
+    CHECK (phazite::findPackMissingFor (preset) == phazite::test::pianoPackName);
+    REQUIRE (phazite::loadPresetInto (screen.song.context, screen.sampler, preset));
+    const auto loaded = phazite::getInstrument (screen.getSong(), screen.song.firstTrack);
+    CHECK (phazite::test::copyDevice (screen.getSong(), loaded)
+               .getChildWithName (phazite::schema::SOUNDS)[phazite::schema::samplerInstrument]
+               .toString()
+           == phazite::test::pianoInstrumentPath);
+}
+
 TEST_CASE ("The sampler's editor reaches its instrument through its handle")
 {
     Screen screen;
@@ -1625,8 +1746,9 @@ TEST_CASE ("An instrument's long recording keeps its head in memory, reads only 
     REQUIRE (info.state == InstrumentInfo::State::loaded);
     CHECK (info.recordings == 1);
     CHECK (info.recordingsOnDisk == 1);
-    CHECK (info.bytes == head * (std::int64_t) sizeof (float)); // mono
-    CHECK (info.bytesOnDisk == length * (std::int64_t) sizeof (float));
+    CHECK (info.bytes == head * (std::int64_t) sizeof (float));                   // mono
+    CHECK (info.bytesOnDisk == instrument.getSiblingFile ("long.wav").getSize()); // its file's size, as the disk holds it
+    CHECK (info.bytesOnDisk != length * (std::int64_t) sizeof (float));
     CHECK (info.bytesReading == 0);
     CHECK (info.notesCutShort == 0);
     CHECK (info.recordingsUnreadable == 0);

@@ -517,7 +517,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   misleads Phazite** (2026-12-08; seen only in tests run with `TEMP` spelled short, as Windows spells it for some
   user names: `ActivityBarTests`, "Save Version saves the project...", finds no first version, and
   `ProjectViewTests` run whole ends on an empty optional after "A project opened while its versions are read shows
-  its own count of unused files..."; both pass with `TEMP` spelled long, under ctest and in CI). One cause is
+  its own count of unused files..."; and `AppShellTests`' walk of every control finds one without a hint under
+  Versions > Changes there; all pass with `TEMP` spelled long, under ctest and in CI). One cause is
   `ProjectSession::isUntitled()` (`src/app/ProjectSession.cpp`): `isAChildOf` of the project's file and the folder
   untitled projects are made in, one spelled short and the other long, says a new project is not untitled. The
   same kind of comparison is in some forty places (`isAChildOf` and `==` on `juce::File` in `src/model/base/

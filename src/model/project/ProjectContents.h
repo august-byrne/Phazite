@@ -113,6 +113,12 @@ std::vector<ProjectAudioFile> getProjectInstruments (const ProjectContext&, cons
 // one it couldn't name (a network path).
 bool locateInstrument (ProjectContext&, const juce::String& path, const juce::File& found);
 
+// A sound pack just installed (services/SoundPack.h): every sampler that names an instrument of it by the pack's form
+// ("pack:Phazite Grand Piano/Grand Piano.sfz": model/devices/SamplerInstrumentModel.h, findInstrumentPack()) reads it again,
+// as Reload does, so that a project opened while the pack was missing plays it. Not an undo step, and no change of the
+// song. How many samplers' instruments it read again: none for a pack no sampler names.
+int reloadPackInstruments (ProjectContext&, const juce::String& pack);
+
 //==============================================================================
 // How a plug-in plays now (model/plugins/internal/PluginInstances.h).
 enum class PluginState

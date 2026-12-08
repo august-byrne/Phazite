@@ -366,6 +366,12 @@ InstrumentInfo DeviceHandle::getInstrumentInfo() const
     return song != nullptr ? phazite::getInstrumentInfo (*song, impl->id) : InstrumentInfo();
 }
 
+InstrumentPlayCounts DeviceHandle::getInstrumentPlayCounts() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getInstrumentPlayCounts (*song, impl->id) : InstrumentPlayCounts();
+}
+
 juce::File DeviceHandle::getInstrumentFile() const
 {
     auto* song = songOf (impl);

@@ -56,8 +56,9 @@ struct InstrumentInfo
     std::vector<Region> regions {};
 
     // How many recordings it holds, and the bytes of samples it keeps in memory: the recordings read whole, and the heads of
-    // those read from disk as they play. Of those, how many are read from disk, and the bytes they hold on disk (as 32-bit
-    // floats, their first two channels), and what is read of them in memory now beyond their heads, for the notes playing.
+    // those read from disk as they play. Of those, how many are read from disk, and the bytes they hold on disk (the sizes of
+    // their files, compressed as they are, taken as it loaded), and what is read of them in memory now beyond their heads,
+    // for the notes playing.
     int recordings = 0;
     std::int64_t bytes = 0;
     int recordingsOnDisk = 0;
@@ -95,8 +96,45 @@ struct InstrumentInfo
     int notFoundCount = 0;
 };
 
+// The two counts of a loaded instrument that move as it plays, with no load moving on (InstrumentInfo's notesCutShort and
+// recordingsUnreadable), read without the rest and without allocating: what its view asks at each tick of the displays.
+// Zero while none is loaded.
+struct InstrumentPlayCounts
+{
+    std::uint64_t notesCutShort = 0;
+    int recordingsUnreadable = 0;
+
+    bool operator== (const InstrumentPlayCounts&) const = default;
+};
+
 // Whether a file is an instrument's SFZ file, by its name (".sfz", in any case).
 bool isInstrumentFile (const juce::File&);
+
+// Where the sound packs are (Documents/Phazite/Packs: services/SoundPack.h). An instrument inside it is named by its
+// pack's form: "pack:", then its path from the packs' folder, its pack's folder first ("pack:Phazite Grand Piano/Grand
+// Piano.sfz"), so that a project or a preset that plays it finds it in another computer's packs, wherever they are. The
+// app sets it as it starts (AppServices), and back to none as it ends; tests set their own. Until then the pack's form
+// names nothing (readInstrumentPath(): SamplerInstruments.h). Any thread.
+void setPacksFolder (const juce::File&);
+juce::File getPacksFolder();
+
+// Whether a saved name is in the pack's form and stays within its pack, by its text alone: "pack:", then pieces joined by
+// '/' (the pack's folder, any folders, the file), at least two, none empty, "." or "..", of dots and spaces alone, from a
+// '~', or with a '\', a ':' or a control character in it; so never a full path, a network path or one that climbs out.
+bool isPackInstrumentPath (const juce::String& path);
+
+// Whether a saved name is written as the pack's form is, judged or not: it starts with "pack:" in any case. Such a name is
+// the judge's alone (the loader's and readInstrumentPath()), never read as a file of the project's folder: the form is
+// "pack:" itself, so "PACK:..." is refused, rather than read as a file "PACK" (with a hidden stream on Windows).
+bool isInPackForm (const juce::String& path);
+
+// The pack a saved name in the pack's form names ("Phazite Grand Piano"), or none for any other name (and one the judge
+// refuses: isPackInstrumentPath()).
+juce::String findInstrumentPack (const juce::String& path);
+
+// The file a saved name in the pack's form names within its pack, as a user reads it ("Grand Piano.sfz", "Keys/Soft
+// Piano.sfz"), or none for any other name (and one the judge refuses).
+juce::String findInstrumentInPack (const juce::String& path);
 
 // The instruments a project's samplers name that still load, by their names, each once: a render started meanwhile says so
 // and doesn't start, as for a plug-in loading.

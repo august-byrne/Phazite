@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <map>
+#include <mutex>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -1225,12 +1227,15 @@ struct Library::Indexer
         juce::int64 size = 0, modified = 0;
     };
 
-    // A folder's files, and those of its folders where the listing meets them; a folder that links to one
+    // A folder's files, and those of its folders where the listing meets them, but for the folders a pack's instruments take
+    // their recordings from (`packAbove`: those of the nearest pack the folder is in, Library::findPackAbove()), which
+    // hold no sounds of their own, whichever root reaches them; a folder that links to one
     // the walk is already inside (a loop, which would be followed to the path's limit) is left out. One that links elsewhere,
     // as a folder of samples on another drive, is followed. Each folder is known by the volume it is on and what the file
     // system knows it by there, links followed (describeWalkedFolder()), so a loop is found however its links are written,
     // through a link or a mount; and by the path its links lead to, as a second way (leadsBackInside()).
-    void walk (const juce::File& folder, const juce::File& root, std::vector<WalkedFolder>& inside, std::vector<Found>& files)
+    void walk (const juce::File& folder, const juce::File& root, const juce::Array<juce::File>& packAbove,
+               std::vector<WalkedFolder>& inside, std::vector<Found>& files)
     {
         const auto here = describeWalkedFolder (folder, inside.empty() ? nullptr : &inside.back());
 
@@ -1265,6 +1270,9 @@ struct Library::Indexer
             state->listed.insert (folder.getFullPathName());
         }
 
+        // A pack folder's own list for what is in it, else the one of the pack it is in.
+        const auto pack = Library::isPackFolder (folder) ? Library::findInstrumentFolders (folder) : packAbove;
+
         for (const auto& entry :
              juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFilesAndDirectories | juce::File::ignoreHiddenFiles))
         {
@@ -1273,11 +1281,14 @@ struct Library::Indexer
 
             if (const auto& file = entry.getFile(); entry.isDirectory())
             {
+                if (pack.contains (file))
+                    continue; // a pack's instrument's recordings: no sounds of their own
+
                 // Search finds a folder by its name too, as Ableton Live's and FL Studio's browsers do.
                 if ((int) folders.size() < maxIndexed)
                     folders.push_back ({ file, root });
 
-                walk (file, root, inside, files);
+                walk (file, root, pack, inside, files);
             }
             else if (isSoundFile (file) || isMidiFile (file) || isPresetFile (file) || isInstrumentFile (file)) // a preset's header later
                 files.push_back ({ file, root, entry.getFileSize(), entry.getModificationTime().toMilliseconds() });
@@ -1320,7 +1331,7 @@ struct Library::Indexer
             {
                 enter (root);
                 std::vector<WalkedFolder> inside;
-                walk (root, root, inside, files);
+                walk (root, root, Library::findPackAbove (root.getParentDirectory()), inside, files);
             }
         }
 
@@ -1928,7 +1939,7 @@ struct Library::Indexer
 
 //==============================================================================
 Library::Library (EngineContext& e, Settings& s, juce::File factory, juce::File presets, juce::File factoryPresets, juce::File factsToKeep,
-                  std::function<void (const juce::File&)> beforeWalkListing)
+                  std::function<void (const juce::File&)> beforeWalkListing, juce::Array<juce::File> packFolders)
     : engine (e),
       settings (s),
       factorySounds (std::move (factory)),
@@ -1936,6 +1947,7 @@ Library::Library (EngineContext& e, Settings& s, juce::File factory, juce::File 
       factoryPresetsFolder (std::move (factoryPresets)),
       factsFile (std::move (factsToKeep)),
       keptFile (factsFile != juce::File() ? factsFile.getSiblingFile ("Library index.bin") : juce::File()),
+      packs (std::move (packFolders)),
       audioExtensions (engine.getAudioFileExtensions()), // which the index can check on its own thread
       index (std::make_shared<const LibraryIndex>())
 {
@@ -1993,6 +2005,94 @@ Library::~Library()
     leaveBehind (std::move (listings));
     leaveBehind (std::move (spareListings));
     cancelPendingUpdate();
+}
+
+namespace
+{
+    // What a folder's sources.json says of it, as it was when read: whether it names a pack, and its instruments' folders.
+    struct PackSources
+    {
+        juce::int64 size = 0;
+        juce::Time modified;
+        bool isPack = false;
+        juce::Array<juce::File> instrumentFolders;
+    };
+
+    // The sources.json of the folders asked about that have one, read once each, and again only once its size or time
+    // changed (a walk asks of every folder it lists). Any thread.
+    struct PackSourcesRead
+    {
+        std::mutex lock;
+        std::map<juce::String, PackSources> byFolder;
+    };
+
+    PackSourcesRead& getPackSourcesRead()
+    {
+        static PackSourcesRead read;
+        return read;
+    }
+
+    PackSources readPackSources (const juce::File& folder)
+    {
+        const auto sources = folder.getChildFile ("sources.json");
+
+        if (! sources.existsAsFile())
+            return {};
+
+        PackSources read { .size = sources.getSize(), .modified = sources.getLastModificationTime() };
+        auto& all = getPackSourcesRead();
+
+        {
+            const std::scoped_lock held (all.lock);
+
+            if (const auto found = all.byFolder.find (folder.getFullPathName());
+                found != all.byFolder.end() && found->second.size == read.size && found->second.modified == read.modified)
+                return found->second;
+        }
+
+        // A pack's sources.json names it ("pack") and the folders of its instruments' recordings, as paths from its folder;
+        // one too large for one isn't read.
+        if (read.size <= Library::maxSourcesBytes)
+        {
+            const auto parsed = parseJson (sources);
+            read.isPack = parsed["pack"].toString().isNotEmpty();
+
+            if (const auto* listed = parsed["instrumentFolders"].getArray(); read.isPack && listed != nullptr)
+                for (const auto& path : *listed)
+                    if (path.isString())
+                        if (const auto walked = walkPathWithin (path.toString()); walked.has_value() && walked->isNotEmpty())
+                            if (const auto inside = folder.getChildFile (*walked); inside.isAChildOf (folder)) // not "C:\...", whole
+                                read.instrumentFolders.addIfNotAlreadyThere (inside);
+        }
+
+        const std::scoped_lock held (all.lock);
+        all.byFolder[folder.getFullPathName()] = read;
+        return read;
+    }
+} // namespace
+
+juce::Array<juce::File> Library::findInstrumentFolders (const juce::File& packFolder)
+{
+    return readPackSources (packFolder).instrumentFolders;
+}
+
+bool Library::isPackFolder (const juce::File& folder)
+{
+    return readPackSources (folder).isPack;
+}
+
+juce::Array<juce::File> Library::findPackAbove (const juce::File& folder)
+{
+    for (auto above = folder; above != juce::File(); above = above.getParentDirectory())
+    {
+        if (auto read = readPackSources (above); read.isPack)
+            return std::move (read.instrumentFolders);
+
+        if (above.isRoot() || above.getParentDirectory() == above)
+            break;
+    }
+
+    return {};
 }
 
 bool Library::isSoundFile (const juce::File& file) const
@@ -2058,6 +2158,7 @@ void Library::removeUserFolder (const juce::File& folder)
 juce::Array<juce::File> Library::getRoots() const
 {
     juce::Array<juce::File> roots { factorySounds };
+    roots.addArray (packs);
     roots.addArray (getUserFolders());
     roots.add (presetsFolder);
     roots.add (factoryPresetsFolder);
@@ -2072,6 +2173,7 @@ juce::File Library::findRoot (const juce::File& file) const
 juce::File Library::findRootByPath (const juce::File& file) const
 {
     juce::Array<juce::File> candidates { factorySounds };
+    candidates.addArray (packs);
     candidates.addArray (getUserFolders());
     candidates.add (presetsFolder);
     candidates.add (factoryPresetsFolder);
@@ -2316,7 +2418,10 @@ Library::KeptIndex Library::writeKeptIndex (const LibraryIndex& index)
             placeOfText (tag);
 
         if (index.files[i].preset.has_value())
+        {
             placeOfText (index.files[i].preset->device);
+            placeOfText (index.files[i].preset->pack);
+        }
     }
 
     writeCount ((size_t) texts.size());
@@ -2354,6 +2459,7 @@ Library::KeptIndex Library::writeKeptIndex (const LibraryIndex& index)
             out.writeByte ((char) item.preset->kind);
             writeCount (placeOfText (item.preset->device));
             out.writeByte ((char) (item.preset->isInstrument ? 1 : 0));
+            writeCount (placeOfText (item.preset->pack));
         }
 
         const auto tags = juce::jmin (item.tags.size(), maxKeptTags);
@@ -2517,9 +2623,11 @@ std::shared_ptr<LibraryIndex> Library::readKeptIndex (const void* data, size_t n
             const auto device = (int) in.readNumber32();
             info.device = texts[device];
             info.isInstrument = in.readByte (1) == 1;
+            const auto pack = (int) in.readNumber32();
+            info.pack = texts[pack];
             preset = std::move (info);
 
-            if (! juce::isPositiveAndBelow (device, texts.size()))
+            if (! juce::isPositiveAndBelow (device, texts.size()) || ! juce::isPositiveAndBelow (pack, texts.size()))
                 in.fail();
         }
 
@@ -2686,7 +2794,18 @@ std::optional<std::vector<LibraryItem>> Library::readFolder (const juce::File& f
                                                              const juce::StringArray& audioExtensions, const Facts& facts)
 {
     if (const auto entries = readEntries (folder))
-        return makeItems (*entries, root, audioExtensions, facts);
+    {
+        auto items = makeItems (*entries, root, audioExtensions, facts);
+
+        // Not a pack's instrument's folder of recordings (the nearest pack's the folder is in), which the walk leaves out too,
+        // whichever root the folder is listed under.
+        if (const auto skipped = findPackAbove (folder); ! skipped.isEmpty())
+            items.erase (std::remove_if (items.begin(), items.end(), [&skipped] (const LibraryItem& item)
+                                         { return item.kind == LibraryItem::Kind::folder && skipped.contains (item.file); }),
+                         items.end());
+
+        return items;
+    }
 
     return std::nullopt;
 }

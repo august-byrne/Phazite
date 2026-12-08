@@ -109,7 +109,8 @@ namespace
     }
 
     // A group of the card: its heading with its count, a sentence, and its lines.
-    void addGroup (juce::String& text, const juce::String& heading, int count, const juce::String& sentence, const juce::StringArray& lines)
+    void addGroup (juce::String& text, const juce::String& heading, std::int64_t count, const juce::String& sentence,
+                   const juce::StringArray& lines)
     {
         if (count <= 0)
             return;
@@ -219,6 +220,13 @@ juce::String describeInstrumentLeftOut (const InstrumentInfo& info)
     if (info.notFoundCount > 0)
         parts.add (said::leftOut::files (info.notFoundCount, withThousands (info.notFoundCount)));
 
+    // What playing it from the disk met, once it met any.
+    if (const auto cut = (std::int64_t) info.notesCutShort; cut > 0)
+        parts.add (said::fromDisk::notesCutShort (cut, withThousands (cut)));
+
+    if (info.recordingsUnreadable > 0)
+        parts.add (said::fromDisk::unreadable (info.recordingsUnreadable, withThousands (info.recordingsUnreadable)));
+
     return parts.joinIntoString (", ");
 }
 
@@ -243,12 +251,21 @@ juce::String describeInstrumentLeftOutCard (const InstrumentInfo& info)
 
     addGroup (text, words::samplerInstrumentView::texts::filesNotFound, info.notFoundCount,
               words::samplerInstrumentView::texts::theseRecordingsArentWhere, files);
+    addGroup (text, said::fromDisk::notesCutShortHeading, (std::int64_t) info.notesCutShort, said::fromDisk::notesCutShortWhy, {});
+    addGroup (text, said::fromDisk::unreadableHeading, info.recordingsUnreadable, said::fromDisk::unreadableWhy, {});
     return text;
 }
 
 juce::String describeInstrumentSize (const InstrumentInfo& info)
 {
     const auto regions = (int) info.regions.size();
+
+    // What it keeps in memory, and what it reads from the disk as it plays, once it reads any so.
+    if (info.recordingsOnDisk > 0)
+        return said::fromDisk::sizeWithDisk (said::counts::regions (regions, withThousands (regions)),
+                                             said::counts::recordings (info.recordings, withThousands (info.recordings)),
+                                             describeBytes (info.bytes), describeBytes (info.bytesOnDisk));
+
     return said::size (said::counts::regions (regions, withThousands (regions)),
                        said::counts::recordings (info.recordings, withThousands (info.recordings)), describeBytes (info.bytes));
 }
@@ -584,19 +601,35 @@ void SamplerInstrumentView::refresh (bool always)
     const auto path = device.getInstrumentPath();
 
     if (! always && everAsked && loads == shownLoads && path == shownPath)
+    {
+        // What moves as it plays, with no load moving on (the notes cut short, the recordings that failed): asked alone at
+        // each tick, and shown only once a count shown changed: compared as they are, which allocates nothing and stays exact
+        // past what a float holds.
+        if (shown.state == InstrumentInfo::State::loaded)
+            if (const auto counts = device.getInstrumentPlayCounts(); counts != shownCounts)
+            {
+                shownCounts = counts;
+                shown.notesCutShort = counts.notesCutShort;
+                shown.recordingsUnreadable = counts.recordingsUnreadable;
+                show();
+            }
+
         return;
+    }
 
     const auto first = ! std::exchange (everAsked, true); // shown whatever it is: none is shown too
     shownLoads = loads;
     shownPath = path;
     ++asked;
     auto info = device.getInstrumentInfo();
-    const auto changed = info.state != shown.state || info.filesDone != shown.filesDone || info.filesInAll != shown.filesInAll
-                         || info.file != shown.file || info.problem != shown.problem || info.problemLine != shown.problemLine
-                         || info.problemFile != shown.problemFile || info.problemInclude != shown.problemInclude
-                         || info.recordings != shown.recordings || info.bytes != shown.bytes || ! sameRegions (info.regions, shown.regions)
-                         || describeInstrumentLeftOutCard (info) != describeInstrumentLeftOutCard (shown);
+    const auto changed =
+        info.state != shown.state || info.filesDone != shown.filesDone || info.filesInAll != shown.filesInAll || info.file != shown.file
+        || info.problem != shown.problem || info.problemLine != shown.problemLine || info.problemFile != shown.problemFile
+        || info.problemInclude != shown.problemInclude || info.recordings != shown.recordings || info.bytes != shown.bytes
+        || info.recordingsOnDisk != shown.recordingsOnDisk || info.bytesOnDisk != shown.bytesOnDisk
+        || ! sameRegions (info.regions, shown.regions) || describeInstrumentLeftOutCard (info) != describeInstrumentLeftOutCard (shown);
     shown = std::move (info);
+    shownCounts = { .notesCutShort = shown.notesCutShort, .recordingsUnreadable = shown.recordingsUnreadable }; // the ticks' from these
 
     if (changed || first)
         show();

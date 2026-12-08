@@ -141,10 +141,13 @@ inline constexpr bool fileNamesIgnoreCase = false;
 
 //==============================================================================
 // An instrument's SFZ file as a song or a preset names it, and the file a name names: the one pair of functions every
-// reader and writer of the name goes through. Within a folder (the project's, or a preset's) relative to it; else "~/" and
-// the rest for one under the user's home folder; else its full path (WholeFile.h: writeSongPath()); and back, judged by
-// where it leads as readSongPath() judges it (never a network path). Empty, and none, for a file whose name doesn't end in
-// ".sfz" (in any case). Any thread; neither asks the disk.
+// reader and writer of the name goes through. Within the packs' folder by its pack's form ("pack:Phazite Grand
+// Piano/Grand Piano.sfz": SamplerInstrumentModel.h, getPacksFolder()), read back from this computer's packs' folder and
+// judged by its text alone (isPackInstrumentPath()); else within a folder (the project's, or a preset's) relative to it;
+// else "~/" and the rest for one under the user's home folder; else its full path (WholeFile.h: writeSongPath()); and
+// back, judged by where it leads as readSongPath() judges it (never a network path). Empty, and none, for a file whose
+// name doesn't end in ".sfz" (in any case), and none for the pack's form while no packs' folder is set. Any thread;
+// neither asks the disk.
 juce::String writeInstrumentPath (const juce::File&, const juce::File& folder);
 juce::File readInstrumentPath (const juce::String& path, const juce::File& folder);
 
@@ -172,6 +175,10 @@ void reloadSamplerInstrument (Song&, DeviceID);
 // What a sampler's instrument is, and how far its load is (SamplerInstrumentModel.h), through the song's session: none
 // for a device that isn't a sampler, or names no instrument; named but not loading, without a session.
 InstrumentInfo getInstrumentInfo (const Song&, DeviceID);
+
+// Its counts that move as it plays (SamplerInstrumentModel.h), alone, of the load the session holds for the sampler now:
+// zero for none loaded, or without a session.
+InstrumentPlayCounts getInstrumentPlayCounts (const Song&, DeviceID);
 
 // The instruments the song's samplers name that still load, by name, each once (none without a session).
 juce::StringArray getInstrumentsLoading (const Song&);
@@ -279,6 +286,7 @@ public:
     // A sampler's instrument (getInstrumentInfo()), and its load begun anew (reloadSamplerInstrument()): its files read again
     // for every sampler and song that names them.
     InstrumentInfo getInfo (DeviceID);
+    InstrumentPlayCounts getPlayCounts (DeviceID) const;
     void reload (DeviceID);
 
     struct Load; // shared by every sampler, here and in other songs, that names its file

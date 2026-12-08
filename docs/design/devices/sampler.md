@@ -320,15 +320,20 @@ the frame every editor shares).
     another), and what plays as a key comes up, or only with the sustain pedal down or up, in a thin band along the top.
     A screen reader gets "412 regions on 88 keys in 8 velocity layers, 61 release sounds". The map is drawn into a
     picture kept until its regions, its size or the theme change. Under it, how large it is ("412 regions, 96
-    recordings, 310 MB") and, where anything was left out, a counted line ("3 settings not read, 12 regions left out, 2
-    files not found") that opens a card over the map listing it by group in plain words (the settings not read, by
-    name; the settings read once as they start; the regions left out, by why; the files not found, the first 100 and
-    how many more). The card's text can be selected and copied (Copy); Escape or Close closes it. No setting's name
-    shows outside the card.
+    recordings, 310 MB"; once it reads recordings from disk, what it keeps in memory and what the files it reads from
+    disk take there, their sizes as it loaded them: "428 regions, 226 recordings, 42 MB in memory, 73 MB on disk")
+    and, where anything was left out, a counted line
+    ("3 settings not read, 12 regions left out, 2 files not found") that opens a card over the map listing it by group
+    in plain words (the settings not read, by name; the settings read once as they start; the regions left out, by why;
+    the files not found, the first 100 and how many more). The notes the disk cut short and the recordings that couldn't
+    be read as it played join that line once there are any ("2 notes cut short, 1 recording unreadable"), each a group
+    of the card with what to do about it. The card's text can be selected and copied (Copy); Escape or Close closes it.
+    No setting's name shows outside the card.
   - Faint in Instrument mode, as "What applies in Instrument mode" below says: Root, Reverse, the Amp envelope and its
     Key Time. The voices' mode and Glide stay lit (they play in Instrument mode).
-  - What it shows is asked of the model only when a load moved on somewhere or the Sampler names another file, so at
-    rest nothing is worked out or repainted.
+  - What it shows is asked of the model only when a load moved on somewhere or the Sampler names another file, and the
+    two counts that move as it plays (the notes cut short, the recordings unreadable) alone at each tick of the
+    displays, shown only once one changed, so at rest nothing is worked out or repainted.
 
 ## Limits
 
@@ -417,6 +422,16 @@ the project's folder, outside the folders the copy takes along, by its whole pat
   Grand Piano"). The project names it from its own folder where it is in it ("Instruments/Grand/Grand.sfz"), else from
   the home folder ("~/...") or whole, as it names an audio file; a path that leads elsewhere (a network share, out of
   the project's folder by "..") or isn't an `.sfz` file is taken off as the project opens.
+- **In a sound pack.** An instrument in Phazite's sound packs (`Documents/Phazite/Packs`: Phazite Grand Piano's
+  Grand Piano, which the Grand Piano preset plays) is named by its pack, `pack:Phazite Grand Piano/Grand Piano.sfz`
+  (`docs/project-format.md`), so that a project or a preset that plays it finds it in another computer's packs. The app
+  tells the model where the packs are as it starts (`setPacksFolder()`, `src/model/devices/SamplerInstrumentModel.h`).
+  A project opened where the pack isn't installed keeps the name and plays the track silent; its notice says so once
+  ("An instrument's sound pack isn't installed": "Grand Piano" needs the Phazite Grand Piano pack...), and the Project
+  view's row for the missing instrument offers the pack's download in place of Locate.... Once a pack is installed,
+  however it was downloaded, the open project's Samplers that name its instruments read them again
+  (`reloadPackInstruments()`, `src/model/project/ProjectContents.h`). Picking a preset that needs a pack not installed offers the pack first
+  (`docs/design/browser.md`, "Sound packs").
 - **Loading it.** In the background, never waited for: its text read, then each sound file it names found, its own
   root key and loop read (a WAV's `smpl` data), and the start of each region that plays it read into memory (its first
   two channels), then the instrument made. A sound file is found relative to the SFZ file's folder, by its name as written, else by the one name in each

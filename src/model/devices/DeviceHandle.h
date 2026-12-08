@@ -117,8 +117,10 @@ public:
     // allocation): what the editor compares at each tick, asking for the rest only once it, or a load, moved.
     // canTakeDroppedFile(): whether a file dropped on its editor goes on it, by its name alone, reading nothing (for a drag over
     // the editor): an instrument (setInstrument()) or a sound file (its sound, setSampleFile()); not a MIDI file, a preset or
-    // anything else, nor any file for another device.
+    // anything else, nor any file for another device. getInstrumentPlayCounts(): the counts of getInstrumentInfo() that move
+    // as it plays, alone, which a tick may ask.
     InstrumentInfo getInstrumentInfo() const;
+    InstrumentPlayCounts getInstrumentPlayCounts() const;
     juce::File getInstrumentFile() const;
     juce::String getInstrumentPath() const;
     bool setInstrument (const juce::File&) const;

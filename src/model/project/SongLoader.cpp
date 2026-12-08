@@ -16,6 +16,7 @@
 #include "model/base/internal/TrackSwitchesValue.h"
 #include "model/base/internal/TracksOutside.h"
 #include "model/base/internal/TracksValue.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/midi/internal/MidiLinks.h"
@@ -1259,10 +1260,13 @@ namespace
                 if (path.isEmpty() || folder == juce::File())
                     return;
 
+                // One in a pack by the pack's form, judged by its text alone (the pack may not be here, nor any packs'
+                // folder: its load says so).
                 const auto kept = path.endsWithIgnoreCase (".sfz")
-                                  && (path.startsWithChar ('~') ? isHomePath (path)
-                                      : isFullPath (path)       ? isFullPathWithin (path)
-                                                                : readSongPath (path, folder) != juce::File());
+                                  && (isInPackForm (path)         ? isPackInstrumentPath (path)
+                                      : path.startsWithChar ('~') ? isHomePath (path)
+                                      : isFullPath (path)         ? isFullPathWithin (path)
+                                                                  : readSongPath (path, folder) != juce::File());
 
                 if (! kept)
                     element.removePropertyAt (place);

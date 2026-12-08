@@ -395,6 +395,13 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   project, by the same rules as a sound file (within the project's folder relative to it, `~/` and the rest under the
   home folder, else its full path). One that leads elsewhere by those rules, or whose name doesn't end in `.sfz` (in any
   case), is left out, so the sampler names none; one that isn't there stays, and its load says so.
+  An instrument in Phazite's sound packs (`Documents/Phazite/Packs`, where a pack such as Phazite Grand Piano is
+  installed) is named by its pack instead, `pack:` and its path from the packs' folder, its pack's folder first
+  (`pack:Phazite Grand Piano/Grand Piano.sfz`), so that the song finds it in another computer's packs, wherever they
+  are. That form is judged by its text alone: at least two pieces joined by `/`, none empty, `.` or `..`, of dots and
+  spaces alone, starting with `~`, or holding a `\`, a `:` or a control character, so never a full path, a network
+  path or one that climbs out of its pack; one that breaks those rules is left out. One whose pack isn't installed
+  stays, plays nothing, and its notice and the Project view offer the pack. A preset names it the same way.
 
 A preset is untrusted too: its volumes are held to the same range, and a sound it names on a network path, or one that
 isn't an audio file, is refused without being opened. A DAWproject's `project.xml` and `metadata.xml` are read only up

@@ -19,7 +19,7 @@ selected sound and the preview's controls.
 | Favorites | What you starred |
 | Recent | The last items you put into the song |
 | Collections | Your named sets, then **New Collection...** |
-| Sounds | The free Phazite Sounds, once downloaded, by their folders (Drums, Loops...); until then a row that downloads them |
+| Sounds | The free Phazite Sounds, once downloaded, by their folders (Drums, Loops...); until then a row that downloads them. Then a folder for each other sound pack you installed (Phazite Grand Piano), with its instruments |
 | Instruments | Phazite's instruments, and the instrument plug-ins found by scanning, each with its presets; then the SFZ instruments in your folders; then **Get More Plug-ins...** |
 | Effects | Phazite's effects, and the effect plug-ins found by scanning, each with its presets; then **Get More Plug-ins...** |
 | Track Presets | Your track presets |
@@ -162,6 +162,15 @@ made with them owe nothing to anyone. They are a separate download, only when yo
 Sounds in the browser, the Welcome window, or **Help > Phazite Sounds**. Once installed, Sounds lists their folders. On a computer without a connection, download the zip from
 the [phazite-sounds releases](https://github.com/august-byrne/phazite-sounds/releases) elsewhere and use **Install
 from a File...** on the Welcome window's Phazite Sounds page.
+
+**Phazite Grand Piano** is a second pack: a concert grand sampled key by key at four strengths, with the strings'
+resonance while the sustain pedal is down, about 73 MB, in the public domain too. The **Grand Piano** preset (under the
+Sampler, in Keys) plays it. Until it is installed, that preset shows a small download mark, and its hint says what it
+needs; pick it any way (Enter, a double-click, a drag onto a track, Swap) and a card offers the pack, with
+**Download** and **Cancel**. Once the pack is in, the preset goes where you put it, as if the pack had been there. The
+Welcome window and **Help > Phazite Sounds** list it too, and a project that plays it on a computer without it says so
+and offers it in the Project view. The browser lists the pack under Sounds with its instrument; its recordings aren't
+listed or found by search, so a search for a kick doesn't wade through piano notes.
 
 ## Plug-ins
 

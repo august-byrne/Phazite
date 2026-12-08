@@ -963,6 +963,18 @@
       "atLine": "\"{{name}}\" couldn't be read: {{reason}} ({{file}}, line {{line}}).",
       "inFile": "\"{{name}}\" couldn't be read: {{reason}} ({{file}}).",
       "plain": "\"{{name}}\" couldn't be read: {{reason}}."
+    },
+    "fromDisk_note": "An instrument whose larger recordings are read from the disk as they play, rather than held whole in memory. sizeWithDisk is its size line: {{regions}} and {{recordings}} counted (counts), {{memory}} what it keeps in memory and {{disk}} what the files it reads from the disk take there, their sizes as stored (bytes): \"428 regions, 226 recordings, 42 MB in memory, 73 MB on disk\". notesCutShort and unreadable join the line of what it left out (leftOut) once they aren't 0, each counted with thousands' commas in {{number}}; the card lists them under their headings with their sentences.",
+    "fromDisk": {
+      "sizeWithDisk": "{{regions}}, {{recordings}}, {{memory}} in memory, {{disk}} on disk",
+      "notesCutShort_one": "{{number}} note cut short",
+      "notesCutShort_other": "{{number}} notes cut short",
+      "unreadable_one": "{{number}} recording unreadable",
+      "unreadable_other": "{{number}} recordings unreadable",
+      "notesCutShortHeading": "Notes cut short",
+      "notesCutShortWhy": "The disk was late with what these notes played next, so they stopped early. A faster disk, or fewer notes at once, keeps up.",
+      "unreadableHeading": "Recordings that couldn't be read",
+      "unreadableWhy": "Their files were moved, deleted or changed since the instrument loaded, so their notes play nothing. Reload reads them anew."
     }
   },
   "saturatorEditor": {

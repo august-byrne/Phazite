@@ -169,7 +169,7 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     setInterfaceScale ((float) services.settings.get (Settings::interfaceScale));
 
     auto content = std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, inputGate,
-                                                   s.getContext(), services.settings, services.soundPack, services.pluginInstalls,
+                                                   s.getContext(), services.settings, services.soundPacks, services.pluginInstalls,
                                                    services.library, *services.previewer, &clipWaveforms);
     shell = content.get();
     setContentOwned (content.release(), false);
@@ -805,7 +805,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
     }
 
     auto* panel = new ui::WelcomePanel (
-        services.soundPack, services.engineContext.getAudioDeviceManager(), commands.getKeymap().name,
+        services.soundPacks, services.engineContext.getAudioDeviceManager(), commands.getKeymap().name,
         [this] (const juce::String& name) { setKeymap (name); },
         [safeThis = juce::Component::SafePointer<MainWindow> (this)] (const juce::String& commandID)
         {

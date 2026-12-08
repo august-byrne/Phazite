@@ -36,6 +36,10 @@ juce::File findProjectFile (const Song& song, const juce::String& path)
 
 juce::String getPresetSoundPath (const Song& song, const juce::Identifier& property, const juce::String& path)
 {
+    // An instrument in a pack keeps its pack's form, which every computer reads from its own packs.
+    if (schema::isInstrumentFileProperty (property) && isPackInstrumentPath (path))
+        return path;
+
     if ((schema::isSoundFileProperty (property) || schema::isInstrumentFileProperty (property)) && path.isNotEmpty()
         && (! juce::File::isAbsolutePath (path) || isHomePath (path)))
         if (const auto file = findProjectFile (song, path); file != juce::File())
@@ -88,6 +92,10 @@ void nameInstrumentIn (const Song& song, DeviceValue& device)
 
     if (const auto* path = device.sounds.find ((std::uint16_t) index); path != nullptr)
     {
+        // One in a pack keeps its pack's form, which every computer reads from its own packs.
+        if (isPackInstrumentPath (*path) && path->endsWithIgnoreCase (".sfz"))
+            return;
+
         const auto file =
             (juce::File::isAbsolutePath (*path) || isHomePath (*path)) && ! path->startsWith ("\\\\") && ! path->startsWith ("//")
                 ? readInstrumentPath (*path, {})

@@ -3,6 +3,7 @@
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/input/PresetPick.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-mixer.h>
@@ -176,7 +177,7 @@ void MasterStrip::itemDropped (const SourceDetails& details)
     if (const auto device = getDraggedDevice (details.description))
         placed = addDeviceTo (context, {}, *device);
     else if (const auto preset = getDraggedPreset (details.description))
-        placed = loadPreset (context, *preset, {});
+        placed = dropPreset (context, details.description, *preset, {});
 
     if (placed)
         markPlaced (details.description);

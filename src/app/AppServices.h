@@ -20,12 +20,13 @@ namespace phazite
 struct AppServicesOptions
 {
     bool settingsInMemory = false;                                 // for tests: nothing is read from or written to Phazite.settings
-    juce::File packsFolder = SoundPack::getDefaultPacksFolder();   // where Phazite Sounds are installed
+    juce::File packsFolder = SoundPack::getDefaultPacksFolder();   // where the sound packs are installed
     juce::File presetsFolder = Library::getDefaultPresetsFolder(); // where the user's presets are saved
-    juce::File factoryPresetsFolder = Library::getDefaultFactoryPresetsFolder(); // the presets that come with Phazite
-    SoundPack::Release soundPackRelease = SoundPack::getPinnedRelease();         // the release of them that is downloaded
-    juce::File updatesFolder = Updates::getDefaultDownloadsFolder();             // where an update's installer is downloaded
-    Updates::Source updateSource = Updates::getReleases();                       // where updates are asked for
+    juce::File factoryPresetsFolder = Library::getDefaultFactoryPresetsFolder();        // the presets that come with Phazite
+    std::vector<SoundPack::Release> soundPackReleases = SoundPack::getPinnedReleases(); // the packs' releases, downloaded
+    Download::Opener packsOpener {}; // for tests: a stand-in for the web that the packs download through (none: the web)
+    juce::File updatesFolder = Updates::getDefaultDownloadsFolder(); // where an update's installer is downloaded
+    Updates::Source updateSource = Updates::getReleases();           // where updates are asked for
 
     // The catalogue's free plug-ins, installed when the user asks: the list beside the app, and where they go. Its engine is
     // the services' own.
@@ -44,7 +45,8 @@ struct AppServices
     std::unique_ptr<juce::PropertiesFile> settingsFile; // Phazite's own (Settings::getFileOptions()), or none in memory
     Settings settings;
     RecentProjects recentProjects;
-    SoundPack soundPack;                  // Phazite Sounds, downloaded when the user asks
+    SoundPacks soundPacks;                // the sound packs, each downloaded when the user asks; the model knows their folder
+    SoundPack& soundPack;                 // Phazite Sounds, the first of them
     PluginInstalls pluginInstalls;        // the catalogue's free plug-ins, installed when the user asks
     Updates updates;                      // the update check, which asks Phazite's releases only when the user asks or turned it on
     Library library;                      // what the browser and the plug-in picker show

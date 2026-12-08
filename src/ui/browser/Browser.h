@@ -24,6 +24,7 @@
 #include "ui/components/Controls.h"
 #include "ui/components/SightWatcher.h"
 #include "ui/components/ViewTitle.h"
+#include "ui/input/PresetPick.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 
@@ -64,10 +65,20 @@ public:
     // shown where it belongs, selected, once the index has it (BrowserModel::findHome()).
     void presetSaved (const juce::File&);
 
+    // Another sound pack (the Grand Piano's) installed or gone: indexed again, and its place listed or not, after Sounds.
+    void packsChanged();
+
+    // The packs Phazite offers (the app's: services/SoundPack.h), by which a preset whose sound is in a pack not installed
+    // shows a mark, and the pack and its size in its hint; none for no marks.
+    void setPacks (const SoundPacks*);
+    const SoundPack* findMissingPack (const LibraryItem&) const; // the pack a preset needs that isn't installed
+
     // A device's presets, as its Presets button in the Devices view shows them: Phazite's for it, by kind of sound, then
     // the user's; the one chosen loads into the device as one undo step (PresetModel.h: loadPresetInto()). And Save
-    // Preset..., in a dialog that starts in its folder of the user's presets.
+    // Preset..., in a dialog that starts in its folder of the user's presets. A preset whose sound is in a pack not
+    // installed offers the pack first (ui/input/PresetPick.h). getDevicePresetMenu() is the menu it shows (for tests).
     void showDevicePresetMenu (DeviceID, const juce::String& deviceName, juce::Component& target);
+    juce::PopupMenu getDevicePresetMenu (DeviceID, const juce::String& deviceName);
 
     // A track dragged out of the playlist.
     bool isInterestedInDragSource (const SourceDetails&) override;
@@ -75,8 +86,9 @@ public:
     void itemDragExit (const SourceDetails&) override;
     void itemDropped (const SourceDetails&) override;
 
-    // Puts an item into the song (Enter, a double-click, or the plug-in picker). Returns whether it went in.
-    std::function<bool (const LibraryItem&)> onPlace;
+    // Puts an item into the song (Enter, a double-click, or the plug-in picker): whether it went in, was offered its sound
+    // pack first (a preset: ui/input/PresetPick.h; whenPutLater called if it goes in once the pack is in), or was refused.
+    std::function<PresetPick (const LibraryItem&, std::function<void()> whenPutLater)> onPlace;
 
     // Shows the welcome window's Phazite Sounds page: after a download failed, or where Phazite can't download.
     std::function<void()> onShowSoundPack;
@@ -87,10 +99,15 @@ public:
     // An item went into the song, placed or dropped there.
     std::function<void (const LibraryItem&)> onUsed;
 
-    // Puts an item into the song with onPlace, and notes it as used, for the recent items: a sound or a MIDI file once its
-    // import has put it in the song, which reads it in the background (notePlaced(), from the playlist).
+    // Puts an item into the song with onPlace, and notes it as used, for the recent items, once it is in: a sound or a MIDI
+    // file once its import has put it in the song, which reads it in the background (notePlaced(), from the playlist); a
+    // preset offered its pack once the pack is in and it is put. Whether it went in or was offered its pack.
     bool place (const LibraryItem&);
     void notePlaced (const juce::File&);
+
+    // An item dragged from here and dropped that went into the song only after its drag ended, by its key (a preset put once
+    // its pack is in: ui/input/LibraryDrag.h, notePlacedLater()).
+    void notePlacedLater (const juce::String& key);
 
     // Plays a sound or a MIDI file, unless previews are off; stops the preview for anything else. A click on an item plays
     // it, and stops it if it is a loop playing (togglePreview()).
@@ -238,6 +255,9 @@ private:
     // The places at the top of the tree, as the filters leave them: with none set, at once; with some, listed in the
     // background (BrowserModel::startFilteredPlaces()), the tree showing the places it showed until the newest filters'
     // arrive, whole. What places the tree shows were listed for (none: the places without filters), and what each lists.
+    const SoundPacks* packs = nullptr;
+    mutable std::map<juce::String, bool> packsMissing; // by name, asked of the disk once until a pack changes
+
     void rebuildPlaces();
     void showPlaces (std::vector<BrowserPlace>);
     BrowserContents getPlaceContents (const BrowserPlace&) const;

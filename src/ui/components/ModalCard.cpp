@@ -111,10 +111,12 @@ ModalCard::ModalCard (std::unique_ptr<juce::Component> contentToShow, Options op
     }
 
     maximizeButton.onClick = [this] { setMaximized (! maximized); };
+    maximizeButton.setVisible (! options.fitsContent);
     closeButton.setTooltip (words::modalCard::close);
     closeButton.onClick = [this] { close(); };
     updateMaximizeButton();
 
+    contentSize = { content->getWidth(), content->getHeight() };
     addAndMakeVisible (*content);
 }
 
@@ -171,7 +173,7 @@ juce::Component& ModalCard::getBackdrop() noexcept
 
 void ModalCard::setMaximized (bool shouldBeMaximized)
 {
-    if (maximized == shouldBeMaximized)
+    if (maximized == shouldBeMaximized || options.fitsContent)
         return;
 
     maximized = shouldBeMaximized;
@@ -206,6 +208,18 @@ juce::Rectangle<int> ModalCard::getCardBounds (juce::Rectangle<int> area, int ti
 
     const auto x = (width - cardWidth) / 2;
     const auto y = juce::jmax (titleBarHeight, (height - cardHeight) / 2);
+    return { area.getX() + x, area.getY() + y, cardWidth, cardHeight };
+}
+
+juce::Rectangle<int> ModalCard::getFittedCardBounds (juce::Rectangle<int> area, int titleBarHeight, juce::Point<int> size)
+{
+    // The content under the header and its line, inside the edge, down to where the corners start (resized()); centred as
+    // the card of the default size is.
+    const auto available = juce::jmax (0, area.getHeight() - titleBarHeight);
+    const auto cardWidth = juce::jlimit (0, area.getWidth(), size.x + 2 * edge);
+    const auto cardHeight = juce::jlimit (0, available, edge + ModalTint::headerHeight + 1 + size.y + getFootRows());
+    const auto x = (area.getWidth() - cardWidth) / 2;
+    const auto y = juce::jmax (titleBarHeight, (area.getHeight() - cardHeight) / 2);
     return { area.getX() + x, area.getY() + y, cardWidth, cardHeight };
 }
 
@@ -256,11 +270,10 @@ void ModalCard::place()
         return;
 
     const auto area = parent->getLocalBounds();
+    const auto card = options.fitsContent ? getFittedCardBounds (area, options.titleBarHeight, contentSize)
+                                          : getCardBounds (area, options.titleBarHeight, maximized);
     backdrop->setBounds (area);
-    setBounds (getCardBounds (area, options.titleBarHeight, maximized)
-                   .withTrimmedTop (getCornerRows())
-                   .withTrimmedBottom (getFootRows())
-                   .reduced (edge, 0));
+    setBounds (card.withTrimmedTop (getCornerRows()).withTrimmedBottom (getFootRows()).reduced (edge, 0));
     backdrop->repaint(); // the card's shadow and corners where it is now
 }
 
@@ -353,7 +366,21 @@ void ModalCard::resized()
     maximizeButton.setBounds (getButton (card, 1));
 
     // The content under the header's line, inside the edge, down to where the corners start.
+    const juce::ScopedValueSetter<bool> placing (placingContent, true);
     content->setBounds (getLocalBounds().withTop (getHeader (card).getBottom() + 1));
+}
+
+void ModalCard::childBoundsChanged (juce::Component* child)
+{
+    // A card that fits its content follows the size the content gives itself (more rows as a download shows its progress).
+    if (! options.fitsContent || placingContent || child != content.get())
+        return;
+
+    if (const auto size = juce::Point<int> (content->getWidth(), content->getHeight()); size != contentSize)
+    {
+        contentSize = size;
+        place();
+    }
 }
 
 void ModalCard::parentHierarchyChanged()
@@ -381,7 +408,7 @@ void ModalCard::parentSizeChanged()
 void ModalCard::mouseDoubleClick (const juce::MouseEvent& e)
 {
     if (e.eventComponent == this && getHeader (getCardHere()).contains (e.getPosition()))
-        setMaximized (! maximized);
+        setMaximized (! maximized); // nothing for a card that fits its content
 }
 
 bool ModalCard::keyPressed (const juce::KeyPress& key)

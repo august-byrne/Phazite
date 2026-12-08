@@ -881,7 +881,9 @@ namespace
 
                 // A sampler's instrument, never copied (SamplerInstruments.h): named from the preset's folder where it is in
                 // it, else whole ("~/" for one under the home folder), so that the preset finds it where it is.
-                if (const auto path = sounds->getProperty (schema::samplerInstrument).toString(); path.isNotEmpty())
+                // One in a pack keeps its pack's form, which any computer reads from its own packs.
+                if (const auto path = sounds->getProperty (schema::samplerInstrument).toString();
+                    path.isNotEmpty() && ! (isPackInstrumentPath (path) && path.endsWithIgnoreCase (".sfz")))
                 {
                     const auto instrument =
                         juce::File::isAbsolutePath (path) || isHomePath (path) ? readInstrumentPath (path, {}) : juce::File();
@@ -971,6 +973,24 @@ namespace
                            : "Phazite couldn't copy " + notCopied.joinIntoString (", ") + " into " + folder.getFullPathName() + ", so "
                                  + name + " would play without " + (notCopied.size() == 1 ? "it" : "them") + ". Nothing was saved.");
         return false;
+    }
+
+    // The instrument a preset's sampler plays from a pack, by its pack's form, or none: the first one a sampler in it names.
+    juce::String findPackInstrument (const juce::var& preset)
+    {
+        juce::String found;
+
+        forEachObject (preset,
+                       [&found] (juce::DynamicObject& object)
+                       {
+                           if (const auto* sounds = object.getProperty (keys::sounds).getDynamicObject();
+                               sounds != nullptr && found.isEmpty())
+                               if (const auto path = sounds->getProperty (schema::samplerInstrument).toString();
+                                   isPackInstrumentPath (path) && path.endsWithIgnoreCase (".sfz"))
+                                   found = path;
+                       });
+
+        return found;
     }
 
     // A preset's sounds named from its folder as full paths, as the model takes them. A preset file is someone else's as often
@@ -1575,7 +1595,8 @@ std::optional<PresetInfo> readPresetInfo (const juce::File& file)
     if (! isPresetFile (file))
         return {};
 
-    const auto preset = readPreset (file);
+    // As written: a pack's instrument by its pack's form, which readPreset() makes a path on this computer.
+    const auto preset = parseJson (file);
     const auto kind = findKind (preset[keys::kind].toString());
 
     if (! kind.has_value())
@@ -1583,7 +1604,22 @@ std::optional<PresetInfo> readPresetInfo (const juce::File& file)
 
     // A device's, or a container's (an instrument container is a track's instrument).
     const auto device = preset[*kind == PresetKind::container ? keys::container : keys::device];
-    return PresetInfo { *kind, device[keys::name].toString(), (bool) device[keys::instrument] };
+    return PresetInfo { *kind, device[keys::name].toString(), (bool) device[keys::instrument],
+                        findInstrumentPack (findPackInstrument (preset)) };
+}
+
+juce::String findPackMissingFor (const juce::File& file)
+{
+    if (! isPresetFile (file))
+        return {};
+
+    const auto path = findPackInstrument (parseJson (file)); // as written, as readPresetInfo() reads it
+
+    if (path.isEmpty())
+        return {};
+
+    const auto instrument = readInstrumentPath (path, {});
+    return instrument.existsAsFile() ? juce::String() : findInstrumentPack (path);
 }
 
 juce::String getPluginPresetFolderName (const juce::String& pluginName)

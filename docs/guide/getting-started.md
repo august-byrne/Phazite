@@ -17,7 +17,7 @@ The Welcome window opens the first time Phazite starts. Everything in it is opti
 
 1. **Coming from...?** FL Studio's or Ableton Live's shortcuts, if you know one of them, or Phazite's own. **Keymap**, in the menu of the gear at the bottom left, changes it later.
 2. **Your audio output:** where Phazite plays, with a test sound to check that you hear it.
-3. **Phazite Sounds:** 85 free drums, loops and effects, in the public domain (CC0), downloaded only if you ask.
+3. **Sound packs:** Phazite Sounds, 85 free drums, loops and effects, and Phazite Grand Piano, a concert grand for the Sampler, both in the public domain, each downloaded only if you ask.
 4. **Where to start:** an example song or a lesson.
 
 **Help > Welcome** brings it back at any time.

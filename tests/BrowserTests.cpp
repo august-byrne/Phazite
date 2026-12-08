@@ -87,10 +87,10 @@ struct BrowserScreen
         : foldersGiven ((settings.set (phazite::Settings::browserFolders, userFolders), true))
     {
         setSong (context, song.get());
-        browser.onPlace = [this] (const phazite::LibraryItem& item)
+        browser.onPlace = [this] (const phazite::LibraryItem& item, std::function<void()>)
         {
             placed.push_back (item);
-            return true;
+            return phazite::ui::PresetPick::put;
         };
 
         REQUIRE (phazite::test::runTimersUntil ([this] { return ! library.isIndexing(); }));
@@ -2053,10 +2053,10 @@ TEST_CASE ("A device's row opens to its presets by its chevron; a click elsewher
     phazite::ui::Browser browser { library, *previewerOwner, soundPack, settings, noProject };
     phazite::test::TestWindow window { browser, 320, 700 };
     std::vector<phazite::LibraryItem> placed;
-    browser.onPlace = [&placed] (const phazite::LibraryItem& item)
+    browser.onPlace = [&placed] (const phazite::LibraryItem& item, std::function<void()>)
     {
         placed.push_back (item);
-        return true;
+        return phazite::ui::PresetPick::put;
     };
 
     phazite::test::dispatchPendingMessages();

@@ -1,1 +1,11 @@
-{}
+{
+  "soundPacks_note": "The sound packs Phazite offers to download (src/services/SoundPack.cpp): what each is, as the window that offers them says it, and why a download failed.",
+  "soundPacks": {
+    "phaziteSoundsAbout": "85 free sounds to start with: acoustic and electronic drums, 808s, loops from 90 to 174 BPM, risers, impacts and foley. They are public domain (CC0), so you can use them in any song without credit.",
+    "grandPianoAbout": "A concert grand piano for the Sampler, which the Grand Piano preset plays: 226 recordings across the keys at four strengths, with the strings' resonance while the sustain pedal is down. Public domain, so you can use it in any song.",
+    "answered_note": "A server answered with an error: {{domain}} is its name (github.com), {{status}} the number it answered (404), {{pack}} the pack's name.",
+    "answered": "{{domain}} answered {{status}} instead of sending {{pack}}. Try again later, or download it in a browser.",
+    "cantDownload_note": "Where this build can't download (Linux without curl): {{file}} is the pack's zip's name (Phazite-Grand-Piano-1.zip).",
+    "cantDownload": "This build of Phazite can't download. Download {{file}} in a browser, and install it from the file."
+  }
+}

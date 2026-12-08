@@ -1236,6 +1236,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/input/LibraryDrag.h
     src/ui/input/PluginKeys.cpp
     src/ui/input/PluginKeys.h
+    src/ui/input/PresetPick.cpp
+    src/ui/input/PresetPick.h
     src/ui/input/TextFieldRelease.cpp
     src/ui/input/TextFieldRelease.h
     src/ui/input/WindowKeys.cpp
@@ -1328,6 +1330,10 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/NoticeCard.h
     src/ui/shell/Notices.cpp
     src/ui/shell/Notices.h
+    src/ui/shell/PackCard.cpp
+    src/ui/shell/PackCard.h
+    src/ui/shell/PackRow.cpp
+    src/ui/shell/PackRow.h
     src/ui/shell/PanelLayout.cpp
     src/ui/shell/PanelLayout.h
     src/ui/shell/Panels.cpp
@@ -1796,6 +1802,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/NoticesTests.cpp
         tests/NotesModelTests.cpp
         tests/NumbersTests.cpp
+        tests/PackOfferTests.cpp
         tests/PaintCheck.cpp
         tests/PaintCheck.h
         tests/PaintTests.cpp
@@ -1805,6 +1812,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/PerformanceCounts.cpp
         tests/PerformanceCounts.h
         tests/PerformanceGateTests.cpp
+        tests/PianoPackTests.cpp
         tests/PianoRollControlLaneTests.cpp
         tests/PianoRollTests.cpp
         tests/PiecesAlike.cpp
@@ -1938,6 +1946,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestDevices.h
         tests/TestInstruments.h
         tests/TestKeyboardLayouts.h
+        tests/TestPacks.h
         tests/TestPlugin.cpp
         tests/TestPlugin.h
         tests/TestProgramTests.cpp

@@ -80,6 +80,26 @@ bool wasPlaced (const juce::var& description)
     return description.getProperty ("placed", false);
 }
 
+namespace
+{
+    std::function<void (const juce::String&)>& getPlacedLaterListener()
+    {
+        static std::function<void (const juce::String&)> listener;
+        return listener;
+    }
+} // namespace
+
+void setPlacedLaterListener (std::function<void (const juce::String& key)> listener)
+{
+    getPlacedLaterListener() = std::move (listener);
+}
+
+void notePlacedLater (const juce::var& description)
+{
+    if (const auto key = getDraggedKey (description); key.isNotEmpty() && getPlacedLaterListener() != nullptr)
+        getPlacedLaterListener() (key);
+}
+
 juce::var makeTrackDrag (TrackID track)
 {
     auto* object = new juce::DynamicObject();

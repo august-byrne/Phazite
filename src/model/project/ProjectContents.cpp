@@ -22,6 +22,7 @@
 #include <atomic>
 #include <functional>
 #include <map>
+#include <set>
 #include <utility>
 
 namespace phazite
@@ -404,6 +405,31 @@ bool locateInstrument (ProjectContext& context, const juce::String& path, const 
         setDeviceSound (*song, id, schema::samplerInstrument, newPath);
 
     return true;
+}
+
+int reloadPackInstruments (ProjectContext& context, const juce::String& pack)
+{
+    auto* song = findSong (context);
+
+    if (song == nullptr || pack.isEmpty())
+        return 0;
+
+    // One reload for each path: it reads the files again for every sampler that names them (reloadSamplerInstrument()).
+    std::set<juce::String> reloaded;
+    auto samplers = 0;
+
+    for (const auto& named : getNamedInstruments (*song))
+    {
+        if (findInstrumentPack (named.path) != pack)
+            continue;
+
+        ++samplers;
+
+        if (reloaded.insert (named.path).second)
+            reloadSamplerInstrument (*song, named.device);
+    }
+
+    return samplers;
 }
 
 std::vector<ProjectPlugin> getProjectPlugins (const ProjectContext& context)

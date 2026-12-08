@@ -216,7 +216,8 @@ public:
     // each time). The first walk starts here. Tests: beforeWalkListing, as setBeforeWalkListing() sets it, from the first
     // walk on.
     Library (EngineContext&, Settings&, juce::File factorySounds = {}, juce::File presets = {}, juce::File factoryPresets = {},
-             juce::File factsFile = {}, std::function<void (const juce::File&)> beforeWalkListing = nullptr);
+             juce::File factsFile = {}, std::function<void (const juce::File&)> beforeWalkListing = nullptr,
+             juce::Array<juce::File> packs = {});
     ~Library() override;
 
     // Documents/Phazite/Presets.
@@ -561,6 +562,26 @@ public:
 
     juce::File getFactorySounds() const { return factorySounds; } // the library that comes with Phazite
 
+    // The other sound packs' folders (services/SoundPack.h: Phazite Grand Piano's), each a root of the library's, there
+    // or not, as Phazite Sounds' is; the browser shows each that is there as a folder under Sounds, named after it. The folders
+    // a pack says are its instruments' own (its sources.json: "instrumentFolders", paths from the pack's folder) are never
+    // listed, nor indexed, nor found, whichever of the library's folders reaches them (a user's folder that holds the packs'
+    // folder too): their recordings aren't sounds to pick one by one. A folder is judged by the nearest pack's folder above
+    // it (findPackAbove()), a folder whose sources.json names its pack.
+    const juce::Array<juce::File>& getPacks() const noexcept { return packs; }
+
+    // A pack's folder's instruments' folders, each within it; none for a folder that is no pack's (no sources.json that names
+    // a pack, or one larger than maxSourcesBytes). Its sources.json is read again only once its size or time changed. Asks
+    // the disk; any thread.
+    static juce::Array<juce::File> findInstrumentFolders (const juce::File& packFolder);
+    static bool isPackFolder (const juce::File&);
+
+    // The instruments' folders of the nearest pack's folder that holds this one, or this one itself (none where no pack's
+    // does): what of its folders a listing or a walk leaves out. Asks the disk for each folder above it; any thread.
+    static juce::Array<juce::File> findPackAbove (const juce::File& folder);
+
+    static constexpr juce::int64 maxSourcesBytes = 4 * 1024 * 1024; // a pack's sources.json (Phazite Grand Piano's: 190 KB)
+
     static constexpr int maxRecent = 50;
     static constexpr int maxIndexed = 200000; // sounds; a larger library is searched as far as this
 
@@ -586,6 +607,7 @@ private:
     EngineContext& engine;
     Settings& settings;
     const juce::File factorySounds, presetsFolder, factoryPresetsFolder, factsFile, keptFile;
+    const juce::Array<juce::File> packs;
     juce::StringArray audioExtensions; // of the formats the engine reads, as ".wav"
 
     // What the index's walks (Indexer) share with the library, which a walk left behind keeps: the library while it is there,

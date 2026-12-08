@@ -81,7 +81,7 @@ The setup takes a few minutes to an hour, and the build a few minutes. [Building
 
 ## First steps
 
-- The **Welcome** window that opens at the first start sets you up: your old DAW's shortcuts, your audio output with a test sound, the free [Phazite Sounds](https://github.com/august-byrne/phazite-sounds) (85 public-domain drums, loops and effects) and a song or a lesson to start from. **Help > Welcome** brings it back.
+- The **Welcome** window that opens at the first start sets you up: your old DAW's shortcuts, your audio output with a test sound, the free sound packs to download ([Phazite Sounds](https://github.com/august-byrne/phazite-sounds), 85 public-domain drums, loops and effects, and Phazite Grand Piano, a public-domain concert grand for the Sampler, which the Grand Piano preset also offers as you pick it) and a song or a lesson to start from. **Help > Welcome** brings it back.
 - **Help > Example Songs** opens a finished song to play and take apart; **Help > Lessons** walks you through making a beat, recording, arranging, effects and chords.
 - **Space** plays and stops. **M** (Ctrl+T with FL Studio's shortcuts) turns the computer keyboard into a piano (A S D F G H J K L ; for the white keys, W E T Y U O P for the black ones), and a MIDI keyboard plays as soon as it is plugged in.
 - **Ctrl+K** finds any command by name, and the bar along the bottom says what the control under the pointer does.

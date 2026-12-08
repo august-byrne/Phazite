@@ -63,6 +63,7 @@ The base controls and what the left panel's views share.
 | `ComputerKeyboard.*` | The computer keyboard as a MIDI keyboard, by the keys' places. |
 | `WindowKeys.*` | The main window's keys: the computer keyboard is asked before the shortcuts. |
 | `PluginKeys.*` | Lets play, stop and the computer keyboard work over plug-in windows. |
+| `PresetPick.*` | A preset picked, by any way a preset is picked: put at once, or, where its sampler plays an instrument of a sound pack that isn't installed, the pack offered first (the window's offer, the shell's card) and the preset put where it was asked once the pack is in; and the same offer for a project's missing instrument. |
 | `TextFieldRelease.*` | Gives the keys back to the shortcuts when a press lands outside the text field that has them. |
 
 ## devices/
@@ -239,6 +240,8 @@ The window's content and everything around the views.
 | `SettingsPanel.*` | The Settings, as VS Code's Settings editor, in the window's modal card: a search with its count, Clear and Filter (@modified), the table of contents beside a sash and one list of every setting under its group's title, each a row with its control in the settings' colours, its modified line and Reset Setting; a switch's row its command's name and description; the Audio rows set the device through the engine context; Shortcuts is a page of its own. It reads its rows again once a turn of the message loop, however many changes told of meanwhile (a row a click changed at once), greys a switch whose command can't run now, and polls at the displays' ticks only what tells no one. |
 | `ShortcutsEditor.*` | The Shortcuts page's list, as VS Code's Keyboard Shortcuts editor: search by name or key, the keys of every command, changed in a card that says what else a key does. |
 | `Welcome.*` | The welcome window. |
+| `PackRow.*` | One sound pack as the window offers it: what it is, its download with its progress and Cancel, why one failed with the release's page, and Install from a File...; the welcome window lists one for each pack. |
+| `PackCard.*` | The card that offers the sound pack a preset (or a project's missing instrument) needs, with the pack's row and Cancel, which tells the window once the pack is installed. |
 | `NewProjectPanel.*` | The new-project window. |
 | `ExportPanel.*` | The export window, for the song or its stems. |
 | `ProgressPanel.*` | The progress window: what is in progress (a render such as a freeze or a bounce, or a wait), naming a plug-in a render has waited for as long as a hang takes. |

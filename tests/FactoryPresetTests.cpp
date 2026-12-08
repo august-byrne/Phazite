@@ -10,6 +10,7 @@
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestPacks.h"
 #include "TestSong.h"
 #include "UndoCheck.h"
 #include "devices/age/Age.h"
@@ -39,6 +40,7 @@
 #include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/engine/internal/EngineContext.h"
@@ -78,6 +80,14 @@ juce::Array<juce::File> getPresetFiles()
     auto files = getFactoryPresets().findChildFiles (juce::File::findFiles, true, juce::String ("*") + phazite::presetExtension);
     files.sort();
     return files;
+}
+
+// The presets whose sound is in a pack Phazite downloads only when a user asks (services/SoundPack.h), so not on the machine
+// that runs these tests: the Grand Piano, whose instrument is Phazite Grand Piano's. The tests that play presets leave it
+// out by its name; tests/PianoPackTests.cpp plays it with its pack, as its own suite (docs/presets.md, "Grand Piano").
+bool needsPack (const juce::File& file)
+{
+    return file.getRelativePathFrom (getFactoryPresets()).replaceCharacter ('\\', '/') == "Sampler/Keys/Grand Piano.phazitepreset";
 }
 
 const devices::DeviceInfo* findDevice (const juce::String& type)
@@ -383,6 +393,14 @@ TEST_CASE ("Phazite's presets: each a device's, in its folder, with parameters a
                 }
                 else if (isSampler)
                 {
+                    // Its sound by its name, or an instrument in a pack by the pack's form, which every computer reads from its own packs.
+                    if (property == phazite::schema::samplerInstrument)
+                    {
+                        CHECK (needsPack (file));
+                        CHECK (phazite::isPackInstrumentPath (name.toString()));
+                        continue;
+                    }
+
                     CHECK (property == phazite::schema::samplerSample);
                     CHECK (devices::findFactorySample (name.toString().toStdString()) >= 0);
                 }
@@ -419,6 +437,9 @@ TEST_CASE ("Phazite's presets play: sound comes out, only numbers, and never far
 {
     for (const auto& file : getPresetFiles())
     {
+        if (needsPack (file))
+            continue;
+
         CAPTURE (file.getRelativePathFrom (getFactoryPresets()).toStdString());
         const auto device = phazite::readPreset (file)[keys::device];
         const auto* info = findDevice (device[keys::type].toString());
@@ -448,6 +469,9 @@ TEST_CASE ("Phazite's instrument presets are leveled alike, and none clips a not
 
     for (const auto& file : getPresetFiles())
     {
+        if (needsPack (file))
+            continue;
+
         const auto device = phazite::readPreset (file)[keys::device];
         const auto* info = findDevice (device[keys::type].toString());
         REQUIRE (info != nullptr);
@@ -655,6 +679,11 @@ TEST_SUITE ("golden")
         const auto track = phazite::getTrackIDs (*song)[0];
         const auto& plugins = phazite::getPluginHost (phazite::test::getEngineContext());
         const auto update = phazite::test::isUpdatingGoldenFiles();
+
+        // A packs' folder of the test's own, without the pack: a preset naming an instrument in a pack (the Grand Piano) loads
+        // naming it by the pack's form, which it saves again as it is.
+        const phazite::test::TemporaryFolder packs;
+        const phazite::test::PacksFolderForTests packsFolder (packs.folder);
 
         for (const auto& file : getPresetFiles())
         {

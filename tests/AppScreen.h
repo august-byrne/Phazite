@@ -8,6 +8,7 @@
 
 #include "CatalogueTestHelpers.h"
 #include "SessionIdle.h"
+#include "SoundPackTestHelpers.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "app/AppCommands.h"
@@ -35,10 +36,14 @@ struct AppScreen
 {
     // With the audio clips' waveforms a maker makes, as the main window has them, or none (most tests); and Get More
     // Plug-ins' catalogue (CataloguePageTests.cpp), or the one Phazite ships. What it installs goes in the test's folder.
-    explicit AppScreen (ui::ClipWaveformMaker* maker = nullptr, std::optional<Catalogue> given = std::nullopt)
+    // And the sound packs' releases, which download through packServer, never the web (the pinned ones' addresses answer
+    // nothing until a test gives them a file).
+    explicit AppScreen (ui::ClipWaveformMaker* maker = nullptr, std::optional<Catalogue> given = std::nullopt,
+                        std::vector<SoundPack::Release> packs = SoundPack::getPinnedReleases())
         : catalogue (given.has_value() ? std::move (*given) : readCatalogueFile (getSourceCatalogueFile())),
+          packReleases (std::move (packs)),
           shell (services.engineContext, commands, shortcutKeys, keyboard, gate, session.getContext(), services.settings,
-                 services.soundPack, services.pluginInstalls, services.library, *services.previewer, maker)
+                 services.soundPacks, services.pluginInstalls, services.library, *services.previewer, maker)
     {
         // As Main.cpp and MainWindow do.
         addSongCommands (registry, session.getContext(), progressHost);
@@ -69,10 +74,14 @@ struct AppScreen
     } versionsFinished;
 
     Catalogue catalogue;
+    PackServer packServer;
+    std::vector<SoundPack::Release> packReleases;
     AppServices services { getEngineContext(),
                            { .settingsInMemory = true,
                              .packsFolder = temp.folder.getChildFile ("Packs"),
                              .presetsFolder = temp.folder.getChildFile ("Presets"),
+                             .soundPackReleases = packReleases,
+                             .packsOpener = packServer.getOpener(),
                              .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"),
                                                  .catalogue = catalogue,
                                                  .discard = phazite::PluginInstalls::deleteInstead } } };

@@ -2,6 +2,7 @@
 #include "AppServices.h"
 #include "model/base/Numbers.h"
 #include "model/base/Song.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/Preview.h"
@@ -129,11 +130,13 @@ AppServices::AppServices (EngineContext& context, AppServicesOptions options)
       settingsFile (options.settingsInMemory ? nullptr : std::make_unique<juce::PropertiesFile> (Settings::getFileOptions())),
       settings (settingsFile.get()),
       recentProjects (settings),
-      soundPack (options.packsFolder, options.soundPackRelease),
+      soundPacks (options.packsFolder, std::move (options.soundPackReleases), std::move (options.packsOpener)),
+      soundPack (soundPacks.getPhaziteSounds()),
       pluginInstalls (withEngine (std::move (options.pluginInstalls), context)),
       updates (settings, options.updatesFolder, options.updateSource),
       library (engineContext, settings, soundPack.getFolder(), options.presetsFolder, options.factoryPresetsFolder,
-               options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Library facts.txt")),
+               options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Library facts.txt"), nullptr,
+               soundPacks.getOtherFolders()),
       previewer (createPreviewer (engineContext))
 {
     // Plug-ins in helper processes: the scan's list, and those that crashed as they loaded kept off.
@@ -150,6 +153,9 @@ AppServices::AppServices (EngineContext& context, AppServicesOptions options)
 
     setThisComputer (computer);
 
+    // Where the sound packs are, for the instruments in them, which songs and presets name by their pack's form.
+    setPacksFolder (soundPacks.getFolder());
+
     // The undo history's depth, for every song made from now on.
     undoDepth = std::make_unique<UndoDepth> (settings);
 }
@@ -160,5 +166,10 @@ void AppServices::openAudioDevices()
         deviceSettings = std::make_unique<DeviceSettings> (getAudioIO (engineContext), settings);
 }
 
-AppServices::~AppServices() = default;
+AppServices::~AppServices()
+{
+    // The packs' folder no longer the model's, unless another's services set theirs since (tests make several).
+    if (getPacksFolder() == soundPacks.getFolder())
+        setPacksFolder ({});
+}
 } // namespace phazite

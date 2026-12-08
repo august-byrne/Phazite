@@ -29,6 +29,7 @@
 #include <map>
 #include <mutex>
 #include <new>
+#include <optional>
 #include <set>
 #include <shared_mutex>
 #include <string>
@@ -65,7 +66,7 @@ struct SamplerInstruments::Load
         int soundFiles = 0, soundFilesLeftOut = 0;
         std::int64_t bytes = 0;       // what it keeps in memory: its recordings' heads, and those read whole
         int recordingsOnDisk = 0;     // its recordings read from disk as they play
-        std::int64_t bytesOnDisk = 0; // theirs, whole, as floats
+        std::int64_t bytesOnDisk = 0; // the sizes of their files, taken as it loads
         std::shared_ptr<engine::RecordingFile::Counts> counts = std::make_shared<engine::RecordingFile::Counts>();
         mutable std::atomic<bool> failureTold { false };
         InstrumentInfo::LeftOutLoading leftOutLoading;
@@ -620,7 +621,7 @@ namespace
                 }
 
                 result.bytes += made->getBytesKept();
-                result.bytesOnDisk += bytesOf (length);
+                result.bytesOnDisk += std::max<std::int64_t> (0, file.getSize()); // its file's size, as the disk holds it
                 ++result.recordingsOnDisk;
                 return made;
             }
@@ -944,8 +945,18 @@ namespace
         return {};
     }
 
-    std::optional<std::pair<juce::String, juce::String>> describeNotice (const juce::String& name, const Load::Result& result)
+    std::optional<std::pair<juce::String, juce::String>> describeNotice (const juce::File& file, const Load::Result& result)
     {
+        const auto name = showName (file);
+
+        // In a pack this computer hasn't installed: the pack, which the Project view offers to download.
+        if (const auto packs = getPacksFolder();
+            result.read.problem == sfz::Problem::fileMissing && result.read.problemInclude.empty() && packs != juce::File())
+            if (const auto pack = findInstrumentPack (writeInstrumentPath (file, {}));
+                pack.isNotEmpty() && ! packs.getChildFile (pack).isDirectory())
+                return std::pair { juce::String (words::instruments::packMissing),
+                                   juce::String (words::instruments::packMissingWhy (name, pack)) };
+
         if (result.read.problem != sfz::Problem::none)
             return std::pair { juce::String (words::instruments::cantRead),
                                juce::String (words::instruments::cantReadWhy (name, describeProblem (result.read))) };
@@ -974,15 +985,121 @@ SamplerInstruments::Load::State::~State()
 }
 
 //==============================================================================
+namespace
+{
+    // The packs' folder the app set (setPacksFolder()), under its lock: instruments' names are read and written on any thread.
+    std::mutex packsLock;
+    juce::File packsFolder;
+
+    constexpr const char* packPrefix = "pack:";
+
+    // The pieces of a name in the pack's form after "pack:", where the judge takes it (isPackInstrumentPath()).
+    std::optional<juce::StringArray> splitPackPath (const juce::String& path)
+    {
+        if (! path.startsWith (packPrefix))
+            return std::nullopt;
+
+        const auto rest = path.substring (juce::String (packPrefix).length());
+        juce::StringArray pieces;
+
+        for (auto start = 0;;)
+        {
+            const auto slash = rest.indexOfChar (start, '/');
+            pieces.add (rest.substring (start, slash < 0 ? rest.length() : slash));
+
+            if (slash < 0)
+                break;
+
+            start = slash + 1;
+        }
+
+        const auto isRefused = [] (const juce::String& piece)
+        {
+            if (piece.isEmpty() || piece.containsOnly (". ") || piece.startsWithChar ('~') || piece.containsAnyOf ("\\:"))
+                return true;
+
+            for (const auto character : piece)
+                if (character < 32 || character == 127)
+                    return true;
+
+            return false;
+        };
+
+        if (pieces.size() < 2 || std::any_of (pieces.begin(), pieces.end(), isRefused))
+            return std::nullopt;
+
+        return pieces;
+    }
+} // namespace
+
+void setPacksFolder (const juce::File& folder)
+{
+    const std::scoped_lock lock (packsLock);
+    packsFolder = folder;
+}
+
+juce::File getPacksFolder()
+{
+    const std::scoped_lock lock (packsLock);
+    return packsFolder;
+}
+
+bool isPackInstrumentPath (const juce::String& path)
+{
+    return splitPackPath (path).has_value();
+}
+
+juce::String findInstrumentInPack (const juce::String& path)
+{
+    auto pieces = splitPackPath (path);
+
+    if (! pieces.has_value())
+        return {};
+
+    pieces->remove (0);
+    return pieces->joinIntoString ("/");
+}
+
+bool isInPackForm (const juce::String& path)
+{
+    return path.startsWithIgnoreCase (packPrefix);
+}
+
+juce::String findInstrumentPack (const juce::String& path)
+{
+    const auto pieces = splitPackPath (path);
+    return pieces.has_value() ? (*pieces)[0] : juce::String();
+}
+
 juce::String writeInstrumentPath (const juce::File& file, const juce::File& folder)
 {
-    return isInstrumentFile (file) ? writeSongPath (file, folder) : juce::String();
+    if (! isInstrumentFile (file))
+        return {};
+
+    // In a pack: by the pack's form, which another computer reads from its own packs' folder.
+    if (const auto packs = getPacksFolder(); packs != juce::File() && file.isAChildOf (packs))
+        if (const auto path = packPrefix + file.getRelativePathFrom (packs).replaceCharacter ('\\', '/'); isPackInstrumentPath (path))
+            return path;
+
+    return writeSongPath (file, folder);
 }
 
 juce::File readInstrumentPath (const juce::String& path, const juce::File& folder)
 {
     if (! path.endsWithIgnoreCase (".sfz"))
         return {};
+
+    // The pack's form: within this computer's packs' folder, or none.
+    if (isInPackForm (path))
+    {
+        const auto packs = getPacksFolder();
+
+        if (packs == juce::File() || ! isPackInstrumentPath (path))
+            return {};
+
+        const auto file = packs.getChildFile (path.substring (juce::String (packPrefix).length()));
+        return file.isAChildOf (packs) && isInstrumentFile (file) ? file : juce::File();
+    }
 
     const auto file = readSongPath (path, folder);
     return isInstrumentFile (file) ? file : juce::File();
@@ -1035,6 +1152,14 @@ void reloadSamplerInstrument (Song& song, DeviceID id)
 {
     if (auto* session = findSession (song))
         session->getInstruments().reload (id);
+}
+
+InstrumentPlayCounts getInstrumentPlayCounts (const Song& song, DeviceID id)
+{
+    if (auto* session = findSession (song))
+        return session->getInstruments().getPlayCounts (id);
+
+    return {};
 }
 
 InstrumentInfo getInstrumentInfo (const Song& song, DeviceID id)
@@ -1642,6 +1767,23 @@ InstrumentInfo SamplerInstruments::getInfo (DeviceID id)
     return info;
 }
 
+InstrumentPlayCounts SamplerInstruments::getPlayCounts (DeviceID id) const
+{
+    // The load held for it as it is (no sync(): a sampler that names another file moved the loads' version, which its view
+    // asks getInfo() for first).
+    const auto found = loads.find (id);
+
+    if (found == loads.end())
+        return {};
+
+    const auto result = findResult (*found->second.load);
+
+    if (result == nullptr || ! succeeded (*result))
+        return {};
+
+    return { .notesCutShort = result->counts->late.load(), .recordingsUnreadable = result->counts->failed.load() };
+}
+
 void SamplerInstruments::reload (DeviceID id)
 {
     sync();
@@ -1698,7 +1840,7 @@ void SamplerInstruments::ended (const std::shared_ptr<Load>& load)
             arrived (file, result->instrument);
 
         // Told once while Phazite runs, not at every Undo that brings it back.
-        if (const auto notice = describeNotice (showName (file), *result))
+        if (const auto notice = describeNotice (file, *result))
             if (problem != nullptr && getToldInstruments().insert (file.getFullPathName()).second)
                 problem (notice->first, notice->second);
     }

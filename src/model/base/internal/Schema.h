@@ -1216,10 +1216,14 @@ inline const juce::Identifier& getOscillatorWavetableFile (int osc)
 // parts of the sound's length from 0 to 1, in order, a space between them ("0.125 0.25"); and "sampleSlicesRemoved" where
 // slices it found were taken away by hand, the same way. None for none. "instrument" names the SFZ file of the instrument
 // it plays in its Instrument mode (model/devices/internal/SamplerInstruments.h), where it is, never copied into the
-// project (instruments are large, and many songs share one): a path relative to the project's folder for one inside it
-// ("Instruments/Piano.sfz"), else "~/" and the rest for one under the user's home folder, else its full path, as clipFile
-// names a file (WholeFile.h: writeSongPath()), its name ending in ".sfz" in any case; in a preset's file, relative to the
-// preset's folder for one under it, else whole. None for none: Instrument mode then plays nothing. Its sample stays named
+// project (instruments are large, and many songs share one): one in a sound pack by the pack's form, "pack:" and its path
+// from the packs' folder, its pack's folder first ("pack:Phazite Grand Piano/Grand Piano.sfz": SamplerInstrumentModel.h,
+// isPackInstrumentPath(), which says what the form refuses; one that starts "pack:" in another case, "PACK:", is the form
+// mistyped and is refused too, never read as a file "PACK" in the project's folder: isInPackForm()), in a project's file
+// and a preset's alike; else a path relative
+// to the project's folder for one inside it ("Instruments/Piano.sfz"), else "~/" and the rest for one under the user's home
+// folder, else its full path, as clipFile names a file (WholeFile.h: writeSongPath()), its name ending in ".sfz" in any case;
+// in a preset's file, relative to the preset's folder for one under it, else whole. None for none: Instrument mode then plays nothing. Its sample stays named
 // beside it, which the other modes play. Phazite's reverb (devices/reverb/Reverb.h) keeps the sound file its Impulse
 // space plays under "sampleFile" too, the same way (its only sound).
 inline const Property<juce::String> samplerSample { "sample", on (SOUNDS), Kind::song };
@@ -1265,8 +1269,8 @@ inline bool isSoundFileProperty (const juce::Identifier& property)
 //                   getOscillatorWavetable(), getOscillatorWavetableFile(), samplerSample, samplerSampleFile,
 //                   samplerSlices, samplerSlicesRemoved, samplerInstrument): a file's path from the preset's folder (the
 //                   file in a folder beside it, named after it: "Kit Sounds/Boom.wav"), the factory sound's or table's
-//                   name, or the slices; an instrument's SFZ file, never copied, from the preset's folder where it is
-//                   under it, else whole } }
+//                   name, or the slices; an instrument's SFZ file, never copied, by its pack's form for one in a sound
+//                   pack, else from the preset's folder where it is under it, else whole } }
 //     or a plug-in: { "plugin": { "format", "name", "manufacturer", "identifier", "uid" }, "name", "instrument",
 //       "state": its own settings, in base 64, "program": its program, "mix": 0 to 1 }; its identifier the file's name alone
 //       for a plug-in under the user's home folder

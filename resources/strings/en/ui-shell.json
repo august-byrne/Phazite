@@ -204,6 +204,38 @@
       }
     }
   },
+  "packs_note": "The sound packs as the window offers them (src/ui/shell/PackRow.cpp, PackCard.cpp, Welcome.cpp): a pack's row with its buttons and what became of its download, the page that lists the packs, and the card that offers the pack a preset needs. {{size}} is a size as the system writes it (73.3 MB); {{folder}} a folder's whole path.",
+  "packs": {
+    "pageTitle": "Phazite Sounds",
+    "pageAbout": "Sounds and instruments to download, free, that aren't part of Phazite's own download. Phazite works without them, and its browser shows your own folders of sounds too.",
+    "download": "Download",
+    "downloadSized": "Download ({{size}})",
+    "openPage": "Open the Download Page",
+    "openReleasePage": "Open the Release's Page",
+    "openReleasePageTip": "Opens the page it downloads from in a browser, to download it there and install it from the file",
+    "cancel": "Cancel",
+    "cancelTip": "Puts nothing, and stops the download if it started one",
+    "cancelLeavesTip": "Puts nothing; the download started elsewhere goes on",
+    "downloadTip": "Downloads it ({{size}}) and installs it",
+    "stopTip": "Stops the download",
+    "openPageTip": "Opens its download page in a browser, to download it there and install it from the file",
+    "tryAgain": "Try Again",
+    "fromFile": "Install from a File...",
+    "fromFileTip": "Installs it from {{file}}, downloaded in a browser",
+    "chooseTitle": "Install {{pack}} from a file",
+    "showTip": "Shows the folder it is in",
+    "progressTitle": "Download progress",
+    "installed": "Installed in {{folder}}.",
+    "downloading": "Downloading... {{percent}}% of {{size}}",
+    "installing": "Installing...",
+    "from": "From {{domain}}, into {{folder}}.",
+    "cantDownload": "This build of Phazite can't download it itself. Download {{file}} from its page in a browser, then install it from the file.",
+    "failedDownload_note": "A download failed: {{why}} is the reason, a sentence or two.",
+    "failedDownload": "Couldn't download: {{why}}",
+    "failedFile": "Couldn't install it from the file: {{why}}",
+    "needs_note": "The card's sentence: {{preset}} is the preset picked (Grand Piano), {{pack}} the pack it needs (Phazite Grand Piano).",
+    "needs": "{{preset}} needs the {{pack}} pack ({{size}})."
+  },
   "panels_note": "The window's panels: their names as a command names them, and as a sentence names them.",
   "panels": {
     "names": {

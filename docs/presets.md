@@ -8,7 +8,7 @@ The presets that come with Phazite (`resources/presets/<device>/<kind>/<name>.ph
 |---|---|---|
 | Synth | 90 | Bass, Brass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings |
 | FM | 41 | Bass, Brass, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings, Winds |
-| Sampler | 11 | Bass, FX, Lead, Pad, Pluck, Strings |
+| Sampler | 12 | Bass, FX, Keys, Lead, Pad, Pluck, Strings |
 | Drum Sampler | 12 kits | 808, 909, Trap, House, Lo-Fi, Rhythm Box, Percussion, Punchy, Tight, Wide, Synthwave, Dark Synthwave |
 
 | Effect | Presets | Kinds |
@@ -131,6 +131,18 @@ leveled.
 - **The plates:** Dark Plate (2 s) on the bass's bus and on the wide saw and the supersaw, Long Dark Plate (5.4 s) on the square, which fills the gaps between its notes, and Airy Plate (1.9 s) on the sparkle, each an insert before its bus, so that its tail pumps and warbles with it.
 - **The mix:** Sidechain Full Pump and Deep Pump (above) on the bass's bus and the arpeggio's; Warped Record (above) on the arpeggio's; and the master's Warm Dark Master (EQ: a low shelf at 215 Hz, +3.8 dB, a cut of 5.2 dB at 100 Hz, Q 4.8, and two high shelves of -4.3 dB at 680 Hz and 10.3 kHz: the original's CAPS EQ and DJ EQ together, within 0.6 dB RMS over 25 Hz to 16 kHz), Peaked High-Pass (Filter: 12 dB at Q 1.33, a 3 dB peak above its cutoff, as the GLAME Butterworth's) and Gentle Low-Pass (Filter: 12 dB at Q 0.71, with no peak), whose cutoffs the song sweeps.
 
+## Grand Piano
+
+Grand Piano (Sampler, Keys) is the one preset whose sound isn't in the preset or made by Phazite: it plays Grand Piano.sfz from the Phazite Grand Piano pack, a concert grand recorded at four velocities (226 recordings, 428 regions), in the public domain, which Phazite downloads only when the user asks (`docs/design/devices/sampler.md`). The preset names its instrument by the pack's form (`pack:Phazite Grand Piano/Grand Piano.sfz`), which every computer reads from its own packs' folder, and its Velocity is 0: the instrument answers velocity itself, as its source does, by its layers (which recording plays) and by its full velocity tracking (`amp_veltrack=100`: the level as the velocity squared, since every layer's recordings are about as loud as the others'), and the Sampler's Velocity would square it again. Measured with the pack, the level climbs evenly from velocity 1 to 127 (on middle C about -90, -26, -18, -10.5 and -6 dBFS at velocities 1, 40, 64, 100 and 127: the velocity squared, with no step of a decibel where a layer gives way to the next; the `piano-pack` suite prints the whole curve for three keys). Picked where the pack isn't installed, the window offers the pack first, and puts the preset where it was picked once the pack is in.
+
+Its level follows the rule below, the peak first: at -3.25 dB its four-note chord peaks at -3.0 dBFS, and middle C at velocity 100 reads -19.2 LUFS, under the keys' aim of -16, as the electric pianos' notes are. One note peaks at -10.5 dBFS; the keys at velocity 40, 76, 92 and 120 (one in each layer) peak from -30.0 to -24.7, -17.5 to -15.1, -15.8 to -11.6 and -10.2 to -7.0 dBFS. `tests/FactoryPresetTests.cpp` leaves it out of its renders, which play without the pack; the `piano-pack` suite of `tests/PianoPackTests.cpp` measures it with the pack, and checks the pack's files and its zip against the pin. ctest skips it; run it with the pack's folder and its zip:
+
+```
+$env:PHAZITE_PIANO_PACK = "<the pack's folder, Phazite Grand Piano>"
+$env:PHAZITE_PIANO_PACK_ZIP = "<Phazite-Grand-Piano-1.zip>"
+build\windows-debug\phazite_tests_artefacts\Debug\phazite_tests.exe --test-suite=piano-pack --no-skip
+```
+
 ## Leveling
 
 A preset's level is set so that switching presets doesn't jump in loudness, and so that nothing clips, as the libraries users praise do and as users ask of the ones they don't (Diva's and SynthMaster's presets were re-leveled after complaints):
@@ -157,7 +169,7 @@ build\windows-profile\phazite_tests_artefacts\RelWithDebInfo\phazite_tests.exe -
 
 - **Track presets that come with Phazite** (an instrument with its effects and macros, as Live's racks and Logic's patches are), for the sounds whose effects are part of them: the Juno pads with their chorus, the string machine with its ensemble.
 - **An arpeggiator,** for the arps and sequences other libraries have.
-- **Recorded instruments** (pianos, guitars, orchestral sounds) through the sampler's SFZ multisamples and CC0 libraries in Phazite Sounds ([design section 9](design.md#9-devices-containers-and-presets)).
+- **More recorded instruments** (guitars, orchestral sounds) through the sampler's SFZ multisamples and CC0 libraries, each a pack of its own as the Grand Piano is ([design section 9](design.md#9-devices-containers-and-presets)).
 - **A drum synth** with knobs for each voice (an 808's Decay and Tone, a 909's Tune and Attack), planned after v1 ([design section 15](design.md#15-sound-generator)): the kits here are each voice at one setting.
 - **Three presets a test holds:** `tests/SynthTests.cpp` checks Clean Sub's, Hypersaw Lead's and Chord Stab's renders bit for bit, so none of them changed in S6.8, though Chord Stab sits 4.4 LU under the plucks' quietest aim (-29.4 LUFS, its chord at -5.1 dBFS): raising it takes that test's hash with it.
 - **Listening:** every number above was measured, not heard; the owner's ears are the last check.

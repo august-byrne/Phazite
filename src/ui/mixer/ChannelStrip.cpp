@@ -5,6 +5,7 @@
 #include "model/transport/TransportModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/input/PresetPick.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/ui-mixer.h>
@@ -362,7 +363,7 @@ void ChannelStrip::itemDropped (const SourceDetails& details)
     if (const auto device = getDraggedDevice (details.description))
         placed = addDeviceTo (context, track, *device);
     else if (const auto preset = getDraggedPreset (details.description))
-        placed = loadPreset (context, *preset, track);
+        placed = dropPreset (context, details.description, *preset, track);
 
     if (placed)
         markPlaced (details.description);

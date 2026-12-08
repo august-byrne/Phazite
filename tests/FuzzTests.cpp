@@ -14,6 +14,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestPacks.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "TreeForm.h"
@@ -267,12 +268,39 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
 
     const auto roundText = round->toString();
 
-    const std::vector seeds { readBytes (golden.getChildFile ("projects/representative.xml")),
-                              readBytes (golden.getChildFile ("projects/empty.xml")),
-                              readBytes (golden.getChildFile ("commands/script.xml")),
-                              juce::MemoryBlock (nearTheLastText.toRawUTF8(), nearTheLastText.getNumBytesAsUTF8()),
-                              juce::MemoryBlock (fromHomeText.toRawUTF8(), fromHomeText.getNumBytesAsUTF8()),
-                              juce::MemoryBlock (roundText.toRawUTF8(), roundText.getNumBytesAsUTF8()) };
+    std::vector seeds { readBytes (golden.getChildFile ("projects/representative.xml")),
+                        readBytes (golden.getChildFile ("projects/empty.xml")),
+                        readBytes (golden.getChildFile ("commands/script.xml")),
+                        juce::MemoryBlock (nearTheLastText.toRawUTF8(), nearTheLastText.getNumBytesAsUTF8()),
+                        juce::MemoryBlock (fromHomeText.toRawUTF8(), fromHomeText.getNumBytesAsUTF8()),
+                        juce::MemoryBlock (roundText.toRawUTF8(), roundText.getNumBytesAsUTF8()) };
+
+    // And the representative project with its sampler's instrument named in a sound pack's form (SamplerInstrumentModel.h:
+    // isPackInstrumentPath()), and in forms its judge refuses.
+    for (const juce::String name :
+         { juce::String (phazite::test::pianoInstrumentPath), juce::String ("pack:Phazite Grand Piano/Keys/Soft Piano.sfz"),
+           juce::String ("pack:Phazite Grand Piano/../Grand Piano.sfz"), juce::String ("PACK:Phazite Grand Piano/Grand Piano.sfz"),
+           juce::String ("pack:C:/Grand Piano.sfz") })
+    {
+        auto packed = juce::parseXML (golden.getChildFile ("projects/representative.xml"));
+        REQUIRE (packed != nullptr);
+        auto renamed = 0;
+        const std::function<void (juce::XmlElement&)> rename = [&] (juce::XmlElement& element)
+        {
+            if (element.hasTagName ("SOUNDS") && element.hasAttribute ("instrument"))
+            {
+                element.setAttribute ("instrument", name);
+                ++renamed;
+            }
+
+            for (auto* child : element.getChildIterator())
+                rename (*child);
+        };
+        rename (*packed);
+        REQUIRE (renamed > 0);
+        const auto text = packed->toString();
+        seeds.emplace_back (text.toRawUTF8(), text.getNumBytesAsUTF8());
+    }
 
     fuzz::run ("project files", seeds, fuzz::Shape::xml, 300, [&] (const juce::MemoryBlock& input) { return openProject (file, input); });
 }
@@ -1781,6 +1809,76 @@ TEST_CASE ("Fuzz: the library's kept index is read into an index of files within
 
                          return {};
                      });
+}
+
+TEST_CASE ("Fuzz: a sound pack's sources.json gives folders of its instruments within the pack, or none; a name in the pack's "
+           "form names a file within the packs' folder, or nothing")
+{
+    phazite::test::TemporaryFolder temp;
+    const auto packs = temp.folder.getChildFile ("Packs");
+    const phazite::test::PacksFolderForTests set (packs);
+    const auto pack = phazite::test::writePianoPack (packs.getChildFile (phazite::test::pianoPackName));
+    const auto sources = pack.getChildFile ("sources.json");
+    const auto bytesOf = [] (const juce::String& text) { return juce::MemoryBlock (text.toRawUTF8(), text.getNumBytesAsUTF8()); };
+
+    // The stand-in's own, Phazite Sounds' (no instruments' folders), and ones that name folders deeper, twice, or climbing.
+    const std::vector<juce::MemoryBlock> seeds {
+        readBytes (sources),
+        bytesOf (R"({ "pack": "Phazite Sounds", "version": 1 })"),
+        bytesOf (R"({ "pack": "Phazite Grand Piano", "version": 2, "instrumentFolders": [ "Piano/Samples", "Samples", "Samples" ] })"),
+        bytesOf (R"({ "pack": "Phazite Grand Piano", "instrumentFolders": [ "../Other", "/Samples", "C:\\Samples", "" ] })"),
+    };
+
+    fuzz::run ("pack sources", seeds, fuzz::Shape::json, 300,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (! sources.replaceWithData (input.getData(), input.getSize()))
+                       return "the stand-in's sources.json couldn't be written";
+
+                   for (const auto& folder : phazite::Library::findInstrumentFolders (pack))
+                       if (! folder.isAChildOf (pack))
+                           return "an instrument's folder outside its pack: " + folder.getFullPathName().toStdString();
+
+                   return {};
+               });
+
+    // The names a project or a preset may hold: judged by their text, and what one names within its pack's folder.
+    const std::vector<juce::MemoryBlock> names {
+        bytesOf (phazite::test::pianoInstrumentPath),
+        bytesOf ("pack:Phazite Grand Piano/Keys/Soft/Grand Piano.sfz"),
+        bytesOf ("pack:Phazite Grand Piano/../Grand Piano.sfz"),
+        bytesOf ("pack:/Grand Piano.sfz"),
+        bytesOf ("Instruments/Grand/Grand.sfz"),
+    };
+
+    fuzz::run ("pack names", names, fuzz::Shape::bytes, 300,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   if (! juce::CharPointer_UTF8::isValidString (static_cast<const char*> (input.getData()), (int) input.getSize()))
+                       return {};
+
+                   const auto path = input.toString();
+                   const auto named = phazite::readInstrumentPath (path, temp.folder.getChildFile ("Project"));
+
+                   if (! phazite::isPackInstrumentPath (path))
+                   {
+                       if (phazite::findInstrumentPack (path).isNotEmpty())
+                           return "a pack found in a name the judge refuses: " + path.toStdString();
+
+                       if (phazite::isInPackForm (path) && named != juce::File())
+                           return "a name the judge refuses names a file: " + path.toStdString();
+
+                       return {};
+                   }
+
+                   if (phazite::findInstrumentPack (path).isEmpty())
+                       return "no pack in a name in the pack's form: " + path.toStdString();
+
+                   if (named != juce::File() && ! named.isAChildOf (packs.getChildFile (phazite::findInstrumentPack (path))))
+                       return "a name in the pack's form names a file outside its pack: " + named.getFullPathName().toStdString();
+
+                   return {};
+               });
 }
 
 TEST_CASE ("Fuzz: a keymap is read or refused")

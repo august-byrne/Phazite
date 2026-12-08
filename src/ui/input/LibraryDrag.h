@@ -5,6 +5,8 @@
 
 #include "services/Library.h"
 
+#include <functional>
+
 namespace phazite::ui
 {
 // An item dragged from the browser: its description says what it is, so that whatever it is dropped on can tell (a file,
@@ -20,6 +22,12 @@ juce::String getDraggedKey (const juce::var& description);                     /
 // tells the browser that its drag ended, not whether it was dropped. JUCE workaround W24 (docs/juce-workarounds.md).
 void markPlaced (const juce::var& description);
 bool wasPlaced (const juce::var& description);
+
+// An item dropped that went into the song only later, its drag long ended (a preset put once its sound pack is in:
+// PresetPick.h): the listener (the window's, which tells its browser) is told its key (LibraryItem::getKey()). One
+// listener at a time; none takes it away.
+void setPlacedLaterListener (std::function<void (const juce::String& key)>);
+void notePlacedLater (const juce::var& description);
 
 // A track dragged out of the playlist by its handle, into the browser, which saves a preset of it.
 juce::var makeTrackDrag (TrackID);

@@ -2,6 +2,7 @@
 // Phazite Sounds: downloaded only when the user asks, checked against the release Phazite pins, and unpacked into the
 // folder of packs, where the browser finds them (docs/design.md, section 11).
 #include "SoundPackTestHelpers.h"
+#include "TestPacks.h"
 
 using phazite::SoundPack;
 using phazite::test::TemporaryFolder;
@@ -132,4 +133,145 @@ TEST_CASE ("A release whose zip doesn't hold the pack, or reaches outside its fo
     CHECK_FALSE (packs.folder.getChildFile ("outside.txt").exists());
     CHECK_FALSE (packs.folder.getChildFile ("Phazite Sounds (installing)").exists());
     CHECK_FALSE (escaping.isInstalled());
+}
+
+//==============================================================================
+TEST_CASE ("Phazite pins two packs, Phazite Sounds then Phazite Grand Piano, each a GitHub release over HTTPS with its SHA-256")
+{
+    const auto releases = SoundPack::getPinnedReleases();
+    REQUIRE (releases.size() == 2);
+    CHECK (releases[0].name == SoundPack::getPinnedRelease().name);
+    CHECK (releases[1].name == SoundPack::getGrandPianoRelease().name);
+
+    const auto piano = SoundPack::getGrandPianoRelease();
+    CHECK (piano.name == juce::String ("Phazite Grand Piano"));
+    CHECK (piano.version == 1);
+    CHECK (piano.zip.toString (false)
+           == juce::String ("https://github.com/august-byrne/phazite-sounds/releases/download/grand-piano-v1/Phazite-Grand-Piano-1.zip"));
+    CHECK (piano.page.toString (false) == juce::String ("https://github.com/august-byrne/phazite-sounds/releases/tag/grand-piano-v1"));
+    CHECK (piano.size == 76886189);
+    CHECK (piano.sha256 == juce::String ("7054eb72925ebba09f2c5995bca9be251a5dfae6a7e72297c3c67578c0fb86fe"));
+
+    for (const auto& release : releases)
+    {
+        CAPTURE (release.name);
+        CHECK (release.about.isNotEmpty());
+        CHECK (release.sha256.length() == 64);
+        CHECK (release.sha256.containsOnly ("0123456789abcdef"));
+    }
+
+    // The list the app holds: both, Phazite Sounds first, each in a folder of its own.
+    TemporaryFolder packs;
+    const phazite::SoundPacks list (packs.folder);
+    REQUIRE (list.size() == 2);
+    CHECK (&list.getPhaziteSounds() == &list[0]);
+    CHECK (list.find ("Phazite Grand Piano") == &list[1]);
+    CHECK (list.find ("Elsewhere") == nullptr);
+    CHECK (list[1].getFolder() == packs.folder.getChildFile ("Phazite Grand Piano"));
+    CHECK (list[1].getState() == SoundPack::State::notInstalled);
+}
+
+TEST_CASE ("Two packs download at once, each checked and unpacked into its own folder, and one's failure leaves the other alone")
+{
+    phazite::test::PackServer server;
+    phazite::test::PackRelease sounds;
+    phazite::test::PianoPackRelease piano;
+    auto broken = piano.release;
+    broken.name = "Broken Pack";
+    broken.zip = juce::URL ("https://example.com/broken.zip");
+    broken.sha256 = juce::String::repeatedString ("0", 64);
+
+    auto soundsRelease = sounds.release;
+    soundsRelease.zip = juce::URL ("https://example.com/sounds.zip");
+    auto pianoRelease = piano.release;
+    pianoRelease.zip = juce::URL ("https://example.com/piano.zip");
+    server.answer (soundsRelease.zip, sounds.zip);
+    server.answer (pianoRelease.zip, piano.zip);
+    server.answer (broken.zip, piano.zip);
+
+    TemporaryFolder packs;
+    phazite::SoundPacks list (packs.folder, { soundsRelease, pianoRelease }, server.getOpener());
+    auto& extra = list.add (broken);
+    CHECK (&list.add (broken) == &extra); // the same name: the one there
+    REQUIRE (list.size() == 3);
+
+    list[0].download();
+    list[1].download();
+    CHECK (list[0].getState() == SoundPack::State::downloading);
+    CHECK (list[1].getState() == SoundPack::State::downloading);
+    REQUIRE (waitForSoundPack (list[0]));
+    REQUIRE (waitForSoundPack (list[1]));
+    CHECK (list[0].getState() == SoundPack::State::installed);
+    CHECK (list[1].getState() == SoundPack::State::installed);
+    CHECK (packs.folder.getChildFile ("Phazite Sounds/Drums/Kick.wav").existsAsFile());
+    CHECK (packs.folder.getChildFile ("Phazite Grand Piano/Grand Piano.sfz").existsAsFile());
+    CHECK (packs.folder.getChildFile ("Phazite Grand Piano/Samples/C4.wav").existsAsFile());
+
+    extra.download();
+    REQUIRE (waitForSoundPack (extra));
+    CHECK (extra.getState() == SoundPack::State::failed);
+    CHECK_FALSE (extra.getFolder().exists());
+    CHECK (list[0].getState() == SoundPack::State::installed);
+    CHECK (list[1].getState() == SoundPack::State::installed);
+
+    juce::StringArray left;
+
+    for (const auto& entry : juce::RangedDirectoryIterator (packs.folder, false, "*", juce::File::findFilesAndDirectories))
+        left.add (entry.getFile().getFileName());
+
+    left.sort (true);
+    CHECK (left == juce::StringArray { "Phazite Grand Piano", "Phazite Sounds" });
+}
+
+TEST_CASE ("A pack whose address answers 404 fails plainly, and installs from its file downloaded by hand")
+{
+    phazite::test::PackServer server;
+    phazite::test::PianoPackRelease piano;
+    auto release = piano.release;
+    release.zip = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/download/grand-piano-v1/Phazite-Grand-Piano-1.zip");
+    TemporaryFolder packs;
+    phazite::SoundPacks list (packs.folder, { phazite::test::makeRelease (piano.zip), release }, server.getOpener());
+    auto& pack = list[1];
+
+    pack.download();
+    REQUIRE (waitForSoundPack (pack));
+    CHECK (pack.getState() == SoundPack::State::failed);
+    CHECK (
+        pack.getError()
+        == juce::String ("github.com answered 404 instead of sending Phazite Grand Piano. Try again later, or download it in a browser."));
+    CHECK_FALSE (pack.getFolder().exists());
+    CHECK (list[0].getState() == SoundPack::State::notInstalled);
+
+    pack.installFromFile (piano.zip);
+    REQUIRE (waitForSoundPack (pack));
+    CHECK (pack.getState() == SoundPack::State::installed);
+    CHECK (pack.getFolder().getChildFile ("Grand Piano.sfz").existsAsFile());
+}
+
+TEST_CASE ("A pack's download cancelled leaves nothing behind, and the other pack goes on")
+{
+    phazite::test::PackServer server;
+    phazite::test::PackRelease sounds;
+    phazite::test::PianoPackRelease piano;
+    auto pianoRelease = piano.release;
+    pianoRelease.zip = juce::URL ("https://example.com/piano.zip");
+    auto soundsRelease = sounds.release;
+    soundsRelease.zip = juce::URL ("https://example.com/sounds.zip");
+    server.hold (pianoRelease.zip);
+    server.answer (soundsRelease.zip, sounds.zip);
+
+    TemporaryFolder packs;
+    phazite::SoundPacks list (packs.folder, { soundsRelease, pianoRelease }, server.getOpener());
+    list[1].download();
+    REQUIRE (phazite::test::runTimersUntil ([&list] { return list[1].getProgress() > 0.0; }));
+    list[0].download();
+    list[1].cancel();
+    REQUIRE (waitForSoundPack (list[1]));
+    REQUIRE (waitForSoundPack (list[0]));
+    CHECK (list[1].getState() == SoundPack::State::notInstalled);
+    CHECK (list[1].getError().isEmpty());
+    CHECK (list[0].getState() == SoundPack::State::installed);
+    CHECK_FALSE (list[1].getFolder().exists());
+    CHECK_FALSE (packs.folder.getChildFile ("Phazite Grand Piano.zip").exists());
+    CHECK (packs.folder.findChildFiles (juce::File::findFiles, false).isEmpty()); // no part of the download left
 }

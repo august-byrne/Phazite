@@ -1126,6 +1126,23 @@ TEST_CASE ("Every control in the window has a name and a role for screen readers
         for (const auto device : devices)
             walk (screen.showInDevicesView (device), "Devices view, " + phazite::getDeviceName (*phazite::findSong (context), device));
 
+        // The card that offers a preset's sound pack, as it opens and after its download failed (the stand-in for the web
+        // knows no address of the piano's: it answers 404).
+        if (auto* piano = screen.services.soundPacks.find ("Phazite Grand Piano"); piano != nullptr && ! piano->isInstalled())
+        {
+            REQUIRE (screen.shell.offerPack ("Phazite Grand Piano", "Grand Piano", {}));
+            REQUIRE (screen.shell.getPackCard() != nullptr);
+            walk (*screen.shell.getModal(), "the pack's card");
+            screen.shell.getPackCard()->getRow().getMainButton().triggerClick();
+            REQUIRE (phazite::test::dispatchMessagesUntil ([piano] { return piano->getState() == phazite::SoundPack::State::failed; }));
+            walk (*screen.shell.getModal(), "the pack's card, its download failed");
+            screen.shell.closeModal();
+        }
+        else
+        {
+            FAIL_CHECK ("no Phazite Grand Piano to offer");
+        }
+
         // Known bug 146 until 2026-11-15: thirteen controls (a pane's header, the EQ's band controls, the Vinyl's and the Delay's
         // band ends) said nothing in the hint bar. Every control explains itself now.
         INFO (found.nameless.joinIntoString ("\n").toStdString());
@@ -1155,7 +1172,8 @@ TEST_CASE ("An SFZ instrument the browser puts into the song, at Enter or a doub
     item.name = "Grand";
     item.file = grand;
     const auto tracksBefore = phazite::getTrackIDs (song).size();
-    phazite::test::UndoCheck (context).check ("an SFZ instrument placed from the browser", [&] { CHECK (browsers[0]->onPlace (item)); });
+    phazite::test::UndoCheck (context).check ("an SFZ instrument placed from the browser",
+                                              [&] { CHECK (browsers[0]->onPlace (item, {}) == phazite::ui::PresetPick::put); });
     CHECK (phazite::describeUndo (&song) == juce::String ("Undo Add Grand"));
 
     const auto tracks = phazite::getTrackIDs (song);

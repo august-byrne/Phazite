@@ -7,6 +7,7 @@
 #include "model/presets/PresetModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/input/PresetPick.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/model-commands.h>
@@ -356,6 +357,15 @@ struct Browser::Node : public juce::TreeViewItem
             if (favorite || isSelected())
                 browser.drawIcon (g, Icon::favorite, star.toFloat().withSizeKeepingCentre (14.0f, 14.0f),
                                   favorite ? p.warning : mutedColour, favorite);
+
+            // A preset whose pack isn't installed: a mark that picking it downloads the pack first.
+            if (browser.findMissingPack (*item) != nullptr)
+            {
+                browser.drawIcon (g, Icon::download,
+                                  area.removeFromRight (iconSize).toFloat().withSizeKeepingCentre ((float) iconSize, (float) iconSize),
+                                  mutedColour);
+                area.removeFromRight (SideBar::gap);
+            }
         }
 
         if (const auto detail = getDetail(); detail.isNotEmpty())
@@ -613,7 +623,14 @@ struct Browser::ItemNode : public Node
     }
 
     void showMenu() override { browser.showMenu (item, false); }
-    juce::String getTooltip() override { return BrowserModel::getTooltip (item); }
+    juce::String getTooltip() override
+    {
+        if (const auto* pack = browser.findMissingPack (item))
+            return words::packs::needed (item.name, pack->getRelease().name,
+                                         juce::File::descriptionOfSizeInBytes (pack->getRelease().size));
+
+        return BrowserModel::getTooltip (item);
+    }
 
     const LibraryItem item;
     int presets = 0; // a device's: how many presets its row holds, -1 while that isn't known
@@ -1983,11 +2000,29 @@ void Browser::changeListenerCallback (juce::ChangeBroadcaster*)
 //==============================================================================
 bool Browser::place (const LibraryItem& item)
 {
-    // Swapping, Enter or a double-click keeps it, tried first if it wasn't yet.
+    // Swapping, Enter or a double-click keeps it, tried first if it wasn't yet; a preset whose sound pack isn't here offers
+    // the pack first, and is tried and kept once it is in, if the swap is still open (ui/input/PresetPick.h).
     if (isSwapping())
     {
         if (! canTryInSwap (item))
             return false;
+
+        if (item.preset.has_value() && item.preset->pack.isNotEmpty() && needsPackOffer (item.file))
+        {
+            const juce::Component::SafePointer<Browser> safeThis (this);
+            return pickPreset (projectContext, item.file,
+                               [safeThis, item]
+                               {
+                                   if (safeThis == nullptr || ! safeThis->isSwapping())
+                                       return false;
+
+                                   safeThis->swap->tryFile (item.file);
+                                   safeThis->noteUsed (item);
+                                   safeThis->keepSwap();
+                                   return true;
+                               })
+                   != PresetPick::refused;
+        }
 
         if (swap->getTried() != item.file)
             swap->tryFile (item.file);
@@ -1997,19 +2032,34 @@ bool Browser::place (const LibraryItem& item)
         return true;
     }
 
-    if (onPlace == nullptr || ! onPlace (item))
+    if (onPlace == nullptr)
         return false;
 
+    // A preset offered its pack is noted once it is put, after the pack is in; never, if the offer is cancelled.
+    const juce::Component::SafePointer<Browser> safeThis (this);
+    const auto picked = onPlace (item,
+                                 [safeThis, item]
+                                 {
+                                     if (safeThis != nullptr)
+                                         safeThis->noteUsed (item);
+                                 });
+
     // A sound or a MIDI file is noted once its import has put it into the song (notePlaced()).
-    if (item.kind != LibraryItem::Kind::sound && item.kind != LibraryItem::Kind::midi)
+    if (picked == PresetPick::put && item.kind != LibraryItem::Kind::sound && item.kind != LibraryItem::Kind::midi)
         noteUsed (item);
 
-    return true;
+    return picked != PresetPick::refused;
 }
 
 void Browser::notePlaced (const juce::File& file)
 {
     if (const auto item = library.findItem (file.getFullPathName()))
+        noteUsed (*item);
+}
+
+void Browser::notePlacedLater (const juce::String& key)
+{
+    if (const auto item = library.findItem (key))
         noteUsed (*item);
 }
 
@@ -2037,7 +2087,8 @@ void Browser::preview (const LibraryItem& item)
     {
         previewer.stop();
 
-        if (canTryInSwap (item))
+        // Not one whose sound pack isn't here, which Enter offers (place()).
+        if (canTryInSwap (item) && ! (item.preset.has_value() && item.preset->pack.isNotEmpty() && needsPackOffer (item.file)))
             swap->tryFile (item.file);
 
         swapStrip->update();
@@ -2764,15 +2815,31 @@ void Browser::choosePresetFile (const juce::String& folder, const juce::String& 
 
 void Browser::showDevicePresetMenu (DeviceID device, const juce::String& name, juce::Component& target)
 {
+    auto menu = getDevicePresetMenu (device, name);
+
+    if (menu.getNumItems() > 0)
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target));
+}
+
+juce::PopupMenu Browser::getDevicePresetMenu (DeviceID device, const juce::String& name)
+{
     const auto folder = getPresetFolderName (projectContext, device);
 
     if (folder.isEmpty())
-        return;
+        return {};
 
     auto& context = const_cast<ProjectContext&> (projectContext); // loading into the device changes the open project
     const juce::Component::SafePointer<Browser> safeThis (this);
-    auto presets = makeDevicePresetMenu (library, folder, name, [&context, device] (const juce::File& file)
-                                         { loadPresetWithPluginStates (context, device, file); });
+    auto presets = makeDevicePresetMenu (library, folder, name,
+                                         [&context, device] (const juce::File& file)
+                                         {
+                                             (void) pickPreset (context, file,
+                                                                [&context, device, file]
+                                                                {
+                                                                    loadPresetWithPluginStates (context, device, file);
+                                                                    return true;
+                                                                });
+                                         });
 
     // First, one of Phazite's own devices' presets tried in place from the browser, each heard as the browser moves to it.
     juce::PopupMenu menu;
@@ -2803,7 +2870,7 @@ void Browser::showDevicePresetMenu (DeviceID device, const juce::String& name, j
                               folder, name, [safeThis, device] (const juce::File& file)
                               { return safeThis != nullptr && saveDevicePreset (safeThis->projectContext, device, file); });
                   });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target));
+    return menu;
 }
 
 namespace
@@ -2894,6 +2961,39 @@ void Browser::saveTrackPreset (TrackID track)
                 if (phazite::saveTrackPreset (safeThis->projectContext, track, file))
                     safeThis->presetSaved (file);
             });
+}
+
+void Browser::packsChanged()
+{
+    library.refresh();
+    packsMissing.clear();
+    rebuildPlaces();
+    tree->repaint(); // the marks on presets that need it
+}
+
+void Browser::setPacks (const SoundPacks* all)
+{
+    packs = all;
+    packsMissing.clear();
+    tree->repaint();
+}
+
+const SoundPack* Browser::findMissingPack (const LibraryItem& item) const
+{
+    if (packs == nullptr || item.kind != LibraryItem::Kind::preset || ! item.preset.has_value() || item.preset->pack.isEmpty())
+        return nullptr;
+
+    const auto* pack = packs->find (item.preset->pack);
+
+    if (pack == nullptr)
+        return nullptr;
+
+    auto [found, isNew] = packsMissing.try_emplace (item.preset->pack, false);
+
+    if (isNew)
+        found->second = ! pack->isInstalled();
+
+    return found->second ? pack : nullptr;
 }
 
 void Browser::presetSaved (const juce::File& file)

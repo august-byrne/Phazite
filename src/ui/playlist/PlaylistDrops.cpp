@@ -6,6 +6,7 @@
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/input/PresetPick.h"
 
 #include <PhaziteText/ui-playlist.h>
 
@@ -31,7 +32,7 @@ void Playlist::importFiles (const juce::StringArray& paths, juce::Point<int> pos
     for (const auto& path : paths)
     {
         if (isPresetFile (juce::File (path)))
-            loadPreset (context, juce::File (path), track);
+            placePreset (context, juce::File (path), track);
         else if (isInstrumentFile (juce::File (path)))
             addInstrumentTrack (context, juce::File (path), track);
         else
@@ -245,7 +246,7 @@ void Playlist::itemDropped (const SourceDetails& details)
     const auto onMaster = row >= 0 && rows[(size_t) row].track.kind == TrackType::master;
 
     if (const auto preset = getDraggedPreset (details.description))
-        placed = loadPreset (context, *preset, onMaster ? TrackID() : track);
+        placed = dropPreset (context, details.description, *preset, onMaster ? TrackID() : track);
     else if (const auto instrument = getDraggedInstrument (details.description))
         placed = addInstrumentTrack (context, *instrument, onMaster ? TrackID() : track).isValid();
     else if (const auto file = getDraggedFile (details.description))

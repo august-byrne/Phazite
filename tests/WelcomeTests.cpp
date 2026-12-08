@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The welcome window, which Phazite opens the first time it starts (docs/design.md, section 13): the keymap of the app
 // the user comes from, the audio output with a test sound, and Phazite Sounds.
-#include "SoundPackTestHelpers.h"
+#include "TestPacks.h"
 #include "UiTestHelpers.h"
 #include "ui/shell/Welcome.h"
 
@@ -10,10 +10,12 @@ namespace
 // A welcome window, as the main window makes it, that remembers the keymaps it chose.
 struct Welcome
 {
-    explicit Welcome (const phazite::SoundPack::Release& release, const juce::String& keymapName = "Phazite")
-        : soundPack (packs.folder, release),
+    explicit Welcome (const phazite::SoundPack::Release& release, const juce::String& keymapName = "Phazite",
+                      std::vector<phazite::SoundPack::Release> others = {})
+        : soundPacks (packs.folder, withFirst (release, std::move (others))),
+          soundPack (soundPacks.getPhaziteSounds()),
           panel (
-              soundPack, deviceManager, keymapName, [this] (const juce::String& name) { chosenKeymaps.add (name); },
+              soundPacks, deviceManager, keymapName, [this] (const juce::String& name) { chosenKeymaps.add (name); },
               [this] (const juce::String& commandID) { commandsRun.add (commandID); }, [this] { return bluetooth; })
     {
     }
@@ -21,13 +23,21 @@ struct Welcome
     bool bluetooth = false; // what the output is, as the panel asks
 
     phazite::test::TemporaryFolder packs;
-    phazite::SoundPack soundPack;
+    phazite::SoundPacks soundPacks;
+    phazite::SoundPack& soundPack;          // the first, Phazite Sounds' stand-in
     juce::AudioDeviceManager deviceManager; // never opened
     juce::StringArray chosenKeymaps, commandsRun;
     phazite::ui::WelcomePanel panel;
     phazite::test::TestWindow window { panel, 600, 560 };
 
     void click (juce::Component& c) { phazite::test::Mouse (c).click (c.getLocalBounds().getCentre()); }
+
+    static std::vector<phazite::SoundPack::Release> withFirst (const phazite::SoundPack::Release& first,
+                                                               std::vector<phazite::SoundPack::Release> others)
+    {
+        others.insert (others.begin(), first);
+        return others;
+    }
 };
 } // namespace
 
@@ -161,12 +171,108 @@ TEST_CASE ("The welcome window says why a download failed, and offers it again")
     w.soundPack.download();
     REQUIRE (phazite::test::waitForSoundPack (w.soundPack));
     CHECK (phazite::test::dispatchMessagesUntil (
-        [&page, &w] { return w.soundPack.getError().isNotEmpty() && page.getStatus() == w.soundPack.getError(); }));
+        [&page, &w] { return w.soundPack.getError().isNotEmpty() && page.getStatus() == "Couldn't download: " + w.soundPack.getError(); }));
 
-    CHECK (page.getStatus() == w.soundPack.getError());
+    CHECK (page.getStatus() == "Couldn't download: " + w.soundPack.getError());
+    CHECK (page.getRow (0).getFileButton().isVisible()); // install it from a zip downloaded in a browser
+    CHECK (page.getRow (0).getPageButton().isVisible() == phazite::SoundPack::canDownload());
     CHECK (page.getMainButton().getButtonText()
            == juce::String (phazite::SoundPack::canDownload() ? "Try Again" : "Open the Download Page"));
     CHECK (w.panel.getCloseButton().getButtonText() == juce::String ("Not Now"));
+}
+
+TEST_CASE ("The welcome window lists every pack, each with its own download, and one installed leaves the other as it was")
+{
+    phazite::test::PackRelease source;
+    phazite::test::PianoPackRelease piano;
+    Welcome w (source.release, "Phazite", { piano.release });
+    w.panel.showPage (phazite::ui::WelcomePanel::sounds);
+    auto& page = w.panel.getSoundPackPage();
+    REQUIRE (page.getNumRows() == 2);
+    auto& sounds = page.getRow (0);
+    auto& grand = page.getRow (1);
+    CHECK (&grand.getPack() == w.soundPacks.find (phazite::test::pianoPackName));
+    CHECK (grand.getAbout() == piano.release.about);
+    phazite::test::checkChildrenApart (page);
+
+    // Neither is downloaded until asked: each row has its own button.
+    CHECK (sounds.getMainButton().isVisible());
+    CHECK (grand.getMainButton().isVisible());
+    CHECK (grand.getFileButton().isVisible());
+    CHECK_FALSE (grand.getShowButton().isVisible());
+
+    grand.installFromFile (piano.zip);
+    REQUIRE (phazite::test::waitForSoundPack (grand.getPack()));
+    CHECK (phazite::test::dispatchMessagesUntil ([&grand] { return grand.getStatus().startsWith ("Installed in "); }));
+    CHECK (grand.getPack().isInstalled());
+    CHECK (grand.getShowButton().isVisible());
+    CHECK_FALSE (grand.getFileButton().isVisible());
+    CHECK (w.soundPacks.getFolder().getChildFile (phazite::test::pianoPackName + "/Grand Piano.sfz").existsAsFile());
+
+    // Phazite Sounds as they were: not installed, still offered.
+    CHECK_FALSE (w.soundPack.isInstalled());
+    CHECK (w.soundPack.getState() == phazite::SoundPack::State::notInstalled);
+    CHECK (sounds.getMainButton().isVisible());
+    CHECK (w.panel.getCloseButton().getButtonText() == juce::String ("Not Now"));
+    phazite::test::checkChildrenApart (page);
+}
+
+TEST_CASE ("The welcome window's piano row shows its own download's progress while it downloads, and why it failed after, with "
+           "Try Again; Phazite Sounds' row stays as it was")
+{
+    phazite::test::PackRelease source;
+    phazite::test::PianoPackRelease piano;
+    phazite::test::PackServer server;
+    server.answer (piano.served.zip, piano.zip);
+    server.holdHalfway (piano.served.zip);
+    phazite::test::TemporaryFolder packs;
+    phazite::SoundPacks soundPacks (packs.folder, { source.release, piano.served }, server.getOpener());
+    juce::AudioDeviceManager deviceManager; // never opened
+    phazite::ui::WelcomePanel panel (
+        soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {}, [] { return false; });
+    phazite::test::TestWindow window { panel, 600, 560 };
+    panel.showPage (phazite::ui::WelcomePanel::sounds);
+    auto& page = panel.getSoundPackPage();
+    REQUIRE (page.getNumRows() == 2);
+    auto& sounds = page.getRow (0);
+    auto& grand = page.getRow (1);
+    auto& pack = grand.getPack();
+
+    if (! phazite::SoundPack::canDownload())
+        return; // its row opens the release's page instead (the test above)
+
+    // Downloading: its row shows how far, with its own Cancel; Phazite Sounds' row offers its download as before.
+    phazite::test::Mouse (grand.getMainButton()).click (grand.getMainButton().getLocalBounds().getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return grand.showsProgress() && pack.getProgress() >= 0.4; }));
+    CHECK (grand.getStatus().startsWith ("Downloading... "));
+    CHECK (grand.getMainButton().getButtonText() == juce::String ("Cancel"));
+    CHECK (grand.getMainButton().getTooltip() == juce::String ("Stops the download"));
+    CHECK_FALSE (grand.getFileButton().isVisible());
+    CHECK_FALSE (sounds.showsProgress());
+    CHECK (sounds.getMainButton().getButtonText().startsWith ("Download ("));
+    phazite::test::checkChildrenApart (grand);
+    phazite::test::checkChildrenApart (page);
+
+    // Cancelled, then the server knows it no more: the next download fails, and the row says why, with Try Again, the
+    // release's page and Install from a File...
+    phazite::test::Mouse (grand.getMainButton()).click (grand.getMainButton().getLocalBounds().getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return pack.getState() != phazite::SoundPack::State::downloading; }));
+    CHECK (pack.getState() == phazite::SoundPack::State::notInstalled);
+    server.forget (piano.served.zip);
+    phazite::test::Mouse (grand.getMainButton()).click (grand.getMainButton().getLocalBounds().getCentre());
+    REQUIRE (phazite::test::waitForSoundPack (pack));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return grand.getStatus().startsWith ("Couldn't download: "); }));
+    CHECK (pack.getState() == phazite::SoundPack::State::failed);
+    CHECK (grand.getStatus().contains ("404"));
+    CHECK_FALSE (grand.showsProgress());
+    CHECK (grand.getMainButton().getButtonText() == juce::String ("Try Again"));
+    CHECK (grand.getMainButton().getTooltip().isNotEmpty());
+    CHECK (grand.getPageButton().isVisible());
+    CHECK (grand.getFileButton().isVisible());
+    CHECK (sounds.getMainButton().getButtonText().startsWith ("Download ("));
+    CHECK (sounds.getPack().getState() == phazite::SoundPack::State::notInstalled);
+    phazite::test::checkChildrenApart (grand);
+    phazite::test::checkChildrenApart (page);
 }
 
 TEST_CASE ("The welcome window's sound page warns while the output is Bluetooth")

@@ -7,6 +7,13 @@
 
 #include <juce_cryptography/juce_cryptography.h>
 
+#include <algorithm>
+#include <atomic>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+
 namespace phazite::test
 {
 // A pack's folder: two sounds, and the sources.json that names the pack and its version.
@@ -50,6 +57,171 @@ struct PackRelease
     const juce::File folder = writePack (temp.folder.getChildFile ("pack"));
     const juce::File zip = zipFolder (folder, temp.folder.getChildFile ("Phazite-Sounds-1.zip"), "Phazite Sounds/");
     const SoundPack::Release release = makeRelease (zip);
+};
+
+// A stand-in for the web, for a pack's download: each address answers a status and a file's bytes (404 for one it doesn't
+// know), and a held address keeps its download waiting after its first bytes until it is cancelled. The job's thread
+// opens through it while the test's thread changes it: what it holds is guarded, for as long as each call lasts.
+struct PackServer
+{
+    struct Connection final : Download::Connection
+    {
+        Connection (int s, juce::MemoryBlock bytes, bool h, std::shared_ptr<std::atomic<bool>> letGoFlag = nullptr)
+            : status (s),
+              held (h),
+              body (std::move (bytes), true),
+              letGo (std::move (letGoFlag))
+        {
+        }
+
+        bool connect() override { return status > 0; }
+        int getStatusCode() override { return status; }
+        juce::String getLocation() override { return {}; }
+
+        juce::InputStream& getBody() override
+        {
+            return held ? heldBody : letGo != nullptr ? (juce::InputStream&) halfwayBody : (juce::InputStream&) body;
+        }
+
+        void cancel() override { cancelled.signal(); }
+
+        // Sends the first half of its bytes, then waits until the server lets it go (or it is cancelled), then the rest.
+        struct HalfwayBody final : juce::InputStream
+        {
+            explicit HalfwayBody (Connection& c)
+                : connection (c)
+            {
+            }
+            juce::int64 getTotalLength() override { return connection.body.getTotalLength(); }
+            bool isExhausted() override { return connection.body.isExhausted(); }
+            juce::int64 getPosition() override { return connection.body.getPosition(); }
+            bool setPosition (juce::int64) override { return false; }
+
+            int read (void* destination, int wanted) override
+            {
+                const auto half = connection.body.getTotalLength() / 2;
+                auto& source = connection.body;
+
+                if (source.getPosition() < half)
+                    return source.read (destination, (int) std::min<juce::int64> (wanted, half - source.getPosition()));
+
+                // Halfway: until let go or cancelled, a condition the test sets, each looked at a millisecond apart.
+                const auto until = juce::Time::getMillisecondCounter() + (juce::uint32) hangTimeout;
+
+                while (! connection.letGo->load() && ! connection.cancelled.wait (1) && juce::Time::getMillisecondCounter() < until)
+                {
+                }
+
+                return connection.cancelled.wait (0) ? 0 : source.read (destination, wanted);
+            }
+
+            Connection& connection;
+        };
+
+        // Sends a few bytes, then waits for the cancel, then ends.
+        struct HeldBody final : juce::InputStream
+        {
+            explicit HeldBody (Connection& c)
+                : connection (c)
+            {
+            }
+            juce::int64 getTotalLength() override { return -1; }
+            bool isExhausted() override { return sent && connection.cancelled.wait (0); }
+            juce::int64 getPosition() override { return sent ? 1 : 0; }
+            bool setPosition (juce::int64) override { return false; }
+
+            int read (void* destination, int) override
+            {
+                if (! sent)
+                {
+                    sent = true;
+                    *static_cast<char*> (destination) = 'P';
+                    return 1;
+                }
+
+                connection.cancelled.wait (hangTimeout);
+                return 0;
+            }
+
+            Connection& connection;
+            bool sent = false;
+        };
+
+        const int status;
+        const bool held;
+        juce::MemoryInputStream body;
+        const std::shared_ptr<std::atomic<bool>> letGo; // the server's, for a download held halfway; none for none
+        juce::WaitableEvent cancelled { true };
+        HeldBody heldBody { *this };
+        HalfwayBody halfwayBody { *this };
+    };
+
+    void answer (const juce::URL& address, const juce::File& file)
+    {
+        const std::scoped_lock lock (guard);
+        juce::MemoryBlock bytes;
+        file.loadFileAsData (bytes);
+        answers[address.toString (false)] = std::move (bytes);
+    }
+
+    void hold (const juce::URL& address)
+    {
+        const std::scoped_lock lock (guard);
+        held.insert (address.toString (false));
+    }
+
+    // An address it answers whose download waits halfway, its first half sent, until letGo().
+    void holdHalfway (const juce::URL& address)
+    {
+        const std::scoped_lock lock (guard);
+        halfway.insert (address.toString (false));
+        letGoFlag->store (false);
+    }
+
+    void letGo() { letGoFlag->store (true); }
+
+    // An address it answers no more, nor holds: 404 from now on.
+    void forget (const juce::URL& address)
+    {
+        const std::scoped_lock lock (guard);
+        const auto text = address.toString (false);
+        held.erase (text);
+        halfway.erase (text);
+        answers.erase (text);
+    }
+
+    Download::Opener getOpener()
+    {
+        return [this] (const juce::URL& address) -> std::unique_ptr<Download::Connection>
+        {
+            const std::scoped_lock lock (guard);
+            const auto text = address.toString (false);
+            asked.add (text);
+
+            if (held.count (text) > 0)
+                return std::make_unique<Connection> (200, juce::MemoryBlock(), true);
+
+            const auto found = answers.find (text);
+
+            if (found == answers.end())
+                return std::make_unique<Connection> (404, juce::MemoryBlock(), false);
+
+            return std::make_unique<Connection> (200, found->second, false, halfway.count (text) > 0 ? letGoFlag : nullptr);
+        };
+    }
+
+    juce::StringArray getAsked()
+    {
+        const std::scoped_lock lock (guard);
+        return asked;
+    }
+
+private:
+    std::mutex guard;
+    std::map<juce::String, juce::MemoryBlock> answers;
+    std::set<juce::String> held, halfway;
+    const std::shared_ptr<std::atomic<bool>> letGoFlag = std::make_shared<std::atomic<bool>> (false);
+    juce::StringArray asked;
 };
 
 // Waits for a download or an installation to end, as the message thread would.

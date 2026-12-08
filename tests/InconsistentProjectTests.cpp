@@ -23,6 +23,7 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/ChordLaneValue.h"
+#include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
@@ -2831,6 +2832,76 @@ void setAudioClipFile (phazite::Song& song, phazite::TrackID track, const juce::
     phazite::setClip (song, clip);
 }
 } // namespace
+
+TEST_CASE ("A sampler's instrument in the pack's form opens as its judge reads it: one that climbs, is empty, or has a drive, a "
+           "backslash or another case of \"pack:\" is taken off")
+{
+    // Saved with an instrument in the pack's form, then opened with each name written in its place, as another program
+    // might write it. The pack needn't be here: the loader judges the name by its text alone.
+    TestSong s;
+    const auto track = s.addTrack ("Piano");
+    const auto sampler = s.setInstrument (track, "phaziteSampler");
+    REQUIRE (sampler.isValid());
+    const juce::String kept = "pack:Phazite Grand Piano/Grand Piano.sfz";
+    {
+        auto& song = *phazite::findSong (s.context);
+        const phazite::UndoStep step (song, "Name the Piano");
+        phazite::setDeviceSound (song, sampler, schema::samplerInstrument, kept);
+    }
+    REQUIRE (s.getProject().save().wasOk());
+
+    TemporaryFolder temporary;
+    const auto file = temporary.folder.getChildFile ("Edited").getChildFile ("Edited.phazite");
+    REQUIRE (file.getParentDirectory().createDirectory());
+
+    const auto openWith = [&] (const juce::String& name) -> juce::String
+    {
+        auto xml = juce::parseXML (s.getProject().getFile());
+        REQUIRE (xml != nullptr);
+        auto named = 0;
+        const std::function<void (juce::XmlElement&)> rename = [&] (juce::XmlElement& element)
+        {
+            if (element.hasTagName ("SOUNDS") && element.getStringAttribute ("instrument") == kept)
+            {
+                element.setAttribute ("instrument", name);
+                ++named;
+            }
+
+            for (auto* child : element.getChildIterator())
+                rename (*child);
+        };
+        rename (*xml);
+        REQUIRE (named == 1);
+        REQUIRE (file.replaceWithText (xml->toString()));
+
+        juce::String error;
+        const auto project = phazite::Project::open (file, false, error);
+        REQUIRE (project != nullptr);
+        checkSong (project->getSong());
+        const auto* device = phazite::findDevice (project->getSong(), sampler);
+        REQUIRE (device != nullptr);
+        return phazite::getDeviceSound (*device, schema::samplerInstrument);
+    };
+
+    for (const juce::String name : { kept, juce::String ("pack:Phazite Grand Piano/Keys/Soft Piano.sfz") })
+    {
+        INFO (name.toStdString());
+        CHECK (openWith (name) == name);
+    }
+
+    // "PACK:" in capitals (or "Pack:") is no pack's form, which is "pack:" alone: refused, as a name in the pack's form the
+    // judge refuses is, rather than read as a file in the project's folder, which on Windows names a hidden stream of a
+    // file called "PACK", and anywhere is the form mistyped.
+    for (const juce::String name : { "pack:Phazite Grand Piano/../Grand Piano.sfz", "pack:../Grand Piano.sfz", "pack:Grand Piano.sfz",
+                                     "pack:", "pack:.sfz", "pack:/Phazite Grand Piano/Grand Piano.sfz",
+                                     "pack:Phazite Grand Piano//Grand Piano.sfz", "pack:C:/Packs/Phazite Grand Piano/Grand Piano.sfz",
+                                     "pack:Phazite Grand Piano\\Grand Piano.sfz", "pack:\\\\server\\share\\Grand Piano.sfz",
+                                     "PACK:Phazite Grand Piano/Grand Piano.sfz", "Pack:Phazite Grand Piano/Grand Piano.sfz" })
+    {
+        INFO (name.toStdString());
+        CHECK (openWith (name).isEmpty());
+    }
+}
 
 TEST_CASE ("A sound file's name with a ':' in it, which Linux allows, opens as it was saved")
 {

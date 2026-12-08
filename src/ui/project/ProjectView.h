@@ -88,6 +88,7 @@ public:
     juce::String describePlugin (int row) const;
     juce::String describeLink (int row) const;
     juce::Rectangle<int> getLocatePosition (int row) const;
+    bool offersPack (int row) const; // whether a missing file's action is its pack's Download, rather than Locate...
     juce::Rectangle<int> getReloadPosition (int row) const;
     juce::Rectangle<int> getRemovePosition (int row) const;
     juce::String getEmptyLinksText() const { return emptyLinks.isVisible() ? emptyLinks.getText() : juce::String(); }
@@ -146,6 +147,7 @@ private:
     // The rows' icons and actions, drawn in each row's colours.
     TintedIcon soundIcon { Icon::sound }, instrumentIcon { Icon::instrument }, effectIcon { Icon::effect };
     TintedIcon midiIcon { Icon::midi }, locateIcon { Icon::search }, reloadIcon { Icon::reload }, removeIcon { Icon::close };
+    TintedIcon downloadIcon { Icon::download }; // a missing instrument's pack's
 
     void read (bool look);   // the lists and the notes from the model; and, if look, the disk looked at again in the background
     bool askInFront() const; // isInFront, or the system's answer

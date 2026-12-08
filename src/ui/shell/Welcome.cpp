@@ -7,6 +7,8 @@
 #include "ui/input/Keymap.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <PhaziteText/ui-shell.h>
+
 #include <juce_audio_utils/juce_audio_utils.h> // AudioDeviceSelectorComponent
 
 namespace phazite::ui
@@ -219,153 +221,43 @@ void SoundPage::resized()
 }
 
 //==============================================================================
-SoundPackPage::SoundPackPage (SoundPack& pack)
-    : soundPack (pack)
+SoundPackPage::SoundPackPage (SoundPacks& packs)
 {
-    setTitle ("Phazite Sounds");
-
-    title.setText ("Phazite Sounds", juce::dontSendNotification);
+    namespace said = ::phazite::text::ui::shell::packs;
+    setTitle (said::pageTitle);
+    title.setText (said::pageTitle, juce::dontSendNotification);
     title.setFont (juce::FontOptions (TextSize::title, juce::Font::bold));
+    about.setText (said::pageAbout, juce::dontSendNotification);
+    about.setJustificationType (juce::Justification::topLeft);
+    addAndMakeVisible (title);
+    addAndMakeVisible (about);
 
-    about.setText ("85 free sounds to start with: acoustic and electronic drums, 808s, loops from 90 to 174 BPM, risers, impacts "
-                   "and foley. They are public domain (CC0), so you can use them in any song without credit. Phazite works "
-                   "without them, and its browser shows your own folders of sounds too.",
-                   juce::dontSendNotification);
-
-    for (auto* label : { &about, &status })
-        label->setJustificationType (juce::Justification::topLeft);
-
-    mainButton.onClick = [this] { mainButtonClicked(); };
-    fileButton.setTooltip ("Installs them from " + soundPack.getRelease().zip.getFileName() + ", downloaded in a browser");
-    fileButton.onClick = [this] { chooseFile(); };
-    showButton.setButtonText (getShowInFolderText());
-    showButton.setTooltip ("Shows the folder they are in");
-    showButton.onClick = [this] { soundPack.getFolder().revealToUser(); };
-    progressBar.setTitle ("Download progress");
-
-    for (auto* c : std::initializer_list<juce::Component*> { &title, &about, &mainButton, &fileButton, &showButton, &progressBar, &status })
-        addAndMakeVisible (c);
-
-    soundPack.addChangeListener (this);
-    update();
-}
-
-SoundPackPage::~SoundPackPage()
-{
-    soundPack.removeChangeListener (this);
-}
-
-void SoundPackPage::update()
-{
-    using State = SoundPack::State;
-    const auto& p = getPalette (*this);
-    const auto& release = soundPack.getRelease();
-    const auto state = soundPack.getState();
-    const auto busy = state == State::downloading || state == State::installing;
-    const auto installed = ! busy && soundPack.isInstalled();
-    const auto size = juce::File::descriptionOfSizeInBytes (release.size);
-    juce::String mainText, statusText;
-    auto statusColour = p.textMuted;
-
-    if (installed)
+    for (int i = 0; i < packs.size(); ++i)
     {
-        statusText = "Installed in " + soundPack.getFolder().getFullPathName() + ". The browser lists them under Sounds.";
-    }
-    else if (state == State::downloading)
-    {
-        mainText = "Cancel";
-        statusText = "Downloading... " + juce::String (juce::roundToInt (soundPack.getProgress() * 100.0)) + "% of " + size;
-    }
-    else if (state == State::installing)
-    {
-        statusText = "Installing...";
-    }
-    else
-    {
-        if (SoundPack::canDownload())
-            mainText = state == State::failed ? "Try Again" : "Download (" + size + ")";
-        else
-            mainText = "Open the Download Page";
-
-        if (state == State::failed)
-        {
-            statusText = soundPack.getError();
-            statusColour = p.danger;
-        }
-        else if (SoundPack::canDownload())
-        {
-            statusText = "From " + release.zip.getDomain() + ", into " + soundPack.getFolder().getParentDirectory().getFullPathName() + ".";
-        }
-        else
-        {
-            statusText = "This build of Phazite can't download them itself. Download " + release.zip.getFileName()
-                         + " from their page in a browser, then install it from the file.";
-        }
+        auto* row = rows.add (new PackRow (packs[i]));
+        row->onChange = [this] { resized(); };
+        addAndMakeVisible (row);
     }
 
-    mainButton.setButtonText (mainText);
-    mainButton.setVisible (mainText.isNotEmpty());
-    setPrimary (mainButton, state != State::downloading);
-    fileButton.setVisible (! busy && ! installed);
-    showButton.setVisible (installed);
-    progress = state == State::installing ? -1.0 : soundPack.getProgress();
-    progressBar.setVisible (busy);
-    status.setText (statusText, juce::dontSendNotification);
-    status.setColour (juce::Label::textColourId, statusColour);
-    resized();
+    lookAndFeelChanged();
 }
 
-void SoundPackPage::mainButtonClicked()
+void SoundPackPage::lookAndFeelChanged()
 {
-    if (soundPack.getState() == SoundPack::State::downloading)
-        soundPack.cancel();
-    else if (SoundPack::canDownload())
-        soundPack.download();
-    else
-        soundPack.getRelease().page.launchInDefaultBrowser();
-}
-
-void SoundPackPage::chooseFile()
-{
-    const auto downloads = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads");
-    chooser = std::make_unique<juce::FileChooser> ("Install Phazite Sounds from a file", downloads.isDirectory() ? downloads : juce::File(),
-                                                   "*.zip");
-
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                          [safeThis = juce::Component::SafePointer<SoundPackPage> (this)] (const juce::FileChooser& c)
-                          {
-                              if (safeThis != nullptr && c.getResult().existsAsFile())
-                                  safeThis->soundPack.installFromFile (c.getResult());
-                          });
+    about.setColour (juce::Label::textColourId, getPalette (*this).textMuted);
 }
 
 void SoundPackPage::resized()
 {
     auto area = getLocalBounds();
     title.setBounds (area.removeFromTop (controlHeight));
-    about.setBounds (area.removeFromTop (88));
-    area.removeFromTop (Space::m);
+    about.setBounds (area.removeFromTop (choiceDescriptionHeight));
 
-    auto buttons = area.removeFromTop (controlHeight);
-
-    for (auto* button : { &mainButton, &fileButton, &showButton })
+    for (auto* row : rows)
     {
-        if (button->isVisible())
-        {
-            button->setBounds (buttons.removeFromLeft (juce::jmax (120, button->getBestWidthForHeight (controlHeight))));
-            buttons.removeFromLeft (Space::s);
-        }
+        area.removeFromTop (Space::m);
+        row->setBounds (area.removeFromTop (row->getHeightFor (area.getWidth())));
     }
-
-    area.removeFromTop (Space::m);
-
-    if (progressBar.isVisible())
-    {
-        progressBar.setBounds (area.removeFromTop (controlHeight));
-        area.removeFromTop (Space::s);
-    }
-
-    status.setBounds (area.removeFromTop (64));
 }
 
 //==============================================================================
@@ -469,13 +361,13 @@ void StartPage::resized()
 }
 
 //==============================================================================
-WelcomePanel::WelcomePanel (SoundPack& pack, juce::AudioDeviceManager& deviceManager, const juce::String& keymapName,
+WelcomePanel::WelcomePanel (SoundPacks& packs, juce::AudioDeviceManager& deviceManager, const juce::String& keymapName,
                             std::function<void (const juce::String&)> chooseKeymap, std::function<void (const juce::String&)> runCommand,
                             std::function<bool()> isOutputBluetooth)
-    : soundPack (pack),
+    : soundPack (packs.getPhaziteSounds()),
       comingFromPage (keymapName, std::move (chooseKeymap)),
       soundPage (deviceManager, std::move (isOutputBluetooth)),
-      soundPackPage (pack),
+      soundPackPage (packs),
       startPage (
           [this, run = std::move (runCommand)] (const juce::String& commandID)
           {

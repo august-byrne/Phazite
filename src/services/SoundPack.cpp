@@ -5,10 +5,14 @@
 #include "model/engine/AppInfo.h"
 #include "services/Download.h"
 
+#include <PhaziteText/services.h>
+
 #include <juce_cryptography/juce_cryptography.h>
 
 namespace phazite
 {
+namespace words = ::phazite::text::services;
+
 namespace
 {
     // The pack's own list of sounds, sources.json, names the pack and its version.
@@ -24,7 +28,7 @@ namespace
 struct SoundPack::Job : public juce::Thread
 {
     Job (SoundPack& p, juce::File zipToInstall)
-        : juce::Thread ("Phazite Sounds"),
+        : juce::Thread (p.getRelease().name), // the pack's own name
           owner (p),
           file (std::move (zipToInstall))
     {
@@ -54,7 +58,9 @@ struct SoundPack::Job : public juce::Thread
             return;
         }
 
-        if (const auto made = owner.packs.createDirectory(); made.failed())
+        // Another pack's first download may make the folder at the same moment (JUCE's createDirectory() then fails, the
+        // folder there): only a folder that isn't there after it fails.
+        if (const auto made = owner.packs.createDirectory(); made.failed() && ! owner.packs.isDirectory())
         {
             finish (juce::Result::fail ("Phazite couldn't make the folder " + owner.packs.getFullPathName() + "."));
             return;
@@ -64,7 +70,8 @@ struct SoundPack::Job : public juce::Thread
         auto got = download.fetch (pinned.zip, owner.packs.getChildFile (pinned.name + ".zip"),
                                    { .maxSize = pinned.size,
                                      .expectedSize = pinned.size,
-                                     .onProgress = [this] (double done) { owner.update (State::downloading, done); } });
+                                     .onProgress = [this] (double done) { owner.update (State::downloading, done); },
+                                     .open = owner.opener != nullptr ? owner.opener : Download::Opener (Download::openWeb) });
 
         if (threadShouldExit())
         {
@@ -104,8 +111,7 @@ struct SoundPack::Job : public juce::Thread
             case Download::Problem::refusedRedirect:
                 return domain + " sent Phazite somewhere it doesn't download from, so it stopped.";
             case Download::Problem::badStatus:
-                return domain + " answered " + juce::String (got.status)
-                       + " instead of sending the sounds. Try again later, or download them in a browser.";
+                return words::soundPacks::answered (domain, got.status, owner.release.name);
             case Download::Problem::tooLarge:
                 return "The download was larger than " + owner.getTitle() + ", so Phazite stopped it.";
             case Download::Problem::cannotWrite:
@@ -140,7 +146,63 @@ SoundPack::Release SoundPack::getPinnedRelease()
              .zip = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/download/v1/Phazite-Sounds-1.zip"),
              .page = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/tag/v1"),
              .size = 9801851,
-             .sha256 = "f0a13ffc5b98b07e45a22b34ccfb7270922903813cec77f9620e1c29401217a3" };
+             .sha256 = "f0a13ffc5b98b07e45a22b34ccfb7270922903813cec77f9620e1c29401217a3",
+             .about = words::soundPacks::phaziteSoundsAbout };
+}
+
+SoundPack::Release SoundPack::getGrandPianoRelease()
+{
+    // Phazite-Grand-Piano-1.zip, which phazite_soundkit --zip makes from the pack the phazite-sounds repository's recipe
+    // makes (its README, "The Grand Piano"), released at its tag grand-piano-v1.
+    return { .name = "Phazite Grand Piano",
+             .version = 1,
+             .zip = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/download/grand-piano-v1/Phazite-Grand-Piano-1.zip"),
+             .page = juce::URL ("https://github.com/august-byrne/phazite-sounds/releases/tag/grand-piano-v1"),
+             .size = 76886189,
+             .sha256 = "7054eb72925ebba09f2c5995bca9be251a5dfae6a7e72297c3c67578c0fb86fe",
+             .about = words::soundPacks::grandPianoAbout };
+}
+
+std::vector<SoundPack::Release> SoundPack::getPinnedReleases()
+{
+    return { getPinnedRelease(), getGrandPianoRelease() };
+}
+
+//==============================================================================
+SoundPacks::SoundPacks (juce::File packsFolder, std::vector<SoundPack::Release> releases, Download::Opener open)
+    : folder (std::move (packsFolder)),
+      opener (std::move (open))
+{
+    for (auto& release : releases)
+        add (std::move (release));
+}
+
+SoundPack* SoundPacks::find (const juce::String& name) const
+{
+    for (const auto& pack : packs)
+        if (pack->getRelease().name == name)
+            return pack.get();
+
+    return nullptr;
+}
+
+juce::Array<juce::File> SoundPacks::getOtherFolders() const
+{
+    juce::Array<juce::File> folders;
+
+    for (size_t i = 1; i < packs.size(); ++i)
+        folders.add (packs[i]->getFolder());
+
+    return folders;
+}
+
+SoundPack& SoundPacks::add (SoundPack::Release release)
+{
+    if (auto* there = find (release.name))
+        return *there;
+
+    packs.push_back (std::make_unique<SoundPack> (folder, std::move (release), opener));
+    return *packs.back();
 }
 
 juce::File SoundPack::getDefaultPacksFolder()
@@ -148,9 +210,10 @@ juce::File SoundPack::getDefaultPacksFolder()
     return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (appName).getChildFile ("Packs");
 }
 
-SoundPack::SoundPack (juce::File packsFolder, Release r)
+SoundPack::SoundPack (juce::File packsFolder, Release r, Download::Opener open)
     : packs (std::move (packsFolder)),
-      release (std::move (r))
+      release (std::move (r)),
+      opener (std::move (open))
 {
     if (findInstalledVersion() >= release.version)
         state = State::installed;
@@ -224,8 +287,7 @@ void SoundPack::download()
 {
     if (! canDownload() && ! release.zip.isLocalFile())
     {
-        update (State::failed, 0.0,
-                "This build of Phazite can't download. Download the sounds in a browser, and install them from the file.");
+        update (State::failed, 0.0, words::soundPacks::cantDownload (release.zip.getFileName()));
         return;
     }
 

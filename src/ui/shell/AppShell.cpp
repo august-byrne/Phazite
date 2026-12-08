@@ -6,10 +6,13 @@
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
+#include "model/project/ProjectContents.h"
 #include "model/versions/VersionsModel.h"
 #include "ui/browser/CataloguePage.h"
 #include "ui/browser/PluginPicker.h"
 #include "ui/input/CommandUI.h"
+#include "ui/input/LibraryDrag.h"
+#include "ui/input/PresetPick.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <PhaziteText/model-commands.h>
@@ -52,7 +55,7 @@ namespace
 
 //==============================================================================
 AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher& keys, ComputerKeyboard& keyboard, InputGate& gate,
-                    ProjectContext& context, Settings& s, SoundPack& pack, PluginInstalls& installs, Library& l, Previewer& p,
+                    ProjectContext& context, Settings& s, SoundPacks& packs, PluginInstalls& installs, Library& l, Previewer& p,
                     ClipWaveformMaker* maker)
     : engineContext (engine),
       commands (bridge),
@@ -66,7 +69,7 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
       inputGate (gate),
       titleBar (bridge),
       topBar (bridge, keyboard, context),
-      browser (library, previewer, pack, s, context),
+      browser (library, previewer, packs.getPhaziteSounds(), s, context),
       projectView (bridge, context),
       versionsView (bridge, context, s),
       playlist (bridge, context, maker),
@@ -78,7 +81,8 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
       statusBar (engine, bridge, context),
       activityBar (bridge, context),
       guide (bridge, s, keyboard),
-      lessons (bridge, context, s)
+      lessons (bridge, context, s),
+      soundPacks (packs)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle ("Phazite");
@@ -96,6 +100,27 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
                 });
     };
     browser.onUsed = [this] (const LibraryItem&) { guide.markDone (Guide::Step::addSound); };
+
+    // A preset whose sound pack isn't here, picked any way, offers the pack in a card (ui/input/PresetPick.h).
+    setPackOffer ([this] (const juce::String& pack, const juce::String& forName, std::function<void()> whenInstalled)
+                  { return offerPack (pack, forName, std::move (whenInstalled)); },
+                  [this] (const juce::String& pack)
+                  {
+                      const auto* known = soundPacks.find (pack);
+                      return known != nullptr && ! known->isInstalled();
+                  });
+
+    // The other packs, as each is installed or goes: the browser lists its folder and the library indexes it, and the open
+    // project's samplers that name its instruments read them.
+    browser.setPacks (&soundPacks); // a preset whose pack isn't installed shows a mark
+    packsListener.onChange = [this] { packsChanged(); };
+
+    for (int i = 1; i < soundPacks.size(); ++i)
+    {
+        packStates.push_back (soundPacks[i].getState());
+        soundPacks[i].addChangeListener (&packsListener);
+    }
+
     getHintBar().setDefaultHint ([this] { return getDefaultHint(); });
 
     // The lesson that runs, in its card over the window's corner, with a ring around the control its step is about.
@@ -143,7 +168,11 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
     };
 
     // Enter or a double-click in the browser, and the plug-in picker.
-    browser.onPlace = [this] (const LibraryItem& item) { return placeItem (item); };
+    browser.onPlace = [this] (const LibraryItem& item, std::function<void()> whenPutLater)
+    { return placeItem (item, std::move (whenPutLater)); };
+
+    // A preset dropped from the browser and put once its pack is in, its drag long ended, is noted by the browser then.
+    setPlacedLaterListener ([this] (const juce::String& key) { browser.notePlacedLater (key); });
     playlist.onBrowserSoundPlaced = [this] (const juce::File& file) { browser.notePlaced (file); }; // once its clip is in
     browser.onShowSoundPack = [this] { commands.invoke ("help.phaziteSounds"); };
     browser.onGetMorePlugins = [this] { commands.invoke ("browser.getMore"); };
@@ -222,6 +251,11 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
 AppShell::~AppShell()
 {
     beingDeleted = true;
+    setPackOffer ({});
+    setPlacedLaterListener ({});
+
+    for (size_t i = 0; i < packStates.size(); ++i)
+        soundPacks[(int) i + 1].removeChangeListener (&packsListener);
 
     if (modal != nullptr)
         inputGate.setCardShowing (false); // the card goes with this
@@ -318,10 +352,12 @@ void AppShell::showPluginPicker()
                         });
 }
 
-bool AppShell::placeItem (const LibraryItem& item)
+PresetPick AppShell::placeItem (const LibraryItem& item, std::function<void()> whenPutLater)
 {
     if (! projectContext.hasProject())
-        return false;
+        return PresetPick::refused;
+
+    const auto putIf = [] (bool put) { return put ? PresetPick::put : PresetPick::refused; };
 
     // A device goes onto the selected track (or a new one: phazite::addDeviceTo()), and so does a preset (a track's makes
     // a new track after it: loadPreset()); a sound goes at the play start.
@@ -329,17 +365,17 @@ bool AppShell::placeItem (const LibraryItem& item)
     const auto track = tracks.empty() ? TrackID() : tracks.front();
 
     if (item.device.has_value())
-        return addDeviceTo (projectContext, track, *item.device);
+        return putIf (addDeviceTo (projectContext, track, *item.device));
 
     if (item.kind == LibraryItem::Kind::preset)
-        return loadPreset (projectContext, item.file, track);
+        return placePreset (projectContext, item.file, track, std::move (whenPutLater));
 
     // An SFZ instrument on a new track of its own, below the tracks, as the browser's other instruments go where no track
     // is selected (model/devices/SamplerInstrumentModel.h: addInstrumentTrack()).
     if (item.kind == LibraryItem::Kind::instrumentFile)
-        return addInstrumentTrack (projectContext, item.file, {}).isValid();
+        return putIf (addInstrumentTrack (projectContext, item.file, {}).isValid());
 
-    return playlist.placeFile (item.file);
+    return putIf (playlist.placeFile (item.file));
 }
 
 void AppShell::setScrollingContinuously (bool on)
@@ -380,7 +416,7 @@ void AppShell::keepOverlaysInFront()
         modal->keepInFront(); // its backdrop too
 }
 
-ModalCard& AppShell::showModal (std::unique_ptr<juce::Component> content, const juce::String& title, Icon icon)
+ModalCard& AppShell::showModal (std::unique_ptr<juce::Component> content, const juce::String& title, Icon icon, bool fitsContent)
 {
     closeModal();
 
@@ -399,6 +435,7 @@ ModalCard& AppShell::showModal (std::unique_ptr<juce::Component> content, const 
         ModalCard::Options { .title = title,
                              .icon = icon,
                              .titleBarHeight = titleBarHeight,
+                             .fitsContent = fitsContent,
                              .passKey = [this] (const juce::KeyPress& key) { return shortcutKeys.keyPressed (key, nullptr); },
                              .keysChanged = [this] (bool isKeyDown) { shortcutKeys.keyStateChanged (isKeyDown, nullptr); },
                              .onClose = [this] { closeModal(); },
@@ -422,10 +459,91 @@ void AppShell::showCatalogue()
     showModal (std::move (page), title, Icon::download);
 }
 
+bool AppShell::offerPack (const juce::String& packName, const juce::String& forName, std::function<void()> whenInstalled)
+{
+    auto* pack = soundPacks.find (packName);
+
+    if (pack == nullptr || pack->isInstalled())
+        return false;
+
+    // Asked again while the card for the same pack shows: one card, and this preset put after those asked before it.
+    if (auto* shown = getPackCard(); shown != nullptr && &shown->getPack() == pack && packOfferShown != 0)
+    {
+        if (whenInstalled != nullptr)
+            packPuts.push_back (std::move (whenInstalled));
+
+        return true;
+    }
+
+    auto card = std::make_unique<PackCard> (*pack, forName);
+    card->onCancel = [this] { closeModal(); };
+
+    // Once the pack is in: the card goes, then each preset is put, at the next turn of the message loop, outside the card's
+    // own call; nothing if the card was closed meanwhile (Cancel pressed in that turn), whatever card shows by then.
+    const auto offer = ++packOffersMade;
+    card->onInstalled = [safeThis = juce::Component::SafePointer<AppShell> (this), offer]
+    {
+        juce::MessageManager::callAsync (
+            [safeThis, offer]
+            {
+                if (safeThis == nullptr || safeThis->packOfferShown != offer)
+                    return;
+
+                const auto puts = std::exchange (safeThis->packPuts, {});
+                safeThis->closeModal();
+
+                for (const auto& put : puts)
+                    put();
+            });
+    };
+
+    showModal (std::move (card), packName, Icon::download, true);
+    packOfferShown = offer;
+    packPuts.clear();
+
+    if (whenInstalled != nullptr)
+        packPuts.push_back (std::move (whenInstalled));
+
+    return true;
+}
+
+void AppShell::packsChanged()
+{
+    auto changed = false;
+
+    for (size_t i = 0; i < packStates.size(); ++i) // those watched: the packs after Phazite Sounds as this was made
+    {
+        auto& was = packStates[i];
+
+        if (const auto state = soundPacks[(int) i + 1].getState(); was != state)
+        {
+            changed = changed || state == SoundPack::State::installed || was == SoundPack::State::installed;
+
+            // The open project's samplers that name its instruments, missing until now, read them.
+            if (state == SoundPack::State::installed)
+                reloadPackInstruments (projectContext, soundPacks[(int) i + 1].getRelease().name);
+
+            was = state;
+        }
+    }
+
+    if (changed)
+        browser.packsChanged();
+}
+
+PackCard* AppShell::getPackCard() const
+{
+    return modal != nullptr ? dynamic_cast<PackCard*> (&modal->getContent()) : nullptr;
+}
+
 void AppShell::closeModal()
 {
     if (modal == nullptr)
         return;
+
+    // A pack's card closed puts nothing it was asked for.
+    packOfferShown = 0;
+    packPuts.clear();
 
     // Called from the card's own Close, Escape or press: it goes as this returns.
     const auto closing = std::move (modal);

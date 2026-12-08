@@ -10,6 +10,7 @@
 #include "LessonCard.h"
 #include "Lessons.h"
 #include "Notices.h"
+#include "PackCard.h"
 #include "PanelLayout.h"
 #include "Panels.h"
 #include "ShellLayout.h"
@@ -34,6 +35,7 @@
 #include "ui/versions/VersionsView.h"
 
 #include <functional>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -50,7 +52,7 @@ public:
     // input (ui/input/InputGate.h), the window's too, hears when a card shows here. The views show the project the context
     // has open, and none while it has none; the playlist and the audio clip editor show audio clips' waveforms made by a
     // maker (the window's: ui/playlist/ClipWaveform.h), which outlives this, and none without one.
-    AppShell (EngineContext&, CommandBridge&, KeyDispatcher&, ComputerKeyboard&, InputGate&, ProjectContext&, Settings&, SoundPack&,
+    AppShell (EngineContext&, CommandBridge&, KeyDispatcher&, ComputerKeyboard&, InputGate&, ProjectContext&, Settings&, SoundPacks&,
               PluginInstalls&, Library&, Previewer&, ClipWaveformMaker* = nullptr);
     ~AppShell() override;
 
@@ -82,8 +84,8 @@ public:
     // editor), in front of everything else here, which takes the window's clicks and keys until it closes: by its Close,
     // Escape, a press around it, or closeModal(). The keys it lets through run the few commands of the window the gate lets run
     // over it (InputGate.h), and the window's close key (Alt+F4) runs Quit (app.quit), as closing the window does. One at a
-    // time: showing another closes the one that shows.
-    ModalCard& showModal (std::unique_ptr<juce::Component> content, const juce::String& title, Icon);
+    // time: showing another closes the one that shows. One that asks a question is as big as its content (fitsContent).
+    ModalCard& showModal (std::unique_ptr<juce::Component> content, const juce::String& title, Icon, bool fitsContent = false);
     ModalCard* getModal() const noexcept { return modal.get(); }
     void closeModal();
 
@@ -98,6 +100,16 @@ public:
     void showCommandPalette();
     void showPluginPicker(); // F8
     void showCatalogue();    // Get More Plug-ins (ui/browser/CataloguePage.h), in the modal card
+
+    // The card that offers the sound pack a preset needs (PackCard.h), as the window's offer for every way of picking a
+    // preset (ui/input/PresetPick.h), and for a missing instrument's row in the Project view: its download's progress and
+    // Cancel there; once the pack is installed, the card closes and whenInstalled puts the preset where it was asked, at the
+    // next turn of the message loop, unless the card was closed meanwhile. Presets asked for while the card for their pack
+    // shows (three dropped from Explorer at once) join it: one card, and once the pack is in, each put in the order asked,
+    // each its own undo step. Whether it showed: not for a pack none of the packs is, nor one installed (the preset then goes
+    // in as it is, its instrument missing, which its load says). And the card that shows now, for tests; none for none.
+    bool offerPack (const juce::String& pack, const juce::String& forName, std::function<void()> whenInstalled);
+    PackCard* getPackCard() const;
 
     // The branch picker (ui/versions/BranchPicker.h), where the command search is, as VS Code opens its pickers; and Bounce
     // Each Version, as the settings keep it, for the song open now too.
@@ -248,10 +260,23 @@ private:
     void keepOverlaysInFront(); // the cards over the panels, the lesson's ring and card over them, the notices over all
     void placeNotices();        // the lesson card in the bottom right corner, the notices of devices plugged in over it
     void setActiveEditor (TimelineEditor*);
-    bool placeItem (const LibraryItem&);                 // from the browser or the plug-in picker, onto the selected track
+    // From the browser or the plug-in picker, onto the selected track (Browser::onPlace).
+    PresetPick placeItem (const LibraryItem&, std::function<void()> whenPutLater);
     juce::String getDefaultHint() const;                 // the guide's next step, or how to search for commands
     void globalFocusChanged (juce::Component*) override; // makes the editor that has the focus the active one
     void projectChanged() override;                      // stops a preview, which may be in time with the project
+
+    SoundPacks& soundPacks;
+
+    // The packs after Phazite Sounds (the Grand Piano's): once one is installed or goes, the browser lists its place and the
+    // library its files. Asked of the disk only as a pack's state changes, not at each message of its progress.
+    SelectionListener packsListener;
+    std::vector<SoundPack::State> packStates;
+    void packsChanged();
+    // The pack card's offer: its number (0 while none shows; each card's own, so that one closed meanwhile is never taken for
+    // the next) and what it puts once the pack is in, in the order asked.
+    int packOfferShown = 0, packOffersMade = 0;
+    std::vector<std::function<void()>> packPuts;
 
     std::unique_ptr<ModalCard> modal; // showModal(): last, so that it goes first
 };

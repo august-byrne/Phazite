@@ -23,7 +23,7 @@ struct BrowserPlace
     {
         favorites,
         recent,
-        sounds, // Phazite Sounds, once downloaded: the folders of the pack
+        sounds, // Phazite Sounds, once downloaded: the folders of the pack; then each other pack installed, as a folder
         instruments,
         effects,
         trackPresets, // the user's presets of tracks, which belong to no device

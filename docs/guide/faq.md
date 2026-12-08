@@ -11,7 +11,7 @@ Yes. It's free and open source, under the GNU Affero General Public License, ver
 
 ## Can I sell music I make with it?
 
-Yes. The license covers Phazite itself, not the songs you make with it. Phazite Sounds are in the public domain (CC0), yours to use in anything. The example songs are other people's music under Creative Commons licenses: if you build a song on one, credit its author as its notes say.
+Yes. The license covers Phazite itself, not the songs you make with it. Phazite Sounds and Phazite Grand Piano are in the public domain, yours to use in anything. The example songs are other people's music under Creative Commons licenses: if you build a song on one, credit its author as its notes say.
 
 ## What does pre-alpha mean?
 
@@ -27,11 +27,11 @@ Windows 11 x64 now. Linux builds and passes its tests, and a beta comes with the
 
 ## Do I need an account? Does Phazite go online?
 
-No account. Phazite goes online only when you ask it to: to download Phazite Sounds, or to check for a newer version. [Privacy](privacy.md) has the details.
+No account. Phazite goes online only when you ask it to: to download a sound pack (Phazite Sounds, Phazite Grand Piano), or to check for a newer version. [Privacy](privacy.md) has the details.
 
 ## Where are my projects?
 
-In `Documents\Phazite\Projects`, unless you save them elsewhere. Your presets are in `Documents\Phazite\Presets`, and Phazite Sounds in `Documents\Phazite\Packs`.
+In `Documents\Phazite\Projects`, unless you save them elsewhere. Your presets are in `Documents\Phazite\Presets`, and the sound packs in `Documents\Phazite\Packs`.
 
 ## I'm coming from FL Studio. What's different?
 

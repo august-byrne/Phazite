@@ -166,9 +166,10 @@ keys and velocities. Drag one from the browser onto a track, onto the Sampler's 
 one with **Choose an SFZ File...** on the button beside the Sampler's modes, whose menu also has **Reload**, **Show in
 Explorer** and **Remove** ([The browser](browser.md#putting-things-into-the-song)). While it loads, the editor shows how
 many of its files are read; then its regions drawn over a keyboard, each from its lowest key to its highest and from
-its softest velocity to its loudest, with the sounds a key's release or the sustain pedal starts along the top, its size,
-and a line of what it left out (settings Phazite doesn't read, regions it can't play, recordings not found), which
-opens the whole list to read or copy. An instrument that can't be read says why, with the file and line, and offers
+its softest velocity to its loudest, with the sounds a key's release or the sustain pedal starts along the top, its size
+(for a large instrument, what it keeps in memory and what it reads from the disk as it plays), and a line of what it
+left out (settings Phazite doesn't read, regions it can't play, recordings not found, and notes the disk was too slow
+for or recordings that couldn't be read as it played), which opens the whole list to read or copy. An instrument that can't be read says why, with the file and line, and offers
 **Reload**. Transpose, Fine, the Voice, Filter and LFO parts play on it as on any sound; Root, Reverse and the Amp
 envelope, which the instrument's regions set themselves, show faint.
 

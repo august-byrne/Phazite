@@ -31,6 +31,7 @@ struct PresetInfo
     PresetKind kind = PresetKind::device;
     juce::String device {};    // a device preset's device: "EQ", or a plug-in's name; a container preset's container's name
     bool isInstrument = false; // a device preset's device is an instrument, or a container preset's an instrument container
+    juce::String pack {};      // the sound pack its sampler's instrument is in (SamplerInstrumentModel.h: findInstrumentPack()), or none
 };
 
 inline constexpr const char* presetExtension = ".phazitepreset";
@@ -38,6 +39,11 @@ bool isPresetFile (const juce::File&); // by its extension
 
 // What a preset file holds, from its first element; nothing for a file that isn't a preset.
 std::optional<PresetInfo> readPresetInfo (const juce::File&);
+
+// The sound pack a preset needs that isn't here: the pack its sampler's instrument is in (PresetInfo::pack), while that
+// instrument's file isn't in this computer's packs' folder (SamplerInstrumentModel.h: getPacksFolder()), or no packs'
+// folder is set; none for a preset that needs no pack, or whose pack is installed. Reads the preset, and asks the disk.
+juce::String findPackMissingFor (const juce::File& preset);
 
 // The folder a device's presets go in, among the user's presets and Phazite's, as a path from their folder: one of Phazite's
 // own devices' its name ("EQ"); a plug-in's its name in the plug-ins' folder ("Plug-ins/Reverb"), so that a plug-in named as

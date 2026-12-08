@@ -6,6 +6,7 @@
 // Folder and Remove; the parts that do nothing in Instrument mode faint; the default dock; and what happens when the song
 // changes under it (an Undo while it loads, the sampler removed, another project opened).
 #include "AppScreen.h"
+#include "EnginePlayback.h"
 #include "InstrumentFiles.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
@@ -21,6 +22,7 @@
 #include "model/presets/PresetModel.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/Playback.h"
 #include "ui/devices/SamplerEditor.h"
 #include "ui/devices/SamplerInstrumentView.h"
 #include "ui/input/LibraryDrag.h"
@@ -891,6 +893,80 @@ TEST_CASE ("Words: an instrument's size, its map and its problems read as senten
     CHECK (card.contains ("Settings not read (4)"));
     CHECK (card.contains ("    xfin_lovel, 2 times\n    and 3 more"));
     CHECK (card.contains ("    a.wav\n    b.wav\n    and 3 more"));
+
+    // Read from disk as it plays: what it keeps in memory, then what it reads from disk.
+    InstrumentInfo large;
+    large.regions.resize (428);
+    large.recordings = 226;
+    large.bytes = std::int64_t (31) * 1024 * 1024;
+    large.recordingsOnDisk = 226;
+    large.bytesOnDisk = std::int64_t (74) * 1024 * 1024;
+    CHECK (phazite::ui::describeInstrumentSize (large) == juce::String ("428 regions, 226 recordings, 31 MB in memory, 74 MB on disk"));
+    CHECK (phazite::ui::describeInstrumentLeftOut (large).isEmpty());
+
+    // The notes the disk cut short and the recordings unreadable as it played, once there are any, each a group of the card.
+    large.notesCutShort = 1;
+    CHECK (phazite::ui::describeInstrumentLeftOut (large) == juce::String ("1 note cut short"));
+    large.notesCutShort = 1200;
+    large.recordingsUnreadable = 1;
+    CHECK (phazite::ui::describeInstrumentLeftOut (large) == juce::String ("1,200 notes cut short, 1 recording unreadable"));
+    const auto played = phazite::ui::describeInstrumentLeftOutCard (large);
+    CHECK (played.contains ("Notes cut short (1,200)\nThe disk was late"));
+    CHECK (played.contains ("Recordings that couldn't be read (1)\nTheir files were moved"));
+    large.recordingsUnreadable = 2;
+    CHECK (phazite::ui::describeInstrumentLeftOut (large).endsWith ("2 recordings unreadable"));
+}
+
+TEST_CASE ("An instrument read from disk shows what it keeps in memory and reads from disk, and a recording that failed as it "
+           "played once it did, asked of the model at the ticks alone")
+{
+    Screen screen;
+    auto& song = screen.getSong();
+
+    // A recording of 3 s, which keeps its head in memory and reads the rest from disk as it plays.
+    const auto folder = screen.temp.folder.getChildFile ("Long");
+    const auto recording = phazite::test::writeTone (folder.getChildFile ("long.wav"), 220.0, 3.0);
+    const auto instrument = phazite::test::writeText (folder.getChildFile ("Long.sfz"),
+                                                      "<region> sample=long.wav hikey=60 pitch_keycenter=60 ampeg_release=0.05\n");
+    REQUIRE (screen.editor->dropFile (instrument));
+    screen.waitForInstrument();
+    auto& view = screen.getView();
+    REQUIRE (view.getShown().recordingsOnDisk == 1);
+    CHECK (view.getSizeText().startsWith ("1 region, 1 recording, "));
+    CHECK (view.getSizeText().contains (" in memory, "));
+    CHECK (view.getSizeText().endsWith (" on disk"));
+    CHECK_FALSE (view.getLeftOutButton().isVisible());
+
+    // At rest the ticks ask nothing more.
+    const auto asked = view.countAsked();
+    screen.settle();
+    screen.settle();
+    CHECK (view.countAsked() == asked);
+
+    // Its recording deleted, then played past its head: it fails, which a tick shows, with no load moved on.
+    REQUIRE (recording.deleteFile());
+    const auto clip = screen.song.addMidiClip (screen.song.firstTrack, 0.0, 8.0);
+    screen.song.addNote (clip, 60, 0.0, 4.0);
+    phazite::getSession (screen.song.context)->update();
+    {
+        phazite::test::EnginePlayback playback;
+        phazite::playOrStop (song);
+        playback.play (2.5);
+        phazite::playOrStop (song);
+    }
+
+    REQUIRE (phazite::getInstrumentInfo (song, screen.sampler).recordingsUnreadable == 1);
+    REQUIRE (phazite::test::runTimersUntil (
+        [&]
+        {
+            screen.settle();
+            return view.getLeftOutButton().isVisible();
+        }));
+    CHECK (view.getLeftOutButton().getButtonText() == juce::String ("1 recording unreadable"));
+    CHECK (view.getShown().recordingsUnreadable == 1);
+    CHECK (view.countAsked() == asked);
+    view.openCard();
+    CHECK (view.getCard().getText().contains ("Recordings that couldn't be read (1)"));
 }
 
 TEST_CASE ("Another project opened while the Devices view shows a sampler's instrument loading takes its editor away, and the load "

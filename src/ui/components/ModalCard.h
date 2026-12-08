@@ -3,7 +3,9 @@
 // ModalTint): the window, its title bar and window buttons included, under black at 50 %, and in its middle a card with a
 // header (an icon, a title, Maximize and Close) over the content it is given. Its size follows the window's: 80 % of its width
 // and of its height under the title bar, at most 1400 by 900, or maximized (Maximize, or a double-click on the header), the
-// window less a margin; it can't be moved or resized by hand.
+// window less a margin; it can't be moved or resized by hand. A card that asks one question (Options::fitsContent: the sound
+// pack a preset needs) is instead as big as its content makes itself, and grows and shrinks with it, centred the same way,
+// never larger than the window under its title bar, without Maximize.
 //
 // It is two components side by side in its parent, which it covers (it places both as its parent's size changes): behind, its
 // backdrop, see-through (the black at 50 %, the card's shadow, and the card where its rounded corners are: the rows at its top
@@ -39,6 +41,7 @@ public:
         juce::String title;         // in its header, and what screen readers call the dialog
         Icon icon = Icon::settings; // before the title
         int titleBarHeight = 0;     // of the window's own title bar under it (Windows'), which the card keeps clear of
+        bool fitsContent = false;   // as big as its content's own size (as given, and as it sets it later), without Maximize
         std::function<bool (const juce::KeyPress&)> passKey; // a key no control took: whether a command ran
         std::function<void (bool isKeyDown)> keysChanged;    // a key went down or up, which the commands' keys hear
         std::function<void()> onClose;                       // Close, Escape or a press around it: the owner takes it away
@@ -74,6 +77,9 @@ public:
     juce::Rectangle<int> getCardBounds() const;
     static juce::Rectangle<int> getCardBounds (juce::Rectangle<int> area, int titleBarHeight, bool maximized);
 
+    // Where a card that fits its content is, for an area so big with a title bar so tall at its top, for content so big.
+    static juce::Rectangle<int> getFittedCardBounds (juce::Rectangle<int> area, int titleBarHeight, juce::Point<int> contentSize);
+
     // Its parts, for tests.
     juce::Component& getBackdrop() noexcept;
     juce::Button& getMaximizeButton() noexcept { return maximizeButton; }
@@ -83,6 +89,7 @@ public:
     void resized() override;
     void parentHierarchyChanged() override;
     void parentSizeChanged() override;
+    void childBoundsChanged (juce::Component*) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
     bool keyStateChanged (bool isKeyDown) override;
@@ -105,6 +112,8 @@ private:
     juce::Component::SafePointer<juce::Component> focusBefore;
     juce::Image shadow; // the shadow of a card just big enough for its corners and a pixel between them, drawn once
     bool maximized = false;
+    juce::Point<int> contentSize; // the size the content gave itself, which a card that fits it takes
+    bool placingContent = false;  // while this sets the content's bounds itself
 
     static int getCornerRows();                                                       // at its top, which its corners cut into
     static int getFootRows();                                                         // at its foot, from where its corners start

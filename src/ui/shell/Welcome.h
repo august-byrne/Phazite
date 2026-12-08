@@ -5,7 +5,7 @@
 // it again, and Help > Phazite Sounds at its third page.
 #pragma once
 
-#include "services/SoundPack.h"
+#include "PackRow.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -67,35 +67,27 @@ private:
 };
 
 //==============================================================================
-// The Phazite Sounds page: what they are, a button that downloads them (or, where Phazite can't download, opens their
-// page in a browser), how far the download is, and a button that installs them from a zip downloaded by hand.
-class SoundPackPage : public juce::Component,
-                      private juce::ChangeListener
+// The page of sound packs (Help > Phazite Sounds opens the window at it): a row for each pack (PackRow.h), Phazite Sounds
+// first, each with what it is, its own download (or, where Phazite can't download, its page in a browser), how far that
+// is, what became of it and its own Install from a File...; nothing downloads unless its button is pressed.
+class SoundPackPage : public juce::Component
 {
 public:
-    explicit SoundPackPage (SoundPack&);
-    ~SoundPackPage() override;
+    explicit SoundPackPage (SoundPacks&);
 
     void resized() override;
-    void lookAndFeelChanged() override { update(); }
+    void lookAndFeelChanged() override;
 
-    // For tests.
-    juce::TextButton& getMainButton() noexcept { return mainButton; }
-    juce::TextButton& getShowButton() noexcept { return showButton; }
-    juce::String getStatus() const { return status.getText(); }
+    // For tests: each pack's row, and the first's (Phazite Sounds') buttons and what it says.
+    int getNumRows() const noexcept { return rows.size(); }
+    PackRow& getRow (int index) const noexcept { return *rows[index]; }
+    juce::TextButton& getMainButton() noexcept { return rows[0]->getMainButton(); }
+    juce::TextButton& getShowButton() noexcept { return rows[0]->getShowButton(); }
+    juce::String getStatus() const { return rows[0]->getStatus(); }
 
 private:
-    SoundPack& soundPack;
-    juce::Label title, about, status;
-    juce::TextButton mainButton, fileButton { "Install from a File..." }, showButton;
-    double progress = 0.0; // what the progress bar shows; -1 while installing, which it can't measure
-    juce::ProgressBar progressBar { progress };
-    std::unique_ptr<juce::FileChooser> chooser;
-
-    void update();
-    void mainButtonClicked(); // download, try again, cancel, or open the page
-    void chooseFile();
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { update(); }
+    juce::Label title, about;
+    juce::OwnedArray<PackRow> rows;
 };
 
 //==============================================================================
@@ -140,7 +132,7 @@ public:
     // an example song or a lesson, chosen on the last page (the app's registry), and then the window closes.
     // isOutputBluetooth: whether the output is Bluetooth (EngineContext::getAudioOutput()); none, for an output never
     // Bluetooth.
-    WelcomePanel (SoundPack&, juce::AudioDeviceManager&, const juce::String& keymapName,
+    WelcomePanel (SoundPacks&, juce::AudioDeviceManager&, const juce::String& keymapName,
                   std::function<void (const juce::String& keymapName)> chooseKeymap,
                   std::function<void (const juce::String& commandID)> runCommand, std::function<bool()> isOutputBluetooth = {});
     ~WelcomePanel() override;

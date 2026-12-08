@@ -172,6 +172,10 @@ ModalTint::iconSize float 16
 ModalTint::maximizedMargin int 16
 ModalTint::maximumHeight int 900
 ModalTint::maximumWidth int 1400
+ModalTint::questionButtonWidth int 96
+ModalTint::questionPadding int 16
+ModalTint::questionTextHeight int 40
+ModalTint::questionWidth int 480
 ModalTint::shadow uint32 26000000
 ModalTint::shadowRadius int 20
 ModalTint::share float 0.8
