@@ -706,17 +706,6 @@ namespace
                                                               { schema::clipReversed, false } };
         return properties;
     }
-
-    std::vector<juce::ValueTree> getWarpElements (const juce::ValueTree& clipState)
-    {
-        std::vector<juce::ValueTree> markers;
-
-        for (const auto& child : clipState)
-            if (child.hasType (schema::WARP))
-                markers.push_back (child);
-
-        return markers;
-    }
 } // namespace
 
 bool isSharedInAliasGroup (const juce::Identifier& property)
@@ -759,8 +748,9 @@ bool shareTheSound (const View& first, const View& other)
 
 template bool shareTheSound (const NodeView&, const NodeView&);
 template bool shareTheSound (const TreeView&, const TreeView&);
+template bool shareTheSound (const ElementTree&, const ElementTree&);
 
-void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to)
+void giveSharedSound (const ElementTree& from, ElementTree to)
 {
     if (shareTheSound (from, to))
         return;
@@ -768,16 +758,18 @@ void giveSharedSound (const juce::ValueTree& from, juce::ValueTree to)
     for (const auto& [name, none] : getSharedProperties())
     {
         if (from.hasProperty (name))
-            to.setProperty (name, from[name], nullptr);
+            to.setProperty (name, from.getValue (name));
         else
-            to.removeProperty (name, nullptr);
+            to.removeProperty (name);
     }
 
-    for (const auto& marker : getWarpElements (to))
-        to.removeChild (marker, nullptr);
+    for (int i = to.getNumChildren(); --i >= 0;)
+        if (to.getChild (i).hasType (schema::WARP))
+            to.removeChild (i);
 
-    for (const auto& marker : getWarpElements (from))
-        to.appendChild (marker.createCopy(), nullptr);
+    for (const auto marker : from)
+        if (marker.hasType (schema::WARP))
+            to.appendChild (marker.createCopy());
 }
 
 //==============================================================================

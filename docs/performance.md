@@ -999,6 +999,27 @@ What is left of Save Version after a small edit is the rest of its work: the son
 files it names and the version it grows from, its tracks, devices and curves cut and named again (only clips are given again),
 and the pieces written. The switch and the merge as a whole, and a commit's song read, are as they were (their ranges overlap).
 
+### Benchmark: a merge's list and Merge's merge, as trees and as states
+
+The merge's list (worked out on the history's thread while the window shows "Reading ... to merge it") and Merge's merge
+(on the message thread), `windows-debug` (`Benchmark: a merge's list and Merge's merge`), 2026-12-07, on a loaded machine
+(other builds and tests ran), so the times are rough; allocations, then the shortest of three runs. Two songs: the speed
+gate's (4 tracks of 8 beats) and one of 2,000 MIDI clips of 8 notes on 20 tracks, each line changing a track's volume (and
+a note, in the large one). The tree form is how the versions merged before they merged states; the first values form read the
+states, wrote the three songs and merged them whole for the list, and wrote and merged them again for Merge; now the list
+writes the three once and finds the clashes alone, and Merge merges the same written songs and reads its song.
+
+| | The list: tree form | The list: values, first | The list: now | Merge: tree form | Merge: values, first | Merge: now |
+|---|---|---|---|---|---|---|
+| The speed gate's song | 5,789, 9.7 ms | 11,875, 23.7 ms | 11,089, 24.7 ms | 6,360, 12.2 ms | 10,735, 20.5 ms | 7,115, 11.5 ms |
+| 2,000 MIDI clips with notes | 356,374, 836 ms | 1,076,462, 2,740 ms | 1,010,032, 2,233 ms | 416,738, 985 ms | 955,736, 2,078 ms | 486,456, 1,086 ms |
+
+Now's list on the large song, by its parts: the two states read of the store's trees 120,726 allocations, 427 ms; the three
+songs written 469,280, 815 ms; the clashes found 420,026, 675 ms. Merge is back near the tree form's cost. The list costs about
+three times the tree form's, because the versions still keep trees: each state is read from a tree and the three songs are
+written again as trees for the merge. The last piece of the trees' cleanout, where the store gives states, takes that away.
+The gate (`tests/PerformanceGateTests.cpp`) counts what is written: the list each song once, Merge none.
+
 ### Benchmark: rendering audio clips stretched and pitched
 
 | A clip of stereo sound | Rendered in | Times as fast as it plays | From |

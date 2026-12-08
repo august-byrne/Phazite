@@ -386,6 +386,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/DeviceStoreValue.cpp
     src/model/base/DevicesValue.cpp
     src/model/base/ElementSink.cpp
+    src/model/base/ElementTree.cpp
     src/model/base/ElementView.cpp
     src/model/base/Held.cpp
     src/model/base/IDs.h
@@ -438,6 +439,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/internal/DevicesOutside.h
     src/model/base/internal/DevicesValue.h
     src/model/base/internal/ElementSink.h
+    src/model/base/internal/ElementTree.h
     src/model/base/internal/ElementView.h
     src/model/base/internal/Held.h
     src/model/base/internal/CurvesArea.h
@@ -1682,6 +1684,10 @@ if(PHAZITE_BUILD_TESTS)
         tests/MidiLinkTests.cpp
         tests/MidiLinksValueTests.cpp
         tests/MainWindowTests.cpp
+        tests/MergeAlike.cpp
+        tests/MergeAlike.h
+        tests/MergeAlikeTests.cpp
+        tests/MergeFromTree.h
         tests/LongRun.cpp
         tests/MessageQueueTests.cpp
         tests/MessageThreadWorkBenchmarks.cpp
@@ -1747,6 +1753,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/RealtimeAuditTests.cpp
         tests/ReferenceApply.cpp
         tests/ReferenceApply.h
+        tests/ReferenceMerge.cpp
+        tests/ReferenceMerge.h
         tests/ReferenceSplitter.cpp
         tests/ReferenceSplitter.h
         tests/ReferencesTests.cpp

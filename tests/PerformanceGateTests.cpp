@@ -50,6 +50,7 @@
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/SavedValues.h"
 #include "model/base/internal/Schema.h"
@@ -5078,13 +5079,60 @@ TEST_CASE (
     CHECK (phazite::getChannelVolume (song, built.tracks[3]) == doctest::Approx (-2.0f)); // the change left there, back
     REQUIRE (phazite::test::finished (s.context, [&] { return phazite::bringBackVersion (s.context, theirs); }));
     phazite::undo (song);
+
+    // The merge's list writes the three songs it merges once each into the file's form the merge goes through (ElementTree.h:
+    // countElementsWritten(), on any thread), on the history's thread, for its own merge and Merge's: as many elements as the
+    // three songs hold (the parting's and the other line's a volume apart from the song's), no more.
+    const auto elementsOf = [] (const juce::ValueTree& tree)
+    {
+        std::int64_t count = 0;
+        const std::function<void (const juce::ValueTree&)> visit = [&count, &visit] (const juce::ValueTree& element)
+        {
+            ++count;
+
+            for (const auto& child : element)
+                visit (child);
+        };
+
+        visit (tree);
+        return count;
+    };
+
+    const auto songElements = elementsOf (phazite::test::copyWholeSong (song));
+    const auto elementsAtStart = phazite::countElementsWritten();
     REQUIRE (phazite::test::finished (s.context, [&] { return phazite::startMerge (s.context, theirs); }));
     CHECK_FALSE (phazite::getMergeLines (s.context).empty());
+    const auto listElements = phazite::countElementsWritten() - elementsAtStart;
+    CAPTURE (songElements);
+    CAPTURE (listElements);
+    CHECK (listElements >= 3 * songElements - 6);
+    CHECK (listElements <= 3 * songElements + 6);
 
     // And Merge, which keeps the song before it in the store for Cancel Merge: kept as its list was worked out, on the
-    // history's thread (the second review of known bug 126).
-    phazite::finishMerge (s.context);
+    // history's thread (the second review of known bug 126). Its merge on the message thread writes no song: it merges those
+    // the list wrote. What it allocates there is the merge (copies of this side's song and of the other's, merged), the merged
+    // song read, and the song made like it (makeSongLike()) in its undo step, as many for each element of the song.
+    const auto elementsBefore = phazite::countElementsWritten();
+    const auto mergeAllocations = phazite::test::countAllocations ([&s] { phazite::finishMerge (s.context); });
     CHECK (phazite::isMerging (s.context));
+    const auto mergeElements = phazite::countElementsWritten() - elementsBefore;
+    CAPTURE (mergeElements);
+    CHECK (mergeElements == 0);
+
+    if (mergeAllocations.has_value())
+    {
+        MESSAGE ("Merge allocated " << *mergeAllocations << " times on the message thread, for a song of " << songElements << " elements");
+        // Bounded on Windows alone: a count of allocations is the standard library's as much as Phazite's (MSVC's Debug
+        // containers allocate where libstdc++'s don't, and the other way round), so it was measured there; what holds
+        // everywhere is asserted above: the list writes each song once, and Merge writes none.
+#if JUCE_WINDOWS
+        // Measured 2026-12-07 on Windows (MSVC's Debug build), for this song of 153 elements: 6,091 allocations (40 an element);
+        // 9,735 (64 an element) while Merge wrote the three songs again itself. The merge and its song read alone, measured
+        // beside the tree form they replaced (tests/MergeAlikeTests.cpp, "Benchmark: a merge's list and Merge's merge"): 7,115
+        // allocations, the tree form's 6,360.
+        CHECK (*mergeAllocations <= 45 * songElements);
+#endif
+    }
 
     const auto after = phazite::VersionStore::countSongsRead();
     INFO ("Songs read: " << after.all - before.all << ", on the message thread " << after.onMessageThread - before.onMessageThread);

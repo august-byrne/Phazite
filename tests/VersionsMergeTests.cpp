@@ -4,6 +4,7 @@
 #include "ApplyFromTree.h"
 #include "ChangesAlike.h"
 #include "EnginePlayback.h"
+#include "MergeFromTree.h"
 #include "RandomEdits.h"
 #include "SongCheck.h"
 #include "SongIDs.h"
@@ -65,7 +66,7 @@ struct Sides
 
     // The other side's changes, every line of them (a merge takes them all), merged into this side's; and what that merge
     // makes of this side's song holds together, as every song must (SongCheck.h, the alias rule with it), each case's.
-    phazite::MergeResult merge()
+    phazite::test::MergedTrees merge()
     {
         auto merged = phazite::mergeSongs (phazite::test::copyWholeSong (*base), phazite::test::copyWholeSong (*ours),
                                            phazite::test::copyWholeSong (*theirs), [this] { return ours->makeID(); });
@@ -74,14 +75,14 @@ struct Sides
     }
 
     // The merge applied to this side's song, as Merge applies it (VersionsModel.cpp): one step, what names the gone taken away.
-    static void apply (phazite::Song& song, const phazite::MergeResult& merged)
+    static void apply (phazite::Song& song, const phazite::test::MergedTrees& merged)
     {
         const phazite::UndoStep step (song, "Merge");
         phazite::makeSongLike (song, merged.song);
         phazite::removeBrokenReferences (song);
     }
 
-    phazite::MergeResult mergeIntoOurs()
+    phazite::test::MergedTrees mergeIntoOurs()
     {
         auto merged = merge();
         apply (*ours, merged);
@@ -90,7 +91,7 @@ struct Sides
 
     // A merge applied to a copy of this side's song, which then holds together, as it opens (copyAsOpened(): without the
     // lanes of devices taken away, which an edited song keeps while it is open).
-    void checkMerged (const phazite::MergeResult& merged) const
+    void checkMerged (const phazite::test::MergedTrees& merged) const
     {
         INFO ("the merged song");
         const auto applied = phazite::makeSong (phazite::test::copyWholeSong (*ours));
@@ -1210,7 +1211,7 @@ TEST_CASE ("A device grouped into a container on one side and changed on the oth
         return eq;
     };
 
-    const auto check = [] (const phazite::MergeResult& merged, phazite::DeviceID eq)
+    const auto check = [] (const phazite::test::MergedTrees& merged, phazite::DeviceID eq)
     {
         checkIDs (merged.song);
         CHECK (merged.clashes.empty());
@@ -1588,7 +1589,7 @@ TEST_CASE ("Notes both sides added to a group under one ID: the other side's giv
 namespace
 {
 // What a merge reported, for a failure's message: each clash's path and property, and each of its notes.
-juce::String describeMerge (const phazite::MergeResult& merged)
+juce::String describeMerge (const phazite::test::MergedTrees& merged)
 {
     juce::StringArray lines;
 

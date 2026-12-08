@@ -595,6 +595,10 @@ void RandomEdits::edit()
 
         case 3: // a return, and a send to it
         {
+            // Always to a return made here, never one the song had, so no send (from a return either) closes a loop, on one
+            // line or between two merged; and these edits set no track's output. An edit added here that routes into what
+            // the song had already can make a merge close a loop, which MergeAlikeTests.cpp's checkSong() of the merged
+            // song would flag unless the merge's broken references (and loops) are removed before it checks.
             const auto returnTrack = addReturnTrack (song, "Return", nullptr);
             const auto preFader = random.nextBool();
             const auto level = -random.nextFloat() * 20.0f;

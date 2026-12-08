@@ -638,6 +638,7 @@ inline bool isDeviceViewProperty (const juce::Identifier& p)
 bool isUncountedProperty (const juce::ValueTree&, const juce::Identifier& property);
 bool isUncountedProperty (const juce::Identifier& type, const juce::Identifier& property);
 bool isUncountedElement (const juce::ValueTree& parent, const juce::ValueTree& element);
+bool isUncountedElement (const juce::Identifier& parentType, const juce::Identifier& type); // the same, by their types
 
 // Whether a property of an element, or the element itself with everything in it, counts: not uncounted, nor in an
 // uncounted element.
@@ -668,6 +669,7 @@ extern template juce::String getElementKey (const TreeView&);
 // order its sound goes through them; "chains" for a container's chains), and empty for those in no particular order (clips,
 // notes, curves, sections, chords, tempos).
 juce::String getOrderGroup (const juce::ValueTree&);
+juce::String getOrderGroup (const juce::Identifier& type); // the same, by an element's type
 
 // The properties that hold an ID of the song's: an item's own (each kind's "id", a note's too), a channel's fader and VCA,
 // and an alias group (clipLink). And those that name one: a send's return (sendTo), a device's sidechain, and a lane's, a

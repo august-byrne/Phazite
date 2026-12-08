@@ -7,6 +7,7 @@
 // lane's code, and a merge's clash on the lane is chosen either way.
 //   phazite_tests.exe --test-case="Song values' chord lane*"
 #include "ApplyFromTree.h"
+#include "MergeFromTree.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestHelpers.h"

@@ -269,9 +269,4 @@ extern template void writeClipEvents (ElementListSink&, const ClipNotes&);
 // song would read it from the element, or taken away (a void value: as if the element hadn't it): a merge's clash on a note's
 // value, chosen. Whether the property is a note's.
 bool setNoteProperty (NoteValues&, const juce::Identifier& property, const juce::var& value);
-
-// Gives a clip (to) another's notes and controllers' values (from's, its alias group's keeper), in the same order and with
-// the same IDs, where its own were: an alias group's clips hold the same (Schema.h: clipLink). Only what differs is written.
-// For a copy of the song, its elements whole (a merge's: model/versions/internal/SongMerge.h).
-void giveClipEvents (const juce::ValueTree& from, juce::ValueTree to);
 } // namespace phazite

@@ -9,6 +9,8 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/ElementSink.h"
+#include "model/base/internal/ElementTree.h"
 #include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/SavedValues.h"
 #include "model/base/internal/Schema.h"
@@ -329,6 +331,32 @@ juce::String getDeviceName (const juce::ValueTree& deviceInCopy)
             return readPluginIdentity (deviceInCopy).name;
         case DeviceValue::Form::own:
             if (const auto* own = findOwnDevice (std::string_view (readDeviceType (deviceInCopy).toRawUTF8())))
+                return getOwnName (*own);
+
+            return {};
+        case DeviceValue::Form::chain:
+            break;
+    }
+
+    return {};
+}
+
+juce::String getDeviceName (const ElementTree& deviceInCopy)
+{
+    // The element alone read as a file's is, by the same readers as a tree's (above).
+    DocumentSink sink;
+    copyElement (deviceInCopy, sink);
+    const auto document = sink.take();
+    const auto device = NodeView::root (document);
+
+    switch (readDeviceForm (device).value_or (DeviceValue::Form::chain))
+    {
+        case DeviceValue::Form::container:
+            return readDeviceElementName (device);
+        case DeviceValue::Form::plugin:
+            return readPluginIdentity (device).name;
+        case DeviceValue::Form::own:
+            if (const auto* own = findOwnDevice (std::string_view (device[schema::deviceType].text().toRawUTF8())))
                 return getOwnName (*own);
 
             return {};

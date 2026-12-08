@@ -491,6 +491,15 @@ public:
         std::vector<int> chosen;
         juce::StringArray notes;
         juce::ValueTree before; // the song as it was before the merge was taken, which Abort Merge makes it again
+        // The three songs as states, read where their trees are (on the history's thread), which Merge merges: the parting's
+        // (none for two lines that share no version), the song's before it, the other line's. And the same three as written
+        // for the merge (SongMerge.h: writeForMerge()), on the history's thread too, for the merge's list and Merge, which
+        // merge them both; none once the merge is taken, or while the song before it is read again. So while the list shows,
+        // it holds each of the three songs three times: as trees (above), as states, and as written; the trees go when the
+        // versions keep no trees.
+        std::optional<SongState> baseState;
+        SongState beforeState, theirsState;
+        MergeWritten written;
         juce::String beforePiece;
         juce::int64 beforeChanges = -1; // the song's count of changes (countSongChanges()) as before was copied, for its piece
         juce::String head;              // the current branch's last version as the merge was taken

@@ -6,6 +6,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include "ApplyAlike.h"
 #include "AudioThreadMonitor.h"
+#include "MergeAlike.h"
 #include "ReferenceSplitter.h"
 #include "StallReport.h"
 #include "TestHelpers.h"
@@ -14,12 +15,14 @@
 #include "model/engine/internal/EngineContext.h"
 #include "model/plugins/internal/PluginHost.h"
 #include "model/project/ProjectContents.h"
+#include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
 #include "services/Library.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
@@ -213,6 +216,14 @@ public:
         // What an audio thread noted that the test's thread hasn't taken yet: the test case has made its last check, so
         // it fails the run, with the test case named.
         takeFromAudioThreads();
+    }
+
+    // A failure found outside any test case (a comparison's difference counted after the test case it came from had ended),
+    // which fails the run as an assertion outside one does.
+    void failOutside (const std::string& line)
+    {
+        const std::lock_guard held (lock);
+        outside.insert (line);
     }
 
     // The assertions that fired outside any test case, so far; true if there were any (each written to stderr).
@@ -563,6 +574,7 @@ struct AssertionNetListener final : public doctest::IReporter
     void test_case_start (const doctest::TestCaseData& data) override
     {
         AssertionNet::get().testCaseStarted (data.m_name);
+        currentName = data.m_name;
 
         if (stallReport != nullptr)
             stallReport->testCaseStarted (data.m_name);
@@ -581,6 +593,43 @@ struct AssertionNetListener final : public doctest::IReporter
         // And each call that makes a song like another compared with the tree form (ApplySong.h: setApplyReference();
         // ApplyAlike.h).
         phazite::setApplyReference (check ? &phazite::test::compareWithReference : nullptr);
+
+        // And each merge of three songs' states compared with the merge of their trees (SongMerge.h: setMergeReference();
+        // MergeAlike.h).
+        phazite::setMergeReference (check ? &phazite::test::compareMergeWithReference : nullptr);
+
+        // Those comparisons' differences counted since the last test case ended came after it: they fail the run.
+        noteDifferences ("after \"" + lastEnded + "\" ended");
+    }
+
+    // A comparison's difference counted while a test case ran fails the run as the case ends, naming it (or after it ended), in every build:
+    // by the comparisons' counts, which go up on any thread, and not by an assertion alone, which only a debug build has (a
+    // merge's preview and a merge waiting read again are compared on the history's thread: MergeAlike.h). The applies are the
+    // message thread's, whose differences fail at once (ApplyAlike.h), counted here alike.
+    std::uint64_t mergesDiffering = phazite::test::countMergesDiffering(), appliesDiffering = phazite::test::countAppliesDiffering();
+    std::string currentName, lastEnded = "the start";
+
+    // The differences counted since the counts were last read: none, or a line saying how many of each.
+    std::string takeDifferences()
+    {
+        const auto merges = phazite::test::countMergesDiffering(), applies = phazite::test::countAppliesDiffering();
+        std::string found;
+
+        if (merges != mergesDiffering)
+            found += std::to_string (merges - mergesDiffering) + " merges differing from their tree form ";
+
+        if (applies != appliesDiffering)
+            found += std::to_string (applies - appliesDiffering) + " calls that make a song like another differing from their tree form ";
+
+        mergesDiffering = merges;
+        appliesDiffering = applies;
+        return found;
+    }
+
+    void noteDifferences (const std::string& when)
+    {
+        if (const auto found = takeDifferences(); ! found.empty())
+            AssertionNet::get().failOutside (found + when + " (tests/MergeAlike.h, tests/ApplyAlike.h; what differs is in the log)");
     }
 
     // What audio threads noted, taken while the test case can still fail by it: at each check it makes, and as each run
@@ -594,6 +643,18 @@ struct AssertionNetListener final : public doctest::IReporter
     void test_case_reenter (const doctest::TestCaseData&) override { takeFromAudioThreads(); }
     void test_case_end (const doctest::CurrentTestCaseStats&) override
     {
+        // doctest has counted the test case passed or failed before it says the case ended (doctest.h: finalizeTestCaseData()
+        // before test_case_end), so a check failed here is printed with the case but counts nowhere: the run fails by the
+        // assertion net's lines outside test cases, which main() reports and exits non-zero on, with the case named.
+        if (const auto found = takeDifferences(); ! found.empty())
+        {
+            const auto line =
+                found + "in the test case \"" + currentName + "\" (tests/MergeAlike.h, tests/ApplyAlike.h; what differs is in the log)";
+            ADD_FAIL_CHECK_AT (__FILE__, __LINE__, line);
+            AssertionNet::get().failOutside (line);
+        }
+
+        lastEnded = currentName;
         AssertionNet::get().testCaseEnded();
 
         if (stallReport != nullptr)
@@ -602,7 +663,7 @@ struct AssertionNetListener final : public doctest::IReporter
 
     void report_query (const doctest::QueryData&) override {}
     void test_run_start() override {}
-    void test_run_end (const doctest::TestRunStats&) override {}
+    void test_run_end (const doctest::TestRunStats&) override { noteDifferences ("after \"" + lastEnded + "\", the last, ended"); }
     void test_case_exception (const doctest::TestCaseException&) override {}
     void subcase_start (const doctest::SubcaseSignature&) override {}
     void subcase_end() override { takeFromAudioThreads(); }

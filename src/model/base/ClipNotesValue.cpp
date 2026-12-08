@@ -345,44 +345,4 @@ bool setNoteProperty (NoteValues& note, const juce::Identifier& property, const 
 
     return true;
 }
-
-void giveClipEvents (const juce::ValueTree& from, juce::ValueTree to)
-{
-    const auto eventsOf = [] (const juce::ValueTree& clip)
-    {
-        std::vector<juce::ValueTree> events;
-
-        for (const auto& child : clip)
-            if (child.hasType (schema::NOTE) || child.hasType (schema::CONTROL))
-                events.push_back (child);
-
-        return events;
-    };
-
-    const auto theirs = eventsOf (from);
-    const auto mine = eventsOf (to);
-
-    // The same kinds of event in the same order: each that differs takes the other's properties, in its place.
-    if (theirs.size() == mine.size()
-        && std::equal (theirs.begin(), theirs.end(), mine.begin(),
-                       [] (const juce::ValueTree& a, const juce::ValueTree& b) { return a.getType() == b.getType(); }))
-    {
-        for (size_t i = 0; i < theirs.size(); ++i)
-            if (! theirs[i].isEquivalentTo (mine[i]))
-                juce::ValueTree (mine[i]).copyPropertiesAndChildrenFrom (theirs[i], nullptr);
-
-        return;
-    }
-
-    // Otherwise all of them, copies, where its first event was (or after all it holds).
-    auto place = mine.empty() ? to.getNumChildren() : to.indexOf (mine.front());
-
-    for (const auto& event : mine)
-        to.removeChild (event, nullptr);
-
-    place = juce::jmin (place, to.getNumChildren());
-
-    for (const auto& event : theirs)
-        to.addChild (event.createCopy(), place++, nullptr);
-}
 } // namespace phazite

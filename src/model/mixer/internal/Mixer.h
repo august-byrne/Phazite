@@ -31,6 +31,7 @@
 namespace phazite
 {
 class CommandRegistry;
+class ElementTree;
 class PluginHost;
 class ProjectContext;
 struct DeviceSlot;
@@ -71,6 +72,7 @@ bool needsInstrument (const Song&, TrackID);
 // from its element in a copy (a version's, compared: model/versions/SongDiff.cpp).
 juce::String getDeviceName (const Song&, DeviceID);
 juce::String getDeviceName (const juce::ValueTree& deviceInCopy);
+juce::String getDeviceName (const ElementTree& deviceInCopy); // the same, of a merge's tree (ElementTree.h)
 
 // Whether a device has a window of its own (app/PluginWindow.h): a plug-in; not one of Phazite's own devices, nor a
 // container, which the Devices view shows. And whether one of Phazite's own devices (not a container) can show in a

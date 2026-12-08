@@ -92,7 +92,7 @@ lane and track order).
   what the two share (the parts of the song no edit touched since the version was saved of it) is the same without a look
   inside; the rest is compared by what its file would hold, by the same rule as a project's unsaved changes: two numbers
   that differ only past the digits a file keeps (the song against a version of it read back) are the same. No tree is
-  made of either song. A merge and its preview still compare trees of the file's form, by the same
+  made of either song. A merge's preview still compares trees of the file's form (its list of lines), by the same
   rule, and say the same of the same two songs (`tests/ChangesAlike.h`, over the changes', the merge's, the random songs'
   and the model fuzzer's pairs, and every example song against its own text read back).
 - A click on a line selects that thing in the song.
@@ -724,7 +724,12 @@ comes back as a branch from that version, showing only what the other DAW change
   `ChangesWorker.h`: the changes of the open song worked out on the history's thread from what changed.
 - `src/model/versions/internal/ApplySong.h`: the song made like another's state with the fewest edits (`makeSongLike()`,
   `makeTrackLike()`, `makeSongTheSame()`), with what its version couldn't read beside it (`StandIns.h`).
-- `src/model/versions/internal/SongMerge.h`: the three-way merge of every line (`mergeSongs()`).
+- `src/model/versions/internal/SongMerge.h`: the three-way merge of every line (`mergeSongs()`), of the three songs'
+  states, each written as a tree for it once (`src/model/base/internal/ElementTree.h`: Phazite's own tree, no
+  `juce::ValueTree`; the merge's list writes them on the history's thread and Merge merges the same), the merged song
+  read back into a state (not for the list, which shows the clashes alone); every merge in the tests compared with the merge of their
+  trees it replaced (`tests/MergeAlike.h`). A clash keeps its three elements as trees still, and the choices read the
+  three songs' trees (`AreaClashes.h`: `MergeSides`), until the versions keep no trees.
 - `src/model/commands/UndoHistory.h`: the undo history as the view lists it.
 - `src/engine/nodes/Comparison.h`: a bounce played after the master.
 - `src/ui/versions/VersionsView.h`, `BranchPicker.h`; `src/ui/shell/ActivityBar.h`, `StatusBar.h`, `TopBar.h` (A/B).

@@ -8,6 +8,7 @@
 // chosen each way.
 //   phazite_tests.exe --test-case="Song values' MIDI links*"
 #include "ApplyFromTree.h"
+#include "MergeFromTree.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"

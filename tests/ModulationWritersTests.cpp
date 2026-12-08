@@ -12,6 +12,7 @@
 // its MIDI links with it (known bug 241).
 //   phazite_tests.exe --source-file=*ModulationWritersTests*
 #include "ApplyFromTree.h"
+#include "MergeFromTree.h"
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"

@@ -234,6 +234,25 @@ TEST_CASE ("A merge taken after the last save goes with the song closed without 
         CHECK (m.named ("Pad") == padHere);
         CHECK (phazite::getClashes (m.s.context).size() == 1);
 
+        // The merge found again as the project opened (VersionHistory.cpp: findMergeAgain()) holds its three songs as states
+        // too, each its tree read: the parting's (they share a version), the song's before it (Bass at -6 dB, no Pad) and the
+        // other line's (Bass at -12 dB, with Pad).
+        {
+            const auto& waiting = *phazite::getVersionHistory (m.s.context)->getMerging();
+            REQUIRE (waiting.readWhole);
+            REQUIRE (waiting.baseState.has_value());
+            CHECK (findStateDifferences (*waiting.baseState, phazite::readSongTree (waiting.base)).empty());
+            CHECK (findStateDifferences (waiting.beforeState, phazite::readSongTree (waiting.before)).empty());
+            CHECK (findStateDifferences (waiting.theirsState, phazite::readSongTree (waiting.theirs)).empty());
+
+            const auto before = phazite::makeSong (waiting.beforeState), other = phazite::makeSong (waiting.theirsState);
+            CHECK (phazite::getChannelVolume (*before, m.bass) == doctest::Approx (-6.0f));
+            CHECK (phazite::getChannelVolume (*other, m.bass) == doctest::Approx (-12.0f));
+            CHECK (phazite::getTrackIDs (*other).size() == phazite::getTrackIDs (*before).size());
+            CHECK (phazite::getTrackName (*other, m.pad) == "Pad");
+            CHECK (phazite::getTrackName (*before, m.lead) == "Lead");
+        }
+
         keepVersion (m.s.context);
         CHECK (m.lastCommit().parents == juce::StringArray (m.ours, m.theirs));
         CHECK (sorted (m.lastCommit().renumbered) == sorted (m.given));

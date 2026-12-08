@@ -87,7 +87,10 @@ The song lives in the model (`src/model/base/Song.h`) as immutable values, an ar
 (`src/model/base/internal/SongValues.h`); a project file is the song's form, written from a state of it and read into one,
 and a version's pieces are cut from a state as the same writers write it (`src/model/versions/internal/SongPieces.h`),
 read back into a state, and the song made like that state area by area through each area's own code
-(`src/model/versions/internal/ApplySong.h`).
+(`src/model/versions/internal/ApplySong.h`). A merge of two lines takes three states and gives one
+(`src/model/versions/internal/SongMerge.h`), going through the songs written into the file's form as a tree of the
+model's own (`src/model/base/internal/ElementTree.h`) by the schema's descriptions alone, and reading the merged song back
+into a state by the song's readers.
 Each open song has a playback session (`src/model/playback/internal/PlaybackSession.h`), which hears each area's changes
 through the song's one listener (`SongValues::Listener`), marks what changed and compiles the song's values into a plan
 (`src/engine/core/Plan.h`) through `SongPlayer` (`src/model/playback/internal/SongPlayer.h`), giving the engine a new

@@ -17,6 +17,7 @@
 //   phazite_tests.exe --test-case="Song values' sends*"
 #include "ApplyFromTree.h"
 #include "EnginePlayback.h"
+#include "MergeFromTree.h"
 #include "PerformanceCounts.h"
 #include "SongCheck.h"
 #include "TestClips.h"

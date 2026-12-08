@@ -13,7 +13,10 @@
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "HostedDevice.h"
+#include "MergeAlike.h"
+#include "PerformanceCounts.h"
 #include "ProcessMemory.h"
+#include "ReferenceMerge.h"
 #include "SamplingProfile.h"
 #include "SandboxedPlugins.h"
 #include "TestClips.h"
@@ -52,6 +55,7 @@
 #include "engine/nodes/Strip.h"
 #include "host/ThreadCpu.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/ElementView.h"
@@ -86,6 +90,7 @@
 #include "model/transport/internal/Playback.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/SongDiff.h"
+#include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
@@ -3771,6 +3776,203 @@ TEST_CASE ("Benchmark: what a branch switch and a merge spend on the message thr
              << " on the message thread; the song split into pieces " << split << " ms; a commit's song read (with the loader's checks) "
              << read << " ms; the start of a merge " << describe (merge) << ", reading " << mergeReads
              << " songs; a song made of a commit's (what a DAWproject import does on the message thread) " << made << " ms");
+}
+
+namespace
+{
+// What a piece of work costs on the calling thread: its allocations (PerformanceCounts.h: in the Windows Debug and Linux
+// builds), and the shortest of three runs' times.
+struct MergeCost
+{
+    int allocations = 0;
+    double milliseconds = 0.0;
+};
+
+MergeCost costOf (const std::function<void()>& work)
+{
+    MergeCost cost;
+    cost.allocations = phazite::test::countAllocations (work).value_or (-1);
+    cost.milliseconds = 1.0e9;
+
+    for (int run = 0; run < 3; ++run)
+    {
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        work();
+        cost.milliseconds = std::min (cost.milliseconds, juce::Time::getMillisecondCounterHiRes() - start);
+    }
+
+    return cost;
+}
+
+// A merge's list and Merge's merge of three songs, as the versions make them (VersionsModel.cpp: workOutMerge(), takeMergeIn()),
+// measured three ways: the tree form, as the versions merged before they merged states (ReferenceMerge.h: the list merged the
+// store's trees; Merge merged them again and read its song); the first form of the values' merge (the list read the parting's and
+// the other's states, wrote the three songs and merged them whole; Merge wrote them again, merged them and read its song); and
+// now (the list reads the states, writes the three once and finds the clashes alone; Merge merges the list's written songs
+// and reads its song). The songs' trees as the store reads a version's (MergeAlike.h: readAsVersion()), this side's as it
+// writes itself.
+juce::String measureMerge (const juce::String& name, const phazite::SongState& base, const phazite::SongState& ours,
+                           const phazite::SongState& theirs)
+{
+    const auto baseTree = phazite::test::readAsVersion (base), theirsTree = phazite::test::readAsVersion (theirs);
+    const auto oursTree = phazite::writeSongTree (ours);
+    const auto lines = phazite::findChanges (baseTree, theirsTree);
+    const auto floor = std::max ({ phazite::findNextID (baseTree), phazite::findNextID (oursTree), phazite::findNextID (theirsTree) });
+    std::uint64_t next = floor;
+    const std::function<std::uint64_t()> makeID = [&next] { return next++; };
+    const auto baseState = std::optional (phazite::readSongTree (baseTree));
+    const auto theirsState = phazite::readSongTree (theirsTree);
+
+    const auto treeList = costOf (
+        [&]
+        {
+            next = floor;
+            phazite::reference::mergeSongs (baseTree, oursTree, theirsTree, lines, makeID);
+        });
+    const auto treeMerge = costOf (
+        [&]
+        {
+            next = floor;
+            const auto merged = phazite::reference::mergeSongs (baseTree, oursTree, theirsTree, lines, makeID);
+            phazite::readSongTreeInPart (merged.song);
+        });
+
+    const auto firstList = costOf (
+        [&]
+        {
+            next = floor;
+            const auto b = std::optional (phazite::readSongTree (baseTree));
+            const auto t = phazite::readSongTree (theirsTree);
+            phazite::mergeSongs (b, ours, t, lines, makeID);
+        });
+    const auto firstMerge = costOf (
+        [&]
+        {
+            next = floor;
+            phazite::mergeSongs (baseState, ours, theirsState, lines, makeID);
+        });
+
+    phazite::MergeWritten written;
+    const auto nowList = costOf (
+        [&]
+        {
+            next = floor;
+            const auto b = std::optional (phazite::readSongTree (baseTree));
+            const auto t = phazite::readSongTree (theirsTree);
+            written = phazite::writeForMerge (b, ours, t);
+            phazite::findMergeClashes (b, ours, t, lines, makeID, nullptr, &written);
+        });
+    const auto nowMerge = costOf (
+        [&]
+        {
+            next = floor;
+            phazite::mergeSongs (baseState, ours, theirsState, lines, makeID, nullptr, &written);
+        });
+
+    // Now's list by its parts: the two states read of the store's trees, the three songs written, and the clashes found.
+    const auto reads = costOf (
+        [&]
+        {
+            phazite::readSongTree (baseTree);
+            phazite::readSongTree (theirsTree);
+        });
+    const auto writes = costOf ([&] { written = phazite::writeForMerge (baseState, ours, theirsState); });
+    const auto clashes = costOf (
+        [&]
+        {
+            next = floor;
+            phazite::findMergeClashes (baseState, ours, theirsState, lines, makeID, nullptr, &written);
+        });
+
+    const auto row = [] (const juce::String& what, const MergeCost& list, const MergeCost& merge)
+    {
+        return "  " + what + ": the list " + juce::String (list.allocations) + " allocations, " + juce::String (list.milliseconds, 1)
+               + " ms; Merge " + juce::String (merge.allocations) + " allocations, " + juce::String (merge.milliseconds, 1) + " ms\n";
+    };
+
+    const auto part = [] (const juce::String& what, const MergeCost& cost)
+    { return what + " " + juce::String (cost.allocations) + " allocations, " + juce::String (cost.milliseconds, 1) + " ms"; };
+
+    return name + "\n" + row ("the tree form", treeList, treeMerge) + row ("the values' first form", firstList, firstMerge)
+           + row ("now", nowList, nowMerge) + "  now's list by its parts: " + part ("the states read", reads) + "; "
+           + part ("the three written", writes) + "; " + part ("the clashes found", clashes) + "\n";
+}
+
+// Three songs of a merge from one: the song as the parting, and two lines of it, each changed by edit (its side, 0 or 1).
+struct MergeLines
+{
+    phazite::SongState base, ours, theirs;
+};
+
+MergeLines makeMergeLines (const phazite::SongState& parting, const std::function<void (phazite::Song&, int)>& edit)
+{
+    MergeLines lines { parting, {}, {} };
+
+    for (int side = 0; side < 2; ++side)
+    {
+        auto line = phazite::makeSong (parting);
+
+        {
+            const phazite::UndoStep step (*line, "Line");
+            edit (*line, side);
+        }
+
+        (side == 0 ? lines.ours : lines.theirs) = phazite::getSongState (*line);
+    }
+
+    return lines;
+}
+} // namespace
+
+TEST_CASE ("Benchmark: a merge's list and Merge's merge, as trees and as states, of the speed gate's song and of a song of 2,000 "
+           "MIDI clips with notes"
+           * doctest::test_suite ("benchmark") * doctest::skip())
+{
+    using phazite::test::at;
+    using phazite::test::lasting;
+    juce::String report;
+
+    // The speed gate's song (PerformanceGateTests.cpp: a branch switch, a whole version's restore, the start of a merge...):
+    // four tracks of 8 beats; each line turns a track of its own down.
+    {
+        phazite::test::TestSong s;
+        const auto built = phazite::test::buildBenchmarkSong (s, 4, 8.0);
+        const auto lines = makeMergeLines (phazite::getSongState (*phazite::findSong (s.context)), [&built] (phazite::Song& song, int side)
+                                           { phazite::setChannelVolume (song, built.tracks[(size_t) (1 + side)], -9.0f); });
+        report += measureMerge ("The speed gate's song", lines.base, lines.ours, lines.theirs);
+    }
+
+    // 20 tracks of 100 MIDI clips with 8 notes each; each line turns a track of its own down and moves a note of its own.
+    {
+        auto song = phazite::createSong();
+        const auto tracks = phazite::ensureTracks (*song, 20);
+
+        for (const auto track : tracks)
+        {
+            for (int c = 0; c < 100; ++c)
+            {
+                const auto clip = phazite::insertMidiClip (*song, track, { at (c * 4.0), at (c * 4.0 + 4.0) }, nullptr);
+                std::vector<phazite::NoteData> notes;
+
+                for (int n = 0; n < 8; ++n)
+                    notes.push_back ({ .clip = clip, .pitch = 48 + n, .start = at (n * 0.5), .length = lasting (0.25) });
+
+                phazite::setClipNotes (*song, clip, notes);
+            }
+        }
+
+        const auto lines = makeMergeLines (phazite::getSongState (*song),
+                                           [&tracks] (phazite::Song& line, int side)
+                                           {
+                                               phazite::setChannelVolume (line, tracks[(size_t) (1 + side)], -9.0f);
+                                               const auto clip = phazite::getClips (line, tracks[(size_t) (3 + side)]).front();
+                                               const auto notes = phazite::getClipNotes (line, clip);
+                                               phazite::setNoteVelocities (line, { phazite::NoteRef { clip, notes.front().id } }, 64);
+                                           });
+        report += measureMerge ("2,000 MIDI clips of 8 notes on 20 tracks", lines.base, lines.ours, lines.theirs);
+    }
+
+    MESSAGE (report);
 }
 
 namespace

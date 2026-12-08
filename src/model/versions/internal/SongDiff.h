@@ -40,7 +40,10 @@ bool holdTheSame (const juce::ValueTree& a, const juce::ValueTree& b);
 // How many elements the comparisons looked at since the program started, on every thread, and on the message thread alone:
 // of two trees, each element read; of two states, each entry compared by what it holds (a track, a device, a clip, a note, a
 // send, a modulator, a store's entries of an item...), none that the two share (the same value, skipped by its identity).
-// What the performance tests count (tests/PerformanceGateTests.cpp).
+// What the performance tests count (tests/PerformanceGateTests.cpp), of the changes' comparisons. A merge's comparisons of
+// its own trees (SongMerge.h) aren't among them: no gate counts a merge by them (each counts the changes' rounds, with no merge
+// in between), and the speed gates count a merge by the elements it writes (ElementTree.h: countElementsWritten()) and what
+// it allocates.
 juce::int64 countElementsCompared();
 juce::int64 countElementsComparedOnMessageThread();
 

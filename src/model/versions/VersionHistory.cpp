@@ -470,9 +470,16 @@ VersionHistory::Merge findMergeAgain (const VersionStore& store, const std::map<
     merge.theirParameters = translateKnobs (std::move (merge.theirParameters), merge.translation);
 
     // Its clashes and notes, as merging the same three songs gave them when it was taken; the IDs this merge gives anew are
-    // of no account here, and none of them reaches the song.
+    // of no account here, and none of them reaches the song, which isn't read (findMergeClashes()). The three read as
+    // states here and kept with it (Merge::baseState...), each a version's song as the store reads it, the song before it too;
+    // the parting none where the lines share no version.
     auto next = juce::jmax (findNextID (merge.before), findNextID (merge.theirs));
-    const auto result = mergeSongs (merge.base, merge.before, merge.theirs, [&next] { return next++; });
+    const MergeTrees trees { merge.base, merge.before, merge.theirs };
+    merge.baseState = parted.isEmpty() ? std::nullopt : std::optional (readSongTree (merge.base));
+    merge.beforeState = readSongTree (merge.before);
+    merge.theirsState = readSongTree (merge.theirs);
+    const auto result = findMergeClashes (
+        merge.baseState, merge.beforeState, merge.theirsState, findChanges (merge.base, merge.theirs), [&next] { return next++; }, &trees);
     merge.clashes = result.clashes;
     merge.notes = result.notes;
     merge.readWhole = true;

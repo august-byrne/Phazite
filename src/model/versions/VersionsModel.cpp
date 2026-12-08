@@ -1622,8 +1622,21 @@ namespace
 
         preview.lines = findChanges (preview.base, preview.theirs);
 
+        // The three songs as states, which Merge merges (Merge::baseState...): the parting's none where the lines share no
+        // version, the song's as it was taken (whose tree ours is); and written for the merge, here, once, for this list's merge
+        // and Merge's (Merge::written).
+        preview.baseState = start.basePiece.isNotEmpty() ? std::optional (readSongTree (preview.base)) : std::nullopt;
+        preview.beforeState = start.ours;
+        preview.theirsState = readSongTree (preview.theirs);
+        preview.written = writeForMerge (preview.baseState, preview.beforeState, preview.theirsState);
+
+        // Its clashes alone: the merged song is Merge's to read.
         auto next = juce::jmax (worked.next, findNextID (ours), findNextID (preview.theirs));
-        preview.clashes = mergeSongs (preview.base, ours, preview.theirs, preview.lines, [&next] { return next++; }).clashes;
+        const MergeTrees trees { preview.base, ours, preview.theirs };
+        preview.clashes = findMergeClashes (
+                              preview.baseState, preview.beforeState, preview.theirsState, preview.lines, [&next] { return next++; },
+                              &trees, &preview.written)
+                              .clashes;
         nameKnobs (preview.clashes, ours, preview.theirs, ourParameters, preview.theirParameters);
     }
 
@@ -1993,8 +2006,14 @@ namespace
         if (refuseOtherNumbering (*history, *song, merge))
             return false;
 
+        // The three songs as the list wrote them for its merge, on the history's thread (the song before it written again there
+        // where it changed since: finishMerge()); none written here, but where they couldn't be.
         merge.head = last->id;
-        auto result = mergeSongs (merge.base, merge.before, merge.theirs, merge.lines, [song] { return song->makeID(); });
+        const MergeTrees trees { merge.base, merge.before, merge.theirs };
+        auto result = mergeSongs (
+            merge.baseState, merge.beforeState, merge.theirsState, merge.lines, [song] { return song->makeID(); }, &trees,
+            merge.written.base.isValid() && merge.written.ours.isValid() && merge.written.theirs.isValid() ? &merge.written : nullptr);
+        merge.written = {}; // what the merge waiting keeps holds its trees and states alone
 
         merge.clashes = std::move (result.clashes);
         merge.renumbered.insert (merge.renumbered.end(), result.renumbered.begin(),
@@ -2020,9 +2039,8 @@ namespace
         // line makes, its IDs counted on past them, with the merge waiting for its version in it (Schema.h: MERGING), so that
         // Undo takes the merge back whole, and every file the song is saved into holds it as the song does.
         const UndoStep step (*song, "Merge " + history->describeCommit (merge.version));
-        result.song.removeChild (result.song.getChildWithName (schema::MERGING), nullptr); // one finished before, as the song had it
-        const auto merged = readSongTreeInPart (result.song); // the merge's result is a tree: read as a state here
-        makeSongLike (*song, merged.state, merged.standIns);
+        result.song.songOwn.merging.reset(); // one finished before, as the song had it
+        makeSongLike (*song, result.song, {});
         removeBrokenReferences (*song); // what one side names that the other took away: a send to a return it deleted
         countIDs (*song);
         setMergingElement (*song, element);
@@ -2076,6 +2094,8 @@ bool finishMerge (ProjectContext& context)
         [&context, merge, taken = getSongState (*song), store = history->getStore()]() mutable -> VersionHistory::TakeIn
         {
             merge.before = writeSongTree (taken);
+            merge.beforeState = taken;
+            merge.written.ours = writeElementTree (taken); // for Merge's merge, written here rather than on the message thread
             const auto pieces = splitSong (merge.before);
             const auto kept = store->writeSong (pieces);
             store->getPieces().closeFiles();

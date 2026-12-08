@@ -10,7 +10,8 @@
 // own), the values form makes a second copy like the other too, and both copies are undone and redone: after the Undo each
 // is the song before and the two are the same, and after the Redo the two are the same again; for every call while an
 // EveryApplyUndone lives and every call given stand-ins, for one in appliesUndoneOneIn elsewhere. A difference fails the test case it is in (FAIL_CHECK),
-// with what differs. It goes when the versions keep no trees.
+// with what differs, the calls being the message thread's; and it is counted (countAppliesDiffering()), which TestMain.cpp's
+// listener reads as each test case ends, as it reads the merges' (MergeAlike.h). It goes when the versions keep no trees.
 //
 // What the comparison doesn't prove where a call is given stand-ins without the tree they were read from (a version read in
 // part by the versions' model, in its own tests): writeWithStandIns() writes each stand-in from what the values form keeps of

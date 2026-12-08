@@ -15,6 +15,7 @@
 //   phazite_tests.exe --source-file=*DevicesVersionsTests*
 #include "ApplyAlike.h"
 #include "ApplyFromTree.h"
+#include "MergeFromTree.h"
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"

@@ -14,21 +14,29 @@
 // alias group's notes are one thing (Schema.h: clipLink), and so are the file, tempo, pitch, direction and warp markers its
 // audio clips share: every clip of a merged group takes those of its keeper, the first clip that the parting and both sides hold
 // in that group (merged three ways, each side's edits in), a clash in them is reported once, for the keeper, and a group left
-// with one clip loses its link. Plain functions of trees, for any thread, but
-// for the IDs.
+// with one clip loses its link. The three songs are states, each written as a tree of the model's own for the merge (ElementTree.h),
+// whose elements the rules above go through by the schema's descriptions alone (Schema.h: getElementKey(), getOrderGroup(),
+// holdsID(), namesID(), isUncountedProperty(), isUncountedElement()), and the merged song is read back into a state by the
+// song's readers. Plain functions, for any thread, but for the IDs.
 #pragma once
 
 #include "SongDiff.h"
+#include "model/base/internal/ElementTree.h"
+#include "model/base/internal/SongState.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
+#include <cstdint>
 #include <functional>
+#include <optional>
 #include <set>
 #include <vector>
 
 namespace phazite
 {
-// A change both sides made, to different values: this side's to start with, with all three.
+// A change both sides made, to different values: this side's to start with, with all three. Its values and elements are as
+// the songs' writers write them (ElementTree.h): a whole number an int64 (where a tree of juce::ValueTree's own, as
+// writeSongTree() writes it, holds an int's as an int), each compared as a file holds it (SongText.h: isSameValue()).
 struct MergeClash
 {
     juce::String line;            // the line it is on: a track's name, "Master" or "Song"
@@ -53,11 +61,72 @@ struct RenumberedID
 
 struct MergeResult
 {
-    juce::ValueTree song; // this side's, with the other's lines taken in
+    SongState song; // this side's, with the other's lines taken in
     std::vector<MergeClash> clashes;
     juce::StringArray notes; // what a merge can't decide for the user, such as "Bass: changed here, taken away there: kept"
     std::vector<RenumberedID> renumbered;
 };
+
+// A merge's clashes, notes and IDs given anew, without its song (findMergeClashes()): what the merge's list and a merge
+// waiting as it is read again show, which never take the song in, so that they hold none to take.
+struct MergeClashes
+{
+    std::vector<MergeClash> clashes;
+    juce::StringArray notes;
+    std::vector<RenumberedID> renumbered;
+};
+
+// What a merge was asked for, as the tests' comparison is told (MergeCall): the merged song too (mergeSongs(): Merge takes it
+// in), or its clashes alone (findMergeClashes()), which leaves the merged song unread.
+enum class MergeWants
+{
+    wholeSong,
+    clashesAlone
+};
+
+// The three songs written for a merge (ElementTree.h: writeElementTree()), each once: the parting's the song of nothing (an
+// empty PHAZITE element, nothing written) where there is none. The merge's list writes them on the history's thread and Merge
+// merges the same ones on the message thread, where it merges the same states (VersionHistory.h: Merge::written); the merge
+// reads them and never changes them, so that two merges may share them, one at a time.
+struct MergeWritten
+{
+    ElementTree base, ours, theirs;
+};
+
+MergeWritten writeForMerge (const std::optional<SongState>& base, const SongState& ours, const SongState& theirs);
+
+// The three songs' trees, where a caller holds them beside the states it merges (the versions read trees still): what
+// the tests' comparison of each merge with the tree form is given (tests/MergeAlike.h), never read by the merge.
+struct MergeTrees
+{
+    juce::ValueTree base, ours, theirs;
+};
+
+// A merge as it was made, for the tests' comparison: its songs (base none for no parting), its lines (none where it worked
+// them out), the trees given (none for none), the trees it merged (the caller's where it gave them), the IDs makeID gave it in
+// order, the merged song's tree as the merge made it, before any reader read it, and its result (its song an empty state, never
+// read, for a merge of its clashes alone: wants says which). TestMain.cpp sets the reference for every test but those that time or count what they do; none
+// elsewhere. Any thread.
+struct MergeCall
+{
+    const SongState* base = nullptr;
+    const SongState* ours = nullptr;
+    const SongState* theirs = nullptr;
+    const std::vector<SongChange>* lines = nullptr;
+    const MergeTrees* trees = nullptr;
+    const MergeWritten* written = nullptr;
+    bool writtenGiven = false;
+    const std::vector<std::uint64_t>* idsMade = nullptr;
+    const ElementTree* merged = nullptr;
+    MergeWants wants = MergeWants::wholeSong;
+    const MergeResult* result = nullptr;
+};
+
+// The comparison, told each merge twice: as its tree is made, before the readers read it (result none), and once its result
+// is in.
+using MergeReference = void (*) (const MergeCall&);
+void setMergeReference (MergeReference);
+MergeReference getMergeReference() noexcept;
 
 // A song's IDs as earlier merges gave them anew (each from, its item's and what names it, or its note's in that clip, made
 // to): the other side's song, and where the lines parted, numbered as this side's before they are merged again. All at
@@ -95,11 +164,33 @@ PluginParameterValues translateKnobs (PluginParameterValues, const std::vector<R
 
 // Merges every line the other side changed since the two parted into a copy of this side's song: never some of them, as a
 // merge is recorded whole. The lines are findChanges (base, theirs), as the merge's list holds them already (so that Merge
-// doesn't compare two whole songs again), or worked out here. New IDs come from makeID (the song's: Song::makeID()).
-MergeResult mergeSongs (const juce::ValueTree& base, const juce::ValueTree& ours, const juce::ValueTree& theirs,
-                        const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID);
-MergeResult mergeSongs (const juce::ValueTree& base, const juce::ValueTree& ours, const juce::ValueTree& theirs,
-                        const std::function<std::uint64_t()>& makeID);
+// doesn't compare two whole songs again), or worked out here. New IDs come from makeID (the song's: Song::makeID()). No
+// parting (base none), for two lines that share no version: they parted from a song of nothing, not even what every song
+// holds, which no state is; then the lines are given.
+// The songs as written for it where the caller wrote them already (writeForMerge(), of these same states), else written here.
+MergeResult mergeSongs (const std::optional<SongState>& base, const SongState& ours, const SongState& theirs,
+                        const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID, const MergeTrees* = nullptr,
+                        const MergeWritten* = nullptr);
+MergeResult mergeSongs (const SongState& base, const SongState& ours, const SongState& theirs, const std::function<std::uint64_t()>& makeID,
+                        const MergeTrees* = nullptr);
+
+// The same merge, its clashes, notes and IDs given anew alone: the merged song is never read.
+MergeClashes findMergeClashes (const std::optional<SongState>& base, const SongState& ours, const SongState& theirs,
+                               const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID,
+                               const MergeTrees* = nullptr, const MergeWritten* = nullptr);
+
+// The same merge of three songs' trees as they are, no state read or written: its song the merge's own tree, as it made it.
+// For the tests that merge trees of their own making (tests/MergeFromTree.h); the merges above go through it.
+struct MergedElements
+{
+    ElementTree song;
+    std::vector<MergeClash> clashes;
+    juce::StringArray notes;
+    std::vector<RenumberedID> renumbered;
+};
+
+MergedElements mergeElementTrees (const ElementTree& base, const ElementTree& ours, const ElementTree& theirs,
+                                  const std::vector<SongChange>& lines, const std::function<std::uint64_t()>& makeID);
 
 // The element a clash's path names in a song, invalid if it has none.
 juce::ValueTree findByPath (const juce::ValueTree& song, const juce::StringArray& path);

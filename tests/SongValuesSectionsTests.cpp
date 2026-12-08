@@ -10,6 +10,7 @@
 // property or on a whole section is chosen each way.
 //   phazite_tests.exe --test-case="Song values' sections*"
 #include "ApplyFromTree.h"
+#include "MergeFromTree.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestHelpers.h"

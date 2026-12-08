@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Schema.h"
 #include "Song.h"
+#include "internal/ElementTree.h"
 #include "internal/IDsHeld.h"
 #include "internal/SongOwnValue.h"
 #include "internal/SongState.h"
@@ -56,6 +57,7 @@ std::uint64_t findLargestID (const View& tree, std::uint64_t below)
 
 template std::uint64_t findLargestID (const NodeView&, std::uint64_t);
 template std::uint64_t findLargestID (const TreeView&, std::uint64_t);
+template std::uint64_t findLargestID (const ElementTree&, std::uint64_t);
 
 bool mustGiveIDsAnew (std::uint64_t largestID, std::uint64_t nextID)
 {
@@ -115,6 +117,12 @@ std::uint64_t Song::makeID()
 std::uint64_t findNextID (const juce::ValueTree& song)
 {
     return std::max (readNextID (song), findLargestID (song) + 1);
+}
+
+std::uint64_t findNextID (const ElementTree& song)
+{
+    // As a tree's (above): the count it says, and past every ID it holds.
+    return std::max ((std::uint64_t) (juce::int64) song.getValue (schema::nextID), findLargestID (song) + 1);
 }
 
 std::uint64_t findNextID (const Song& song)
@@ -603,8 +611,13 @@ namespace schema
 
     bool isUncountedElement (const juce::ValueTree& parent, const juce::ValueTree& element)
     {
-        const auto* described = getTables().findElement (element.getType());
-        return described != nullptr && ! described->isCounted() && described->goesIn (parent.getType());
+        return isUncountedElement (parent.getType(), element.getType());
+    }
+
+    bool isUncountedElement (const juce::Identifier& parentType, const juce::Identifier& type)
+    {
+        const auto* described = getTables().findElement (type);
+        return described != nullptr && ! described->isCounted() && described->goesIn (parentType);
     }
 
     bool isCounted (const juce::ValueTree& tree, const juce::Identifier& property)
@@ -654,6 +667,7 @@ namespace schema
 
     template juce::String getElementKey (const NodeView&);
     template juce::String getElementKey (const TreeView&);
+    template juce::String getElementKey (const ElementTree&);
 
     juce::String getBeatKey (double beat)
     {
@@ -683,8 +697,13 @@ namespace schema
 
     juce::String getOrderGroup (const juce::ValueTree& element)
     {
+        return getOrderGroup (element.getType());
+    }
+
+    juce::String getOrderGroup (const juce::Identifier& type)
+    {
         for (const auto& order : getOrders())
-            if (element.hasType (*order.type))
+            if (type == *order.type)
                 return order.group;
 
         return {};

@@ -12,6 +12,7 @@
 //   phazite_tests.exe --test-case="Song values' curves*"
 #include "ApplyFromTree.h"
 #include "EnginePlayback.h"
+#include "MergeFromTree.h"
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
