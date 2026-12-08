@@ -969,8 +969,9 @@ TEST_CASE ("Remove takes an installed entry's folder away whole; an Update insta
 
     SUBCASE ("Remove")
     {
+        // The removal runs on a thread of its own and may be over before the next line: what it works on stays said.
         installs.remove ("test-plugin");
-        CHECK (installs.getWork() == Work::removing);
+        CHECK (installs.getWorkId() == "test-plugin");
         REQUIRE (waitForInstalls (installs));
         CHECK (installs.getError() == "");
         CHECK (installs.getInstalled().empty());

@@ -319,7 +319,9 @@ private:
 
 //==============================================================================
 // For tests: what a load calls on its thread before it reads each file (its SFZ file, then each sound file), where a test
-// can hold it back; then left set until set again (nullptr: none). And how many files loads have read since Phazite
+// can hold it back; then left set until set again (nullptr: none), which waits for the calls under way to return, so
+// that what a hook captured may go after it: never set it from inside a hook, or while one is held back without being
+// let go of. And how many files loads have read since Phazite
 // started (an SFZ file's text, a sound file), and how many loads are alive (begun and not yet freed, what they read with
 // them).
 void setInstrumentReadHook (std::function<void (const juce::File&)>);

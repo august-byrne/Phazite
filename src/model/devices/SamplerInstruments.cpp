@@ -25,6 +25,7 @@
 #include <mutex>
 #include <new>
 #include <set>
+#include <shared_mutex>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -116,8 +117,10 @@ namespace
     constexpr int readPiece = 1 << 16;   // the samples read at once, between which a load looks whether it should stop
     constexpr auto instrumentMode = (float) static_cast<int> (devices::Sampler::Mode::instrument); // the "mode" parameter's value
 
-    // The tests' hook (setInstrumentReadHook()), set on the message thread and called on a load's.
-    std::mutex hookLock;
+    // The tests' hook (setInstrumentReadHook()), set on the message thread and called on a load's, which holds it for as
+    // long as the call lasts: setting another waits for the calls under way, so that what a hook captured may go once
+    // another is set (or none).
+    std::shared_mutex hookLock;
 
     std::function<void (const juce::File&)>& getHook()
     {
@@ -127,14 +130,9 @@ namespace
 
     void callHook (const juce::File& file)
     {
-        std::function<void (const juce::File&)> hook;
+        const std::shared_lock held (hookLock);
 
-        {
-            const std::scoped_lock held (hookLock);
-            hook = getHook();
-        }
-
-        if (hook != nullptr)
+        if (const auto& hook = getHook(); hook != nullptr)
             hook (file);
     }
 
@@ -1574,7 +1572,7 @@ std::optional<std::vector<juce::File>> findInstrumentRecordings (const juce::Fil
 //==============================================================================
 void setInstrumentReadHook (std::function<void (const juce::File&)> hook)
 {
-    const std::scoped_lock held (hookLock);
+    const std::unique_lock held (hookLock); // waits for the calls under way
     getHook() = std::move (hook);
 }
 
